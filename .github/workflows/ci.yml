@@ -166,7 +166,7 @@ jobs:
 
       - name: Lint
         # Same pinned oxlint as the web job. The MCP package.json stays on
-        # eslint so this diff does not touch a parity-guarded file.
+        # eslint; it is owned by CODEOWNERS.
         run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json src
 
       - name: Typecheck
