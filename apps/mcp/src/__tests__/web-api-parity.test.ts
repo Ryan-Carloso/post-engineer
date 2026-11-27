@@ -33,8 +33,8 @@ import { readRouteFile, type HandlerFacts, type RouteFile } from './parity/route
 //   action, by invoking it (parity-action-samples.json holds the arguments),
 //   so adding or extending a tool needs no approval. Coverage stays total:
 //   an endpoint no tool reaches and no exclusion covers fails.
-// - parity-exclusions.json: { opsPublic, exclusions }. Guarded: adding or
-//   changing an entry needs code-owner approval (parity-exclusion-guard).
+// - parity-exclusions.json: { opsPublic, exclusions }. Code-owned: adding or
+//   changing an entry needs code-owner review (see .github/CODEOWNERS).
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mcpSrcDir = join(here, '..');
