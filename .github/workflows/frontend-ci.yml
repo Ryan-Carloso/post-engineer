@@ -12,8 +12,8 @@ name: Frontend CI
 # `bun check` typechecks. It matches TypeScript 7, which rejects `baseUrl`,
 # so prepare-bun-tsconfig.mjs writes a throwaway tsconfig with that option
 # removed. The committed tsconfig is unchanged for `tsc` and Next.
-# Oxlint is the fast lint pass (invoked with a pinned pnpm dlx, so the
-# parity-guarded package.json files stay untouched). ESLint remains for
+# Oxlint is the fast lint pass (invoked with a pinned pnpm dlx, not a
+# package.json dependency). ESLint remains for
 # indent, Tailwind, and the Next.js plugins named by inline disable comments.
 
 on:
@@ -41,8 +41,7 @@ jobs:
 
       - name: Lint
         working-directory: apps/web
-        # oxlint is not a package.json dependency: those files are on the
-        # parity-exclusion guard list. The version is pinned here.
+        # oxlint is not a package.json dependency. The version is pinned here.
         run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json lib app && pnpm exec eslint lib app
 
   typecheck:
