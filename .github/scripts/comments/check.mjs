@@ -22,7 +22,6 @@ const CODE_OWNED = [
   'apps/web/vitest.config.',
   'apps/mcp/vitest.config.',
   'apps/mcp/vite.config.',
-  '.github/scripts/parity-exclusions/',
 ];
 
 export function isExempt(p) {
