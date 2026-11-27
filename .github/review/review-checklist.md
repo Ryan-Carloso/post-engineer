@@ -115,12 +115,9 @@ Trigger: `apps/web/**`, `apps/mcp/**`.
   complete abstraction of an intent: flag a new tool or action that only
   mirrors one endpoint when an existing intent tool should call it. A PR that
   adds or changes an exclusion, or touches the parity test, its `parity/`
-  verifier, the behavioural bearer test, the guard scripts/workflow or
-  CODEOWNERS, fails `parity-exclusion-guard` until the code owner approves
-  the current head in a review and applies `parity-exclusion-approved` (the
-  guard checks the timeline and the review SHA, not just the label list).
-  Never suggest weakening the test or adding a free-text exemption; the fix
-  is the action.
+  verifier, the behavioural bearer test or CODEOWNERS, needs code-owner
+  review. Never suggest weakening the test or adding a free-text exemption;
+  the fix is the action.
 
 ## 8. Migrations and config
 
