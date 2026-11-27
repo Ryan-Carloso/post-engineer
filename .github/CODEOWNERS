@@ -1,4 +1,4 @@
-# Code owners for the MCP parity gate and the workflows that enforce it.
+# Code owners for the MCP parity gate and the workflows that run it.
 #
 # The parity test decides which web endpoints may stay out of the MCP.
 # Weakening it (an exclusion, the verifier, the behavioural bearer test)
