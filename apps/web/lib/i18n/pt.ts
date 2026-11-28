@@ -58,6 +58,8 @@ export const ptDictionary = {
     asapHint: 'Publica nas contas selecionadas na hora — sem horário marcado.',
     accountsLabel: 'Contas',
     publishedLinksTitle: 'Publicado em',
+    publishedEmbedTitle: 'Publicação original no {provider}',
+    publishedEmbedHint: 'O ficheiro original foi apagado depois da publicação. A mostrar a publicação no {provider}.',
     captionLabel: 'Legenda',
     editCaption: 'Editar legenda',
     save: 'Salvar',

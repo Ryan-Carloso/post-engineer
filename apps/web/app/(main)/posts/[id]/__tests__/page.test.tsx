@@ -357,6 +357,23 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('link', { name: /YouTube/ })).not.toBeInTheDocument();
   });
 
+  it('embeds the published post when the original file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    );
+  });
+
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });

@@ -57,6 +57,9 @@ export function isCommentProvider(value: unknown): value is CommentProvider {
   return typeof value === 'string' && (COMMENT_PROVIDERS as readonly string[]).includes(value);
 }
 
+export const EMBED_PROVIDERS = ['youtube', 'instagram', 'facebook', 'threads', 'telegram', 'rumble', '3speak', 'pinterest', 'linkedin'] as const satisfies readonly SocialProvider[];
+export type EmbedProvider = (typeof EMBED_PROVIDERS)[number];
+
 export const PUBLISH_ACCOUNT_FIELDS: Record<SocialProvider, string> = {
   youtube: 'accountIds',
   instagram: 'igAccountIds',

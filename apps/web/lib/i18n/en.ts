@@ -59,6 +59,8 @@ export const enDictionary: Dictionary = {
     asapHint: 'Publishes to the selected accounts right away — no scheduled time.',
     accountsLabel: 'Accounts',
     publishedLinksTitle: 'Published to',
+    publishedEmbedTitle: 'Original post on {provider}',
+    publishedEmbedHint: 'The original file was deleted after publishing. Showing the post on {provider}.',
     captionLabel: 'Caption',
     editCaption: 'Edit caption',
     save: 'Save',
