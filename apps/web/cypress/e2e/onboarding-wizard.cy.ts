@@ -55,9 +55,10 @@ describe('Onboarding wizard', () => {
       .and('have.attr', 'target', '_blank');
 
     cy.contains('button', 'Já liguei o agente').click();
-    cy.contains('Os seus tokens').should('be.visible');
-    cy.contains('Fale connosco e ganhe 3 tokens grátis.').should('be.visible');
-    cy.get('[data-testid=onboarding-email-cta]').should('have.attr', 'href', 'mailto:madebyryandev@gmail.com');
+    cy.contains('Tudo pronto').should('be.visible');
+    cy.contains('Deixe uma estrela no GitHub').should('be.visible');
+    cy.get('[data-testid=onboarding-wizard-dialog] [data-testid=community-github-star]').should('have.attr', 'href', 'https://github.com/Ryan-Carloso/post-engineer');
+    cy.get('[data-testid=onboarding-wizard-dialog] [data-testid=community-discord]').should('have.attr', 'href', 'https://discord.gg/ukmCXMCDJ');
 
     cy.contains('button', 'Começar a publicar').click();
     cy.get('[data-testid=onboarding-wizard-dialog]').should('not.exist');

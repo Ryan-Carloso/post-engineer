@@ -20,12 +20,10 @@ export const onboardingStrings = {
       step3Step3: 'Say what to publish and when.',
       step3SetupLink: 'Open the setup prompt',
       step3Done: 'I connected my agent',
-      step4Title: 'Your tokens',
-      step4Body: 'Talk to us and get 3 free tokens. No automatic purchase yet.',
-      talkToUs: 'Talk to us',
-      joinDiscord: 'Join the Discord',
+      step4Title: 'All set',
+      step4Body:
+        'Questions? Message us on WhatsApp or Discord. Enjoying Post Engineer? Leave a star on GitHub: it helps the project grow.',
       startPublishing: 'Start publishing',
-      step4Whatsapp: "Hi! I'd like my 3 free Post Engineer tokens.",
     },
   },
   pt: {
@@ -49,12 +47,10 @@ export const onboardingStrings = {
       step3Step3: 'Diga o que publicar e quando.',
       step3SetupLink: 'Abrir o prompt de setup',
       step3Done: 'Já liguei o agente',
-      step4Title: 'Os seus tokens',
-      step4Body: 'Fale connosco e ganhe 3 tokens grátis. Ainda não há compra automática.',
-      talkToUs: 'Falar connosco',
-      joinDiscord: 'Entrar no Discord',
+      step4Title: 'Tudo pronto',
+      step4Body:
+        'Dúvidas? Fale com a gente no WhatsApp ou no Discord. Curtiu o Post Engineer? Deixe uma estrela no GitHub: isso ajuda o projeto a crescer.',
       startPublishing: 'Começar a publicar',
-      step4Whatsapp: 'Olá! Quero os meus 3 tokens grátis do Post Engineer.',
     },
   },
 };

@@ -1,3 +1,4 @@
+import { BETA_MONTHLY_POST_LIMIT, BETA_SEATS } from '@/lib/beta-limits';
 import { apiKeysI18nPt } from './api-keys-i18n-pt';
 import { mcpToolDescPt } from './mcp-tools-i18n-pt';
 import { accountI18nPt } from './account-i18n-pt';
@@ -268,9 +269,9 @@ export const ptDictionary = {
     featureScheduleHint: 'Escolha os horários e o Post Engineer publica sozinho.',
     featureGrow: 'Consistência que cresce',
     featureGrowHint: 'Conteúdo frequente para você alcançar mais pessoas e crescer seu canal.',
-    pricingBadge: 'Beta fechado, grátis',
-    pricingTitle: 'Beta fechado grátis para os 30 primeiros usuários',
-    pricingSubtitle: 'Publicar é grátis durante o beta. Entre pelo Discord.',
+    pricingBadge: 'Beta grátis',
+    pricingTitle: `Beta grátis para os ${BETA_SEATS} primeiros usuários`,
+    pricingSubtitle: `Crie sua conta e comece a publicar na hora: as ${BETA_SEATS} primeiras contas entram automaticamente.`,
     planStarterFeature1: '30 vídeos por mês',
     planStarterFeature2: 'Até 3 canais (YouTube, Instagram, etc.)',
     planStarterFeature3: 'Todas as ferramentas de IA',
@@ -285,7 +286,7 @@ export const ptDictionary = {
     faq1Q: 'O Post Engineer faz os vídeos?',
     faq1A: 'Não. Você faz seus vídeos e imagens com a ferramenta que preferir. O Post Engineer envia, agenda e publica, e mede como cada post se saiu.',
     faq2Q: 'O Post Engineer já foi lançado?',
-    faq2A: 'Estamos em um beta fechado com 30 vagas grátis. Entre no Discord para pedir acesso: as contas liberadas publicam de graça, até 100 posts por mês durante o beta.',
+    faq2A: `Estamos em um beta grátis com ${BETA_SEATS} vagas. As ${BETA_SEATS} primeiras contas entram automaticamente no cadastro e publicam de graça, até ${BETA_MONTHLY_POST_LIMIT} posts por mês. Quando as vagas acabarem, entre no Discord para pegar a próxima vaga grátis.`,
     faq4Q: 'Quais plataformas são suportadas?',
     faq4A: 'YouTube, Instagram, LinkedIn, Threads, Páginas do Facebook, Bluesky, Pinterest, Telegram, 3Speak, Rumble e Fanvue.',
     ctaFinalTitle: 'Seu próximo post pode estar no ar amanhã.',

@@ -136,6 +136,7 @@ describe('definer-function-grants', () => {
         'find_post_metrics_due',
         'link_stripe_customer',
         'mark_publish_unknown',
+        'monthly_published_posts',
         'record_publish_ledger',
         'register_mcp_refresh_token',
         'release_owner_alert',

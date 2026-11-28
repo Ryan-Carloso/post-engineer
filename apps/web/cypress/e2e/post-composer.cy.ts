@@ -59,10 +59,6 @@ describe('web post composer', () => {
     cy.loginE2EUser();
     cy.intercept('GET', '/api/persona/list', PERSONAS).as('personas');
     cy.intercept('GET', '/api/account', ACCOUNTS).as('accounts');
-    cy.intercept('GET', '**/rest/v1/user_profiles?select=access_until*', {
-      statusCode: 200,
-      body: [{ access_until: '2099-01-01T00:00:00.000Z', subscription_status: 'active' }],
-    });
     cy.intercept('GET', '**/auth/v1/user*', {
       statusCode: 200,
       body: { id: 'user-1', user_metadata: { name: 'Cypress', avatar_url: '' } },
