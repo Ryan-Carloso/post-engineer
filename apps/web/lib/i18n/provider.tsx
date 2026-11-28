@@ -1,6 +1,7 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useMounted } from '@/hooks/use-mounted';
 import { dictionaries } from './index';
 import type { TranslationKey } from './index';
 import type { Locale } from './types';
@@ -37,7 +38,9 @@ function readStoredLocale(): Locale {
 }
 
 export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const mounted = useMounted();
   const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale());
+  const effectiveLocale = mounted ? locale : DEFAULT_LOCALE;
 
   const setLocale = useCallback((nextLocale: Locale) => {
     setLocaleState(nextLocale);
@@ -46,13 +49,13 @@ export function I18nProvider({ children }: { children: React.ReactNode }) {
 
   const t = useCallback(
     (key: TranslationKey, vars?: Record<string, string | number>): string => {
-      const template = resolveKey(dictionaries[locale], key);
+      const template = resolveKey(dictionaries[effectiveLocale], key);
       return interpolate(template, vars);
     },
-    [locale]
+    [effectiveLocale]
   );
 
-  const value = useMemo<I18nContextValue>(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo<I18nContextValue>(() => ({ locale: effectiveLocale, setLocale, t }), [effectiveLocale, setLocale, t]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
