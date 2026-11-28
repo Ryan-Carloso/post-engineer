@@ -639,6 +639,13 @@ jobs:
           # revoke, and the service-role-only grants of 089_access-entitlement.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-access-entitlement.sql
 
+      - name: Check beta seats and monthly post count behaviour
+        run: |
+          set -euo pipefail
+          # The 30-seat auto-admission, the seat freed by a revoke, the UTC
+          # month post count and the grants of 097_beta-auto-admit-monthly-limit.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-beta-seats.sql
+
       - name: Check publish slot claim behaviour
         run: |
           set -euo pipefail

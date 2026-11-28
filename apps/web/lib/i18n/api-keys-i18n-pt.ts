@@ -6,6 +6,8 @@ export const apiKeysI18nPt = {
   personasAllHint: 'A chave acessa todas as personas, inclusive as que você criar depois.',
   personasSelected: 'Só as personas que eu escolher',
   personasSelectedHint: 'Escolha pelo menos uma persona.',
+  personasSearch: 'Buscar personas',
+  personasSearchEmpty: 'Nenhuma persona corresponde à busca.',
   personasNone: 'Você ainda não tem persona. O agente cria a persona depois da configuração, então esta chave acessa todas.',
   personasLoadError: 'Não foi possível carregar suas personas. A chave vai acessar todas as personas.',
   colPersonas: 'Personas',
