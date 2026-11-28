@@ -50,10 +50,26 @@ describe('fetchAccessStatus', () => {
   it('returns null without a session', async () => {
     readPublishUsage.mockResolvedValue({ success: true, usage: null });
     await expect(fetchAccessStatus(() => NOW)).resolves.toBeNull();
+    expect(readPublishUsage).toHaveBeenCalledTimes(1);
   });
 
   it('throws when the usage cannot be read', async () => {
     readPublishUsage.mockResolvedValue({ success: false, error: 'publish usage unavailable' });
     await expect(fetchAccessStatus(() => NOW)).rejects.toThrow('access lookup failed: publish usage unavailable');
+  });
+
+  it('passes through a beta count at the limit with the window still open', async () => {
+    readPublishUsage.mockResolvedValue(usage({ publishedThisMonth: 200 }));
+    const snapshot = await fetchAccessStatus(() => NOW);
+    expect(snapshot?.active).toBe(true);
+    expect(snapshot?.publishedThisMonth).toBe(200);
+    expect(snapshot?.monthlyLimit).toBe(200);
+  });
+
+  it('keeps an active paid subscription active with the subscription reason', async () => {
+    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2027-01-01T00:00:00.000Z', subscriptionStatus: 'active' }));
+    const snapshot = await fetchAccessStatus(() => NOW);
+    expect(snapshot?.active).toBe(true);
+    expect(snapshot?.reason).toBe('subscription');
   });
 });
