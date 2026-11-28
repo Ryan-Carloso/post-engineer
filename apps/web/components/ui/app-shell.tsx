@@ -11,6 +11,7 @@ import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
 import { AccessNotice } from '@/components/access-notice';
+import { BetaUsage } from '@/components/beta-usage';
 import { APPROVAL_QUEUE_LIMIT, useApprovalQueue } from '@/lib/approval-queue';
 import {
   AccountsIcon,
@@ -95,6 +96,7 @@ const MainSidebar = () => {
       </nav>
 
       <div data-sidebar-footer className="max-h-[62%] min-h-0 shrink overflow-y-auto border-t border-hairline bg-card px-4 py-3 lg:px-5">
+        <div className="mb-3"><BetaUsage /></div>
         <AccountPanel hideSidebarApiKeysRow compact />
         <div className="mt-3"><SidebarLegalLinks /></div>
       </div>
@@ -228,6 +230,7 @@ const MobileNavigation = () => {
               );
             })}
           </ul>
+          <div className="mt-4"><BetaUsage /></div>
           <div className="mt-4">
             <SidebarLegalLinks />
           </div>

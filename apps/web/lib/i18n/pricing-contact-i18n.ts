@@ -1,9 +1,10 @@
+import { BETA_SEATS } from '@/lib/beta-limits';
 export const pricingContactStrings = {
   en: {
     landing: {
-      pricingContactTitle: 'Join the closed beta',
+      pricingContactTitle: 'Talk to us',
       pricingContactText:
-        'Request access on Discord, or message us on WhatsApp or by email. We admit the first 30 users manually while we are in beta.',
+        `Questions or feedback? Find us on Discord, WhatsApp or by email. The first ${BETA_SEATS} accounts join the beta automatically.`,
       pricingWhatsappCta: 'Message us on WhatsApp',
       pricingDiscordCta: 'Join the Discord',
       pricingEmailCta: 'Email us',
@@ -17,9 +18,9 @@ export const pricingContactStrings = {
   },
   pt: {
     landing: {
-      pricingContactTitle: 'Entre no beta fechado',
+      pricingContactTitle: 'Fale com a gente',
       pricingContactText:
-        'Peça acesso no Discord, ou mande mensagem no WhatsApp ou por e-mail. A gente libera os 30 primeiros usuários manualmente enquanto estamos em beta.',
+        `Dúvidas ou feedback? Chama a gente no Discord, no WhatsApp ou por e-mail. As ${BETA_SEATS} primeiras contas entram no beta automaticamente.`,
       pricingWhatsappCta: 'Chamar no WhatsApp',
       pricingDiscordCta: 'Entrar no Discord',
       pricingEmailCta: 'Enviar e-mail',

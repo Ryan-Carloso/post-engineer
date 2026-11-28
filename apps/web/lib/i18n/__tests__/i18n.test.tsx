@@ -96,8 +96,8 @@ describe('i18n dictionaries', () => {
   it('carries the onboarding wizard copy in both locales', () => {
     expect(ptDictionary.onboarding.step1Body).toMatch(/MCP/);
     expect(enDictionary.onboarding.step1Body).toMatch(/MCP/);
-    expect(ptDictionary.onboarding.step4Body).toMatch(/3 tokens grátis/);
-    expect(enDictionary.onboarding.step4Body).toMatch(/3 free tokens/);
+    expect(ptDictionary.onboarding.step4Body).toMatch(/estrela no GitHub/);
+    expect(enDictionary.onboarding.step4Body).toMatch(/star on GitHub/);
     expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 4');
     expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 4');
     expect(ptDictionary.onboarding.skip).toBe('Pular por agora');

@@ -4,11 +4,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { DISCORD_INVITE_URL, whatsappUrl } from '@/lib/public-links';
-import { ERROR_CODES, errorMessage, type ErrorCode } from '@/lib/error-codes';
+import { ERROR_CODES, errorMessage, formatErrorMessage, type ErrorCode } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/database.gen';
 import { accessReasonOf, computeAccessStatus, type AccessReason } from '@/lib/access-status';
+import { BETA_MONTHLY_POST_LIMIT, nextUtcMonthStart } from '@/lib/beta-limits';
 
 export interface AccessGateOptions {
   route: string;
@@ -21,7 +22,7 @@ interface AccessWindow {
   subscriptionStatus: string | null;
 }
 
-async function readAccessWindow(supabase: SupabaseClient<Database>, userId: string): Promise<AccessWindow> {
+export async function readAccessWindow(supabase: SupabaseClient<Database>, userId: string): Promise<AccessWindow> {
   const { error: ensureError } = await supabase
     .from('user_profiles')
     .upsert({ id: userId }, { onConflict: 'id', ignoreDuplicates: true });
@@ -33,6 +34,13 @@ async function readAccessWindow(supabase: SupabaseClient<Database>, userId: stri
     .single();
   if (error) throw new Error(`access lookup failed: ${error.message}`);
   return { accessUntil: data.access_until, subscriptionStatus: data.subscription_status };
+}
+
+export async function readMonthlyPublishedPosts(supabase: SupabaseClient<Database>, userId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('monthly_published_posts', { p_user_id: userId });
+  if (error) throw new Error(`monthly post count failed: ${error.message}`);
+  if (typeof data !== 'number') throw new Error('monthly post count returned no number');
+  return data;
 }
 
 function blockedCode(reason: AccessReason): ErrorCode {
@@ -56,8 +64,28 @@ export async function assertAccessActive(
       cause: error,
     });
   }
-  const status = computeAccessStatus(window, now());
-  if (status.active) return null;
+  const current = now();
+  const status = computeAccessStatus(window, current);
+  if (status.active) {
+    if (status.reason !== 'beta') return null;
+    let published: number;
+    try {
+      published = await readMonthlyPublishedPosts(supabase, userId);
+    } catch (error) {
+      logger.error('[access] could not count the posts of this month; blocking the action', error, { userId });
+      return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
+        route: options.route,
+        code: ERROR_CODES.INTERNAL_ERROR,
+        cause: error,
+      });
+    }
+    if (published < BETA_MONTHLY_POST_LIMIT) return null;
+    return apiErrorResponse(402, formatErrorMessage(ERROR_CODES.MONTHLY_POST_LIMIT_REACHED, { limit: BETA_MONTHLY_POST_LIMIT }), {
+      route: options.route,
+      code: ERROR_CODES.MONTHLY_POST_LIMIT_REACHED,
+      extra: { limit: BETA_MONTHLY_POST_LIMIT, published, resetsAt: nextUtcMonthStart(current).toISOString() },
+    });
+  }
   const code = blockedCode(accessReasonOf(window.subscriptionStatus));
   return apiErrorResponse(402, errorMessage(code), {
     route: options.route,

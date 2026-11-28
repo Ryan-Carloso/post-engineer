@@ -39,14 +39,14 @@ From the repo root these run via Nx: `pnpm test`, `pnpm lint`, `pnpm typecheck`.
 
 Publishing needs an active account: `user_profiles.access_until` is the
 instant it stops, and `user_profiles.subscription_status` says whether the
-account is admitted to the closed beta (`beta`), awaiting it (`null`), on a paid subscription, or a lapsed one. A new account starts with `access_until = now()`, so it cannot publish until an operator admits it:
+account is admitted to the closed beta (`beta`), awaiting a seat (`null`), on a paid subscription, or a lapsed one. The first 30 accounts are admitted automatically: a `before insert` trigger on `user_profiles` (`097_beta-auto-admit-monthly-limit.sql`) gives a new profile `subscription_status = 'beta'` and `access_until = 2099-01-01` while fewer than 30 beta seats are active. Past that, a new account starts with `access_until = now()` and waits until a seat frees up or an operator admits it:
 
 ```sql
 update public.user_profiles set access_until = '2099-01-01T00:00:00Z', subscription_status = 'beta' where id = '<uuid>';
 update public.user_profiles set access_until = now() where id = '<uuid>';
 ```
 
-The second statement revokes. A blocked account gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite.
+The second statement revokes and frees the seat for the next new account. A blocked account gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite. A beta account publishes at most 200 posts per UTC month (`BETA_MONTHLY_POST_LIMIT`, `lib/beta-limits.ts`): `monthly_published_posts` counts its `publish_ledger` rows that are published or in progress, and the access gate answers `402 MONTHLY_POST_LIMIT_REACHED` with `limit`, `published` and `resetsAt` once it reaches the limit. The sidebar reads the same window and count through the `readPublishUsage` server action (`lib/publish-usage-action.ts`), which creates a missing profile first so a new account takes a free seat on its first visit.
 Cancellations, refunds and exhausted dunning all move `access_until`, so one
 column covers every reason.
 

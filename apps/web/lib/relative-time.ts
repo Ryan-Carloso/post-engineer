@@ -1,6 +1,6 @@
 import type { Locale } from '@/lib/i18n';
 
-const LANGUAGE_TAGS: Record<Locale, string> = { en: 'en-US', pt: 'pt-BR' };
+export const LANGUAGE_TAGS: Record<Locale, string> = { en: 'en-US', pt: 'pt-BR' };
 
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;

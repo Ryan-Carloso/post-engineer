@@ -18,6 +18,7 @@ describe('error-codes', () => {
       'VALIDATION_FAILED',
       'BETA_ACCESS_REQUIRED',
       'SUBSCRIPTION_INACTIVE',
+      'MONTHLY_POST_LIMIT_REACHED',
       'SLOT_NOT_AWAITING_APPROVAL',
       'INTERNAL_ERROR',
     ] as const;
