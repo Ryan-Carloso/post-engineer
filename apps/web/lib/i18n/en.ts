@@ -1,3 +1,4 @@
+import { BETA_MONTHLY_POST_LIMIT, BETA_SEATS } from '@/lib/beta-limits';
 import type { Dictionary } from './pt';
 import { apiKeysI18nEn } from './api-keys-i18n-en';
 import { mcpToolDescEn } from './mcp-tools-i18n-en';
@@ -270,9 +271,9 @@ export const enDictionary: Dictionary = {
     featureScheduleHint: 'Pick the times and Post Engineer publishes on its own.',
     featureGrow: 'Consistency that grows',
     featureGrowHint: 'Frequent content to reach more people and grow your channel.',
-    pricingBadge: 'Closed beta, free',
-    pricingTitle: 'Free closed beta for the first 30 users',
-    pricingSubtitle: 'Publishing is free during the beta. Join through Discord.',
+    pricingBadge: 'Free beta',
+    pricingTitle: `Free beta for the first ${BETA_SEATS} users`,
+    pricingSubtitle: `Sign up and start publishing right away: the first ${BETA_SEATS} accounts get in automatically.`,
     planStarterFeature1: '30 videos per month',
     planStarterFeature2: 'Up to 3 channels (YouTube, Instagram, etc.)',
     planStarterFeature3: 'All AI tools included',
@@ -287,7 +288,7 @@ export const enDictionary: Dictionary = {
     faq1Q: 'Does Post Engineer make the videos?',
     faq1A: 'No. You make your videos and images with any tool you like. Post Engineer uploads, schedules and publishes them, and measures how each post does.',
     faq2Q: 'Is Post Engineer launched yet?',
-    faq2A: 'We are in a closed beta with 30 free spots. Join the Discord to request access: admitted accounts publish for free, up to 100 posts per month during the beta.',
+    faq2A: `We are in a free beta with ${BETA_SEATS} seats. The first ${BETA_SEATS} accounts get in automatically when they sign up and publish for free, up to ${BETA_MONTHLY_POST_LIMIT} posts per month. Once the seats are taken, join the Discord for the next free one.`,
     faq4Q: 'Which platforms are supported?',
     faq4A: 'YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky, Pinterest, Telegram, 3Speak, Rumble and Fanvue.',
     ctaFinalTitle: 'Your next post could be online tomorrow.',

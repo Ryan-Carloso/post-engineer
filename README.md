@@ -20,7 +20,8 @@ generate media.
 Post Engineer is open source under the [Apache License, Version 2.0](LICENSE).
 Self-host the whole platform on your own VPS following
 [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md), or use the hosted version: it is
-in a free closed beta, with access granted through Discord.
+in a free beta: the first 30 accounts get in automatically, up to 200 posts
+per month each.
 
 > Prefer the hosted version? The same platform runs at
 > [post-engineer.com](https://post-engineer.com) — you can skip the local

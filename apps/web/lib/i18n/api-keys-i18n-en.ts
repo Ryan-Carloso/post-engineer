@@ -6,6 +6,8 @@ export const apiKeysI18nEn = {
   personasAllHint: 'The key reaches every persona, including the ones you create later.',
   personasSelected: 'Only the personas I choose',
   personasSelectedHint: 'Choose at least one persona.',
+  personasSearch: 'Search personas',
+  personasSearchEmpty: 'No persona matches this search.',
   personasNone: 'You have no persona yet. Your agent creates it after the setup, so this key reaches every persona.',
   personasLoadError: 'Could not load your personas. The key will reach every persona.',
   colPersonas: 'Personas',

@@ -1,74 +1,75 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const getSession = vi.fn();
-const maybeSingle = vi.fn();
-const eq = vi.fn(() => ({ maybeSingle }));
-const select = vi.fn(() => ({ eq }));
-const from = vi.fn(() => ({ select }));
+const readPublishUsage = vi.fn();
 
-vi.mock('@/lib/supabase/client', () => ({
-  createSupabaseClient: () => ({ auth: { getSession }, from }),
-}));
+vi.mock('@/lib/publish-usage-action', () => ({ readPublishUsage: () => readPublishUsage() }));
 
 import { fetchAccessStatus } from '../access-query';
 
 const NOW = new Date('2026-11-20T12:00:00.000Z');
 
+function usage(overrides: Record<string, unknown> = {}) {
+  return {
+    success: true,
+    usage: {
+      accessUntil: '2099-01-01T00:00:00+00:00',
+      subscriptionStatus: 'beta',
+      publishedThisMonth: 37,
+      monthlyLimit: 200,
+      ...overrides,
+    },
+  };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
-  getSession.mockResolvedValue({ data: { session: { user: { id: 'user-1' } } }, error: null });
 });
 
 describe('fetchAccessStatus', () => {
-  it('reads the access window of the signed-in user', async () => {
-    maybeSingle.mockResolvedValue({
-      data: { access_until: '2026-11-22T12:00:00.000Z', subscription_status: null },
-      error: null,
-    });
+  it('reads the access window and the month usage of the signed-in user', async () => {
+    readPublishUsage.mockResolvedValue(usage());
     await expect(fetchAccessStatus(() => NOW)).resolves.toEqual({
-      endsAt: '2026-11-22T12:00:00.000Z',
+      endsAt: '2099-01-01T00:00:00+00:00',
       active: true,
       reason: 'beta',
+      publishedThisMonth: 37,
+      monthlyLimit: 200,
     });
-    expect(from).toHaveBeenCalledWith('user_profiles');
-    expect(select).toHaveBeenCalledWith('access_until,subscription_status');
-    expect(eq).toHaveBeenCalledWith('id', 'user-1');
   });
 
   it('names a cancelled subscription as the reason', async () => {
-    maybeSingle.mockResolvedValue({
-      data: { access_until: '2026-11-20T11:00:00.000Z', subscription_status: 'canceled' },
-      error: null,
-    });
-    await expect(fetchAccessStatus(() => NOW)).resolves.toEqual({
-      endsAt: '2026-11-20T11:00:00.000Z',
-      active: false,
-      reason: 'none',
-    });
+    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2026-11-20T11:00:00.000Z', subscriptionStatus: 'canceled' }));
+    await expect(fetchAccessStatus(() => NOW)).resolves.toMatchObject({ active: false, reason: 'none' });
+  });
+
+  it('shows an account waiting for a beta seat as inactive', async () => {
+    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2026-11-20T12:00:00.000Z', subscriptionStatus: null, publishedThisMonth: 0 }));
+    await expect(fetchAccessStatus(() => NOW)).resolves.toMatchObject({ active: false, reason: 'beta', publishedThisMonth: 0 });
   });
 
   it('returns null without a session', async () => {
-    getSession.mockResolvedValue({ data: { session: null }, error: null });
+    readPublishUsage.mockResolvedValue({ success: true, usage: null });
     await expect(fetchAccessStatus(() => NOW)).resolves.toBeNull();
-    expect(from).not.toHaveBeenCalled();
+    expect(readPublishUsage).toHaveBeenCalledTimes(1);
   });
 
-  it('shows an account awaiting the beta when the profile row does not exist yet', async () => {
-    maybeSingle.mockResolvedValue({ data: null, error: null });
-    await expect(fetchAccessStatus(() => NOW)).resolves.toEqual({
-      endsAt: '2026-11-20T12:00:00.000Z',
-      active: false,
-      reason: 'beta',
-    });
+  it('throws when the usage cannot be read', async () => {
+    readPublishUsage.mockResolvedValue({ success: false, error: 'publish usage unavailable' });
+    await expect(fetchAccessStatus(() => NOW)).rejects.toThrow('access lookup failed: publish usage unavailable');
   });
 
-  it('throws when the session lookup fails', async () => {
-    getSession.mockResolvedValue({ data: { session: null }, error: { message: 'no auth' } });
-    await expect(fetchAccessStatus(() => NOW)).rejects.toThrow('access session lookup failed: no auth');
+  it('passes through a beta count at the limit with the window still open', async () => {
+    readPublishUsage.mockResolvedValue(usage({ publishedThisMonth: 200 }));
+    const snapshot = await fetchAccessStatus(() => NOW);
+    expect(snapshot?.active).toBe(true);
+    expect(snapshot?.publishedThisMonth).toBe(200);
+    expect(snapshot?.monthlyLimit).toBe(200);
   });
 
-  it('throws when the profile lookup fails', async () => {
-    maybeSingle.mockResolvedValue({ data: null, error: { message: 'down' } });
-    await expect(fetchAccessStatus(() => NOW)).rejects.toThrow('access lookup failed: down');
+  it('keeps an active paid subscription active with the subscription reason', async () => {
+    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2027-01-01T00:00:00.000Z', subscriptionStatus: 'active' }));
+    const snapshot = await fetchAccessStatus(() => NOW);
+    expect(snapshot?.active).toBe(true);
+    expect(snapshot?.reason).toBe('subscription');
   });
 });
