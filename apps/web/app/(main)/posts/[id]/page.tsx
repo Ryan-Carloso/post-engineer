@@ -29,6 +29,7 @@ import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
 import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
+import { ApprovalSection } from './approval-section';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -73,6 +74,9 @@ export default function PostDetailPage() {
         statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
         statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
       />
+      {slot && slotDetail && (
+        <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
+      )}
       {slot && slotDetail && (
         <SlotDetail
           slot={slot}
