@@ -1,5 +1,5 @@
 import posthog from 'posthog-js';
-import { getTelemetryEnvironment } from './posthog-server';
+import { getTelemetryEnvironment } from './posthog-config';
 import { redactCredentialFragments, scrubSecrets } from './scrub';
 
 const STRING_CAP = 500;
