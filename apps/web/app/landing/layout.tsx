@@ -3,6 +3,7 @@ import { ptDictionary } from '@/lib/i18n/pt';
 import {
   LANDING_DESCRIPTION,
   LANDING_TITLE,
+  OG_IMAGE_ALT,
   OG_IMAGE_PATH,
   SITE_URL,
   buildFaqJsonLd,
@@ -13,6 +14,7 @@ import {
   buildSoftwareApplicationJsonLd,
   buildWebSiteJsonLd,
 } from '@/lib/seo-json-ld';
+import { LANDING_FAQ_ENTRIES } from './faq-entries';
 
 export const metadata: Metadata = {
   title: LANDING_TITLE,
@@ -30,7 +32,7 @@ export const metadata: Metadata = {
         url: OG_IMAGE_PATH,
         width: 1200,
         height: 630,
-        alt: 'Post Engineer — vídeos com IA publicados automaticamente no YouTube e Instagram',
+        alt: OG_IMAGE_ALT,
       },
     ],
   },
@@ -42,11 +44,10 @@ export const metadata: Metadata = {
   },
 };
 
-const LANDING_FAQ = [
-  { question: ptDictionary.landing.faq1Q, answer: ptDictionary.landing.faq1A },
-  { question: ptDictionary.landing.faq2Q, answer: ptDictionary.landing.faq2A },
-  { question: ptDictionary.landing.faq4Q, answer: ptDictionary.landing.faq4A },
-];
+const LANDING_FAQ = LANDING_FAQ_ENTRIES.map((entry) => ({
+  question: ptDictionary.landing[entry.question],
+  answer: ptDictionary.landing[entry.answer],
+}));
 
 export default function LandingLayout({ children }: { children: React.ReactNode }) {
   return (
