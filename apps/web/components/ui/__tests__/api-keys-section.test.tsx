@@ -164,6 +164,40 @@ describe('ApiKeysSection', () => {
       expect(within(list).getByText('Bia')).toBeInTheDocument();
     });
 
+    it('filters the persona tiles by name, ignoring case and accents', () => {
+      mockPersonas([...PERSONAS, { id: 'persona-c', name: 'Bélen' }]);
+      render(<ApiKeysSection />);
+      fireEvent.click(screen.getByTestId('api-key-create-scope-selected'));
+      fireEvent.change(screen.getByTestId('api-key-create-persona-search'), { target: { value: 'BEL' } });
+      const list = screen.getByTestId('api-key-create-persona-list');
+      expect(within(list).getByText('Bélen')).toBeInTheDocument();
+      expect(within(list).queryByText('Ana')).not.toBeInTheDocument();
+      expect(within(list).queryByText('Bia')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('api-key-create-persona-search-empty')).not.toBeInTheDocument();
+    });
+
+    it('says no persona matches when the search finds none', () => {
+      render(<ApiKeysSection />);
+      fireEvent.click(screen.getByTestId('api-key-create-scope-selected'));
+      fireEvent.change(screen.getByTestId('api-key-create-persona-search'), { target: { value: 'zzz' } });
+      expect(screen.getByTestId('api-key-create-persona-search-empty')).toHaveTextContent('apiKeys.personasSearchEmpty');
+      expect(screen.queryByTestId('api-key-create-persona-persona-a')).not.toBeInTheDocument();
+    });
+
+    it('keeps a chosen persona that the search hides when another one is chosen', () => {
+      const mutate = mockCreate();
+      render(<ApiKeysSection />);
+      fireEvent.click(screen.getByTestId('api-key-create-scope-selected'));
+      fireEvent.click(screen.getByTestId('api-key-create-persona-persona-a'));
+      fireEvent.change(screen.getByTestId('api-key-create-persona-search'), { target: { value: 'bia' } });
+      fireEvent.click(screen.getByTestId('api-key-create-persona-persona-b'));
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(mutate).toHaveBeenCalledWith(
+        expect.objectContaining({ personaIds: ['persona-a', 'persona-b'] }),
+        expect.any(Object),
+      );
+    });
+
     it('shows each persona photo, or its initials when it has none, inside its tile', () => {
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('api-key-create-scope-selected'));
