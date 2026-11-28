@@ -1,6 +1,7 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useMemo } from 'react';
+import { useStoredChoice } from '@/hooks/use-stored-choice';
 import { dictionaries } from './index';
 import type { TranslationKey } from './index';
 import type { Locale } from './types';
@@ -36,13 +37,12 @@ function readStoredLocale(): Locale {
   return stored === 'pt' || stored === 'en' ? stored : DEFAULT_LOCALE;
 }
 
-export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale());
+function writeStoredLocale(locale: Locale): void {
+  window.localStorage.setItem(STORAGE_KEY, locale);
+}
 
-  const setLocale = useCallback((nextLocale: Locale) => {
-    setLocaleState(nextLocale);
-    window.localStorage.setItem(STORAGE_KEY, nextLocale);
-  }, []);
+export function I18nProvider({ children }: { children: React.ReactNode }) {
+  const [locale, setLocale] = useStoredChoice(readStoredLocale, writeStoredLocale, DEFAULT_LOCALE);
 
   const t = useCallback(
     (key: TranslationKey, vars?: Record<string, string | number>): string => {

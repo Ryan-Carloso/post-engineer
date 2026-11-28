@@ -11,6 +11,7 @@ import { cn } from '@/lib/utils';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { CARD_CLASS, StatTile } from '@/components/ui/stat-tile';
 import { MetricsRow } from './metrics-row';
+import { useStoredChoice } from '@/hooks/use-stored-choice';
 import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, writeMetricsView, type MetricsView } from './metrics-charts';
 import { MetricsCoverageCard } from './metrics-coverage-card';
 import { ExperimentsView } from './experiments-view';
@@ -55,13 +56,9 @@ const METRICS_MODE_PARAM = 'view';
 function MetricsPageContent(): React.ReactElement {
   const { t, locale } = useI18n();
   const [query, setQuery] = useState<MetricsQuery>(EMPTY_QUERY);
-  const [view, setView] = useState<MetricsView>(() => readMetricsView());
-  const changeView = (next: MetricsView): void => {
-    setView(next);
-    writeMetricsView(next);
-  };
+  const [view, setView, showView] = useStoredChoice<MetricsView>(readMetricsView, writeMetricsView, 'chart');
   const scrollToRow = (row: MetricsRowView): void => {
-    setView('list');
+    showView('list');
     window.requestAnimationFrame(() => {
       document.getElementById(rowElementId(row))?.scrollIntoView({ block: 'center' });
     });
@@ -178,7 +175,7 @@ function MetricsPageContent(): React.ReactElement {
                 personaOptions={personaOptions}
                 providerOptions={providerOptions}
               />
-              <MetricsViewToggle value={view} onChange={changeView} />
+              <MetricsViewToggle value={view} onChange={setView} />
             </div>
             <p className="text-xs text-muted-text">{t('metrics.windowCaption')}</p>
             {activeFilters.length > 0 && (

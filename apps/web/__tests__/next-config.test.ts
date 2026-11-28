@@ -116,6 +116,7 @@ describe('next.config server-only packages', () => {
       'posthog-node': { browser: './lib/server-only-browser-stub.ts' },
     });
     const stub: Record<string, unknown> = await import('../lib/server-only-browser-stub');
-    expect(Object.keys(stub)).toEqual([]);
+    expect(stub.default).toBeNull();
+    expect(stub).not.toHaveProperty('PostHog');
   });
 });

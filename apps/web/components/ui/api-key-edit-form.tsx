@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { ApiKeyItem } from '@/lib/api-keys-client';
 import type { ApprovalMode } from '@/lib/api-keys';
@@ -31,6 +31,13 @@ export default function ApiKeyEditForm({
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(apiKey.approvalMode);
   const [personaIds, setPersonaIds] = useState<string[] | null>(apiKey.personaIds);
 
+  const formRef = useRef<HTMLFormElement>(null);
+
+  useEffect(() => {
+    const reduceMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches === true;
+    formRef.current?.scrollIntoView({ behavior: reduceMotion ? 'auto' : 'smooth', block: 'nearest' });
+  }, []);
+
   const canSave = !pending && isScopeValid(personaIds);
 
   const handleSubmit = (event: React.FormEvent): void => {
@@ -40,6 +47,7 @@ export default function ApiKeyEditForm({
 
   return (
     <form
+      ref={formRef}
       onSubmit={handleSubmit}
       data-testid="edit-api-key-form"
       className="mb-4 flex flex-col gap-4 rounded-xl border border-line bg-surface p-4"

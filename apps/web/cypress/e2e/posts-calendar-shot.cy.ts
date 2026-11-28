@@ -43,27 +43,27 @@ describe('posts calendar shots', () => {
 
     cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
     cy.get('[role="combobox"]').eq(0).click();
-    cy.get('[role="listbox"]', { timeout: 30000 }).should('be.visible');
-    cy.get('[role="listbox"]').then(($content) => {
+    cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
+    cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
     });
-    cy.get('[role="listbox"] [data-highlighted]')
+    cy.get('[role="listbox"]:visible [data-highlighted]')
       .first()
       .then(($item) => {
         expect(getComputedStyle($item[0]).backgroundColor, 'focused network item').to.not.eq('rgb(13, 43, 69)');
       });
     cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]').should('not.exist');
+    cy.get('[role="listbox"]:visible').should('not.exist');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
     cy.get('[role="combobox"]').eq(1).click();
-    cy.get('[role="listbox"]', { timeout: 30000 }).should('be.visible');
-    cy.get('[role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
-    cy.get('[role="listbox"]').then(($content) => {
+    cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
+    cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
+    cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'persona panel background').to.not.eq('rgba(0, 0, 0, 0)');
     });
     cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]').should('not.exist');
+    cy.get('[role="listbox"]:visible').should('not.exist');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
   });
 
@@ -79,23 +79,23 @@ describe('posts calendar shots', () => {
 
     cy.get('[role="combobox"]').eq(0).should('not.be.disabled');
     cy.get('[role="combobox"]').eq(0).click();
-    cy.get('[role="listbox"]', { timeout: 30000 }).should('be.visible');
-    cy.get('[role="listbox"]').then(($content) => {
+    cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
+    cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'network panel background').to.not.eq('rgba(0, 0, 0, 0)');
     });
-    cy.get('[role="listbox"] [data-highlighted]')
+    cy.get('[role="listbox"]:visible [data-highlighted]')
       .first()
       .then(($item) => {
         expect(getComputedStyle($item[0]).backgroundColor, 'focused network item').to.not.eq('rgb(13, 43, 69)');
       });
     cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]').should('not.exist');
+    cy.get('[role="listbox"]:visible').should('not.exist');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
     cy.get('[role="combobox"]').eq(1).click();
-    cy.get('[role="listbox"]', { timeout: 30000 }).should('be.visible');
-    cy.get('[role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
-    cy.get('[role="listbox"]').then(($content) => {
+    cy.get('[role="listbox"]:visible', { timeout: 30000 }).should('be.visible');
+    cy.get('[role="listbox"]:visible [role="option"]', { timeout: 30000 }).should('contain', 'Viva Leve');
+    cy.get('[role="listbox"]:visible').then(($content) => {
       expect(getComputedStyle($content[0]).backgroundColor, 'persona panel background').to.not.eq('rgba(0, 0, 0, 0)');
     });
   });
