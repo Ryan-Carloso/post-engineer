@@ -1,11 +1,18 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import PersonaAvatar from '@/components/persona-avatar';
+import { CheckboxTileGroup } from '@/components/ui/checkbox';
+import { RadioCardGroup } from '@/components/ui/radio-group';
 import { useI18n } from '@/lib/i18n/provider';
+
+type PersonaScope = 'all' | 'selected';
 
 export interface PickerPersona {
   id: string;
   name: string;
+  avatarUrl?: string;
+  photoUrl?: string;
 }
 
 export function isScopeValid(value: string[] | null): boolean {
@@ -38,52 +45,51 @@ export default function ApiKeyPersonaPicker({
   }
 
   const restricted = value !== null;
-  const toggle = (id: string): void => {
-    const current = value ?? [];
-    onChange(current.includes(id) ? current.filter((item) => item !== id) : [...current, id]);
-  };
 
   return (
     <fieldset disabled={disabled} className="flex flex-col gap-2">
       <legend className="block text-xs font-medium text-ink-soft">{t('apiKeys.personasLabel')}</legend>
-      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line bg-card px-3 py-2">
-        <input
-          type="radio"
-          name={`${idPrefix}-scope`}
-          data-testid={`${idPrefix}-scope-all`}
-          checked={!restricted}
-          onChange={() => onChange(null)}
-          className="mt-0.5"
-        />
-        <span>
-          <span className="block text-sm font-semibold text-ink">{t('apiKeys.personasAll')}</span>
-          <span className="block text-xs text-muted-text">{t('apiKeys.personasAllHint')}</span>
-        </span>
-      </label>
-      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-line bg-card px-3 py-2">
-        <input
-          type="radio"
-          name={`${idPrefix}-scope`}
-          data-testid={`${idPrefix}-scope-selected`}
-          checked={restricted}
-          onChange={() => onChange([])}
-          className="mt-0.5"
-        />
-        <span className="block text-sm font-semibold text-ink">{t('apiKeys.personasSelected')}</span>
-      </label>
+      <RadioCardGroup<PersonaScope>
+        name={`${idPrefix}-scope`}
+        value={restricted ? 'selected' : 'all'}
+        onValueChange={(scope) => onChange(scope === 'all' ? null : [])}
+        disabled={disabled}
+        aria-label={t('apiKeys.personasLabel')}
+        className="mt-2 sm:grid-cols-2"
+        options={[
+          {
+            value: 'all',
+            label: t('apiKeys.personasAll'),
+            hint: t('apiKeys.personasAllHint'),
+            testId: `${idPrefix}-scope-all`,
+          },
+          { value: 'selected', label: t('apiKeys.personasSelected'), testId: `${idPrefix}-scope-selected` },
+        ]}
+      />
       {restricted ? (
-        <div className="ml-6 flex flex-col gap-1.5" data-testid={`${idPrefix}-persona-list`}>
-          {personas.map((persona) => (
-            <label key={persona.id} className="flex cursor-pointer items-center gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                data-testid={`${idPrefix}-persona-${persona.id}`}
-                checked={value.includes(persona.id)}
-                onChange={() => toggle(persona.id)}
-              />
-              {persona.name}
-            </label>
-          ))}
+        <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface/40 p-3">
+          <CheckboxTileGroup
+            name={`${idPrefix}-personas`}
+            value={value}
+            onValueChange={onChange}
+            disabled={disabled}
+            aria-label={t('apiKeys.personasSelected')}
+            data-testid={`${idPrefix}-persona-list`}
+            options={personas.map((persona) => ({
+              value: persona.id,
+              label: persona.name,
+              icon: (
+                <PersonaAvatar
+                  avatarUrl={persona.avatarUrl}
+                  photoUrl={persona.photoUrl}
+                  name={persona.name}
+                  size={32}
+                  className="ring-1"
+                />
+              ),
+              testId: `${idPrefix}-persona-${persona.id}`,
+            }))}
+          />
           {value.length === 0 ? (
             <p className="text-xs text-muted-text">{t('apiKeys.personasSelectedHint')}</p>
           ) : null}

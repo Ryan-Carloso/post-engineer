@@ -30,7 +30,7 @@ import {
 
 const SECRET = 'pe_live_abcdef1234567890abcdef1234567890';
 const PERSONAS = [
-  { id: 'persona-a', name: 'Ana' },
+  { id: 'persona-a', name: 'Ana', avatarUrl: 'https://cdn.example.com/ana.png' },
   { id: 'persona-b', name: 'Bia' },
 ];
 
@@ -162,6 +162,16 @@ describe('ApiKeysSection', () => {
       const list = screen.getByTestId('api-key-create-persona-list');
       expect(within(list).getByText('Ana')).toBeInTheDocument();
       expect(within(list).getByText('Bia')).toBeInTheDocument();
+    });
+
+    it('shows each persona photo, or its initials when it has none, inside its tile', () => {
+      render(<ApiKeysSection />);
+      fireEvent.click(screen.getByTestId('api-key-create-scope-selected'));
+      const anaTile = screen.getByTestId('api-key-create-persona-persona-a');
+      expect(within(anaTile).getByRole('img', { name: 'Ana' })).toHaveAttribute('src', 'https://cdn.example.com/ana.png');
+      const biaTile = screen.getByTestId('api-key-create-persona-persona-b');
+      expect(within(biaTile).queryByRole('img')).not.toBeInTheDocument();
+      expect(biaTile).toHaveTextContent('B');
     });
 
     it('blocks submit until a persona is chosen, then sends only the chosen ids', () => {
