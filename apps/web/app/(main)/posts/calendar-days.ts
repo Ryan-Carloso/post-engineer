@@ -30,7 +30,7 @@ export function dateFromKey(key: string): Date {
   return new Date(year, month - 1, day);
 }
 
-export function addDays(date: Date, days: number): Date {
+function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
@@ -54,20 +54,6 @@ export function gridRange(grid: CalendarDay[][]): { from: string; to: string } {
   const first = grid[0][0].date;
   const last = grid[grid.length - 1][6].date;
   return { from: first.toISOString(), to: addDays(last, 1).toISOString() };
-}
-
-export function weekStart(date: Date, weekStartsOn: 0 | 1): Date {
-  const offset = (date.getDay() - weekStartsOn + 7) % 7;
-  return addDays(date, -offset);
-}
-
-export function weekRange(date: Date, weekStartsOn: 0 | 1): { from: string; to: string } {
-  const start = weekStart(date, weekStartsOn);
-  return { from: start.toISOString(), to: addDays(start, 7).toISOString() };
-}
-
-export function unionRange(a: { from: string; to: string }, b: { from: string; to: string }): { from: string; to: string } {
-  return { from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to };
 }
 
 export function bucketByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(slots: T[], timeZone?: string): Map<string, T[]> {

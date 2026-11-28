@@ -4,9 +4,6 @@ import { useI18n } from '@/lib/i18n/provider';
 
 const SHAPE = 'animate-pulse bg-line';
 
-export const CALENDAR_LAYOUT_CLASS =
-  'xl:grid xl:grid-cols-[minmax(0,1fr)_21rem] xl:items-start xl:gap-6';
-
 function LoadingLabel() {
   const { t } = useI18n();
   return <p className="mb-3 text-sm font-medium text-muted-foreground">{t('posts.loadingPosts')}</p>;
@@ -16,7 +13,7 @@ export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
   return (
     <div role="status">
       <LoadingLabel />
-      <div className={CALENDAR_LAYOUT_CLASS}>
+      <div>
         <div aria-hidden data-skeleton-calendar className="min-w-0 rounded-xl border border-line bg-card p-2 sm:p-4">
           <div className="mb-3 flex items-center justify-between">
             <div className={`h-5 w-32 rounded ${SHAPE}`} />
@@ -34,16 +31,16 @@ export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
               <div
                 key={`day-${i}`}
                 data-skeleton-day
-                className={`flex h-20 flex-col items-center justify-start gap-1 rounded-md pt-1 opacity-60 sm:h-24 ${SHAPE}`}
+                className={`flex h-20 flex-col items-center justify-start gap-1 rounded-md pt-1 opacity-60 sm:h-24 lg:h-32 ${SHAPE}`}
               >
                 <div className={`size-5 rounded-full bg-line/80`} data-skeleton-day-number />
               </div>
             ))}
           </div>
         </div>
-        <div aria-hidden data-skeleton-panel className="mt-6 min-w-0 xl:mt-0 xl:min-h-88">
+        <div aria-hidden data-skeleton-panel className="mt-6 min-w-0 md:hidden">
           <div className={`h-5 w-64 max-w-full rounded ${SHAPE}`} />
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-1">
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
             {Array.from({ length: 2 }, (_, i) => (
               <div key={`card-${i}`} className={`h-36 rounded-xl opacity-60 ${SHAPE}`} />
             ))}
