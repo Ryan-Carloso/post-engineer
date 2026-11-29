@@ -38,7 +38,7 @@ describe('vendored CalendarCN list', () => {
   it('matches vendored files and rejects our own files', () => {
     assert.equal(isVendoredCalendarCN('apps/web/components/calendar-provider.tsx'), true);
     assert.equal(isVendoredCalendarCN('apps/web/lib/event-utils.ts'), true);
-    assert.equal(isVendoredCalendarCN('apps/web/hooks/use-calendar-shortcuts.ts'), true);
+    assert.equal(isVendoredCalendarCN('apps/web/hooks/use-month-event-drag.ts'), true);
     assert.equal(isVendoredCalendarCN('apps/web/app/(main)/posts/calendar-provider.tsx'), false);
     assert.equal(isVendoredCalendarCN('apps/web/app/(main)/posts/calendar-adapter.ts'), false);
     assert.equal(isVendoredCalendarCN('apps/web/lib/i18n/posts-calendar-i18n.ts'), false);

@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useMemo, useState } from 'react';
+import { useMounted } from '@/hooks/use-mounted';
 import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
@@ -55,7 +56,9 @@ const METRICS_MODE_PARAM = 'view';
 function MetricsPageContent(): React.ReactElement {
   const { t, locale } = useI18n();
   const [query, setQuery] = useState<MetricsQuery>(EMPTY_QUERY);
+  const mounted = useMounted();
   const [view, setView] = useState<MetricsView>(() => readMetricsView());
+  const effectiveView = mounted ? view : 'chart';
   const changeView = (next: MetricsView): void => {
     setView(next);
     writeMetricsView(next);
@@ -178,7 +181,7 @@ function MetricsPageContent(): React.ReactElement {
                 personaOptions={personaOptions}
                 providerOptions={providerOptions}
               />
-              <MetricsViewToggle value={view} onChange={changeView} />
+              <MetricsViewToggle value={effectiveView} onChange={changeView} />
             </div>
             <p className="text-xs text-muted-text">{t('metrics.windowCaption')}</p>
             {activeFilters.length > 0 && (
@@ -218,7 +221,7 @@ function MetricsPageContent(): React.ReactElement {
             </div>
           )}
 
-          {view === 'chart' ? (
+          {effectiveView === 'chart' ? (
             <MetricsCharts
               rows={rows}
               isLoading={metricsQuery.isLoading}

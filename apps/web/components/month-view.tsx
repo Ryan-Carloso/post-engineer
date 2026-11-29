@@ -10,8 +10,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import {
-  addDays,
   addWeeks,
+  getWeeksInMonth,
+  isSameMonth,
   isWeekend,
   startOfDay,
   startOfMonth,
@@ -20,13 +21,10 @@ import {
 import { cn } from "@/lib/utils";
 import { useMonthEventDrag } from "@/hooks/use-month-event-drag";
 import { useMonthEventResize } from "@/hooks/use-month-event-resize";
-import { useVerticalScroll } from "@/hooks/use-vertical-scroll";
 import { useEventKeyboard } from "@/hooks/use-event-keyboard";
 import {
-  MONTH_VIEW_ROWS,
   filterDeclinedEvents,
   generateConsecutiveWeeks,
-  generateWeekRow,
   parseCellDate,
 } from "@/lib/event-utils";
 import { isMultiDayEvent } from "@/lib/event-utils";
@@ -49,10 +47,6 @@ import {
 import { EventSeriesScopeDialog } from "./event-series-scope-dialog";
 import type { CalendarEvent } from "./calendar-types";
 import type { MonthViewProps } from "./week-view-types";
-import type { MonthWeekRow } from "@/lib/event-utils";
-
-/** Base buffer rows on each side (extends dynamically with scroll distance) */
-const BUFFER_ROWS = 2;
 
 interface ContextMenuState {
   x: number;
@@ -104,26 +98,18 @@ export function MonthView({
 
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
 
+  const displayMonth = useMemo(() => startOfMonth(currentDate), [currentDate]);
+
   const weekRows = useMemo(
     () =>
       generateConsecutiveWeeks(
-        currentDate,
-        MONTH_VIEW_ROWS,
+        displayMonth,
+        getWeeksInMonth(displayMonth, { weekStartsOn }),
         weekStartsOn,
         locale,
       ),
-    [currentDate, weekStartsOn, locale],
+    [displayMonth, weekStartsOn, locale],
   );
-
-  // Derive the display month from the center of the visible rows.
-  // This determines the header title and adjacent-month dimming.
-  const displayMonth = useMemo(() => {
-    const middleRow = weekRows[Math.floor(weekRows.length / 2)];
-    if (!middleRow) return startOfMonth(currentDate);
-    // Use the Thursday of the middle row (ISO convention for determining the week's month)
-    const midDate = middleRow.days[Math.min(4, middleRow.days.length - 1)].date;
-    return startOfMonth(midDate);
-  }, [weekRows, currentDate]);
 
   // Tell the provider which view is on screen. `reportView` changes with the
   // provider's state, so this also re-checks after every switch. A layout
@@ -177,132 +163,26 @@ export function MonthView({
   const isResizing = resizeState?.isResizing ?? false;
   const resizeEventId = isResizing ? resizeState?.eventId : undefined;
 
-  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
-  const visibleRowCount = weekRows.length;
-
-  const [rowHeight, setRowHeight] = useState(0);
-
-  // Measure row height from container
-  useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el || visibleRowCount === 0) return;
-    const observer = new ResizeObserver(() => {
-      setRowHeight(el.clientHeight / visibleRowCount);
-    });
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [visibleRowCount]);
-
-  const scrollNavigatedRef = useRef(false);
-
-  const handleScrollNavigate = useCallback(
-    (rowsDelta: number) => {
-      scrollNavigatedRef.current = true;
-      const newDate = addWeeks(currentDate, rowsDelta);
-      goToDate(newDate);
-    },
-    [currentDate, goToDate],
-  );
-
-  const { scrollOffset, slideOffset, isAnimating, triggerSlideAnimation } =
-    useVerticalScroll({
-      containerRef: scrollContainerRef,
-      rowHeight,
-      onNavigate: handleScrollNavigate,
-      disabled: isDragging || isResizing,
-    });
-
-  // Detect external currentDate changes (button/keyboard nav) and trigger slide animation
-  const prevDateRef = useRef(currentDate);
-  const wasProviderInSyncRef = useRef(isProviderInSync);
-  useEffect(() => {
-    const wasProviderInSync = wasProviderInSyncRef.current;
-    wasProviderInSyncRef.current = isProviderInSync;
-
-    if (scrollNavigatedRef.current) {
-      scrollNavigatedRef.current = false;
-      prevDateRef.current = currentDate;
-      return;
-    }
-
-    const prevDate = prevDateRef.current;
-    prevDateRef.current = currentDate;
-
-    if (prevDate.getTime() === currentDate.getTime()) return;
-    // Dates set while the provider adopts this view (an undone switch, such
-    // as "+N more" without a week view to open) are not navigation
-    if (!wasProviderInSync || !isProviderInSync) return;
-
-    // Calculate how many weeks changed
-    const weeksDelta = Math.round(
-      (currentDate.getTime() - prevDate.getTime()) / (7 * 24 * 60 * 60 * 1000),
-    );
-
-    if (weeksDelta !== 0) {
-      triggerSlideAnimation(weeksDelta);
-    }
-  }, [currentDate, isProviderInSync, triggerSlideAnimation]);
-
-  /** Whether a day is in one of the on-screen week rows */
+  /** Whether a day belongs to the month on screen */
   const isDayVisible = useCallback(
-    (date: Date) => {
-      const firstRow = weekRows[0];
-      const lastRow = weekRows[weekRows.length - 1];
-      if (!firstRow || !lastRow) return false;
-      const first = startOfDay(firstRow.days[0].date);
-      const afterLast = addDays(
-        startOfDay(lastRow.days[lastRow.days.length - 1].date),
-        1,
-      );
-      return date >= first && date < afterLast;
-    },
-    [weekRows],
-  );
-
-  /** Scrolls a row toward a day just off screen (keyboard moves go a week at most) */
-  const revealDay = useCallback(
-    (date: Date) => {
-      const firstDay = weekRows[0]?.days[0]?.date ?? currentDate;
-      goToDate(addWeeks(currentDate, date < firstDay ? -1 : 1));
-    },
-    [weekRows, currentDate, goToDate],
+    (date: Date) => isSameMonth(date, displayMonth),
+    [displayMonth],
   );
 
   const handleEventKeyDown = useEventKeyboard({
     containerRef: boundaryRef,
     isDayVisible,
-    revealDay,
+    revealDay: goToDate,
   });
 
-  // Symmetric buffer: extends in both directions (mirrors week view's dynamicBuffer)
-  const extraScrollRows =
-    rowHeight > 0 ? Math.ceil(Math.abs(scrollOffset) / rowHeight) : 0;
-  const dynamicBuffer = BUFFER_ROWS + extraScrollRows;
-
-  // Build buffered week rows: dynamicBuffer above + MONTH_VIEW_ROWS + dynamicBuffer below
-  const bufferedWeekRows = useMemo(() => {
-    if (weekRows.length === 0) return weekRows;
-    const rows: MonthWeekRow[] = [];
-    const firstDate = weekRows[0].days[0].date;
-    for (let i = dynamicBuffer; i > 0; i--) {
-      rows.push(generateWeekRow(addWeeks(firstDate, -i), weekStartsOn, locale));
-    }
-    rows.push(...weekRows);
-    const lastDate = weekRows[weekRows.length - 1].days[0].date;
-    for (let i = 1; i <= dynamicBuffer; i++) {
-      rows.push(generateWeekRow(addWeeks(lastDate, i), weekStartsOn, locale));
-    }
-    return rows;
-  }, [weekRows, dynamicBuffer, weekStartsOn, locale]);
-
   // What the grid draws: repeating events on each of their dates in the
-  // buffered rows, generated for them and never stored (ADR-007)
+  // rows on screen, generated for them and never stored (ADR-007)
   const rangeStartTime = startOfDay(
-    bufferedWeekRows[0]?.days[0]?.date ?? currentDate,
+    weekRows[0]?.days[0]?.date ?? currentDate,
   ).getTime();
   const rangeEndTime = addWeeks(
     startOfDay(
-      bufferedWeekRows[bufferedWeekRows.length - 1]?.days[0]?.date ??
+      weekRows[weekRows.length - 1]?.days[0]?.date ??
         currentDate,
     ),
     1,
@@ -331,14 +211,6 @@ export function MonthView({
       showDeclinedEvents,
     ],
   );
-
-  // Base offset hides the top buffer; scrollOffset + slideOffset shift within
-  const baseTranslateY = -(dynamicBuffer * rowHeight);
-  const transformY = baseTranslateY + scrollOffset + slideOffset;
-  const scrollStyle: React.CSSProperties = {
-    transform: `translateY(${transformY}px)`,
-    transition: isAnimating ? "transform 200ms ease-out" : undefined,
-  };
 
   // During resize, substitute the resized event's dates so the grid
   // recalculates layout in real-time (live preview with reflow).
@@ -430,9 +302,9 @@ export function MonthView({
         </div>
 
         {/* Month grid — fills remaining space */}
-        <div ref={scrollContainerRef} className="flex-1 overflow-hidden">
+        <div className="flex-1 overflow-hidden">
           <MonthViewGrid
-            weekRows={bufferedWeekRows}
+            weekRows={weekRows}
             events={displayEvents}
             currentMonth={displayMonth}
             showWeekNumbers={showWeekNumbers}
@@ -453,9 +325,6 @@ export function MonthView({
             onEventChange={updateEvent}
             onEventPopoverExpand={onEventPopoverExpand}
             onEventPopoverClose={closeEventPopover}
-            visibleRowCount={visibleRowCount}
-            visibleRowStart={dynamicBuffer}
-            scrollStyle={scrollStyle}
             gridRef={gridRef}
           />
         </div>

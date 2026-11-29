@@ -18,6 +18,7 @@ import { personaLayoutHintStrings } from './persona-layout-hint-i18n';
 import { pricingContactStrings } from './pricing-contact-i18n';
 import { themeStrings } from './theme-i18n';
 import { postsCalendarStrings } from './posts-calendar-i18n';
+import { approvalReviewStrings } from './approval-review-i18n';
 import { postComposerStrings } from './post-composer-i18n';
 import { onboardingStrings } from './onboarding-i18n';
 import { userPromptsStrings } from './user-prompts-i18n';
@@ -36,7 +37,7 @@ export const ptDictionary = {
   experiments: experimentsStrings.pt.experiments,
   postPrompt: experimentsStrings.pt.postPrompt,
   accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
-  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts },
+  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts },
   composer: postComposerStrings.pt.composer,
   personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
   landing: { ...basePtDictionary.landing, ...pricingContactStrings.pt.landing },
@@ -59,7 +60,7 @@ export const enDictionary = {
   experiments: experimentsStrings.en.experiments,
   postPrompt: experimentsStrings.en.postPrompt,
   accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
-  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts },
+  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts },
   composer: postComposerStrings.en.composer,
   personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
   landing: { ...baseEnDictionary.landing, ...pricingContactStrings.en.landing },
@@ -86,6 +87,7 @@ type PersonaBoundAccountsKeys = typeof personaBoundAccountsStrings.en;
 type PricingContactKeys = typeof pricingContactStrings.en;
 type ThemeKeys = typeof themeStrings.en;
 type PostsCalendarKeys = typeof postsCalendarStrings.en;
+type ApprovalReviewKeys = typeof approvalReviewStrings.en;
 type PostComposerKeys = typeof postComposerStrings.en;
 type OnboardingKeys = typeof onboardingStrings.en;
 type UserPromptsKeys = typeof userPromptsStrings.en;
@@ -140,6 +142,10 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof PostsCalendarKeys]: {
     [Key in keyof PostsCalendarKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof ApprovalReviewKeys]: {
+    [Key in keyof ApprovalReviewKeys[Section]]: string;
   };
 } & {
   [Section in keyof PostComposerKeys]: {

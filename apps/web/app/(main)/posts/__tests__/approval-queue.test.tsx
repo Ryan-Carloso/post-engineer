@@ -195,6 +195,16 @@ describe('ApprovalQueue', () => {
     expect(screen.getByTestId('approval-reject')).toBeInTheDocument();
   });
 
+  it('links to the review deck with the queue count', () => {
+    queueState.slots = [slot(), slot({ id: 'slot-2' })];
+    queueState.count = 2;
+    renderQueue();
+
+    const link = screen.getByTestId('approval-review-link');
+    expect(link).toHaveAttribute('href', '/posts/review');
+    expect(link).toHaveTextContent('posts.reviewEntry {"count":2}');
+  });
+
   it('shows the media kind when no signed preview URL exists yet', () => {
     queueState.slots = [slot({ media: { kind: 'image', url: null, contentType: 'image/jpeg' } })];
     renderQueue();
