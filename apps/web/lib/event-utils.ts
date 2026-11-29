@@ -645,7 +645,7 @@ export function calculateAllDayEventRows(
 // ---------------------------------------------------------------------------
 
 /** Week rows the month view shows at once */
-export const MONTH_VIEW_ROWS = 6;
+const MONTH_VIEW_ROWS = 6;
 
 /** Height of a single event row in the month grid (px): h-5 (20px) + gap-px (1px) */
 export const MONTH_EVENT_ROW_HEIGHT = 21;
@@ -764,9 +764,8 @@ export function generateConsecutiveWeeks(
 
 /**
  * Generates a single MonthWeekRow for the week containing the given date.
- * Used by vertical scroll to extend the buffer one row at a time.
  */
-export function generateWeekRow(
+function generateWeekRow(
   date: Date,
   weekStartsOn: WeekStartsOn,
   locale: Locale,

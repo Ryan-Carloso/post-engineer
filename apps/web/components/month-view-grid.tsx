@@ -48,12 +48,6 @@ export interface MonthViewGridProps {
   /** Callback to close the popover (clears the selection) */
   /** Closes the given event's popover (clears it only while it is still selected) */
   onEventPopoverClose?: (eventId: string) => void;
-  /** Number of rows visible in the viewport (for row height calculation) */
-  visibleRowCount?: number;
-  /** Index in `weekRows` of the first on-screen row (the rest are scroll buffer) */
-  visibleRowStart?: number;
-  /** CSS style for scroll transform */
-  scrollStyle?: React.CSSProperties;
   /** Forwarded ref for the grid container (used by drag hook) */
   gridRef?: React.RefObject<HTMLDivElement | null>;
   className?: string;
@@ -81,9 +75,6 @@ export function MonthViewGrid({
   onEventChange,
   onEventPopoverExpand,
   onEventPopoverClose,
-  visibleRowCount,
-  visibleRowStart = 0,
-  scrollStyle,
   gridRef,
   className,
 }: MonthViewGridProps) {
@@ -91,7 +82,7 @@ export function MonthViewGrid({
   const containerRef = gridRef ?? localRef;
 
   const [cellHeight, setCellHeight] = useState(DEFAULT_CELL_HEIGHT);
-  const rowCountForHeight = visibleRowCount ?? weekRows.length;
+  const rowCountForHeight = weekRows.length;
 
   useEffect(() => {
     const el = containerRef.current;
@@ -121,24 +112,16 @@ export function MonthViewGrid({
   return (
     <div
       ref={containerRef}
-      // Clip, not hide: a hidden box can still be scrolled by script or the
-      // browser (e.g. scrollIntoView), shifting the rows. They only move by
-      // scrollStyle.
       className={cn("relative h-full overflow-clip", className)}
     >
-      <div style={scrollStyle}>
+      <div>
         <div
           className="grid"
           style={{
             gridTemplateRows: `repeat(${weekRows.length}, ${cellHeight || 0}px)`,
           }}
         >
-          {weekRows.map((weekRow, rowIndex) => {
-            // Rows above and below the screen are scroll buffer: inert, so
-            // their events can't be tabbed to or read out
-            const isOnScreen =
-              rowIndex >= visibleRowStart &&
-              rowIndex < visibleRowStart + (visibleRowCount ?? weekRows.length);
+          {weekRows.map((weekRow) => {
             const visibleDays = showWeekends
               ? weekRow.days
               : weekRow.days.filter(
@@ -152,7 +135,7 @@ export function MonthViewGrid({
             return (
               <div
                 key={weekRow.days[0].date.toISOString()}
-                inert={!isOnScreen}
+                data-month-week
                 className="grid min-h-0"
                 style={{ gridTemplateColumns }}
               >

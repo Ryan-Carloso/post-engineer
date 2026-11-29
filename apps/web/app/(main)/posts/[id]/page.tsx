@@ -15,6 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
 import { SlotImagePreview } from './slot-image-preview';
+import { PublishedEmbed } from './published-embed';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
@@ -29,6 +30,7 @@ import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
 import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
+import { ApprovalSection } from './approval-section';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -73,6 +75,9 @@ export default function PostDetailPage() {
         statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
         statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
       />
+      {slot && slotDetail && (
+        <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
+      )}
       {slot && slotDetail && (
         <SlotDetail
           slot={slot}
@@ -223,7 +228,9 @@ export const SlotDetail = ({
         <div className="mt-4 overflow-hidden rounded-2xl bg-black">
           <video src={slot.media.url} controls className="mx-auto h-auto max-h-[70vh] w-full" />
         </div>
-      ) : null}
+      ) : (
+        <PublishedEmbed links={publishLinks} />
+      )}
       <PostFailureNotice status={slot.status} error={slot.error} userNotices={slot.userNotices} />
       <div className="mt-6">
         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.captionLabel')}</p>

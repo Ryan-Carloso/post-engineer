@@ -1,7 +1,7 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useMemo } from 'react';
-import { useStoredChoice } from '@/hooks/use-stored-choice';
+import React, { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { useMounted } from '@/hooks/use-mounted';
 import { dictionaries } from './index';
 import type { TranslationKey } from './index';
 import type { Locale } from './types';
@@ -37,22 +37,25 @@ function readStoredLocale(): Locale {
   return stored === 'pt' || stored === 'en' ? stored : DEFAULT_LOCALE;
 }
 
-function writeStoredLocale(locale: Locale): void {
-  window.localStorage.setItem(STORAGE_KEY, locale);
-}
-
 export function I18nProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocale] = useStoredChoice(readStoredLocale, writeStoredLocale, DEFAULT_LOCALE);
+  const mounted = useMounted();
+  const [locale, setLocaleState] = useState<Locale>(() => readStoredLocale());
+  const effectiveLocale = mounted ? locale : DEFAULT_LOCALE;
+
+  const setLocale = useCallback((nextLocale: Locale) => {
+    setLocaleState(nextLocale);
+    window.localStorage.setItem(STORAGE_KEY, nextLocale);
+  }, []);
 
   const t = useCallback(
     (key: TranslationKey, vars?: Record<string, string | number>): string => {
-      const template = resolveKey(dictionaries[locale], key);
+      const template = resolveKey(dictionaries[effectiveLocale], key);
       return interpolate(template, vars);
     },
-    [locale]
+    [effectiveLocale]
   );
 
-  const value = useMemo<I18nContextValue>(() => ({ locale, setLocale, t }), [locale, setLocale, t]);
+  const value = useMemo<I18nContextValue>(() => ({ locale: effectiveLocale, setLocale, t }), [effectiveLocale, setLocale, t]);
 
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

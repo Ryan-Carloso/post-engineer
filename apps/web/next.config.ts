@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import fs from "node:fs";
 import path from "node:path";
+import { EMBED_FRAME_ORIGINS } from "./lib/embed-frame-origins";
 
 function readPlatformVersion(): string {
   const injected = process.env.VERSION?.trim();
@@ -108,7 +109,7 @@ const nextConfig: NextConfig = {
       "media-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https: wss:",
-      "frame-src 'self'",
+      `frame-src 'self' ${EMBED_FRAME_ORIGINS.join(' ')}`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",

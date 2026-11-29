@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 
 import { ptDictionary, enDictionary, dictionaries, LOCALES } from '@/lib/i18n';
 import { STORAGE_KEY, DEFAULT_LOCALE } from '@/lib/i18n/types';
@@ -148,6 +149,19 @@ describe('I18nProvider', () => {
     );
     expect(screen.getByTestId('locale').textContent).toBe('en');
     expect(screen.getByTestId('brand').textContent).toBe('Post Engineer');
+  });
+
+  it('server render uses the default locale even when a locale is stored', () => {
+    window.localStorage.setItem(STORAGE_KEY, 'en');
+    const Subtitle = () => <span>{useI18n().t('nav.brandSubtitle')}</span>;
+    const html = renderToString(
+      <I18nProvider>
+        <Subtitle />
+      </I18nProvider>,
+    );
+    expect(html).toContain(ptDictionary.nav.brandSubtitle);
+    expect(html).not.toContain(enDictionary.nav.brandSubtitle);
+    window.localStorage.removeItem(STORAGE_KEY);
   });
 
   it('setLocale switches translations and persists to localStorage', () => {

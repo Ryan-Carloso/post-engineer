@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import Image from 'next/image';
 import { useState } from 'react';
-import { Check, Clock, Film, Image as ImageIcon, TriangleAlert, X } from 'lucide-react';
+import { Check, Clock, Film, Image as ImageIcon, Layers, TriangleAlert, X } from 'lucide-react';
 import { useApprovalQueue, isSlotExpired } from '@/lib/approval-queue';
 import { useMounted } from '@/hooks/use-mounted';
 import { useApproveSlotMutation, useRejectSlotMutation } from '@/lib/api-approval';
@@ -213,6 +213,12 @@ export function ApprovalQueue({ joins }: { joins: PostJoins }) {
         >
           {queue.count}
         </span>
+        <Button asChild size="sm" variant="outline" className="ml-auto">
+          <Link href="/posts/review" data-testid="approval-review-link">
+            <Layers className="size-4" aria-hidden />
+            {t('posts.reviewEntry', { count: queue.count })}
+          </Link>
+        </Button>
       </div>
       <div className="mt-3 grid gap-2">
         {queue.slots.map((slot) => (

@@ -5,6 +5,7 @@ import WhatsAppFloatingButton from "@/components/ui/whatsapp-button";
 import {
   LANDING_DESCRIPTION,
   LANDING_TITLE,
+  OG_IMAGE_ALT,
   OG_IMAGE_PATH,
   SITE_URL,
 } from "@/lib/seo";
@@ -31,7 +32,7 @@ export const metadata: Metadata = {
         url: OG_IMAGE_PATH,
         width: 1200,
         height: 630,
-        alt: "Post Engineer — vídeos com IA publicados automaticamente no YouTube e Instagram",
+        alt: OG_IMAGE_ALT,
       },
     ],
   },

@@ -33,6 +33,10 @@ vi.mock('@/lib/api-first-comment', () => ({
   useUpdateFirstCommentMutation: vi.fn(),
 }));
 
+vi.mock('@/lib/api-approval', () => ({
+  useApproveSlotMutation: vi.fn(),
+}));
+
 vi.mock('@/lib/access-query', () => ({
   useAccessQuery: vi.fn(() => ({ data: { active: true, endsAt: '2030-01-01T00:00:00.000Z', reason: 'beta' } })),
 }));
@@ -84,6 +88,7 @@ import { useParams } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/provider';
 import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
 import { useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
+import { useApproveSlotMutation } from '@/lib/api-approval';
 
 const SLOT_SCHEDULE = {
   id: 's1',
@@ -212,6 +217,13 @@ function mockMutations() {
       options?.onSuccess?.();
     }),
     mutateAsync: vi.fn().mockResolvedValue(undefined),
+    isPending: false,
+    isError: false,
+    error: null,
+  } as never);
+  vi.mocked(useApproveSlotMutation).mockReturnValue({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn().mockResolvedValue('ready'),
     isPending: false,
     isError: false,
     error: null,
@@ -357,6 +369,57 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('link', { name: /YouTube/ })).not.toBeInTheDocument();
   });
 
+  it('embeds the published image post when its file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        media: { kind: 'image', url: null, contentType: 'image/jpeg' },
+        publishLinks: [{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.instagram.com/p/Cabc123/embed/',
+    );
+  });
+
+  it('keeps the local upload player instead of the embed while the file still exists', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'u1',
+        status: 'awaiting_approval',
+        media: { kind: 'upload', url: 'https://signed.test/clip.mp4', contentType: 'video/mp4' },
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'u1' });
+    const { container } = render(<DetailPage />);
+
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('embeds the published post when the original file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    );
+  });
+
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
@@ -421,6 +484,53 @@ describe('PostDetailPage', () => {
 
     expect(screen.queryByRole('button', { name: 'posts.editCaption' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
+  it('approves an awaiting_approval slot from the detail page', async () => {
+    mockQueries({
+      slot: slotPayload({ id: 'a1', status: 'awaiting_approval' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    expect(screen.getByRole('region', { name: 'posts.approvalTitle' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.approvalApprove' }));
+
+    const mutate = vi.mocked(useApproveSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
+    expect(mutate).toHaveBeenCalledWith('a1');
+  });
+
+  it('shows no approve action on a slot that is not awaiting approval', () => {
+    render(<DetailPage />);
+
+    expect(screen.queryByRole('region', { name: 'posts.approvalTitle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.approvalApprove' })).not.toBeInTheDocument();
+  });
+
+  it('disables approve and explains the expired time on a past awaiting_approval slot', () => {
+    mockQueries({
+      slot: slotPayload({ id: 'a1', status: 'awaiting_approval', slotAt: '2020-01-01T10:00:00.000Z' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTestId('detail-approval-expired')).toHaveTextContent('posts.approvalExpired');
+    expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeDisabled();
+  });
+
+  it('keeps a past ASAP hold approvable from the detail page', () => {
+    mockQueries({
+      slot: slotPayload(
+        { id: 'a1', status: 'awaiting_approval', slotAt: '2020-01-01T10:00:00.000Z' },
+        { schedule: { ...SLOT_SCHEDULE, publishMode: 'asap' } },
+      ),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
+    render(<DetailPage />);
+
+    expect(screen.queryByTestId('detail-approval-expired')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeEnabled();
   });
 
   it('prefills the reschedule input with the slot time in the schedule timezone', async () => {

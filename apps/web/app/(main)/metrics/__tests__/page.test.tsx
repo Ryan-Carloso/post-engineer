@@ -1,6 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 import userEvent from '@testing-library/user-event';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
@@ -392,6 +393,19 @@ describe('MetricsPage', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(screen.queryByText('metrics.chartsOverTimeTitle')).toBeNull();
+  });
+
+  it('server render uses the chart view even when list is stored', () => {
+    window.localStorage.setItem('metrics-view-mode', 'list');
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <MetricsPage />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('metrics.chartsOverTimeTitle');
+    expect(html).not.toContain('metrics.tableTitle');
   });
 
   it('shows the truncation caption in the chart view when the payload was truncated', async () => {
