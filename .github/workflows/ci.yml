@@ -266,7 +266,7 @@ jobs:
 
       # Lint already runs in web-ci (its build and its lint job).
       - name: Production build
-        run: pnpm build --no-lint
+        run: pnpm build
 
       - name: Save Next.js build cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -416,7 +416,7 @@ jobs:
       # be instrumented (and use the layout.tsx font fallback).
       # Lint already runs in web-ci (its build and its lint job).
       - name: Instrumented production build
-        run: pnpm build --no-lint
+        run: pnpm build
 
       - name: Save Next.js build cache
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
