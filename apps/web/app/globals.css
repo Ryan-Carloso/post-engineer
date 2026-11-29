@@ -70,9 +70,9 @@
   --event-purple: #7733d2;
   --event-purple-border: #9950ff;
   --event-purple-bg: #feecff;
-  --event-gray: #5f6061;
-  --event-gray-border: #b3b4b4;
-  --event-gray-bg: #f6f4f3;
+  --event-gray: #4b5158;
+  --event-gray-border: #8d949c;
+  --event-gray-bg: #eef1f4;
   --calendar-weekend: #fcfcfc;
   --calendar-current-week: #edece9;
   --calendar-day-hover: #eeece8;
@@ -349,17 +349,29 @@ input {
     width: 33.333%;
     animation: calendar-loading-slide 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-/* Posts month grid (CalendarCN): today keeps the old gold numeral instead of
- * the lib's filled primary chip. Unlayered CSS beats Tailwind v4's layered
+/* Posts month grid (CalendarCN): today is a filled brand chip on a tinted
+ * cell instead of the lib's default filled primary chip, so the current day
+ * is unmistakable in a dense month. Unlayered CSS beats Tailwind v4's layered
  * utilities; the only button.bg-primary inside the grid is today's day
  * number. Re-check after any CalendarCN upgrade. */
+[data-posts-calendar-month] [data-date]:has(> div button.bg-primary) {
+  background-color: var(--brand-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 30%, transparent);
+}
+
 [data-posts-calendar-month] [data-date] button.bg-primary {
-  background-color: transparent;
-  color: var(--warning);
+  min-width: 1.6rem;
+  border-radius: 9999px;
+  padding-inline: 0.35rem;
+  background-color: var(--brand);
+  color: #ffffff;
+  font-weight: 700;
+  box-shadow: 0 2px 8px color-mix(in oklab, var(--brand) 40%, transparent);
 }
 
 [data-posts-calendar-month] [data-date] button.bg-primary:hover {
-  background-color: var(--accent);
+  background-color: var(--brand-hover);
+  color: #ffffff;
 }
 
 /* Narrow screens: the lib's weekday names are full words in PT
