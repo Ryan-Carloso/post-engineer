@@ -71,7 +71,7 @@ function PersonaMockup(): ReactNode {
   const { t } = useI18n();
   return (
     <div className="relative mx-auto hidden w-full max-w-lg lg:block">
-      <div className="absolute top-6 -left-6 z-10 rounded-2xl bg-card px-4 py-3 shadow-[0_12px_32px_rgba(20,32,51,0.12)] ring-1 ring-hairline">
+      <div className="absolute -top-12 -left-4 z-10 rounded-2xl bg-card px-4 py-3 shadow-[0_12px_32px_rgba(20,32,51,0.12)] ring-1 ring-hairline">
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="size-5 text-[#6366f1]" />
           <div>

@@ -25,36 +25,38 @@ export function LandingHeader(): ReactNode {
         <Link
           href="/landing"
           onClick={() => setMenuOpen(false)}
-          className="flex min-w-0 items-center gap-2"
+          className="flex shrink-0 items-center gap-2"
         >
           <AppLogo size={36} className="rounded-xl" />
           <span className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink">
             PostEngineer
           </span>
         </Link>
-        <nav data-testid="landing-desktop-nav" className="hidden items-center gap-6 lg:flex">
+        <nav data-testid="landing-desktop-nav" className="hidden items-center gap-3 lg:flex xl:gap-4">
           {links.map((link) => (
             <a
               key={link.href}
               href={link.href}
-              className="text-sm font-medium text-ink-soft transition-colors hover:text-ink"
+              className="text-[13px] font-medium whitespace-nowrap text-ink-soft transition-colors hover:text-ink"
             >
               {link.label}
             </a>
           ))}
         </nav>
-        <div data-testid="landing-desktop-actions" className="hidden items-center gap-2.5 lg:flex">
+        <div data-testid="landing-desktop-actions" className="hidden items-center gap-2 lg:flex">
           <HeaderLocaleSwitcher />
-          <ThemeSwitcher className="p-0.5" />
+          <span className="hidden xl:block">
+            <ThemeSwitcher className="p-0.5" />
+          </span>
           <Link
             href="/login"
-            className="rounded-xl bg-card px-4 py-2 text-sm font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
+            className="rounded-xl bg-card px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-ink shadow-[0_1px_3px_rgba(20,32,51,0.08)] ring-1 ring-hairline transition-colors hover:bg-surface"
           >
             {t('landing.signIn')}
           </Link>
           <Link
             href="/login"
-            className="rounded-xl bg-brand px-4 py-2 text-sm font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
+            className="rounded-xl bg-brand px-3.5 py-2 text-[13px] font-semibold whitespace-nowrap text-white shadow-[0_6px_16px_rgba(255,84,76,0.25)] transition-colors hover:bg-brand-hover"
           >
             {t('landing.cta')}
           </Link>

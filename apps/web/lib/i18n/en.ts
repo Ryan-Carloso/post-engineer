@@ -286,6 +286,7 @@ export const enDictionary: Dictionary = {
     comparisonYes: 'Yes',
     comparisonNo: 'No',
     comparisonNote: 'Monthly prices checked in November 2026.',
+    comparisonSwipe: 'Swipe the table to compare',
     comparisonSources: 'Sources',
     pricingBadge: 'Free beta',
     pricingTitle: `Free beta for the first ${BETA_SEATS} accounts`,

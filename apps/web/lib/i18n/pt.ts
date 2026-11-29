@@ -284,6 +284,7 @@ export const ptDictionary = {
     comparisonYes: 'Sim',
     comparisonNo: 'Não',
     comparisonNote: 'Preços mensais consultados em novembro de 2026.',
+    comparisonSwipe: 'Deslize a tabela para comparar',
     comparisonSources: 'Fontes',
     pricingBadge: 'Beta grátis',
     pricingTitle: `Beta grátis para as ${BETA_SEATS} primeiras contas`,

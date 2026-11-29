@@ -51,7 +51,10 @@ export function LandingComparison(): ReactNode {
             {t('landing.comparisonSubtitle')}
           </p>
         </div>
-        <div className="mt-10 overflow-x-auto rounded-3xl ring-1 ring-hairline">
+        <p className="mt-8 text-center text-xs text-faint sm:hidden">
+          {t('landing.comparisonSwipe')}
+        </p>
+        <div className="mt-2 overflow-x-auto rounded-3xl ring-1 ring-hairline sm:mt-10">
           <table className="w-full min-w-184 border-collapse text-left text-sm">
             <caption className="sr-only">{t('landing.comparisonTitle')}</caption>
             <thead>
