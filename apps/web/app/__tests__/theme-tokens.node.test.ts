@@ -16,6 +16,32 @@ function vars(body: string): string[] {
   return [...body.matchAll(/^\s*(--[a-z0-9-]+):/gm)].map((m) => m[1]);
 }
 
+function tokenValues(body: string): Map<string, string> {
+  return new Map([...body.matchAll(/^\s*(--[a-z0-9-]+):\s*([^;]+);/gm)].map((m) => [m[1], m[2].trim()]));
+}
+
+function rgb(hex: string): { r: number; g: number; b: number } {
+  const raw = /^#([0-9a-f]{6})$/i.exec(hex);
+  if (raw === null) throw new Error(`not a hex colour: ${hex}`);
+  const at = (start: number): number => Number.parseInt(raw[1].slice(start, start + 2), 16);
+  return { r: at(0), g: at(2), b: at(4) };
+}
+
+function luminance(hex: string): number {
+  const { r, g, b } = rgb(hex);
+  const channel = (value: number): number => {
+    const scaled = value / 255;
+    return scaled <= 0.03928 ? scaled / 12.92 : ((scaled + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * channel(r) + 0.7152 * channel(g) + 0.0722 * channel(b);
+}
+
+function contrast(a: string, b: string): number {
+  const first = luminance(a);
+  const second = luminance(b);
+  return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
+}
+
 const THEME_INVARIANT = new Set(['--harbor-blue', '--signal-coral', '--live-mint']);
 
 describe('theme tokens', () => {
@@ -59,6 +85,22 @@ describe('theme tokens', () => {
   it('keeps the base border color inside @layer base so border-* utilities can override it', () => {
     expect(block('@layer base')).toContain('border-color: var(--border)');
     expect(css.match(/border-color:\s*var\(--border\)/g)).toHaveLength(1);
+  });
+
+  it.each([':root', '.dark'])('keeps the neutral event colour cool and readable on the card in %s', (selector) => {
+    const tokens = tokenValues(block(selector));
+    const card = tokens.get('--card');
+    const text = tokens.get('--event-gray');
+    const border = tokens.get('--event-gray-border');
+    const fill = tokens.get('--event-gray-bg');
+    expect(card).toBeDefined();
+    expect(text).toBeDefined();
+    expect(border).toBeDefined();
+    expect(fill).toBeDefined();
+    if (card === undefined || text === undefined || border === undefined || fill === undefined) return;
+    for (const neutral of [text, border, fill]) expect(rgb(neutral).b).toBeGreaterThan(rgb(neutral).r);
+    expect(contrast(text, card)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(border, card)).toBeGreaterThanOrEqual(3);
   });
 });
 
