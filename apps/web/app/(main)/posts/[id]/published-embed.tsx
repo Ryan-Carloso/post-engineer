@@ -35,7 +35,7 @@ export function PublishedEmbed({ links }: { links: PublishLink[] }): React.JSX.E
           loading="lazy"
           referrerPolicy="strict-origin-when-cross-origin"
           allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen"
-          sandbox="allow-scripts allow-same-origin allow-popups allow-popups-to-escape-sandbox allow-presentation"
+          sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation"
         />
       </div>
       <p className="mt-2 text-xs text-muted-foreground">{t('posts.publishedEmbedHint', { provider })}</p>

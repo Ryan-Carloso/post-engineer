@@ -22,7 +22,10 @@ describe('PublishedEmbed', () => {
     expect(frame.tagName).toBe('IFRAME');
     expect(frame).toHaveAttribute('src', 'https://www.youtube.com/embed/dQw4w9WgXcQ');
     expect(frame).toHaveAttribute('loading', 'lazy');
-    expect(frame).toHaveAttribute('sandbox', expect.stringContaining('allow-scripts'));
+    expect(frame).toHaveAttribute(
+      'sandbox',
+      'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation',
+    );
     expect(screen.getByText('posts.publishedEmbedHint|YouTube')).toBeInTheDocument();
   });
 
