@@ -141,20 +141,6 @@ const EMBED_RESOLVERS: Record<EmbedProvider, EmbedResolver> = {
   linkedin: linkedinEmbed,
 };
 
-const EMBED_FRAME_ORIGIN: Record<EmbedProvider, string> = {
-  youtube: 'https://www.youtube.com',
-  instagram: 'https://www.instagram.com',
-  facebook: 'https://www.facebook.com',
-  threads: 'https://www.threads.net',
-  telegram: 'https://t.me',
-  rumble: 'https://rumble.com',
-  '3speak': 'https://3speak.tv',
-  pinterest: 'https://assets.pinterest.com',
-  linkedin: 'https://www.linkedin.com',
-};
-
-export const EMBED_FRAME_ORIGINS: readonly string[] = EMBED_PROVIDERS.map((provider) => EMBED_FRAME_ORIGIN[provider]);
-
 export function resolvePublishEmbed(links: readonly PublishLink[]): PublishEmbed | null {
   for (const provider of EMBED_PROVIDERS) {
     const link = links.find((candidate) => candidate.provider === provider);
