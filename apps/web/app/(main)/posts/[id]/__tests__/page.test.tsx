@@ -369,6 +369,57 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('link', { name: /YouTube/ })).not.toBeInTheDocument();
   });
 
+  it('embeds the published image post when its file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        media: { kind: 'image', url: null, contentType: 'image/jpeg' },
+        publishLinks: [{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.instagram.com/p/Cabc123/embed/',
+    );
+  });
+
+  it('keeps the local upload player instead of the embed while the file still exists', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'u1',
+        status: 'awaiting_approval',
+        media: { kind: 'upload', url: 'https://signed.test/clip.mp4', contentType: 'video/mp4' },
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'u1' });
+    const { container } = render(<DetailPage />);
+
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('embeds the published post when the original file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    );
+  });
+
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });

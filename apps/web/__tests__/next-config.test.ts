@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import nextConfig, { emptyServerOnlyPackages } from '../next.config';
+import { EMBED_FRAME_ORIGINS } from '@/lib/publish-embed';
 
 const headersFor = async (env: Record<string, string | undefined>): Promise<Array<{ key: string; value: string }>> => {
   const saved: Record<string, string | undefined> = {};
@@ -35,6 +36,13 @@ describe('next.config headers', () => {
     expect(csp).toContain("worker-src 'self' blob:;");
     expect(csp).not.toContain('unsafe-eval');
     expect(headers).toContainEqual({ key: 'X-Frame-Options', value: 'DENY' });
+  });
+
+  it('frames only the published-post embed origins', async () => {
+    const headers = await headersFor({ NODE_ENV: 'production', CYPRESS_COVERAGE: undefined });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    const frameSrc = /frame-src ([^;]+);/.exec(csp)?.[1]?.split(' ') ?? [];
+    expect(frameSrc).toEqual(["'self'", ...EMBED_FRAME_ORIGINS]);
   });
 
   it('allows unsafe-eval only in dev and in the coverage-instrumented build', async () => {

@@ -14,6 +14,18 @@ function readPlatformVersion(): string {
 
 const SERVER_ONLY_PACKAGES = ['posthog-node'];
 
+const EMBED_FRAME_SRC = [
+  'https://www.youtube.com',
+  'https://www.instagram.com',
+  'https://www.facebook.com',
+  'https://www.threads.net',
+  'https://t.me',
+  'https://rumble.com',
+  'https://3speak.tv',
+  'https://assets.pinterest.com',
+  'https://www.linkedin.com',
+];
+
 export function emptyServerOnlyPackages(alias: Record<string, unknown> | undefined): Record<string, unknown> {
   return { ...alias, ...Object.fromEntries(SERVER_ONLY_PACKAGES.map((name) => [name, false])) };
 }
@@ -102,7 +114,7 @@ const nextConfig: NextConfig = {
       "media-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https: wss:",
-      "frame-src 'self'",
+      `frame-src 'self' ${EMBED_FRAME_SRC.join(' ')}`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
