@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
-function findRepoRoot(fromUrl: string): string {
-  let dir = dirname(fileURLToPath(fromUrl));
-  for (;;) {
-    if (existsSync(join(dir, 'pnpm-workspace.yaml'))) return dir;
-    const parent = dirname(dir);
-    if (parent === dir) {
-      throw new Error(`findRepoRoot: pnpm-workspace.yaml not found above ${fromUrl}`);
-    }
-    dir = parent;
-  }
-}
+import { readFileSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import { findRepoRoot } from './repo-root.js';
 
 const HEADER = '// GENERATED from shared/contracts — do not edit.\n// Run `node scripts/sync-contracts.mjs` from the repo root to regenerate.\n';
 
