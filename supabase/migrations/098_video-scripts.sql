@@ -100,7 +100,9 @@ as $$
   returning script.*;
 $$;
 
-revoke all on function public.claim_next_video_script(uuid, uuid[]) from public, anon, authenticated;
+revoke execute on function public.claim_next_video_script(uuid, uuid[]) from public;
+revoke execute on function public.claim_next_video_script(uuid, uuid[]) from anon;
+revoke execute on function public.claim_next_video_script(uuid, uuid[]) from authenticated;
 grant execute on function public.claim_next_video_script(uuid, uuid[]) to service_role;
 
 drop function if exists public.review_video_script(uuid, uuid, text, text);
@@ -135,5 +137,7 @@ as $$
   returning script.*;
 $$;
 
-revoke all on function public.review_video_script(uuid, uuid, text, text) from public, anon, authenticated;
+revoke execute on function public.review_video_script(uuid, uuid, text, text) from public;
+revoke execute on function public.review_video_script(uuid, uuid, text, text) from anon;
+revoke execute on function public.review_video_script(uuid, uuid, text, text) from authenticated;
 grant execute on function public.review_video_script(uuid, uuid, text, text) to service_role;

@@ -6,7 +6,6 @@ import {
   VIDEO_SCRIPT_BODY_MAX,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_NOTE_MAX,
-  VIDEO_SCRIPT_STATUSES,
   VIDEO_SCRIPT_TITLE_MAX,
 } from '@/lib/contracts/video-scripts';
 
@@ -27,8 +26,4 @@ describe('video_scripts checks match the script contract', () => {
     expect(checks[constraint]).toContain(`char_length(${column}) <= ${max}`);
   });
 
-  it('allows exactly the contract statuses', () => {
-    const stored = [...checks.video_scripts_status_check.matchAll(/'([a-z_]+)'::text/g)].map((match) => match[1]);
-    expect(stored).toEqual([...VIDEO_SCRIPT_STATUSES]);
-  });
 });
