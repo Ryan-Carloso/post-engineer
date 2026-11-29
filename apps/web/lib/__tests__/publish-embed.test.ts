@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PublishProvider } from '../publish-links';
-import { EMBED_FRAME_ORIGINS, resolvePublishEmbed } from '../publish-embed';
+import { EMBED_FRAME_ORIGINS } from '../embed-frame-origins';
+import { resolvePublishEmbed } from '../publish-embed';
 
 function link(provider: PublishProvider, url: string) {
   return { provider, url };
