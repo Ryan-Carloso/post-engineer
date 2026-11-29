@@ -32,6 +32,8 @@ export const enDictionary: Dictionary = {
     allProviders: 'All networks',
     filterPersona: 'Persona',
     allPersonas: 'All personas',
+    filterStatus: 'Status',
+    allStatuses: 'All statuses',
     noResultsForFilter: 'No posts for this filter.',
     loadError: 'Could not load posts.',
     statusReady: 'Ready',

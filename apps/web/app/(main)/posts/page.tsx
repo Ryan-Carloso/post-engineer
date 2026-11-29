@@ -57,9 +57,9 @@ export default function PostsPage() {
   const [dayPanelOpen, setDayPanelOpen] = useState(false);
   const daySectionRef = useRef<HTMLElement>(null);
   const joins = usePostJoins();
-  const filters = usePostFilters(joins);
   const accessQuery = useAccessQuery();
   const hasAccess = accessQuery.data?.active ?? true;
+  const filters = usePostFilters(joins, hasAccess);
   const prevActiveRef = useRef<boolean | undefined>(undefined);
 
   const firstWeekday = FIRST_WEEKDAY[locale];

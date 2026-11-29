@@ -32,6 +32,17 @@ export type CalendarGroup = 'published' | 'failed' | 'expired' | 'paused' | 'inP
 
 export const CALENDAR_GROUP_ORDER: readonly CalendarGroup[] = ['failed', 'expired', 'published', 'inProgress', 'paused', 'scheduled'];
 
+export type PostStatusFilter = 'all' | CalendarGroup;
+
+export const POST_STATUS_FILTER_ORDER: readonly CalendarGroup[] = [
+  'published',
+  'scheduled',
+  'failed',
+  'inProgress',
+  'expired',
+  'paused',
+];
+
 const IN_PROGRESS_STATUSES = new Set(['publishing']);
 
 export function calendarGroupOf(status: string): CalendarGroup {
