@@ -439,6 +439,34 @@ describe('ApiKeysSection', () => {
       expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
     });
 
+    it('scrolls instantly when the user prefers reduced motion', () => {
+      const originalMatchMedia = window.matchMedia;
+      const matchMedia = vi.fn().mockReturnValue({ matches: true, media: '(prefers-reduced-motion: reduce)' } as MediaQueryList);
+      window.matchMedia = matchMedia;
+      try {
+        mockKeys([makeKey(1)]);
+        render(<ApiKeysSection />);
+        fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+        expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+        expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'nearest' });
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('still scrolls the opened edit form when matchMedia is unavailable', () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = undefined as unknown as typeof window.matchMedia;
+      try {
+        mockKeys([makeKey(1)]);
+        render(<ApiKeysSection />);
+        fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+        expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
     it('saves the changed mode and scope, then closes the form', () => {
       mockKeys([makeKey(1, { approvalMode: 'approval', personaIds: null })]);
       const update = mockUpdate();

@@ -122,6 +122,7 @@ describe('Account — public share links', () => {
     cy.intercept('POST', '/api/share-links', { statusCode: 409, body: { success: false, code: 'SHARE_LINK_LIMIT' } }).as('capped');
     visitAccount();
 
+    cy.get(`[data-testid=share-link-row-${LINK_ID}]`).should('exist');
     cy.get('[data-testid=create-share-link-btn]').click();
     cy.wait('@capped');
     cy.get('[data-testid=share-links-error]').should('contain', 'Você já tem 10 links ativos');
@@ -137,6 +138,7 @@ describe('Account — public share links', () => {
     cy.intercept('DELETE', `/api/share-links/${LINK_ID}`, { statusCode: 500, body: { success: false } }).as('revoke');
     visitAccount();
 
+    cy.get(`[data-testid=share-link-row-${LINK_ID}]`).should('exist');
     cy.get(`[data-testid=revoke-share-link-btn-${LINK_ID}]`).click();
     cy.get('[data-testid=confirm-dialog-confirm]').click();
     cy.wait('@revoke');
