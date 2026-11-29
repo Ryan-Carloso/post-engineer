@@ -3,6 +3,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
+import { OG_IMAGE_ALT } from '@/lib/seo';
 
 vi.mock('../providers', () => ({
   default: ({ children }: { children: React.ReactNode }) => (
@@ -96,9 +97,7 @@ describe('landing layout metadata — canonical and FAQ structured data', () => 
     expect(openGraph.siteName).toBe('Post Engineer');
     expect(openGraph.locale).toBe('pt_BR');
     expect(openGraph.type).toBe('website');
-    expect(openGraph.images?.[0]?.alt).toBe(
-      'Post Engineer — vídeos com IA publicados automaticamente no YouTube e Instagram',
-    );
+    expect(openGraph.images?.[0]?.alt).toBe(OG_IMAGE_ALT);
     const twitter = metadata.twitter as { card?: string; images?: string[] };
     expect(twitter.card).toBe('summary_large_image');
     expect(twitter.images).toEqual(['/og.png']);
