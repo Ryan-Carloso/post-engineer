@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { CALLER_RATE_LIMITS, RATE_LIMITS } from '@/lib/rate-limit';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
@@ -33,7 +33,7 @@ function personaScopeDenied(route: string): NextResponse {
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
-  const authenticated = await authenticateScriptCaller(request, CALLER_RATE_LIMITS.scriptRead);
+  const authenticated = await authenticateScriptCaller(request, RATE_LIMITS.scriptRead);
   if (!authenticated.ok) return authenticated.response;
   const { caller } = authenticated;
   const query = ListVideoScriptsQuerySchema.safeParse(Object.fromEntries(new URL(request.url).searchParams));

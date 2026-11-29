@@ -55,6 +55,7 @@ export const RATE_LIMITS = {
   oauthAuthorize: { name: 'oauth-authorize', limit: 30, windowMs: 60_000 },
   oauthApprove: { name: 'oauth-approve', limit: 20, windowMs: 60_000 },
   scriptWrite: { name: 'script-write', limit: 60, windowMs: 60_000 },
+  scriptRead: { name: 'script-read', limit: 120, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {
@@ -75,7 +76,6 @@ export const CALLER_RATE_LIMITS = {
   scheduleList: callerProfiles('schedule-list', 120, 20),
   scheduleStatus: callerProfiles('schedule-status', 240, 20),
   personaIdentityCard: callerProfiles('persona-identity-card', 120, 20),
-  scriptRead: callerProfiles('script-read', 120, 30),
 } as const satisfies Record<string, CallerRateLimitProfiles>;
 
 export function profileForCaller(

@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { CALLER_RATE_LIMITS } from '@/lib/rate-limit';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { presentVideoScriptDetail } from '@/lib/video-scripts/present';
 import { authenticateScriptCaller, readOwnedScript, scriptIdParam, scriptInternalError, scriptNotFound } from '@/lib/video-scripts/request';
@@ -8,7 +8,7 @@ import { authenticateScriptCaller, readOwnedScript, scriptIdParam, scriptInterna
 const ROUTE = 'GET /api/scripts/[id]';
 
 async function getHandler(request: Request, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
-  const authenticated = await authenticateScriptCaller(request, CALLER_RATE_LIMITS.scriptRead);
+  const authenticated = await authenticateScriptCaller(request, RATE_LIMITS.scriptRead);
   if (!authenticated.ok) return authenticated.response;
   const { caller } = authenticated;
   const { id } = await context.params;
