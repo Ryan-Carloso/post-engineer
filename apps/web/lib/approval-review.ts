@@ -5,11 +5,11 @@ import type { ScheduledSlot } from '@/lib/api';
 import { useApproveSlotMutation, useRejectSlotMutation } from '@/lib/api-approval';
 import { useApprovalQueue } from '@/lib/approval-queue';
 
-export const REVIEW_UNDO_WINDOW_MS = 5_000;
+const REVIEW_UNDO_WINDOW_MS = 5_000;
 
 export type ReviewDecision = 'approve' | 'reject';
 
-export interface StagedReviewDecision {
+interface StagedReviewDecision {
   slotId: string;
   decision: ReviewDecision;
   deadline: number;
