@@ -31,6 +31,8 @@ export const ptDictionary = {
     allProviders: 'Todas as redes',
     filterPersona: 'Persona',
     allPersonas: 'Todas as personas',
+    filterStatus: 'Status',
+    allStatuses: 'Todos os status',
     noResultsForFilter: 'Nenhum post para este filtro.',
     loadError: 'Não foi possível carregar os posts.',
     statusReady: 'Pronto',

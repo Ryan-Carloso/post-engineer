@@ -305,6 +305,26 @@ describe('PostsPage', () => {
     expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
   });
 
+  it('filters slots by status', async () => {
+    mockQueries({
+      range: [
+        { ...UPCOMING_SLOT, id: 'u1', slotAt: '2030-06-01T10:00:00.000Z', title: 'Upcoming topic' },
+        { ...PUBLISHED_SLOT, id: 'r1', slotAt: '2030-06-01T11:00:00.000Z', title: 'Published topic' },
+        { ...FAILED_SLOT, id: 'r2', slotAt: '2030-06-01T12:00:00.000Z', title: 'Failed topic' },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<PostsPage />);
+
+    await user.click(screen.getByLabelText('posts.filterStatus'));
+    await user.click(screen.getByRole('option', { name: 'posts.groupFailed' }));
+
+    await openDay('Saturday, June 1');
+    expect(dayPanelCardText('Failed topic')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
+    expect(screen.queryByText('Published topic')).not.toBeInTheDocument();
+  });
+
   it('shows the filter empty state, not the day empty state, when a filter empties the selected day', async () => {
     const user = userEvent.setup();
     mockQueries({
@@ -1079,7 +1099,11 @@ describe('PostsPage calendar view', () => {
       refetch: vi.fn(),
     } as never);
     render(<PostsPage />);
-    for (const select of [screen.getByLabelText('posts.filterProvider'), screen.getByLabelText('posts.filterPersona')]) {
+    for (const select of [
+      screen.getByLabelText('posts.filterProvider'),
+      screen.getByLabelText('posts.filterPersona'),
+      screen.getByLabelText('posts.filterStatus'),
+    ]) {
       expect(select).toBeDisabled();
       expect(select.className.split(/\s+/)).toContain('saturate-50');
       expect(select.className.split(/\s+/)).toContain('[&>svg]:hidden');

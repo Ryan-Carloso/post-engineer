@@ -13,6 +13,13 @@ import { cn } from '@/lib/utils';
 import { resolveSlotAccounts } from './post-card';
 import { PostRow } from './post-row';
 import type { PersonaPhoto } from './calendar-days';
+import {
+  CALENDAR_GROUP_KEY,
+  POST_STATUS_FILTER_ORDER,
+  calendarGroupOf,
+  slotDisplayStatus,
+  type PostStatusFilter,
+} from './status';
 
 type ProviderFilter = 'all' | SocialProvider;
 
@@ -92,18 +99,21 @@ export function useJoinsCoverSlots(slots: ScheduledSlot[] | undefined, joins: Po
 export interface PostFilters {
   provider: ProviderFilter;
   persona: string;
+  status: PostStatusFilter;
   personas: { id: string; name: string }[];
   hasActiveFilter: boolean;
   setProvider: (next: ProviderFilter) => void;
   setPersona: (next: string) => void;
+  setStatus: (next: PostStatusFilter) => void;
   clear: () => void;
   passes: (slot: ScheduledSlot) => boolean;
 }
 
-export function usePostFilters(joins: PostJoins): PostFilters {
+export function usePostFilters(joins: PostJoins, hasAccess = true): PostFilters {
   const { scheduleById, personaNameById } = joins;
   const [provider, setProvider] = useState<ProviderFilter>('all');
   const [persona, setPersona] = useState<string>('all');
+  const [status, setStatus] = useState<PostStatusFilter>('all');
   const personas = useMemo(
     () => [...personaNameById.entries()].map(([id, name]) => ({ id, name })),
     [personaNameById],
@@ -112,19 +122,21 @@ export function usePostFilters(joins: PostJoins): PostFilters {
     (slot: ScheduledSlot): boolean => {
       const schedule = scheduleById.get(slot.scheduleId);
       if (!schedule) return false;
+      if (status !== 'all' && calendarGroupOf(slotDisplayStatus(slot.status, hasAccess)) !== status) return false;
       if (provider !== 'all' && !schedule.providers.includes(provider)) return false;
       if (persona === POSTS_NO_PERSONA) return schedule.personaId === null;
       if (persona !== 'all' && schedule.personaId !== persona) return false;
       return true;
     },
-    [scheduleById, provider, persona],
+    [scheduleById, provider, persona, status, hasAccess],
   );
   const clear = useCallback(() => {
     setProvider('all');
     setPersona('all');
+    setStatus('all');
   }, []);
-  const hasActiveFilter = provider !== 'all' || persona !== 'all';
-  return { provider, persona, personas, hasActiveFilter, setProvider, setPersona, clear, passes };
+  const hasActiveFilter = provider !== 'all' || persona !== 'all' || status !== 'all';
+  return { provider, persona, status, personas, hasActiveFilter, setProvider, setPersona, setStatus, clear, passes };
 }
 
 const TRIGGER_CLASS =
@@ -192,6 +204,29 @@ export function PostFiltersBar({
           className={cn(
             TRIGGER_CLASS,
             filters.persona !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
+            inert && SELECT_DISABLED_CLASS,
+            inert && SELECT_CHEVRON_HIDDEN_CLASS,
+          )}
+        />
+      </div>
+      <div className={cn(LABEL_CLASS, 'col-span-2 sm:col-span-1')}>
+        <span>{t('posts.filterStatus')}</span>
+        <SelectField
+          id="posts-filter-status"
+          aria-label={t('posts.filterStatus')}
+          value={filters.status}
+          disabled={inert}
+          onValueChange={(value) => {
+            const next = POST_STATUS_FILTER_ORDER.find((item) => item === value) ?? 'all';
+            filters.setStatus(next);
+          }}
+          options={[
+            { value: 'all', label: t('posts.allStatuses') },
+            ...POST_STATUS_FILTER_ORDER.map((item) => ({ value: item, label: t(CALENDAR_GROUP_KEY[item]) })),
+          ]}
+          className={cn(
+            TRIGGER_CLASS,
+            filters.status !== 'all' && !unavailable && SELECT_ACTIVE_CLASS,
             inert && SELECT_DISABLED_CLASS,
             inert && SELECT_CHEVRON_HIDDEN_CLASS,
           )}
