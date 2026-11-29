@@ -177,7 +177,7 @@ jobs:
       # plan): fail the job if the upload fails so a silent miss can never
       # bypass the codecov/project and codecov/patch status checks.
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: apps/mcp/coverage/cobertura-coverage.xml
           flags: mcp
@@ -460,7 +460,7 @@ jobs:
       # The @cypress/code-coverage plugin writes coverage/lcov.info
       # (reporters configured in apps/web/.nycrc).
       - name: Upload E2E coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: apps/web/coverage/lcov.info
           flags: cypress
