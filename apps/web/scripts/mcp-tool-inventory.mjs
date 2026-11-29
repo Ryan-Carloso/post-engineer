@@ -12,6 +12,7 @@ export const SPECS_TO_TOOL = {
   'intent-library.ts:INSIGHTS_SPECS': 'insights',
   'intent-personas.ts:PERSONAS_SPECS': 'personas',
   'intent-personas.ts:MEDIA_SPECS': 'persona_media',
+  'intent-scripts.ts:SCRIPTS_SPECS': 'scripts',
   'intent-tool-config.ts:TOOL_CONFIG_SPECS': 'tool_config',
   'tools-prompts.ts:PROMPTS_SPECS': 'prompts',
 };

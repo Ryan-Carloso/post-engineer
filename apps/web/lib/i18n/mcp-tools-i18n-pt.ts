@@ -6,6 +6,7 @@ export const mcpToolDescPt = {
   toolDescSchedules: 'Seus posts agendados: liste, cancele, edite',
   toolDescPosts: 'Seus posts futuros e publicados',
   toolDescInsights: 'Métricas dos posts, curvas de retenção do YouTube e links públicos somente leitura',
+  toolDescScripts: 'Roteiros de vídeo: rascunhos que um prompt escreveu, sua aprovação e o próximo roteiro aprovado para o agente que faz o vídeo',
   toolDescExperiments: 'Compara seus prompts em cada conta',
   toolDescPrompts: 'Leia, escreva e versione prompts: listar, ler, criar, tornar público ou privado, excluir, restaurar uma versão antiga',
   toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende',

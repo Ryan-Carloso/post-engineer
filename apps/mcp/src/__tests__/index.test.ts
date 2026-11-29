@@ -24,6 +24,7 @@ const ACTIONS: Record<string, string[]> = {
   schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot'],
   posts: ['list', 'get'],
   insights: ['post_metrics', 'last_day', 'retention_curve', 'share_link_create', 'share_link_list', 'share_link_revoke'],
+  scripts: ['create', 'list', 'get', 'review', 'next', 'release'],
   experiments: ['results'],
   prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
@@ -51,7 +52,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 10 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 11 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 

@@ -48,7 +48,7 @@ const identityCard = strict(
 );
 identityCard.description = `Versioned identity card (version 1, 2 or 3; new cards are version 3; at most ${IDENTITY_CARD_MAX_BYTES} bytes once stored, every level strict, at least one identity trait). A version 3 card carries one free description of at most ${IDENTITY_DESCRIPTION_MAX_LENGTH} characters and an optional style. A version 1 or 2 card carries the face and body trait leaves instead, one line of at most ${IDENTITY_TEXT_MAX_LENGTH} characters each, and defaults that must name a style or an outfit. It describes a real person's physical traits: fill it only with their consent. Advice for the agent's image tool, not enforcement.`;
 
-const scene = strict(
+export const scene = strict(
   {
     style: { type: 'string', enum: [...CARD_STYLES], description: 'Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit.' },
     outfit,

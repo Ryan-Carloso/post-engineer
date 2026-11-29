@@ -274,5 +274,41 @@
       "tool": "experiments",
       "action": "results"
     }
+  ],
+  "GET /api/scripts": [
+    {
+      "tool": "scripts",
+      "action": "list"
+    }
+  ],
+  "POST /api/scripts": [
+    {
+      "tool": "scripts",
+      "action": "create"
+    }
+  ],
+  "GET /api/scripts/[id]": [
+    {
+      "tool": "scripts",
+      "action": "get"
+    }
+  ],
+  "POST /api/scripts/[id]/review": [
+    {
+      "tool": "scripts",
+      "action": "review"
+    }
+  ],
+  "POST /api/scripts/[id]/release": [
+    {
+      "tool": "scripts",
+      "action": "release"
+    }
+  ],
+  "POST /api/scripts/claim": [
+    {
+      "tool": "scripts",
+      "action": "next"
+    }
   ]
 }

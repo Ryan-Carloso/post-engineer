@@ -16,7 +16,7 @@ export async function checkPromptVersion(supabase: SupabaseClient, query: Prompt
     .eq('id', query.versionId)
     .maybeSingle();
   if (error !== null) {
-    logger.error('[publish-existing] prompt version lookup failed', error, { versionId: query.versionId });
+    logger.error('[prompt-version-check] prompt version lookup failed', error, { versionId: query.versionId });
     return 'error';
   }
   if (version === null) return 'not_found';
@@ -29,7 +29,7 @@ export async function checkPromptVersion(supabase: SupabaseClient, query: Prompt
     .eq('id', version.prompt_id)
     .maybeSingle();
   if (promptError !== null) {
-    logger.error('[publish-existing] prompt visibility lookup failed', promptError, { versionId: query.versionId });
+    logger.error('[prompt-version-check] prompt visibility lookup failed', promptError, { versionId: query.versionId });
     return 'error';
   }
   return prompt !== null && prompt.visibility === 'public' ? 'ok' : 'not_found';

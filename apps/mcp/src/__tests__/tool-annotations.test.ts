@@ -17,7 +17,7 @@ vi.mock('../analytics.js', () => ({
 
 const READ_ONLY_TOOLS = ['posts', 'experiments', 'persona_media'];
 
-const DESTRUCTIVE_TOOLS = ['insights', 'personas', 'accounts', 'schedules', 'publish_video', 'tool_config', 'prompts'];
+const DESTRUCTIVE_TOOLS = ['insights', 'personas', 'accounts', 'schedules', 'publish_video', 'tool_config', 'prompts', 'scripts'];
 
 describe('tool annotations over HTTP tools/list', () => {
   it('carries readOnly/destructive/openWorld hints for every tool', async () => {

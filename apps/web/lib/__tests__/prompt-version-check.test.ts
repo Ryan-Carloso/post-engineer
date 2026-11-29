@@ -4,7 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 const loggerError = vi.fn();
 vi.mock('@/lib/logger', () => ({ logger: { error: (...args: unknown[]) => loggerError(...args) } }));
 
-import { checkPromptVersion } from '../prompt-version';
+import { checkPromptVersion } from '../prompt-version-check';
 
 const USER = 'user-1';
 const VERSION = '7b0e6c1e-0000-4000-8000-000000000001';
@@ -89,13 +89,13 @@ describe('checkPromptVersion', () => {
     const error = { message: 'boom' };
     const db = fakeDb({ prompt_versions: { data: null, error } });
     expect(await checkPromptVersion(db.client, { versionId: VERSION, userId: USER, allowOwn: true })).toBe('error');
-    expect(loggerError).toHaveBeenCalledWith('[publish-existing] prompt version lookup failed', error, { versionId: VERSION });
+    expect(loggerError).toHaveBeenCalledWith('[prompt-version-check] prompt version lookup failed', error, { versionId: VERSION });
   });
 
   it('logs and reports a failed visibility lookup', async () => {
     const error = { message: 'boom' };
     const db = fakeDb({ prompt_versions: version({}), user_prompts: { data: null, error } });
     expect(await checkPromptVersion(db.client, { versionId: VERSION, userId: USER, allowOwn: true })).toBe('error');
-    expect(loggerError).toHaveBeenCalledWith('[publish-existing] prompt visibility lookup failed', error, { versionId: VERSION });
+    expect(loggerError).toHaveBeenCalledWith('[prompt-version-check] prompt visibility lookup failed', error, { versionId: VERSION });
   });
 });

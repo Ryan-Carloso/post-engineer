@@ -635,6 +635,14 @@ jobs:
           # 080_share-links.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-share-links.sql
 
+      - name: Check video_scripts behaviour
+        run: |
+          set -euo pipefail
+          # The claim order and persona filter, the review transitions with
+          # the persona card copy, and the service-role-only writes of
+          # 098_video-scripts.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
+
       - name: Check publish entitlement behaviour
         run: |
           set -euo pipefail

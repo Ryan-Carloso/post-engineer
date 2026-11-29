@@ -858,6 +858,60 @@ export interface Database {
         };
         Relationships: [];
       };
+      video_scripts: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        prompt_version_id: string | null;
+        title: string;
+        hook: string;
+        body: string;
+        scene: Json;
+        persona_card: Json | null;
+        status: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note: string | null;
+        reviewed_at: string | null;
+        claimed_at: string | null;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        prompt_version_id?: string | null;
+        title: string;
+        hook: string;
+        body: string;
+        scene: Json;
+        persona_card?: Json | null;
+        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note?: string | null;
+        reviewed_at?: string | null;
+        claimed_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        prompt_version_id?: string | null;
+        title?: string;
+        hook?: string;
+        body?: string;
+        scene?: Json;
+        persona_card?: Json | null;
+        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note?: string | null;
+        reviewed_at?: string | null;
+        claimed_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       video_uploads: {
         Row: {
         id: string;
