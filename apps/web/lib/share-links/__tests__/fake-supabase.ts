@@ -32,16 +32,18 @@ export function fakeSupabase(options: {
     queries.push(record);
     const next = (): QueryResult => remaining[table]?.shift() ?? { data: null, error: { message: `no result queued for ${table}` } };
     const builder: Record<string, unknown> = {};
-    for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'update', 'limit']) {
+    for (const method of ['select', 'eq', 'in', 'is', 'or', 'order', 'update', 'insert', 'limit']) {
       builder[method] = (...args: unknown[]) => {
         record.calls.push([method, ...args]);
         return builder;
       };
     }
-    builder.maybeSingle = () => {
-      record.calls.push(['maybeSingle']);
-      return Promise.resolve(next());
-    };
+    for (const terminal of ['maybeSingle', 'single']) {
+      builder[terminal] = () => {
+        record.calls.push([terminal]);
+        return Promise.resolve(next());
+      };
+    }
     builder.then = (resolve: (value: QueryResult) => unknown, reject: (reason: unknown) => unknown) =>
       Promise.resolve(next()).then(resolve, reject);
     return builder;

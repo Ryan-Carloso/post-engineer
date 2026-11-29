@@ -6,6 +6,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { PostEngineerClient } from '../client.js';
 import { createPostEngineerMcpServer } from '../index.js';
+import { findRepoRoot } from './repo-root.js';
 import { callToolRecordingRequests, requestReaches, type RecordedRequest } from './parity/behaviour.js';
 import { buildMcpCallGraph } from './parity/mcp-calls.js';
 import { EndpointMappingSchema, endpointToolNames, uncoveredEndpoints, verifyMapping } from './parity/mappings.js';
@@ -14,7 +15,7 @@ import { readRouteFile, type HandlerFacts, type RouteFile } from './parity/route
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mcpSrcDir = join(here, '..');
-const webDir = join(here, '..', '..', '..', 'web');
+const webDir = join(findRepoRoot(import.meta.url), 'apps', 'web');
 const webAppDir = join(webDir, 'app');
 const apiDir = join(webAppDir, 'api');
 const PARITY: z.infer<typeof ParityDataSchema> = ParityDataSchema.parse(

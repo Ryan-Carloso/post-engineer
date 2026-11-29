@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { findRepoRoot } from './repo-root.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mcpDir = join(here, '..', '..');
-const repoRoot = join(mcpDir, '..', '..');
+const repoRoot = findRepoRoot(import.meta.url);
 
 function read(rel: string): string {
   return readFileSync(join(mcpDir, rel), 'utf8');

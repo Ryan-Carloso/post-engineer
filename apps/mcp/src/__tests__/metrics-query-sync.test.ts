@@ -1,6 +1,5 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   METRICS_FILTER_MAX_LENGTH,
@@ -9,11 +8,12 @@ import {
   METRICS_WINDOWS,
   YOUTUBE_VIDEO_ID,
 } from '../limits.js';
+import { findRepoRoot } from './repo-root.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const webLib = join(here, '..', '..', '..', 'web', 'lib');
+const repoRoot = findRepoRoot(import.meta.url);
+const webLib = join(repoRoot, 'apps', 'web', 'lib');
 const metricsQuery = readFileSync(join(webLib, 'metrics', 'metrics-query.ts'), 'utf8');
-const contract = readFileSync(join(here, '..', '..', '..', '..', 'shared', 'contracts', 'metrics.ts'), 'utf8');
+const contract = readFileSync(join(repoRoot, 'shared', 'contracts', 'metrics.ts'), 'utf8');
 const registry = readFileSync(join(webLib, 'providers', 'registry.ts'), 'utf8');
 const youtubeAnalytics = readFileSync(join(webLib, 'youtube-analytics.ts'), 'utf8');
 

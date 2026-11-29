@@ -14,6 +14,7 @@ import { SCHEDULED_MEDIA_KINDS } from '@/app/api/media/publish-existing/schema';
 import { PROMPT_VISIBILITIES } from '@/lib/contracts/prompts';
 import { PROMPT_VERSION_SOURCES } from '@/lib/contracts/experiments';
 import { TOOL_CONFIG_SEARCH_TOOLS, TOOL_CONFIG_STOCK_SOURCES } from '@/lib/tool-config';
+import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { SUBSCRIPTION_STATUSES } from '@/lib/access-status';
 
 interface SnapshotTable {
@@ -60,6 +61,7 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 }
 
 const EXPECTED: Record<string, readonly string[]> = {
+  video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   social_accounts_provider_check: SOCIAL_PROVIDERS,
   post_metrics_provider_check: SOCIAL_PROVIDERS,
   post_metrics_daily_provider_check: SOCIAL_PROVIDERS,
