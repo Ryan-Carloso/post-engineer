@@ -50,7 +50,7 @@ export const ClaimVideoScriptBodySchema = z.strictObject({
   personaId: id.optional(),
 });
 
-export const VideoScriptSchema = z.object({
+const VideoScriptSchema = z.object({
   id: z.string(),
   personaId: z.string(),
   promptVersionId: z.string().nullable(),
@@ -66,7 +66,7 @@ export const VideoScriptSchema = z.object({
 });
 export type VideoScript = z.infer<typeof VideoScriptSchema>;
 
-export const VideoScriptDetailSchema = VideoScriptSchema.extend({
+const VideoScriptDetailSchema = VideoScriptSchema.extend({
   imagePrompt: z.string().nullable(),
 });
 export type VideoScriptDetail = z.infer<typeof VideoScriptDetailSchema>;
@@ -76,18 +76,18 @@ const VideoScriptResponseSchema = z.object({
   script: VideoScriptSchema,
 });
 
-export const ListVideoScriptsResponseSchema = z.object({
+const ListVideoScriptsResponseSchema = z.object({
   success: z.literal(true),
   scripts: z.array(VideoScriptSchema),
   truncated: z.boolean(),
 });
 
-export const GetVideoScriptResponseSchema = z.object({
+const GetVideoScriptResponseSchema = z.object({
   success: z.literal(true),
   script: VideoScriptDetailSchema,
 });
 
-export const ClaimVideoScriptResponseSchema = z.object({
+const ClaimVideoScriptResponseSchema = z.object({
   success: z.literal(true),
   script: VideoScriptDetailSchema.nullable(),
 });
