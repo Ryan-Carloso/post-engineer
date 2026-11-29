@@ -287,6 +287,15 @@ describe('POST /api/scripts/[id]/release', () => {
     expect(update).toContainEqual(['eq', 'status', 'in_production']);
   });
 
+  it('puts an in-production script back to approved without a note', async () => {
+    const fake = useSupabase({
+      results: { video_scripts: [{ data: row({ status: 'in_production' }), error: null }, { data: [row({ status: 'approved' })], error: null }] },
+    });
+    const response = await RELEASE(request(`/api/scripts/${SCRIPT}/release`, 'POST', {}), params(SCRIPT));
+    expect(response.status).toBe(200);
+    expect(fake.queries[1]?.calls).toContainEqual(['update', { status: 'approved', claimed_at: null }]);
+  });
+
   it('answers 409 when the script is not in production', async () => {
     useSupabase({ results: { video_scripts: [{ data: row({ status: 'approved' }), error: null }, { data: [], error: null }] } });
     const response = await RELEASE(request(`/api/scripts/${SCRIPT}/release`, 'POST', {}), params(SCRIPT));

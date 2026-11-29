@@ -30,12 +30,13 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
   if (lookup.kind === 'missing') return scriptNotFound(ROUTE);
 
   const { note } = body.value;
-  const update = note === undefined
-    ? { status: 'approved', claimed_at: null }
-    : { status: 'approved', claimed_at: null, review_note: note };
   const { data, error } = await supabase
     .from('video_scripts')
-    .update(update)
+    .update(
+      note === undefined
+        ? { status: 'approved', claimed_at: null }
+        : { status: 'approved', claimed_at: null, review_note: note },
+    )
     .eq('id', scriptId)
     .eq('user_id', caller.userId)
     .eq('status', 'in_production')
