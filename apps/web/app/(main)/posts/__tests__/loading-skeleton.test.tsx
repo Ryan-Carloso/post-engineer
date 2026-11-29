@@ -15,7 +15,7 @@ vi.mock('@/lib/i18n/provider', () => {
 import { CalendarLoadingSkeleton } from '../loading-skeleton';
 
 describe('CalendarLoadingSkeleton', () => {
-  it('renders the 5-week grid with the month shape and the side panel', () => {
+  it('renders the 5-week grid with the month shape and a phone-only day list', () => {
     const { container } = render(<CalendarLoadingSkeleton weeks={5} />);
     expect(screen.getByRole('status')).toBeInTheDocument();
     expect(screen.getByText('posts.loadingPosts')).toBeInTheDocument();
@@ -40,6 +40,7 @@ describe('CalendarLoadingSkeleton', () => {
 
     const panel = container.querySelector('[data-skeleton-panel]');
     expect(panel).not.toBeNull();
+    expect(panel?.className).toContain('md:hidden');
     expect(panel?.querySelector('.w-64')).not.toBeNull();
     const panelCards = panel?.querySelectorAll('.h-36') ?? [];
     expect(panelCards).toHaveLength(2);
