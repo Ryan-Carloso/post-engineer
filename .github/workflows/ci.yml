@@ -326,7 +326,9 @@ jobs:
   # in the unicode-regex transforms on patterns like /[\p{L}\p{N}]+/gu
   # (\p{...} inside a character class). The coverage build runs on
   # modern Chrome, which supports unicode property escapes natively,
-  # so skipping the transpilation changes nothing at runtime.
+  # so skipping the transpilation changes nothing at runtime. The
+  # async excludes keep server actions native async functions, which
+  # next build requires.
   # The lcov report is uploaded to Codecov with the `cypress` flag
   # and merged with the unit-test reports.
   cypress-coverage:
@@ -394,7 +396,7 @@ jobs:
           cat > .babelrc <<'EOF'
           {
             "presets": [
-              ["next/babel", {"preset-env": {"exclude": ["transform-typeof-symbol", "transform-unicode-regex", "transform-unicode-property-regex"]}}]
+              ["next/babel", {"preset-env": {"exclude": ["transform-typeof-symbol", "transform-unicode-regex", "transform-unicode-property-regex", "transform-async-to-generator", "transform-regenerator"]}}]
             ],
             "plugins": ["istanbul"]
           }
