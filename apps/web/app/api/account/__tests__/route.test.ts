@@ -509,6 +509,31 @@ describe('GET /api/account', () => {
     expect(listSocialAccounts).not.toHaveBeenCalled();
   });
 
+  it('returns 408 LIST_TIMEOUT when the list query times out', async () => {
+    mockSession();
+    vi.mocked(listSocialAccounts).mockImplementation(() => new Promise<never>(() => {}));
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
+    vi.useFakeTimers();
+    try {
+      const pending = GET(new Request('http://localhost/api/account'));
+      const settled = vi.fn();
+      pending.then(settled, settled);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(settled).toHaveBeenCalled();
+      const res = await pending;
+      expect(res.status).toBe(408);
+      const body = (await res.json()) as { authenticated: boolean; accounts: unknown[]; message: string; error: string };
+      expect(body).toEqual({ authenticated: false, accounts: [], message: 'Failed to list accounts.', error: 'LIST_TIMEOUT' });
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[ACCOUNT] Failed to list accounts',
+        expect.objectContaining({ name: 'TimeoutError', timeoutMs: 10_000 }),
+      );
+    } finally {
+      vi.useRealTimers();
+      errorSpy.mockRestore();
+    }
+  });
+
   it('returns 500 when listSocialAccounts throws', async () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue({
       auth: {

@@ -6,6 +6,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncAccountProfile, credentialFailureHeld } from '@/lib/account-profile-sync';
 import { TokenDecryptError } from '@/lib/token-crypto';
+import { TimeoutError } from '@/lib/errors';
+import { withTimeout } from '@/lib/timeout';
 import { isUnauthorizedError } from '@/lib/upload/account-unauthorized';
 import { logger } from '@/lib/logger';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
@@ -43,7 +45,7 @@ async function getHandler(request: Request) {
     : await createSupabaseServerClient();
 
   try {
-    const records = await listSocialAccounts(supabase, userId);
+    const records = await withTimeout(listSocialAccounts(supabase, userId), { timeoutMs: 10_000 });
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
       try {
@@ -72,6 +74,13 @@ async function getHandler(request: Request) {
       message: 'Accounts retrieved from Supabase',
     });
   } catch (error) {
+    if (error instanceof TimeoutError) {
+      logger.error('[ACCOUNT] Failed to list accounts', error);
+      return NextResponse.json(
+        { authenticated: false, accounts: [], message: 'Failed to list accounts.', error: 'LIST_TIMEOUT' },
+        { status: 408 }
+      );
+    }
     logger.error('[ACCOUNT] Failed to list accounts', error);
     return NextResponse.json(
       { authenticated: false, accounts: [], message: 'Failed to list accounts.', error: 'LIST_ERROR' },
