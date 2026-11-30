@@ -9,7 +9,8 @@ describe('scrubSecretValues', () => {
   });
 
   it('redacts sk- keys and URL userinfo', () => {
-    expect(scrubSecretValues('key sk-abcdefghijklmnopqrstuvwxyz0123 leaked')).toBe('key [redacted] leaked');
+    const fakeSk = `sk-${'a'.repeat(24)}`;
+    expect(scrubSecretValues(`key ${fakeSk} leaked`)).toBe('key [redacted] leaked');
     expect(scrubSecretValues('GET https://user:pw@host.example/a')).toBe('GET https://[redacted]@host.example/a');
   });
 
