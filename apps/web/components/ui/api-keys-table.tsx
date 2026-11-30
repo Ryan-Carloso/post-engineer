@@ -71,7 +71,7 @@ export default function ApiKeysTable({
   const modeLabel = (key: ApiKeyItem): string =>
     key.approvalMode === 'approval' ? t('apiKeys.modeApproval') : t('apiKeys.modeYolo');
   const scopeLabel = (key: ApiKeyItem): string => {
-    if (key.personaIds === null) return t('apiKeys.scopeAll');
+    if (key.personaIds === null || key.personaIds === undefined) return t('apiKeys.scopeAll');
     const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
     return t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') });
   };

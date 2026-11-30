@@ -22,7 +22,6 @@ import { approvalReviewStrings } from './approval-review-i18n';
 import { postComposerStrings } from './post-composer-i18n';
 import { onboardingStrings } from './onboarding-i18n';
 import { userPromptsStrings } from './user-prompts-i18n';
-import { shareLinksStrings } from './share-links-i18n';
 import { personaIdentityCardStrings } from './persona-identity-card-i18n';
 import { notFoundStrings } from './not-found-i18n';
 import { accessStrings } from './access-i18n';
@@ -45,8 +44,6 @@ export const ptDictionary = {
   theme: themeStrings.pt.theme,
   onboarding: onboardingStrings.pt.onboarding,
   userPrompts: userPromptsStrings.pt.userPrompts,
-  shareLinks: shareLinksStrings.pt.shareLinks,
-  sharedView: shareLinksStrings.pt.sharedView,
   identityCard: personaIdentityCardStrings.pt.identityCard,
   notFound: notFoundStrings.pt.notFound,
   access: accessStrings.pt.access,
@@ -69,8 +66,6 @@ export const enDictionary = {
   theme: themeStrings.en.theme,
   onboarding: onboardingStrings.en.onboarding,
   userPrompts: userPromptsStrings.en.userPrompts,
-  shareLinks: shareLinksStrings.en.shareLinks,
-  sharedView: shareLinksStrings.en.sharedView,
   identityCard: personaIdentityCardStrings.en.identityCard,
   notFound: notFoundStrings.en.notFound,
   access: accessStrings.en.access,
@@ -94,7 +89,6 @@ type ApprovalReviewKeys = typeof approvalReviewStrings.en;
 type PostComposerKeys = typeof postComposerStrings.en;
 type OnboardingKeys = typeof onboardingStrings.en;
 type UserPromptsKeys = typeof userPromptsStrings.en;
-type ShareLinksKeys = typeof shareLinksStrings.en;
 type IdentityCardKeys = typeof personaIdentityCardStrings.en;
 type NotFoundKeys = typeof notFoundStrings.en;
 type AccessKeys = typeof accessStrings.en;
@@ -162,10 +156,6 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof UserPromptsKeys]: {
     [Key in keyof UserPromptsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof ShareLinksKeys]: {
-    [Key in keyof ShareLinksKeys[Section]]: string;
   };
 } & {
   [Section in keyof IdentityCardKeys]: {

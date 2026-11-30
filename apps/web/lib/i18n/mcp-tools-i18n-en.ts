@@ -5,7 +5,7 @@ export const mcpToolDescEn = {
   toolDescToolConfig: 'Saved search and stock tool setup — keys stored encrypted, never shown back',
   toolDescSchedules: 'Your scheduled posts: list, cancel, edit',
   toolDescPosts: 'Your upcoming and published posts',
-  toolDescInsights: 'Post metrics, YouTube retention curves and public read-only share links',
+  toolDescInsights: 'Post metrics and YouTube retention curves',
   toolDescScripts: 'Video scripts: drafts a prompt wrote, your approval, and the next approved script for the agent that makes the video',
   toolDescExperiments: 'Compare your prompts in each account',
   toolDescPrompts: 'Read, write and version prompts: list, get, create, make public or private, delete, restore an old version',

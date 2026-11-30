@@ -7,6 +7,7 @@ vi.mock('@/lib/session-expiry', async (importOriginal) => ({
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), info: vi.fn(), warn: vi.fn() } }));
 
 import { refreshAccountProfiles, ACCOUNT_PROFILE_REFRESH_URL } from '@/lib/account-profile-refresh';
+import { TIMEOUT_CONFIG } from '@/lib/timeout';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { logger } from '@/lib/logger';
 
@@ -29,10 +30,25 @@ describe('refreshAccountProfiles', () => {
     const payload = { authenticated: true, accounts: [{ provider: 'instagram' }] };
     const fetchMock = stubFetch({ ok: true, status: 200, json: async () => payload });
     const result = await refreshAccountProfiles();
-    expect(fetchMock).toHaveBeenCalledWith('/api/account?refresh=1');
+    expect(fetchMock).toHaveBeenCalledWith('/api/account?refresh=1', { signal: expect.any(AbortSignal) });
     expect(ACCOUNT_PROFILE_REFRESH_URL).toBe('/api/account?refresh=1');
     expect(result).toEqual({ success: true, payload });
     expect(notifyIfSessionExpired).toHaveBeenCalledTimes(1);
+  });
+
+  it('passes AbortSignal.timeout(30_000) to the refresh fetch', async () => {
+    const payload = { authenticated: true, accounts: [{ provider: 'instagram' }] };
+    const fetchMock = stubFetch({ ok: true, status: 200, json: async () => payload });
+    const signal = new AbortController().signal;
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => signal);
+    try {
+      const result = await refreshAccountProfiles();
+      expect(timeoutSpy).toHaveBeenCalledWith(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT);
+      expect(fetchMock).toHaveBeenCalledWith('/api/account?refresh=1', { signal });
+      expect(result).toEqual({ success: true, payload });
+    } finally {
+      timeoutSpy.mockRestore();
+    }
   });
 
   it('returns a failure on a non-2xx status without reading the body', async () => {

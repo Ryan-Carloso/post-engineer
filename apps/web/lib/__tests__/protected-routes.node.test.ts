@@ -19,7 +19,6 @@ const PUBLIC_TOP_LEVEL_DIRECTORIES: readonly string[] = [
   '/oauth',
   '/privacy',
   '/recipes',
-  '/s',
   '/terms',
 ];
 
@@ -71,7 +70,7 @@ describe('isProtectedPath', () => {
     },
   );
 
-  it.each(['/postsx', '/landing-v2', '/unknown', '/landing', '/login', '/recipes/a', '/s/abc'])(
+  it.each(['/postsx', '/landing-v2', '/unknown', '/landing', '/login', '/recipes/a'])(
     'leaves %s unprotected',
     (pathname) => {
       expect(isProtectedPath(pathname)).toBe(false);
