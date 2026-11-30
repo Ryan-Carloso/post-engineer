@@ -198,7 +198,7 @@ describe('api', () => {
       expect(second.result.current.linkedin.isSuccess).toBe(true);
     });
     expect(fetch).toHaveBeenCalledTimes(1);
-    expect(fetch).toHaveBeenCalledWith('/api/account');
+    expect(fetch).toHaveBeenCalledWith('/api/account', expect.objectContaining({ signal: expect.any(AbortSignal) }));
     expect(first.result.current.social.data?.accounts).toHaveLength(5);
     expect(first.result.current.youtube.data?.accounts).toHaveLength(1);
     expect(first.result.current.youtube.data?.accounts[0]?.channelId).toBe('ch-1');

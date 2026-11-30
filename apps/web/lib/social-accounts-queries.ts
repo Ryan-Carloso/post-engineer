@@ -36,7 +36,7 @@ async function fetchProviderAccounts<T extends PublicAccountItem>(
 
 async function fetchServerAccounts(): Promise<ServerAccountPayload> {
   try {
-    const response = await fetch('/api/account');
+    const response = await fetch('/api/account', { signal: AbortSignal.timeout(30000) });
     if (!response.ok) {
       throw new HttpStatusError(`Account request failed with status ${response.status}`, response.status);
     }
