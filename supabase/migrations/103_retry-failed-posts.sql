@@ -14,8 +14,10 @@
 --
 -- retain_slot_media(slot, expires_at): stamps media_expires_at and reopens the
 -- slot's video upload (consumed -> ready, expires_at aligned), so the
--- video-upload sweep deletes the bytes on the same date. Both publish paths
--- (scheduler and held approval) call it.
+-- video-upload sweep deletes the bytes on the same date. Images have no upload
+-- record: only media_expires_at is set, and the slot-media sweep deletes the
+-- storage object on that date. Both publish paths (scheduler and held approval)
+-- call it.
 --
 -- retry_failed_slot(slot, user, now): under a row lock, re-checks that the
 -- slot is failed, or published with a failed account outcome, and that its
@@ -119,6 +121,8 @@ begin
     return 'media_expired';
   end if;
 
+  -- Images have no upload record to reopen: the slot row above is already
+  -- locked for this user, and media_ref lives under scheduled-media/{user_id}/.
   if v_kind = 'upload' then
     update public.video_uploads
     set status = 'ready', consumed_at = null
