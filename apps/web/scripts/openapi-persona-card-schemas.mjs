@@ -72,7 +72,7 @@ export const personaCardFormFields = {
 export function personaCardOperationSchemas({ success, object, str }) {
   return {
     'GET /api/persona/identity-card': {
-      description: 'Reads the identity card of one persona. It is never part of the persona list or a share page.',
+      description: 'Reads the identity card of one persona. It is never part of the persona list.',
       query: [{ name: 'personaId', required: true }],
       response: success({ identityCard: { ...identityCard, nullable: true } }),
       extraResponses: { 403: 'A persona-scoped API key that does not include this persona.' },

@@ -4,7 +4,7 @@ export const TOOL_DESCRIPTIONS = [
   ['accounts', 'List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id.'],
   ['schedules', 'List scheduled posts, cancel a schedule, read a slot, change a slot title or delete a slot.'],
   ['posts', 'List published posts and read one.'],
-  ['insights', 'Post metrics, the last-24-hours metrics, the YouTube retention curve, and public share links for metrics (create, list, revoke).'],
+  ['insights', 'Post metrics, the last-24-hours metrics and the YouTube retention curve.'],
   ['scripts', 'Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back.'],
   ['experiments', 'Compare your prompts inside each publishing account: per account, each prompt version with its results.'],
   ['publish_video', 'Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time.'],

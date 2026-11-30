@@ -71,7 +71,6 @@ const CASES: RateLimitCase[] = [
   { route: 'POST /api/schedule/slots/[slotId]/reject', profile: RATE_LIMITS.slotApprove, bucket: 'user', method: 'POST', url: `/api/schedule/slots/${UUID}/reject`, params: { slotId: UUID }, load: async () => handler((await import('@/app/api/schedule/slots/[slotId]/reject/route')).POST) },
   { route: 'GET /api/scripts', profile: RATE_LIMITS.scriptRead, bucket: 'user', method: 'GET', url: '/api/scripts', load: async () => handler((await import('@/app/api/scripts/route')).GET) },
   { route: 'GET /api/scripts/[id]', profile: RATE_LIMITS.scriptRead, bucket: 'user', method: 'GET', url: `/api/scripts/${UUID}`, params: { id: UUID }, load: async () => handler((await import('@/app/api/scripts/[id]/route')).GET) },
-  { route: 'GET /api/share-links', profile: RATE_LIMITS.shareLinkList, bucket: 'user', method: 'GET', url: '/api/share-links', load: async () => handler((await import('@/app/api/share-links/route')).GET) },
   { route: 'GET /oauth/authorize', profile: RATE_LIMITS.oauthAuthorize, bucket: 'ip', method: 'GET', url: '/oauth/authorize?client_id=c', load: async () => handler((await import('@/app/oauth/authorize/route')).GET) },
   { route: 'POST /oauth/approve', profile: RATE_LIMITS.oauthApprove, bucket: 'ip', method: 'POST', url: '/oauth/approve', body: 'request=r&decision=approve', load: async () => handler((await import('@/app/oauth/approve/route')).POST) },
 ];
