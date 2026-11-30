@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { createScheduler, type LeaseAcquisition, type SchedulerDeps, type SchedulerJob } from '../scheduler';
 
 const HOUR = 60 * 60 * 1000;
+const POOL_ERROR = 'Timed out acquiring connection from connection pool';
 
 function makeDeps(
   overrides: Partial<SchedulerDeps> & { lastSuccessAt?: Date | null } = {},
@@ -204,6 +205,188 @@ describe('createScheduler', () => {
     expect(deps.jobs[0].run).toHaveBeenCalledTimes(1);
     expect(deps.recordSuccess).toHaveBeenCalledWith('billing-reconcile');
     scheduler.stop();
+  });
+
+  it('backs off a job after a pool error on job.run() and retries after the delay', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const run = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValue(undefined);
+    const deps = makeDeps({ lastSuccessAt: null, tickMs: 60_000, jobs: [makeJob({ run, dueAfterMs: 0 })] });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(run).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(deps.logger.debug).toHaveBeenCalledWith(
+      expect.stringContaining('pool backoff'),
+      expect.anything(),
+    );
+    scheduler.stop();
+    random.mockRestore();
+  });
+
+  it('doubles the pool backoff on consecutive pool failures and caps it at 300s', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const run = vi.fn().mockRejectedValue(new Error(POOL_ERROR));
+    const deps = makeDeps({ lastSuccessAt: null, tickMs: 60_000, jobs: [makeJob({ run, dueAfterMs: 0 })] });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(run).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(240_000);
+    expect(run).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(4);
+
+    await vi.advanceTimersByTimeAsync(300_000);
+    expect(run).toHaveBeenCalledTimes(4);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(5);
+    scheduler.stop();
+    random.mockRestore();
+  });
+
+  it('resets the pool backoff after a success', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const run = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValue(undefined);
+    const deps = makeDeps({ lastSuccessAt: null, tickMs: 60_000, jobs: [makeJob({ run, dueAfterMs: 0 })] });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(run).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(4);
+    scheduler.stop();
+    random.mockRestore();
+  });
+
+  it('a non-pool error resets the pool backoff and retries on the next tick', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const run = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockRejectedValueOnce(new Error('boom'))
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValue(undefined);
+    const deps = makeDeps({ lastSuccessAt: null, tickMs: 60_000, jobs: [makeJob({ run, dueAfterMs: 0 })] });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(run).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(run).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(run).toHaveBeenCalledTimes(3);
+
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(run).toHaveBeenCalledTimes(4);
+    scheduler.stop();
+    random.mockRestore();
+  });
+
+  it('backs off when the pool error comes from acquireLease', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const acquireLease = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValue({ acquired: true, lastSuccessAt: null } satisfies LeaseAcquisition);
+    const deps = makeDeps({
+      lastSuccessAt: null,
+      tickMs: 60_000,
+      jobs: [makeJob({ dueAfterMs: 0 })],
+      acquireLease,
+    });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(acquireLease).toHaveBeenCalledTimes(1);
+    expect(deps.jobs[0].run).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(acquireLease).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(acquireLease).toHaveBeenCalledTimes(2);
+    expect(deps.jobs[0].run).toHaveBeenCalledTimes(1);
+    scheduler.stop();
+    random.mockRestore();
+  });
+
+  it('other jobs still run while one job is backed off', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const poolRun = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValue(undefined);
+    const fastRun = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({
+      lastSuccessAt: null,
+      tickMs: 60_000,
+      jobs: [
+        makeJob({ name: 'pool-job', run: poolRun, dueAfterMs: 0 }),
+        makeJob({ name: 'fast-job', run: fastRun, dueAfterMs: 0 }),
+      ],
+    });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(poolRun).toHaveBeenCalledTimes(1);
+    expect(fastRun).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(poolRun).toHaveBeenCalledTimes(1);
+    expect(fastRun).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(poolRun).toHaveBeenCalledTimes(2);
+    expect(fastRun).toHaveBeenCalledTimes(3);
+    scheduler.stop();
+    random.mockRestore();
   });
 
   it('releases the lease after a successful run, with this holder', async () => {
