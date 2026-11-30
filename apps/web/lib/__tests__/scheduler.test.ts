@@ -11,6 +11,7 @@ function makeDeps(
   const deps: SchedulerDeps = {
     jobs: [],
     tickMs: HOUR,
+    getLastSuccess: vi.fn(async () => last),
     acquireLease: vi.fn(async () => ({ acquired: true, lastSuccessAt: last })),
     recordSuccess: vi.fn(async () => {
       last = new Date(Date.now());
@@ -411,16 +412,47 @@ describe('createScheduler', () => {
     scheduler.stop();
   });
 
-  it('releases the lease when the job is not due, and logs that at debug level', async () => {
+  it('a not-due job performs no lease RPC at all', async () => {
     const deps = makeDeps({ lastSuccessAt: new Date(Date.now() - HOUR), jobs: [makeJob()] });
     const scheduler = createScheduler(deps);
     scheduler.start();
 
     await settleImmediateTick();
     expect(deps.jobs[0].run).not.toHaveBeenCalled();
-    expect(deps.releaseLease).toHaveBeenCalledTimes(1);
+    expect(deps.getLastSuccess).toHaveBeenCalledWith('billing-reconcile');
+    expect(deps.acquireLease).not.toHaveBeenCalled();
+    expect(deps.releaseLease).not.toHaveBeenCalled();
     expect(deps.logger.debug).toHaveBeenCalledWith(expect.stringContaining('not due yet'), expect.anything());
     expect(deps.logger.info).not.toHaveBeenCalledWith(expect.stringContaining('not due yet'), expect.anything());
+    scheduler.stop();
+  });
+
+  it('a due job still acquires the lease before running', async () => {
+    const run = vi.fn().mockResolvedValue(undefined);
+    const deps = makeDeps({ lastSuccessAt: new Date(Date.now() - 25 * HOUR), jobs: [makeJob({ run })] });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(run).toHaveBeenCalledTimes(1);
+    expect(deps.acquireLease).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(deps.acquireLease).mock.invocationCallOrder[0]).toBeLessThan(
+      run.mock.invocationCallOrder[0] ?? Number.POSITIVE_INFINITY,
+    );
+    scheduler.stop();
+  });
+
+  it('publish-due (dueAfterMs 0) runs even when it just succeeded', async () => {
+    const deps = makeDeps({
+      lastSuccessAt: new Date(Date.now()),
+      jobs: [makeJob({ name: 'publish-due', dueAfterMs: 0, successEvent: null })],
+    });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(deps.jobs[0].run).toHaveBeenCalledTimes(1);
+    expect(deps.acquireLease).toHaveBeenCalledTimes(1);
     scheduler.stop();
   });
 

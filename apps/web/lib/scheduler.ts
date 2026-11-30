@@ -27,6 +27,7 @@ export interface LeaseAcquisition {
 export interface SchedulerDeps {
   jobs: SchedulerJob[];
   tickMs: number;
+  getLastSuccess(job: string): Promise<Date | null>;
   acquireLease(job: string, ttlSeconds: number, holder: string): Promise<LeaseAcquisition>;
   recordSuccess(job: string): Promise<void>;
   releaseLease(job: string, holder: string): Promise<void>;
@@ -69,18 +70,7 @@ export function createScheduler(deps: SchedulerDeps): SchedulerHandle {
     running.add(job.name);
     let leased = false;
     try {
-      const { acquired, lastSuccessAt } = await deps.acquireLease(
-        job.name,
-        job.leaseTtlSeconds,
-        deps.holder,
-      );
-      if (!acquired) {
-        deps.logger.info(`[scheduler] ${job.name}: lease busy, skipping tick`, {
-          holder: deps.holder,
-        });
-        return;
-      }
-      leased = true;
+      const lastSuccessAt = await deps.getLastSuccess(job.name);
       const last = lastSuccessAt === null ? null : lastSuccessAt.getTime();
       if (last !== null && deps.now() - last < job.dueAfterMs) {
         deps.logger.debug(`[scheduler] ${job.name}: not due yet`, {
@@ -89,6 +79,14 @@ export function createScheduler(deps: SchedulerDeps): SchedulerHandle {
         });
         return;
       }
+      const { acquired } = await deps.acquireLease(job.name, job.leaseTtlSeconds, deps.holder);
+      if (!acquired) {
+        deps.logger.info(`[scheduler] ${job.name}: lease busy, skipping tick`, {
+          holder: deps.holder,
+        });
+        return;
+      }
+      leased = true;
       await job.run();
       await deps.recordSuccess(job.name);
       if (job.successEvent !== null) deps.track(job.successEvent, { route: job.routeLabel, status: 200 });

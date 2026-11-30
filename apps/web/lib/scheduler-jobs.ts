@@ -159,16 +159,16 @@ export function startInternalScheduler(): SchedulerHandle | null {
   const handle = createScheduler({
     jobs: SCHEDULER_JOBS,
     tickMs: SCHEDULER_TICK_MS,
+    getLastSuccess: getSchedulerLastSuccess,
     acquireLease: async (job, ttlSeconds, holder) => {
       const acquired = await tryAcquireSchedulerLease(job, ttlSeconds, holder);
+      if (!acquired) return { acquired, lastSuccessAt: null };
       try {
         return { acquired, lastSuccessAt: await getSchedulerLastSuccess(job) };
       } catch (error) {
-        if (acquired) {
-          await releaseSchedulerLease(job, holder).catch((releaseError: unknown) => {
-            logger.error(`[scheduler] ${job}: lease release failed`, releaseError);
-          });
-        }
+        await releaseSchedulerLease(job, holder).catch((releaseError: unknown) => {
+          logger.error(`[scheduler] ${job}: lease release failed`, releaseError);
+        });
         throw error;
       }
     },

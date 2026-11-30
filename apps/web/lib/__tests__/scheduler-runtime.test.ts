@@ -302,15 +302,20 @@ describe('startInternalScheduler', () => {
     expect(releaseSchedulerLease).toHaveBeenCalledWith('post-metrics', 'h1');
   });
 
-  it('does not release a lease it did not acquire when the last-success read fails', async () => {
+  it('a busy lease returns without reading last success and releases nothing', async () => {
     vi.mocked(tryAcquireSchedulerLease).mockResolvedValueOnce(false);
     vi.mocked(getSchedulerLastSuccess).mockRejectedValueOnce(new Error('last-success rpc failed'));
+    vi.mocked(getSchedulerLastSuccess).mockClear();
     process.env.SCHEDULER_ENABLED = 'true';
     startInternalScheduler();
     const deps = createdDeps[0] as {
       acquireLease: (job: string, ttl: number, holder: string) => Promise<unknown>;
     };
-    await expect(deps.acquireLease('post-metrics', 1800, 'h1')).rejects.toThrow('last-success rpc failed');
+    await expect(deps.acquireLease('post-metrics', 1800, 'h1')).resolves.toEqual({
+      acquired: false,
+      lastSuccessAt: null,
+    });
+    expect(getSchedulerLastSuccess).not.toHaveBeenCalled();
     expect(releaseSchedulerLease).not.toHaveBeenCalled();
   });
 
