@@ -48,6 +48,7 @@ export const RATE_LIMITS = {
   scheduleDelete: { name: 'schedule-delete', limit: 10, windowMs: 60_000 },
   slotApprove: { name: 'slot-approve', limit: 30, windowMs: 60_000 },
   slotWrite: { name: 'slot-write', limit: 30, windowMs: 60_000 },
+  slotRetry: { name: 'slot-retry', limit: 10, windowMs: 60_000 },
   oauthAuthorize: { name: 'oauth-authorize', limit: 30, windowMs: 60_000 },
   oauthApprove: { name: 'oauth-approve', limit: 20, windowMs: 60_000 },
   scriptWrite: { name: 'script-write', limit: 60, windowMs: 60_000 },

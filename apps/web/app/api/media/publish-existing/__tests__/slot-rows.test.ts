@@ -12,6 +12,8 @@ describe('buildSlotRows', () => {
       scheduleId: 'sched-1',
       userId: 'user-1',
       firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
     });
     expect(rows).toEqual([
       {
@@ -23,6 +25,8 @@ describe('buildSlotRows', () => {
         description: 'Agent description.',
         prompt_version_id: null,
         first_comment: null,
+        youtube_tags: null,
+        youtube_privacy: null,
       },
     ]);
   });
@@ -36,6 +40,8 @@ describe('buildSlotRows', () => {
       userId: 'user-1',
       promptVersionId: 'version-1',
       firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
     });
     expect(rows.map((row) => row.prompt_version_id)).toEqual(['version-1', 'version-1']);
   });
@@ -48,7 +54,37 @@ describe('buildSlotRows', () => {
       scheduleId: 'sched-1',
       userId: 'user-1',
       firstComment: 'Link in bio',
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
     });
     expect(rows.map((row) => row.first_comment)).toEqual(['Link in bio', 'Link in bio']);
+  });
+
+  it('stores the YouTube tags and privacy the user sent, so an approved post publishes with them', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: ['porto', 'walks'],
+      youtubePrivacy: 'unlisted',
+    });
+    expect(rows[0]).toMatchObject({ youtube_tags: ['porto', 'walks'], youtube_privacy: 'unlisted' });
+  });
+
+  it('stores no tags for an empty tag list, so the publisher derives them from the title', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: [],
+      youtubePrivacy: undefined,
+    });
+    expect(rows[0]).toMatchObject({ youtube_tags: null, youtube_privacy: null });
   });
 });

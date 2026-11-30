@@ -329,6 +329,7 @@ describe('PostEngineerClient', () => {
         providerFailures: [],
         firstComment: null,
         commentWarnings: [],
+        retry: null,
       },
       schedule: {
         id: 'sched-1',
@@ -416,6 +417,30 @@ describe('PostEngineerClient', () => {
       `${baseUrl}/api/schedule/slots/slot-1`,
       expect.objectContaining({ method: 'DELETE' })
     );
+  });
+
+  it('retries one failed slot by id with a POST', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, status: 'ready' }),
+    });
+
+    await expect(client.retrySlot('slot-1')).resolves.toEqual({ success: true, status: 'ready' });
+    expect(global.fetch).toHaveBeenCalledWith(
+      `${baseUrl}/api/schedule/slots/slot-1/retry`,
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  it('throws a clear error when retrying a slot fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false, headers: new Headers(),
+      status: 500,
+      text: async () => 'Internal Server Error',
+    });
+
+    await expect(client.retrySlot('slot-1')).rejects.toThrow('Failed to retry slot: 500 Internal Server Error');
   });
 
   it('gets a persona delete preview by persona id', async () => {

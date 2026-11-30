@@ -60,7 +60,7 @@
   image tool).
 - Accounts and schedule: `accounts` (`list`, `connect`, `disconnect`, `get_persona_publishing`,
   `set_persona_publishing`, `list_boards`), `schedules` (`list`, `cancel`, `get_slot`, `update_slot_title`,
-  `delete_slot`), `posts` (`list`, `get`), `insights` (`post_metrics`, `last_day`, `retention_curve`),
+  `delete_slot`, `retry_slot`), `posts` (`list`, `get`), `insights` (`post_metrics`, `last_day`, `retention_curve`),
   `experiments` (`results`: compare your
   prompts inside each account), `prompts` (`list`, `get`, `create`, `update`, `delete`, `versions`,
   `restore`).

@@ -9,11 +9,13 @@ import {
   GetSlotShape,
   ListPostsShape,
   ListSchedulesShape,
+  RetrySlotShape,
   UpdateSlotTitleShape,
   handleCancelSchedule,
   handleDeleteSlot,
   handleGetSlot,
   handleListSchedules,
+  handleRetrySlot,
   handleUpdateSlotTitle,
 } from './tools.js';
 import {
@@ -34,6 +36,7 @@ const SCHEDULES_SPECS = {
   get_slot: GetSlotShape,
   update_slot_title: UpdateSlotTitleShape,
   delete_slot: DeleteSlotShape,
+  retry_slot: RetrySlotShape,
 };
 
 const POSTS_SPECS = { list: ListPostsShape, get: GetPostShape };
@@ -48,7 +51,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
   server.tool(
     'schedules',
     actionDescription(
-      `Your scheduled posts (future slots). list: the schedules. get_slot / update_slot_title / delete_slot: one slot of a schedule. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. ${POINTER_POSTS_SCHEDULES}`,
+      `Your scheduled posts (future slots). list: the schedules. get_slot / update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. ${POINTER_POSTS_SCHEDULES}`,
       SCHEDULES_SPECS,
     ),
     actionShape(SCHEDULES_SPECS),
@@ -60,6 +63,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
         get_slot: async (args) => handleGetSlot(client, args),
         update_slot_title: async (args) => handleUpdateSlotTitle(client, args),
         delete_slot: async (args) => handleDeleteSlot(client, args),
+        retry_slot: async (args) => handleRetrySlot(client, args),
       },
       SCHEDULES_SPECS,
       'schedules',

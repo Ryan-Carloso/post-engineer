@@ -155,10 +155,16 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     if (result.firstError === '') result.firstError = message;
   };
 
+  const published = new Set(
+    outcomes.filter((item) => item.status === 'published').map((item) => `${item.provider}\u0000${item.accountId}`),
+  );
   for (const provider of slot.schedule.providers) {
     const key = (accountId: string) => outcomeKey(provider, accountId, media.name);
     const pending = accountIdsFor(provider, slot).filter(
-      (accountId) => !isTerminal(indexed.get(key(accountId))) && isDue(indexed.get(key(accountId)), clock()),
+      (accountId) =>
+        !published.has(`${provider}\u0000${accountId}`) &&
+        !isTerminal(indexed.get(key(accountId))) &&
+        isDue(indexed.get(key(accountId)), clock()),
     );
     if (pending.length === 0) continue;
 
@@ -190,7 +196,10 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     const startedIds = started.map((item) => item.accountId);
     let plan: ProviderPlan;
     try {
-      plan = buildProviderPlan(provider, title, slot.schedule, description, startedIds);
+      plan = buildProviderPlan(provider, title, slot.schedule, description, startedIds, {
+        tags: slot.youtubeTags,
+        privacy: slot.youtubePrivacy,
+      });
     } catch (error) {
       if (!(error instanceof PublishPlanError)) throw error;
       for (const outcome of started) failOutcome(outcome, error.message, 'publish_rejected', clock());

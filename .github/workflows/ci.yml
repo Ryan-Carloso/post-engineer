@@ -631,7 +631,7 @@ jobs:
           # The claim order and persona filter, the review transitions with
           # the persona card copy, the service-role-only writes of
           # 098_video-scripts.sql, and the verified-sources rule for approval
-          # of 103_video-script-sources.sql.
+          # of 104_video-script-sources.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
       - name: Check publish entitlement behaviour
@@ -656,6 +656,14 @@ jobs:
           # lease lapse incl. a null lease), the inactive-owner expiry and the
           # lease release of 094_publish-due-scheduler.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-publish-claim.sql
+
+      - name: Check failed slot retry behaviour
+        run: |
+          set -euo pipefail
+          # retain_slot_media keeps a failed post's media and retry_failed_slot
+          # puts it back to ready without re-posting published accounts
+          # (103_retry-failed-posts.sql).
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-retry-failed-slot.sql
 
       - name: Check publish slot claim under concurrency
         run: |

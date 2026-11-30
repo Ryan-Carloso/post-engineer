@@ -6,6 +6,9 @@ import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
+import { allAccountsPublished, retainSlotMedia } from '@/lib/publisher/media-retention';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
+import { youtubePublishOptions } from '@/lib/publisher/text';
 import {
   VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
@@ -39,6 +42,8 @@ export interface HeldSlot {
   media_kind: string | null;
   media_content_type: string | null;
   first_comment: string | null;
+  youtube_tags: string[] | null;
+  youtube_privacy: string | null;
 }
 
 interface PublishScheduleRow {
@@ -74,6 +79,20 @@ function toSlotOutcomes(publishes: ProviderPublish[]): SlotOutcome[] {
     }
   }
   return outcomes;
+}
+
+async function keepHeldMedia(client: SupabaseClient, slotId: string, userId: string): Promise<void> {
+  try {
+    await retainSlotMedia(client, slotId, new Date());
+  } catch (error) {
+    logger.error('[api/schedule/slots] held slot media could not be kept for a retry', error, { slotId, userId });
+  }
+}
+
+function heldFailureReason(outcomes: SlotOutcome[]): string {
+  const failed = outcomes.find((outcome) => outcome.status === 'failed');
+  const reason = typeof failed?.error === 'string' && failed.error !== '' ? failed.error : 'publish reported account failure';
+  return scrubErrorText(`publish failed: ${reason}`, 200);
 }
 
 async function loadPublishSchedule(
@@ -137,6 +156,10 @@ function mediaErrorResponse(error: unknown, route: string): NextResponse {
     route,
     code: ERROR_CODES.INTERNAL_ERROR,
   });
+}
+
+function heldYoutubeOptions(slot: HeldSlot): { tags: string[]; privacyStatus: string } {
+  return youtubePublishOptions(slot.title ?? '', slot.youtube_tags, slot.youtube_privacy);
 }
 
 export async function publishHeldSlot(options: {
@@ -217,8 +240,7 @@ export async function publishHeldSlot(options: {
       schedule: undefined,
       pinterestBoardId: schedule.pinterest_board_id,
     },
-    tags: undefined,
-    privacyStatus: undefined,
+    ...heldYoutubeOptions(slot),
     caption: undefined,
     firstComment: slot.first_comment ?? null,
     promptVersionId: undefined,
@@ -286,7 +308,7 @@ export async function publishHeldSlot(options: {
 
   let publishes: ProviderPublish[];
   try {
-    publishes = await publishHeldMedia(ctx, ledger);
+    publishes = await publishHeldMedia(ctx, ledger, true);
   } catch (error) {
     const partial = error instanceof PartialPublishError ? error.publishes : [];
     const partialOutcomes = toSlotOutcomes(partial);
@@ -312,6 +334,7 @@ export async function publishHeldSlot(options: {
         });
       }
       logger.error('[api/schedule/slots] held publish stopped part-way after publishing', error, { slotId: slot.id, userId });
+      await keepHeldMedia(serviceClient, slot.id, userId);
       await releaseAsapLedger(ledger, error);
       return NextResponse.json({ success: true, status: 'published', publishes: partial });
     }
@@ -321,6 +344,7 @@ export async function publishHeldSlot(options: {
       .eq('id', slot.id)
       .eq('user_id', userId)
       .in('status', ['publishing']);
+    await keepHeldMedia(serviceClient, slot.id, userId);
     await releaseAsapLedger(ledger, error);
     return mediaErrorResponse(error, route);
   }
@@ -333,7 +357,7 @@ export async function publishHeldSlot(options: {
     .update({
       status: finalStatus,
       publish_outcomes: outcomes,
-      ...(anyPublished ? { published_at: new Date().toISOString() } : {}),
+      ...(anyPublished ? { published_at: new Date().toISOString() } : { error: heldFailureReason(outcomes) }),
     })
     .eq('id', slot.id)
     .eq('user_id', userId)
@@ -347,5 +371,6 @@ export async function publishHeldSlot(options: {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
+  if (!allAccountsPublished(outcomes)) await keepHeldMedia(serviceClient, slot.id, userId);
   return NextResponse.json({ success: true, status: finalStatus, publishes });
 }

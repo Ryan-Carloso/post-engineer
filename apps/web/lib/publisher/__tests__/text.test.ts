@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { deriveTagsFromTitle, truncateChars } from '@/lib/publisher/text';
+import { deriveTagsFromTitle, truncateChars, youtubePublishOptions } from '@/lib/publisher/text';
 
 describe('deriveTagsFromTitle', () => {
   it('keeps the title language: Portuguese, English and Hindi', () => {
@@ -35,5 +35,26 @@ describe('truncateChars', () => {
   it('counts code points, never splitting an emoji', () => {
     expect(truncateChars('ab😀cd', 3)).toBe('ab😀');
     expect(truncateChars('abc', 5)).toBe('abc');
+  });
+});
+
+describe('youtubePublishOptions', () => {
+  it('uses the tags and privacy the user stored on the slot', () => {
+    expect(youtubePublishOptions('Melhores Praias do Algarve', ['algarve', 'travel'], 'unlisted')).toEqual({
+      tags: ['algarve', 'travel'],
+      privacyStatus: 'unlisted',
+    });
+  });
+
+  it('derives the tags from the title and publishes public when the slot stored none', () => {
+    expect(youtubePublishOptions('Melhores Praias do Algarve', null, null)).toEqual({
+      tags: ['melhores', 'praias', 'algarve'],
+      privacyStatus: 'public',
+    });
+    expect(youtubePublishOptions('Melhores Praias do Algarve', undefined, undefined).tags).toEqual(['melhores', 'praias', 'algarve']);
+  });
+
+  it('treats a list of blank tags as no tags', () => {
+    expect(youtubePublishOptions('Porto walks', [' ', ''], 'private')).toEqual({ tags: ['porto', 'walks'], privacyStatus: 'private' });
   });
 });

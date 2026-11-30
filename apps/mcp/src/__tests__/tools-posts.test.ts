@@ -54,6 +54,7 @@ const SLOT_DETAIL = {
     providerFailures: [],
     firstComment: null,
     commentWarnings: [],
+    retry: null,
     postUrl: null,
   },
   schedule: {

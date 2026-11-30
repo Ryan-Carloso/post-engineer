@@ -33,8 +33,16 @@ vi.mock('@/lib/api-first-comment', () => ({
   useUpdateFirstCommentMutation: vi.fn(),
 }));
 
+const mockIsMutating = vi.hoisted(() => vi.fn(() => 0));
+vi.mock('@tanstack/react-query', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-query')>();
+  return { ...actual, useIsMutating: mockIsMutating };
+});
+
 vi.mock('@/lib/api-approval', () => ({
   useApproveSlotMutation: vi.fn(),
+  useRetrySlotMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+  RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
 vi.mock('@/lib/access-query', () => ({
@@ -120,6 +128,7 @@ function slotPayload(
       firstComment: null,
       commentWarnings: [],
       postUrl: null,
+      retry: null,
       ...overrides,
     },
     schedule: SLOT_SCHEDULE,
@@ -142,6 +151,7 @@ const FAILED_PAYLOAD = slotPayload({
   title: 'Failed topic',
   error: 'Upload failed',
   publishedAt: null,
+  retry: 'available',
 });
 
 function mockQueries(overrides: {
@@ -231,6 +241,7 @@ function mockMutations() {
 }
 
 beforeEach(() => {
+  mockIsMutating.mockReturnValue(0);
   vi.clearAllMocks();
   vi.mocked(useI18n).mockReturnValue({ t: mockT, locale: 'en', setLocale: vi.fn() });
   mockQueries();
@@ -432,6 +443,16 @@ describe('PostDetailPage', () => {
 
     const mutate = vi.mocked(useDeleteSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
+  });
+
+  it('offers Try again on a failed slot and disables Delete while a retry runs', () => {
+    mockIsMutating.mockReturnValue(1);
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.delete' })).toBeDisabled();
   });
 
   it('redirects back to /posts after a successful deletion', async () => {

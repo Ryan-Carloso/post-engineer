@@ -457,6 +457,9 @@ export interface Database {
         media_claimed_at: string | null;
         prompt_version_id: string | null;
         first_comment: string | null;
+        youtube_tags: string[] | null;
+        youtube_privacy: 'public' | 'private' | 'unlisted' | null;
+        media_expires_at: string | null;
         };
         Insert: {
         id?: string;
@@ -479,6 +482,9 @@ export interface Database {
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
         first_comment?: string | null;
+        youtube_tags?: string[] | null;
+        youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
+        media_expires_at?: string | null;
         };
         Update: {
         id?: string;
@@ -501,6 +507,9 @@ export interface Database {
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
         first_comment?: string | null;
+        youtube_tags?: string[] | null;
+        youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
+        media_expires_at?: string | null;
         };
         Relationships: [];
       };

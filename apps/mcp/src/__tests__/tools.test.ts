@@ -97,6 +97,7 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     title: 'Launch day',
     error: null,
     publishedAt: null,
+    retry: null,
     postUrl: 'https://post-engineer.com/posts/slot-1',
     publishLinks: [],
     userNotices: [],
@@ -681,6 +682,7 @@ describe('slot tools', () => {
     getSlot: vi.fn(),
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
+    retrySlot: vi.fn(),
   } as unknown as PostEngineerClient;
 
   beforeEach(() => {
@@ -816,6 +818,31 @@ describe('slot tools', () => {
     expect(mockClient.deleteSlot).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('slot-1');
+  });
+
+  it('handleRetrySlot queues the failed slot for a retry', async () => {
+    const { handleRetrySlot } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlot).mockResolvedValue({ success: true, status: 'ready' });
+
+    const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
+    expect(mockClient.retrySlot).toHaveBeenCalledWith('slot-1');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('Slot slot-1 queued for a retry');
+  });
+
+  it('handleRetrySlot surfaces an expired-media refusal as a tool error', async () => {
+    const { handleRetrySlot } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlot).mockRejectedValue(new Error('The media of this post expired. Schedule the post again.'));
+
+    const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('media of this post expired');
+  });
+
+  it('RetrySlotSchema requires a non-empty slotId', async () => {
+    const { RetrySlotSchema } = await import('../tools.js');
+    expect(RetrySlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+    expect(RetrySlotSchema.safeParse({ slotId: '' }).success).toBe(false);
   });
 
   it('DeleteSlotSchema requires a non-empty slotId', async () => {

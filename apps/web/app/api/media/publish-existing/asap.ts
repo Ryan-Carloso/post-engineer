@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiErrorResponse } from '@/lib/api-error';
 import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
+import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { accountFailure } from '@/lib/upload/account-error';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
@@ -154,7 +155,15 @@ function mediaErrorResponse(error: unknown, ctx: PublishExistingContext): NextRe
   return buildUploadErrorResponse(error, ctx.logId, ctx.startTime);
 }
 
-export async function publishHeldMedia(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<ProviderPublish[]> {
+function publishStatuses(publishes: ProviderPublish[]): Array<{ status: string }> {
+  return publishes.flatMap((publish) => publish.results.map((result) => ({ status: result.success ? 'published' : 'failed' })));
+}
+
+export async function publishHeldMedia(
+  ctx: PublishExistingContext,
+  ledger: AsapLedger | null,
+  keepMediaOnFailure = false,
+): Promise<ProviderPublish[]> {
   const { userId, input } = ctx;
   const providers: Provider[] = input.publishing.providers;
   const publishes: ProviderPublish[] = [];
@@ -169,16 +178,21 @@ export async function publishHeldMedia(ctx: PublishExistingContext, ledger: Asap
       if (ledger !== null) await releaseAsapLedger(ledger, error);
       throw error;
     }
+    let completed = false;
     try {
       for (const provider of providers) {
         publishes.push(await publishToProvider(provider, { buffer: claimed.buffer, contentType: claimed.contentType }, ctx, ledger));
       }
+      completed = true;
     } catch (error) {
       throw new PartialPublishError(publishes, error);
     } finally {
-      const { error: removeError } = await storage.remove([claimed.row.storage_path]);
-      if (removeError) {
-        logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: ctx.uploadRow.id, userId });
+      const keep = keepMediaOnFailure && !(completed && allAccountsPublished(publishStatuses(publishes)));
+      if (!keep) {
+        const { error: removeError } = await storage.remove([claimed.row.storage_path]);
+        if (removeError) {
+          logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: ctx.uploadRow.id, userId });
+        }
       }
     }
     return publishes;

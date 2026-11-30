@@ -2,7 +2,7 @@ export const TOOL_DESCRIPTIONS = [
   ['personas', 'List, read, create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id.'],
   ['persona_media', 'A persona\'s identity card and the image prompts rendered from it, for your own image tool.'],
   ['accounts', 'List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id.'],
-  ['schedules', 'List scheduled posts, cancel a schedule, read a slot, change a slot title or delete a slot.'],
+  ['schedules', 'List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one.'],
   ['posts', 'List published posts and read one.'],
   ['insights', 'Post metrics, the last-24-hours metrics and the YouTube retention curve.'],
   ['scripts', 'Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back.'],
