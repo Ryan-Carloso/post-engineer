@@ -1,5 +1,5 @@
 -- ============================================================================
--- 100 — Failed posts keep their media and can be retried (issue #877).
+-- 103 — Failed posts keep their media and can be retried (issue #877).
 --
 -- scheduled_posts gains:
 --   * youtube_tags / youtube_privacy: the tags and privacy the user sent with

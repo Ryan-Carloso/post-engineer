@@ -1,4 +1,4 @@
-import { resolveHost } from './posthog-config';
+import { getTelemetryEnvironment, resolveHost } from './posthog-config';
 
 const SERVER_DISTINCT_ID = 'post-engineer-server';
 
@@ -68,12 +68,6 @@ export interface ServerPostHogClient {
   captureAs(distinctId: string, event: string, properties?: Record<string, unknown>): void;
   captureException(error: unknown, properties?: Record<string, unknown>): void;
   captureExceptionAs(distinctId: string, error: unknown, properties?: Record<string, unknown>): void;
-}
-
-export type TelemetryEnvironment = 'production' | 'development';
-
-export function getTelemetryEnvironment(): TelemetryEnvironment {
-  return process.env.NODE_ENV === 'production' ? 'production' : 'development';
 }
 
 const TELEMETRY_SOURCE = 'web-server';

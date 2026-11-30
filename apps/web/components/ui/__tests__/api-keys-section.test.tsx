@@ -112,6 +112,8 @@ function mockRevoke(overrides: Record<string, unknown> = {}): ReturnType<typeof 
   return mutate;
 }
 
+const scrollIntoView = vi.fn();
+
 describe('ApiKeysSection', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -120,6 +122,7 @@ describe('ApiKeysSection', () => {
     mockCreate();
     mockUpdate();
     mockRevoke();
+    Element.prototype.scrollIntoView = scrollIntoView;
     Object.defineProperty(window.navigator, 'clipboard', {
       value: { writeText: vi.fn().mockResolvedValue(undefined) },
       writable: true,
@@ -436,6 +439,44 @@ describe('ApiKeysSection', () => {
       expect(screen.getByTestId('api-key-edit-scope-selected')).toBeChecked();
       expect(screen.getByTestId('api-key-edit-persona-persona-a')).toBeChecked();
       expect(screen.getByTestId('api-key-edit-persona-persona-b')).not.toBeChecked();
+    });
+
+    it('scrolls the opened edit form into view, since it renders above the row that opened it', () => {
+      mockKeys([makeKey(1)]);
+      render(<ApiKeysSection />);
+      expect(scrollIntoView).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+      const [call] = scrollIntoView.mock.contexts;
+      expect(call).toBe(screen.getByTestId('edit-api-key-form'));
+      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
+    });
+
+    it('scrolls instantly when the user prefers reduced motion', () => {
+      const originalMatchMedia = window.matchMedia;
+      const matchMedia = vi.fn().mockReturnValue({ matches: true, media: '(prefers-reduced-motion: reduce)' } as MediaQueryList);
+      window.matchMedia = matchMedia;
+      try {
+        mockKeys([makeKey(1)]);
+        render(<ApiKeysSection />);
+        fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+        expect(matchMedia).toHaveBeenCalledWith('(prefers-reduced-motion: reduce)');
+        expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'auto', block: 'nearest' });
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
+    });
+
+    it('still scrolls the opened edit form when matchMedia is unavailable', () => {
+      const originalMatchMedia = window.matchMedia;
+      window.matchMedia = undefined as unknown as typeof window.matchMedia;
+      try {
+        mockKeys([makeKey(1)]);
+        render(<ApiKeysSection />);
+        fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+        expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'nearest' });
+      } finally {
+        window.matchMedia = originalMatchMedia;
+      }
     });
 
     it('opens an edit form with the all-personas scope for a key without personaIds', () => {

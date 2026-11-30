@@ -116,4 +116,13 @@ describe('next.config server-only packages', () => {
     expect(build('edge')).toEqual(emptied);
     expect(build('nodejs')).toEqual({ resolve: { alias: { '@': '/app' } } });
   });
+
+  it('aliases posthog-node to an empty stub in Turbopack browser bundles, so next dev never externalizes node:fs into a client chunk', async () => {
+    expect(nextConfig.turbopack?.resolveAlias).toEqual({
+      'posthog-node': { browser: './lib/server-only-browser-stub.ts' },
+    });
+    const stub: Record<string, unknown> = await import('../lib/server-only-browser-stub');
+    expect(stub.default).toBeNull();
+    expect(stub).not.toHaveProperty('PostHog');
+  });
 });

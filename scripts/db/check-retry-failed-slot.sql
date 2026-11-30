@@ -1,4 +1,4 @@
--- Behaviour check for 100_retry-failed-posts.sql: retain_slot_media and
+-- Behaviour check for 103_retry-failed-posts.sql: retain_slot_media and
 -- retry_failed_slot. Run as a superuser after the migration chain. Rolls the
 -- fixture back. Exits non-zero when an assertion fails.
 

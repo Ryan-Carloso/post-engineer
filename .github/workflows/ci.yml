@@ -264,7 +264,6 @@ jobs:
             next-build-cypress-${{ hashFiles('pnpm-lock.yaml') }}-
             next-build-cypress-
 
-      # Lint already runs in web-ci (its build and its lint job).
       - name: Production build
         run: pnpm build
 
@@ -416,7 +415,6 @@ jobs:
 
       # CYPRESS_COVERAGE=1 comes from the job-level env: the build must
       # be instrumented (and use the layout.tsx font fallback).
-      # Lint already runs in web-ci (its build and its lint job).
       - name: Instrumented production build
         run: pnpm build
 
@@ -663,7 +661,7 @@ jobs:
           set -euo pipefail
           # retain_slot_media keeps a failed post's media and retry_failed_slot
           # puts it back to ready without re-posting published accounts
-          # (100_retry-failed-posts.sql).
+          # (103_retry-failed-posts.sql).
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-retry-failed-slot.sql
 
       - name: Check publish slot claim under concurrency

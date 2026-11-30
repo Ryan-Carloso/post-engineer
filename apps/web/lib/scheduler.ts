@@ -1,3 +1,9 @@
+import { isPoolTimeoutError } from './pool-timeout';
+
+const POOL_BACKOFF_BASE_MS = 60_000;
+const POOL_BACKOFF_CAP_MS = 300_000;
+const POOL_BACKOFF_JITTER_MS = 30_000;
+
 export interface SchedulerJob {
   name: string;
   dueAfterMs: number;
@@ -15,12 +21,12 @@ interface SchedulerLogger {
 
 export interface LeaseAcquisition {
   acquired: boolean;
-  lastSuccessAt: Date | null;
 }
 
 export interface SchedulerDeps {
   jobs: SchedulerJob[];
   tickMs: number;
+  getLastSuccess(job: string): Promise<Date | null>;
   acquireLease(job: string, ttlSeconds: number, holder: string): Promise<LeaseAcquisition>;
   recordSuccess(job: string): Promise<void>;
   releaseLease(job: string, holder: string): Promise<void>;
@@ -38,6 +44,7 @@ export interface SchedulerHandle {
 export function createScheduler(deps: SchedulerDeps): SchedulerHandle {
   const timers: ReturnType<typeof setInterval>[] = [];
   const running = new Set<string>();
+  const poolBackoff = new Map<string, { failures: number; nextAttemptAt: number }>();
 
   const releaseLease = async (job: SchedulerJob): Promise<void> => {
     try {
@@ -48,6 +55,13 @@ export function createScheduler(deps: SchedulerDeps): SchedulerHandle {
   };
 
   const runJob = async (job: SchedulerJob): Promise<void> => {
+    const backoff = poolBackoff.get(job.name);
+    if (backoff !== undefined && deps.now() < backoff.nextAttemptAt) {
+      deps.logger.debug(`[scheduler] ${job.name}: pool backoff, skipping tick`, {
+        nextAttemptAt: new Date(backoff.nextAttemptAt).toISOString(),
+      });
+      return;
+    }
     if (running.has(job.name)) {
       deps.logger.debug(`[scheduler] ${job.name}: previous run still going, skipping tick`, {});
       return;
@@ -55,18 +69,7 @@ export function createScheduler(deps: SchedulerDeps): SchedulerHandle {
     running.add(job.name);
     let leased = false;
     try {
-      const { acquired, lastSuccessAt } = await deps.acquireLease(
-        job.name,
-        job.leaseTtlSeconds,
-        deps.holder,
-      );
-      if (!acquired) {
-        deps.logger.info(`[scheduler] ${job.name}: lease busy, skipping tick`, {
-          holder: deps.holder,
-        });
-        return;
-      }
-      leased = true;
+      const lastSuccessAt = await deps.getLastSuccess(job.name);
       const last = lastSuccessAt === null ? null : lastSuccessAt.getTime();
       if (last !== null && deps.now() - last < job.dueAfterMs) {
         deps.logger.debug(`[scheduler] ${job.name}: not due yet`, {
@@ -75,11 +78,29 @@ export function createScheduler(deps: SchedulerDeps): SchedulerHandle {
         });
         return;
       }
+      const { acquired } = await deps.acquireLease(job.name, job.leaseTtlSeconds, deps.holder);
+      if (!acquired) {
+        deps.logger.info(`[scheduler] ${job.name}: lease busy, skipping tick`, {
+          holder: deps.holder,
+        });
+        return;
+      }
+      leased = true;
       await job.run();
       await deps.recordSuccess(job.name);
       if (job.successEvent !== null) deps.track(job.successEvent, { route: job.routeLabel, status: 200 });
+      poolBackoff.delete(job.name);
     } catch (error) {
       deps.logger.error(`[scheduler] ${job.name}: run failed`, error, {});
+      if (isPoolTimeoutError(error)) {
+        const failures = (poolBackoff.get(job.name)?.failures ?? 0) + 1;
+        const delay =
+          Math.min(POOL_BACKOFF_BASE_MS * 2 ** (failures - 1), POOL_BACKOFF_CAP_MS) +
+          Math.random() * POOL_BACKOFF_JITTER_MS;
+        poolBackoff.set(job.name, { failures, nextAttemptAt: deps.now() + delay });
+      } else {
+        poolBackoff.delete(job.name);
+      }
     } finally {
       if (leased) await releaseLease(job);
       running.delete(job.name);
