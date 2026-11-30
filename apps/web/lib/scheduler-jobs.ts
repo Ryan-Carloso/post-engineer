@@ -162,7 +162,7 @@ export function startInternalScheduler(): SchedulerHandle | null {
     getLastSuccess: getSchedulerLastSuccess,
     acquireLease: async (job, ttlSeconds, holder) => {
       const acquired = await tryAcquireSchedulerLease(job, ttlSeconds, holder);
-      return { acquired, lastSuccessAt: null };
+      return { acquired };
     },
     recordSuccess: recordSchedulerSuccess,
     releaseLease: releaseSchedulerLease,

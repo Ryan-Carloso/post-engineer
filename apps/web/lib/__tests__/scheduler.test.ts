@@ -12,7 +12,7 @@ function makeDeps(
     jobs: [],
     tickMs: HOUR,
     getLastSuccess: vi.fn(async () => last),
-    acquireLease: vi.fn(async () => ({ acquired: true, lastSuccessAt: last })),
+    acquireLease: vi.fn(async () => ({ acquired: true })),
     recordSuccess: vi.fn(async () => {
       last = new Date(Date.now());
     }),
@@ -121,7 +121,7 @@ describe('createScheduler', () => {
       jobs: [makeJob()],
       acquireLease: vi
         .fn()
-        .mockResolvedValue({ acquired: false, lastSuccessAt: null } satisfies LeaseAcquisition),
+        .mockResolvedValue({ acquired: false } satisfies LeaseAcquisition),
     });
     const scheduler = createScheduler(deps);
     scheduler.start();
@@ -189,7 +189,7 @@ describe('createScheduler', () => {
     const acquireLease = vi
       .fn()
       .mockRejectedValueOnce(new Error('acquire rpc failed: db down'))
-      .mockResolvedValue({ acquired: true, lastSuccessAt: null } satisfies LeaseAcquisition);
+      .mockResolvedValue({ acquired: true } satisfies LeaseAcquisition);
     const deps = makeDeps({ jobs: [makeJob()], acquireLease });
     const scheduler = createScheduler(deps);
     scheduler.start();
@@ -333,7 +333,7 @@ describe('createScheduler', () => {
     const acquireLease = vi
       .fn()
       .mockRejectedValueOnce(new Error(POOL_ERROR))
-      .mockResolvedValue({ acquired: true, lastSuccessAt: null } satisfies LeaseAcquisition);
+      .mockResolvedValue({ acquired: true } satisfies LeaseAcquisition);
     const deps = makeDeps({
       lastSuccessAt: null,
       tickMs: 60_000,
@@ -526,7 +526,7 @@ describe('createScheduler', () => {
   it('never releases a lease it did not acquire', async () => {
     const deps = makeDeps({
       jobs: [makeJob()],
-      acquireLease: vi.fn().mockResolvedValue({ acquired: false, lastSuccessAt: null } satisfies LeaseAcquisition),
+      acquireLease: vi.fn().mockResolvedValue({ acquired: false } satisfies LeaseAcquisition),
     });
     const scheduler = createScheduler(deps);
     scheduler.start();

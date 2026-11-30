@@ -255,12 +255,12 @@ describe('startInternalScheduler', () => {
     process.env.SCHEDULER_ENABLED = 'true';
     startInternalScheduler();
     const deps = createdDeps[0] as {
-      acquireLease: (job: string, ttl: number, holder: string) => Promise<{ acquired: boolean; lastSuccessAt: Date | null }>;
+      acquireLease: (job: string, ttl: number, holder: string) => Promise<{ acquired: boolean }>;
     };
     const result = await deps.acquireLease('post-metrics', 1800, 'h1');
     expect(tryAcquireSchedulerLease).toHaveBeenCalledWith('post-metrics', 1800, 'h1');
     expect(getSchedulerLastSuccess).not.toHaveBeenCalled();
-    expect(result).toEqual({ acquired: true, lastSuccessAt: null });
+    expect(result).toEqual({ acquired: true });
   });
 
   it('registers the publish-due job: due every tick, no success event, the publisher tick as its run', () => {
@@ -305,7 +305,6 @@ describe('startInternalScheduler', () => {
     };
     await expect(deps.acquireLease('post-metrics', 1800, 'h1')).resolves.toEqual({
       acquired: false,
-      lastSuccessAt: null,
     });
     expect(getSchedulerLastSuccess).not.toHaveBeenCalled();
     expect(releaseSchedulerLease).not.toHaveBeenCalled();

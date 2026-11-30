@@ -21,7 +21,6 @@ interface SchedulerLogger {
 
 export interface LeaseAcquisition {
   acquired: boolean;
-  lastSuccessAt: Date | null;
 }
 
 export interface SchedulerDeps {
