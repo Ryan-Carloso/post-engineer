@@ -141,6 +141,24 @@ describe('logger production routing', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it('scrubs the reported exception message: absolute paths never reach PostHog', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('read failed', new Error('cannot open /srv/data/cache/clip.mp4 now'));
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props['$exception_message']).toBe('cannot open <path>/clip.mp4 now');
+  });
+
+  it('caps the reported exception message at the scrub limit', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('read failed', new Error(`first line\n${'x'.repeat(600)}`));
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(String(props['$exception_message']).length).toBeLessThanOrEqual(500);
+  });
+
   it('non-production error() reports too, tagged environment: development (tag-and-send, no gating)', () => {
     vi.stubEnv('NODE_ENV', 'test');
     logger.error('insert failed', new Error('x'));

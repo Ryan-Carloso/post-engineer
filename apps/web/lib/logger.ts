@@ -1,5 +1,6 @@
 import { getPostHogServer } from './posthog-server';
 import { scrubSecrets, redactCredentialFragments } from './scrub';
+import { scrubErrorText } from './scrub-error-text';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -51,7 +52,7 @@ function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record
       if (typeof v === 'string') safeMetadata[k] = sanitizeReportBody(v);
     }
     const properties: Record<string, unknown> = {
-      $exception_message: redactCredentialFragments(error.message),
+      $exception_message: scrubErrorText(error.message),
       $exception_type: error.name,
       $exception_stacktrace: error.stack ? redactCredentialFragments(error.stack) : error.stack,
       log_message: message,
