@@ -5,7 +5,7 @@ import { PINTEREST_DESCRIPTION_MAX_CHARS, PINTEREST_TITLE_MAX_CHARS } from '@/li
 import { RUMBLE_TITLE_MAX_LENGTH } from '@/lib/rumble';
 import { TELEGRAM_CAPTION_MAX_LENGTH } from '@/lib/telegram';
 import { THREADS_TEXT_MAX_CHARS } from '@/lib/threads';
-import { deriveTagsFromTitle, truncateChars } from '@/lib/publisher/text';
+import { truncateChars, youtubePublishOptions, type YoutubePublishOptions } from '@/lib/publisher/text';
 import type { PublishSchedule } from '@/lib/publisher/types';
 
 const YOUTUBE_TITLE_MAX_CHARS = 100;
@@ -41,6 +41,12 @@ interface PlanContext {
   copy: string;
   schedule: PublishSchedule;
   accountIds: string[];
+  youtube: YoutubePublishOptions;
+}
+
+interface YoutubeChoice {
+  tags?: readonly string[] | null;
+  privacy?: string | null;
 }
 
 interface ProviderSpec {
@@ -69,14 +75,14 @@ const PROVIDER_SPECS: Record<SocialProvider, ProviderSpec> = {
     fields: (ctx) => [
       ['title', truncateChars(ctx.title, YOUTUBE_TITLE_MAX_CHARS)],
       ['description', ctx.copy],
-      ['privacyStatus', 'public'],
+      ['privacyStatus', ctx.youtube.privacyStatus],
       aiLabelField(ctx),
-      ['tags', deriveTagsFromTitle(ctx.title).join(',')],
+      ['tags', ctx.youtube.tags.join(',')],
     ],
     validate: (ctx) => {
       validateAccounts('youtube', ctx);
       ensure(truncateChars(ctx.title, YOUTUBE_TITLE_MAX_CHARS).trim() !== '', 'youtube publish requires a non-empty title');
-      ensure(deriveTagsFromTitle(ctx.title).length > 0, 'youtube publish requires at least one tag');
+      ensure(ctx.youtube.tags.length > 0, 'youtube publish requires at least one tag');
     },
   },
   instagram: accountsSpec('instagram', (ctx) => [['caption', truncateChars(ctx.copy, INSTAGRAM_CAPTION_MAX_CHARS)], aiLabelField(ctx)]),
@@ -126,13 +132,20 @@ export function buildProviderPlan(
   schedule: PublishSchedule,
   description: string,
   onlyAccounts: readonly string[] | null = null,
+  youtube: YoutubeChoice = {},
 ): ProviderPlan {
   const copy = description.trim();
   if (copy === '') throw new PublishPlanError('slot has no video description: the agent must send one');
   if (!isSocialProvider(provider)) throw new PublishPlanError(`unsupported schedule provider: ${provider}`);
   const real = onlyAccounts === null ? [] : onlyAccounts.filter((id) => id !== '');
   const accountIds = real.length > 0 ? real : schedule.accountIds[provider];
-  const ctx: PlanContext = { title, copy, schedule, accountIds };
+  const ctx: PlanContext = {
+    title,
+    copy,
+    schedule,
+    accountIds,
+    youtube: youtubePublishOptions(title, youtube.tags, youtube.privacy),
+  };
   const spec = PROVIDER_SPECS[provider];
   spec.validate(ctx);
   return {
@@ -147,13 +160,14 @@ export function validatePublishPlan(
   title: string,
   description: string,
   boundAccounts: Record<string, string[]> | null,
+  youtube: YoutubeChoice = {},
 ): void {
   if (schedule.providers.length === 0) throw new PublishPlanError('at least one publish provider is required');
   for (const provider of schedule.providers) {
     if (!(SOCIAL_PROVIDERS as readonly string[]).includes(provider)) {
       throw new PublishPlanError(`unsupported publish provider: ${provider}`);
     }
-    const plan = buildProviderPlan(provider, title, schedule, description);
+    const plan = buildProviderPlan(provider, title, schedule, description, null, youtube);
     if (boundAccounts === null) continue;
     const bound = boundAccounts[provider] ?? [];
     for (const accountId of plan.accountIds) {

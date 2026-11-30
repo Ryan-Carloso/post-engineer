@@ -11,6 +11,8 @@ import {
   ListPostsSchema,
   ListPostsShape,
   ListSchedulesShape,
+  RetrySlotSchema,
+  RetrySlotShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 } from './schedule-shapes.js';
@@ -30,6 +32,8 @@ export {
   ListSchedulesShape,
   PublishVideoDirectSchema,
   PublishVideoDirectShape,
+  RetrySlotSchema,
+  RetrySlotShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 };
@@ -196,6 +200,17 @@ export async function handleDeleteSlot(
     () => client.deleteSlot(args.slotId),
     'deleting slot',
     `Slot ${args.slotId} deleted`
+  );
+}
+
+export async function handleRetrySlot(
+  client: PostEngineerClient,
+  args: z.infer<typeof RetrySlotSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.retrySlot(args.slotId),
+    'retrying slot',
+    `Slot ${args.slotId} queued for a retry: the accounts that failed publish again shortly`
   );
 }
 

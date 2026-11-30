@@ -4,6 +4,7 @@ import { detectMagicMimeType } from '@/lib/media/magic-bytes';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
+import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
   validatePinterestBoard,
@@ -163,13 +164,12 @@ export function checkPublishExistingSemantics(
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
 
-  if (mode === 'asap' && providers.ok && providers.value.includes('youtube')) {
-    if (input.tags === undefined || input.tags.length === 0) {
-      issues.push(invalid('Video tags are required', 'tags'));
-    }
-    if (input.privacyStatus === undefined || !['public', 'private', 'unlisted'].includes(input.privacyStatus)) {
-      issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
-    }
+  const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
+  if (youtubeAsap && (input.tags === undefined || input.tags.length === 0)) {
+    issues.push(invalid('Video tags are required', 'tags'));
+  }
+  if ((youtubeAsap || input.privacyStatus !== undefined) && !isPrivacyStatus(input.privacyStatus)) {
+    issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
   }
 
   if (issues.length > 0 || !title.ok || !description.ok || !providers.ok || !board.ok || !firstComment.ok) {

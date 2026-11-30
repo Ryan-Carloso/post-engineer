@@ -70,3 +70,14 @@ export const DeleteSlotShape = {
 };
 
 export const DeleteSlotSchema = z.object(DeleteSlotShape);
+
+export const RetrySlotShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The slot ID to retry. Only a failed post, or a published one where some accounts failed, can be retried, and only while its media is kept (7 days after the failure). Accounts that already published are never posted again. Expired media fails with MEDIA_EXPIRED: schedule the post again.',
+    ),
+};
+
+export const RetrySlotSchema = z.object(RetrySlotShape);

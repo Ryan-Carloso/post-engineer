@@ -1,0 +1,57 @@
+import { NextResponse } from 'next/server';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { apiErrorResponse } from '@/lib/api-error';
+import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { personaScopeOf } from '@/lib/post-detail';
+import { resolveSlotUuid } from '@/lib/schedule-slot-id';
+import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
+import { assertAccessActive } from '@/lib/access';
+import { logger } from '@/lib/logger';
+import { loadOwnedSlot, type SlotRouteContext } from '../owned-slot';
+
+const ROUTE = 'POST /api/schedule/slots/[slotId]/retry';
+
+async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const limited = await applyRateLimit(request, RATE_LIMITS.slotRetry, auth.userId);
+  if (limited) return limited;
+  const slotId = resolveSlotUuid((await context.params).slotId);
+  if (slotId === null) return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
+
+  const supabase =
+    auth.isApiKey === true || auth.isOAuth === true ? createSupabaseServiceClient() : await createSupabaseServerClient();
+  const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
+  if ('error' in owned) return owned.error;
+  const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
+  if (blocked) return blocked;
+
+  const { data, error } = await createSupabaseServiceClient().rpc('retry_failed_slot', {
+    p_slot_id: slotId,
+    p_user_id: auth.userId,
+    p_now: new Date().toISOString(),
+  });
+  if (error) {
+    logger.error('[api/schedule/slots] retry failed', error, { slotId, userId: auth.userId });
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+  }
+  if (data === 'ok') return NextResponse.json({ success: true, status: 'ready' });
+  if (data === 'not_found') return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
+  if (data === 'not_retryable') {
+    return apiErrorResponse(409, errorMessage(ERROR_CODES.SLOT_NOT_RETRYABLE), {
+      route: ROUTE,
+      code: ERROR_CODES.SLOT_NOT_RETRYABLE,
+      metadata: { status: owned.slot.status },
+    });
+  }
+  if (data === 'media_expired') {
+    return apiErrorResponse(410, errorMessage(ERROR_CODES.MEDIA_EXPIRED), { route: ROUTE, code: ERROR_CODES.MEDIA_EXPIRED });
+  }
+  logger.error('[api/schedule/slots] retry returned an unknown result', new Error(`retry_failed_slot returned ${String(data)}`), { slotId });
+  return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
+}
+
+export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

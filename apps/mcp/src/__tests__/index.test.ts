@@ -21,7 +21,7 @@ const ACTIONS: Record<string, string[]> = {
   persona_media: ['get_card', 'render_prompt'],
   accounts: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'],
   tool_config: ['get', 'save'],
-  schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot'],
+  schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot', 'retry_slot'],
   posts: ['list', 'get'],
   insights: ['post_metrics', 'last_day', 'retention_curve'],
   scripts: ['create', 'list', 'get', 'review', 'next', 'release'],

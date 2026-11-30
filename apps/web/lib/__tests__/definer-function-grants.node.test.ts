@@ -141,6 +141,8 @@ describe('definer-function-grants', () => {
         'register_mcp_refresh_token',
         'release_owner_alert',
         'reset_post_metrics_windows',
+        'retain_slot_media',
+        'retry_failed_slot',
         'review_video_script',
         'revoke_access',
         'rotate_mcp_refresh_token',

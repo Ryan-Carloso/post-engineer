@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
+import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
 import { ArrowLeft } from 'lucide-react';
 import {
   usePostDetailQuery,
@@ -197,6 +199,7 @@ export const SlotDetail = ({
   const [editing, setEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState(slot.title ?? '');
   const [armed, setArmed] = useState(false);
+  const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
 
   const canEdit = slot.status === 'ready';
   const canDelete =
@@ -231,7 +234,13 @@ export const SlotDetail = ({
       ) : (
         <PublishedEmbed links={publishLinks} />
       )}
-      <PostFailureNotice status={slot.status} error={slot.error} userNotices={slot.userNotices} />
+      <PostFailureNotice
+        slotId={slot.id}
+        status={slot.status}
+        error={slot.error}
+        retry={slot.retry}
+        userNotices={slot.userNotices}
+      />
       <div className="mt-6">
         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.captionLabel')}</p>
         {editing ? (
@@ -312,7 +321,7 @@ export const SlotDetail = ({
             <button
               type="button"
               onClick={handleDelete}
-              disabled={deleteSlot.isPending || updateTitle.isPending}
+              disabled={deleteSlot.isPending || updateTitle.isPending || retrying}
               className={`rounded-xl px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50 ${
                 armed ? 'bg-destructive-hover' : 'bg-destructive hover:bg-destructive-hover'
               }`}

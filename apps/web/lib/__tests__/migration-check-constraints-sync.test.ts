@@ -16,6 +16,7 @@ import { PROMPT_VERSION_SOURCES } from '@/lib/contracts/experiments';
 import { TOOL_CONFIG_SEARCH_TOOLS, TOOL_CONFIG_STOCK_SOURCES } from '@/lib/tool-config';
 import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { SUBSCRIPTION_STATUSES } from '@/lib/access-status';
+import { PRIVACY_STATUSES } from '@/lib/types';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -75,6 +76,7 @@ const EXPECTED: Record<string, readonly string[]> = {
   video_uploads_detected_content_type_check: UPLOAD_CONTENT_TYPES,
   scheduled_posts_media_kind_check: SCHEDULED_MEDIA_KINDS,
   scheduled_posts_status_check: SCHEDULED_POST_STATUSES,
+  scheduled_posts_youtube_privacy_check: PRIVACY_STATUSES,
   user_tool_configs_search_tool_check: TOOL_CONFIG_SEARCH_TOOLS,
   user_tool_configs_stock_sources_check: TOOL_CONFIG_STOCK_SOURCES,
   user_prompts_visibility_check: PROMPT_VISIBILITIES,

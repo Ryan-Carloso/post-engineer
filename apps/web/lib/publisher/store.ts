@@ -3,6 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT } from '@/lib/publisher/constants';
+import { retainSlotMedia } from '@/lib/publisher/media-retention';
 import { redactCredentialFragments } from '@/lib/scrub';
 import {
   StorageNotFoundError,
@@ -125,6 +126,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
     async removeStorageObject(bucket, path) {
       const { error } = await supabase.storage.from(bucket).remove([path]);
       return !error;
+    },
+
+    async retainSlotMedia(slotId, now) {
+      await retainSlotMedia(supabase, slotId, now);
     },
   };
 }
