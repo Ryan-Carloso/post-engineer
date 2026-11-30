@@ -45,7 +45,8 @@ async function getHandler(request: Request) {
     : await createSupabaseServerClient();
 
   try {
-    const records = await withTimeout(listSocialAccounts(supabase, userId), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT });
+    const listAbort = new AbortController();
+    const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
       const syncAbort = new AbortController();

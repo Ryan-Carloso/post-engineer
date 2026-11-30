@@ -493,7 +493,7 @@ describe('GET /api/account', () => {
     expect(ListSocialAccountsResponseSchema.safeParse(body).success).toBe(true);
     expect(body.accounts).toHaveLength(1);
     expect(body.accounts[0].channelId).toBe('chan-1');
-    expect(listSocialAccounts).toHaveBeenCalledWith(expect.anything(), 'u1');
+    expect(listSocialAccounts).toHaveBeenCalledWith(expect.anything(), 'u1', undefined, expect.any(AbortSignal));
   });
 
   it('retorna 401 com API key inválida', async () => {
@@ -594,6 +594,8 @@ describe('GET /api/account', () => {
       expect(settled).toHaveBeenCalled();
       const res = await pending;
       expect(res.status).toBe(408);
+      const listSignal = vi.mocked(listSocialAccounts).mock.calls[0]?.[3] as AbortSignal | undefined;
+      expect(listSignal?.aborted).toBe(true);
       const body = (await res.json()) as { authenticated: boolean; accounts: unknown[]; message: string; error: string };
       expect(body).toEqual({ authenticated: false, accounts: [], message: 'Failed to list accounts.', error: 'LIST_TIMEOUT' });
       expect(errorSpy).toHaveBeenCalledWith(
