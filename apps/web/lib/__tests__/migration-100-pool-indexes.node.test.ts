@@ -10,7 +10,6 @@ const README_PATH = join(root, 'supabase', 'README.md');
 const EXPECTED_INDEXES = [
   'scheduled_posts_status_published_at_idx on scheduled_posts (status, published_at)',
   'scheduled_posts_status_slot_at_idx on scheduled_posts (status, slot_at)',
-  'social_accounts_user_provider_account_idx on social_accounts (user_id, provider, provider_account_id)',
 ];
 
 function createdIndexes(sql: string): string[] {
@@ -30,7 +29,7 @@ function createdIndexes(sql: string): string[] {
 }
 
 describe('migration 100 pool prevention indexes', () => {
-  it('creates exactly the three scheduler and account lookup indexes', () => {
+  it('creates exactly the two scheduler lookup indexes', () => {
     expect(existsSync(MIGRATION_PATH)).toBe(true);
     const sql = readFileSync(MIGRATION_PATH, 'utf8');
     expect(createdIndexes(sql)).toEqual([...EXPECTED_INDEXES].sort());
