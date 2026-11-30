@@ -29,6 +29,35 @@ describe('isPoolTimeoutError', () => {
     ).toBe(true);
   });
 
+  it('matches the pool phrase carried as a string cause', () => {
+    expect(isPoolTimeoutError(withCause('query failed', POOL_MESSAGE))).toBe(true);
+    expect(isPoolTimeoutError(withCause('query failed', `wrapped: ${POOL_MESSAGE}`))).toBe(
+      true,
+    );
+  });
+
+  it('matches the pool phrase in a string cause nested behind an error cause', () => {
+    expect(
+      isPoolTimeoutError(withCause('outer', withCause('middle', POOL_MESSAGE))),
+    ).toBe(true);
+  });
+
+  it('rejects a string cause without the exact phrase', () => {
+    expect(isPoolTimeoutError(withCause('query failed', 'timed out'))).toBe(false);
+    expect(
+      isPoolTimeoutError(withCause('query failed', 'Timed out acquiring connection')),
+    ).toBe(false);
+    expect(
+      isPoolTimeoutError(withCause('query failed', 'Operation timed out after 1000ms')),
+    ).toBe(false);
+  });
+
+  it('rejects a cyclic cause chain without hanging', () => {
+    const cyclic = new Error('boom') as Error & { cause: unknown };
+    cyclic.cause = cyclic;
+    expect(isPoolTimeoutError(cyclic)).toBe(false);
+  });
+
   it('rejects a withTimeout TimeoutError', () => {
     expect(isPoolTimeoutError(new TimeoutError('Operation timed out after 1000ms', 1000))).toBe(
       false,
