@@ -18,6 +18,21 @@ describe('withTimeout', () => {
     await expect(promise).rejects.toThrow(TimeoutError);
   });
 
+  it('clears the timeout timer when the promise resolves first', async () => {
+    const result = await withTimeout(Promise.resolve('ok'), { timeoutMs: 1000 });
+    expect(result).toBe('ok');
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it('aborts the controller when the timeout fires', async () => {
+    const controller = new AbortController();
+    const p = new Promise<string>(() => {});
+    const promise = withTimeout(p, { timeoutMs: 500, abortController: controller });
+    vi.advanceTimersByTime(600);
+    expect(controller.signal.aborted).toBe(true);
+    await expect(promise).rejects.toThrow(TimeoutError);
+  });
+
   it('calls onProgress during long promise', async () => {
     const onProgress = vi.fn();
     const p = new Promise<string>((resolve) => {
@@ -45,6 +60,15 @@ describe('TIMEOUT_CONFIG', () => {
     expect(TIMEOUT_CONFIG.HEALTH_CHECK_TIMEOUT).toBe(10 * 1000);
     expect(TIMEOUT_CONFIG.CONNECTION_TIMEOUT).toBe(30 * 1000);
     expect(TIMEOUT_CONFIG.VALIDATION_TIMEOUT).toBe(5 * 1000);
+    expect(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT).toBe(30 * 1000);
+    expect(TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT).toBe(10 * 1000);
+    expect(TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT).toBe(15 * 1000);
+  });
+
+  it('keeps the list query plus one profile sync inside the client fetch timeout', () => {
+    expect(
+      TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT + TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT,
+    ).toBeLessThan(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT);
   });
 });
 
