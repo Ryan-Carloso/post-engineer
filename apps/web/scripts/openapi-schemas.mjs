@@ -1,4 +1,4 @@
-import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { shareLinkOperationSchemas } from './openapi-share-links-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts';
+import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts';
 
 const object = (properties, required = []) => ({
   type: 'object',
@@ -261,7 +261,7 @@ export const operationSchemas = {
       402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: a beta account published its 200 posts this UTC month (limit, published, resetsAt).',
     },
   },
-  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...shareLinkOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...videoScriptOperationSchemas({ success, object, str }),
+  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...videoScriptOperationSchemas({ success, object, str }),
   'GET /api/posts/[id]': {
     response: success({
       slot: anyObject,

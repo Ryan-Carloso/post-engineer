@@ -101,9 +101,6 @@ GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
-POST   /api/share-links                                       create public read-only share link
-GET    /api/share-links                                       list share links
-DELETE /api/share-links/{id}                                  revoke share link
 GET    /api/scripts                                           list video scripts
 POST   /api/scripts                                           create a draft video script
 GET    /api/scripts/{id}                                      read a video script with its image prompt

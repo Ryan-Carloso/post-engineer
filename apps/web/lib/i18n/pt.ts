@@ -271,7 +271,7 @@ export const ptDictionary = {
     featureApproval: 'Aprovação antes de publicar',
     featureApprovalHint: 'No modo de aprovação, o que o agente prepara espera por você.',
     featureMetrics: 'Métricas por persona',
-    featureMetricsHint: 'Cada post é medido, e um link somente leitura mostra o resumo.',
+    featureMetricsHint: 'Cada post mostra as views e o engajamento.',
     comparisonBadge: 'Comparação honesta',
     comparisonTitle: 'Onde o Post Engineer ganha e onde perde',
     comparisonSubtitle: 'Os preços mudam; confira a página de cada fornecedor antes de decidir.',

@@ -154,9 +154,6 @@ GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
-POST   /api/share-links                                       create public read-only share link
-GET    /api/share-links                                       list share links
-DELETE /api/share-links/{id}                                  revoke share link
 GET    /api/scripts                                           list video scripts
 POST   /api/scripts                                           create a draft video script
 GET    /api/scripts/{id}                                      read a video script with its image prompt
@@ -219,7 +216,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 - `accounts` — List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards`.
 - `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title or delete a slot. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`.
 - `posts` — List published posts and read one. Actions: `list`, `get`.
-- `insights` — Post metrics, the last-24-hours metrics, the YouTube retention curve, and public share links for metrics (create, list, revoke). Actions: `post_metrics`, `last_day`, `retention_curve`, `share_link_create`, `share_link_list`, `share_link_revoke`.
+- `insights` — Post metrics, the last-24-hours metrics and the YouTube retention curve. Actions: `post_metrics`, `last_day`, `retention_curve`.
 - `scripts` — Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back. Actions: `create`, `list`, `get`, `review`, `next`, `release`.
 - `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Actions: `results`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
