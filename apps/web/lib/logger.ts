@@ -25,16 +25,22 @@ export function toError(cause: unknown): Error {
 }
 
 const MAX_REPORT_BODY_CHARS = 200;
+const MAX_STACKTRACE_CHARS = 4000;
+
+function isRoutePath(value: string): boolean {
+  return value.startsWith('/api/') && !/\s/.test(value);
+}
 
 function sanitizeReportBody(value: unknown): unknown {
   if (typeof value === 'string') {
-    return redactCredentialFragments(value).slice(0, MAX_REPORT_BODY_CHARS);
+    if (isRoutePath(value)) return redactCredentialFragments(value).slice(0, MAX_REPORT_BODY_CHARS);
+    return scrubErrorText(value, MAX_REPORT_BODY_CHARS);
   }
   if (value !== null && typeof value === 'object') {
     try {
       const scrubbed = scrubSecrets(value as Record<string, unknown>);
       const json = JSON.stringify(scrubbed) ?? '[unserializable]';
-      return redactCredentialFragments(json).slice(0, MAX_REPORT_BODY_CHARS);
+      return scrubErrorText(json, MAX_REPORT_BODY_CHARS);
     } catch {
       return '[unserializable]';
     }
@@ -54,7 +60,7 @@ function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record
     const properties: Record<string, unknown> = {
       $exception_message: scrubErrorText(error.message),
       $exception_type: error.name,
-      $exception_stacktrace: error.stack ? redactCredentialFragments(error.stack) : error.stack,
+      $exception_stacktrace: error.stack ? scrubErrorText(error.stack, MAX_STACKTRACE_CHARS) : error.stack,
       log_message: message,
       logId,
       ...safeMetadata,
