@@ -31,8 +31,8 @@ const NOTE = z
   .optional()
   .describe(`Optional reason, at most ${VIDEO_SCRIPT_NOTE_MAX} characters.`);
 
-const SOURCE = z.object({
-  url: z.string().min(1).describe('The https URL of the page, after any redirect. Never a URL you did not open.'),
+const SOURCE = z.strictObject({
+  url: z.string().min(1).describe('The https URL of the page. Never a URL you did not open.'),
   title: z.string().min(1).max(VIDEO_SCRIPT_SOURCE_TITLE_MAX).describe(`Name of the page or publication, at most ${VIDEO_SCRIPT_SOURCE_TITLE_MAX} characters.`),
   excerpt: z
     .string()

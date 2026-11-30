@@ -1,4 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
+import { z } from 'zod';
+import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
+import { createPostEngineerMcpServer } from '../index.js';
 import {
   claimVideoScript,
   createVideoScript,
@@ -8,6 +12,7 @@ import {
   reviewVideoScript,
 } from '../client-video-scripts.js';
 import {
+  CreateScriptShape,
   NEXT_SCRIPT_TAKEN,
   NO_SCRIPT_WAITING,
   handleCreateScript,
@@ -16,7 +21,7 @@ import {
   handleReleaseScript,
   handleReviewScript,
 } from '../tools-video-scripts.js';
-import type { PostEngineerClient } from '../client.js';
+import { PostEngineerClient } from '../client.js';
 import type { McpToolResponse } from '../tools-call.js';
 
 const HEADERS = { Authorization: 'Bearer test-token' };
@@ -181,5 +186,41 @@ describe('scripts tool handlers', () => {
     const response = await handleReleaseScript(fakeClient(request), { id: SCRIPT_ID, note: 'wrong persona' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('Error releasing script: The script is approved');
+  });
+});
+
+describe('scripts create source shape', () => {
+  it('rejects an unknown field inside a source, like the shared contract', () => {
+    const schema = z.object(CreateScriptShape).strict();
+    const args = {
+      persona: 'maria',
+      title: 't',
+      hook: 'h',
+      body: 'b',
+      scene: SCENE,
+      sources: [{ url: 'https://example.com/study', title: 'Sleep study', excerpt: 'adults who slept seven hours reported', extra: 'x' }],
+    };
+    expect(schema.safeParse(args).success).toBe(false);
+  });
+
+  it('advertises a source URL without promising redirect handling', async () => {
+    const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: 'https://api.example.test' });
+    const server = createPostEngineerMcpServer(api, 'stdio');
+    const [a, b] = InMemoryTransport.createLinkedPair();
+    const client = new Client({ name: 't', version: '0.0.0' });
+    await Promise.all([server.connect(b), client.connect(a)]);
+    try {
+      const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'scripts');
+      const schema = z
+        .object({
+          properties: z.object({
+            sources: z.object({ items: z.object({ properties: z.object({ url: z.object({ description: z.string() }) }) }) }),
+          }),
+        })
+        .parse(tool?.inputSchema);
+      expect(schema.properties.sources.items.properties.url.description).toBe('The https URL of the page. Never a URL you did not open.');
+    } finally {
+      await client.close();
+    }
   });
 });

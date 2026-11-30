@@ -111,6 +111,7 @@ export async function verifySources(
   sources: readonly VideoScriptSource[],
   deps: SourceVerifierDeps = defaultDeps,
 ): Promise<SourcesCheck> {
+  if (sources.length === 0) return { ok: false, index: 0, reason: 'excerpt_not_found' };
   const reasons = await Promise.all(sources.map((source) => checkSource(source, deps)));
   const index = reasons.findIndex((reason) => reason !== null);
   if (index === -1) return { ok: true };

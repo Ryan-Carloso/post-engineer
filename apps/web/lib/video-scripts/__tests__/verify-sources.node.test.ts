@@ -58,6 +58,13 @@ describe('verifySources', () => {
     });
   });
 
+  it('fails an empty source list instead of treating it as verified', async () => {
+    const injected = deps();
+    expect(await verifySources([], injected)).toEqual({ ok: false, index: 0, reason: 'excerpt_not_found' });
+    expect(injected.lookup).not.toHaveBeenCalled();
+    expect(injected.request).not.toHaveBeenCalled();
+  });
+
   it('fails an excerpt that only appears inside a script tag', async () => {
     const result = await verifySources([{ ...SOURCE, excerpt: 'var claim = "adults who slept' }], deps());
     expect(result).toEqual({ ok: false, index: 0, reason: 'excerpt_not_found' });
