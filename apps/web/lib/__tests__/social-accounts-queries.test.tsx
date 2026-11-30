@@ -68,8 +68,12 @@ describe('useSocialAccountsQuery timeout', () => {
       await waitFor(() => expect(result.current.isError).toBe(true));
       expect(result.current.error).toBeInstanceOf(DOMException);
       expect((result.current.error as DOMException).name).toBe('AbortError');
+      expect(mockFetch).toHaveBeenCalledTimes(2);
       expect(timeoutSpy).toHaveBeenCalledTimes(2);
-      expect(timeoutSpy).toHaveBeenCalledWith(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT);
+      expect(timeoutSpy.mock.calls).toEqual([
+        [TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT],
+        [TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT],
+      ]);
     } finally {
       timeoutSpy.mockRestore();
     }
