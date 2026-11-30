@@ -13,6 +13,10 @@ import {
   VIDEO_SCRIPT_BODY_MAX,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_NOTE_MAX,
+  VIDEO_SCRIPT_SOURCE_EXCERPT_MAX,
+  VIDEO_SCRIPT_SOURCE_EXCERPT_MIN,
+  VIDEO_SCRIPT_SOURCE_TITLE_MAX,
+  VIDEO_SCRIPT_SOURCES_MAX,
   VIDEO_SCRIPT_STATUSES,
   VIDEO_SCRIPT_TITLE_MAX,
 } from './contracts/video-scripts.js';
@@ -27,6 +31,18 @@ const NOTE = z
   .optional()
   .describe(`Optional reason, at most ${VIDEO_SCRIPT_NOTE_MAX} characters.`);
 
+const SOURCE = z.object({
+  url: z.string().min(1).describe('The https URL of the page, after any redirect. Never a URL you did not open.'),
+  title: z.string().min(1).max(VIDEO_SCRIPT_SOURCE_TITLE_MAX).describe(`Name of the page or publication, at most ${VIDEO_SCRIPT_SOURCE_TITLE_MAX} characters.`),
+  excerpt: z
+    .string()
+    .min(VIDEO_SCRIPT_SOURCE_EXCERPT_MIN)
+    .max(VIDEO_SCRIPT_SOURCE_EXCERPT_MAX)
+    .describe(
+      `A sentence copied word for word from the page that backs a claim in the script, ${VIDEO_SCRIPT_SOURCE_EXCERPT_MIN}-${VIDEO_SCRIPT_SOURCE_EXCERPT_MAX} characters. The server opens the page and refuses the script when the excerpt is not on it.`,
+    ),
+});
+
 export const CreateScriptShape = personaRefShape({
   title: z.string().min(1).max(VIDEO_SCRIPT_TITLE_MAX).describe(`Short name of the video, at most ${VIDEO_SCRIPT_TITLE_MAX} characters.`),
   hook: z.string().min(1).max(VIDEO_SCRIPT_HOOK_MAX).describe(`The opening line that stops the scroll, at most ${VIDEO_SCRIPT_HOOK_MAX} characters.`),
@@ -38,6 +54,13 @@ export const CreateScriptShape = personaRefShape({
   scene: SceneSchema.describe(
     'How the persona appears in the video: outfit slots (top, bottom, one_piece, outerwear, footwear, accessories), style, pose, setting, lighting, framing. Same shape as persona_media render_prompt. Never describe the person (face, hair, body): that comes from the persona identity card.',
   ),
+  sources: z
+    .array(SOURCE)
+    .min(1)
+    .max(VIDEO_SCRIPT_SOURCES_MAX)
+    .describe(
+      `1-${VIDEO_SCRIPT_SOURCES_MAX} sources the script is built on. Every fact, number or quote in the script comes from one of them; never invent one. The user checks them before approving.`,
+    ),
   promptVersionId: z
     .string()
     .optional()
@@ -52,7 +75,11 @@ export const GetScriptShape = { id: SCRIPT_ID };
 
 export const ReviewScriptShape = {
   id: SCRIPT_ID,
-  decision: z.enum(['approve', 'reject']).describe('approve: the script can be produced. reject: it goes back to the writer with the note.'),
+  decision: z
+    .enum(['approve', 'reject'])
+    .describe(
+      'approve: the script can be produced (only an API key in yolo mode may approve; otherwise the user approves on the site). reject: it goes back to the writer with the note.',
+    ),
   note: NOTE,
 };
 
@@ -64,11 +91,11 @@ export async function handleCreateScript(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof CreateScriptShape>>,
 ): Promise<McpToolResponse> {
-  return withPersona(client, args, ({ personaId, title, hook, body, scene, promptVersionId }) =>
+  return withPersona(client, args, ({ personaId, title, hook, body, scene, sources, promptVersionId }) =>
     handleLibraryCall(
-      () => createVideoScript(client, { personaId, title, hook, body, scene, promptVersionId }),
+      () => createVideoScript(client, { personaId, title, hook, body, scene, sources, promptVersionId }),
       'creating script',
-      'Script saved as a draft. The user approves it on the site or with scripts (action: review)',
+      'Script saved as a draft with its sources checked. The user reviews it and approves it on the site (Posts > Scripts)',
     ),
   );
 }

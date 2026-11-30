@@ -1,5 +1,7 @@
+import { z } from 'zod';
 import {
   VIDEO_SCRIPT_STATUSES,
+  VideoScriptSourceSchema,
   type VideoScript,
   type VideoScriptDetail,
   type VideoScriptStatus,
@@ -9,7 +11,7 @@ import { buildIdentityPrompt } from '@/lib/persona-identity-prompt';
 import { logger } from '@/lib/logger';
 
 export const VIDEO_SCRIPT_COLUMNS =
-  'id, persona_id, prompt_version_id, title, hook, body, scene, status, review_note, created_at, reviewed_at, claimed_at';
+  'id, persona_id, prompt_version_id, title, hook, body, scene, sources, sources_verified_at, status, review_note, created_at, reviewed_at, claimed_at';
 
 export const VIDEO_SCRIPT_DETAIL_COLUMNS = `${VIDEO_SCRIPT_COLUMNS}, persona_card`;
 
@@ -21,6 +23,8 @@ function nullableString(value: unknown): string | null | undefined {
   if (value === null) return null;
   return typeof value === 'string' ? value : undefined;
 }
+
+const StoredSourcesSchema = z.array(VideoScriptSourceSchema);
 
 function isStatus(value: unknown): value is VideoScriptStatus {
   return typeof value === 'string' && (VIDEO_SCRIPT_STATUSES as readonly string[]).includes(value);
@@ -45,12 +49,36 @@ export function presentVideoScript(raw: unknown): VideoScript | null {
   const reviewNote = nullableString(row.review_note);
   const reviewedAt = nullableString(row.reviewed_at);
   const claimedAt = nullableString(row.claimed_at);
-  if (promptVersionId === undefined || reviewNote === undefined || reviewedAt === undefined || claimedAt === undefined) {
+  const sourcesVerifiedAt = nullableString(row.sources_verified_at);
+  if (
+    promptVersionId === undefined ||
+    reviewNote === undefined ||
+    reviewedAt === undefined ||
+    claimedAt === undefined ||
+    sourcesVerifiedAt === undefined
+  ) {
     return null;
   }
   const scene = parseSceneValue(row.scene);
   if (!scene.ok) return null;
-  return { id, personaId, promptVersionId, title, hook, body, scene: scene.value, status, reviewNote, createdAt, reviewedAt, claimedAt };
+  const sources = StoredSourcesSchema.safeParse(row.sources);
+  if (!sources.success) return null;
+  return {
+    id,
+    personaId,
+    promptVersionId,
+    title,
+    hook,
+    body,
+    scene: scene.value,
+    sources: sources.data,
+    sourcesVerifiedAt,
+    status,
+    reviewNote,
+    createdAt,
+    reviewedAt,
+    claimedAt,
+  };
 }
 
 function imagePromptOf(script: VideoScript, card: unknown): string | null {

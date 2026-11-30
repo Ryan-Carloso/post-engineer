@@ -557,7 +557,14 @@
           },
           "lighting": "soft_daylight",
           "framing": "waist_up"
-        }
+        },
+        "sources": [
+          {
+            "url": "https://example.com/study",
+            "title": "Sleep study",
+            "excerpt": "adults who slept seven hours reported"
+          }
+        ]
       }
     }
   ],

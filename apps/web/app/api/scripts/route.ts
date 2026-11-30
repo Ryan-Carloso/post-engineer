@@ -13,6 +13,7 @@ import {
   type VideoScript,
 } from '@/lib/contracts/video-scripts';
 import { VIDEO_SCRIPT_COLUMNS, presentVideoScript } from '@/lib/video-scripts/present';
+import { verifySources, type SourceFailureReason } from '@/lib/video-scripts/verify-sources';
 import {
   allowsPersona,
   authenticateScriptCaller,
@@ -23,6 +24,16 @@ import {
 
 const GET_ROUTE = 'GET /api/scripts';
 const POST_ROUTE = 'POST /api/scripts';
+
+const SOURCE_FAILURE_MESSAGES: Record<SourceFailureReason, string> = {
+  not_public: 'the URL must point to a public https site on port 443',
+  unreachable: 'the page could not be reached',
+  redirected: 'the URL redirects; send the final URL of the page',
+  http_status: 'the page did not answer 200',
+  not_text: 'the page is not HTML or plain text',
+  too_large: 'the page is larger than the check reads',
+  excerpt_not_found: 'the excerpt is not on the page word for word',
+};
 
 function personaScopeDenied(route: string): NextResponse {
   return apiErrorResponse(403, 'This API key cannot access the selected persona.', {
@@ -107,6 +118,17 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
   }
 
+  const sourcesCheck = await verifySources(input.sources);
+  if (!sourcesCheck.ok) {
+    const field = `sources.${sourcesCheck.index}`;
+    logger.warn('[api/scripts] a script source failed verification', { field, reason: sourcesCheck.reason });
+    return apiErrorResponse(400, `${field}: ${SOURCE_FAILURE_MESSAGES[sourcesCheck.reason]}.`, {
+      route: POST_ROUTE,
+      code: ERROR_CODES.SCRIPT_SOURCE_UNVERIFIED,
+      field,
+    });
+  }
+
   const { data, error } = await supabase
     .from('video_scripts')
     .insert({
@@ -117,6 +139,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       hook: input.hook,
       body: input.body,
       scene: input.scene,
+      sources: input.sources,
+      sources_verified_at: new Date().toISOString(),
     })
     .select(VIDEO_SCRIPT_COLUMNS)
     .single();

@@ -9,6 +9,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/rate-limit')>()),
   applyRateLimit: vi.fn().mockResolvedValue(null),
 }));
+vi.mock('@/lib/video-scripts/verify-sources', () => ({ verifySources: vi.fn() }));
 vi.mock('@/lib/logger', () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -16,6 +17,7 @@ vi.mock('@/lib/logger', () => ({
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
+import { verifySources } from '@/lib/video-scripts/verify-sources';
 import { GET, POST } from '../route';
 import { GET as GET_ONE } from '../[id]/route';
 import { POST as REVIEW } from '../[id]/review/route';
@@ -28,6 +30,8 @@ const OTHER_PERSONA = '44444444-4444-4444-8444-444444444444';
 const SCRIPT = '33333333-3333-4333-8333-333333333333';
 const VERSION = '55555555-5555-4555-8555-555555555555';
 const SCENE = { outfit: { top: 'white linen shirt' }, lighting: 'soft_daylight', framing: 'waist_up' };
+const SOURCES = [{ url: 'https://example.com/study', title: 'Sleep study', excerpt: 'adults who slept seven hours reported' }];
+const VERIFIED_AT = new Date(Date.now() - 60_000).toISOString();
 
 function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -38,6 +42,8 @@ function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     hook: 'Nobody tells you this',
     body: 'Scene 1: kitchen.',
     scene: SCENE,
+    sources: SOURCES,
+    sources_verified_at: VERIFIED_AT,
     status: 'draft',
     review_note: null,
     created_at: '2026-11-29T00:00:00.000Z',
@@ -80,11 +86,19 @@ async function json(response: Response): Promise<Record<string, unknown>> {
   return (await response.json()) as Record<string, unknown>;
 }
 
-const NEW_SCRIPT = { personaId: PERSONA, title: 'Morning routine', hook: 'Nobody tells you this', body: 'Scene 1: kitchen.', scene: SCENE };
+const NEW_SCRIPT = {
+  personaId: PERSONA,
+  title: 'Morning routine',
+  hook: 'Nobody tells you this',
+  body: 'Scene 1: kitchen.',
+  scene: SCENE,
+  sources: SOURCES,
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
   signIn();
+  vi.mocked(verifySources).mockResolvedValue({ ok: true });
 });
 
 describe('POST /api/scripts', () => {
@@ -103,7 +117,11 @@ describe('POST /api/scripts', () => {
     const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], video_scripts: [{ data: row(), error: null }] } });
     const response = await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
     expect(response.status).toBe(201);
-    expect(await json(response)).toMatchObject({ success: true, script: { id: SCRIPT, status: 'draft', scene: SCENE, promptVersionId: null } });
+    expect(await json(response)).toMatchObject({
+      success: true,
+      script: { id: SCRIPT, status: 'draft', scene: SCENE, promptVersionId: null, sources: SOURCES, sourcesVerifiedAt: VERIFIED_AT },
+    });
+    expect(verifySources).toHaveBeenCalledWith(SOURCES);
     const insert = fake.queries.find((query) => query.table === 'video_scripts')?.calls.find((call) => call[0] === 'insert');
     expect(insert?.[1]).toEqual({
       user_id: USER,
@@ -113,7 +131,55 @@ describe('POST /api/scripts', () => {
       hook: NEW_SCRIPT.hook,
       body: NEW_SCRIPT.body,
       scene: SCENE,
+      sources: SOURCES,
+      sources_verified_at: expect.any(String),
     });
+  });
+
+  it('refuses a script without sources before any read', async () => {
+    const fake = useSupabase({});
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, sources: [] }));
+    expect(response.status).toBe(400);
+    expect(await json(response)).toMatchObject({ field: 'sources' });
+    expect(fake.queries).toHaveLength(0);
+    expect(verifySources).not.toHaveBeenCalled();
+  });
+
+  it('refuses a source that is not https', async () => {
+    useSupabase({});
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, sources: [{ ...SOURCES[0], url: 'http://example.com/a' }] }));
+    expect(response.status).toBe(400);
+    expect(await json(response)).toMatchObject({ field: 'sources.0.url' });
+  });
+
+  it('refuses a source URL with a user name', async () => {
+    useSupabase({});
+    const response = await POST(request('/api/scripts', 'POST', { ...NEW_SCRIPT, sources: [{ ...SOURCES[0], url: 'https://me:pw@example.com/a' }] }));
+    expect(response.status).toBe(400);
+    expect(await json(response)).toMatchObject({ field: 'sources.0.url' });
+  });
+
+  it('saves nothing and logs when a source excerpt is not on its page', async () => {
+    vi.mocked(verifySources).mockResolvedValue({ ok: false, index: 0, reason: 'excerpt_not_found' });
+    const fake = useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }] } });
+    const response = await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
+    expect(response.status).toBe(400);
+    expect(await json(response)).toMatchObject({
+      code: 'SCRIPT_SOURCE_UNVERIFIED',
+      field: 'sources.0',
+      error: 'sources.0: the excerpt is not on the page word for word.',
+    });
+    expect(fake.queries.some((query) => query.table === 'video_scripts')).toBe(false);
+    expect(logger.warn).toHaveBeenCalledWith('[api/scripts] a script source failed verification', {
+      field: 'sources.0',
+      reason: 'excerpt_not_found',
+    });
+  });
+
+  it('checks the persona before fetching any source', async () => {
+    useSupabase({ results: { personas: [{ data: null, error: null }] } });
+    await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
+    expect(verifySources).not.toHaveBeenCalled();
   });
 
   it('refuses an unknown field before any read', async () => {
@@ -249,6 +315,54 @@ describe('POST /api/scripts/[id]/review', () => {
       fn: 'review_video_script',
       args: { p_user_id: USER, p_script_id: SCRIPT, p_decision: 'approve', p_note: null },
     });
+  });
+
+  it.each([
+    ['an API key in approval mode', { isApiKey: true, approvalMode: 'approval', personaIds: null }],
+    ['an OAuth MCP connection', { isOAuth: true }],
+  ])('refuses an approval from %s without calling the function', async (_label, auth) => {
+    signIn(auth);
+    const fake = useSupabase({ results: { video_scripts: [{ data: row(), error: null }] } });
+    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
+    expect(response.status).toBe(403);
+    expect(await json(response)).toMatchObject({ code: 'SCRIPT_APPROVAL_OWNER_ONLY', field: 'decision' });
+    expect(fake.rpcCalls).toHaveLength(0);
+  });
+
+  it('lets an API key in yolo mode approve', async () => {
+    signIn({ isApiKey: true, approvalMode: 'yolo', personaIds: null });
+    const fake = useSupabase({
+      results: { video_scripts: [{ data: row(), error: null }] },
+      rpc: { review_video_script: { data: [row({ status: 'approved' })], error: null } },
+    });
+    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
+    expect(response.status).toBe(200);
+    expect(fake.rpcCalls[0]?.args).toMatchObject({ p_decision: 'approve' });
+  });
+
+  it('lets an API key in approval mode reject', async () => {
+    signIn({ isApiKey: true, approvalMode: 'approval', personaIds: null });
+    const fake = useSupabase({
+      results: { video_scripts: [{ data: row(), error: null }] },
+      rpc: { review_video_script: { data: [row({ status: 'rejected', review_note: 'no source for the claim' })], error: null } },
+    });
+    const response = await REVIEW(
+      request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'reject', note: 'no source for the claim' }),
+      params(SCRIPT),
+    );
+    expect(response.status).toBe(200);
+    expect(fake.rpcCalls[0]?.args).toMatchObject({ p_decision: 'reject' });
+  });
+
+  it.each([
+    ['no sources', { sources: [] }],
+    ['sources that were never verified', { sources_verified_at: null }],
+  ])('refuses to approve a script with %s', async (_label, overrides) => {
+    const fake = useSupabase({ results: { video_scripts: [{ data: row(overrides), error: null }] } });
+    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
+    expect(response.status).toBe(409);
+    expect(await json(response)).toMatchObject({ code: 'SCRIPT_SOURCES_MISSING' });
+    expect(fake.rpcCalls).toHaveLength(0);
   });
 
   it('answers 409 when the script left the reviewable states', async () => {

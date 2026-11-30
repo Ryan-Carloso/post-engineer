@@ -9,6 +9,11 @@ import {
   VIDEO_SCRIPT_DECISIONS,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_NOTE_MAX,
+  VIDEO_SCRIPT_SOURCE_EXCERPT_MAX,
+  VIDEO_SCRIPT_SOURCE_EXCERPT_MIN,
+  VIDEO_SCRIPT_SOURCE_TITLE_MAX,
+  VIDEO_SCRIPT_SOURCE_URL_MAX,
+  VIDEO_SCRIPT_SOURCES_MAX,
   VIDEO_SCRIPT_STATUSES,
   VIDEO_SCRIPT_TITLE_MAX,
 } from './video-scripts-limits.js';
@@ -23,6 +28,23 @@ function boundedText(max: number): z.ZodString {
   return z.string().trim().min(1).max(max);
 }
 
+function isPlainHttpsUrl(value: string): boolean {
+  if (!URL.canParse(value)) return false;
+  const parsed = new URL(value);
+  return parsed.protocol === 'https:' && parsed.username === '' && parsed.password === '';
+}
+
+export const VideoScriptSourceSchema = z.strictObject({
+  url: z
+    .string()
+    .trim()
+    .max(VIDEO_SCRIPT_SOURCE_URL_MAX)
+    .refine(isPlainHttpsUrl, 'must be an https URL without a user name or password'),
+  title: boundedText(VIDEO_SCRIPT_SOURCE_TITLE_MAX),
+  excerpt: z.string().trim().min(VIDEO_SCRIPT_SOURCE_EXCERPT_MIN).max(VIDEO_SCRIPT_SOURCE_EXCERPT_MAX),
+});
+export type VideoScriptSource = z.infer<typeof VideoScriptSourceSchema>;
+
 export const CreateVideoScriptBodySchema = z.strictObject({
   personaId: id,
   promptVersionId: id.optional(),
@@ -30,6 +52,7 @@ export const CreateVideoScriptBodySchema = z.strictObject({
   hook: boundedText(VIDEO_SCRIPT_HOOK_MAX),
   body: boundedText(VIDEO_SCRIPT_BODY_MAX),
   scene: SceneSchema,
+  sources: z.array(VideoScriptSourceSchema).min(1).max(VIDEO_SCRIPT_SOURCES_MAX),
 });
 
 export const ListVideoScriptsQuerySchema = z.strictObject({
@@ -58,6 +81,8 @@ const VideoScriptSchema = z.object({
   hook: z.string(),
   body: z.string(),
   scene: SceneSchema,
+  sources: z.array(VideoScriptSourceSchema),
+  sourcesVerifiedAt: z.string().nullable(),
   status: z.enum(VIDEO_SCRIPT_STATUSES),
   reviewNote: z.string().nullable(),
   createdAt: z.string(),

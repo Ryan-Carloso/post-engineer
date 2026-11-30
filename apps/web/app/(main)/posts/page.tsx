@@ -29,6 +29,7 @@ import { ApprovalQueue } from './approval-queue';
 import { PageHeader } from '@/components/ui/page-header';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
+import { ScriptsLinkButton } from './scripts-link';
 
 const MOBILE_QUERY = '(max-width: 767px)';
 
@@ -186,6 +187,7 @@ export default function PostsPage() {
         actions={
           <>
             <NewPostButton testId="new-post-button" />
+            <ScriptsLinkButton />
             <OnboardingWizardButton testId="onboarding-reopen-button" />
           </>
         }

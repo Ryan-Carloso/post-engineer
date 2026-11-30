@@ -26,6 +26,7 @@ import { shareLinksStrings } from './share-links-i18n';
 import { personaIdentityCardStrings } from './persona-identity-card-i18n';
 import { notFoundStrings } from './not-found-i18n';
 import { accessStrings } from './access-i18n';
+import { videoScriptsStrings } from './video-scripts-i18n';
 import type { Locale } from './types';
 
 export const ptDictionary = {
@@ -49,6 +50,7 @@ export const ptDictionary = {
   identityCard: personaIdentityCardStrings.pt.identityCard,
   notFound: notFoundStrings.pt.notFound,
   access: accessStrings.pt.access,
+  scripts: videoScriptsStrings.pt.scripts,
 };
 
 export const enDictionary = {
@@ -72,6 +74,7 @@ export const enDictionary = {
   identityCard: personaIdentityCardStrings.en.identityCard,
   notFound: notFoundStrings.en.notFound,
   access: accessStrings.en.access,
+  scripts: videoScriptsStrings.en.scripts,
 };
 
 type PublishingAccountsKeys = typeof publishingAccountsStrings.en;
@@ -95,6 +98,7 @@ type ShareLinksKeys = typeof shareLinksStrings.en;
 type IdentityCardKeys = typeof personaIdentityCardStrings.en;
 type NotFoundKeys = typeof notFoundStrings.en;
 type AccessKeys = typeof accessStrings.en;
+type VideoScriptsKeys = typeof videoScriptsStrings.en;
 export type Dictionary = BaseDictionary & {
   [Section in keyof ThreadsKeys]: {
     [Key in keyof ThreadsKeys[Section]]: string;
@@ -174,6 +178,10 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof AccessKeys]: {
     [Key in keyof AccessKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof VideoScriptsKeys]: {
+    [Key in keyof VideoScriptsKeys[Section]]: string;
   };
 } & {
   [Section in keyof ThemeKeys]: {

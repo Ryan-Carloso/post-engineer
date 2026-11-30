@@ -6,6 +6,7 @@ import {
   VIDEO_SCRIPT_BODY_MAX,
   VIDEO_SCRIPT_HOOK_MAX,
   VIDEO_SCRIPT_NOTE_MAX,
+  VIDEO_SCRIPT_SOURCES_MAX,
   VIDEO_SCRIPT_TITLE_MAX,
 } from '@/lib/contracts/video-scripts';
 
@@ -24,6 +25,10 @@ describe('video_scripts checks match the script contract', () => {
     ['video_scripts_review_note_check', 'review_note', VIDEO_SCRIPT_NOTE_MAX],
   ])('%s caps %s at the contract limit', (constraint, column, max) => {
     expect(checks[constraint]).toContain(`char_length(${column}) <= ${max}`);
+  });
+
+  it('video_scripts_sources_shape caps sources at the contract limit', () => {
+    expect(checks.video_scripts_sources_shape).toContain(`jsonb_array_length(sources) <= ${VIDEO_SCRIPT_SOURCES_MAX}`);
   });
 
 });

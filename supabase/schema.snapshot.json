@@ -809,6 +809,18 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "sources",
+                    "type": "jsonb",
+                    "default": "'[]'::jsonb",
+                    "notNull": true
+                },
+                {
+                    "name": "sources_verified_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -825,6 +837,7 @@
                 "video_scripts_scene_check": "CHECK ((jsonb_typeof(scene) = 'object'::text))",
                 "video_scripts_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 120)))",
                 "video_scripts_status_check": "CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'rejected'::text, 'in_production'::text, 'used'::text])))",
+                "video_scripts_sources_shape": "CHECK (((jsonb_typeof(sources) = 'array'::text) AND (jsonb_array_length(sources) <= 10)))",
                 "video_scripts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "video_scripts_review_note_check": "CHECK (((review_note IS NULL) OR ((char_length(review_note) >= 1) AND (char_length(review_note) <= 1000))))",
                 "video_scripts_persona_card_check": "CHECK (((persona_card IS NULL) OR (jsonb_typeof(persona_card) = 'object'::text)))",
