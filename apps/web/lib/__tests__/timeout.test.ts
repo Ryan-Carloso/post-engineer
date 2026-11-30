@@ -24,6 +24,15 @@ describe('withTimeout', () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it('clears the timeout timer and leaves the controller unaborted when the promise rejects first', async () => {
+    const controller = new AbortController();
+    await expect(
+      withTimeout(Promise.reject(new Error('boom')), { timeoutMs: 1000, abortController: controller }),
+    ).rejects.toThrow('boom');
+    expect(vi.getTimerCount()).toBe(0);
+    expect(controller.signal.aborted).toBe(false);
+  });
+
   it('aborts the controller when the timeout fires', async () => {
     const controller = new AbortController();
     const p = new Promise<string>(() => {});
