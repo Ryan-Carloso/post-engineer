@@ -15,7 +15,7 @@ function usage(overrides: Record<string, unknown> = {}) {
       accessUntil: '2099-01-01T00:00:00+00:00',
       subscriptionStatus: 'beta',
       publishedThisMonth: 37,
-      monthlyLimit: 200,
+      monthlyLimit: null,
       ...overrides,
     },
   };
@@ -33,7 +33,7 @@ describe('fetchAccessStatus', () => {
       active: true,
       reason: 'beta',
       publishedThisMonth: 37,
-      monthlyLimit: 200,
+      monthlyLimit: null,
     });
   });
 
@@ -58,12 +58,12 @@ describe('fetchAccessStatus', () => {
     await expect(fetchAccessStatus(() => NOW)).rejects.toThrow('access lookup failed: publish usage unavailable');
   });
 
-  it('passes through a beta count at the limit with the window still open', async () => {
+  it('passes through a high beta count while the monthly cap is unset', async () => {
     readPublishUsage.mockResolvedValue(usage({ publishedThisMonth: 200 }));
     const snapshot = await fetchAccessStatus(() => NOW);
     expect(snapshot?.active).toBe(true);
     expect(snapshot?.publishedThisMonth).toBe(200);
-    expect(snapshot?.monthlyLimit).toBe(200);
+    expect(snapshot?.monthlyLimit).toBeNull();
   });
 
   it('keeps an active paid subscription active with the subscription reason', async () => {
