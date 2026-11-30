@@ -44,7 +44,7 @@ describe('useSocialAccountsQuery timeout', () => {
     vi.useRealTimers();
   });
 
-  it('aborts the accounts fetch after 30s and retries it once before reporting the error', async () => {
+  it('passes AbortSignal.timeout(30_000) to the accounts fetch on both attempts and reports the abort after one retry', async () => {
     mockFetch.mockImplementation(hangingFetch);
     const controllers: AbortController[] = [];
     const timeoutSpy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((_ms: number) => {

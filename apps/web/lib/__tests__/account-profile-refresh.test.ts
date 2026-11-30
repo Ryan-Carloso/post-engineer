@@ -36,7 +36,7 @@ describe('refreshAccountProfiles', () => {
     expect(notifyIfSessionExpired).toHaveBeenCalledTimes(1);
   });
 
-  it('aborts the refresh fetch at the accounts fetch timeout', async () => {
+  it('passes AbortSignal.timeout(30_000) to the refresh fetch', async () => {
     const payload = { authenticated: true, accounts: [{ provider: 'instagram' }] };
     const fetchMock = stubFetch({ ok: true, status: 200, json: async () => payload });
     const signal = new AbortController().signal;
