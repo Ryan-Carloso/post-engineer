@@ -8,7 +8,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 
-import { assertAccessActive } from '../access';
+import { assertAccessActive, assertMonthlyPostLimit } from '../access';
 import { logger } from '@/lib/logger';
 
 const NOW = new Date('2026-11-20T12:00:00.000Z');
@@ -78,16 +78,16 @@ describe('assertAccessActive', () => {
     expect(fake.rpc).not.toHaveBeenCalled();
   });
 
-  it('lets a beta account through at 199 posts this month', async () => {
-    const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', subscriptionStatus: 'beta', monthlyPosts: 199 });
+  it('lets a beta account through without counting posts while the monthly cap is unset', async () => {
+    const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', subscriptionStatus: 'beta', monthlyPosts: 500 });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result).toBeNull();
-    expect(fake.rpc).toHaveBeenCalledWith('monthly_published_posts', { p_user_id: 'user-1' });
+    expect(fake.rpc).not.toHaveBeenCalled();
   });
 
-  it('answers 402 MONTHLY_POST_LIMIT_REACHED once a beta account published 200 posts this month', async () => {
-    const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', subscriptionStatus: 'beta', monthlyPosts: 200 });
-    const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+  it('answers 402 MONTHLY_POST_LIMIT_REACHED once a beta account reaches a configured cap', async () => {
+    const fake = fakeClient({ monthlyPosts: 200 });
+    const result = await assertMonthlyPostLimit(fake.client, 'user-1', 'POST /x', 200, NOW);
     expect(result?.status).toBe(402);
     const body = (await result?.json()) as Record<string, unknown>;
     expect(body).toMatchObject({
@@ -100,9 +100,16 @@ describe('assertAccessActive', () => {
     });
   });
 
+  it('lets a beta account through under a configured cap', async () => {
+    const fake = fakeClient({ monthlyPosts: 199 });
+    const result = await assertMonthlyPostLimit(fake.client, 'user-1', 'POST /x', 200, NOW);
+    expect(result).toBeNull();
+    expect(fake.rpc).toHaveBeenCalledWith('monthly_published_posts', { p_user_id: 'user-1' });
+  });
+
   it('blocks with a 500 when the month post count cannot be read', async () => {
-    const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', subscriptionStatus: 'beta', rpcError: { message: 'rpc down' } });
-    const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+    const fake = fakeClient({ rpcError: { message: 'rpc down' } });
+    const result = await assertMonthlyPostLimit(fake.client, 'user-1', 'POST /x', 200, NOW);
     expect(result?.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(
       '[access] could not count the posts of this month; blocking the action',

@@ -28,7 +28,7 @@ function warmClient(): QueryClient {
     active: true,
     reason: 'beta',
     publishedThisMonth: 37,
-    monthlyLimit: 200,
+    monthlyLimit: null,
   };
   client.setQueryData(['access-status'], snapshot);
   return client;
@@ -50,6 +50,29 @@ describe('BetaUsage', () => {
         <BetaUsage />
       </QueryClientProvider>,
     );
-    expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/200');
+    expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/x');
+    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
+    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
+    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
+  });
+
+  it('keeps Discord, WhatsApp and GitHub when a paid subscription is active', () => {
+    const client = warmClient();
+    client.setQueryData(['access-status'], {
+      endsAt: '2027-06-01T00:00:00.000Z',
+      active: true,
+      reason: 'subscription',
+      publishedThisMonth: 40,
+      monthlyLimit: null,
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <BetaUsage />
+      </QueryClientProvider>,
+    );
+    expect(screen.queryByTestId('beta-usage-count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
+    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
+    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 });

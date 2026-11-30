@@ -26,8 +26,8 @@ describe('Beta usage in the sidebar', () => {
 
   it('shows the admitted account its month post count against the limit, with no banner', () => {
     cy.get('aside [data-testid="beta-usage-card"]').should('be.visible').and('contain.text', 'Beta grátis');
-    cy.get('aside [data-testid="beta-usage-count"]').invoke('text').should('match', /^\d+\/200$/);
-    cy.get('aside [role="progressbar"]').should('have.attr', 'aria-valuemax', '200');
+    cy.get('aside [data-testid="beta-usage-count"]').invoke('text').should('match', /^\d+\/x$/);
+    cy.get('aside [role="progressbar"]').should('not.exist');
     cy.get('[data-testid="access-inactive-card"]').should('not.exist');
   });
 

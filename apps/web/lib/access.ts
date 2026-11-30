@@ -9,7 +9,7 @@ import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/database.gen';
 import { accessReasonOf, computeAccessStatus, type AccessReason } from '@/lib/access-status';
-import { BETA_MONTHLY_POST_LIMIT, nextUtcMonthStart } from '@/lib/beta-limits';
+import { betaMonthlyPostLimit, nextUtcMonthStart } from '@/lib/beta-limits';
 
 export interface AccessGateOptions {
   route: string;
@@ -47,6 +47,33 @@ function blockedCode(reason: AccessReason): ErrorCode {
   return reason === 'beta' ? ERROR_CODES.BETA_ACCESS_REQUIRED : ERROR_CODES.SUBSCRIPTION_INACTIVE;
 }
 
+export async function assertMonthlyPostLimit(
+  supabase: SupabaseClient<Database>,
+  userId: string,
+  route: string,
+  limit: number | null,
+  now: Date,
+): Promise<NextResponse | null> {
+  if (limit === null) return null;
+  let published: number;
+  try {
+    published = await readMonthlyPublishedPosts(supabase, userId);
+  } catch (error) {
+    logger.error('[access] could not count the posts of this month; blocking the action', error, { userId });
+    return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      cause: error,
+    });
+  }
+  if (published < limit) return null;
+  return apiErrorResponse(402, formatErrorMessage(ERROR_CODES.MONTHLY_POST_LIMIT_REACHED, { limit }), {
+    route,
+    code: ERROR_CODES.MONTHLY_POST_LIMIT_REACHED,
+    extra: { limit, published, resetsAt: nextUtcMonthStart(now).toISOString() },
+  });
+}
+
 export async function assertAccessActive(
   userId: string,
   options: AccessGateOptions,
@@ -68,23 +95,7 @@ export async function assertAccessActive(
   const status = computeAccessStatus(window, current);
   if (status.active) {
     if (status.reason !== 'beta') return null;
-    let published: number;
-    try {
-      published = await readMonthlyPublishedPosts(supabase, userId);
-    } catch (error) {
-      logger.error('[access] could not count the posts of this month; blocking the action', error, { userId });
-      return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), {
-        route: options.route,
-        code: ERROR_CODES.INTERNAL_ERROR,
-        cause: error,
-      });
-    }
-    if (published < BETA_MONTHLY_POST_LIMIT) return null;
-    return apiErrorResponse(402, formatErrorMessage(ERROR_CODES.MONTHLY_POST_LIMIT_REACHED, { limit: BETA_MONTHLY_POST_LIMIT }), {
-      route: options.route,
-      code: ERROR_CODES.MONTHLY_POST_LIMIT_REACHED,
-      extra: { limit: BETA_MONTHLY_POST_LIMIT, published, resetsAt: nextUtcMonthStart(current).toISOString() },
-    });
+    return assertMonthlyPostLimit(supabase, userId, options.route, betaMonthlyPostLimit(), current);
   }
   const code = blockedCode(accessReasonOf(window.subscriptionStatus));
   return apiErrorResponse(402, errorMessage(code), {
