@@ -357,6 +357,73 @@ describe('createScheduler', () => {
     random.mockRestore();
   });
 
+  it('backs off when the pool error comes from getLastSuccess', async () => {
+    const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
+    const getLastSuccess = vi
+      .fn()
+      .mockRejectedValueOnce(new Error(POOL_ERROR))
+      .mockResolvedValue(null);
+    const deps = makeDeps({
+      lastSuccessAt: null,
+      tickMs: 60_000,
+      jobs: [makeJob({ dueAfterMs: 0 })],
+      getLastSuccess,
+    });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(getLastSuccess).toHaveBeenCalledTimes(1);
+    expect(deps.jobs[0].run).not.toHaveBeenCalled();
+    expect(deps.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('run failed'),
+      expect.any(Error),
+      {},
+    );
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getLastSuccess).toHaveBeenCalledTimes(1);
+    expect(deps.logger.debug).toHaveBeenCalledWith(
+      expect.stringContaining('pool backoff'),
+      expect.anything(),
+    );
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getLastSuccess).toHaveBeenCalledTimes(2);
+    expect(deps.jobs[0].run).toHaveBeenCalledTimes(1);
+    scheduler.stop();
+    random.mockRestore();
+  });
+
+  it('retries on the next tick when getLastSuccess fails with a non-pool error', async () => {
+    const getLastSuccess = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('last-success rpc failed'))
+      .mockResolvedValue(null);
+    const deps = makeDeps({
+      lastSuccessAt: null,
+      tickMs: 60_000,
+      jobs: [makeJob({ dueAfterMs: 0 })],
+      getLastSuccess,
+    });
+    const scheduler = createScheduler(deps);
+    scheduler.start();
+
+    await settleImmediateTick();
+    expect(getLastSuccess).toHaveBeenCalledTimes(1);
+    expect(deps.jobs[0].run).not.toHaveBeenCalled();
+    expect(deps.logger.error).toHaveBeenCalledWith(
+      expect.stringContaining('run failed'),
+      expect.any(Error),
+      {},
+    );
+
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(getLastSuccess).toHaveBeenCalledTimes(2);
+    expect(deps.jobs[0].run).toHaveBeenCalledTimes(1);
+    scheduler.stop();
+  });
+
   it('other jobs still run while one job is backed off', async () => {
     const random = vi.spyOn(Math, 'random').mockReturnValue(0.5);
     const poolRun = vi
