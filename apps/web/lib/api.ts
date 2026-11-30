@@ -326,6 +326,7 @@ export interface SlotDetailPayload {
     firstComment: string | null;
     commentWarnings: FirstCommentOutcomeWarning[];
     media: SlotMedia | null;
+    retry: 'available' | 'media_expired' | null;
   };
   schedule: {
     id: string;

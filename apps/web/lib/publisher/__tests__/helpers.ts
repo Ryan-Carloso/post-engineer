@@ -77,6 +77,7 @@ export function makeStore(overrides: Partial<PublisherStore> = {}): PublisherSto
     claimVideoUpload: vi.fn(async (_id: string, now: Date) => readyUpload({ status: 'consumed', consumed_at: now.toISOString() })),
     downloadStorageObject: vi.fn(async () => new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])),
     removeStorageObject: vi.fn(async () => true),
+    retainSlotMedia: vi.fn(async () => undefined),
     ...overrides,
   };
   return Object.assign(store, { updates });

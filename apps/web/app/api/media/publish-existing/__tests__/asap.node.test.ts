@@ -22,6 +22,21 @@ vi.mock('@/lib/videos/publish-uploaded', () => ({
   dispatchPublish: mockDispatchPublish,
 }));
 
+const mockRemove = vi.hoisted(() => vi.fn(async (_paths: string[]) => ({ error: null })));
+vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
+  return {
+    ...actual,
+    createSupabaseVideoUploadStore: () => ({}),
+    createSupabaseVideoUploadStorage: () => ({ remove: mockRemove }),
+    claimUploadForPublish: vi.fn(async () => ({
+      row: { id: 'upload-1', storage_path: 'user-1/upload-1.mp4' },
+      buffer: Buffer.from([1]),
+      contentType: 'video/mp4',
+    })),
+  };
+});
+
 import { PartialPublishError, publishHeldMedia } from '../asap';
 import type { PublishExistingContext } from '../context';
 import type { Provider } from '../providers-validation';
@@ -102,5 +117,58 @@ describe('publishHeldMedia', () => {
 
     expect(publishes).toHaveLength(2);
     expect(publishes.map((publish) => publish.provider)).toEqual(['youtube', 'instagram']);
+  });
+
+  describe('held upload retention', () => {
+    function uploadCtx(): PublishExistingContext {
+      const ctx = imageCtx();
+      return {
+        ...ctx,
+        input: { ...ctx.input, media: { kind: 'upload', uploadId: 'upload-1' }, publishing: { ...ctx.input.publishing, providers: ['youtube'] } },
+        uploadRow: { id: 'upload-1' } as never,
+        image: null,
+      };
+    }
+
+    it('keeps the upload of a held slot when an account failed', async () => {
+      mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+      await publishHeldMedia(uploadCtx(), null, true);
+
+      expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+      expect(mockRemove).not.toHaveBeenCalled();
+    });
+
+    it('removes the upload of a held slot once every account published', async () => {
+      await publishHeldMedia(uploadCtx(), null, true);
+
+      expect(mockRemove).toHaveBeenCalledWith(['user-1/upload-1.mp4']);
+    });
+
+    it('keeps the upload of a held slot when the publish stopped part-way after an account published', async () => {
+      mockBuildExistingMediaForm.mockImplementation((provider: string) => {
+        if (provider === 'instagram') throw new Error('form failed');
+        return new FormData();
+      });
+      const ctx = uploadCtx();
+      const twoProviders = { ...ctx, input: { ...ctx.input, publishing: { ...ctx.input.publishing, providers: ['youtube', 'instagram'] as Provider[] } } };
+
+      const error = await publishHeldMedia(twoProviders, null, true).then(
+        () => null,
+        (thrown: unknown) => thrown,
+      );
+
+      expect(error).toBeInstanceOf(PartialPublishError);
+      expect((error as PartialPublishError).publishes.map((publish) => publish.success)).toEqual([true]);
+      expect(mockRemove).not.toHaveBeenCalled();
+    });
+
+    it('always removes the upload of a direct publish, which has no slot to retry', async () => {
+      mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+      await publishHeldMedia(uploadCtx(), null);
+
+      expect(mockRemove).toHaveBeenCalledWith(['user-1/upload-1.mp4']);
+    });
   });
 });

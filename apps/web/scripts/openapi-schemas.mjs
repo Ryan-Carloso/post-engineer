@@ -104,6 +104,14 @@ export const operationSchemas = {
     response: success({ title: str, firstComment: { type: 'string', nullable: true } }),
   },
   'DELETE /api/schedule/slots/[slotId]': { response: ok },
+  'POST /api/schedule/slots/[slotId]/retry': {
+    description: 'Publishes a failed post, or a published one where some accounts failed, again to the accounts that failed. Accounts that already published are never posted twice. The media is kept 7 days after the failure.',
+    response: success({ status: { type: 'string', enum: ['ready'] } }),
+    extraResponses: {
+      409: 'SLOT_NOT_RETRYABLE: only a failed or partly failed post can be retried.',
+      410: 'MEDIA_EXPIRED: the media of this post expired. Schedule the post again.',
+    },
+  },
   'GET /api/account': {
     response: object({
       authenticated: { type: 'boolean' },

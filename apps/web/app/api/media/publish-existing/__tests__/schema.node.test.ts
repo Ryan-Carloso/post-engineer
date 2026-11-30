@@ -239,6 +239,19 @@ describe('checkPublishExistingSemantics', () => {
     if (scheduledNoTags.ok) expect(checkPublishExistingSemantics(scheduledNoTags.value).ok).toBe(true);
   });
 
+  it('rejects an unknown privacyStatus on a scheduled post too, since it is stored on the slot', () => {
+    const parsed = parsePublishExistingBody(scheduledBody({ privacyStatus: 'friends-only' }));
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (!checked.ok) expect(checked.issues.map((issue) => issue.field)).toEqual(['privacyStatus']);
+    }
+    const unlisted = parsePublishExistingBody(scheduledBody({ privacyStatus: 'unlisted' }));
+    if (unlisted.ok) expect(checkPublishExistingSemantics(unlisted.value).ok).toBe(true);
+    expect(unlisted.ok).toBe(true);
+  });
+
   it('requires a pinterest board id when pinterest is targeted', () => {
     const parsed = parsePublishExistingBody({
       ...ASAP_BODY,

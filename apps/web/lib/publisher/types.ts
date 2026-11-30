@@ -39,6 +39,8 @@ export interface PublishSlot {
   mediaRef: string | null;
   mediaContentType: string | null;
   mediaClaimedAt: string | null;
+  youtubeTags?: string[];
+  youtubePrivacy?: string;
   outcomes: AccountOutcome[];
   attempts: number;
   resumed: boolean;
@@ -111,6 +113,15 @@ function parseSchedule(raw: unknown): PublishSchedule {
   };
 }
 
+function youtubeChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'youtubeTags' | 'youtubePrivacy'> {
+  const tags = stringList(raw.youtube_tags);
+  const privacy = optionalString(raw.youtube_privacy);
+  return {
+    ...(tags.length > 0 ? { youtubeTags: tags } : {}),
+    ...(privacy === null ? {} : { youtubePrivacy: privacy }),
+  };
+}
+
 export function parseClaimedSlot(raw: unknown): PublishSlot {
   if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id === '') {
     throw new Error('claim_next_publish_slot returned a row without an id');
@@ -126,6 +137,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     mediaRef: optionalString(raw.media_ref),
     mediaContentType: optionalString(raw.media_content_type),
     mediaClaimedAt: optionalString(raw.media_claimed_at),
+    ...youtubeChoiceOf(raw),
     outcomes: loadOutcomes(raw.publish_outcomes),
     attempts: typeof raw.publish_attempts === 'number' ? raw.publish_attempts : 0,
     resumed: raw.resumed === true,

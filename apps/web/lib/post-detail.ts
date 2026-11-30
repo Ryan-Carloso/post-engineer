@@ -10,6 +10,7 @@ import { readPostPromptFacts } from './prompt-versions';
 import type { PostPromptFacts } from './slot-detail';
 import { createSupabaseServiceClient } from './supabase/service';
 import { resolveSlotMedia } from './post-detail-media';
+import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
 import type { SlotMedia } from './slot-detail';
 
 export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
@@ -38,6 +39,7 @@ export interface SlotPostDetail {
     commentWarnings: FirstCommentOutcomeWarning[];
     postUrl: string | null;
     media: SlotMedia | null;
+    retry: SlotRetryState;
   };
   schedule: ReturnType<typeof buildScheduleDetail>;
   persona: { id: string; name: string } | null;
@@ -56,7 +58,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -78,6 +80,7 @@ export async function getSlotPost(
     media_kind: string | null;
     media_ref: string | null;
     media_content_type: string | null;
+    media_expires_at: string | null;
     first_comment: string | null;
   };
 
@@ -135,6 +138,7 @@ export async function getSlotPost(
       providerFailures: publishNotices.providerFailures,
       firstComment: row.first_comment ?? null,
       commentWarnings: commentWarningsFromOutcomes(row.publish_outcomes),
+      retry: slotRetryState(row.status, row.publish_outcomes, row.media_expires_at, new Date()),
     },
     schedule: buildScheduleDetail(scheduleRow),
     persona: personaRow,

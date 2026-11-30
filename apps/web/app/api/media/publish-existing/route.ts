@@ -114,6 +114,8 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     userId,
     promptVersionId: input.promptVersionId,
     firstComment: input.firstComment,
+    youtubeTags: input.tags,
+    youtubePrivacy: input.privacyStatus,
   }).map((row) => ({
     ...row,
     status: ctx.approvalMode === 'approval' ? 'awaiting_approval' : 'ready',

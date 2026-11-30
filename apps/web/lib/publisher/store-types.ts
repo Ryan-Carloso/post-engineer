@@ -34,4 +34,5 @@ export interface PublisherStore {
   claimVideoUpload(uploadId: string, now: Date): Promise<VideoUploadRecord | null>;
   downloadStorageObject(bucket: string, path: string): Promise<Uint8Array<ArrayBuffer>>;
   removeStorageObject(bucket: string, path: string): Promise<boolean>;
+  retainSlotMedia(slotId: string, now: Date): Promise<void>;
 }

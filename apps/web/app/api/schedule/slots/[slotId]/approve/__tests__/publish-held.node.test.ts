@@ -14,7 +14,7 @@ const mockClaimAsapLedger = vi.hoisted(() =>
 const mockHasGrantedAccounts = vi.hoisted(() => vi.fn(() => true));
 const mockReleaseAsapLedger = vi.hoisted(() => vi.fn(async (_ledger: unknown, _error: unknown) => {}));
 const mockPublishHeldMedia = vi.hoisted(() =>
-  vi.fn(async (_ctx: unknown, _ledger: unknown): Promise<ProviderPublish[]> => [
+  vi.fn(async (_ctx: unknown, _ledger: unknown, _keepMediaOnFailure?: boolean): Promise<ProviderPublish[]> => [
     {
       provider: 'youtube',
       success: true,
@@ -85,6 +85,8 @@ const awaitingSlot: HeldSlot = {
   media_kind: 'upload',
   media_content_type: 'video/mp4',
   first_comment: null,
+  youtube_tags: null,
+  youtube_privacy: null,
 };
 
 const scheduleRow = {
@@ -160,11 +162,13 @@ function mockServiceClient(options: {
         error: null,
       },
   );
+  const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => ({ data: null, error: null }));
   const client = {
     from: vi.fn((table: string) => makeChain(table)),
     storage: { from: vi.fn(() => ({ download: storageDownload })) },
+    rpc,
   };
-  return { client, calls, updates, storageDownload };
+  return { client, calls, updates, storageDownload, rpc };
 }
 
 function request(): Request {
@@ -219,6 +223,36 @@ describe('publishHeldSlot', () => {
     expect(heldCtx?.uploadRow?.id).toBe('upload-1');
   });
 
+  it('publishes with the YouTube tags and privacy stored on the slot', async () => {
+    const { client } = mockServiceClient();
+    const slot = { ...awaitingSlot, youtube_tags: ['porto', 'walks'], youtube_privacy: 'unlisted' };
+
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot, route: ROUTE });
+
+    const heldCtx = mockPublishHeldMedia.mock.calls[0]?.[0] as { input?: { tags?: string[]; privacyStatus?: string } } | undefined;
+    expect(heldCtx?.input?.tags).toEqual(['porto', 'walks']);
+    expect(heldCtx?.input?.privacyStatus).toBe('unlisted');
+  });
+
+  it('derives YouTube tags from the title and publishes public when the slot stored none', async () => {
+    const { client } = mockServiceClient();
+
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
+
+    const heldCtx = mockPublishHeldMedia.mock.calls[0]?.[0] as { input?: { tags?: string[]; privacyStatus?: string } } | undefined;
+    expect(heldCtx?.input?.tags).toEqual(['held', 'video']);
+    expect(heldCtx?.input?.privacyStatus).toBe('public');
+  });
+
+  it('asks the held publish to keep the upload unless every account publishes, and keeps nothing on full success', async () => {
+    const { client, rpc } = mockServiceClient();
+
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
+
+    expect(mockPublishHeldMedia.mock.calls[0]?.[2]).toBe(true);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('forwards the held slot first comment to the publish input', async () => {
     const { client } = mockServiceClient();
     const slot = { ...awaitingSlot, first_comment: 'Link in bio' };
@@ -230,7 +264,7 @@ describe('publishHeldSlot', () => {
     expect(heldCtx?.input?.firstComment).toBe('Link in bio');
   });
 
-  it('marks the slot failed when every provider fails, without a published_at', async () => {
+  it('marks the slot failed with its first failure reason and keeps its media when every provider fails', async () => {
     mockPublishHeldMedia.mockResolvedValueOnce([
       {
         provider: 'youtube',
@@ -238,7 +272,7 @@ describe('publishHeldSlot', () => {
         results: [{ accountId: 'UC1', success: false, error: 'Bluesky token expired', errorCode: 'token_expired' }],
       },
     ]);
-    const { client, updates } = mockServiceClient();
+    const { client, updates, rpc } = mockServiceClient();
 
     const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
 
@@ -248,6 +282,10 @@ describe('publishHeldSlot', () => {
     const final = updates[1]?.patch as Record<string, unknown>;
     expect(final.status).toBe('failed');
     expect(final).not.toHaveProperty('published_at');
+    expect(final.error).toBe('publish failed: Bluesky token expired');
+    expect(rpc).toHaveBeenCalledWith('retain_slot_media', expect.objectContaining({ p_slot_id: 'slot-1' }));
+    const expiresAt = Date.parse(String(rpc.mock.calls[0]?.[1]?.p_expires_at ?? ''));
+    expect(Math.abs(expiresAt - (Date.now() + 7 * 24 * 60 * 60 * 1000))).toBeLessThan(60_000);
     const outcomes = final.publish_outcomes as Array<Record<string, unknown>>;
     expect(outcomes[0]).toMatchObject({
       provider: 'youtube',
@@ -271,7 +309,7 @@ describe('publishHeldSlot', () => {
         results: [{ accountId: 'ig-1', success: false, error: 'boom', errorCode: 'transient' }],
       },
     ]);
-    const { client, updates } = mockServiceClient({
+    const { client, updates, rpc } = mockServiceClient({
       schedule: { ...scheduleRow, providers: ['youtube', 'instagram'], instagram_account_ids: ['ig-1'] },
     });
 
@@ -284,6 +322,8 @@ describe('publishHeldSlot', () => {
     const outcomes = final.publish_outcomes as Array<Record<string, unknown>>;
     expect(outcomes).toHaveLength(2);
     expect(outcomes[1]).toMatchObject({ provider: 'instagram', status: 'failed', code: 'transient', requiresUser: false });
+    expect(final).not.toHaveProperty('error');
+    expect(rpc).toHaveBeenCalledWith('retain_slot_media', expect.objectContaining({ p_slot_id: 'slot-1' }));
   });
 
   it('returns 409 when the slot claim loses the race', async () => {
@@ -333,7 +373,7 @@ describe('publishHeldSlot', () => {
 
   it('reverts the slot to awaiting_approval when the publish media claim fails', async () => {
     mockPublishHeldMedia.mockRejectedValueOnce(new VideoUploadError('This video upload has expired. Mint a new one.', 410, 'VIDEO_UPLOAD_EXPIRED'));
-    const { client, updates } = mockServiceClient();
+    const { client, updates, rpc } = mockServiceClient();
 
     const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
 
@@ -343,6 +383,7 @@ describe('publishHeldSlot', () => {
     expect(updates).toHaveLength(2);
     expect((updates[1]?.patch as Record<string, unknown>).status).toBe('awaiting_approval');
     expect((updates[1]?.patch as Record<string, unknown>).publish_not_before).toBeNull();
+    expect(rpc).toHaveBeenCalledWith('retain_slot_media', expect.objectContaining({ p_slot_id: 'slot-1' }));
     const claimedLedger = await mockClaimAsapLedger.mock.results[0]?.value;
     expect(mockReleaseAsapLedger).toHaveBeenCalledTimes(1);
     expect(mockReleaseAsapLedger).toHaveBeenCalledWith(

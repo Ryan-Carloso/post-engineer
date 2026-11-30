@@ -66,6 +66,7 @@ describe('publishSlot', () => {
       publish_attempts: 1,
     });
     expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.retainSlotMedia).not.toHaveBeenCalled();
     expect(eventNames(events)).toEqual(['video_publish_started', 'video_published']);
     expect(events[1]![1]).toMatchObject({ slotId: SLOT_ID, user_id: USER_ID, providers: ['youtube'] });
     expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('Post published — persona: Maya | title: Porto in one minute | providers: youtube'));
@@ -79,7 +80,7 @@ describe('publishSlot', () => {
     expect(eventNames(events)).toEqual(['video_published']);
   });
 
-  it('one provider failing and another publishing is a partial publish: published, alerted, no retry', async () => {
+  it('one provider failing and another publishing is a partial publish: published, alerted, media kept for a retry', async () => {
     const publish = vi
       .fn<PublishFn>()
       .mockResolvedValueOnce(rejected(400, 'publish_rejected', 'bad media'))
@@ -89,6 +90,8 @@ describe('publishSlot', () => {
 
     expect(published).toBe(true);
     expect(store.updates.at(-1)).toMatchObject({ status: 'published' });
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
     expect(eventNames(events)).toEqual(['video_publish_started', 'publish_provider_failed', 'video_published', 'video_publish_partial_failure']);
     expect(events[3]![1]).toMatchObject({ failed_providers: ['youtube'], published_providers: ['bluesky'], reason: 'bad media' });
     expect(deps.discord).toHaveBeenCalledWith('⚠️ Partial publish — slot: slot-1 | failed providers: youtube');
@@ -114,7 +117,7 @@ describe('publishSlot', () => {
     expect(deps.mailPartial).toHaveBeenCalledTimes(1);
   });
 
-  it('every provider failing for good fails the slot once with the failed accounts, the cleanup and the alerts', async () => {
+  it('every provider failing for good fails the slot once with the failed accounts, keeps the media for a retry and alerts', async () => {
     const publish = vi.fn<PublishFn>(async () => rejected(400, 'publish_rejected', 'bad media'));
     const { deps, store, events } = build(publish);
     const published = await publishSlot(deps, makeSlot());
@@ -126,7 +129,9 @@ describe('publishSlot', () => {
       publish_not_before: null,
       publish_attempts: 1,
     });
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    expect(store.retainSlotMedia).toHaveBeenCalledTimes(1);
+    expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
     expect(eventNames(events)).toEqual(['video_publish_started', 'publish_provider_failed', 'video_publish_failed']);
     expect(events[2]![1]).toMatchObject({ retryable: false, attempts: 1 });
     expect(deps.mailFailed).toHaveBeenCalledWith(
@@ -166,7 +171,7 @@ describe('publishSlot', () => {
     expect(store.removeStorageObject).not.toHaveBeenCalled();
   });
 
-  it('removes the claimed bytes and rethrows when the failed write fails after every provider failed', async () => {
+  it('keeps the claimed bytes and rethrows when the failed write fails after every provider failed', async () => {
     const publish = vi.fn<PublishFn>(async () => rejected(400, 'publish_rejected', 'bad media'));
     const { deps, store } = build(publish);
     const original = vi.mocked(store.updateSlot).getMockImplementation()!;
@@ -175,20 +180,17 @@ describe('publishSlot', () => {
       return original(slotId, fields);
     });
     await expect(publishSlot(deps, makeSlot())).rejects.toThrow('db down');
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
   });
 
-  it('still reports the original error when the cleanup after a failed write fails too', async () => {
+  it('still fails the slot and logs loudly when keeping the media fails', async () => {
     const publish = vi.fn<PublishFn>(async () => rejected(400, 'publish_rejected', 'bad media'));
-    const { deps, store } = build(publish);
-    const original = vi.mocked(store.updateSlot).getMockImplementation()!;
-    vi.mocked(store.updateSlot).mockImplementation(async (slotId, fields) => {
-      if (fields.status === 'failed') throw new Error('db down');
-      return original(slotId, fields);
-    });
-    vi.mocked(store.removeStorageObject).mockRejectedValue(new Error('bucket down'));
-    await expect(publishSlot(deps, makeSlot())).rejects.toThrow('db down');
-    expect(logger.error).toHaveBeenCalledWith('[publisher] slot media cleanup failed after publish error', expect.any(Error), { slotId: SLOT_ID });
+    const { deps, store } = build(publish, { retainSlotMedia: vi.fn(async () => Promise.reject(new Error('rpc down'))) });
+    const published = await publishSlot(deps, makeSlot());
+    expect(published).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'failed' });
+    expect(logger.error).toHaveBeenCalledWith('[publisher] failed slot media could not be kept for a retry', expect.any(Error), { slotId: SLOT_ID });
+    expect(deps.mailFailed).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the claimed bytes and rethrows when the retry parking write fails', async () => {
@@ -216,6 +218,29 @@ describe('publishSlot', () => {
     });
     await expect(publishSlot(deps, makeSlot())).rejects.toThrow('db down');
     expect(store.removeStorageObject).not.toHaveBeenCalled();
+  });
+
+  it('never posts again to an account the held approval path already published (its outcome has no media name)', async () => {
+    const heldPublished = { ...blankOutcome('youtube', 'yt-1', '', 1), status: 'published' };
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'bs-1', success: true, postId: 'p1' }]));
+    const { deps, store } = build(publish);
+    const slot = twoProviders();
+    const published = await publishSlot(deps, { ...slot, outcomes: [heldPublished] });
+
+    expect(published).toBe(true);
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(publish).mock.calls[0]?.[0].provider).toBe('bluesky');
+    expect(store.removeStorageObject).toHaveBeenCalled();
+  });
+
+  it('publishes YouTube with the tags and privacy stored on the slot', async () => {
+    const publish = publishedOk();
+    const { deps } = build(publish);
+    await publishSlot(deps, makeSlot({ youtubeTags: ['porto', 'travel'], youtubePrivacy: 'private' }));
+
+    const form = vi.mocked(publish).mock.calls[0]?.[0].formData;
+    expect(form?.get('tags')).toBe('porto,travel');
+    expect(form?.get('privacyStatus')).toBe('private');
   });
 
   it('picks the earliest retry time across accounts', async () => {
@@ -247,14 +272,15 @@ describe('publishSlot', () => {
     expect(deps.mailFailed).toHaveBeenCalledTimes(1);
   });
 
-  it('removes the bytes a resumed slot claimed on its first attempt when the plan fails', async () => {
+  it('keeps the bytes a resumed slot claimed on its first attempt when the plan fails, for a retry', async () => {
     const claimed = readyUpload({ status: 'consumed', consumed_at: '2026-11-27T11:00:00.000Z' });
     const { deps, store } = build(vi.fn<PublishFn>(), {
       getVideoUpload: vi.fn(async () => claimed),
       personaBoundAccounts: vi.fn(async () => ({})),
     });
     await publishSlot(deps, makeSlot({ resumed: true, mediaClaimedAt: '2026-11-27T11:00:00.000Z' }));
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
   });
 
   it('keeps a foreign claim and removes nothing on a first attempt when the plan fails', async () => {

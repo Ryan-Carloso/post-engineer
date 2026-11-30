@@ -1126,6 +1126,24 @@
                     "type": "text",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "youtube_tags",
+                    "type": "text[]",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "youtube_privacy",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "media_expires_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -1140,6 +1158,7 @@
                 "scheduled_posts_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'generating'::text, 'ready'::text, 'awaiting_approval'::text, 'publishing'::text, 'published'::text, 'failed'::text, 'expired'::text, 'cancelled'::text])))",
                 "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL)))",
                 "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text]))))",
+                "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",
                 "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))"
             }

@@ -46,3 +46,20 @@ export function deriveTagsFromTitle(title: string): string[] {
   const tags = deriveTags(title, TAG_MIN_LENGTH, true);
   return tags.length > 0 ? tags : deriveTags(title, 1, false);
 }
+
+export interface YoutubePublishOptions {
+  tags: string[];
+  privacyStatus: string;
+}
+
+export function youtubePublishOptions(
+  title: string,
+  tags: readonly string[] | null | undefined,
+  privacy: string | null | undefined,
+): YoutubePublishOptions {
+  const stored = tags === null || tags === undefined ? [] : tags.filter((tag) => tag.trim() !== '');
+  return {
+    tags: stored.length > 0 ? stored : deriveTagsFromTitle(title),
+    privacyStatus: privacy === null || privacy === undefined ? 'public' : privacy,
+  };
+}

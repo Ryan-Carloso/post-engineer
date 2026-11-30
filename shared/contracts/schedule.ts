@@ -197,6 +197,11 @@ export const DeleteSlotResponseSchema = z.object({
   success: z.literal(true),
 });
 
+export const RetrySlotResponseSchema = z.object({
+  success: z.literal(true),
+  status: z.literal('ready'),
+});
+
 export const listSchedules = defineEndpoint({
   method: 'GET',
   path: '/api/schedule',
@@ -238,4 +243,10 @@ export const deleteSlot = defineEndpoint({
   method: 'DELETE',
   path: '/api/schedule/slots/:slotId',
   response: DeleteSlotResponseSchema,
+});
+
+export const retrySlot = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/retry',
+  response: RetrySlotResponseSchema,
 });

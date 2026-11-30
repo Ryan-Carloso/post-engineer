@@ -131,6 +131,12 @@
       "action": "delete_slot"
     }
   ],
+  "POST /api/schedule/slots/[slotId]/retry": [
+    {
+      "tool": "schedules",
+      "action": "retry_slot"
+    }
+  ],
   "GET /api/schedule/status": [
     {
       "tool": "posts",

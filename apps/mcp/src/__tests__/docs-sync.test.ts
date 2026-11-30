@@ -1,11 +1,9 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findRepoRoot } from './repo-root.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const srcDir = join(here, '..');
+const srcDir = join(findRepoRoot(import.meta.url), 'apps', 'mcp', 'src');
 const repoRoot = findRepoRoot(import.meta.url);
 
 function collectFiles(dir: string): string[] {
@@ -41,6 +39,7 @@ const docs = docFiles.map(({ path, label }) => ({
 describe('MCP tool docs sync', () => {
   it('registers at least one tool', () => {
     expect(toolNames.length).toBeGreaterThan(0);
+    expect(toolNames).toEqual(expect.arrayContaining(['schedules', 'posts', 'insights']));
   });
 
   const srcFiles = collectFiles(srcDir);
@@ -62,11 +61,11 @@ describe('MCP tool docs sync', () => {
 
 describe('MCP schedule window copy sync', () => {
   const windowSurfaces = [
-    { label: 'apps/mcp/src/publish-existing-shape.ts', rel: '../publish-existing-shape.ts' },
-    { label: 'apps/mcp/README.md', rel: '../../README.md' },
-  ].map(({ label, rel }) => ({
+    { label: 'apps/mcp/src/publish-existing-shape.ts', path: join(repoRoot, 'apps', 'mcp', 'src', 'publish-existing-shape.ts') },
+    { label: 'apps/mcp/README.md', path: join(repoRoot, 'apps', 'mcp', 'README.md') },
+  ].map(({ label, path }) => ({
     label,
-    content: readFileSync(join(here, rel), 'utf8'),
+    content: readFileSync(path, 'utf8'),
   }));
 
   for (const { label, content } of windowSurfaces) {

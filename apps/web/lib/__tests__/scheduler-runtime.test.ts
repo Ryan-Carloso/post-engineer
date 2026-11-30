@@ -42,6 +42,9 @@ vi.mock('../posthog-server', () => ({ flushPostHog: vi.fn().mockResolvedValue(un
 vi.mock('../logger', () => ({
   logger: { debug: vi.fn(), info: vi.fn(), error: vi.fn() },
 }));
+vi.mock('../publisher/slot-media-sweep', () => ({
+  sweepExpiredSlotImages: vi.fn().mockResolvedValue(0),
+}));
 vi.mock('../videos/signed-upload', () => ({
   sweepExpiredVideoUploads: vi.fn().mockResolvedValue(0),
   createSupabaseVideoUploadStore: vi.fn(() => ({ store: true })),
@@ -78,6 +81,7 @@ import { collectPostMetrics, createPostMetricsStore } from '../metrics/post-metr
 import { collectPostMetricsDaily } from '../metrics/post-metrics-daily';
 import { logger } from '../logger';
 import { announcePublishScheduler, runPublishDueTick } from '../publisher/job';
+import { sweepExpiredSlotImages } from '../publisher/slot-media-sweep';
 import { getSchedulerLastSuccess, releaseSchedulerLease, tryAcquireSchedulerLease } from '../scheduler-lease';
 import {
   createSupabaseVideoUploadStorage,
@@ -232,10 +236,28 @@ describe('startInternalScheduler', () => {
     expect(createSupabaseVideoUploadStore).toHaveBeenCalledTimes(1);
     expect(createSupabaseVideoUploadStorage).toHaveBeenCalledTimes(1);
     expect(sweepExpiredVideoUploads).toHaveBeenCalledWith({ store: true }, { storage: true }, expect.any(Date));
+    expect(sweepExpiredSlotImages).toHaveBeenCalledWith({}, expect.any(Date));
     expect(logger.info).not.toHaveBeenCalledWith(
       '[scheduler/video-upload-sweep] removed expired uploads',
       expect.anything(),
     );
+    expect(logger.info).not.toHaveBeenCalledWith(
+      '[scheduler/video-upload-sweep] removed expired failed-post images',
+      expect.anything(),
+    );
+  });
+
+  it('video-upload sweep tick logs when it removed expired failed-post images', async () => {
+    vi.mocked(sweepExpiredSlotImages).mockResolvedValueOnce(3);
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; run: () => Promise<void> }>;
+    };
+    await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
+    expect(logger.info).toHaveBeenCalledWith('[scheduler/video-upload-sweep] removed expired failed-post images', {
+      removed: 3,
+    });
   });
 
   it('video-upload sweep tick logs when it removed uploads', async () => {

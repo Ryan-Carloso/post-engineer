@@ -25,6 +25,7 @@ import {
 import {
   cancelSchedule as cancelScheduleContract,
   deleteSlot as deleteSlotContract,
+  retrySlot as retrySlotContract,
   getSlot as getSlotContract,
   listPosts as listPostsContract,
   listSchedules as listSchedulesContract,
@@ -248,6 +249,15 @@ export class PostEngineerClient {
       'delete slot'
     );
     return parseContractResponse(deleteSlotContract, raw);
+  }
+
+  async retrySlot(slotId: string): Promise<ResponseOf<typeof retrySlotContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/retry`,
+      { method: 'POST', headers: this.getHeaders() },
+      'retry slot'
+    );
+    return parseContractResponse(retrySlotContract, raw);
   }
 
   async getPersonaDeletePreview(personaId: string): Promise<ResponseOf<typeof getPersonaDeletePreviewContract>> {
