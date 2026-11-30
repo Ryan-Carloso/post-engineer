@@ -245,75 +245,6 @@
                 "schedules_publish_mode_check": "CHECK ((publish_mode = ANY (ARRAY['scheduled'::text, 'asap'::text])))"
             }
         },
-        "share_links": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "id",
-                    "type": "uuid",
-                    "default": "gen_random_uuid()",
-                    "notNull": true
-                },
-                {
-                    "name": "user_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "token_hash",
-                    "type": "text",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "persona_ids",
-                    "type": "uuid[]",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "created_at",
-                    "type": "timestamp with time zone",
-                    "default": "now()",
-                    "notNull": true
-                },
-                {
-                    "name": "expires_at",
-                    "type": "timestamp with time zone",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "revoked_at",
-                    "type": "timestamp with time zone",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "last_viewed_at",
-                    "type": "timestamp with time zone",
-                    "default": null,
-                    "notNull": false
-                }
-            ],
-            "policies": {
-                "share_links_select_own": {
-                    "cmd": "r",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": null
-                },
-                "share_links_update_own": {
-                    "cmd": "w",
-                    "qual": "(auth.uid() = user_id)",
-                    "withCheck": "(auth.uid() = user_id)"
-                }
-            },
-            "constraints": {
-                "share_links_pkey": "PRIMARY KEY (id)",
-                "share_links_token_hash_key": "UNIQUE (token_hash)"
-            }
-        },
         "oauth_states": {
             "rls": true,
             "columns": [
@@ -715,6 +646,120 @@
             "constraints": {
                 "user_profiles_pkey": "PRIMARY KEY (id)",
                 "user_profiles_subscription_status_check": "CHECK (((subscription_status IS NULL) OR (subscription_status = ANY (ARRAY['trialing'::text, 'active'::text, 'past_due'::text, 'canceled'::text, 'unpaid'::text, 'incomplete'::text, 'incomplete_expired'::text, 'paused'::text, 'beta'::text]))))"
+            }
+        },
+        "video_scripts": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "prompt_version_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "title",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "hook",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "body",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "scene",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_card",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": "'draft'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "review_note",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "reviewed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "claimed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "video_scripts_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "video_scripts_pkey": "PRIMARY KEY (id)",
+                "video_scripts_body_check": "CHECK (((char_length(body) >= 1) AND (char_length(body) <= 20000)))",
+                "video_scripts_hook_check": "CHECK (((char_length(hook) >= 1) AND (char_length(hook) <= 300)))",
+                "video_scripts_scene_check": "CHECK ((jsonb_typeof(scene) = 'object'::text))",
+                "video_scripts_title_check": "CHECK (((char_length(title) >= 1) AND (char_length(title) <= 120)))",
+                "video_scripts_status_check": "CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'rejected'::text, 'in_production'::text, 'used'::text])))",
+                "video_scripts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "video_scripts_review_note_check": "CHECK (((review_note IS NULL) OR ((char_length(review_note) >= 1) AND (char_length(review_note) <= 1000))))",
+                "video_scripts_persona_card_check": "CHECK (((persona_card IS NULL) OR (jsonb_typeof(persona_card) = 'object'::text)))",
+                "video_scripts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL"
             }
         },
         "video_uploads": {

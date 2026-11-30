@@ -26,7 +26,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 pinned 2026-09-27.1.0
         with:
@@ -63,7 +63,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
 
       - name: Test the MCP release workflows
         run: |
@@ -83,7 +83,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
 
       - name: Fail if secret-bearing files are tracked
         run: |
@@ -134,13 +134,13 @@ jobs:
         shell: bash
         working-directory: apps/mcp
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.22.0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: pnpm
@@ -177,7 +177,7 @@ jobs:
       # plan): fail the job if the upload fails so a silent miss can never
       # bypass the codecov/project and codecov/patch status checks.
       - name: Upload coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: apps/mcp/coverage/cobertura-coverage.xml
           flags: mcp
@@ -214,7 +214,7 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Build metadata (same contract as the web job): the Cypress
       # production build inlines the same VERSION/BUILD/COMMIT the unit
@@ -227,11 +227,11 @@ jobs:
 
       - uses: ./.github/actions/local-supabase
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.22.0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: pnpm
@@ -347,7 +347,7 @@ jobs:
       run:
         working-directory: apps/web
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # Build metadata (same contract as the web job): the instrumented
       # production build inlines the same VERSION/BUILD/COMMIT.
@@ -359,11 +359,11 @@ jobs:
 
       - uses: ./.github/actions/local-supabase
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.22.0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: pnpm
@@ -458,7 +458,7 @@ jobs:
       # The @cypress/code-coverage plugin writes coverage/lcov.info
       # (reporters configured in apps/web/.nycrc).
       - name: Upload E2E coverage to Codecov
-        uses: codecov/codecov-action@0fb7174895f61a3b6b78fc075e0cd60383518dac # v5
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
           files: apps/web/coverage/lcov.info
           flags: cypress
@@ -498,7 +498,7 @@ jobs:
           --health-timeout 5s
           --health-retries 5
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
         with:
           fetch-depth: 0
 
@@ -625,13 +625,13 @@ jobs:
           # 078_prompt-versions.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-prompt-versions.sql
 
-      - name: Check share_links behaviour
+      - name: Check video_scripts behaviour
         run: |
           set -euo pipefail
-          # The active-link cap, the persona scope of the week's posts, the
-          # column grants and the service-role-only functions of
-          # 080_share-links.sql.
-          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-share-links.sql
+          # The claim order and persona filter, the review transitions with
+          # the persona card copy, and the service-role-only writes of
+          # 098_video-scripts.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
       - name: Check publish entitlement behaviour
         run: |
@@ -662,6 +662,15 @@ jobs:
           # Two sessions claim the same due slot: exactly one gets it, the other
           # skips the locked row and gets nothing.
           scripts/db/check-publish-claim-concurrency.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+
+      - name: Check metrics readers skip gone accounts
+        run: |
+          set -euo pipefail
+          # find_post_metrics_due and find_post_metrics_daily_due list a post
+          # only while one of its accounts is connected, list it again after a
+          # reconnect, and keep the service-role-only grants of
+          # 101_metrics-skip-gone-accounts.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-metrics-gone-accounts.sql
 
       - name: Check the schema snapshot is up to date
         run: |
@@ -708,15 +717,15 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
           version: 10.22.0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: pnpm

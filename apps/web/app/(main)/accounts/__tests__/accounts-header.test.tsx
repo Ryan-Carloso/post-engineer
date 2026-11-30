@@ -73,7 +73,7 @@ describe('AccountsHeader refresh button', () => {
     fireEvent.click(button());
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('accounts.refreshProfilesDone'));
     expect(queryClient.getQueryData(['social-accounts'])).toEqual(payload);
-    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/account?refresh=1');
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith('/api/account?refresh=1', { signal: expect.any(AbortSignal) });
   });
 
   it('shows the localized error and keeps the cached accounts when the refresh fails', async () => {

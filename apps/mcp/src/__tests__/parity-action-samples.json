@@ -165,29 +165,6 @@
       }
     }
   ],
-  "insights.share_link_create": [
-    {
-      "args": {
-        "action": "share_link_create",
-        "expiresInDays": 30
-      }
-    }
-  ],
-  "insights.share_link_list": [
-    {
-      "args": {
-        "action": "share_link_list"
-      }
-    }
-  ],
-  "insights.share_link_revoke": [
-    {
-      "args": {
-        "action": "share_link_revoke",
-        "id": "11111111-1111-4111-8111-111111111111"
-      }
-    }
-  ],
   "persona_media.get_card": [
     {
       "args": {
@@ -540,6 +517,65 @@
           "tavily": "tvly-fake-key-1234",
           "pexels": "pxls-fake-key-5678"
         }
+      }
+    }
+  ],
+  "scripts.create": [
+    {
+      "args": {
+        "action": "create",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "title": "Morning routine",
+        "hook": "Nobody tells you this about mornings",
+        "body": "Scene 1: kitchen, coffee.",
+        "scene": {
+          "outfit": {
+            "top": "white linen shirt"
+          },
+          "lighting": "soft_daylight",
+          "framing": "waist_up"
+        }
+      }
+    }
+  ],
+  "scripts.list": [
+    {
+      "args": {
+        "action": "list",
+        "status": "draft"
+      }
+    }
+  ],
+  "scripts.get": [
+    {
+      "args": {
+        "action": "get",
+        "id": "33333333-3333-4333-8333-333333333333"
+      }
+    }
+  ],
+  "scripts.review": [
+    {
+      "args": {
+        "action": "review",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "decision": "approve"
+      }
+    }
+  ],
+  "scripts.next": [
+    {
+      "args": {
+        "action": "next"
+      }
+    }
+  ],
+  "scripts.release": [
+    {
+      "args": {
+        "action": "release",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "note": "wrong persona"
       }
     }
   ]

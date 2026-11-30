@@ -127,9 +127,9 @@ describe('definer-function-grants', () => {
       [
         'apply_subscription_access',
         'claim_next_publish_slot',
+        'claim_next_video_script',
         'claim_owner_alert',
         'claim_publish_ledger',
-        'create_share_link',
         'delete_slot_if_not_last',
         'expire_inactive_ready_slots',
         'find_post_metrics_daily_due',
@@ -141,9 +141,9 @@ describe('definer-function-grants', () => {
         'register_mcp_refresh_token',
         'release_owner_alert',
         'reset_post_metrics_windows',
+        'review_video_script',
         'revoke_access',
         'rotate_mcp_refresh_token',
-        'share_week_posts',
         'touch_publish_ledger',
       ].sort(),
     );

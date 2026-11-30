@@ -89,24 +89,6 @@
       "action": "retention_curve"
     }
   ],
-  "POST /api/share-links": [
-    {
-      "tool": "insights",
-      "action": "share_link_create"
-    }
-  ],
-  "GET /api/share-links": [
-    {
-      "tool": "insights",
-      "action": "share_link_list"
-    }
-  ],
-  "DELETE /api/share-links/[id]": [
-    {
-      "tool": "insights",
-      "action": "share_link_revoke"
-    }
-  ],
   "GET /api/pinterest/boards": [
     {
       "tool": "accounts",
@@ -273,6 +255,42 @@
     {
       "tool": "experiments",
       "action": "results"
+    }
+  ],
+  "GET /api/scripts": [
+    {
+      "tool": "scripts",
+      "action": "list"
+    }
+  ],
+  "POST /api/scripts": [
+    {
+      "tool": "scripts",
+      "action": "create"
+    }
+  ],
+  "GET /api/scripts/[id]": [
+    {
+      "tool": "scripts",
+      "action": "get"
+    }
+  ],
+  "POST /api/scripts/[id]/review": [
+    {
+      "tool": "scripts",
+      "action": "review"
+    }
+  ],
+  "POST /api/scripts/[id]/release": [
+    {
+      "tool": "scripts",
+      "action": "release"
+    }
+  ],
+  "POST /api/scripts/claim": [
+    {
+      "tool": "scripts",
+      "action": "next"
     }
   ]
 }

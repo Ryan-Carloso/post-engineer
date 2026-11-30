@@ -25,7 +25,7 @@ import {
   violatedConstraint,
 } from './constraint-violations';
 import { rejectInvalidRequest } from './invalid-request';
-import { checkPromptVersion } from './prompt-version';
+import { checkPromptVersion } from '@/lib/prompt-version-check';
 import { buildSlotRows } from './slot-rows';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';

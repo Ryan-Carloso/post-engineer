@@ -113,6 +113,14 @@ export async function collectPostMetricsDaily(deps: PostMetricsDailyDeps): Promi
         const { status, metaCode } = snapshotFailureDetails(error);
         const kind = classifySnapshotFailure(error);
         if (kind === 'transient') retryLater = true;
+        if (kind === 'account_gone') {
+          logger.info('[post-metrics-daily] reading skipped: account gone', {
+            postId: post.id,
+            provider: target.provider,
+            accountId: target.accountId,
+          });
+          continue;
+        }
         if (kind === 'media_gone') {
           logger.warn('[post-metrics-daily] reading skipped', {
             postId: post.id,

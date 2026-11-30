@@ -68,7 +68,7 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
       count={accounts.length}
       accounts={accounts.map((account) => renderAccount(account, flow.onDisconnect))}
       isLoading={query.isLoading}
-      loadError={query.error?.message ?? null}
+      loadError={query.error ? t('accounts.loadError') : null}
       connectLabel={t(accounts.length > 0 ? 'accounts.connectAnother' : 'accounts.connectFirst')}
       connectError={connectError}
       disconnectError={flow.disconnectError}

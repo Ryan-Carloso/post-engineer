@@ -33,6 +33,8 @@ export const ERROR_CODES = {
   PROMPT_SLUG_TAKEN: 'PROMPT_SLUG_TAKEN',
   PROMPT_VERSION_NOT_FOUND: 'PROMPT_VERSION_NOT_FOUND',
   PROMPT_VERSION_CONFLICT: 'PROMPT_VERSION_CONFLICT',
+  SCRIPT_NOT_FOUND: 'SCRIPT_NOT_FOUND',
+  SCRIPT_STATE_CONFLICT: 'SCRIPT_STATE_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -73,6 +75,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PROMPT_SLUG_TAKEN: 'You already have a prompt with this slug, or another public prompt uses it.',
   PROMPT_VERSION_NOT_FOUND: 'Unknown prompt version.',
   PROMPT_VERSION_CONFLICT: 'The prompt changed since you loaded it. Reload and try again.',
+  SCRIPT_NOT_FOUND: 'Unknown script.',
+  SCRIPT_STATE_CONFLICT: 'The script is not in a state that allows this change.',
 };
 
 export function errorMessage(code: ErrorCode): string {

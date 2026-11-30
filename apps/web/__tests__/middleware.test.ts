@@ -87,14 +87,6 @@ describe('middleware auth redirect', () => {
     expect(response.headers.get('location')).toBeNull();
   });
 
-  it('does not redirect unauthenticated requests for a public /s/<token> share page', async () => {
-    getClaims.mockResolvedValue({ data: null, error: null });
-
-    const response = await middleware(requestFor(`/s/${'a'.repeat(43)}`));
-
-    expect(response.headers.get('location')).toBeNull();
-  });
-
   it('redirects to /landing when getClaims finds no session and no error', async () => {
     getClaims.mockResolvedValue({ data: null, error: null });
 
@@ -365,6 +357,7 @@ describe('middleware matcher', () => {
     '/docsx',
     '/helpx',
     '/sx',
+    '/s/abc',
     '/posts',
     '/',
     '/some-unknown',
@@ -380,7 +373,6 @@ describe('middleware matcher', () => {
     '/privacy',
     '/recipes',
     '/recipes/daily-news',
-    '/s/abc',
     '/docs',
     '/docs/',
     '/docs/mcp',

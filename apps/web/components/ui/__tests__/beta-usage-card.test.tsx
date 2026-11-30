@@ -41,6 +41,11 @@ describe('BetaUsageCard', () => {
     expect(screen.getByTestId('beta-usage-bar')).toHaveStyle({ width: '19%' });
   });
 
+  it('shows the undecided limit as x in Portuguese', () => {
+    renderCard({ kind: 'admitted', published: 37, limit: null, resetsAt: RESET }, 'pt');
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 de x posts este mês');
+  });
+
   it('shows the month count and reset date in Portuguese', () => {
     renderCard({ kind: 'admitted', published: 37, limit: 200, resetsAt: RESET }, 'pt');
     expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('Beta grátis');
@@ -77,11 +82,23 @@ describe('BetaUsageCard', () => {
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
+  it('shows the undecided beta limit as x, with no progress bar', () => {
+    renderCard({ kind: 'admitted', published: 37, limit: null, resetsAt: RESET });
+    expect(screen.getByTestId('beta-usage-count')).toHaveTextContent('37/x');
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent('37 of x posts this month');
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
+    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
+    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
+    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
+  });
+
   it('shows only the community links to a paid account', () => {
     renderCard({ kind: 'community' });
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
     expect(screen.getByTestId('beta-usage-card')).not.toHaveTextContent('Beta full');
     expect(screen.getByTestId('community-discord')).toBeInTheDocument();
+    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
+    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
   it('sends questions to WhatsApp or Discord and asks for a GitHub star, each in a new tab', () => {

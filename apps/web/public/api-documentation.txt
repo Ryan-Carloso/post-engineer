@@ -101,9 +101,12 @@ GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
-POST   /api/share-links                                       create public read-only share link
-GET    /api/share-links                                       list share links
-DELETE /api/share-links/{id}                                  revoke share link
+GET    /api/scripts                                           list video scripts
+POST   /api/scripts                                           create a draft video script
+GET    /api/scripts/{id}                                      read a video script with its image prompt
+POST   /api/scripts/{id}/review                               approve or reject a video script
+POST   /api/scripts/{id}/release                              give an in-production script back
+POST   /api/scripts/claim                                     take the next approved video script
 GET    /api/experiments                                       compare prompts per account
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt

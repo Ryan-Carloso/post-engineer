@@ -5,7 +5,7 @@ import crypto from 'crypto';
 import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
-import { ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
+import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
 import { withUploadTimeout } from '@/lib/timeout';
 import {
   getSocialAccountTokens,
@@ -50,6 +50,7 @@ export async function getAuthenticatedClient(
     tokens = result.tokens;
   } catch (error) {
     if (error instanceof TokenDecryptError) rememberDeadCredential('youtube', accountId, ownerUserId);
+    else if (!(error instanceof AccountNotFoundError)) throw error;
     throw new AuthError(
       `Account ${accountId} not found for the API key owner. Start the OAuth flow first`,
       'account_not_found',

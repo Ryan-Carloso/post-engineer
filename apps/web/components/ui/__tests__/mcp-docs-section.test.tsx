@@ -72,7 +72,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 10 intent tools and the actions of each', () => {
+  it('renders the tools grid with the 11 intent tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -87,6 +87,7 @@ describe('McpDocsSection', () => {
       'schedules',
       'posts',
       'insights',
+      'scripts',
       'experiments',
       'prompts',
     ]);
@@ -98,7 +99,8 @@ describe('McpDocsSection', () => {
       tool_config: 'get · save',
       schedules: 'list · cancel · get_slot · update_slot_title · delete_slot',
       posts: 'list · get',
-      insights: 'post_metrics · last_day · retention_curve · share_link_create · share_link_list · share_link_revoke',
+      insights: 'post_metrics · last_day · retention_curve',
+      scripts: 'create · list · get · review · next · release',
       experiments: 'results',
       prompts: 'list · get · create · update · delete · versions · restore',
     };
@@ -116,6 +118,7 @@ describe('McpDocsSection', () => {
       'apiKeys.toolDescSchedules',
       'apiKeys.toolDescPosts',
       'apiKeys.toolDescInsights',
+      'apiKeys.toolDescScripts',
       'apiKeys.toolDescExperiments',
       'apiKeys.toolDescPrompts',
     ]) {

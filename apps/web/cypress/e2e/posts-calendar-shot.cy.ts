@@ -53,7 +53,7 @@ describe('posts calendar shots', () => {
         expect(getComputedStyle($item[0]).backgroundColor, 'focused network item').to.not.eq('rgb(13, 43, 69)');
       });
     cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]:visible').should('not.exist');
+    cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
     cy.get('[role="combobox"]').eq(1).click();
@@ -63,7 +63,7 @@ describe('posts calendar shots', () => {
       expect(getComputedStyle($content[0]).backgroundColor, 'persona panel background').to.not.eq('rgba(0, 0, 0, 0)');
     });
     cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]:visible').should('not.exist');
+    cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
   });
 
@@ -89,7 +89,7 @@ describe('posts calendar shots', () => {
         expect(getComputedStyle($item[0]).backgroundColor, 'focused network item').to.not.eq('rgb(13, 43, 69)');
       });
     cy.get('body').type('{esc}');
-    cy.get('[role="listbox"]:visible').should('not.exist');
+    cy.get('[role="listbox"]').should('not.be.visible');
     cy.get('body').should('not.have.attr', 'data-scroll-locked');
 
     cy.get('[role="combobox"]').eq(1).click();

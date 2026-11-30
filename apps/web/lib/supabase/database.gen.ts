@@ -615,39 +615,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      share_links: {
-        Row: {
-        id: string;
-        user_id: string;
-        token_hash: string;
-        persona_ids: string[] | null;
-        created_at: string;
-        expires_at: string | null;
-        revoked_at: string | null;
-        last_viewed_at: string | null;
-        };
-        Insert: {
-        id?: string;
-        user_id: string;
-        token_hash: string;
-        persona_ids?: string[] | null;
-        created_at?: string;
-        expires_at?: string | null;
-        revoked_at?: string | null;
-        last_viewed_at?: string | null;
-        };
-        Update: {
-        id?: string;
-        user_id?: string;
-        token_hash?: string;
-        persona_ids?: string[] | null;
-        created_at?: string;
-        expires_at?: string | null;
-        revoked_at?: string | null;
-        last_viewed_at?: string | null;
-        };
-        Relationships: [];
-      };
       social_accounts: {
         Row: {
         id: string;
@@ -854,6 +821,60 @@ export interface Database {
         search_tool?: 'tavily' | 'exa' | 'own' | null;
         stock_sources?: string[];
         encrypted_keys?: string | null;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      video_scripts: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        prompt_version_id: string | null;
+        title: string;
+        hook: string;
+        body: string;
+        scene: Json;
+        persona_card: Json | null;
+        status: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note: string | null;
+        reviewed_at: string | null;
+        claimed_at: string | null;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        prompt_version_id?: string | null;
+        title: string;
+        hook: string;
+        body: string;
+        scene: Json;
+        persona_card?: Json | null;
+        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note?: string | null;
+        reviewed_at?: string | null;
+        claimed_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        prompt_version_id?: string | null;
+        title?: string;
+        hook?: string;
+        body?: string;
+        scene?: Json;
+        persona_card?: Json | null;
+        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note?: string | null;
+        reviewed_at?: string | null;
+        claimed_at?: string | null;
+        created_at?: string;
         updated_at?: string;
         };
         Relationships: [];

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 
 import { classifySnapshotFailure, snapshotFailureDetails } from '../snapshot-failure';
-import { InstagramApiError, FacebookError, ThreadsError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, InstagramApiError, FacebookError, ThreadsError } from '@/lib/errors';
 
 describe('classifySnapshotFailure', () => {
   it('maps a dead Meta token (400 + providerCode 190) to token_dead', () => {
@@ -35,6 +35,18 @@ describe('classifySnapshotFailure', () => {
     expect(
       classifySnapshotFailure(new InstagramApiError('invalid param', 400, undefined, 100, 34)),
     ).toBe('transient');
+  });
+
+  it('maps a deleted social account to account_gone', () => {
+    expect(classifySnapshotFailure(new AccountNotFoundError('Social account not found for instagram/ig-1'))).toBe(
+      'account_gone',
+    );
+    expect(classifySnapshotFailure(new AuthError('Account yt-1 not found', 'account_not_found'))).toBe('account_gone');
+  });
+
+  it('keeps an AuthError of another kind and a lookalike message out of account_gone', () => {
+    expect(classifySnapshotFailure(new AuthError('expired', 'token_expired'))).toBe('transient');
+    expect(classifySnapshotFailure(new Error('Social account not found for instagram/ig-1'))).toBe('transient');
   });
 
   it('maps 429, 5xx, and unknown errors to transient', () => {

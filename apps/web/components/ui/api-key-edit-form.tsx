@@ -29,7 +29,7 @@ export default function ApiKeyEditForm({
 }): ReactNode {
   const { t } = useI18n();
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(apiKey.approvalMode);
-  const [personaIds, setPersonaIds] = useState<string[] | null>(apiKey.personaIds);
+  const [personaIds, setPersonaIds] = useState<string[] | null>(apiKey.personaIds ?? null);
 
   const formRef = useRef<HTMLFormElement>(null);
 

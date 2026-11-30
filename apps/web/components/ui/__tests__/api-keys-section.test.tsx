@@ -59,6 +59,12 @@ function makeKey(index: number, overrides: Partial<TestKey> = {}): TestKey {
   };
 }
 
+function makeKeyWithoutPersonaIds(index: number): TestKey {
+  const key = makeKey(index);
+  delete (key as Partial<TestKey>).personaIds;
+  return key;
+}
+
 function mockKeys(keys: TestKey[]): void {
   vi.mocked(useApiKeysQuery).mockReturnValue({ data: keys, isLoading: false, isError: false } as never);
 }
@@ -348,6 +354,12 @@ describe('ApiKeysSection', () => {
       expect(screen.getByTestId('api-key-scope-key-2')).toHaveTextContent('"names":"Ana, Bia"');
     });
 
+    it('shows the all-personas scope for a key without personaIds instead of crashing', () => {
+      mockKeys([makeKeyWithoutPersonaIds(1)]);
+      render(<ApiKeysSection />);
+      expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent('apiKeys.scopeAll');
+    });
+
     it('offers no edit or revoke action on a revoked key', () => {
       mockKeys([makeKey(1, { revokedAt: '2026-09-19T10:00:00.000Z' })]);
       render(<ApiKeysSection />);
@@ -465,6 +477,14 @@ describe('ApiKeysSection', () => {
       } finally {
         window.matchMedia = originalMatchMedia;
       }
+    });
+
+    it('opens an edit form with the all-personas scope for a key without personaIds', () => {
+      mockKeys([makeKeyWithoutPersonaIds(1)]);
+      render(<ApiKeysSection />);
+      fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+      expect(screen.getByTestId('edit-api-key-form')).toBeInTheDocument();
+      expect(screen.getByTestId('api-key-edit-scope-all')).toBeChecked();
     });
 
     it('saves the changed mode and scope, then closes the form', () => {

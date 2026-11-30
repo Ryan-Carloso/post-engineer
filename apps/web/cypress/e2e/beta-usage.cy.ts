@@ -9,7 +9,6 @@ function interceptShellData(): void {
   cy.intercept('GET', '/api/schedule', { statusCode: 200, body: { success: true, schedules: [] } });
   cy.intercept('GET', '/api/schedule/status**', { statusCode: 200, body: { success: true, upcoming: [], recent: [] } });
   cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
-  cy.intercept('GET', '/api/share-links', { statusCode: 200, body: { success: true, links: [] } });
 }
 
 describe('Beta usage in the sidebar', () => {
@@ -26,8 +25,8 @@ describe('Beta usage in the sidebar', () => {
 
   it('shows the admitted account its month post count against the limit, with no banner', () => {
     cy.get('aside [data-testid="beta-usage-card"]').should('be.visible').and('contain.text', 'Beta grátis');
-    cy.get('aside [data-testid="beta-usage-count"]').invoke('text').should('match', /^\d+\/200$/);
-    cy.get('aside [role="progressbar"]').should('have.attr', 'aria-valuemax', '200');
+    cy.get('aside [data-testid="beta-usage-count"]').invoke('text').should('match', /^\d+\/x$/);
+    cy.get('aside [role="progressbar"]').should('not.exist');
     cy.get('[data-testid="access-inactive-card"]').should('not.exist');
   });
 

@@ -1,7 +1,7 @@
 'use server';
 
 import { readAccessWindow, readMonthlyPublishedPosts } from '@/lib/access';
-import { BETA_MONTHLY_POST_LIMIT } from '@/lib/beta-limits';
+import { betaMonthlyPostLimit } from '@/lib/beta-limits';
 import { logger } from '@/lib/logger';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -10,7 +10,7 @@ interface PublishUsage {
   accessUntil: string;
   subscriptionStatus: string | null;
   publishedThisMonth: number;
-  monthlyLimit: number;
+  monthlyLimit: number | null;
 }
 
 export type PublishUsageResult = { success: true; usage: PublishUsage | null } | { success: false; error: string };
@@ -26,7 +26,7 @@ export async function readPublishUsage(): Promise<PublishUsageResult> {
     const publishedThisMonth = await readMonthlyPublishedPosts(service, userId);
     return {
       success: true,
-      usage: { ...window, publishedThisMonth, monthlyLimit: BETA_MONTHLY_POST_LIMIT },
+      usage: { ...window, publishedThisMonth, monthlyLimit: betaMonthlyPostLimit() },
     };
   } catch (cause) {
     logger.error('[access] could not read the publish usage', cause, { userId });
