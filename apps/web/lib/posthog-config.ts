@@ -1,3 +1,9 @@
+type TelemetryEnvironment = 'production' | 'development';
+
+export function getTelemetryEnvironment(): TelemetryEnvironment {
+  return process.env.NODE_ENV === 'production' ? 'production' : 'development';
+}
+
 export const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
 
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([

@@ -60,6 +60,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
         name: 'MCP Automation',
         key: 'pe_live_1234567890abcdef1234567890abcdef',
         keyPrefix: 'pe_live_12345678...',
+        personaIds: null,
+        approvalMode: 'approval',
         createdAt: new Date().toISOString(),
       },
     }).as('createApiKey');
