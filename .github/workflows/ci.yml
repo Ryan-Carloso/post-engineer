@@ -665,6 +665,15 @@ jobs:
           # skips the locked row and gets nothing.
           scripts/db/check-publish-claim-concurrency.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
+      - name: Check metrics readers skip gone accounts
+        run: |
+          set -euo pipefail
+          # find_post_metrics_due and find_post_metrics_daily_due list a post
+          # only while one of its accounts is connected, list it again after a
+          # reconnect, and keep the service-role-only grants of
+          # 101_metrics-skip-gone-accounts.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-metrics-gone-accounts.sql
+
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail
