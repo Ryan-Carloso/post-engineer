@@ -141,6 +141,66 @@ describe('logger production routing', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
+  it('scrubs the reported exception message: absolute paths never reach PostHog', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('read failed', new Error('cannot open /srv/data/cache/clip.mp4 now'));
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props['$exception_message']).toBe('cannot open <path>/clip.mp4 now');
+  });
+
+  it('caps the reported exception message at the scrub limit', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('read failed', new Error(`first line\n${'x'.repeat(600)}`));
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(String(props['$exception_message']).length).toBeLessThanOrEqual(500);
+  });
+
+  it('scrubs absolute paths from the reported stack trace', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const err = new Error('boom');
+    err.stack = 'Error: boom\n    at tick (/srv/app/web/lib/scheduler-jobs.ts:42:11)\n    at run (/srv/app/web/lib/publisher/run-due.ts:10:3)';
+    logger.error('tick failed', err);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [captured, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props['$exception_stacktrace']).toContain('<path>/scheduler-jobs.ts');
+    expect(props['$exception_stacktrace']).toContain('<path>/run-due.ts');
+    expect(props['$exception_stacktrace']).not.toContain('/srv/app/web/lib');
+    expect(captured.stack).toBe(props['$exception_stacktrace']);
+  });
+
+  it('caps the reported stack trace at the stack budget, not the message budget', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const err = new Error('boom');
+    const frames = Array.from(
+      { length: 100 },
+      (_, i) => `    at step${i} (/srv/app/web/lib/module-${i}.ts:1:1)`,
+    ).join('\n');
+    err.stack = `Error: boom\n${frames}`;
+    logger.error('tick failed', err);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    const stack = String(props['$exception_stacktrace']);
+    expect(stack.length).toBeLessThanOrEqual(4000);
+    expect(stack.length).toBeGreaterThan(500);
+    expect(stack).not.toContain('/srv/app/web/lib');
+  });
+
+  it('scrubs absolute paths inside string metadata values', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('read failed', new Error('boom'), { detail: 'failed at /srv/data/cache/clip.mp4' });
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props['detail']).toContain('<path>/clip.mp4');
+    expect(props['detail']).not.toContain('/srv/data/cache/clip.mp4');
+  });
+
   it('non-production error() reports too, tagged environment: development (tag-and-send, no gating)', () => {
     vi.stubEnv('NODE_ENV', 'test');
     logger.error('insert failed', new Error('x'));
@@ -162,6 +222,19 @@ describe('logger production routing', () => {
     const cause = props['cause'] as string;
     expect(typeof cause).toBe('string');
     expect(cause).toContain('schedules_providers_check');
+    expect(JSON.parse(cause)).toMatchObject({ code: '23514' });
+  });
+
+  it('scrubs absolute paths inside the reported cause while keeping it parseable', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const pgError = { message: 'cannot open /srv/data/cache/clip.mp4 now', code: '23514' };
+    logger.error('insert failed', pgError);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    const cause = props['cause'] as string;
+    expect(cause).toContain('<path>/clip.mp4');
+    expect(cause).not.toContain('/srv/data/cache/clip.mp4');
     expect(JSON.parse(cause)).toMatchObject({ code: '23514' });
   });
 
