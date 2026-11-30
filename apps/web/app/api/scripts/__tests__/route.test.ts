@@ -1,6 +1,6 @@
 import type { NextResponse } from 'next/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fakeSupabase, type FakeSupabase } from '@/lib/share-links/__tests__/fake-supabase';
+import { fakeSupabase, type FakeSupabase } from '@/lib/__tests__/fake-supabase';
 import { VIDEO_SCRIPT_LIST_LIMIT } from '@/lib/contracts/video-scripts';
 
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));

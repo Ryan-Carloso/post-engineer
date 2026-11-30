@@ -23,7 +23,7 @@ const ACTIONS: Record<string, string[]> = {
   tool_config: ['get', 'save'],
   schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot'],
   posts: ['list', 'get'],
-  insights: ['post_metrics', 'last_day', 'retention_curve', 'share_link_create', 'share_link_list', 'share_link_revoke'],
+  insights: ['post_metrics', 'last_day', 'retention_curve'],
   scripts: ['create', 'list', 'get', 'review', 'next', 'release'],
   experiments: ['results'],
   prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'],

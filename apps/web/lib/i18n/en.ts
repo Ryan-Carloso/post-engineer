@@ -273,7 +273,7 @@ export const enDictionary: Dictionary = {
     featureApproval: 'Approval before publishing',
     featureApprovalHint: 'In approval mode, whatever the agent prepares waits for you.',
     featureMetrics: 'Metrics per persona',
-    featureMetricsHint: 'Every post is measured, and a read-only link shows the summary.',
+    featureMetricsHint: 'Every post shows its views and engagement.',
     comparisonBadge: 'Honest comparison',
     comparisonTitle: 'Where Post Engineer wins and where it loses',
     comparisonSubtitle: 'Prices change; check each vendor page before deciding.',
