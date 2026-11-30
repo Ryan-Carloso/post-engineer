@@ -90,6 +90,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             id: 'key-1',
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
+            personaIds: null,
+            approvalMode: 'approval',
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
             revokedAt: null,
@@ -156,7 +158,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.visit('/recipes');
     cy.get('[data-testid="manage-keys"] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[data-testid="edit-key-btn-key-1"]').filter(':visible').click();
-    cy.get('[data-testid="edit-api-key-form"]').should('be.visible');
+    cy.get('[data-testid="edit-api-key-form"]').scrollIntoView().should('be.visible');
     cy.get('[data-testid="api-key-edit-mode-yolo"]').click();
     cy.get('[data-testid="api-key-edit-mode-yolo"]').should('have.attr', 'aria-checked', 'true');
     cy.get('[data-testid="save-api-key-btn"]').click();

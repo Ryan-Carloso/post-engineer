@@ -26,6 +26,7 @@ function createMockChain(data: unknown, error: unknown = null) {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
+    abortSignal: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn().mockResolvedValue({ data, error }),
     single: vi.fn().mockResolvedValue({ data, error }),
     upsert: vi.fn().mockReturnThis(),
@@ -170,6 +171,25 @@ describe('social-accounts', () => {
       fromReturn.order.mockResolvedValue({ data: null, error: { message: 'fail' } });
 
       await expect(listSocialAccounts(mockSupabase as never, 'u1')).rejects.toThrow('Failed to list');
+    });
+
+    it('passes the abort signal to the query when provided', async () => {
+      const abortSignal = vi.fn().mockResolvedValue({ data: [mockRow], error: null });
+      fromReturn.order.mockReturnValue({ abortSignal } as never);
+      const signal = new AbortController().signal;
+
+      const result = await listSocialAccounts(mockSupabase as never, 'u1', undefined, signal);
+
+      expect(result).toHaveLength(1);
+      expect(abortSignal).toHaveBeenCalledTimes(1);
+      expect(abortSignal).toHaveBeenCalledWith(signal);
+    });
+
+    it('does not attach an abort signal when none is provided', async () => {
+      const result = await listSocialAccounts(mockSupabase as never, 'u1');
+
+      expect(result).toEqual([]);
+      expect(fromReturn.abortSignal).not.toHaveBeenCalled();
     });
   });
 

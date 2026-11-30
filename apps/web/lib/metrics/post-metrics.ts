@@ -222,7 +222,13 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
         const message = error instanceof Error ? error.message : String(error);
         const kind = classifySnapshotFailure(error);
         const { status, metaCode } = snapshotFailureDetails(error);
-        if (kind === 'token_dead') {
+        if (kind === 'account_gone') {
+          logger.info('[post-metrics] snapshot skipped: account gone', {
+            postId: post.id,
+            provider: target.provider,
+            accountId: target.accountId,
+          });
+        } else if (kind === 'token_dead') {
           logger.warn('[post-metrics] snapshot failed: token dead', {
             postId: post.id,
             provider: target.provider,

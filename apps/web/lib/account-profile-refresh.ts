@@ -5,6 +5,7 @@ import { ACCOUNT_PROFILE_REFRESH_PARAM } from '@/lib/contracts/accounts';
 import type { PublicAccountItem } from '@/lib/providers/registry';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { logger } from '@/lib/logger';
+import { TIMEOUT_CONFIG } from '@/lib/timeout';
 
 export const ACCOUNT_PROFILE_REFRESH_URL = `/api/account?${ACCOUNT_PROFILE_REFRESH_PARAM}=1`;
 
@@ -27,7 +28,7 @@ function isRefreshedAccountsPayload(value: unknown): value is RefreshedAccountsP
 export async function refreshAccountProfiles(): Promise<RefreshAccountProfilesResult> {
   let response: Response;
   try {
-    response = await fetch(ACCOUNT_PROFILE_REFRESH_URL);
+    response = await fetch(ACCOUNT_PROFILE_REFRESH_URL, { signal: AbortSignal.timeout(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT) });
   } catch (error) {
     logger.error('[api/account] profile refresh request failed', error);
     return { success: false, error: 'NETWORK_ERROR' };
