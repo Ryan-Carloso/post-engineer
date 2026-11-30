@@ -509,6 +509,36 @@ describe('GET /api/account', () => {
     expect(listSocialAccounts).not.toHaveBeenCalled();
   });
 
+  it('keeps the stored profile when a single profile sync times out', async () => {
+    mockSession();
+    vi.mocked(listSocialAccounts).mockResolvedValue([{
+      id: 'rec-slow', provider: 'instagram', providerAccountId: 'ig-slow', accountName: 'slow_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    }] as never);
+    vi.mocked(syncAccountProfile).mockImplementation(() => new Promise<never>(() => {}));
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
+    vi.useFakeTimers();
+    try {
+      const pending = GET(new Request('http://localhost/api/account'));
+      const settled = vi.fn();
+      pending.then(settled, settled);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(settled).toHaveBeenCalled();
+      const res = await pending;
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { accounts: Array<{ username: string }> };
+      expect(body.accounts[0].username).toBe('slow_handle');
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[ACCOUNT] Profile sync failed, keeping the stored profile',
+        expect.objectContaining({ name: 'TimeoutError', timeoutMs: 15_000 }),
+        { recordId: 'rec-slow', provider: 'instagram' },
+      );
+    } finally {
+      vi.useRealTimers();
+      errorSpy.mockRestore();
+    }
+  });
+
   it('returns 408 LIST_TIMEOUT when the list query times out', async () => {
     mockSession();
     vi.mocked(listSocialAccounts).mockImplementation(() => new Promise<never>(() => {}));

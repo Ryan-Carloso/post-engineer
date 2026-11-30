@@ -49,7 +49,10 @@ async function getHandler(request: Request) {
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
       try {
-        return await syncAccountProfile(supabase, userId, record, { force: parsed.refresh });
+        return await withTimeout(
+          syncAccountProfile(supabase, userId, record, { force: parsed.refresh }),
+          { timeoutMs: 15_000 },
+        );
       } catch (error) {
         logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
         if (isCredentialFailure(error)) failedRecordIds.add(record.id);
