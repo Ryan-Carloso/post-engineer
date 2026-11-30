@@ -47,6 +47,21 @@ describe('trackClientEvent', () => {
     expect(props['shown_label']).toBe('Bearer [redacted] and [redacted]');
   });
 
+  it('scrubs absolute paths out of string props', () => {
+    trackClientEvent('account_list_failed', {
+      provider: 'youtube',
+      message: 'cannot open /srv/data/cache/clip.mp4 now',
+    });
+    const [, props] = vi.mocked(posthog.capture).mock.calls[0] as [string, Record<string, unknown>];
+    expect(props['message']).toBe('cannot open <path>/clip.mp4 now');
+  });
+
+  it('caps string props at the scrub limit', () => {
+    trackClientEvent('account_list_failed', { message: 'x'.repeat(600) });
+    const [, props] = vi.mocked(posthog.capture).mock.calls[0] as [string, Record<string, unknown>];
+    expect(String(props['message']).length).toBeLessThanOrEqual(500);
+  });
+
   it('never throws when capture throws', () => {
     vi.mocked(posthog.capture).mockImplementationOnce(() => {
       throw new Error('posthog down');
