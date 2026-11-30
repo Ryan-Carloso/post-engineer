@@ -304,7 +304,6 @@ describe('startInternalScheduler', () => {
 
   it('a busy lease returns without reading last success and releases nothing', async () => {
     vi.mocked(tryAcquireSchedulerLease).mockResolvedValueOnce(false);
-    vi.mocked(getSchedulerLastSuccess).mockRejectedValueOnce(new Error('last-success rpc failed'));
     vi.mocked(getSchedulerLastSuccess).mockClear();
     process.env.SCHEDULER_ENABLED = 'true';
     startInternalScheduler();
