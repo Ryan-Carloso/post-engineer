@@ -37,7 +37,7 @@ function slot(id: string, slotAt: string, status: ScheduledSlot['status'] = 'awa
 function encodeHyphens(value: string, rounds: number): string {
   let current = value;
   for (let round = 0; round < rounds; round += 1) {
-    current = current.replaceAll('%', '%25').replaceAll('-', '%2D');
+    current = current.replace(/%/g, '%25').replace(/-/g, '%2D');
   }
   return current;
 }
@@ -100,8 +100,11 @@ describe('a naive publish time is wall-clock time in the request timezone', () =
       ),
       { numRuns: RUNS },
     );
-    expect(parseZonedDateTime(41, 'UTC')).toBeNull();
     expect(parseZonedDateTime('   ', 'UTC')).toBeNull();
+  });
+
+  it('rejects non-string input', () => {
+    expect(parseZonedDateTime(41, 'UTC')).toBeNull();
   });
 });
 
@@ -134,10 +137,13 @@ describe('slot ids resolve after percent-decoding', () => {
 });
 
 describe('expired remains a stored post status', () => {
+  it('lists expired among the stored statuses', () => {
+    expect(SCHEDULED_POST_STATUSES).toContain('expired');
+  });
+
   it('maps every status through, and fills a missing description with null', () => {
     fc.assert(
       fc.property(fc.constantFrom(...SCHEDULED_POST_STATUSES), uuidText, fc.option(fc.string(), { nil: undefined }), (status, id, description) => {
-        expect(SCHEDULED_POST_STATUSES).toContain('expired');
         const row: SlotRow = { id, schedule_id: 's', slot_at: '2026-06-01T00:00:00.000Z', status, title: null, description };
         const mapped = mapSlot(row);
         expect(mapped.status).toBe(status);
@@ -193,7 +199,7 @@ describe('the approval queue', () => {
     fc.assert(
       fc.property(fc.integer({ min: 0, max: 20_000 }), fc.integer({ min: -5_000, max: 5_000 }), (deadline, skew) => {
         expect(reviewSecondsLeft(deadline, deadline + skew)).toBeGreaterThanOrEqual(0);
-        if (skew <= 0) expect(reviewSecondsLeft(deadline, deadline + skew)).toBe(Math.ceil(-skew / 1000));
+        if (skew <= 0) expect(reviewSecondsLeft(deadline, deadline + skew)).toBe(Math.max(0, Math.ceil(-skew / 1000)));
       }),
       { numRuns: RUNS },
     );
