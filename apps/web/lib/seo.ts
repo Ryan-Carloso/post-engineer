@@ -8,7 +8,7 @@ export const OG_IMAGE_PATH = '/og.png';
 export const OG_IMAGE_ALT =
   'Post Engineer — personas de IA no YouTube, Instagram e Fanvue';
 
-export const LEGAL_UPDATED_AT = '2026-11-28';
+export const LEGAL_UPDATED_AT = '2026-11-30';
 
 export const LANDING_TITLE =
   'Post Engineer — publique personas de IA no YouTube, Instagram e Fanvue';

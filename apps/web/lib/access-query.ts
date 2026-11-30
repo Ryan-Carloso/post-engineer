@@ -8,7 +8,7 @@ const ACCESS_QUERY_KEY = ['access-status'] as const;
 
 export interface AccessSnapshot extends AccessStatus {
   publishedThisMonth: number;
-  monthlyLimit: number;
+  monthlyLimit: number | null;
 }
 
 export async function fetchAccessStatus(now: () => Date = () => new Date()): Promise<AccessSnapshot | null> {

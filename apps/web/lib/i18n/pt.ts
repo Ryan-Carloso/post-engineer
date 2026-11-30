@@ -1,4 +1,4 @@
-import { BETA_MONTHLY_POST_LIMIT, BETA_SEATS } from '@/lib/beta-limits';
+import { BETA_SEATS, betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
 import { apiKeysI18nPt } from './api-keys-i18n-pt';
 import { mcpToolDescPt } from './mcp-tools-i18n-pt';
 import { accountI18nPt } from './account-i18n-pt';
@@ -292,7 +292,7 @@ export const ptDictionary = {
     comparisonSources: 'Fontes',
     pricingBadge: 'Beta grátis',
     pricingTitle: `Beta grátis para as ${BETA_SEATS} primeiras contas`,
-    pricingSubtitle: `Crie sua conta e comece a publicar: as ${BETA_SEATS} primeiras contas entram automaticamente, até ${BETA_MONTHLY_POST_LIMIT} posts por mês.`,
+    pricingSubtitle: `Crie sua conta e comece a publicar: as ${BETA_SEATS} primeiras contas entram automaticamente, até ${betaMonthlyPostLimitLabel()} posts por mês.`,
     faqTitle: 'Perguntas frequentes',
     faqGenerateQ: 'O Post Engineer cria o conteúdo?',
     faqGenerateA: 'Não. Você cria as imagens e os vídeos com a ferramenta que preferir. O Post Engineer agenda, publica e mede cada post.',
@@ -301,7 +301,7 @@ export const ptDictionary = {
     faqFanvueQ: 'Dá para publicar no Fanvue?',
     faqFanvueA: 'Sim. Hoje o post vai para os assinantes do personagem; escolher outro público ainda não está disponível.',
     faqBetaQ: 'Como funciona o beta?',
-    faqBetaA: `As ${BETA_SEATS} primeiras contas entram de graça e publicam até ${BETA_MONTHLY_POST_LIMIT} posts por mês. Quando as vagas acabarem, entre no Discord para a próxima.`,
+    faqBetaA: `As ${BETA_SEATS} primeiras contas entram de graça e publicam até ${betaMonthlyPostLimitLabel()} posts por mês. Quando as vagas acabarem, entre no Discord para a próxima.`,
     faqPlatformsQ: 'Quais plataformas são suportadas?',
     faqPlatformsA: 'YouTube, Instagram, LinkedIn, Threads, Páginas do Facebook, Bluesky, Pinterest, Telegram, 3Speak, Rumble e Fanvue.',
     faqOpenSourceQ: 'É open source?',

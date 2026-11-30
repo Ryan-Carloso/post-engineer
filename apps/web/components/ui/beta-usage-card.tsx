@@ -1,12 +1,13 @@
 'use client';
 
 import { useI18n } from '@/lib/i18n/provider';
+import { betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
 import { LANGUAGE_TAGS } from '@/lib/relative-time';
 import { cn } from '@/lib/utils';
 import { CommunityLinks } from '@/components/ui/community-links';
 
 export type BetaUsageState =
-  | { kind: 'admitted'; published: number; limit: number; resetsAt: Date }
+  | { kind: 'admitted'; published: number; limit: number | null; resetsAt: Date }
   | { kind: 'waiting' }
   | { kind: 'community' };
 
@@ -19,12 +20,13 @@ export interface BetaUsageCardProps {
 
 const NEAR_LIMIT_RATIO = 0.9;
 
-function AdmittedUsage({ published, limit, resetsAt }: { published: number; limit: number; resetsAt: Date }) {
+function AdmittedUsage({ published, limit, resetsAt }: { published: number; limit: number | null; resetsAt: Date }) {
   const { t, locale } = useI18n();
-  const shown = Math.min(published, limit);
-  const ratio = limit > 0 ? shown / limit : 1;
-  const reached = published >= limit;
-  const near = !reached && ratio >= NEAR_LIMIT_RATIO;
+  const label = betaMonthlyPostLimitLabel(limit);
+  const shown = limit === null ? published : Math.min(published, limit);
+  const ratio = limit !== null && limit > 0 ? shown / limit : 1;
+  const reached = limit !== null && published >= limit;
+  const near = !reached && limit !== null && ratio >= NEAR_LIMIT_RATIO;
   const date = new Intl.DateTimeFormat(LANGUAGE_TAGS[locale], { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(resetsAt);
   return (
     <>
@@ -34,28 +36,30 @@ function AdmittedUsage({ published, limit, resetsAt }: { published: number; limi
           {t('access.usageBadge')}
         </span>
         <span data-testid="beta-usage-count" className="text-xs font-bold text-ink tabular-nums">
-          {shown}/{limit}
+          {shown}/{label}
         </span>
       </div>
-      <div
-        role="progressbar"
-        aria-label={t('access.usageProgressLabel')}
-        aria-valuemin={0}
-        aria-valuemax={limit}
-        aria-valuenow={shown}
-        className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-sunken"
-      >
+      {limit !== null && (
         <div
-          data-testid="beta-usage-bar"
-          className={cn('h-full rounded-full transition-[width]', reached ? 'bg-destructive' : near ? 'bg-warning' : 'bg-brand')}
-          style={{ width: `${Math.round(ratio * 100)}%` }}
-        />
-      </div>
+          role="progressbar"
+          aria-label={t('access.usageProgressLabel')}
+          aria-valuemin={0}
+          aria-valuemax={limit}
+          aria-valuenow={shown}
+          className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-sunken"
+        >
+          <div
+            data-testid="beta-usage-bar"
+            className={cn('h-full rounded-full transition-[width]', reached ? 'bg-destructive' : near ? 'bg-warning' : 'bg-brand')}
+            style={{ width: `${Math.round(ratio * 100)}%` }}
+          />
+        </div>
+      )}
       {reached ? (
         <p className="mt-2 text-xs leading-snug font-semibold text-destructive">{t('access.usageLimitReached', { date })}</p>
       ) : (
         <>
-          <p className="mt-2 text-xs leading-snug text-ink">{t('access.usageCount', { published: shown, limit })}</p>
+          <p className="mt-2 text-xs leading-snug text-ink">{t('access.usageCount', { published: shown, limit: label })}</p>
           <p className="text-[11px] leading-snug text-faint">{t('access.usageResets', { date })}</p>
         </>
       )}
