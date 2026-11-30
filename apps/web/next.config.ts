@@ -14,6 +14,7 @@ function readPlatformVersion(): string {
 }
 
 const SERVER_ONLY_PACKAGES = ['posthog-node'];
+const SERVER_ONLY_BROWSER_STUB = './lib/server-only-browser-stub.ts';
 
 export function emptyServerOnlyPackages(alias: Record<string, unknown> | undefined): Record<string, unknown> {
   return { ...alias, ...Object.fromEntries(SERVER_ONLY_PACKAGES.map((name) => [name, false])) };
@@ -42,6 +43,11 @@ const nextConfig: NextConfig = {
   webpack: (config, { nextRuntime }) => {
     if (nextRuntime !== 'nodejs') config.resolve.alias = emptyServerOnlyPackages(config.resolve.alias);
     return config;
+  },
+  turbopack: {
+    resolveAlias: Object.fromEntries(
+      SERVER_ONLY_PACKAGES.map((name) => [name, { browser: SERVER_ONLY_BROWSER_STUB }]),
+    ),
   },
   images: {
     remotePatterns: [

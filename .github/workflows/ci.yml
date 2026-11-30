@@ -264,7 +264,6 @@ jobs:
             next-build-cypress-${{ hashFiles('pnpm-lock.yaml') }}-
             next-build-cypress-
 
-      # Lint already runs in web-ci (its build and its lint job).
       - name: Production build
         run: pnpm build
 
@@ -416,7 +415,6 @@ jobs:
 
       # CYPRESS_COVERAGE=1 comes from the job-level env: the build must
       # be instrumented (and use the layout.tsx font fallback).
-      # Lint already runs in web-ci (its build and its lint job).
       - name: Instrumented production build
         run: pnpm build
 
@@ -633,7 +631,7 @@ jobs:
           # The claim order and persona filter, the review transitions with
           # the persona card copy, the service-role-only writes of
           # 098_video-scripts.sql, and the verified-sources rule for approval
-          # of 102_video-script-sources.sql.
+          # of 103_video-script-sources.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
       - name: Check publish entitlement behaviour
