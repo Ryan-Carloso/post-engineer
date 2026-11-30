@@ -7,7 +7,7 @@ const ABSOLUTE_PATH_PATTERN = /(?<![\w:/<>])(?:\/[\w.\-~]+)+/g;
 const REDACTED = '[redacted]';
 const TRUNCATION_MARKER = '\n…\n';
 
-export type ScrubRoot = [string, string];
+type ScrubRoot = [string, string];
 
 export function scrubSecretValues(text: string): string {
   return redactCredentialFragments(
