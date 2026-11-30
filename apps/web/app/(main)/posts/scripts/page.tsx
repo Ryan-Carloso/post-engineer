@@ -17,7 +17,7 @@ type Feedback = { tone: 'success' | 'error'; key: TranslationKey } | null;
 
 function BackToPosts({ label }: { label: string }) {
   return (
-    <Button asChild variant="outline">
+    <Button asChild variant="outline" className="bg-card text-primary hover:bg-sunken hover:text-primary">
       <Link href="/posts" data-testid="scripts-back">
         <ArrowLeft className="size-4" aria-hidden />
         {label}

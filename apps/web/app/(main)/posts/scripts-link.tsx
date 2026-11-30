@@ -12,7 +12,7 @@ export function ScriptsLinkButton() {
   const drafts = useDraftScriptsQuery();
   const count = drafts.data?.scripts.length ?? 0;
   return (
-    <Button asChild variant="outline">
+    <Button asChild variant="outline" className="bg-card text-primary hover:bg-sunken hover:text-primary">
       <Link href="/posts/scripts" data-testid="scripts-link">
         <FileText className="size-4" aria-hidden />
         {count > 0 ? t('scripts.entryCount', { count }) : t('scripts.entry')}
