@@ -1,6 +1,6 @@
 import { getPostHogServer } from './posthog-server';
 import { scrubSecrets, redactCredentialFragments } from './scrub';
-import { scrubErrorText } from './scrub-error-text';
+import { scrubErrorText, scrubTextLeaves } from './scrub-error-text';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -59,7 +59,7 @@ function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record
       logId,
       ...safeMetadata,
     };
-    if (!(cause instanceof Error) && cause !== undefined) properties['cause'] = sanitizeReportBody(cause);
+    if (!(cause instanceof Error) && cause !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(cause, MAX_REPORT_BODY_CHARS));
     error.message = String(properties['$exception_message']);
     if (typeof properties['$exception_stacktrace'] === 'string') {
       error.stack = properties['$exception_stacktrace'];

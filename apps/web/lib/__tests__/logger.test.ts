@@ -183,6 +183,19 @@ describe('logger production routing', () => {
     expect(JSON.parse(cause)).toMatchObject({ code: '23514' });
   });
 
+  it('scrubs absolute paths inside the reported cause while keeping it parseable', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const pgError = { message: 'cannot open /srv/data/cache/clip.mp4 now', code: '23514' };
+    logger.error('insert failed', pgError);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    const cause = props['cause'] as string;
+    expect(cause).toContain('<path>/clip.mp4');
+    expect(cause).not.toContain('/srv/data/cache/clip.mp4');
+    expect(JSON.parse(cause)).toMatchObject({ code: '23514' });
+  });
+
   it('production warn() sends a warning to PostHog and keeps console output', () => {
     vi.stubEnv('NODE_ENV', 'production');
     logger.warn('price changed', { packId: 'p1' });
