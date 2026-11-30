@@ -433,6 +433,16 @@ describe('PostEngineerClient', () => {
     );
   });
 
+  it('throws a clear error when retrying a slot fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false, headers: new Headers(),
+      status: 500,
+      text: async () => 'Internal Server Error',
+    });
+
+    await expect(client.retrySlot('slot-1')).rejects.toThrow('Failed to retry slot: 500 Internal Server Error');
+  });
+
   it('gets a persona delete preview by persona id', async () => {
     const mockPreview = {
       success: true,
