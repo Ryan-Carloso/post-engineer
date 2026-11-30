@@ -48,10 +48,11 @@ async function getHandler(request: Request) {
     const records = await withTimeout(listSocialAccounts(supabase, userId), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT });
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
+      const syncAbort = new AbortController();
       try {
         return await withTimeout(
-          syncAccountProfile(supabase, userId, record, { force: parsed.refresh }),
-          { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT },
+          syncAccountProfile(supabase, userId, record, { force: parsed.refresh, signal: syncAbort.signal }),
+          { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: syncAbort },
         );
       } catch (error) {
         logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });

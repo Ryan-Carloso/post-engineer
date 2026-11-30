@@ -145,7 +145,7 @@ describe('GET /api/account', () => {
 
     const res = await GET(new Request('http://localhost/api/account'));
     const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
-    expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, { force: false });
+    expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, { force: false, signal: expect.any(AbortSignal) });
     expect(body.accounts[0].username).toBe('new_handle');
     expect(body.accounts[0].profilePictureUrl).toBe('https://x.test/new.jpg');
   });

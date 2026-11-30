@@ -34,6 +34,7 @@ function reportOwnerAccountBreak(record: SocialAccountRecord, error: unknown): v
 export interface AccountProfileSyncOptions {
   now?: () => Date;
   force?: boolean;
+  signal?: AbortSignal;
 }
 
 function failureCooldownActive(record: SocialAccountRecord, now: Date): boolean {
@@ -91,7 +92,9 @@ async function writeFailureMarker(
   record: SocialAccountRecord,
   error: unknown,
   now: Date,
+  signal?: AbortSignal,
 ): Promise<void> {
+  if (signal?.aborted) return;
   const metadata = {
     ...record.accountMetadata,
     profileSyncFailedAt: now.toISOString(),
@@ -112,6 +115,7 @@ async function probeStoredCredential(
   userId: string,
   record: SocialAccountRecord,
   now: Date,
+  signal?: AbortSignal,
 ): Promise<void> {
   try {
     await getSocialAccountTokens(supabase, userId, record.provider, record.providerAccountId);
@@ -119,7 +123,7 @@ async function probeStoredCredential(
     reportProfileFetchFailed(record.provider, 'sync', error);
     reportOwnerAccountBreak(record, error);
     if (isHeldCredentialFailure(error)) {
-      await writeFailureMarker(supabase, userId, record, error, now);
+      await writeFailureMarker(supabase, userId, record, error, now, signal);
     }
     throw error;
   }
@@ -141,7 +145,7 @@ export async function syncAccountProfile(
   }
   const due = options.force === true || profileNeedsSync(record, source.pictureKey, now);
   if (!source.applies(record) || !due) {
-    await probeStoredCredential(supabase, userId, record, now);
+    await probeStoredCredential(supabase, userId, record, now, options.signal);
     return record;
   }
 
@@ -151,12 +155,12 @@ export async function syncAccountProfile(
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
     reportOwnerAccountBreak(record, error);
-    await writeFailureMarker(supabase, userId, record, error, now);
+    await writeFailureMarker(supabase, userId, record, error, now, options.signal);
     throw error;
   }
 
   if (record.provider === 'bluesky') {
-    await probeStoredCredential(supabase, userId, record, now);
+    await probeStoredCredential(supabase, userId, record, now, options.signal);
   }
 
   const previousPicture = record.accountMetadata[source.pictureKey];
@@ -167,6 +171,7 @@ export async function syncAccountProfile(
 
   const metadata = mergeProfileMetadata(record.accountMetadata, fetched, now);
   const accountName = fetched.accountName ?? record.accountName;
+  if (options.signal?.aborted) return record;
   await updateSocialAccountMetadata(
     supabase,
     userId,
