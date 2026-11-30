@@ -14,7 +14,7 @@ import { ParityDataSchema, verifyExclusion, type VerifyContext } from './parity/
 import { readRouteFile, type HandlerFacts, type RouteFile } from './parity/route-facts.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const mcpSrcDir = join(here, '..');
+const mcpSrcDir = join(findRepoRoot(import.meta.url), 'apps', 'mcp', 'src');
 const webDir = join(findRepoRoot(import.meta.url), 'apps', 'web');
 const webAppDir = join(webDir, 'app');
 const apiDir = join(webAppDir, 'api');

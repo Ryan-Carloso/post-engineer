@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join, relative } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join, relative } from 'node:path';
+import { findRepoRoot } from '../../test/repo-root';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const apiDir = join(here, '..', '..', 'app', 'api');
+const apiDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'app', 'api');
 
 const ANONYMOUS_ROUTES = new Set([
   'coverage/route.ts',
