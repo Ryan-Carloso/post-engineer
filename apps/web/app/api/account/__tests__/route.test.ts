@@ -539,6 +539,48 @@ describe('GET /api/account', () => {
     }
   });
 
+  it('keeps the stuck sync stored while returning the fresh profile of a fast one', async () => {
+    mockSession();
+    const stuck = {
+      id: 'rec-stuck', provider: 'instagram', providerAccountId: 'ig-stuck', accountName: 'stuck_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    const fast = {
+      id: 'rec-fast', provider: 'instagram', providerAccountId: 'ig-fast', accountName: 'old_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stuck, fast] as never);
+    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
+      if (rec.id === 'rec-stuck') return new Promise<never>(() => {});
+      return { ...rec, accountName: 'fresh_handle', accountMetadata: { profilePictureUrl: 'https://x.test/fresh.jpg' } } as never;
+    });
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
+    vi.useFakeTimers();
+    try {
+      const pending = GET(new Request('http://localhost/api/account'));
+      const settled = vi.fn();
+      pending.then(settled, settled);
+      await vi.advanceTimersByTimeAsync(15_000);
+      expect(settled).toHaveBeenCalled();
+      const res = await pending;
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
+      expect(body.accounts).toHaveLength(2);
+      expect(body.accounts.find((account) => account.username === 'stuck_handle')).toBeDefined();
+      expect(body.accounts.find((account) => account.username === 'fresh_handle')?.profilePictureUrl).toBe('https://x.test/fresh.jpg');
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[ACCOUNT] Profile sync failed, keeping the stored profile',
+        expect.objectContaining({ name: 'TimeoutError', timeoutMs: 15_000 }),
+        { recordId: 'rec-stuck', provider: 'instagram' },
+      );
+      const stuckCall = vi.mocked(syncAccountProfile).mock.calls.find((call) => call[2].id === 'rec-stuck');
+      expect((stuckCall?.[3] as { signal?: AbortSignal } | undefined)?.signal?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+      errorSpy.mockRestore();
+    }
+  });
+
   it('returns 408 LIST_TIMEOUT when the list query times out', async () => {
     mockSession();
     vi.mocked(listSocialAccounts).mockImplementation(() => new Promise<never>(() => {}));
