@@ -10,6 +10,7 @@ import type {
   InstagramAccountData,
 } from '@/lib/types';
 import { logger } from '@/lib/logger';
+import { TIMEOUT_CONFIG } from '@/lib/timeout';
 import { HttpStatusError } from '@/lib/errors';
 
 interface ServerAccountPayload {
@@ -36,7 +37,7 @@ async function fetchProviderAccounts<T extends PublicAccountItem>(
 
 async function fetchServerAccounts(): Promise<ServerAccountPayload> {
   try {
-    const response = await fetch('/api/account', { signal: AbortSignal.timeout(30000) });
+    const response = await fetch('/api/account', { signal: AbortSignal.timeout(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT) });
     if (!response.ok) {
       throw new HttpStatusError(`Account request failed with status ${response.status}`, response.status);
     }

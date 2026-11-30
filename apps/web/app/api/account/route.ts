@@ -7,7 +7,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncAccountProfile, credentialFailureHeld } from '@/lib/account-profile-sync';
 import { TokenDecryptError } from '@/lib/token-crypto';
 import { TimeoutError } from '@/lib/errors';
-import { withTimeout } from '@/lib/timeout';
+import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { isUnauthorizedError } from '@/lib/upload/account-unauthorized';
 import { logger } from '@/lib/logger';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
@@ -45,13 +45,13 @@ async function getHandler(request: Request) {
     : await createSupabaseServerClient();
 
   try {
-    const records = await withTimeout(listSocialAccounts(supabase, userId), { timeoutMs: 10_000 });
+    const records = await withTimeout(listSocialAccounts(supabase, userId), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT });
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
       try {
         return await withTimeout(
           syncAccountProfile(supabase, userId, record, { force: parsed.refresh }),
-          { timeoutMs: 15_000 },
+          { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT },
         );
       } catch (error) {
         logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });

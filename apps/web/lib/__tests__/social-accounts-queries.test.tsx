@@ -4,6 +4,7 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 import { shouldRetryQuery } from '../query-retry';
+import { TIMEOUT_CONFIG } from '../timeout';
 import { useSocialAccountsQuery } from '../social-accounts-queries';
 
 const mockFetch = vi.fn();
@@ -68,7 +69,7 @@ describe('useSocialAccountsQuery timeout', () => {
       expect(result.current.error).toBeInstanceOf(DOMException);
       expect((result.current.error as DOMException).name).toBe('AbortError');
       expect(timeoutSpy).toHaveBeenCalledTimes(2);
-      expect(timeoutSpy).toHaveBeenCalledWith(30_000);
+      expect(timeoutSpy).toHaveBeenCalledWith(TIMEOUT_CONFIG.SOCIAL_ACCOUNTS_FETCH_TIMEOUT);
     } finally {
       timeoutSpy.mockRestore();
     }
