@@ -1,6 +1,5 @@
 export const BETA_SEATS = 30;
 
-/** Monthly cap for beta accounts. Null until the number is chosen: the UI shows x and publishing is not blocked for volume. */
 export function betaMonthlyPostLimit(): number | null {
   return null;
 }
