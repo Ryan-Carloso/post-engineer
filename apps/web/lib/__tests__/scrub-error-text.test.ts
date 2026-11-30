@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { errorMessageOf, scrubErrorText, scrubSecretValues } from '@/lib/scrub-error-text';
+import { errorMessageOf, scrubErrorText, scrubSecretValues, scrubTextLeaves } from '@/lib/scrub-error-text';
 
 describe('scrubSecretValues', () => {
   it('redacts key=value secrets and bearer tokens', () => {
@@ -54,6 +54,37 @@ describe('scrubErrorText', () => {
 
   it('returns short text unchanged', () => {
     expect(scrubErrorText('Instagram token expired')).toBe('Instagram token expired');
+  });
+});
+
+describe('scrubTextLeaves', () => {
+  it('scrubs string leaves inside nested objects and arrays', () => {
+    expect(
+      scrubTextLeaves(
+        {
+          provider: 'youtube',
+          details: { message: 'cannot open /srv/data/cache/clip.mp4 now' },
+          tags: ['ok', '/srv/x/y.mp4'],
+        },
+        500,
+      ),
+    ).toEqual({
+      provider: 'youtube',
+      details: { message: 'cannot open <path>/clip.mp4 now' },
+      tags: ['ok', '<path>/y.mp4'],
+    });
+  });
+
+  it('leaves numbers, booleans and null untouched', () => {
+    expect(scrubTextLeaves({ count: 3, ok: true, missing: null }, 500)).toEqual({
+      count: 3,
+      ok: true,
+      missing: null,
+    });
+  });
+
+  it('caps long string leaves', () => {
+    expect(scrubTextLeaves('x'.repeat(600), 500)).toBe('x'.repeat(500));
   });
 });
 

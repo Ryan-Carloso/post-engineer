@@ -56,6 +56,17 @@ describe('trackClientEvent', () => {
     expect(props['message']).toBe('cannot open <path>/clip.mp4 now');
   });
 
+  it('scrubs string leaves inside nested props', () => {
+    trackClientEvent('account_list_failed', {
+      provider: 'youtube',
+      details: { message: 'cannot open /srv/data/cache/clip.mp4 now' },
+      tags: ['ok', '/srv/x/y.mp4'],
+    });
+    const [, props] = vi.mocked(posthog.capture).mock.calls[0] as [string, Record<string, unknown>];
+    expect(props['details']).toEqual({ message: 'cannot open <path>/clip.mp4 now' });
+    expect(props['tags']).toEqual(['ok', '<path>/y.mp4']);
+  });
+
   it('caps string props at the scrub limit', () => {
     trackClientEvent('account_list_failed', { message: 'x'.repeat(600) });
     const [, props] = vi.mocked(posthog.capture).mock.calls[0] as [string, Record<string, unknown>];

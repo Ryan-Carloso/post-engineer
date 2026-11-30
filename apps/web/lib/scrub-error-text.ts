@@ -49,6 +49,18 @@ export function scrubErrorText(text: string, maxChars = 500, roots: Array<ScrubR
   return firstLine + TRUNCATION_MARKER + cleaned.slice(cleaned.length - tailBudget);
 }
 
+export function scrubTextLeaves(value: unknown, maxChars = 500, depth = 0): unknown {
+  if (typeof value === 'string') return scrubErrorText(value, maxChars);
+  if (depth >= 5) return value;
+  if (Array.isArray(value)) return value.map((item) => scrubTextLeaves(item, maxChars, depth + 1));
+  if (value !== null && typeof value === 'object') {
+    const scrubbed: Record<string, unknown> = {};
+    for (const [key, item] of Object.entries(value)) scrubbed[key] = scrubTextLeaves(item, maxChars, depth + 1);
+    return scrubbed;
+  }
+  return value;
+}
+
 export function errorMessageOf(error: unknown): string {
   if (error instanceof Error) return error.message;
   return typeof error === 'string' ? error : '';
