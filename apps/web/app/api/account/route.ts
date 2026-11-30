@@ -6,6 +6,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncAccountProfile, credentialFailureHeld } from '@/lib/account-profile-sync';
 import { TokenDecryptError } from '@/lib/token-crypto';
+import { TimeoutError } from '@/lib/errors';
+import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { isUnauthorizedError } from '@/lib/upload/account-unauthorized';
 import { logger } from '@/lib/logger';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
@@ -43,11 +45,16 @@ async function getHandler(request: Request) {
     : await createSupabaseServerClient();
 
   try {
-    const records = await listSocialAccounts(supabase, userId);
+    const listAbort = new AbortController();
+    const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
+      const syncAbort = new AbortController();
       try {
-        return await syncAccountProfile(supabase, userId, record, { force: parsed.refresh });
+        return await withTimeout(
+          syncAccountProfile(supabase, userId, record, { force: parsed.refresh, signal: syncAbort.signal }),
+          { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: syncAbort },
+        );
       } catch (error) {
         logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
         if (isCredentialFailure(error)) failedRecordIds.add(record.id);
@@ -72,6 +79,13 @@ async function getHandler(request: Request) {
       message: 'Accounts retrieved from Supabase',
     });
   } catch (error) {
+    if (error instanceof TimeoutError) {
+      logger.error('[ACCOUNT] Failed to list accounts', error);
+      return NextResponse.json(
+        { authenticated: false, accounts: [], message: 'Failed to list accounts.', error: 'LIST_TIMEOUT' },
+        { status: 408 }
+      );
+    }
     logger.error('[ACCOUNT] Failed to list accounts', error);
     return NextResponse.json(
       { authenticated: false, accounts: [], message: 'Failed to list accounts.', error: 'LIST_ERROR' },

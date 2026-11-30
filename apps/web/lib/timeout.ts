@@ -3,13 +3,14 @@ import { TimeoutError } from './errors';
 export interface TimeoutOptions {
   timeoutMs: number;
   onProgress?: (elapsedMs: number, remainingMs: number) => void;
+  abortController?: AbortController;
 }
 
 export async function withTimeout<T>(
   promise: Promise<T>,
   options: TimeoutOptions
 ): Promise<T> {
-  const { timeoutMs, onProgress } = options;
+  const { timeoutMs, onProgress, abortController } = options;
   const startTime = Date.now();
 
   let progressInterval: NodeJS.Timeout | undefined;
@@ -21,9 +22,11 @@ export async function withTimeout<T>(
     }, 1000);
   }
 
+  let timeoutId: NodeJS.Timeout | undefined;
   const timeoutPromise = new Promise<never>((_, reject) => {
-    setTimeout(() => {
+    timeoutId = setTimeout(() => {
       if (progressInterval) clearInterval(progressInterval);
+      abortController?.abort();
       reject(new TimeoutError(
         `Operation timed out after ${timeoutMs}ms`,
         timeoutMs
@@ -33,9 +36,11 @@ export async function withTimeout<T>(
 
   try {
     const result = await Promise.race([promise, timeoutPromise]);
+    if (timeoutId) clearTimeout(timeoutId);
     if (progressInterval) clearInterval(progressInterval);
     return result;
   } catch (error) {
+    if (timeoutId) clearTimeout(timeoutId);
     if (progressInterval) clearInterval(progressInterval);
     throw error;
   }
@@ -47,6 +52,9 @@ export const TIMEOUT_CONFIG = {
   HEALTH_CHECK_TIMEOUT: 10 * 1000,
   CONNECTION_TIMEOUT: 30 * 1000,
   VALIDATION_TIMEOUT: 5 * 1000,
+  SOCIAL_ACCOUNTS_FETCH_TIMEOUT: 30 * 1000,
+  ACCOUNT_LIST_TIMEOUT: 10 * 1000,
+  ACCOUNT_PROFILE_SYNC_TIMEOUT: 15 * 1000,
 } as const;
 
 export async function withUploadTimeout<T>(promise: Promise<T>): Promise<T> {

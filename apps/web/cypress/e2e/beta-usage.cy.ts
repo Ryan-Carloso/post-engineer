@@ -9,7 +9,6 @@ function interceptShellData(): void {
   cy.intercept('GET', '/api/schedule', { statusCode: 200, body: { success: true, schedules: [] } });
   cy.intercept('GET', '/api/schedule/status**', { statusCode: 200, body: { success: true, upcoming: [], recent: [] } });
   cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
-  cy.intercept('GET', '/api/share-links', { statusCode: 200, body: { success: true, links: [] } });
 }
 
 describe('Beta usage in the sidebar', () => {

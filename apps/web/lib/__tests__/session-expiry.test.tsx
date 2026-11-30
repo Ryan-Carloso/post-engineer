@@ -49,7 +49,6 @@ describe('loginRedirectTarget', () => {
     ['the terms page', '/terms', ''],
     ['a public recipe page', '/recipes', ''],
     ['/oauth/ pages', '/oauth/authorize', '?state=x'],
-    ['a public share page', `/s/${'a'.repeat(43)}`, ''],
   ])('returns null on %s', (_name, pathname, search) => {
     stubWindowLocation(pathname, search, undefined);
     expect(loginRedirectTarget()).toBeNull();
@@ -70,7 +69,6 @@ describe('PUBLIC_PATH_PREFIXES — middleware parity', () => {
       '/privacy',
       '/terms',
       '/recipes',
-      '/s',
       '/docs',
       '/help',
       '/en/help',
@@ -85,7 +83,6 @@ describe('PUBLIC_PATH_PREFIXES — middleware parity', () => {
   it.each([
     ['/auth/', '/auth/callback'],
     ['/oauth/', '/oauth/authorize'],
-    ['/s/', `/s/${'a'.repeat(43)}`],
   ])('never redirects from the matcher exemption %s', (prefix, pathname) => {
     stubWindowLocation(pathname, '?state=1', undefined);
     expect(loginRedirectTarget()).toBeNull();

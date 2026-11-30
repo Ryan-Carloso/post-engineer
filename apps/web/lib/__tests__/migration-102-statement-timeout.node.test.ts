@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
-const MIGRATION_PATH = join(root, 'supabase', 'migrations', '099_pool-statement-timeout.sql');
+const MIGRATION_PATH = join(root, 'supabase', 'migrations', '102_pool-statement-timeout.sql');
 const README_PATH = join(root, 'supabase', 'README.md');
 
 const EXPECTED_FUNCTIONS = [
@@ -27,16 +27,16 @@ function cappedFunctions(sql: string): string[] {
   return found.sort();
 }
 
-describe('migration 099 pool statement timeout', () => {
+describe('migration 102 pool statement timeout', () => {
   it('caps the five scheduler RPCs at a 30s statement timeout and nothing else', () => {
     expect(existsSync(MIGRATION_PATH)).toBe(true);
     const sql = readFileSync(MIGRATION_PATH, 'utf8');
     expect(cappedFunctions(sql)).toEqual([...EXPECTED_FUNCTIONS].sort());
   });
 
-  it('lists migration 099 in the supabase README', () => {
+  it('lists migration 102 in the supabase README', () => {
     const readme = readFileSync(README_PATH, 'utf8');
-    expect(readme).toContain('| 099 |');
-    expect(readme).toContain('099_pool-statement-timeout.sql');
+    expect(readme).toContain('| 102 |');
+    expect(readme).toContain('102_pool-statement-timeout.sql');
   });
 });
