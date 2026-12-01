@@ -1,9 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { ThemeProvider } from 'next-themes';
 import { I18nProvider } from '@/lib/i18n/provider';
+import { initClientPosthog } from '@/lib/posthog-client';
 import { shouldRetryQuery } from '@/lib/query-retry';
 import { handleSessionExpiredError } from '@/lib/session-expiry';
 
@@ -12,6 +13,9 @@ interface ProvidersProps {
 }
 
 export default function Providers({ children }: ProvidersProps) {
+  useEffect(() => {
+    initClientPosthog();
+  }, []);
   const [queryClient] = useState(
     () =>
       new QueryClient({
