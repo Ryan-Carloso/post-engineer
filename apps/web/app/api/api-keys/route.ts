@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { generateRawApiKey, hashApiKey, extractKeyPrefix, isApprovalMode } from '@/lib/api-keys';
+import { approvalModeForGrants, grantsFromRows, parsePersonaGrants, replaceKeyGrants, type PermissionRow, type PersonaGrant } from '@/lib/pipeline-permissions';
 import { parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from './key-input';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
@@ -11,6 +12,7 @@ interface CreateKeyBody {
   name?: unknown;
   personaIds?: unknown;
   approvalMode?: unknown;
+  personas?: unknown;
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -41,10 +43,81 @@ async function getHandler(request: Request): Promise<NextResponse> {
     );
   }
 
+  const rows = data ?? [];
+  const ids = rows.map((row) => row.id as string);
+  let grants = new Map<string, PersonaGrant[]>();
+  if (ids.length > 0) {
+    const permissions = await supabase
+      .from('api_key_persona_permissions')
+      .select('api_key_id, persona_id, scopes')
+      .in('api_key_id', ids);
+    if (permissions.error) {
+      logger.error('[api/api-keys] permissions list failed', permissions.error);
+      return NextResponse.json({ success: false, error: 'Failed to list API keys.' }, { status: 500 });
+    }
+    grants = grantsFromRows((permissions.data ?? []) as PermissionRow[]);
+  }
+
   return NextResponse.json({
     success: true,
-    keys: (data ?? []).map(serializeKey),
+    keys: rows.map((row) => ({ ...serializeKey(row), personaPermissions: grants.get(row.id as string) ?? [] })),
   });
+}
+
+async function createWithGrants(userId: string, body: CreateKeyBody): Promise<NextResponse> {
+  if (body.personaIds !== undefined || body.approvalMode !== undefined) {
+    return NextResponse.json({ success: false, error: 'Send personas, or personaIds and approvalMode, not both.' }, { status: 400 });
+  }
+  if (typeof body.name !== 'string' || body.name.trim().length === 0) {
+    return NextResponse.json({ success: false, error: 'name is required.' }, { status: 400 });
+  }
+  const name = body.name.trim();
+  if (name.length > 64) {
+    return NextResponse.json({ success: false, error: 'name is too long.' }, { status: 400 });
+  }
+  const parsed = parsePersonaGrants(body.personas);
+  if (!parsed.ok) return NextResponse.json({ success: false, error: parsed.error }, { status: 400 });
+  const supabase = createSupabaseServiceClient();
+  const personaIds = parsed.grants.map((grant) => grant.personaId);
+  if (personaIds.length > 0) {
+    const rejection = await rejectUnownedPersonas(supabase, userId, personaIds);
+    if (rejection) return rejection;
+  }
+  const rawKey = generateRawApiKey();
+  const { data, error } = await supabase
+    .from('user_api_keys')
+    .insert({
+      user_id: userId,
+      name,
+      key_hash: hashApiKey(rawKey),
+      key_prefix: extractKeyPrefix(rawKey),
+      persona_ids: personaIds,
+      approval_mode: approvalModeForGrants(parsed.grants),
+    })
+    .select('id, name, key_prefix, persona_ids, approval_mode, created_at')
+    .single();
+  if (error || !data) {
+    logger.error('[api/api-keys] create failed', error);
+    return NextResponse.json({ success: false, error: 'Failed to create API key.' }, { status: 500 });
+  }
+  const saved = await replaceKeyGrants(supabase, data.id as string, parsed.grants);
+  if (saved) {
+    return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
+  }
+  return NextResponse.json(
+    {
+      success: true,
+      key: rawKey,
+      id: data.id,
+      name: data.name,
+      keyPrefix: data.key_prefix,
+      personaIds,
+      personaPermissions: parsed.grants,
+      approvalMode: isApprovalMode(data.approval_mode) ? data.approval_mode : 'approval',
+      createdAt: data.created_at,
+    },
+    { status: 201 },
+  );
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -66,6 +139,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
     body = (await request.json()) as CreateKeyBody;
   } catch {
     body = {};
+  }
+
+  if (body.personas !== undefined) {
+    return createWithGrants(auth.userId, body);
   }
 
   const name =

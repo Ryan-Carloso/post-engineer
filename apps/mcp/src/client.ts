@@ -300,4 +300,28 @@ export class PostEngineerClient {
   async publishVideoDirect(input: PublishVideoDirectInput): Promise<DirectPublishResult> {
     return publishVideoDirect(this, input);
   }
+
+  async listPipelinePosts(): Promise<unknown> {
+    return this.request(
+      '/api/pipeline/posts',
+      { method: 'GET', headers: this.getHeaders() },
+      'list pipeline posts',
+    );
+  }
+
+  async createPipelinePost(body: { personaId: string; title: string }): Promise<unknown> {
+    return this.request(
+      '/api/pipeline/posts',
+      { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(body) },
+      'create pipeline post',
+    );
+  }
+
+  async updatePipelineStatus(postId: string, body: Record<string, unknown>): Promise<unknown> {
+    return this.request(
+      `/api/pipeline/posts/${postId}`,
+      { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify(body) },
+      'update pipeline status',
+    );
+  }
 }

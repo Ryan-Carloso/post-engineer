@@ -51,7 +51,7 @@
 
 ## MCP tools
 
-11 intent tools; each takes an `action`. Personas and accounts are given by name or id.
+14 tools. The intent tools each take an `action`. Pipeline tools store media an agent made elsewhere; this server does not generate it. Personas and accounts are given by name or id.
 
 - Publishing: `publish_video` (`from_file`, `create_upload`, `complete_upload`, `publish_upload`,
   `publish_existing`: a video or an image you made elsewhere, now or at a scheduled time).
@@ -69,5 +69,8 @@
   approved one.
 - Tool configuration: `tool_config` (`get`, `save`) — the saved search tool and licensed stock
   sources; keys are stored encrypted and only presence + last 4 are ever returned.
+- Pipeline: `create_pipeline_post`, `update_pipeline_status`, `list_pipeline_posts` store a script
+  and a video the agent made elsewhere and move the post through approval. A missing persona
+  permission returns 403 and the post stays where it is.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs`
   (GitHub PRs become posts), `/full-setup` (full setup becomes posts).

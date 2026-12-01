@@ -20,7 +20,7 @@ export function slotToCalendarEvent(slot: AdapterSlot, titleFallback: string): D
     title: slot.title ?? titleFallback,
     start: at,
     end: at,
-    color: CALENDAR_GROUP_EVENT_COLOR[calendarGroupOf(slot.status)],
+    color: slot.status === 'awaiting_approval' ? 'yellow' : CALENDAR_GROUP_EVENT_COLOR[calendarGroupOf(slot.status)],
     calendarId: slot.scheduleId,
   };
 }

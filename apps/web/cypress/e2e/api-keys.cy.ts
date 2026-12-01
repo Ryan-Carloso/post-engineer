@@ -23,7 +23,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.location('pathname').should('eq', '/recipes');
 
     cy.contains('h2', 'Crie sua API key').should('be.visible');
-    cy.get('[data-testid="create-api-key-form"]').scrollIntoView().should('be.visible');
+    cy.get('[data-testid="open-create-api-key"]').scrollIntoView().click();
+    cy.get('[data-testid="create-api-key-form"]').should('be.visible');
     cy.get('[data-testid="manage-keys"] summary').scrollIntoView().click();
     cy.get('[data-testid="api-keys-empty-state"]')
       .should('be.visible')
@@ -39,7 +40,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
   it('redirects the old /api-keys page to /recipes', () => {
     cy.visit('/api-keys');
     cy.location('pathname').should('eq', '/recipes');
-    cy.get('[data-testid="create-api-key-form"]', { timeout: 15_000 }).should('be.visible');
+    cy.get('[data-testid="open-create-api-key"]', { timeout: 15_000 }).should('be.visible');
   });
 
   it('navigates to the key manager from the profile area', () => {
@@ -48,7 +49,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
       .scrollIntoView()
       .click();
     cy.location('pathname').should('eq', '/recipes');
-    cy.get('[data-testid="create-api-key-form"]', { timeout: 15_000 }).should('be.visible');
+    cy.get('[data-testid="open-create-api-key"]', { timeout: 15_000 }).should('be.visible');
   });
 
   it('generates a new API key, displays it once, and keeps it out of the setup prompt', () => {
@@ -67,7 +68,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     }).as('createApiKey');
 
     cy.visit('/recipes');
-    cy.get('[data-testid="create-api-key-form"]', { timeout: 15_000 }).scrollIntoView().should('be.visible');
+    cy.get('[data-testid="open-create-api-key"]', { timeout: 15_000 }).scrollIntoView().click();
+    cy.get('[data-testid="create-api-key-form"]').should('be.visible');
 
     cy.get('[data-testid="api-key-name-input"]').type('MCP Automation');
     cy.get('[data-testid="submit-create-key-btn"]').click();
@@ -121,7 +123,14 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.wait('@revokeApiKey');
   });
 
-  it('edits the mode and persona scope of an active key', () => {
+  it('edits the persona permissions of an active key', () => {
+    cy.intercept('GET', '/api/persona/list', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        personas: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Ana', aiLabel: false }],
+      },
+    });
     cy.intercept('GET', '/api/api-keys', {
       statusCode: 200,
       body: {
@@ -131,7 +140,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             id: 'key-1',
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
-            personaIds: null,
+            personaIds: ['11111111-1111-4111-8111-111111111111'],
+            personaPermissions: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload'] }],
             approvalMode: 'approval',
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
@@ -142,31 +152,17 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     });
     cy.intercept('PATCH', '/api/api-keys/key-1', {
       statusCode: 200,
-      body: {
-        success: true,
-        key: {
-          id: 'key-1',
-          name: 'Production Server',
-          keyPrefix: 'pe_live_prod1234...',
-          personaIds: null,
-          approvalMode: 'yolo',
-          createdAt: '2026-09-18T10:00:00.000Z',
-          lastUsedAt: null,
-          revokedAt: null,
-        },
-      },
+      body: { success: true, key: { id: 'key-1', name: 'Production Server', keyPrefix: 'pe_live_prod1234...', personaIds: [], approvalMode: 'approval', createdAt: '2026-09-18T10:00:00.000Z', lastUsedAt: null, revokedAt: null } },
     }).as('updateApiKey');
 
     cy.visit('/recipes');
     cy.get('[data-testid="manage-keys"] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[data-testid="edit-key-btn-key-1"]').filter(':visible').click();
-    cy.get('[data-testid="edit-api-key-form"]').scrollIntoView().should('be.visible');
-    cy.get('[data-testid="api-key-edit-mode-yolo"]').click();
-    cy.get('[data-testid="api-key-edit-mode-yolo"]').should('have.attr', 'aria-checked', 'true');
+    cy.get('[data-testid="edit-api-key-form"]').should('be.visible');
+    cy.get('[data-testid="api-key-scope-approve"]').click();
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
-      approvalMode: 'yolo',
-      personaIds: null,
+      personas: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload', 'approve'] }],
     });
   });
 

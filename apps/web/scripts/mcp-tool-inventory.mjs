@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
-export const NO_ACTION_TOOLS = [];
+export const NO_ACTION_TOOLS = ['create_pipeline_post', 'list_pipeline_posts', 'update_pipeline_status'];
 
 export const SPECS_TO_TOOL = {
   'intent-accounts.ts:ACCOUNTS_SPECS': 'accounts',

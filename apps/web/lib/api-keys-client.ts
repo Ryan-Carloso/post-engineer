@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { HttpStatusError } from './errors';
 import type { ApprovalMode } from './api-keys';
+import type { PersonaGrant } from './pipeline-permissions';
 
 export interface ApiKeyItem {
   id: string;
@@ -9,6 +10,7 @@ export interface ApiKeyItem {
   keyPrefix: string;
   personaIds: string[] | null;
   approvalMode: ApprovalMode;
+  personaPermissions?: PersonaGrant[];
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -25,6 +27,7 @@ export interface CreateApiKeyInput {
   name: string;
   personaIds?: string[] | null;
   approvalMode?: ApprovalMode;
+  personas?: PersonaGrant[];
 }
 
 export async function createApiKey(input: CreateApiKeyInput): Promise<{
@@ -39,7 +42,11 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{
   const response = await fetch('/api/api-keys', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name: input.name, personaIds: input.personaIds ?? null, approvalMode: input.approvalMode ?? 'approval' }),
+    body: JSON.stringify(
+      input.personas !== undefined
+        ? { name: input.name, personas: input.personas }
+        : { name: input.name, personaIds: input.personaIds ?? null, approvalMode: input.approvalMode ?? 'approval' },
+    ),
   });
   if (!response.ok) throw new HttpStatusError('Failed to create API key', response.status);
   return response.json();
@@ -54,15 +61,20 @@ export async function revokeApiKey(id: string): Promise<void> {
 
 export interface UpdateApiKeyInput {
   id: string;
-  approvalMode: ApprovalMode;
-  personaIds: string[] | null;
+  approvalMode?: ApprovalMode;
+  personaIds?: string[] | null;
+  personas?: PersonaGrant[];
 }
 
 export async function updateApiKey(input: UpdateApiKeyInput): Promise<ApiKeyItem> {
   const response = await fetch(`/api/api-keys/${encodeURIComponent(input.id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ approvalMode: input.approvalMode, personaIds: input.personaIds }),
+    body: JSON.stringify(
+      input.personas !== undefined
+        ? { personas: input.personas }
+        : { approvalMode: input.approvalMode, personaIds: input.personaIds },
+    ),
   });
   if (!response.ok) throw new HttpStatusError('Failed to update API key', response.status);
   const data: unknown = await response.json().catch(() => null);

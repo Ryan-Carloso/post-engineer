@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
@@ -25,11 +26,11 @@ import {
 import { AccountEmptyState, DayEmptyState, NewPostButton } from './day-section';
 import { CalendarLoadingSkeleton } from './loading-skeleton';
 import { PostFiltersBar, SlotCard, useJoinsCoverSlots, usePostFilters, usePostJoins } from './post-joins';
-import { ApprovalQueue } from './approval-queue';
 import { PageHeader } from '@/components/ui/page-header';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
-import { ScriptsLinkButton } from './scripts-link';
+import { PipelineBoard, pipelineAttentionCount } from './pipeline-board';
+import { usePipelinePostsQuery } from '@/lib/pipeline-client';
 
 const MOBILE_QUERY = '(max-width: 767px)';
 
@@ -48,6 +49,12 @@ function useIsMobile(): boolean {
 
 export default function PostsPage() {
   const { t, locale } = useI18n();
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const tab = searchParams.get('tab') === 'calendario' ? 'calendario' : 'pipeline';
+  const pipelineQuery = usePipelinePostsQuery();
+  const attention = pipelineAttentionCount(pipelineQuery.data?.posts ?? []);
   const todayKey = dayKey(new Date());
   const [cursor, setCursor] = useState(() => {
     const now = new Date();
@@ -187,12 +194,35 @@ export default function PostsPage() {
         actions={
           <>
             <NewPostButton testId="new-post-button" />
-            <ScriptsLinkButton />
             <OnboardingWizardButton testId="onboarding-reopen-button" />
           </>
         }
       />
-      <ApprovalQueue joins={joins} />
+      <div role="tablist" className="mt-4 flex gap-2">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'pipeline'}
+          data-testid="posts-tab-pipeline"
+          className={cn('rounded-full px-4 py-1.5 text-sm font-semibold', tab === 'pipeline' ? 'bg-ink text-on-ink' : 'bg-card text-muted-text')}
+          onClick={() => router.replace(`${pathname}?tab=pipeline`)}
+        >
+          {t('posts.tabPipeline')}
+          {attention > 0 ? <span data-testid="pipeline-tab-badge" className="ml-2 rounded-full bg-warning-soft px-1.5 text-xs text-warning">{attention}</span> : null}
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={tab === 'calendario'}
+          data-testid="posts-tab-calendar"
+          className={cn('rounded-full px-4 py-1.5 text-sm font-semibold', tab === 'calendario' ? 'bg-ink text-on-ink' : 'bg-card text-muted-text')}
+          onClick={() => router.replace(`${pathname}?tab=calendario`)}
+        >
+          {t('posts.tabCalendar')}
+        </button>
+      </div>
+      {tab === 'pipeline' ? <PipelineBoard /> : null}
+      {tab === 'calendario' ? <>
       <PostFiltersBar
         filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
         disabled={isLoading || isAccountEmpty || isError}
@@ -285,6 +315,7 @@ export default function PostsPage() {
           {dayCards}
         </SidePanel>
       )}
+      </> : null}
       <OnboardingWizard />
     </div>
   );

@@ -40,6 +40,7 @@ describe('slotToCalendarEvent', () => {
     ['published', 'green'],
     ['publishing', 'blue'],
     ['ready', 'gray'],
+    ['awaiting_approval', 'yellow'],
     ['unknown-status', 'gray'],
   ] as const)('paints a %s slot %s', (status, color) => {
     expect(slotToCalendarEvent(slot({ status }), 'Unknown title').color).toBe(color);

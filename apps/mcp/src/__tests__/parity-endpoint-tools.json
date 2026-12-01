@@ -298,5 +298,20 @@
       "tool": "scripts",
       "action": "next"
     }
+  ],
+  "GET /api/pipeline/posts": [
+    {
+      "tool": "list_pipeline_posts"
+    }
+  ],
+  "POST /api/pipeline/posts": [
+    {
+      "tool": "create_pipeline_post"
+    }
+  ],
+  "PATCH /api/pipeline/posts/[id]": [
+    {
+      "tool": "update_pipeline_status"
+    }
   ]
 }

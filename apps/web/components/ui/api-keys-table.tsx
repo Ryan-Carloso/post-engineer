@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import type { ApiKeyItem } from '@/lib/api-keys-client';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
-import type { PickerPersona } from '@/components/ui/api-key-persona-picker';
+import type { PermissionPersona } from '@/components/ui/api-key-permissions-form';
+import { grantIsAutomatic } from '@/lib/pipeline-permissions';
 
 const MAX_VISIBLE_KEYS = 4;
 
@@ -58,7 +59,7 @@ export default function ApiKeysTable({
   onRevoke,
 }: {
   keys: ApiKeyItem[];
-  personas: PickerPersona[];
+  personas: PermissionPersona[];
   busy: boolean;
   onEdit: (id: string) => void;
   onRevoke: (id: string) => void;
@@ -71,6 +72,17 @@ export default function ApiKeysTable({
   const modeLabel = (key: ApiKeyItem): string =>
     key.approvalMode === 'approval' ? t('apiKeys.modeApproval') : t('apiKeys.modeYolo');
   const scopeLabel = (key: ApiKeyItem): string => {
+    const permissions = key.personaPermissions ?? [];
+    if (permissions.length > 0) {
+      return permissions
+        .flatMap((grant) => {
+          const name = personaNames.get(grant.personaId);
+          if (name === undefined) return [];
+          const access = grantIsAutomatic(grant.scopes) ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
+          return [`${name}: ${access}`];
+        })
+        .join(' · ');
+    }
     if (key.personaIds === null || key.personaIds === undefined) return t('apiKeys.scopeAll');
     const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
     return t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') });

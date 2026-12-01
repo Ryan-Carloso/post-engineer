@@ -26,6 +26,7 @@ import { personaIdentityCardStrings } from './persona-identity-card-i18n';
 import { notFoundStrings } from './not-found-i18n';
 import { accessStrings } from './access-i18n';
 import { videoScriptsStrings } from './video-scripts-i18n';
+import { pipelineStrings } from './pipeline-i18n';
 import type { Locale } from './types';
 
 export const ptDictionary = {
@@ -37,7 +38,7 @@ export const ptDictionary = {
   experiments: experimentsStrings.pt.experiments,
   postPrompt: experimentsStrings.pt.postPrompt,
   accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
-  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts },
+  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts, ...pipelineStrings.pt.posts },
   composer: postComposerStrings.pt.composer,
   personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
   landing: { ...basePtDictionary.landing, ...pricingContactStrings.pt.landing },
@@ -59,7 +60,7 @@ export const enDictionary = {
   experiments: experimentsStrings.en.experiments,
   postPrompt: experimentsStrings.en.postPrompt,
   accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
-  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts },
+  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts, ...pipelineStrings.en.posts },
   composer: postComposerStrings.en.composer,
   personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
   landing: { ...baseEnDictionary.landing, ...pricingContactStrings.en.landing },
@@ -93,6 +94,7 @@ type IdentityCardKeys = typeof personaIdentityCardStrings.en;
 type NotFoundKeys = typeof notFoundStrings.en;
 type AccessKeys = typeof accessStrings.en;
 type VideoScriptsKeys = typeof videoScriptsStrings.en;
+type PipelineKeys = typeof pipelineStrings.en;
 export type Dictionary = BaseDictionary & {
   [Section in keyof ThreadsKeys]: {
     [Key in keyof ThreadsKeys[Section]]: string;
@@ -172,6 +174,10 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof VideoScriptsKeys]: {
     [Key in keyof VideoScriptsKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof PipelineKeys]: {
+    [Key in keyof PipelineKeys[Section]]: string;
   };
 } & {
   [Section in keyof ThemeKeys]: {

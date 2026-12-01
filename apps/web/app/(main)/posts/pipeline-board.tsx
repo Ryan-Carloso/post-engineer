@@ -1,0 +1,178 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import Link from 'next/link';
+import { useI18n } from '@/lib/i18n/provider';
+import type { TranslationKey } from '@/lib/i18n';
+import { pipelineColumn, PIPELINE_ATTENTION_STATUSES, type PipelineColumn, type PipelineStatus } from '@/lib/pipeline-contract';
+import { usePipelineMoveMutation, usePipelinePostsQuery, type PipelinePostView } from '@/lib/pipeline-client';
+import { usePersonaListQuery } from '@/lib/api';
+import { SelectField } from '@/components/ui/select';
+import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
+
+const COLUMNS: PipelineColumn[] = ['prompt', 'script', 'video', 'scheduled'];
+
+const COLUMN_KEY: Record<PipelineColumn, TranslationKey> = {
+  prompt: 'posts.columnPrompt',
+  script: 'posts.columnScript',
+  video: 'posts.columnVideo',
+  scheduled: 'posts.columnScheduled',
+};
+
+const COLUMN_TONE: Record<PipelineColumn, string> = {
+  prompt: 'border-line',
+  script: 'border-warning',
+  video: 'border-warning',
+  scheduled: 'border-success',
+};
+
+export function pipelineAttentionCount(posts: readonly { pipelineStatus: PipelineStatus }[]): number {
+  return posts.filter((post) => (PIPELINE_ATTENTION_STATUSES as readonly string[]).includes(post.pipelineStatus)).length;
+}
+
+export function PipelineBoard(): ReactNode {
+  const { t } = useI18n();
+  const query = usePipelinePostsQuery();
+  const personas = usePersonaListQuery();
+  const move = usePipelineMoveMutation();
+  const [network, setNetwork] = useState('all');
+  const [personaId, setPersonaId] = useState('all');
+  const [openScript, setOpenScript] = useState<string | null>(null);
+  const [reason, setReason] = useState('');
+  const posts = query.data?.posts ?? [];
+  const networks = useMemo(() => [...new Set(posts.flatMap((post) => post.providers))].sort(), [posts]);
+  const personaOptions = personas.data ?? [];
+  const visible = posts.filter((post) => {
+    if (personaId !== 'all' && post.personaId !== personaId) return false;
+    if (network !== 'all' && !post.providers.includes(network)) return false;
+    return true;
+  });
+  const act = (id: string, status: PipelineStatus, withReason = false): void => {
+    move.mutate({ id, status, reason: withReason && reason.trim() !== '' ? reason.trim() : undefined });
+  };
+
+  if (query.isError) {
+    return (
+      <div className="mt-4 rounded-xl border border-line bg-card p-6 text-sm text-destructive">
+        <p>{t('posts.pipelineLoadError')}</p>
+        <Button type="button" className="mt-3" onClick={() => void query.refetch()}>{t('posts.pipelineRetryLoad')}</Button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="mt-4">
+      <div className="mb-4 flex flex-wrap gap-3">
+        <SelectField
+          aria-label={t('posts.pipelineFilterNetwork')}
+          value={network}
+          onValueChange={setNetwork}
+          options={[{ value: 'all', label: t('posts.pipelineFilterAll') }, ...networks.map((item) => ({ value: item, label: item }))]}
+          data-testid="pipeline-network-filter"
+        />
+        <SelectField
+          aria-label={t('posts.pipelineFilterPersona')}
+          value={personaId}
+          onValueChange={setPersonaId}
+          options={[{ value: 'all', label: t('posts.pipelineFilterAll') }, ...personaOptions.map((persona) => ({ value: persona.id, label: persona.name }))]}
+          data-testid="pipeline-persona-filter"
+        />
+      </div>
+      <div className="grid gap-3 md:grid-cols-4" data-testid="pipeline-board">
+        {COLUMNS.map((column) => {
+          const cards = visible.filter((post) => pipelineColumn(post.pipelineStatus) === column);
+          return (
+            <section key={column} data-testid={`pipeline-column-${column}`} className={cn('flex max-h-[70vh] flex-col rounded-xl border bg-surface p-3', COLUMN_TONE[column])}>
+              <h2 className="mb-2 flex items-center justify-between text-sm font-semibold text-ink">
+                {t(COLUMN_KEY[column])}
+                <span className="text-xs text-muted-text">{cards.length}</span>
+              </h2>
+              <div className="flex flex-col gap-2 overflow-y-auto">
+                {cards.length === 0 ? <p className="text-xs text-muted-text">{t('posts.pipelineEmpty')}</p> : null}
+                {cards.map((post) => (
+                  <PipelineCard
+                    key={post.id}
+                    post={post}
+                    pending={move.isPending}
+                    scriptOpen={openScript === post.id}
+                    reason={reason}
+                    onToggleScript={() => setOpenScript((current) => (current === post.id ? null : post.id))}
+                    onReason={setReason}
+                    onMove={act}
+                  />
+                ))}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      {move.isError ? <p role="alert" className="mt-3 text-sm text-destructive">{t('posts.pipelineActionError')}</p> : null}
+    </div>
+  );
+}
+
+function PipelineCard({
+  post,
+  pending,
+  scriptOpen,
+  reason,
+  onToggleScript,
+  onReason,
+  onMove,
+}: {
+  post: PipelinePostView;
+  pending: boolean;
+  scriptOpen: boolean;
+  reason: string;
+  onToggleScript: () => void;
+  onReason: (value: string) => void;
+  onMove: (id: string, status: PipelineStatus, withReason?: boolean) => void;
+}): ReactNode {
+  const { t } = useI18n();
+  const when = new Date(post.slotAt);
+  const whenLabel = Number.isNaN(when.getTime()) ? post.slotAt : when.toLocaleString();
+  return (
+    <article data-testid={`pipeline-card-${post.id}`} className="rounded-lg border border-line bg-card p-3 text-sm">
+      <p className="font-semibold text-ink">{post.title ?? t('posts.unknownTitle')}</p>
+      <p className="mt-1 text-xs text-muted-text">{[post.personaName, post.providers.join(', '), whenLabel].filter((part) => part !== null && part !== '').join(' · ')}</p>
+      {post.createdByKeyName !== null ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineKey', { name: post.createdByKeyName })}</p> : null}
+      {post.pipelineStatus === 'prompt' ? <p className="mt-2 text-xs text-muted-text">{t('posts.pipelineGenerating')}</p> : null}
+      {post.pipelineError !== null ? <p className="mt-2 text-xs text-destructive">{post.pipelineError}</p> : null}
+      {post.rejectedReason !== null ? <p className="mt-2 text-xs text-muted-text">{post.rejectedReason}</p> : null}
+      {post.pipelineStatus === 'video_awaiting_approval' && post.mediaRef !== null ? (
+        <p className="mt-2 truncate text-xs text-muted-text">{post.mediaRef}</p>
+      ) : null}
+      {scriptOpen && post.script !== null ? <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-ink">{post.script}</pre> : null}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {post.pipelineStatus === 'prompt_failed' || post.pipelineStatus === 'rejected' ? (
+          <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'prompt')}>{t('posts.retryPrompt')}</Button>
+        ) : null}
+        {post.pipelineStatus === 'script_awaiting_approval' ? (
+          <Button type="button" disabled={pending} onClick={onToggleScript}>{t(scriptOpen ? 'posts.hideScript' : 'posts.viewScript')}</Button>
+        ) : null}
+        {post.pipelineStatus === 'script_awaiting_approval' ? (
+          <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'video_generating')}>{t('posts.approve')}</Button>
+        ) : null}
+        {post.pipelineStatus === 'video_awaiting_approval' ? (
+          <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'scheduled')}>{t('posts.approve')}</Button>
+        ) : null}
+        {post.pipelineStatus === 'script_awaiting_approval' || post.pipelineStatus === 'video_awaiting_approval' ? (
+          <>
+            <input
+              value={reason}
+              onChange={(event) => onReason(event.target.value)}
+              placeholder={t('posts.rejectReason')}
+              className="w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs"
+            />
+            <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'rejected', true)}>{t('posts.reject')}</Button>
+          </>
+        ) : null}
+        {post.pipelineStatus === 'scheduled' ? (
+          <Link href={`/posts/${post.id}`} className="text-xs font-semibold text-ink underline">{t('posts.openDetail')}</Link>
+        ) : null}
+      </div>
+    </article>
+  );
+}

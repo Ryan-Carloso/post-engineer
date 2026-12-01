@@ -25,10 +25,8 @@ vi.mock('@/lib/api', () => ({
   useInstagramAccountsQuery: vi.fn(),
 }));
 
-vi.mock('@/lib/approval-queue', () => ({
-  APPROVAL_QUEUE_LIMIT: 200,
-  useApprovalQueue: vi.fn(() => ({ slots: [], count: 0, isLoading: false, isError: false })),
-  isSlotExpired: vi.fn(() => false),
+vi.mock('@/lib/pipeline-client', () => ({
+  usePipelinePostsQuery: vi.fn(() => ({ data: { posts: [], truncated: false }, isLoading: false, isError: false })),
 }));
 
 vi.mock('@/lib/ui', () => ({

@@ -72,12 +72,17 @@ describe('/api/api-keys endpoints', () => {
       ];
 
       const mockSupabase = {
-        from: vi.fn().mockReturnValue({
-          select: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              order: vi.fn().mockResolvedValue({ data: mockKeys, error: null }),
+        from: vi.fn((table: string) => {
+          if (table === 'api_key_persona_permissions') {
+            return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
+          }
+          return {
+            select: () => ({
+              eq: () => ({
+                order: async () => ({ data: mockKeys, error: null }),
+              }),
             }),
-          }),
+          };
         }),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
