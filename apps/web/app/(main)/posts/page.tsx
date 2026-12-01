@@ -137,7 +137,11 @@ export default function PostsPage() {
     () =>
       [...slotsByDay.values()].flatMap((slots) =>
         slots.map((slot) =>
-          slotToCalendarEvent({ ...slot, status: slotDisplayStatus(slot.status, hasAccess) }, t('posts.unknownTitle')),
+          slotToCalendarEvent(
+            { ...slot, status: slotDisplayStatus(slot.status, hasAccess) },
+            t('posts.unknownTitle'),
+            t('posts.statusAwaitingApproval'),
+          ),
         ),
       ),
     [slotsByDay, t, hasAccess],

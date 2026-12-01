@@ -128,12 +128,14 @@ describe('contracts typecheck', () => {
     const curve: RetentionCurveResponse = {
       success: true,
       points: [{ ratio: 0.01, audienceWatchRatio: 0.5, relativeRetentionPerformance: 1.2 }],
+      drop: { atRatio: 0.4, atSeconds: 21, fromWatch: 0.72, toWatch: 0.3, phase: 'middle' },
       startDate: '2026-11-01',
       endDate: '2026-11-14',
       provisional: false,
     };
     expect(curve.points[0]?.ratio).toBe(0.01);
     expectTypeOf(curve.points[0]).exclude<undefined>().not.toHaveProperty('watchRatio');
+    expectTypeOf(curve.drop).exclude<null>().toHaveProperty('atSeconds');
   });
 
   it('pins the media response field names', () => {

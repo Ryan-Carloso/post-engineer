@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import type { PostEngineerClient } from './client.js';
-import type { PublishExistingInput, PublishExistingResult } from './client-types.js';
+import type { PublishExistingInput, PublishExistingResult, PublishExistingWarning } from './client-types.js';
 import { publishExisting } from './client-publish-existing.js';
 import { readLocalImage } from './local-image.js';
 import { ApiError, getErrorMessage } from './errors.js';
@@ -14,11 +14,25 @@ import { promptDecisionFailure } from './prompt-decision.js';
 import { sanitizeEngineError } from './tools.js';
 import { type McpToolResponse } from './tools-call.js';
 
-function reconnectSentence(result: Extract<PublishExistingResult, { mode: 'scheduled' }>): string {
-  const warning = result.warnings?.find((item) => item.code === 'account_needs_reconnect');
-  if (warning === undefined) return '';
-  const named = warning.accounts.map((account) => `${account.provider} ${account.accountId}`).join(', ');
-  return `Warning account_needs_reconnect: reconnect ${named} before the slot publishes.\n`;
+function warningSentence(warning: PublishExistingWarning): string {
+  if (warning.code === 'account_needs_reconnect') {
+    const named = warning.accounts.map((account) => `${account.provider} ${account.accountId}`).join(', ');
+    return `Warning account_needs_reconnect: reconnect ${named} before the slot publishes.\n`;
+  }
+  const { id, title, similarity } = warning.similarPost;
+  const named = title === null || title.trim() === '' ? `post ${id}` : `post ${id} ("${title}")`;
+  return (
+    `Warning NEAR_DUPLICATE_COPY: the title and description are ${Math.round(similarity * 100)}% similar to ${named} of the same persona. ` +
+    'It still went through; vary the title, hook and description of the next posts, since networks demote repetitive content.\n'
+  );
+}
+
+function warningSentences(result: PublishExistingResult): string {
+  return 'warnings' in result && result.warnings !== undefined ? result.warnings.map(warningSentence).join('') : '';
+}
+
+function warningsJson(result: PublishExistingResult): { warnings?: PublishExistingWarning[] } {
+  return 'warnings' in result && result.warnings !== undefined ? { warnings: result.warnings } : {};
 }
 
 type Resolved<T> = { kind: 'ok'; value: T } | { kind: 'response'; response: McpToolResponse };
@@ -85,14 +99,14 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
     return (
       `${resolved}Scheduled existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already scheduled)' : ''}.\n` +
       `Schedule ${result.scheduleId}.\n${slots}\n` +
-      reconnectSentence(result) +
+      warningSentences(result) +
       JSON.stringify({
         success: true,
         mode: 'scheduled',
         replayed: result.replayed,
         scheduleId: result.scheduleId,
         slots: result.slots,
-        ...(result.warnings === undefined ? {} : { warnings: result.warnings }),
+        ...warningsJson(result),
       })
     );
   }
@@ -100,6 +114,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
     return (
       `${resolved}Held existing ${mediaKind} for approval${result.replayed ? ' (replayed: the same request was already held)' : ''}.\n` +
       `Slot ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}) — approve it in Posts before it publishes.\n` +
+      warningSentences(result) +
       JSON.stringify({
         success: true,
         mode: 'asap',
@@ -107,6 +122,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         held: true,
         approvalRequired: true,
         slot: result.slot,
+        ...warningsJson(result),
       })
     );
   }
@@ -114,6 +130,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
     return (
       `${resolved}This hold was already ${result.slot.status}; nothing new was posted.\n` +
       `Slot ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
+      warningSentences(result) +
       JSON.stringify({
         success: true,
         mode: 'asap',
@@ -121,6 +138,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         held: false,
         approvalRequired: false,
         slot: result.slot,
+        ...warningsJson(result),
       })
     );
   }
@@ -143,7 +161,16 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       : 'some networks failed';
   return (
     `${resolved}Published existing ${mediaKind} (${outcome}).\n${lines.join('\n')}\n` +
-    JSON.stringify({ success: result.success, mode: 'asap', replayed: result.replayed, mediaKind: result.mediaKind, publishes: result.publishes, logId: result.logId })
+    warningSentences(result) +
+    JSON.stringify({
+      success: result.success,
+      mode: 'asap',
+      replayed: result.replayed,
+      mediaKind: result.mediaKind,
+      publishes: result.publishes,
+      logId: result.logId,
+      ...warningsJson(result),
+    })
   );
 }
 

@@ -11,6 +11,7 @@ import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { getYouTubeVideoInfo } from '@/lib/youtube';
 import { AnalyticsAuthError, analyticsDate, queryRetentionCurve, videoSnippet } from '@/lib/youtube-analytics';
 import { UUID, isProvisional, parseRetentionCurveQuery } from '@/lib/metrics/metrics-query';
+import { findRetentionDrop, videoDurationSeconds } from '@/lib/metrics/retention-drop';
 
 const ROUTE = 'GET /api/metrics/retention-curve';
 
@@ -53,7 +54,8 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   try {
     const client = await getAuthenticatedClient(auth.userId, parsed.account);
-    const snippet = videoSnippet(await getYouTubeVideoInfo(client, parsed.video));
+    const videoInfo = await getYouTubeVideoInfo(client, parsed.video);
+    const snippet = videoSnippet(videoInfo);
     if (snippet.channelId !== parsed.account) {
       logger.warn('[api/metrics/retention-curve] video is not on the account channel', { accountId: parsed.account });
       return apiErrorResponse(404, 'Video not found.', { route: ROUTE });
@@ -74,6 +76,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     return NextResponse.json({
       success: true,
       points: result.points,
+      drop: findRetentionDrop(result.points, videoDurationSeconds(videoInfo)),
       startDate: range.startDate,
       endDate: range.endDate,
       provisional: isProvisional(range.endDate, now.toISOString()),

@@ -236,7 +236,7 @@ describe('publishExisting', () => {
       'key-1',
     );
     expect(result).toEqual({
-      mode: 'scheduled',
+      mode: 'scheduled', similarPost: null,
       replayed: false,
       scheduleId: 'schedule-1',
       slots: [{ id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', title: 'T', status: 'ready' }],
@@ -266,7 +266,7 @@ describe('publishExisting', () => {
     );
     const result = await publishExisting(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1');
     expect(result).toEqual({
-      mode: 'asap',
+      mode: 'asap', similarPost: null,
       success: false,
       replayed: true,
       publishes: [
@@ -365,7 +365,7 @@ describe('publishExisting', () => {
       'key-1',
     );
     expect(result).toEqual({
-      mode: 'scheduled',
+      mode: 'scheduled', similarPost: null,
       replayed: true,
       scheduleId: 'schedule-1',
       slots: [
@@ -387,7 +387,7 @@ describe('publishExisting', () => {
       { kind: 'upload', uploadId: 'upload-1' },
       'key-1',
     );
-    expect(result).toEqual({ mode: 'scheduled', replayed: false, scheduleId: 'schedule-1', slots: [] });
+    expect(result).toEqual({ mode: 'scheduled', replayed: false, scheduleId: 'schedule-1', slots: [], similarPost: null });
   });
 
   it('skips malformed slots and keeps the well-formed ones', async () => {
@@ -413,7 +413,7 @@ describe('publishExisting', () => {
       'key-1',
     );
     expect(result).toEqual({
-      mode: 'scheduled',
+      mode: 'scheduled', similarPost: null,
       replayed: false,
       scheduleId: 'schedule-1',
       slots: [{ id: 'slot-2', slotAt: '2026-12-03T20:00:00Z', title: 'T', status: 'ready' }],
@@ -426,7 +426,7 @@ describe('publishExisting', () => {
       vi.fn().mockResolvedValue(jsonResponse({ success: true, mode: 'asap', publishes: 'nope' })),
     );
     const result = await publishExisting(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1');
-    expect(result).toEqual({ mode: 'asap', success: true, replayed: false, publishes: [] });
+    expect(result).toEqual({ mode: 'asap', success: true, replayed: false, publishes: [], similarPost: null });
   });
 
   it('skips malformed providers and account results', async () => {
@@ -455,7 +455,7 @@ describe('publishExisting', () => {
     );
     const result = await publishExisting(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1');
     expect(result).toEqual({
-      mode: 'asap',
+      mode: 'asap', similarPost: null,
       success: true,
       replayed: false,
       publishes: [

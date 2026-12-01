@@ -190,7 +190,7 @@ describe('usePostFilters passes', () => {
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
   });
 
-  it('treats every pending status as scheduled', () => {
+  it('keeps pending and ready on the scheduled filter and leaves awaiting approval out', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
     act(() => {
       result.current.setStatus('scheduled');
@@ -198,8 +198,34 @@ describe('usePostFilters passes', () => {
 
     expect(result.current.passes(makeSlot({ status: 'pending' }))).toBe(true);
     expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
-    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(false);
     expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+  });
+
+  it('keeps only awaiting-approval posts when that status is selected', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    act(() => {
+      result.current.setStatus('awaitingApproval');
+    });
+
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'publishing' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(false);
+  });
+
+  it('keeps awaiting approval out of the paused filter when the account is inactive', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins(), false));
+    act(() => {
+      result.current.setStatus('paused');
+    });
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(false);
+    act(() => {
+      result.current.setStatus('awaitingApproval');
+    });
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
   });
 
   it('filters by the status the card shows, so an inactive account reads as paused', () => {
@@ -333,6 +359,7 @@ describe('PostFiltersBar', () => {
       'posts.allStatuses',
       'posts.groupPublished',
       'posts.groupScheduled',
+      'posts.groupAwaitingApproval',
       'posts.groupFailed',
       'posts.groupInProgress',
       'posts.groupExpired',
