@@ -48,6 +48,7 @@ export interface PipelinePost {
 
 export type PipelineFailure =
   | { status: 400; error: string }
+  | { status: 403; error: string }
   | { status: 403; error: string; code: 'missing_scope'; personaId: string; scope: PipelineScope }
   | { status: 404; error: string }
   | { status: 409; error: string }

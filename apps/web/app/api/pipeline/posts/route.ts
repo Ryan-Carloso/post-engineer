@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { serializeCause } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
@@ -40,7 +41,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   try {
     body = await request.json();
   } catch (error) {
-    logger.warn('[pipeline] create body was not JSON', error instanceof Error ? error : new Error('invalid json'));
+    logger.warn('[pipeline] create body was not JSON', { cause: serializeCause(error) });
     return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {

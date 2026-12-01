@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { serializeCause } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
@@ -15,7 +16,7 @@ function decodePostId(raw: string): string | null {
     const decoded = decodeURIComponent(raw);
     return isPersonaUuid(decoded) ? decoded : null;
   } catch (error) {
-    logger.warn('[pipeline] post id was not decodable', error instanceof Error ? error : new Error('bad id'));
+    logger.warn('[pipeline] post id was not decodable', { cause: serializeCause(error) });
     return null;
   }
 }
@@ -35,7 +36,7 @@ async function patchHandler(
   try {
     body = await request.json();
   } catch (error) {
-    logger.warn('[pipeline] update body was not JSON', error instanceof Error ? error : new Error('invalid json'));
+    logger.warn('[pipeline] update body was not JSON', { cause: serializeCause(error) });
     return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
   }
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
