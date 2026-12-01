@@ -180,7 +180,8 @@ describe('recipe adoption through the registered server', () => {
     await withServer('stdio', async (mcp) => {
       const fetched = await mcp.callTool({ name: 'prompts', arguments: { action: 'get', slug: 'place-spotlight' } });
       expect(texts(fetched)[0]).toContain('pass promptVersionId: "44444444-4444-4444-8444-444444444444"');
-      expect(texts(fetched)[0]).toContain('publish_existing');
+      expect(texts(fetched)[0]).toContain('scripts (action: create)');
+      expect(texts(fetched)[0]).toContain('publish_video (action: publish_existing, mode scheduled)');
       expect(requestHeaders('/api/prompts/place-spotlight')[0]).toMatchObject({ [MCP_RECIPE_HEADER]: 'place-spotlight' });
       await mcp.callTool({ name: 'personas', arguments: { action: 'list' } });
       expect(requestHeaders('/api/persona/list')[0]).toMatchObject({ [MCP_RECIPE_FETCHED_HEADER]: 'place-spotlight' });

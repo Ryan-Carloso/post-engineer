@@ -33,7 +33,7 @@ export interface RunnablePrompt {
 
 export function recipeRunText({ prompt, source, verified, versionId }: RunnablePrompt): string {
   const body = source === 'community' && !verified ? `${COMMUNITY_PROMPT_NOTICE}\n\n${prompt}` : prompt;
-  return `${body}\n\nWhen you schedule a post written from this prompt with publish_video (action: publish_existing), pass promptVersionId: "${versionId}", so experiments (action: results) can compare this prompt.`;
+  return `${body}\n\nWhen you schedule a post written from this prompt with scripts (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${versionId}", so experiments (action: results) can compare this prompt.`;
 }
 
 export function isRecipeSlug(value: unknown): value is string {

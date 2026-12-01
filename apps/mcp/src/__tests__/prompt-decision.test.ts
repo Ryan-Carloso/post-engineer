@@ -138,6 +138,15 @@ describe('publish_existing prompt decision', () => {
     expect(textOf(result)).toContain('mode asap requires noPrompt: true');
   });
 
+  it('explains that asap cannot use a prompt version when both decision fields are supplied', async () => {
+    const result = await handlePublishExisting(
+      publishClient(),
+      publishArgs({ mode: 'asap', publishAt: undefined, promptVersionId: VERSION_ID, noPrompt: true }),
+    );
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('promptVersionId only applies to scheduled posts; mode asap requires noPrompt: true');
+  });
+
   it('rejects asap with neither', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ mode: 'asap', publishAt: undefined }));
     expect(result.isError).toBe(true);

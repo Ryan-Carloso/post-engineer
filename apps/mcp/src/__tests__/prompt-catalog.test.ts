@@ -44,6 +44,15 @@ describe('prompt catalog in the prompts tool description', () => {
     expect(text).toContain('Catalog truncated');
   });
 
+  it('truncates the catalog between prompt lines and keeps the notice within the character cap', () => {
+    const text = formatPromptCatalog([
+      { slug: 'first', description: 'Short description.', source: 'own', verified: false },
+      { slug: 'second', description: 'x'.repeat(2500), source: 'own', verified: false },
+    ]);
+    expect(text).toBe('first: Short description.\nCatalog truncated: call prompts (action: list) for the full catalog.');
+    expect(text.length).toBeLessThanOrEqual(2000);
+  });
+
   it('includes only trusted rows: own prompts and verified prompts, never unverified community prompts', () => {
     const text = formatPromptCatalog([
       { slug: 'mine', description: 'My own prompt.', source: 'own', verified: false },
@@ -102,6 +111,21 @@ describe('prompt catalog in the prompts tool description', () => {
     expect(errorSpy).toHaveBeenCalledTimes(1);
     expect(errorSpy.mock.calls[0]?.[0]).toBe('Failed to load prompt catalog:');
     expect(String(errorSpy.mock.calls[0]?.[1])).toContain('catalog boom');
+  });
+
+
+  it('evicts old credential catalogs after bounded cache churn', async () => {
+    const fetchMock = vi.fn(async () => json(200, { success: true, prompts: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    clientCounter += 1;
+    const firstClient = new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL });
+    await createPostEngineerMcpServerWithCatalog(firstClient);
+    for (let index = 0; index < 300; index += 1) {
+      clientCounter += 1;
+      await createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL }));
+    }
+    await createPostEngineerMcpServerWithCatalog(firstClient);
+    expect(fetchMock).toHaveBeenCalledTimes(302);
   });
 
   it('does not advertise the MCP prompts capability', async () => {

@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { createHash } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -21,6 +22,7 @@ const { default: pkg } = await import('../package.json', { with: { type: 'json' 
 export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
+const PROMPT_CATALOG_CACHE_MAX_ENTRIES = 256;
 const catalogByCredential = new Map<string, Promise<string>>();
 const catalogByClient = new WeakMap<object, Promise<string>>();
 
@@ -34,24 +36,27 @@ async function fetchPromptCatalog(client: PostEngineerClient): Promise<string> {
 }
 
 function loadPromptCatalog(client: PostEngineerClient): Promise<string> {
-  let credential: string | null = null;
-  try {
-    const authorization = client.getHeaders(false).Authorization;
-    if (authorization !== undefined) credential = `${client.baseUrl}|${authorization}`;
-  } catch {
-    credential = null;
-  }
-  if (credential !== null) {
-    const cached = catalogByCredential.get(credential);
+  const authorization = client.getHeaders(false).Authorization;
+  if (authorization === undefined) {
+    const cached = catalogByClient.get(client);
     if (cached !== undefined) return cached;
     const pending = fetchPromptCatalog(client);
-    catalogByCredential.set(credential, pending);
+    catalogByClient.set(client, pending);
     return pending;
   }
-  const cached = catalogByClient.get(client);
-  if (cached !== undefined) return cached;
+  const credential = createHash('sha256').update(`${client.baseUrl}|${authorization}`).digest('hex');
+  const cached = catalogByCredential.get(credential);
+  if (cached !== undefined) {
+    catalogByCredential.delete(credential);
+    catalogByCredential.set(credential, cached);
+    return cached;
+  }
   const pending = fetchPromptCatalog(client);
-  catalogByClient.set(client, pending);
+  catalogByCredential.set(credential, pending);
+  if (catalogByCredential.size > PROMPT_CATALOG_CACHE_MAX_ENTRIES) {
+    const oldestCredential = catalogByCredential.keys().next().value;
+    if (oldestCredential !== undefined) catalogByCredential.delete(oldestCredential);
+  }
   return pending;
 }
 

@@ -12,8 +12,7 @@ export async function promptDecisionFailure(client: PostEngineerClient, decision
   const hasNoPrompt = decision.noPrompt === true;
   let reason: string | null = null;
   if (decision.mode === 'asap') {
-    if (hasPrompt && hasNoPrompt) reason = 'both promptVersionId and noPrompt were given';
-    else if (hasPrompt) reason = 'promptVersionId only applies to scheduled posts; mode asap requires noPrompt: true';
+    if (hasPrompt) reason = 'promptVersionId only applies to scheduled posts; mode asap requires noPrompt: true';
     else if (!hasNoPrompt) reason = 'neither promptVersionId nor noPrompt was given; mode asap requires noPrompt: true';
   } else if (hasPrompt && hasNoPrompt) {
     reason = 'both promptVersionId and noPrompt were given';

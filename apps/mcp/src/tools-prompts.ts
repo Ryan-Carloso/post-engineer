@@ -71,14 +71,24 @@ export function formatPromptCatalog(
   prompts: Array<{ slug: string; description: string; source: string; verified: boolean }>,
 ): string {
   const trusted = prompts.filter((prompt) => prompt.source === 'own' || prompt.verified === true);
-  const lines = trusted.slice(0, PROMPT_CATALOG_MAX_ENTRIES).map((prompt) => `${prompt.slug}: ${prompt.description}`);
-  let text = lines.join('\n');
-  let truncated = trusted.length > PROMPT_CATALOG_MAX_ENTRIES;
-  if (text.length > PROMPT_CATALOG_MAX_CHARS) {
-    text = text.slice(0, PROMPT_CATALOG_MAX_CHARS);
-    truncated = true;
+  const entries = trusted.slice(0, PROMPT_CATALOG_MAX_ENTRIES);
+  const truncationNotice = 'Catalog truncated: call prompts (action: list) for the full catalog.';
+  let text = '';
+  let truncated = trusted.length > entries.length;
+  for (const [index, prompt] of entries.entries()) {
+    const line = `${prompt.slug}: ${prompt.description}`;
+    const nextText = text.length === 0 ? line : `${text}\n${line}`;
+    const moreEntries = index < entries.length - 1 || truncated;
+    const noticeLength = moreEntries ? truncationNotice.length + 1 : 0;
+    if (nextText.length + noticeLength > PROMPT_CATALOG_MAX_CHARS) {
+      truncated = true;
+      break;
+    }
+    text = nextText;
   }
-  return truncated ? `${text}\nCatalog truncated: call prompts (action: list) for the full catalog.` : text;
+  if (!truncated) return text;
+  if (text.length === 0) return truncationNotice;
+  return `${text}\n${truncationNotice}`;
 }
 
 export const GetPromptShape = {
