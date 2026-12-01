@@ -8,6 +8,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { RetentionCurveChart } from '@/components/ui/retention-curve-chart';
 import type { MetricsRowView } from '@/lib/metrics/metrics-query';
 import { useRetentionCurveQuery } from '@/lib/metrics/metrics-dashboard';
+import { RetentionDropNote } from './retention-drop-note';
 
 const AMBER_CHIP = 'rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-semibold text-warning';
 
@@ -117,12 +118,16 @@ function RetentionCurvePanel({ accountId, videoId }: { accountId: string; videoI
     body = <p className="text-xs text-muted-text">{t('metrics.curveEmpty')}</p>;
   } else {
     body = (
-      <RetentionCurveChart
-        points={result.points}
-        watchingLabel={t('metrics.curveWatching')}
-        relativeLabel={t('metrics.curveRelative')}
-        axisLabel={(percent) => t('metrics.curveAxis', { percent })}
-      />
+      <>
+        <RetentionCurveChart
+          points={result.points}
+          watchingLabel={t('metrics.curveWatching')}
+          relativeLabel={t('metrics.curveRelative')}
+          axisLabel={(percent) => t('metrics.curveAxis', { percent })}
+          dropMarker={result.drop === null ? null : { atRatio: result.drop.atRatio, label: t('metrics.curveDropMarker') }}
+        />
+        <RetentionDropNote drop={result.drop} />
+      </>
     );
   }
   return <div className="rounded-xl border border-hairline bg-surface p-3">{body}</div>;

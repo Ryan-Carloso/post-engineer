@@ -3,6 +3,7 @@ import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import { DESTRUCTIVE, READ_ONLY } from './tool-annotations.js';
 import { POINTER_POSTS_SCHEDULES } from './server-instructions.js';
+import { RETENTION_CURVE_DESCRIPTION } from './retention-curve-description.js';
 import {
   CancelScheduleShape,
   DeleteSlotShape,
@@ -87,7 +88,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
 
   server.tool(
     'insights',
-    actionDescription('How your posts performed. post_metrics: per-network metrics of published posts (views, likes, comments, average view duration, published date), filterable by persona, network, account and window. last_day: the views and engagement each video gained in the last 24 hours (the difference between two daily readings, not a lifetime total), with totals, filterable by persona, network and account; a video published less than 24 hours ago counts everything since publishing, a video with no reading from about a day earlier lands in skipped.noBaseline, and a counter that went backwards counts as 0 (counterResets). retention_curve: the YouTube audience retention curve of one post.', INSIGHTS_SPECS),
+    actionDescription('How your posts performed. post_metrics: per-network metrics of published posts (views, likes, comments, average view duration, published date), filterable by persona, network, account and window. last_day: the views and engagement each video gained in the last 24 hours (the difference between two daily readings, not a lifetime total), with totals, filterable by persona, network and account; a video published less than 24 hours ago counts everything since publishing, a video with no reading from about a day earlier lands in skipped.noBaseline, and a counter that went backwards counts as 0 (counterResets). ' + RETENTION_CURVE_DESCRIPTION, INSIGHTS_SPECS),
     actionShape(INSIGHTS_SPECS),
     READ_ONLY,
     byAction(

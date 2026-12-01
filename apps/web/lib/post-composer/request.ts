@@ -1,3 +1,4 @@
+import { NearDuplicateCopyWarningSchema, type NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
 import type { MediaContentType, SubmissionPlan } from './compose';
@@ -30,13 +31,16 @@ interface ScheduledSlotSummary {
   status: string;
 }
 
+export type SimilarPost = NearDuplicateCopyWarning['similarPost'];
+
 export type PublishResult =
-  | { mode: 'asap'; success: boolean; replayed: boolean; publishes: ProviderPublish[] }
+  | { mode: 'asap'; success: boolean; replayed: boolean; publishes: ProviderPublish[]; similarPost: SimilarPost | null }
   | {
       mode: 'scheduled';
       replayed: boolean;
       scheduleId: string;
       slots: ScheduledSlotSummary[];
+      similarPost: SimilarPost | null;
     };
 
 export type ComposerRequestStage = 'mint' | 'upload' | 'complete' | 'publish';
@@ -250,6 +254,15 @@ function parseSlots(value: unknown): ScheduledSlotSummary[] {
   return slots;
 }
 
+function parseSimilarPost(warnings: unknown): SimilarPost | null {
+  if (!Array.isArray(warnings)) return null;
+  for (const warning of warnings) {
+    const parsed = NearDuplicateCopyWarningSchema.safeParse(warning);
+    if (parsed.success) return parsed.data.similarPost;
+  }
+  return null;
+}
+
 export async function publishExisting(
   plan: SubmissionPlan,
   media: UploadedMedia,
@@ -285,6 +298,7 @@ export async function publishExisting(
       replayed: payload.replayed === true,
       scheduleId,
       slots: parseSlots(payload.slots),
+      similarPost: parseSimilarPost(payload.warnings),
     };
   }
   if (payload.mode !== 'asap') {
@@ -295,5 +309,6 @@ export async function publishExisting(
     success: payload.success === true,
     replayed: payload.replayed === true,
     publishes: parsePublishes(payload.publishes),
+    similarPost: parseSimilarPost(payload.warnings),
   };
 }

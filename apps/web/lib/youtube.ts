@@ -179,7 +179,7 @@ export async function getYouTubeVideoInfo(
   const youtube = getYouTubeClient(authClient);
 
   const response = await youtube.videos.list({
-    part: ['snippet', 'status', 'statistics'],
+    part: ['snippet', 'status', 'statistics', 'contentDetails'],
     id: [videoId]
   });
 

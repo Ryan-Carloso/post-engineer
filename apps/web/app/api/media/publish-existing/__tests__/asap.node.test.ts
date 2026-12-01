@@ -37,7 +37,9 @@ vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   };
 });
 
-import { PartialPublishError, publishHeldMedia } from '../asap';
+vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+
+import { PartialPublishError, asapReplayResponse, publishExistingMediaAsap, publishHeldMedia } from '../asap';
 
 describe('PartialPublishError', () => {
   it('scrubs the upstream error text in its message and keeps the raw cause', () => {
@@ -100,6 +102,7 @@ function imageCtx(): PublishExistingContext {
     },
     accountIds,
     reconnectWarning: null,
+    copyWarning: null,
     uploadRow: null,
     image: { buffer: Buffer.from([9]), contentType: 'image/jpeg' },
     logId: 'log-1',
@@ -187,5 +190,62 @@ describe('publishHeldMedia', () => {
 
       expect(mockRemove).toHaveBeenCalledWith(['user-1/upload-1.mp4']);
     });
+  });
+});
+
+describe('publishExistingMediaAsap near-duplicate copy warning', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockBuildExistingMediaForm.mockImplementation(() => new FormData());
+  });
+
+  it('publishes and returns the warning naming the similar post', async () => {
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Held image', similarity: 0.75 },
+    };
+    const ctx = imageCtx();
+    ctx.copyWarning = copyWarning;
+
+    const response = await publishExistingMediaAsap(ctx, null);
+
+    expect(mockDispatchPublish).toHaveBeenCalledTimes(2);
+    await expect(response.json()).resolves.toMatchObject({ success: true, mode: 'asap', warnings: [copyWarning] });
+  });
+
+  it('omits warnings when the copy is new', async () => {
+    const response = await publishExistingMediaAsap(imageCtx(), null);
+
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+});
+
+describe('asapReplayResponse', () => {
+  it('keeps the near-duplicate copy warning on a ledger replay', async () => {
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Held image', similarity: 0.75 },
+    };
+    const input = {
+      media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
+      publishing: { mode: 'asap', providers: ['youtube'] },
+    } as unknown as Parameters<typeof asapReplayResponse>[0];
+    const ledger = { client: {} as never, partitions: new Map() } as unknown as Parameters<typeof asapReplayResponse>[3];
+
+    const response = asapReplayResponse(input, 'user-1', 'log-1', ledger, copyWarning);
+
+    await expect(response.json()).resolves.toMatchObject({ replayed: true, warnings: [copyWarning] });
+  });
+
+  it('omits warnings when the copy is new', async () => {
+    const input = {
+      media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
+      publishing: { mode: 'asap', providers: ['youtube'] },
+    } as unknown as Parameters<typeof asapReplayResponse>[0];
+    const ledger = { client: {} as never, partitions: new Map() } as unknown as Parameters<typeof asapReplayResponse>[3];
+
+    const response = asapReplayResponse(input, 'user-1', 'log-1', ledger);
+
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });
 });

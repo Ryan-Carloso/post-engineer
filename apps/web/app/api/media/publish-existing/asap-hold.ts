@@ -13,14 +13,21 @@ import {
 import type { PublishExistingContext } from './context';
 import { buildSlotRows } from './slot-rows';
 import { loadReplaySlots } from './replay';
+import { warningsField } from './warnings-field';
+import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 
-function holdResponse(slot: { id: string; slotAt: string; status: string }, replayed: boolean): NextResponse {
+function holdResponse(
+  slot: { id: string; slotAt: string; status: string },
+  replayed: boolean,
+  copyWarning: NearDuplicateCopyWarning | null = null,
+): NextResponse {
   return NextResponse.json({
     success: true,
     mode: 'asap',
     approvalRequired: slot.status === 'awaiting_approval',
     ...(replayed ? { replayed: true } : {}),
     slot: { id: slot.id, slotAt: slot.slotAt, status: slot.status },
+    ...warningsField(copyWarning),
   });
 }
 
@@ -29,6 +36,7 @@ export async function replayAsapHold(
   scheduleId: string,
   userId: string,
   route: string,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): Promise<NextResponse | null> {
   const loaded = await loadReplaySlots(supabase, scheduleId, userId, route, 'id, slot_at, status');
   if (loaded === null) return null;
@@ -41,6 +49,7 @@ export async function replayAsapHold(
       status: typeof first.status === 'string' ? first.status : 'awaiting_approval',
     },
     true,
+    copyWarning,
   );
 }
 
@@ -74,7 +83,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   if (scheduleError) {
     await discardStagedImage(supabase, media, scheduleId, userId);
     if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replayAsapHold(supabase, scheduleId, userId, route);
+      const replay = await replayAsapHold(supabase, scheduleId, userId, route, ctx.copyWarning);
       if (replay !== null) return replay;
     }
     logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
@@ -114,5 +123,6 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
       status: 'awaiting_approval',
     },
     false,
+    ctx.copyWarning,
   );
 }
