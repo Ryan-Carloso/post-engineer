@@ -14,6 +14,7 @@ import { AccessNotice } from '@/components/access-notice';
 import { BetaUsage } from '@/components/beta-usage';
 import { PIPELINE_LIST_LIMIT } from '@/lib/pipeline-contract';
 import { usePipelinePostsQuery } from '@/lib/pipeline-client';
+import { useMounted } from '@/hooks/use-mounted';
 import { pipelineAttentionCount } from '@/app/(main)/posts/pipeline-board';
 import {
   AccountsIcon,
@@ -60,6 +61,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 const MainSidebar = () => {
   const pathname = usePathname();
   const { t } = useI18n();
+  const mounted = useMounted();
   const pipeline = usePipelinePostsQuery();
   const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
 
@@ -93,7 +95,7 @@ const MainSidebar = () => {
             key={item.href}
             item={item}
             isActive={isNavActive(item.href, pathname)}
-            badgeCount={item.href === '/posts' ? attention : 0}
+            badgeCount={item.href === '/posts' && mounted ? attention : 0}
           />
         ))}
       </nav>
@@ -157,6 +159,7 @@ const MOBILE_TAB_CLASS = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1
 const MobileNavigation = () => {
   const { t } = useI18n();
   const pathname = usePathname();
+  const mounted = useMounted();
   const pipeline = usePipelinePostsQuery();
   const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
   const [moreOpen, setMoreOpen] = useState(false);
@@ -183,7 +186,7 @@ const MobileNavigation = () => {
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = isNavActive(tab.href, pathname) && !moreActive;
-        const tabBadgeCount = tab.href === '/posts' ? attention : 0;
+        const tabBadgeCount = tab.href === '/posts' && mounted ? attention : 0;
         const tabBadgeLabel =
           tabBadgeCount >= PIPELINE_LIST_LIMIT ? `${PIPELINE_LIST_LIMIT}+` : String(tabBadgeCount);
         return (

@@ -7,6 +7,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { pipelineColumn, PIPELINE_ATTENTION_STATUSES, type PipelineColumn, type PipelineStatus } from '@/lib/pipeline-contract';
 import { usePipelineMoveMutation, usePipelinePostsQuery, type PipelineMoveInput, type PipelinePostView } from '@/lib/pipeline-client';
+import { useMounted } from '@/hooks/use-mounted';
 import { usePersonaListQuery } from '@/lib/api';
 import { SelectField } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ function toDatetimeLocalValue(iso: string): string {
 
 export function PipelineBoard(): ReactNode {
   const { t } = useI18n();
+  const mounted = useMounted();
   const query = usePipelinePostsQuery();
   const personas = usePersonaListQuery();
   const move = usePipelineMoveMutation();
@@ -59,7 +61,7 @@ export function PipelineBoard(): ReactNode {
     move.mutate({ id, status, ...fields });
   };
 
-  if (query.isPending) {
+  if (!mounted || query.isPending) {
     return (
       <div className="mt-4 rounded-xl border border-line bg-card p-6 text-sm text-muted-text" data-testid="pipeline-loading">
         {t('posts.pipelineLoading')}

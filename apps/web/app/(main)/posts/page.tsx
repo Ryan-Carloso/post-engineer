@@ -31,6 +31,7 @@ import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
 import { PipelineBoard, pipelineAttentionCount } from './pipeline-board';
 import { usePipelinePostsQuery } from '@/lib/pipeline-client';
+import { useMounted } from '@/hooks/use-mounted';
 
 const MOBILE_QUERY = '(max-width: 767px)';
 
@@ -53,6 +54,7 @@ export default function PostsPage() {
   const router = useRouter();
   const pathname = usePathname();
   const tab = searchParams.get('tab') === 'calendario' ? 'calendario' : 'pipeline';
+  const mounted = useMounted();
   const pipelineQuery = usePipelinePostsQuery();
   const attention = pipelineAttentionCount(pipelineQuery.data?.posts ?? []);
   const todayKey = dayKey(new Date());
@@ -212,7 +214,7 @@ export default function PostsPage() {
           onClick={() => router.replace(`${pathname}?tab=pipeline`)}
         >
           {t('posts.tabPipeline')}
-          {attention > 0 ? <span data-testid="pipeline-tab-badge" className="ml-2 rounded-full bg-warning-soft px-1.5 text-xs text-warning">{attention}</span> : null}
+          {mounted && attention > 0 ? <span data-testid="pipeline-tab-badge" className="ml-2 rounded-full bg-warning-soft px-1.5 text-xs text-warning">{attention}</span> : null}
         </button>
         <button
           type="button"

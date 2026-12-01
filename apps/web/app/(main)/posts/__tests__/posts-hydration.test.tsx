@@ -165,4 +165,51 @@ describe('posts hydration probe', () => {
     const errors = await hydrateAndCollect();
     expect(errors.join('\n')).not.toContain('Hydration');
   });
+
+  it('hydrates without a mismatch when pipeline data lands during hydration', async () => {
+    loadingMocks();
+    const errors: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+      errors.push(args.map((arg) => String(arg)).join(' '));
+    });
+    try {
+      const tree = (
+        <Providers>
+          <AppShell>
+            <PostsPage />
+          </AppShell>
+        </Providers>
+      );
+      const html = renderToString(tree);
+      const container = document.createElement('div');
+      document.body.appendChild(container);
+      container.innerHTML = html;
+      const post = {
+        id: '11111111-1111-4111-8111-111111111111',
+        title: 'Roteiro da manhã',
+        pipelineStatus: 'script_awaiting_approval',
+        pipelineError: null,
+        script: 'Acorda e grava.',
+        rejectedReason: null,
+        slotAt: new Date().toISOString(),
+        status: 'pending',
+        personaId: 'persona-e2e-1',
+        personaName: 'E2E Persona',
+        providers: ['youtube'],
+        createdByKeyId: 'key-1',
+        createdByKeyName: 'Agente',
+        mediaKind: null,
+        mediaRef: null,
+      };
+      vi.mocked(usePipelinePostsQuery).mockReturnValue({ data: { posts: [post], truncated: false }, isPending: false, isLoading: false, isError: false, refetch: vi.fn() } as never);
+      vi.mocked(usePersonaListQuery).mockReturnValue({ data: [{ id: 'persona-e2e-1', name: 'E2E Persona' }], isLoading: false, isError: false, refetch: vi.fn() } as never);
+      const root = hydrateRoot(container, tree);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      root.unmount();
+      container.remove();
+    } finally {
+      spy.mockRestore();
+    }
+    expect(errors.join('\n')).not.toContain('Hydration');
+  });
 });
