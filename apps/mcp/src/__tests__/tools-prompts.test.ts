@@ -323,15 +323,14 @@ describe('startup catalog and run context over MCP', () => {
 
   it('appends the topic as a Context for this run block', async () => {
     const result = await handleGetPrompt(client(), { slug: 'daily-news', topic: 'sourdough basics' });
-    expect(result.isError).toBeFalsy();
-    expect(textOf(result)).toContain('Context for this run:');
-    expect(textOf(result)).toContain('- Topic: sourdough basics');
+    const expected = `${recipeRunText({ slug: 'daily-news', prompt: PROMPT_TEXT['daily-news'] ?? '', source: 'own', visibility: 'public', verified: false, versionId: VERSION_ID })}\n\nContext for this run:\n- Topic: sourdough basics`;
+    expect(result).toEqual({ content: [{ type: 'text', text: expected }] });
   });
 
   it('appends the resolved persona to the run context', async () => {
     const result = await handleGetPrompt(client(), { slug: 'daily-news', persona: 'Maria' });
-    expect(result.isError).toBeFalsy();
-    expect(textOf(result)).toContain('- Persona: Maria (11111111-1111-4111-8111-111111111111)');
+    const expected = `${recipeRunText({ slug: 'daily-news', prompt: PROMPT_TEXT['daily-news'] ?? '', source: 'own', visibility: 'public', verified: false, versionId: VERSION_ID })}\n\nContext for this run:\n- Persona: Maria (11111111-1111-4111-8111-111111111111)`;
+    expect(result).toEqual({ content: [{ type: 'text', text: expected }] });
   });
 
   it('rejects an unknown persona with the refs error', async () => {
