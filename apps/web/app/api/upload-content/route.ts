@@ -8,12 +8,15 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { publishContent } from '@/lib/upload/publish-content';
 import { SOCIAL_PROVIDERS, isSocialProvider } from '@/lib/providers/registry';
+import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { boundedFormDataFailureResponse, readBoundedFormData } from '@/lib/upload/bounded-form-data';
 import { UPLOAD_CONTENT_MAX_BODY_BYTES } from '@/lib/upload/upload-content-limits';
 
 type UploadAuth =
-  | { kind: 'session'; userId: string; isApiKey?: boolean; approvalMode?: ApprovalMode }
+  | { kind: 'session'; userId: string; isApiKey?: boolean; keyId?: string; personaIds?: string[] | null; approvalMode?: ApprovalMode }
   | { kind: 'denied'; error: NextResponse };
 
 async function authenticateUpload(request: NextRequest): Promise<UploadAuth> {
@@ -23,6 +26,8 @@ async function authenticateUpload(request: NextRequest): Promise<UploadAuth> {
       kind: 'session',
       userId: session.auth.userId,
       isApiKey: session.auth.isApiKey,
+      keyId: session.auth.keyId,
+      personaIds: session.auth.personaIds,
       approvalMode: session.auth.approvalMode,
     };
   }
@@ -42,12 +47,6 @@ async function postHandler(request: NextRequest) {
   try {
     const upload = await authenticateUpload(request);
     if (upload.kind === 'denied') return upload.error;
-    if (upload.isApiKey === true && upload.approvalMode === 'approval') {
-      return NextResponse.json(
-        { success: false, error: 'Approval-mode API keys cannot publish directly.' },
-        { status: 403 },
-      );
-    }
 
     const bounded = await readBoundedFormData(request, UPLOAD_CONTENT_MAX_BODY_BYTES);
     if (!bounded.ok) return boundedFormDataFailureResponse(bounded);
@@ -60,6 +59,29 @@ async function postHandler(request: NextRequest) {
       throw new ValidationError(
         `Invalid provider. Use one of: ${SOCIAL_PROVIDERS.join(', ')}`,
         'provider',
+      );
+    }
+
+    const accountIds = formData
+      .getAll(PUBLISH_ACCOUNT_FIELDS[provider])
+      .filter((accountId): accountId is string => typeof accountId === 'string');
+    const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), upload, provider, accountIds);
+    if (!gate.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: gate.failure.error,
+          ...(gate.failure.code !== undefined
+            ? { code: gate.failure.code, personaId: gate.failure.personaId, scope: gate.failure.scope }
+            : {}),
+        },
+        { status: gate.failure.status },
+      );
+    }
+    if (gate.approvalMode === 'approval') {
+      return NextResponse.json(
+        { success: false, error: 'Approval-mode API keys cannot publish directly.' },
+        { status: 403 },
       );
     }
 

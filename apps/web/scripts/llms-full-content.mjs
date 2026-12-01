@@ -10,6 +10,7 @@ export const TOOL_DESCRIPTIONS = [
   ['publish_video', 'Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time.'],
   ['prompts', 'The prompt library: list and read prompts, and create, update, delete and restore your own, with version history.'],
   ['tool_config', 'Read and save the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned.'],
+  ['pipeline_posts', 'Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. A missing persona permission returns 403 and the post stays where it is.'],
 ];
 
 export const MORE_SECTION = [

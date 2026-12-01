@@ -5,7 +5,8 @@ import type { ReactNode } from 'react';
 import type { ApiKeyItem } from '@/lib/api-keys-client';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
-import type { PickerPersona } from '@/components/ui/api-key-persona-picker';
+import type { PermissionPersona } from '@/components/ui/api-key-permissions-form';
+import { grantIsAutomatic } from '@/lib/pipeline-permissions';
 
 const MAX_VISIBLE_KEYS = 4;
 
@@ -58,7 +59,7 @@ export default function ApiKeysTable({
   onRevoke,
 }: {
   keys: ApiKeyItem[];
-  personas: PickerPersona[];
+  personas: PermissionPersona[];
   busy: boolean;
   onEdit: (id: string) => void;
   onRevoke: (id: string) => void;
@@ -68,9 +69,18 @@ export default function ApiKeysTable({
   const visibleKeys = showAll ? keys : keys.slice(0, MAX_VISIBLE_KEYS);
   const personaNames = new Map(personas.map((persona) => [persona.id, persona.name]));
 
-  const modeLabel = (key: ApiKeyItem): string =>
-    key.approvalMode === 'approval' ? t('apiKeys.modeApproval') : t('apiKeys.modeYolo');
   const scopeLabel = (key: ApiKeyItem): string => {
+    const permissions = key.personaPermissions ?? [];
+    if (permissions.length > 0) {
+      return permissions
+        .flatMap((grant) => {
+          const name = personaNames.get(grant.personaId);
+          if (name === undefined) return [];
+          const access = grantIsAutomatic(grant.scopes) ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
+          return [`${name}: ${access}`];
+        })
+        .join(' · ');
+    }
     if (key.personaIds === null || key.personaIds === undefined) return t('apiKeys.scopeAll');
     const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
     return t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') });
@@ -86,7 +96,6 @@ export default function ApiKeysTable({
         <thead>
           <tr className="border-b border-hairline text-left text-xs font-semibold text-muted-text">
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colName')}</th>
-            <th className="px-4 py-3 font-semibold">{t('apiKeys.colMode')}</th>
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colPersonas')}</th>
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colLastUsed')}</th>
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colStatus')}</th>
@@ -102,7 +111,6 @@ export default function ApiKeysTable({
                   <span className="block font-semibold text-ink">{key.name}</span>
                   <span className="mt-0.5 block font-mono text-xs text-faint">{key.keyPrefix}</span>
                 </td>
-                <td className="px-4 py-3.5 text-muted-text">{modeLabel(key)}</td>
                 <td className="px-4 py-3.5 text-muted-text" data-testid={`api-key-scope-${key.id}`}>
                   {scopeLabel(key)}
                 </td>
@@ -139,7 +147,6 @@ export default function ApiKeysTable({
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-text">
                   <span className="font-mono">{key.keyPrefix}</span>
-                  <span>{modeLabel(key)}</span>
                   <span>{scopeLabel(key)}</span>
                   <span>
                     {key.lastUsedAt

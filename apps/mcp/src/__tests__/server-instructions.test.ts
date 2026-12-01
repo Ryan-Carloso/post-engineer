@@ -8,6 +8,7 @@ import {
   POINTER_HISTORY,
   POINTER_IMAGES,
   POINTER_PERSONA_ACCOUNTS,
+  POINTER_PIPELINE,
   POINTER_POSTS_SCHEDULES,
   ROUTING_LIFECYCLE,
   SERVER_INSTRUCTIONS,
@@ -90,6 +91,13 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_POSTS_SCHEDULES);
     expect(POINTER_POSTS_SCHEDULES).toContain('use posts');
     expect(POINTER_POSTS_SCHEDULES).toContain('use schedules');
+  });
+
+  it('answers where pipeline posts live', () => {
+    expect(SERVER_INSTRUCTIONS).toContain(POINTER_PIPELINE);
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: create)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: update_status)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: list)');
   });
 
   it('answers where to rebind persona accounts', () => {

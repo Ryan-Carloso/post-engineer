@@ -308,6 +308,35 @@ export const operationSchemas = {
     }, ['accounts']),
     response: success({ defaults: anyObject }),
   },
+  'GET /api/pipeline/posts': {
+    description: 'Pipeline posts for the personas this key can access. The server stores them; it does not generate media.',
+    query: [{ name: 'personaId', required: false }, { name: 'provider', required: false, enum: providers }],
+    response: success({
+      posts: { type: 'array', items: anyObject },
+      truncated: { type: 'boolean' },
+    }),
+    extraResponses: { 403: 'Missing scope for the persona.' },
+  },
+  'POST /api/pipeline/posts': {
+    description: 'Create a pipeline post in the prompt stage. Requires scripts:create on the persona.',
+    request: object({ personaId: str, title: str }, ['personaId', 'title']),
+    response: success({ post: anyObject }),
+    extraResponses: { 403: 'Missing scope scripts:create for the persona.' },
+  },
+  'PATCH /api/pipeline/posts/[id]': {
+    description: 'Move a pipeline post. A missing scope returns 403 and the post stays in its current stage.',
+    request: object({
+      status: { type: 'string', enum: ['prompt', 'prompt_failed', 'script_awaiting_approval', 'video_generating', 'video_awaiting_approval', 'scheduled', 'rejected'] },
+      script: str,
+      error: str,
+      reason: str,
+      uploadId: str,
+      publishAt: str,
+      publishNow: { type: 'boolean' },
+    }, ['status']),
+    response: success({ post: anyObject }),
+    extraResponses: { 403: 'Missing scope for the persona.', 409: 'That status change is not allowed.' },
+  },
   'POST /api/upload-content': {
     contentType: multipart,
     description: 'Provider-specific form fields (video file, title, caption) are read by the provider handler; see the MCP publish_video (action: from_file) tool.',

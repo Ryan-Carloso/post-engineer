@@ -110,7 +110,7 @@ Never widen an allowlist, ignore list, exclusion, threshold or entry list, and n
 - Secrets (bearer tokens, app passwords, URL userinfo, upstream errors) never reach output/logs — redact raw, encoded and JSON forms; cap upstream bodies.
 - HTTPS or loopback-only URLs, normalized; OAuth `auth_url` must be https.
 - Empty 2xx → `{ ok: true }`; non-JSON 2xx → error. Every fetch has an `AbortSignal` timeout (files: 120s).
-- Tools are intent tools (11, each with an `action`), not one per endpoint. Each registers from its `intent-*.ts` module via `byAction({ action: handler }, SPECS, 'tool')` (`action-tool.ts`): one flat advertised schema, a strict per-action re-parse, no defaults on the flat shape. Persona and account fields take a name or an id (`refs.ts`: exact match, candidates on ambiguity, never a guess). Actions that read a local file are stdio-only. Shared limits live in one module.
+- Tools are intent tools (12, each with an `action`), not one per endpoint. Each registers from its `intent-*.ts` module via `byAction({ action: handler }, SPECS, 'tool')` (`action-tool.ts`): one flat advertised schema, a strict per-action re-parse, no defaults on the flat shape. Persona and account fields take a name or an id (`refs.ts`: exact match, candidates on ambiguity, never a guess). Actions that read a local file are stdio-only. Shared limits live in one module.
 - Bounded memory: `stat()` before reading files, read sequentially; argument checks before any file read.
 - No test-only seams on production interfaces — inject via options (`now: () => Date`).
 

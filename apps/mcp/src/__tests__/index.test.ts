@@ -29,6 +29,7 @@ const ACTIONS: Record<string, string[]> = {
   experiments: ['results'],
   prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
+  pipeline_posts: ['create', 'list', 'update_status'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 
@@ -53,7 +54,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 11 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 12 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 

@@ -9,6 +9,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
+import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { parsePublishBody, publishUploadedVideo } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
@@ -28,9 +29,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const limited = await applyRateLimit(request, RATE_LIMITS.publishById, auth.userId);
   if (limited) return limited;
-  if (auth.isApiKey === true && auth.approvalMode === 'approval') {
-    return apiErrorResponse(403, 'Approval-mode API keys cannot publish directly.', { route: ROUTE });
-  }
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
 
@@ -47,6 +45,20 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   try {
     const input = parsePublishBody(body);
+    const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), auth, input.provider, input.accountIds);
+    if (!gate.ok) {
+      return apiErrorResponse(gate.failure.status, gate.failure.error, {
+        route: ROUTE,
+        code: gate.failure.code,
+        extra:
+          gate.failure.personaId !== undefined
+            ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
+            : undefined,
+      });
+    }
+    if (gate.approvalMode === 'approval') {
+      return apiErrorResponse(403, 'Approval-mode API keys cannot publish directly.', { route: ROUTE });
+    }
     await assertUploadNotScheduled(createSupabaseServiceClient(), auth.userId, input.uploadId);
     const response = await publishUploadedVideo(
       createSupabaseVideoUploadStore(),

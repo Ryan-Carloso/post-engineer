@@ -42,7 +42,12 @@ vi.mock('next/image', () => ({
 const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: vi.fn(() => ({ push: pushMock })),
+  useRouter: vi.fn(() => ({ push: pushMock, replace: vi.fn() })),
+  usePathname: vi.fn(() => '/posts'),
+  useSearchParams: () => new URLSearchParams('tab=calendario'),
+}));
+vi.mock('@/lib/pipeline-client', () => ({
+  usePipelinePostsQuery: () => ({ data: { posts: [], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
 
 vi.mock('@/lib/logger', () => ({

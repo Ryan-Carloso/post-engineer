@@ -39,7 +39,7 @@ import { DEFAULT_POSTHOG_HOST } from '@/lib/posthog-config';
 
 const misconfiguredHost = 'phc_notARealProjectKey0000000000000000000000000';
 
-async function loadClient(host: string | undefined): Promise<void> {
+async function loadClientPosthog(host: string | undefined): Promise<(typeof import('@/lib/posthog-client'))['initClientPosthog']> {
   vi.resetModules();
   initArgs.length = 0;
   vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test_key');
@@ -49,7 +49,8 @@ async function loadClient(host: string | undefined): Promise<void> {
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_HOST', host);
   }
   vi.spyOn(console, 'warn').mockImplementation(() => {});
-  await import('@/instrumentation-client');
+  const imported = await import('@/lib/posthog-client');
+  return imported.initClientPosthog;
 }
 
 function lastApiHost(): unknown {
@@ -70,7 +71,7 @@ function installListener(): { current: AuthListener | undefined } {
   return box;
 }
 
-describe('instrumentation-client PostHog host', () => {
+describe('initClientPosthog PostHog host', () => {
   beforeEach(() => {
     initArgs.length = 0;
     identify.mockReset();
@@ -88,22 +89,26 @@ describe('instrumentation-client PostHog host', () => {
   });
 
   it('passes the default ingest host when no host is configured', async () => {
-    await loadClient(undefined);
+    const initClientPosthog = await loadClientPosthog(undefined);
+    initClientPosthog();
     expect(lastApiHost()).toBe(DEFAULT_POSTHOG_HOST);
   });
 
   it('passes the default ingest host for the documented empty value', async () => {
-    await loadClient('');
+    const initClientPosthog = await loadClientPosthog('');
+    initClientPosthog();
     expect(lastApiHost()).toBe(DEFAULT_POSTHOG_HOST);
   });
 
   it('rejects a project API key used as the host', async () => {
-    await loadClient(misconfiguredHost);
+    const initClientPosthog = await loadClientPosthog(misconfiguredHost);
+    initClientPosthog();
     expect(lastApiHost()).toBe(DEFAULT_POSTHOG_HOST);
   });
 
   it('never logs the rejected host value', async () => {
-    await loadClient(misconfiguredHost);
+    const initClientPosthog = await loadClientPosthog(misconfiguredHost);
+    initClientPosthog();
     const warnings = vi
       .mocked(console.warn)
       .mock.calls.map((call) => call.map(String).join(' '))
@@ -116,27 +121,51 @@ describe('instrumentation-client PostHog host', () => {
     ['a bare host without scheme', 'eu.i.posthog.com'],
     ['a non-http scheme', 'javascript:alert(1)'],
   ])('rejects %s', async (_label, host) => {
-    await loadClient(host);
+    const initClientPosthog = await loadClientPosthog(host);
+    initClientPosthog();
     expect(lastApiHost()).toBe(DEFAULT_POSTHOG_HOST);
   });
 
   it('honors a valid custom self-hosted URL', async () => {
-    await loadClient('https://posthog.internal.example:8000');
+    const initClientPosthog = await loadClientPosthog('https://posthog.internal.example:8000');
+    initClientPosthog();
     expect(lastApiHost()).toBe('https://posthog.internal.example:8000');
   });
 
   it('rejects a remote http host', async () => {
-    await loadClient('http://posthog.internal.example:8000');
+    const initClientPosthog = await loadClientPosthog('http://posthog.internal.example:8000');
+    initClientPosthog();
     expect(lastApiHost()).toBe(DEFAULT_POSTHOG_HOST);
   });
 
   it('still allows a loopback http host', async () => {
-    await loadClient('http://localhost:8000');
+    const initClientPosthog = await loadClientPosthog('http://localhost:8000');
+    initClientPosthog();
     expect(lastApiHost()).toBe('http://localhost:8000');
+  });
+
+  it('warns and never initializes when no key is configured', async () => {
+    vi.resetModules();
+    initArgs.length = 0;
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const { initClientPosthog } = await import('@/lib/posthog-client');
+    initClientPosthog();
+    expect(initArgs).toHaveLength(0);
+    expect(vi.mocked(console.warn).mock.calls.map((call) => call.map(String).join(' ')).join('\n')).toContain(
+      'NEXT_PUBLIC_POSTHOG_KEY',
+    );
+  });
+
+  it('initializes only once across repeated calls', async () => {
+    const initClientPosthog = await loadClientPosthog(undefined);
+    initClientPosthog();
+    initClientPosthog();
+    expect(initArgs).toHaveLength(1);
   });
 });
 
-describe('instrumentation-client identify', () => {
+describe('initClientPosthog identify', () => {
   beforeEach(() => {
     initArgs.length = 0;
     identify.mockReset();
@@ -156,7 +185,8 @@ describe('instrumentation-client identify', () => {
   it('identifies the authenticated user once', async () => {
     getSession.mockResolvedValue(sessionResult('user-1'));
     const listener = installListener();
-    await loadClient('https://eu.i.posthog.com');
+    const initClientPosthog = await loadClientPosthog('https://eu.i.posthog.com');
+    initClientPosthog();
     await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(1));
     expect(identify).toHaveBeenCalledWith('user-1');
     listener.current?.('INITIAL_SESSION', { user: { id: 'user-1' } });
@@ -168,7 +198,8 @@ describe('instrumentation-client identify', () => {
   it('identifies again after logout when a new session starts', async () => {
     getSession.mockResolvedValue(sessionResult('user-1'));
     const listener = installListener();
-    await loadClient('https://eu.i.posthog.com');
+    const initClientPosthog = await loadClientPosthog('https://eu.i.posthog.com');
+    initClientPosthog();
     await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(1));
     listener.current?.('SIGNED_OUT', null);
     expect(reset).toHaveBeenCalledTimes(1);
@@ -181,7 +212,8 @@ describe('instrumentation-client identify', () => {
 
   it('does not reset PostHog for a visitor who never signed in', async () => {
     const listener = installListener();
-    await loadClient('https://eu.i.posthog.com');
+    const initClientPosthog = await loadClientPosthog('https://eu.i.posthog.com');
+    initClientPosthog();
     await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
     listener.current?.('INITIAL_SESSION', null);
     expect(reset).not.toHaveBeenCalled();
@@ -190,7 +222,8 @@ describe('instrumentation-client identify', () => {
 
   it('identifies when the session appears after the page loads logged out', async () => {
     const listener = installListener();
-    await loadClient('https://eu.i.posthog.com');
+    const initClientPosthog = await loadClientPosthog('https://eu.i.posthog.com');
+    initClientPosthog();
     await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
     expect(identify).not.toHaveBeenCalled();
     listener.current?.('SIGNED_IN', { user: { id: 'user-9' } });
@@ -200,7 +233,8 @@ describe('instrumentation-client identify', () => {
 
   it('does not identify an empty user id', async () => {
     getSession.mockResolvedValue({ data: { session: { user: { id: '' } } }, error: null });
-    await loadClient('https://eu.i.posthog.com');
+    const initClientPosthog = await loadClientPosthog('https://eu.i.posthog.com');
+    initClientPosthog();
     await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
     expect(identify).not.toHaveBeenCalled();
   });
@@ -213,7 +247,8 @@ describe('instrumentation-client identify', () => {
     getSession.mockClear();
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    await import('@/instrumentation-client');
+    const { initClientPosthog } = await import('@/lib/posthog-client');
+    initClientPosthog();
     expect(initArgs).toEqual([]);
     expect(getSession).not.toHaveBeenCalled();
     expect(identify).not.toHaveBeenCalled();

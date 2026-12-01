@@ -10,4 +10,5 @@ export const mcpToolDescEn = {
   toolDescExperiments: 'Compare your prompts in each account',
   toolDescPrompts: 'Read, write and version prompts: list, get, create, make public or private, delete, restore an old version',
   toolDescPublishVideo: 'Upload a finished video or image and publish it now or schedule it',
+  toolDescPipelinePosts: 'Pipeline posts: one post per persona moving through prompt, script approval, video approval and scheduling',
 } as const;

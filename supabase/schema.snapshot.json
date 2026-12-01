@@ -1157,6 +1157,42 @@
                     "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "pipeline_status",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "pipeline_error",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "script",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "rejected_reason",
+                    "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_by_api_key_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "updated_by_api_key_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -1171,9 +1207,15 @@
                 "scheduled_posts_status_check": "CHECK ((status = ANY (ARRAY['pending'::text, 'generating'::text, 'ready'::text, 'awaiting_approval'::text, 'publishing'::text, 'published'::text, 'failed'::text, 'expired'::text, 'cancelled'::text])))",
                 "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL)))",
                 "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text]))))",
+                "scheduled_posts_script_length_check": "CHECK (((script IS NULL) OR ((char_length(script) >= 1) AND (char_length(script) <= 20000))))",
+                "scheduled_posts_pipeline_status_check": "CHECK (((pipeline_status IS NULL) OR (pipeline_status = ANY (ARRAY['prompt'::text, 'prompt_failed'::text, 'script_awaiting_approval'::text, 'video_generating'::text, 'video_awaiting_approval'::text, 'scheduled'::text, 'rejected'::text]))))",
                 "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",
-                "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))"
+                "scheduled_posts_created_by_api_key_id_fkey": "FOREIGN KEY (created_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
+                "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))",
+                "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
+                "scheduled_posts_pipeline_error_length_check": "CHECK (((pipeline_error IS NULL) OR ((char_length(pipeline_error) >= 1) AND (char_length(pipeline_error) <= 1000))))",
+                "scheduled_posts_rejected_reason_length_check": "CHECK (((rejected_reason IS NULL) OR ((char_length(rejected_reason) >= 1) AND (char_length(rejected_reason) <= 1000))))"
             }
         },
         "social_accounts": {
@@ -1729,6 +1771,37 @@
             "constraints": {
                 "persona_default_accounts_pkey": "PRIMARY KEY (persona_id, provider, provider_account_id)",
                 "persona_default_accounts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
+            }
+        },
+        "api_key_persona_permissions": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "api_key_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "scopes",
+                    "type": "text[]",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "api_key_persona_permissions_pkey": "PRIMARY KEY (api_key_id, persona_id)",
+                "api_key_persona_permissions_scopes_check": "CHECK ((scopes <@ ARRAY['scripts:create'::text, 'videos:upload'::text, 'approve'::text, 'schedule'::text, 'publish'::text]))",
+                "api_key_persona_permissions_api_key_id_fkey": "FOREIGN KEY (api_key_id) REFERENCES user_api_keys(id) ON DELETE CASCADE",
+                "api_key_persona_permissions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
             }
         },
         "post_metrics_daily_attempts": {

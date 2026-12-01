@@ -4,6 +4,7 @@ import { join } from 'node:path';
 export const NO_ACTION_TOOLS = [];
 
 export const SPECS_TO_TOOL = {
+  'intent-pipeline.ts:PIPELINE_SPECS': 'pipeline_posts',
   'intent-accounts.ts:ACCOUNTS_SPECS': 'accounts',
   'intent-content.ts:EXPERIMENTS_SPECS': 'experiments',
   'intent-content.ts:PUBLISH_SPECS': 'publish_video',

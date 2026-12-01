@@ -4,7 +4,7 @@ import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
 import { calendarEntryStyle, slotToCalendarEvent, slotsToCalendarEvents } from '../calendar-adapter';
 import type { ScheduledSlot } from '@/lib/api';
 
-type AdapterSlot = Pick<ScheduledSlot, 'id' | 'scheduleId' | 'slotAt' | 'title'> & { status: string };
+type AdapterSlot = Pick<ScheduledSlot, 'id' | 'scheduleId' | 'slotAt' | 'title' | 'pipelineStatus'> & { status: string };
 
 function slot(overrides: Partial<AdapterSlot> = {}): AdapterSlot {
   return {
@@ -54,6 +54,22 @@ describe('slotToCalendarEvent', () => {
     const event = slotToCalendarEvent(slot({ status: 'awaiting_approval' }), 'Unknown title', 'Aguardando aprovação');
     expect(event.color).toBe('yellow');
     expect(event.statusNote).toBe('Aguardando aprovação');
+  });
+
+  it.each([
+    'prompt_failed',
+    'script_awaiting_approval',
+    'video_awaiting_approval',
+  ] as const)('paints a pending pipeline post awaiting action yellow', (pipelineStatus) => {
+    const event = slotToCalendarEvent(slot({ status: 'pending', pipelineStatus }), 'Unknown title', 'Aguardando aprovação');
+    expect(event.color).toBe('yellow');
+    expect(event.statusNote).toBe('Aguardando aprovação');
+  });
+
+  it('keeps a pipeline post the agent is still working on gray', () => {
+    expect(slotToCalendarEvent(slot({ status: 'pending', pipelineStatus: 'prompt' }), 'Unknown title').color).toBe('gray');
+    expect(slotToCalendarEvent(slot({ status: 'pending', pipelineStatus: 'video_generating' }), 'Unknown title').color).toBe('gray');
+    expect(slotToCalendarEvent(slot({ status: 'ready', pipelineStatus: 'scheduled' }), 'Unknown title').color).toBe('gray');
   });
 
   it('omits the note when the caller does not pass one', () => {

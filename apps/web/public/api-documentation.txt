@@ -108,6 +108,9 @@ GET    /api/scripts/{id}                                      read a video scrip
 POST   /api/scripts/{id}/review                               approve or reject a video script
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next approved video script
+GET    /api/pipeline/posts                                    list pipeline posts
+POST   /api/pipeline/posts                                    create a pipeline post
+PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
 GET    /api/experiments                                       compare prompts per account
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt

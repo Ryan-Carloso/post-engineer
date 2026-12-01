@@ -7,6 +7,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
+import { resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -181,6 +182,18 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
+  const gate = await resolvePublishExistingGate(supabase, auth, personaId, input.publishing.mode);
+  if (!gate.ok) {
+    return apiErrorResponse(gate.failure.status, gate.failure.error, {
+      route: ROUTE,
+      code: gate.failure.code,
+      extra:
+        gate.failure.personaId !== undefined
+          ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
+          : undefined,
+    });
+  }
+
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
@@ -223,7 +236,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const replay = await replaySchedule(supabase, idem.scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
     if (replay !== null) return replay;
   }
-  if (input.publishing.mode === 'asap' && auth.approvalMode === 'approval') {
+  if (input.publishing.mode === 'asap' && gate.approvalMode === 'approval') {
     const holdReplay = await replayAsapHold(supabase, idem.scheduleId, userId, ROUTE, copyWarning);
     if (holdReplay !== null) return holdReplay;
   }
@@ -231,7 +244,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const { accountIds } = resolved;
 
   let ledger: AsapLedger | null = null;
-  if (input.publishing.mode === 'asap' && idem.clientSupplied && auth.approvalMode !== 'approval') {
+  if (input.publishing.mode === 'asap' && idem.clientSupplied && gate.approvalMode !== 'approval') {
     try {
       ledger = await claimAsapLedger(asapScopeKey(idem.scheduleId), userId, input.publishing.providers, accountIds);
     } catch (error) {
@@ -269,7 +282,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, approvalMode: auth.approvalMode ?? 'yolo', ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, approvalMode: gate.approvalMode, ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

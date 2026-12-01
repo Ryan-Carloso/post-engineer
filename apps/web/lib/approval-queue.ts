@@ -3,7 +3,7 @@
 import { useMemo } from 'react';
 import { useScheduleStatusQuery, type ScheduledSlot } from '@/lib/api';
 
-export const APPROVAL_QUEUE_LIMIT = 200;
+const APPROVAL_QUEUE_LIMIT = 200;
 
 export const APPROVAL_SLOT_GRACE_MS = 5 * 60 * 1000;
 

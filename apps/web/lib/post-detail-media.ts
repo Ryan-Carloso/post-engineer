@@ -44,6 +44,7 @@ export async function resolveSlotMedia(
   slotId: string,
   userId: string,
   row: SlotMediaRow,
+  previewStatuses: ReadonlySet<string> = PREVIEW_STATUSES,
 ): Promise<SlotMedia | null> {
   const storageKind: SlotMediaKind | null =
     row.media_kind === 'upload' || row.media_kind === 'image' ? row.media_kind : null;
@@ -51,7 +52,7 @@ export async function resolveSlotMedia(
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return null;
   const media: SlotMedia = { kind, url: null, contentType: row.media_content_type ?? null };
-  if (!PREVIEW_STATUSES.has(row.status)) return media;
+  if (!previewStatuses.has(row.status)) return media;
   try {
     if (storageKind === 'image') {
       const prefix = `scheduled-media/${userId}/`;

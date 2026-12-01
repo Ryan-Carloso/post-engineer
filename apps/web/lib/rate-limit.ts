@@ -53,6 +53,8 @@ export const RATE_LIMITS = {
   oauthApprove: { name: 'oauth-approve', limit: 20, windowMs: 60_000 },
   scriptWrite: { name: 'script-write', limit: 60, windowMs: 60_000 },
   scriptRead: { name: 'script-read', limit: 120, windowMs: 60_000 },
+  pipelineList: { name: 'pipeline-list', limit: 120, windowMs: 60_000 },
+  pipelineWrite: { name: 'pipeline-write', limit: 60, windowMs: 60_000 },
 } as const satisfies Record<string, RateLimitProfile>;
 
 export interface CallerRateLimitProfiles {

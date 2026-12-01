@@ -1,7 +1,6 @@
 export const approvalReviewStrings = {
   pt: {
     posts: {
-      reviewEntry: 'Revisar ({count})',
       reviewTitle: 'Revisão',
       reviewSubtitle: 'Um post de cada vez. Arrasta para a direita para aprovar e para a esquerda para rejeitar.',
       reviewProgress: '{current} de {total}',
@@ -27,7 +26,6 @@ export const approvalReviewStrings = {
   },
   en: {
     posts: {
-      reviewEntry: 'Review ({count})',
       reviewTitle: 'Review',
       reviewSubtitle: 'One post at a time. Swipe right to approve and left to reject.',
       reviewProgress: '{current} of {total}',

@@ -36,6 +36,11 @@ describe('mapSlot', () => {
     expect(mapped.media).toBeNull();
   });
 
+  it('carries the pipeline status through for calendar coloring', () => {
+    expect(mapSlot(row({ pipeline_status: 'script_awaiting_approval' })).pipelineStatus).toBe('script_awaiting_approval');
+    expect(mapSlot(row()).pipelineStatus).toBeNull();
+  });
+
   it('narrows malformed media to null instead of passing it through', () => {
     const mapped = mapSlot(row({ media: { kind: 'bogus', url: null, contentType: null } as never }));
 

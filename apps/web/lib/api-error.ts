@@ -19,7 +19,7 @@ function fallbackErrorId(): string {
   return `fallback_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 8)}`;
 }
 
-function serializeCause(cause: unknown): string {
+export function serializeCause(cause: unknown): string {
   if (cause instanceof Error) return redactCredentialFragments(cause.message).slice(0, 300);
   try {
     const text = JSON.stringify(cause) ?? '[unserializable]';
