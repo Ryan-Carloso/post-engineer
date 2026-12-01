@@ -98,6 +98,7 @@ describe('pipeline migration', () => {
     expect(migration).toContain('api_key_persona_permissions');
     expect(migration).toContain('pipeline_status');
     expect(migration).toContain('created_by_api_key_id');
+    expect(migration).toContain('updated_by_api_key_id');
     for (const status of PIPELINE_STATUSES) expect(migration).toContain(`'${status}'`);
     for (const scope of PIPELINE_SCOPES) expect(migration).toContain(`'${scope}'`);
     expect(migration).toContain(String(PIPELINE_SCRIPT_MAX));

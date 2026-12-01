@@ -21,6 +21,9 @@ alter table public.scheduled_posts
   add column if not exists created_by_api_key_id uuid;
 
 alter table public.scheduled_posts
+  add column if not exists updated_by_api_key_id uuid;
+
+alter table public.scheduled_posts
   drop constraint if exists scheduled_posts_pipeline_status_check;
 
 alter table public.scheduled_posts
@@ -67,6 +70,17 @@ begin
     alter table public.scheduled_posts
       add constraint scheduled_posts_created_by_api_key_id_fkey
       foreign key (created_by_api_key_id) references public.user_api_keys (id) on delete set null;
+  end if;
+end $$;
+
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'scheduled_posts_updated_by_api_key_id_fkey'
+  ) then
+    alter table public.scheduled_posts
+      add constraint scheduled_posts_updated_by_api_key_id_fkey
+      foreign key (updated_by_api_key_id) references public.user_api_keys (id) on delete set null;
   end if;
 end $$;
 

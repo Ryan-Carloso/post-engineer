@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { pipelineColumn, PIPELINE_ATTENTION_STATUSES, type PipelineColumn, type PipelineStatus } from '@/lib/pipeline-contract';
-import { usePipelineMoveMutation, usePipelinePostsQuery, type PipelinePostView } from '@/lib/pipeline-client';
+import { usePipelineMoveMutation, usePipelinePostsQuery, type PipelineMoveInput, type PipelinePostView } from '@/lib/pipeline-client';
 import { usePersonaListQuery } from '@/lib/api';
 import { SelectField } from '@/components/ui/select';
 import { Button } from '@/components/ui/button';
@@ -32,6 +32,13 @@ export function pipelineAttentionCount(posts: readonly { pipelineStatus: Pipelin
   return posts.filter((post) => (PIPELINE_ATTENTION_STATUSES as readonly string[]).includes(post.pipelineStatus)).length;
 }
 
+function toDatetimeLocalValue(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime()) || date.getTime() <= Date.now()) return '';
+  const pad = (value: number): string => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function PipelineBoard(): ReactNode {
   const { t } = useI18n();
   const query = usePipelinePostsQuery();
@@ -40,7 +47,6 @@ export function PipelineBoard(): ReactNode {
   const [network, setNetwork] = useState('all');
   const [personaId, setPersonaId] = useState('all');
   const [openScript, setOpenScript] = useState<string | null>(null);
-  const [reason, setReason] = useState('');
   const posts = query.data?.posts ?? [];
   const networks = useMemo(() => [...new Set(posts.flatMap((post) => post.providers))].sort(), [posts]);
   const personaOptions = personas.data ?? [];
@@ -49,9 +55,17 @@ export function PipelineBoard(): ReactNode {
     if (network !== 'all' && !post.providers.includes(network)) return false;
     return true;
   });
-  const act = (id: string, status: PipelineStatus, withReason = false): void => {
-    move.mutate({ id, status, reason: withReason && reason.trim() !== '' ? reason.trim() : undefined });
+  const act = (id: string, status: PipelineStatus, fields: Omit<PipelineMoveInput, 'id' | 'status'> = {}): void => {
+    move.mutate({ id, status, ...fields });
   };
+
+  if (query.isPending) {
+    return (
+      <div className="mt-4 rounded-xl border border-line bg-card p-6 text-sm text-muted-text" data-testid="pipeline-loading">
+        {t('posts.pipelineLoading')}
+      </div>
+    );
+  }
 
   if (query.isError) {
     return (
@@ -97,9 +111,7 @@ export function PipelineBoard(): ReactNode {
                     post={post}
                     pending={move.isPending}
                     scriptOpen={openScript === post.id}
-                    reason={reason}
                     onToggleScript={() => setOpenScript((current) => (current === post.id ? null : post.id))}
-                    onReason={setReason}
                     onMove={act}
                   />
                 ))}
@@ -117,34 +129,35 @@ function PipelineCard({
   post,
   pending,
   scriptOpen,
-  reason,
   onToggleScript,
-  onReason,
   onMove,
 }: {
   post: PipelinePostView;
   pending: boolean;
   scriptOpen: boolean;
-  reason: string;
   onToggleScript: () => void;
-  onReason: (value: string) => void;
-  onMove: (id: string, status: PipelineStatus, withReason?: boolean) => void;
+  onMove: (id: string, status: PipelineStatus, fields?: Omit<PipelineMoveInput, 'id' | 'status'>) => void;
 }): ReactNode {
   const { t } = useI18n();
+  const [reason, setReason] = useState('');
+  const [publishAt, setPublishAt] = useState(() => toDatetimeLocalValue(post.slotAt));
+  const [renderedAt] = useState(() => Date.now());
   const when = new Date(post.slotAt);
   const whenLabel = Number.isNaN(when.getTime()) ? post.slotAt : when.toLocaleString();
+  const publishAtValid = publishAt !== '' && !Number.isNaN(Date.parse(publishAt)) && new Date(publishAt).getTime() > renderedAt;
   return (
     <article data-testid={`pipeline-card-${post.id}`} className="rounded-lg border border-line bg-card p-3 text-sm">
       <p className="font-semibold text-ink">{post.title ?? t('posts.unknownTitle')}</p>
       <p className="mt-1 text-xs text-muted-text">{[post.personaName, post.providers.join(', '), whenLabel].filter((part) => part !== null && part !== '').join(' · ')}</p>
       {post.createdByKeyName !== null ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineKey', { name: post.createdByKeyName })}</p> : null}
+      {post.lastMovedByKeyName !== null ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineMovedBy', { name: post.lastMovedByKeyName })}</p> : null}
       {post.pipelineStatus === 'prompt' ? <p className="mt-2 text-xs text-muted-text">{t('posts.pipelineGenerating')}</p> : null}
       {post.pipelineError !== null ? <p className="mt-2 text-xs text-destructive">{post.pipelineError}</p> : null}
       {post.rejectedReason !== null ? <p className="mt-2 text-xs text-muted-text">{post.rejectedReason}</p> : null}
-      {post.pipelineStatus === 'video_awaiting_approval' && post.mediaRef !== null ? (
-        <p className="mt-2 truncate text-xs text-muted-text">{post.mediaRef}</p>
+      {post.pipelineStatus === 'video_awaiting_approval' && post.mediaUrl !== null ? (
+        <video data-testid={`pipeline-video-${post.id}`} src={post.mediaUrl} controls preload="metadata" className="mt-2 w-full rounded-lg" />
       ) : null}
-      {scriptOpen && post.script !== null ? <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap text-xs text-ink">{post.script}</pre> : null}
+      {scriptOpen && post.script !== null ? <pre className="mt-2 max-h-40 overflow-auto text-xs whitespace-pre-wrap text-ink">{post.script}</pre> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {post.pipelineStatus === 'prompt_failed' || post.pipelineStatus === 'rejected' ? (
           <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'prompt')}>{t('posts.retryPrompt')}</Button>
@@ -156,17 +169,29 @@ function PipelineCard({
           <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'video_generating')}>{t('posts.approve')}</Button>
         ) : null}
         {post.pipelineStatus === 'video_awaiting_approval' ? (
-          <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'scheduled')}>{t('posts.approve')}</Button>
+          <>
+            <label className="w-full text-xs text-muted-text">
+              {t('posts.pipelinePublishAt')}
+              <input
+                type="datetime-local"
+                data-testid={`pipeline-publish-at-${post.id}`}
+                value={publishAt}
+                onChange={(event) => setPublishAt(event.target.value)}
+                className="mt-1 w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs"
+              />
+            </label>
+            <Button type="button" disabled={pending || !publishAtValid} onClick={() => onMove(post.id, 'scheduled', { publishAt: new Date(publishAt).toISOString() })}>{t('posts.approve')}</Button>
+          </>
         ) : null}
         {post.pipelineStatus === 'script_awaiting_approval' || post.pipelineStatus === 'video_awaiting_approval' ? (
           <>
             <input
               value={reason}
-              onChange={(event) => onReason(event.target.value)}
+              onChange={(event) => setReason(event.target.value)}
               placeholder={t('posts.rejectReason')}
               className="w-full rounded-lg border border-line bg-surface px-2 py-1 text-xs"
             />
-            <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'rejected', true)}>{t('posts.reject')}</Button>
+            <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'rejected', { reason: reason.trim() !== '' ? reason.trim() : undefined })}>{t('posts.reject')}</Button>
           </>
         ) : null}
         {post.pipelineStatus === 'scheduled' ? (

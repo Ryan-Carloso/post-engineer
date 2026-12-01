@@ -5,6 +5,7 @@ import {
   getPersonaDefaultAccountsForPersonas,
 } from '@/lib/persona-publishing-accounts';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
+import { resolveSlotMedia } from '@/lib/post-detail-media';
 import {
   PIPELINE_ERROR_MAX,
   PIPELINE_LIST_LIMIT,
@@ -43,8 +44,10 @@ export interface PipelinePost {
   providers: string[];
   createdByKeyId: string | null;
   createdByKeyName: string | null;
+  lastMovedByKeyName: string | null;
   mediaKind: string | null;
   mediaRef: string | null;
+  mediaUrl: string | null;
 }
 
 export type PipelineFailure =
@@ -105,12 +108,16 @@ interface StoredPost {
   status: string;
   schedule_id: string;
   created_by_api_key_id: string | null;
+  updated_by_api_key_id: string | null;
   media_kind: string | null;
   media_ref: string | null;
+  media_content_type: string | null;
 }
 
+const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
+
 const POST_COLUMNS =
-  'id, title, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, media_kind, media_ref';
+  'id, title, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type';
 
 async function personaOfSchedule(
   supabase: SupabaseClient,
@@ -192,7 +199,7 @@ export async function createPipelinePost(
   }
   return {
     ok: true,
-    value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null),
+    value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null),
   };
 }
 
@@ -206,6 +213,8 @@ function toPost(
   personaName: string | null,
   providers: string[],
   keyName: string | null,
+  movedByKeyName: string | null,
+  mediaUrl: string | null,
 ): PipelinePost {
   const status = isPipelineStatus(row.pipeline_status) ? row.pipeline_status : 'prompt';
   return {
@@ -222,8 +231,10 @@ function toPost(
     providers,
     createdByKeyId: row.created_by_api_key_id,
     createdByKeyName: keyName,
+    lastMovedByKeyName: movedByKeyName,
     mediaKind: row.media_kind,
     mediaRef: row.media_ref,
+    mediaUrl,
   };
 }
 
@@ -257,7 +268,7 @@ export async function updatePipelinePost(
     const denied = assertScopes(caller, personaId, rule);
     if (denied) return fail(denied);
   }
-  const patch: Record<string, unknown> = { pipeline_status: move.status, updated_at: new Date().toISOString() };
+  const patch: Record<string, unknown> = { pipeline_status: move.status, updated_at: new Date().toISOString(), updated_by_api_key_id: caller.isApiKey ? caller.keyId : null };
   if (move.status === 'script_awaiting_approval') {
     const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
     if (!script.ok || script.value === null) return fail({ status: 400, error: script.ok ? 'script is required.' : script.error });
@@ -306,7 +317,10 @@ export async function updatePipelinePost(
     return fail({ status: 500, error: 'Failed to update the pipeline post.' });
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
-  return { ok: true, value: toPost(updated.data as StoredPost, personaId, current.personaName, current.providers, current.keyName) };
+  const updatedRow = updated.data as StoredPost;
+  const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
+  const movedByKeyName = caller.isApiKey ? await keyNameOf(supabase, caller.userId, caller.keyId) : null;
+  return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null) };
 }
 
 async function readyUpload(
@@ -407,7 +421,7 @@ export async function listPipelinePosts(
   if (!schedules.ok) return schedules;
   const personaIds = [...new Set([...schedules.value.values()].flatMap((item) => (item.personaId === null ? [] : [item.personaId])))];
   const names = await loadNames(supabase, caller.userId, personaIds);
-  const keyIds = [...new Set(page.flatMap((row) => (row.created_by_api_key_id === null ? [] : [row.created_by_api_key_id])))];
+  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
   const keyNames = await loadKeyNames(supabase, caller.userId, keyIds);
   const posts: PipelinePost[] = [];
   for (const row of page) {
@@ -420,7 +434,8 @@ export async function listPipelinePosts(
     if (filter.personaId !== undefined && personaId !== filter.personaId) continue;
     const providers = schedule?.providers ?? [];
     if (filter.provider !== undefined && !providers.includes(filter.provider)) continue;
-    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null));
+    const media = await resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
+    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null));
   }
   return { ok: true, value: { posts, truncated } };
 }
