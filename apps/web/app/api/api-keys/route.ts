@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { generateRawApiKey, hashApiKey, extractKeyPrefix, isApprovalMode } from '@/lib/api-keys';
+import { LEGACY_APPROVAL_SCOPES, PIPELINE_SCOPES, type PipelineScope } from '@/lib/pipeline-contract';
 import { approvalModeForGrants, grantsFromRows, parsePersonaGrants, replaceKeyGrants, type PermissionRow, type PersonaGrant } from '@/lib/pipeline-permissions';
-import { parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from './key-input';
+import { parseApprovalMode, parsePersonaScope, listOwnedPersonaIds, rejectUnownedPersonas, serializeKey } from './key-input';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -147,8 +148,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const name =
     typeof body.name === 'string' && body.name.trim().length > 0
-      ? body.name.trim().slice(0, 64)
+      ? body.name.trim()
       : 'Default API Key';
+  if (name.length > 64) {
+    return NextResponse.json({ success: false, error: 'name is too long.' }, { status: 400 });
+  }
 
   const scope = parsePersonaScope(body.personaIds);
   if (!scope.ok) {
@@ -201,6 +205,17 @@ async function postHandler(request: Request): Promise<NextResponse> {
     );
   }
 
+  const scopes: PipelineScope[] = mode.value === 'yolo' ? [...PIPELINE_SCOPES] : [...LEGACY_APPROVAL_SCOPES];
+  const grantPersonaIds = scope.value ?? (await listOwnedPersonaIds(supabase, auth.userId));
+  if (grantPersonaIds === null) {
+    return NextResponse.json({ success: false, error: 'Failed to create API key.' }, { status: 500 });
+  }
+  const grants: PersonaGrant[] = grantPersonaIds.map((personaId) => ({ personaId, scopes }));
+  const saved = await replaceKeyGrants(supabase, data.id as string, grants);
+  if (saved) {
+    return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
+  }
+
   return NextResponse.json(
     {
       success: true,
@@ -209,6 +224,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       name: data.name,
       keyPrefix: data.key_prefix,
       personaIds: Array.isArray(data.persona_ids) ? data.persona_ids : null,
+      personaPermissions: grants,
       approvalMode: isApprovalMode(data.approval_mode) ? data.approval_mode : 'approval',
       createdAt: data.created_at,
     },

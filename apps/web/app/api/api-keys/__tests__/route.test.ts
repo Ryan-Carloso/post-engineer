@@ -106,6 +106,11 @@ describe('/api/api-keys endpoints', () => {
     const PERSONA_B = '22222222-2222-4222-8222-222222222222';
 
     function mockSupabaseForCreate(ownedIds: string[]) {
+      const permissionsInsert = vi.fn().mockReturnValue({
+        select: vi.fn().mockReturnValue({
+          single: vi.fn(async () => ({ data: null, error: null })),
+        }),
+      });
       const insert = vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           single: vi.fn(async () => ({
@@ -131,15 +136,25 @@ describe('/api/api-keys endpoints', () => {
                     data: ownedIds.map((id) => ({ id })),
                     error: null,
                   }),
+                  then: (resolve: (value: { data: { id: string }[]; error: null }) => void) =>
+                    resolve({ data: ownedIds.map((id) => ({ id })), error: null }),
                 }),
               }),
+            };
+          }
+          if (table === 'api_key_persona_permissions') {
+            return {
+              delete: vi.fn().mockReturnValue({
+                eq: vi.fn(async () => ({ error: null })),
+              }),
+              insert: permissionsInsert,
             };
           }
           return { insert };
         }),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
-      return { mockSupabase, insert };
+      return { mockSupabase, insert, permissionsInsert };
     }
 
     it('creates a new API key and returns raw key once', async () => {
@@ -149,20 +164,37 @@ describe('/api/api-keys endpoints', () => {
       });
 
       const mockSupabase = {
-        from: vi.fn().mockReturnValue({
-          insert: vi.fn().mockReturnValue({
-            select: vi.fn().mockReturnValue({
-              single: vi.fn().mockResolvedValue({
-                data: {
-                  id: 'key-new-id',
-                  name: 'My Custom Agent',
-                  key_prefix: 'pe_live_12345678...',
-                  created_at: '2026-09-18T10:00:00.000Z',
-                },
-                error: null,
+        from: vi.fn((table: string) => {
+          if (table === 'personas') {
+            return {
+              select: () => ({
+                eq: () => ({
+                  then: (resolve: (value: { data: []; error: null }) => void) => resolve({ data: [], error: null }),
+                }),
+              }),
+            };
+          }
+          if (table === 'api_key_persona_permissions') {
+            return {
+              delete: () => ({ eq: async () => ({ error: null }) }),
+              insert: vi.fn(),
+            };
+          }
+          return {
+            insert: vi.fn().mockReturnValue({
+              select: vi.fn().mockReturnValue({
+                single: vi.fn().mockResolvedValue({
+                  data: {
+                    id: 'key-new-id',
+                    name: 'My Custom Agent',
+                    key_prefix: 'pe_live_12345678...',
+                    created_at: '2026-09-18T10:00:00.000Z',
+                  },
+                  error: null,
+                }),
               }),
             }),
-          }),
+          };
         }),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
@@ -203,6 +235,54 @@ describe('/api/api-keys endpoints', () => {
       expect(insert).toHaveBeenCalledWith(
         expect.objectContaining({ persona_ids: [PERSONA_A, PERSONA_B] }),
       );
+    });
+
+    it('writes persona permission rows for a legacy approval-mode key', async () => {
+      vi.mocked(requireSupabaseSession).mockResolvedValue({
+        auth: { userId: 'user-1', accessToken: 'token' },
+        error: null,
+      });
+      const { permissionsInsert } = mockSupabaseForCreate([PERSONA_A, PERSONA_B]);
+
+      const request = new Request('http://localhost:3434/api/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Scoped Agent', personaIds: [PERSONA_A], approvalMode: 'approval' }),
+      });
+
+      const response = await POST(request);
+      expect(response.status).toBe(201);
+      const data = await response.json();
+      expect(data.success).toBe(true);
+      expect(data.personaPermissions).toEqual([
+        { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'] },
+      ]);
+      expect(permissionsInsert).toHaveBeenCalledWith([
+        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'] },
+      ]);
+    });
+
+    it('grants every owned persona when the legacy personaIds is null', async () => {
+      vi.mocked(requireSupabaseSession).mockResolvedValue({
+        auth: { userId: 'user-1', accessToken: 'token' },
+        error: null,
+      });
+      const { permissionsInsert } = mockSupabaseForCreate([PERSONA_A, PERSONA_B]);
+
+      const request = new Request('http://localhost:3434/api/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Yolo Agent', approvalMode: 'yolo' }),
+      });
+
+      const response = await POST(request);
+      expect(response.status).toBe(201);
+      const data = await response.json();
+      expect(data.success).toBe(true);
+      expect(permissionsInsert).toHaveBeenCalledWith([
+        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+        { api_key_id: 'key-new-id', persona_id: PERSONA_B, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+      ]);
     });
 
     it('creates an approval-mode key when approvalMode is approval', async () => {

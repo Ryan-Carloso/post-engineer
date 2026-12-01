@@ -69,8 +69,6 @@ export default function ApiKeysTable({
   const visibleKeys = showAll ? keys : keys.slice(0, MAX_VISIBLE_KEYS);
   const personaNames = new Map(personas.map((persona) => [persona.id, persona.name]));
 
-  const modeLabel = (key: ApiKeyItem): string =>
-    key.approvalMode === 'approval' ? t('apiKeys.modeApproval') : t('apiKeys.modeYolo');
   const scopeLabel = (key: ApiKeyItem): string => {
     const permissions = key.personaPermissions ?? [];
     if (permissions.length > 0) {
@@ -98,7 +96,6 @@ export default function ApiKeysTable({
         <thead>
           <tr className="border-b border-hairline text-left text-xs font-semibold text-muted-text">
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colName')}</th>
-            <th className="px-4 py-3 font-semibold">{t('apiKeys.colMode')}</th>
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colPersonas')}</th>
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colLastUsed')}</th>
             <th className="px-4 py-3 font-semibold">{t('apiKeys.colStatus')}</th>
@@ -114,7 +111,6 @@ export default function ApiKeysTable({
                   <span className="block font-semibold text-ink">{key.name}</span>
                   <span className="mt-0.5 block font-mono text-xs text-faint">{key.keyPrefix}</span>
                 </td>
-                <td className="px-4 py-3.5 text-muted-text">{modeLabel(key)}</td>
                 <td className="px-4 py-3.5 text-muted-text" data-testid={`api-key-scope-${key.id}`}>
                   {scopeLabel(key)}
                 </td>
@@ -151,7 +147,6 @@ export default function ApiKeysTable({
                 </div>
                 <div className="mt-1 flex flex-col gap-0.5 text-xs text-muted-text">
                   <span className="font-mono">{key.keyPrefix}</span>
-                  <span>{modeLabel(key)}</span>
                   <span>{scopeLabel(key)}</span>
                   <span>
                     {key.lastUsedAt

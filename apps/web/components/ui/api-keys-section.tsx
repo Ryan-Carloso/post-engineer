@@ -98,7 +98,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
               onCancel={close}
               onSubmit={(values) => {
                 if (editing) {
-                  updateMutation.mutate({ id: editing.id, personas: values.personas }, { onSuccess: close });
+                  updateMutation.mutate({ id: editing.id, name: values.name, personas: values.personas }, { onSuccess: close });
                   return;
                 }
                 createMutation.mutate(values, {

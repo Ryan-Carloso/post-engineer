@@ -42,10 +42,25 @@ function installSupabase(fixture: Fixture) {
     data: (fixture.ownedPersonaIds ?? []).map((id) => ({ id })),
     error: fixture.personaError ?? null,
   }));
+  const permissionsInsert = vi.fn(async () => ({ error: null }));
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'personas') {
-        return { select: () => ({ eq: () => ({ in: personaIn }) }) };
+        return {
+          select: () => ({
+            eq: () => ({
+              in: personaIn,
+              then: (resolve: (value: { data: { id: string }[]; error: unknown }) => void) =>
+                resolve({ data: (fixture.ownedPersonaIds ?? []).map((id) => ({ id })), error: fixture.personaError ?? null }),
+            }),
+          }),
+        };
+      }
+      if (table === 'api_key_persona_permissions') {
+        return {
+          delete: () => ({ eq: async () => ({ error: null }) }),
+          insert: permissionsInsert,
+        };
       }
       return {
         select: () => ({
@@ -60,7 +75,7 @@ function installSupabase(fixture: Fixture) {
     }),
   };
   vi.mocked(createSupabaseServiceClient).mockReturnValue(supabase as unknown as SupabaseClient);
-  return { update, updateChain, personaIn };
+  return { update, updateChain, personaIn, permissionsInsert };
 }
 
 let userCounter = 0;
@@ -108,6 +123,41 @@ describe('PATCH /api/api-keys/[id]', () => {
     sessionAuth();
   });
 
+  it('renames the key and returns the new name', async () => {
+    const { update } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow({ name: 'Renamed Agent' }),
+    });
+    const response = await call({ name: 'Renamed Agent' });
+    expect(response.status).toBe(200);
+    expect(update).toHaveBeenCalledWith({ name: 'Renamed Agent' });
+    const data = await response.json();
+    expect(data.success).toBe(true);
+    expect(data.key.name).toBe('Renamed Agent');
+  });
+
+  it('rejects an over-long name and never updates', async () => {
+    const { update } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow(),
+    });
+    const response = await call({ name: 'x'.repeat(65) });
+    expect(response.status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+    expect((await response.json()).error).toBe('name is too long.');
+  });
+
+  it('rejects a blank name and never updates', async () => {
+    const { update } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow(),
+    });
+    const response = await call({ name: '   ' });
+    expect(response.status).toBe(400);
+    expect(update).not.toHaveBeenCalled();
+    expect((await response.json()).error).toBe('name is required.');
+  });
+
   it('changes the approval mode and returns the serialized key', async () => {
     const { update, updateChain } = installSupabase({
       existing: { id: KEY_ID, revoked_at: null },
@@ -124,11 +174,29 @@ describe('PATCH /api/api-keys/[id]', () => {
       name: 'Agent',
       keyPrefix: 'pe_live_12345678...',
       personaIds: null,
+      personaPermissions: [],
       approvalMode: 'yolo',
       createdAt: '2026-09-18T10:00:00.000Z',
       lastUsedAt: null,
       revokedAt: null,
     });
+  });
+
+  it('writes persona permission rows when the legacy mode changes', async () => {
+    const { permissionsInsert } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      ownedPersonaIds: [PERSONA_A],
+      updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
+    });
+    const response = await call({ approvalMode: 'yolo', personaIds: [PERSONA_A] });
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.key.personaPermissions).toEqual([
+      { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+    ]);
+    expect(permissionsInsert).toHaveBeenCalledWith([
+      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+    ]);
   });
 
   it('scopes the key to owned personas', async () => {
@@ -186,7 +254,7 @@ describe('PATCH /api/api-keys/[id]', () => {
     ['an empty personaIds array', { personaIds: [] }],
     ['duplicate persona ids', { personaIds: [PERSONA_A, PERSONA_A] }],
     ['an empty object', {}],
-    ['only unknown fields', { name: 'renamed' }],
+    ['only an unknown field', { nickname: 'renamed' }],
     ['a JSON array body', []],
     ['a JSON null body', null],
   ])('rejects %s with 400 and never touches the database', async (_label, body) => {

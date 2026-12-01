@@ -61,20 +61,22 @@ export async function revokeApiKey(id: string): Promise<void> {
 
 export interface UpdateApiKeyInput {
   id: string;
+  name?: string;
   approvalMode?: ApprovalMode;
   personaIds?: string[] | null;
   personas?: PersonaGrant[];
 }
 
 export async function updateApiKey(input: UpdateApiKeyInput): Promise<ApiKeyItem> {
+  const body: Record<string, unknown> =
+    input.personas !== undefined
+      ? { personas: input.personas }
+      : { approvalMode: input.approvalMode, personaIds: input.personaIds };
+  if (input.name !== undefined) body.name = input.name;
   const response = await fetch(`/api/api-keys/${encodeURIComponent(input.id)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(
-      input.personas !== undefined
-        ? { personas: input.personas }
-        : { approvalMode: input.approvalMode, personaIds: input.personaIds },
-    ),
+    body: JSON.stringify(body),
   });
   if (!response.ok) throw new HttpStatusError('Failed to update API key', response.status);
   const data: unknown = await response.json().catch(() => null);
