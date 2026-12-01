@@ -94,6 +94,7 @@ describe('PostRow layout', () => {
 describe('PostRow status', () => {
   it.each([
     ['ready', 'posts.groupScheduled'],
+    ['awaiting_approval', 'posts.groupAwaitingApproval'],
     ['publishing', 'posts.groupInProgress'],
     ['published', 'posts.groupPublished'],
     ['failed', 'posts.groupFailed'],
