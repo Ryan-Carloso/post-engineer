@@ -1,5 +1,9 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { findRepoRoot } from '@/test/repo-root';
 
 const logError = vi.fn();
 vi.mock('@/lib/logger', () => ({ logger: { error: (...args: unknown[]) => logError(...args) } }));
@@ -82,6 +86,20 @@ describe('speechChunks', () => {
 
   it('returns nothing for blank text', () => {
     expect(speechChunks('  \n\n ')).toEqual([]);
+  });
+
+  it('keeps an ellipsis run with its sentence', () => {
+    expect(speechChunks('Wait... Really?')).toEqual(['Wait... Really?']);
+  });
+
+  it('does not split on a terminator without following whitespace', () => {
+    expect(speechChunks('Hello.World')).toEqual(['Hello.World']);
+  });
+
+  it('uses no regex lookbehind so older browsers can parse the chunker', () => {
+    const source = readFileSync(path.join(findRepoRoot(import.meta.url), 'apps/web/lib/use-script-speech.ts'), 'utf8');
+    const lookbehind = ['(?', '<'].join('');
+    expect(source.includes(lookbehind)).toBe(false);
   });
 });
 

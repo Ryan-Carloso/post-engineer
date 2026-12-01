@@ -119,6 +119,14 @@ describe('ScriptReviewCard', () => {
     expect(props.onStop).toHaveBeenCalledTimes(1);
   });
 
+  it('disables stop while a decision is pending', () => {
+    const props = listen({ speaking: true });
+    render(<ScriptReviewCard script={script()} personaName="Ana" pending listen={props} onDecide={vi.fn()} />);
+    expect(screen.getByTestId('script-listen-stop')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('script-listen-stop'));
+    expect(props.onStop).not.toHaveBeenCalled();
+  });
+
   it('shows a localized error when the browser could not speak', () => {
     render(
       <ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={listen({ failed: true })} onDecide={vi.fn()} />,

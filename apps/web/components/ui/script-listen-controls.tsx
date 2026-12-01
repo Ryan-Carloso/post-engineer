@@ -40,7 +40,7 @@ export function ScriptListenControls({
           className="w-auto min-w-0 flex-1 py-2 sm:max-w-64"
         />
         {listen.speaking ? (
-          <Button type="button" variant="outline" data-testid="script-listen-stop" className="h-10" onClick={listen.onStop}>
+          <Button type="button" variant="outline" data-testid="script-listen-stop" className="h-10" disabled={disabled} onClick={listen.onStop}>
             <Square className="size-4" aria-hidden />
             {t('scripts.listenStop')}
           </Button>

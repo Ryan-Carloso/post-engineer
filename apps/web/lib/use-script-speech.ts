@@ -55,8 +55,7 @@ function splitLongSentence(sentence: string): string[] {
 }
 
 export function speechChunks(text: string): string[] {
-  const sentences = text
-    .split(/(?<=[.!?…])\s+|\n+/)
+  const sentences = (text.match(/(?:[^.!?…\n]|[.!?…](?!\s))+[.!?…]*/g) ?? [])
     .map((sentence) => sentence.trim())
     .filter((sentence) => sentence.length > 0)
     .flatMap(splitLongSentence);
