@@ -26,8 +26,21 @@ vi.mock('recharts', async () => {
     AreaChart: ({ data, children }: { data?: Array<Record<string, unknown>>; children?: ReactNode }) => (
       <div data-testid="area-chart"><DatumButtons data={data} />{children}</div>
     ),
-    Bar: ({ chartData, onClick }: { chartData?: Array<Record<string, unknown>>; onClick?: (data: unknown, index: number) => void }) => (
-      <DatumButtons data={chartData} onClick={onClick} />
+    Bar: ({ chartData, onClick, label }: {
+      chartData?: Array<Record<string, unknown>>;
+      onClick?: (data: unknown, index: number) => void;
+      label?: { position?: string; formatter?: (value: unknown) => string };
+    }) => (
+      <>
+        <DatumButtons data={chartData} onClick={onClick} />
+        {label?.formatter !== undefined ? (
+          <ul data-testid="bar-end-labels" data-position={label.position ?? ''}>
+            {(chartData ?? []).map((datum, index) => (
+              <li key={index}>{label.formatter?.(datum.value)}</li>
+            ))}
+          </ul>
+        ) : null}
+      </>
     ),
     BarChart: ({ data, children }: { data?: Array<Record<string, unknown>>; children?: ReactNode }) => (
       <div data-testid="bar-chart">
@@ -35,13 +48,6 @@ vi.mock('recharts', async () => {
       </div>
     ),
     CartesianGrid: nullComponent,
-    Cell: ({ fill }: { fill?: string }) => <span data-testid="chart-cell" data-fill={String(fill)} />,
-    Pie: ({ data, children }: { data?: Array<Record<string, unknown>>; children?: ReactNode }) => (
-      <div data-testid="pie"><DatumButtons data={data} />{children}</div>
-    ),
-    PieChart: ({ data, children }: { data?: Array<Record<string, unknown>>; children?: ReactNode }) => (
-      <div data-testid="pie-chart"><DatumButtons data={data} />{children}</div>
-    ),
     ResponsiveContainer: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
     Tooltip: nullComponent,
     XAxis: ({ dataKey, tickFormatter }: { dataKey?: string; tickFormatter?: (value: never) => ReactNode }) => (
@@ -130,6 +136,19 @@ function activateTab(label: string): void {
   fireEvent.click(trigger);
 }
 
+function breakdownCard(): ReturnType<typeof within> {
+  return within(screen.getByRole('region', { name: 'metrics.chartsBreakdownTitle' }));
+}
+
+function expectBreakdownBars(endLabels: string[]): void {
+  const card = breakdownCard();
+  expect(card.queryByTestId('pie-chart')).not.toBeInTheDocument();
+  expect(card.getByTestId('bar-chart')).toBeInTheDocument();
+  const ends = card.getByTestId('bar-end-labels');
+  expect(ends).toHaveAttribute('data-position', 'right');
+  expect(within(ends).getAllByRole('listitem').map((item) => item.textContent)).toEqual(endLabels);
+}
+
 describe('MetricsCharts', () => {
   it('shows the loading state in every card', () => {
     renderCharts([row()], { isLoading: true });
@@ -166,16 +185,26 @@ describe('MetricsCharts', () => {
     expect(area().getByRole('button', { name: /10/ })).toBeInTheDocument();
   });
 
-  it('draws a donut for five or fewer breakdown groups', () => {
+  it('draws horizontal bars for one breakdown group, with the value at the end', () => {
+    renderCharts([row({ provider: 'youtube', views: 10 })]);
+    expectBreakdownBars(['10']);
+    expect(breakdownCard().getByRole('button', { name: 'YouTube 10' })).toBeInTheDocument();
+  });
+
+  it('draws horizontal bars for five breakdown groups, sorted by value, with each total at the end', () => {
     renderCharts([
       row({ postId: 'a', provider: 'youtube', views: 10 }),
       row({ postId: 'b', provider: 'instagram', views: 30 }),
+      row({ postId: 'c', provider: 'linkedin', views: 20 }),
+      row({ postId: 'd', provider: 'bluesky', views: 40 }),
+      row({ postId: 'e', provider: 'threads', views: 50 }),
     ]);
-    expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
-    expect(screen.getAllByTestId('bar-chart')).toHaveLength(1);
+    expectBreakdownBars(['50', '40', '30', '20', '10']);
+    const names = within(breakdownCard().getByTestId('bar-chart')).getAllByRole('button').map((button) => button.textContent);
+    expect(names).toEqual(['Threads 50', 'Bluesky 40', 'Instagram 30', 'LinkedIn 20', 'YouTube 10']);
   });
 
-  it('draws bars past five breakdown groups', () => {
+  it('draws horizontal bars past five breakdown groups, sorted by value, with each total at the end', () => {
     renderCharts([
       row({ postId: 'a', provider: 'youtube', views: 10 }),
       row({ postId: 'b', provider: 'instagram', views: 30 }),
@@ -184,6 +213,7 @@ describe('MetricsCharts', () => {
       row({ postId: 'e', provider: 'threads', views: 50 }),
       row({ postId: 'f', provider: 'facebook', views: 60 }),
     ]);
+    expectBreakdownBars(['60', '50', '40', '30', '20', '10']);
     expect(screen.queryByTestId('pie-chart')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('bar-chart')).toHaveLength(2);
     expect(screen.getAllByText('1.5K')).toHaveLength(3);
@@ -196,8 +226,9 @@ describe('MetricsCharts', () => {
       row({ postId: 'b', personaId: null, views: 20 }),
     ]);
     activateTab('metrics.chartsByPersona');
-    expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
-    expect(screen.getByText('Persona p1 · 10')).toBeInTheDocument();
+    expectBreakdownBars(['20', '10']);
+    expect(breakdownCard().getByRole('button', { name: 'Persona p1 10' })).toBeInTheDocument();
+    expect(breakdownCard().getByRole('button', { name: 'metrics.noPersona 20' })).toBeInTheDocument();
   });
 
   it('returns to the provider breakdown after toggling to persona', () => {
@@ -206,10 +237,10 @@ describe('MetricsCharts', () => {
       row({ postId: 'b', personaId: null, provider: 'instagram', views: 20 }),
     ]);
     activateTab('metrics.chartsByPersona');
-    expect(screen.getByText('Persona p1 · 10')).toBeInTheDocument();
+    expect(breakdownCard().getByRole('button', { name: 'Persona p1 10' })).toBeInTheDocument();
     activateTab('metrics.chartsByNetwork');
-    expect(screen.getByText('YouTube · 10')).toBeInTheDocument();
-    expect(screen.queryByText(/Persona p1/)).toBeNull();
+    expect(breakdownCard().getByRole('button', { name: 'YouTube 10' })).toBeInTheDocument();
+    expect(breakdownCard().queryByRole('button', { name: /Persona p1/ })).toBeNull();
     expect(screen.getByText('metrics.chartsByNetwork')).toHaveAttribute('data-state', 'active');
   });
 
@@ -253,28 +284,14 @@ describe('MetricsCharts', () => {
     expect(screen.getAllByText('metrics.chartsWithoutViews {"count":2}')).toHaveLength(2);
   });
 
-  it('draws a donut with exactly five breakdown groups', () => {
-    renderCharts([
-      row({ postId: 'a', provider: 'youtube', views: 10 }),
-      row({ postId: 'b', provider: 'instagram', views: 30 }),
-      row({ postId: 'c', provider: 'linkedin', views: 20 }),
-      row({ postId: 'd', provider: 'bluesky', views: 40 }),
-      row({ postId: 'e', provider: 'threads', views: 50 }),
-    ]);
-    expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
-    expect(screen.getAllByTestId('bar-chart')).toHaveLength(1);
-    expect(screen.getAllByTestId('chart-cell').map((cell) => cell.getAttribute('data-fill'))).toEqual([
-      'var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)',
-    ]);
-  });
-
-  it('labels the donut legend with provider names and grouped totals', () => {
+  it('puts grouped provider totals at the end of each breakdown bar', () => {
     renderCharts([
       row({ postId: 'a', provider: 'youtube', views: 1500 }),
       row({ postId: 'b', provider: 'instagram', views: 250 }),
     ]);
-    expect(screen.getByText('YouTube · 1,500')).toBeInTheDocument();
-    expect(screen.getByText('Instagram · 250')).toBeInTheDocument();
+    expectBreakdownBars(['1,500', '250']);
+    expect(breakdownCard().getByRole('button', { name: 'YouTube 1500' })).toBeInTheDocument();
+    expect(breakdownCard().getByRole('button', { name: 'Instagram 250' })).toBeInTheDocument();
   });
 
   it('labels the voiceover persona group with the no-persona copy in the persona view', () => {
@@ -283,23 +300,8 @@ describe('MetricsCharts', () => {
       row({ postId: 'b', personaId: null, views: 20 }),
     ]);
     activateTab('metrics.chartsByPersona');
-    expect(screen.getByText('Persona p1 · 10')).toBeInTheDocument();
-    expect(screen.getByText('metrics.noPersona · 20')).toBeInTheDocument();
-  });
-
-  it('colors donut slices and legend swatches from the chart palette in order', () => {
-    renderCharts([
-      row({ postId: 'a', provider: 'youtube', views: 10 }),
-      row({ postId: 'b', provider: 'instagram', views: 30 }),
-    ]);
-    const cells = screen.getAllByTestId('chart-cell');
-    expect(cells).toHaveLength(2);
-    expect(cells[0]).toHaveAttribute('data-fill', 'var(--chart-1)');
-    expect(cells[1]).toHaveAttribute('data-fill', 'var(--chart-2)');
-    const youtube = screen.getByText('YouTube · 10').closest('li');
-    const instagram = screen.getByText('Instagram · 30').closest('li');
-    expect(youtube?.querySelector('span')?.style.backgroundColor).toBe('var(--chart-2)');
-    expect(instagram?.querySelector('span')?.style.backgroundColor).toBe('var(--chart-1)');
+    expect(breakdownCard().getByRole('button', { name: 'Persona p1 10' })).toBeInTheDocument();
+    expect(breakdownCard().getByRole('button', { name: 'metrics.noPersona 20' })).toBeInTheDocument();
   });
 
   it('shows metric labels and grouped values in the chart tooltips', () => {
@@ -377,7 +379,7 @@ describe('MetricsCharts', () => {
       row({ postId: 'a', provider: 'youtube', views: 1500 }),
       row({ postId: 'b', provider: 'instagram', views: 250 }),
     ]);
-    expect(screen.getByText('YouTube · 1.500')).toBeInTheDocument();
+    expectBreakdownBars(['1.500', '250']);
     expect(screen.getAllByText('metrics.chartsMetricViews: 1.500')).toHaveLength(3);
     const overTime = within(screen.getByLabelText('metrics.chartsOverTimeTitle'));
     expect(overTime.getByTestId('x-tick')).toHaveTextContent('21 de out. de 2026');

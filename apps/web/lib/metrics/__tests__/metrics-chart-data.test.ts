@@ -7,7 +7,6 @@ import {
   dayKeyToDate,
   localDayKey,
   rowMetricValue,
-  shouldUseDonut,
   topVideosByViews,
 } from '../metrics-chart-data';
 
@@ -186,14 +185,6 @@ describe('countWithoutViews', () => {
       row({ postId: 'b', views: 0 }),
       row({ postId: 'c', views: 3 }),
     ])).toBe(1);
-  });
-});
-
-describe('shouldUseDonut', () => {
-  it('allows a donut up to five groups, bars past that', () => {
-    expect(shouldUseDonut(5)).toBe(true);
-    expect(shouldUseDonut(1)).toBe(true);
-    expect(shouldUseDonut(6)).toBe(false);
   });
 });
 
