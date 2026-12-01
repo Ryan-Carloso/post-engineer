@@ -9,6 +9,9 @@ window.HTMLElement.prototype.hasPointerCapture = () => false;
 window.HTMLElement.prototype.setPointerCapture = () => {};
 window.HTMLElement.prototype.releasePointerCapture = () => {};
 
+vi.mock('@/lib/video-scripts-client', () => ({
+  useDraftScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
+}));
 vi.mock('@/lib/api', () => ({
   useSchedulesQuery: vi.fn(),
   usePersonaListQuery: vi.fn(),

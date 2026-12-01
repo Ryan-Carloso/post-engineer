@@ -1,4 +1,4 @@
--- Behaviour check for 098_video-scripts.sql.
+-- Behaviour check for 098_video-scripts.sql and 104_video-script-sources.sql.
 -- Run as a superuser after the migration chain, on a database whose
 -- anon/authenticated/service_role roles exist. Rolls the fixture back. Exits
 -- non-zero when an assertion fails.
@@ -79,6 +79,27 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.claim_next_video_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', null)$$,
   '0', 'drafts, rejected and in-production scripts are never claimed');
 
+select pg_temp.expect_value(
+  $$select count(*)::text from public.review_video_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111101', 'approve', null)$$,
+  '0', 'a draft without sources cannot be approved');
+update public.video_scripts
+set sources = '[{"url": "https://example.com/a", "title": "A", "excerpt": "an exact sentence from the page"}]'
+where id = '11111111-1111-1111-1111-111111111101';
+select pg_temp.expect_value(
+  $$select count(*)::text from public.review_video_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111101', 'approve', null)$$,
+  '0', 'a draft whose sources were never verified cannot be approved');
+update public.video_scripts
+set sources_verified_at = now()
+where id in ('11111111-1111-1111-1111-111111111101', '11111111-1111-1111-1111-111111111105');
+update public.video_scripts
+set sources = '[{"url": "https://example.com/b", "title": "B", "excerpt": "another exact sentence from the page"}]'
+where id = '11111111-1111-1111-1111-111111111105';
+select pg_temp.expect_state(
+  $$update public.video_scripts set sources = '{}' where id = '11111111-1111-1111-1111-111111111101'$$,
+  '23514', 'sources that are not an array are refused');
+select pg_temp.expect_state(
+  $$update public.video_scripts set sources = (select jsonb_agg(jsonb_build_object('n', n)) from generate_series(1, 11) as n) where id = '11111111-1111-1111-1111-111111111101'$$,
+  '23514', 'more than 10 sources are refused');
 select pg_temp.expect_value(
   $$select status || ':' || (persona_card->>'marker') from public.review_video_script('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '11111111-1111-1111-1111-111111111101', 'approve', null)$$,
   'approved:ana-v1', 'approving a draft copies the persona card into the script');

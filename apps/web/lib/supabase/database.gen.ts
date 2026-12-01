@@ -851,6 +851,8 @@ export interface Database {
         claimed_at: string | null;
         created_at: string;
         updated_at: string;
+        sources: Json;
+        sources_verified_at: string | null;
         };
         Insert: {
         id?: string;
@@ -868,6 +870,8 @@ export interface Database {
         claimed_at?: string | null;
         created_at?: string;
         updated_at?: string;
+        sources?: Json;
+        sources_verified_at?: string | null;
         };
         Update: {
         id?: string;
@@ -885,6 +889,8 @@ export interface Database {
         claimed_at?: string | null;
         created_at?: string;
         updated_at?: string;
+        sources?: Json;
+        sources_verified_at?: string | null;
         };
         Relationships: [];
       };

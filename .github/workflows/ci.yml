@@ -629,8 +629,9 @@ jobs:
         run: |
           set -euo pipefail
           # The claim order and persona filter, the review transitions with
-          # the persona card copy, and the service-role-only writes of
-          # 098_video-scripts.sql.
+          # the persona card copy, the service-role-only writes of
+          # 098_video-scripts.sql, and the verified-sources rule for approval
+          # of 104_video-script-sources.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
       - name: Check publish entitlement behaviour

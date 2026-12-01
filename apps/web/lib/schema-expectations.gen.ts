@@ -13,4 +13,5 @@ export const REQUIRED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   user_api_keys: ['approval_mode'],
   user_profiles: ['access_until', 'subscription_status'],
   user_prompts: ['verified'],
+  video_scripts: ['sources', 'sources_verified_at'],
 };

@@ -3,6 +3,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ReviewVideoScriptBodySchema } from '@/lib/contracts/video-scripts';
+import { apiErrorResponse } from '@/lib/api-error';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { presentVideoScript } from '@/lib/video-scripts/present';
 import {
   authenticateScriptCaller,
@@ -16,6 +18,10 @@ import {
 
 const ROUTE = 'POST /api/scripts/[id]/review';
 
+function hasVerifiedSources(row: Record<string, unknown>): boolean {
+  return Array.isArray(row.sources) && row.sources.length > 0 && typeof row.sources_verified_at === 'string';
+}
+
 async function postHandler(request: Request, context: { params: Promise<{ id: string }> }): Promise<NextResponse> {
   const authenticated = await authenticateScriptCaller(request, RATE_LIMITS.scriptWrite);
   if (!authenticated.ok) return authenticated.response;
@@ -28,6 +34,20 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
   const lookup = await readOwnedScript(supabase, caller, scriptId, false);
   if (lookup.kind === 'error') return scriptInternalError(ROUTE, lookup.cause);
   if (lookup.kind === 'missing') return scriptNotFound(ROUTE);
+  if (body.value.decision === 'approve' && !caller.canApprove) {
+    return apiErrorResponse(403, 'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.', {
+      route: ROUTE,
+      code: ERROR_CODES.SCRIPT_APPROVAL_OWNER_ONLY,
+      field: 'decision',
+    });
+  }
+  if (body.value.decision === 'approve' && !hasVerifiedSources(lookup.row)) {
+    return apiErrorResponse(409, 'This script has no verified sources, so it cannot be approved.', {
+      route: ROUTE,
+      code: ERROR_CODES.SCRIPT_SOURCES_MISSING,
+      field: 'id',
+    });
+  }
 
   const { data, error } = await supabase.rpc('review_video_script', {
     p_user_id: caller.userId,

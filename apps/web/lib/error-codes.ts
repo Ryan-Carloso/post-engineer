@@ -37,6 +37,9 @@ export const ERROR_CODES = {
   PROMPT_VERSION_CONFLICT: 'PROMPT_VERSION_CONFLICT',
   SCRIPT_NOT_FOUND: 'SCRIPT_NOT_FOUND',
   SCRIPT_STATE_CONFLICT: 'SCRIPT_STATE_CONFLICT',
+  SCRIPT_SOURCE_UNVERIFIED: 'SCRIPT_SOURCE_UNVERIFIED',
+  SCRIPT_SOURCES_MISSING: 'SCRIPT_SOURCES_MISSING',
+  SCRIPT_APPROVAL_OWNER_ONLY: 'SCRIPT_APPROVAL_OWNER_ONLY',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -81,6 +84,10 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PROMPT_VERSION_CONFLICT: 'The prompt changed since you loaded it. Reload and try again.',
   SCRIPT_NOT_FOUND: 'Unknown script.',
   SCRIPT_STATE_CONFLICT: 'The script is not in a state that allows this change.',
+  SCRIPT_SOURCE_UNVERIFIED: 'A source could not be checked: its page must be public, answer 200 and contain the excerpt word for word.',
+  SCRIPT_SOURCES_MISSING: 'This script has no verified sources, so it cannot be approved. Reject it and write it again with sources.',
+  SCRIPT_APPROVAL_OWNER_ONLY:
+    'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.',
 };
 
 export function errorMessage(code: ErrorCode): string {
