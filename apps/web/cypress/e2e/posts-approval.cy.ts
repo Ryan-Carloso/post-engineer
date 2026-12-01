@@ -186,12 +186,11 @@ function interceptJoins() {
 }
 
 describe('Posts approval calendar', () => {
+  const SEPARATE_DAY_OFFSET_DAYS = 2;
   const ready = {
     id: 'slot-e2e-ready',
     schedule_id: SCHEDULE_ID,
-    // Its own day: the month grid shows two chips per day and a third
-    // same-day event hides behind "+N more".
-    slot_at: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+    slot_at: new Date(Date.now() + SEPARATE_DAY_OFFSET_DAYS * 24 * 60 * 60 * 1000).toISOString(),
     status: 'ready',
     title: 'Ready video',
     description: 'Goes out.',
@@ -405,10 +404,6 @@ describe('Posts pipeline', () => {
         post: { id: PIPELINE_POST_ID, pipelineStatus: 'video_generating', title: 'Roteiro da manhã' },
       });
     }).as('approve');
-    // One stateful read: the board loads the awaiting script first (so the
-    // attention badges count 1) and only shows the generating post after
-    // the approve PATCH lands. A second static intercept would shadow the
-    // first and the board would load already-generating, attention 0.
     cy.intercept('GET', '/api/pipeline/posts', (req) => {
       req.reply({
         success: true,

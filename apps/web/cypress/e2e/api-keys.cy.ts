@@ -25,6 +25,8 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.contains('h2', 'Crie sua API key').should('be.visible');
     cy.get('[data-testid="open-create-api-key"]').scrollIntoView().click();
     cy.get('[data-testid="create-api-key-form"]').should('be.visible');
+    cy.get('[data-testid="api-key-cancel"]').click();
+    cy.get('[data-testid="create-api-key-form"]').should('not.exist');
     cy.get('[data-testid="manage-keys"] summary').scrollIntoView().click();
     cy.get('[data-testid="api-keys-empty-state"]')
       .should('be.visible')
@@ -163,6 +165,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
       personas: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload', 'approve'] }],
+      name: 'Production Server',
     });
   });
 
