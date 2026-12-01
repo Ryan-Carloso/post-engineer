@@ -1,7 +1,7 @@
 import type { SocialProvider } from '@/lib/providers/registry';
 import type { PersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 
-export const SCHEDULE_ACCOUNT_COLUMN = {
+const SCHEDULE_ACCOUNT_COLUMN = {
   youtube: 'youtube_account_ids',
   instagram: 'instagram_account_ids',
   bluesky: 'bluesky_account_ids',

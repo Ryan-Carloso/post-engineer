@@ -55,7 +55,7 @@ async function readJson(response: Response): Promise<Record<string, unknown> | n
   return typeof body === 'object' && body !== null && !Array.isArray(body) ? body as Record<string, unknown> : null;
 }
 
-export async function fetchPipelinePosts(): Promise<PipelineList> {
+async function fetchPipelinePosts(): Promise<PipelineList> {
   const response = await fetch('/api/pipeline/posts');
   const data = await readJson(response);
   if (!response.ok || data?.success !== true || !Array.isArray(data.posts)) {

@@ -4,7 +4,7 @@ import {
   emptyPersonaDefaultAccounts,
   getPersonaDefaultAccountsForPersonas,
 } from '@/lib/persona-publishing-accounts';
-import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
+import { isSocialProvider } from '@/lib/providers/registry';
 import { resolveSlotMedia } from '@/lib/post-detail-media';
 import {
   PIPELINE_ERROR_MAX,
@@ -485,8 +485,4 @@ async function loadKeyNames(supabase: SupabaseClient, userId: string, ids: strin
     if (typeof row.id === 'string' && typeof row.name === 'string') map.set(row.id, row.name);
   }
   return map;
-}
-
-export function visibleProviders(providers: readonly string[]): SocialProvider[] {
-  return providers.filter((provider): provider is SocialProvider => isSocialProvider(provider));
 }

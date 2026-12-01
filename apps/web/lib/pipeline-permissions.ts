@@ -2,7 +2,6 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import {
-  DEFAULT_PERSONA_SCOPES,
   PIPELINE_SCOPES,
   isPipelineScope,
   type PipelineScope,
@@ -29,7 +28,7 @@ export function isPersonaUuid(value: string): boolean {
   return isUuid(value);
 }
 
-export function normalizeScopes(values: readonly string[]): PipelineScope[] {
+function normalizeScopes(values: readonly string[]): PipelineScope[] {
   const scopes: PipelineScope[] = [];
   for (const value of PIPELINE_SCOPES) {
     if (values.includes(value)) scopes.push(value);
@@ -41,10 +40,6 @@ export function approvalModeForGrants(grants: readonly PersonaGrant[]): Approval
   if (grants.length === 0) return 'approval';
   const publishes = grants.every((grant) => grant.scopes.includes('publish'));
   return publishes ? 'yolo' : 'approval';
-}
-
-export function defaultGrant(personaId: string): PersonaGrant {
-  return { personaId, scopes: [...DEFAULT_PERSONA_SCOPES] };
 }
 
 export function grantIsAutomatic(scopes: readonly string[]): boolean {
