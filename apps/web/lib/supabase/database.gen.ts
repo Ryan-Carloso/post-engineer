@@ -9,6 +9,24 @@ export type Json = unknown;
 export interface Database {
   public: {
     Tables: {
+      api_key_persona_permissions: {
+        Row: {
+        api_key_id: string;
+        persona_id: string;
+        scopes: string[];
+        };
+        Insert: {
+        api_key_id: string;
+        persona_id: string;
+        scopes: string[];
+        };
+        Update: {
+        api_key_id?: string;
+        persona_id?: string;
+        scopes?: string[];
+        };
+        Relationships: [];
+      };
       engine_heartbeat: {
         Row: {
         id: number;
@@ -460,6 +478,12 @@ export interface Database {
         youtube_tags: string[] | null;
         youtube_privacy: 'public' | 'private' | 'unlisted' | null;
         media_expires_at: string | null;
+        pipeline_status: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
+        pipeline_error: string | null;
+        script: string | null;
+        rejected_reason: string | null;
+        created_by_api_key_id: string | null;
+        updated_by_api_key_id: string | null;
         };
         Insert: {
         id?: string;
@@ -485,6 +509,12 @@ export interface Database {
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
+        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
+        pipeline_error?: string | null;
+        script?: string | null;
+        rejected_reason?: string | null;
+        created_by_api_key_id?: string | null;
+        updated_by_api_key_id?: string | null;
         };
         Update: {
         id?: string;
@@ -510,6 +540,12 @@ export interface Database {
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
+        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
+        pipeline_error?: string | null;
+        script?: string | null;
+        rejected_reason?: string | null;
+        created_by_api_key_id?: string | null;
+        updated_by_api_key_id?: string | null;
         };
         Relationships: [];
       };
