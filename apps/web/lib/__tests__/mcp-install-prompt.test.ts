@@ -19,11 +19,12 @@ describe('buildInstallPrompt', () => {
     scripts: ['create', 'list', 'get', 'review', 'next', 'release'],
     experiments: ['results'],
     prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'],
+    pipeline_posts: ['create', 'list', 'update_status'],
   };
 
   it.each(['en', 'pt'] as const)('documents the 12 tools and every action in the %s prompt', (locale) => {
     const prompt = buildInstallPrompt(locale);
-    expect(Object.keys(TOOL_ACTIONS)).toHaveLength(11);
+    expect(Object.keys(TOOL_ACTIONS)).toHaveLength(12);
     for (const [tool, actions] of Object.entries(TOOL_ACTIONS)) {
       const bullet = prompt.split('\n').find((line) => line.startsWith(`- ${tool}:`));
       expect(bullet, `${locale} prompt bullet for ${tool}`).toBeDefined();
