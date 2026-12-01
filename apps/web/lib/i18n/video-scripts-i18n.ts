@@ -1,8 +1,6 @@
 export const videoScriptsStrings = {
   pt: {
     scripts: {
-      entry: 'Roteiros',
-      entryCount: 'Roteiros ({count})',
       title: 'Roteiros',
       subtitle: 'A IA escreve, você confere as fontes e aprova. Só roteiro aprovado vira vídeo.',
       back: 'Voltar para posts',
@@ -30,8 +28,6 @@ export const videoScriptsStrings = {
   },
   en: {
     scripts: {
-      entry: 'Scripts',
-      entryCount: 'Scripts ({count})',
       title: 'Scripts',
       subtitle: 'The AI writes, you check the sources and approve. Only an approved script becomes a video.',
       back: 'Back to posts',
