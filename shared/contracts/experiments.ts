@@ -24,6 +24,11 @@ export function parseComparisonWindow(params: URLSearchParams): MetricsWindow | 
   return parsed.data.window ?? DEFAULT_COMPARISON_WINDOW;
 }
 
+const PublishGuardrailSchema = z.object({
+  failed: z.number().int().nonnegative(),
+  attempted: z.number().int().nonnegative(),
+});
+
 const PromptResultSchema = z.object({
   versionId: z.string().nullable(),
   slug: z.string().nullable(),
@@ -31,11 +36,13 @@ const PromptResultSchema = z.object({
   version: z.number().nullable(),
   source: z.enum(PROMPT_VERSION_SOURCES).nullable(),
   videos: z.number(),
+  views: z.array(z.number()),
   medianViews: z.number().nullable(),
   lift: z.number().nullable(),
   pValue: z.number().nullable(),
   label: z.enum(COMPARISON_LABELS),
   direction: z.enum(['above', 'below']).nullable(),
+  publishFailures: PublishGuardrailSchema,
 });
 
 const AccountResultSchema = z.object({

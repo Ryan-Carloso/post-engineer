@@ -12,7 +12,8 @@ import type { PromptComparisonResponse } from '@/lib/contracts/experiments';
 import { METRICS_WINDOWS, type MetricsWindow } from '@/lib/contracts/metrics';
 import { COMPARISON_ROW_LIMIT } from '@/lib/experiments/comparison-limits';
 import { usePromptComparisonQuery } from '@/lib/experiments/comparison-query';
-import { MIN_COMPARED_VIDEOS, RECOMMENDED_VIDEOS_PER_PROMPT } from '@/lib/experiments/prompt-comparison';
+import { MIN_COMPARED_VIDEOS, RECOMMENDED_VIDEOS_PER_PROMPT, sampleSizeTone, type SampleSizeTone } from '@/lib/experiments/prompt-comparison';
+import { PromptViewsPlot } from './experiments-dot-plot';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { isSocialProvider } from '@/lib/providers/registry';
@@ -42,6 +43,12 @@ function labelTone(prompt: PromptView): string {
   if (prompt.label === 'indicative') return 'bg-warning-soft text-warning';
   return 'bg-surface text-muted-text';
 }
+
+const SAMPLE_TONE: Record<SampleSizeTone, string> = {
+  insufficient: 'font-semibold text-destructive',
+  short: 'font-semibold text-warning',
+  ready: 'font-semibold text-success',
+};
 
 export function ExperimentsView(): React.ReactElement {
   const { t, locale } = useI18n();
@@ -139,29 +146,53 @@ function AccountCard({ account, accountLabel, formatNumber }: {
       </header>
       <ul className="flex flex-col divide-y divide-hairline">
         {account.prompts.map((prompt) => (
-          <PromptRow key={prompt.versionId ?? 'none'} prompt={prompt} formatNumber={formatNumber} />
+          <PromptRow key={prompt.versionId ?? 'none'} prompt={prompt} baselineViews={account.baselineViews} formatNumber={formatNumber} />
         ))}
       </ul>
     </section>
   );
 }
 
-function PromptRow({ prompt, formatNumber }: {
+function PromptRow({ prompt, baselineViews, formatNumber }: {
   prompt: PromptView;
+  baselineViews: number | null;
   formatNumber: (value: number, digits?: number) => string;
 }): React.ReactElement {
   const { t } = useI18n();
   const name = prompt.versionId === null ? t('experiments.noPrompt') : (prompt.title ?? prompt.slug ?? prompt.versionId);
   return (
-    <li className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3">
-      <div className="min-w-0 grow basis-60">
-        <p className="truncate text-sm font-semibold text-ink">{name}</p>
-        <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-text">
-          {prompt.slug !== null && <span className="truncate">{prompt.slug}</span>}
-          {prompt.version !== null && <span>{t('experiments.version', { version: prompt.version })}</span>}
-          {prompt.source === 'official' && <Badge variant="outline">{t('experiments.official')}</Badge>}
-          <span>{t('experiments.videos', { count: prompt.videos })}</span>
+    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 py-3">
+      <div className="flex min-w-0 grow basis-60 flex-col gap-2">
+        <div>
+          <p className="truncate text-sm font-semibold text-ink">{name}</p>
+          <p className="flex flex-wrap items-center gap-1.5 text-xs text-muted-text">
+            {prompt.slug !== null && <span className="truncate">{prompt.slug}</span>}
+            {prompt.version !== null && <span>{t('experiments.version', { version: prompt.version })}</span>}
+            {prompt.source === 'official' && <Badge variant="outline">{t('experiments.official')}</Badge>}
+            <span>{t('experiments.videos', { count: prompt.videos })}</span>
+          </p>
+        </div>
+        <PromptViewsPlot
+          views={prompt.views}
+          medianViews={prompt.medianViews}
+          baselineViews={baselineViews}
+          label={t('experiments.chartLabel', { name })}
+          medianLabel={t('experiments.medianMark')}
+          baselineLabel={t('experiments.baselineMark')}
+        />
+        <p className={cn('text-xs', SAMPLE_TONE[sampleSizeTone(prompt.videos)])}>
+          {t('experiments.sampleCount', { count: formatNumber(prompt.videos), min: MIN_COMPARED_VIDEOS, recommended: RECOMMENDED_VIDEOS_PER_PROMPT })}
         </p>
+        {prompt.versionId !== null && (
+          <p className={cn('text-xs', prompt.publishFailures.failed > 0 ? 'font-semibold text-destructive' : 'text-muted-text')}>
+            {prompt.publishFailures.attempted === 0
+              ? t('experiments.publishFailuresNone')
+              : t('experiments.publishFailures', {
+                failed: formatNumber(prompt.publishFailures.failed),
+                attempted: formatNumber(prompt.publishFailures.attempted),
+              })}
+          </p>
+        )}
       </div>
       <div className="flex items-center gap-4">
         <dl className="flex items-center gap-4 text-right">

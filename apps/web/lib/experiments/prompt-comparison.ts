@@ -6,7 +6,13 @@ export const CLEAR_P_VALUE = 0.05;
 export const INDICATIVE_P_VALUE = 0.2;
 
 export type ComparisonLabel = 'insufficient' | 'no_signal' | 'indicative' | 'clear';
+export type SampleSizeTone = 'insufficient' | 'short' | 'ready';
 type ComparisonDirection = 'above' | 'below';
+
+export interface PublishGuardrail {
+  failed: number;
+  attempted: number;
+}
 
 export interface ComparedVideo {
   provider: string;
@@ -30,11 +36,13 @@ interface PromptResult {
   version: number | null;
   source: PromptVersionSource | null;
   videos: number;
+  views: number[];
   medianViews: number | null;
   lift: number | null;
   pValue: number | null;
   label: ComparisonLabel;
   direction: ComparisonDirection | null;
+  publishFailures: PublishGuardrail;
 }
 
 export interface AccountResult {
@@ -82,6 +90,12 @@ export function comparisonLabel(compared: number, pValue: number, testedGroups: 
   return 'no_signal';
 }
 
+export function sampleSizeTone(count: number): SampleSizeTone {
+  if (count < MIN_COMPARED_VIDEOS) return 'insufficient';
+  if (count < RECOMMENDED_VIDEOS_PER_PROMPT) return 'short';
+  return 'ready';
+}
+
 function promptResult(
   versionId: string | null,
   facts: PromptVersionFacts | undefined,
@@ -100,11 +114,13 @@ function promptResult(
     version: facts?.version ?? null,
     source: facts?.source ?? null,
     videos: views.length,
+    views: [...views],
     medianViews: median(views),
     lift,
     pValue,
     label: pValue === null ? 'insufficient' : comparisonLabel(lifts.length, pValue, testedGroups),
     direction: lift === null || lift === 1 ? null : lift > 1 ? 'above' : 'below',
+    publishFailures: { failed: 0, attempted: 0 },
   };
 }
 

@@ -40,7 +40,9 @@ function prompt(overrides: Partial<PromptView> = {}): PromptView {
     version: 2,
     source: 'user',
     videos: 6,
+    views: [9, 1, 4, 2, 8, 7],
     medianViews: 1234,
+    publishFailures: { failed: 2, attempted: 8 },
     lift: 1.456,
     pValue: 0.03,
     label: 'clear',
@@ -63,7 +65,7 @@ function comparison(overrides: Partial<PromptComparisonResponse> = {}): PromptCo
         prompts: [
           prompt(),
           prompt({ versionId: '22222222-2222-4222-8222-222222222222', slug: 'story-first-reels', title: 'Story first', version: 1, source: 'official', label: 'indicative', direction: 'below', lift: 0.8 }),
-          prompt({ versionId: null, slug: null, title: null, version: null, source: null, videos: 2, medianViews: null, lift: null, pValue: null, label: 'insufficient', direction: null }),
+          prompt({ versionId: null, slug: null, title: null, version: null, source: null, videos: 2, views: [3, 6], medianViews: null, lift: null, pValue: null, label: 'insufficient', direction: null }),
         ],
       },
     ],
@@ -100,6 +102,10 @@ describe('ExperimentsView', () => {
     expect(within(card).getByText('experiments.labelIndicative')).toHaveAttribute('title', 'experiments.below');
     expect(within(card).getByText('experiments.official')).toBeInTheDocument();
     expect(within(card).getByText('experiments.noPrompt')).toBeInTheDocument();
+    expect(within(card).getAllByText('experiments.sampleCount [6, 5, 10]')[0]?.className).toContain('text-warning');
+    const unprompted = within(card).getByText('experiments.noPrompt').closest('li');
+    expect(unprompted).not.toBeNull();
+    expect(within(unprompted as HTMLElement).queryByText('experiments.publishFailures [2, 8]')).not.toBeInTheDocument();
     expect(within(card).getByText('experiments.labelInsufficient')).not.toHaveAttribute('title');
     expect(screen.getByText('experiments.howItWorks [5, 10]')).toBeInTheDocument();
   });
@@ -111,6 +117,7 @@ describe('ExperimentsView', () => {
     expect(screen.getByRole('region', { name: 'yt-9' })).toBeInTheDocument();
     expect(screen.getByText('experiments.accountSummary [6, —]')).toBeInTheDocument();
     expect(screen.getByText('experiments.labelClear').className).toContain('bg-destructive-soft');
+    expect(document.querySelector('[data-mark="baseline"]')).toBeNull();
   });
 
   it('switches the window from the tabs and ignores an unknown value', () => {
@@ -140,6 +147,110 @@ describe('ExperimentsView', () => {
     render(<ExperimentsView />);
     expect(screen.queryByText('experiments.empty')).not.toBeInTheDocument();
     expect(screen.queryByText('experiments.loadError')).not.toBeInTheDocument();
+  });
+
+  it('plots each video, draws the median only from five videos, and warns when the sample is short of ten', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 5,
+          baselineViews: 6,
+          prompts: [prompt({ videos: 5, views: [9, 1, 4, 2, 8], medianViews: 4, publishFailures: { failed: 2, attempted: 8 } })],
+        }],
+      }),
+    });
+    render(<ExperimentsView />);
+    const plot = screen.getByRole('img', { name: 'experiments.chartLabel [Calm hook]' });
+    expect(plot.querySelectorAll('circle')).toHaveLength(5);
+    const median = plot.querySelector('[data-mark="median"]');
+    const baseline = plot.querySelector('[data-mark="baseline"]');
+    expect(median).not.toBeNull();
+    expect(baseline?.getAttribute('stroke-dasharray')).toBe('4 3');
+    const yOf = (view: number): number => Number(plot.querySelector(`circle[data-views="${view}"]`)?.getAttribute('cy'));
+    const medianY = Number(median?.getAttribute('y1'));
+    expect(yOf(9)).toBeLessThan(medianY);
+    expect(medianY).toBeLessThan(yOf(1));
+    expect(screen.getByText('experiments.sampleCount [5, 5, 10]').className).toContain('text-warning');
+    expect(screen.getByText('experiments.publishFailures [2, 8]')).toBeInTheDocument();
+    expect(screen.getByText('experiments.medianMark')).toBeInTheDocument();
+    expect(screen.getByText('experiments.baselineMark')).toBeInTheDocument();
+  });
+
+  it('marks fewer than five videos as insufficient and hides the median line', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 4,
+          baselineViews: 3,
+          prompts: [prompt({ videos: 4, views: [1, 2, 3, 4], medianViews: 2.5, publishFailures: { failed: 0, attempted: 0 } })],
+        }],
+      }),
+    });
+    render(<ExperimentsView />);
+    expect(document.querySelector('[data-mark="median"]')).toBeNull();
+    expect(screen.getByText('experiments.sampleCount [4, 5, 10]').className).toContain('text-destructive');
+    expect(screen.getByText('experiments.publishFailuresNone')).toHaveClass('text-xs', 'text-muted-text');
+  });
+
+  it('marks ten videos as a full sample', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 10,
+          baselineViews: 5,
+          prompts: [prompt({ videos: 10, views: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], medianViews: 5.5 })],
+        }],
+      }),
+    });
+    render(<ExperimentsView />);
+    expect(screen.getByText('experiments.sampleCount [10, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-success');
+    expect(document.querySelector('[data-mark="median"]')).not.toBeNull();
+  });
+
+  it('pins the slug line and treats one failed publish as a failure', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 8,
+          baselineViews: null,
+          prompts: [
+            prompt({ publishFailures: { failed: 1, attempted: 1 } }),
+            prompt({
+              versionId: null,
+              slug: null,
+              title: null,
+              version: null,
+              source: null,
+              videos: 2,
+              views: [3, 6],
+              medianViews: null,
+              lift: null,
+              pValue: null,
+              label: 'insufficient',
+              direction: null,
+            }),
+          ],
+        }],
+      }),
+    });
+    render(<ExperimentsView />);
+    expect(screen.getByText('calm-hook')).toHaveClass('truncate');
+    expect(screen.getByText('experiments.videos [6]')).toBeInTheDocument();
+    expect(screen.getByText('experiments.sampleCount [6, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-warning');
+    expect(screen.getByText('experiments.sampleCount [2, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-destructive');
+    const quiet = screen.getByText('experiments.noPrompt').closest('li');
+    expect(quiet).not.toBeNull();
+    expect(within(quiet as HTMLElement).queryByText('experiments.version []')).not.toBeInTheDocument();
+    expect((quiet as HTMLElement).querySelector('span.truncate')).toBeNull();
+    expect(screen.getByText('experiments.publishFailures [1, 1]')).toHaveClass('text-xs', 'font-semibold', 'text-destructive');
   });
 
   it('shows a localized error with a retry for a failed fetch', () => {
