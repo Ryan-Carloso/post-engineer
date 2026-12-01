@@ -9,6 +9,8 @@ import {
 } from './metrics-query';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
+import type { RetentionDrop } from '@/lib/contracts/metrics';
+import { RETENTION_DROP_PHASES } from '@/lib/contracts/retention-drop';
 
 export interface MetricsSummary {
   measurements: number;
@@ -130,7 +132,12 @@ interface RetentionCurvePoint {
   relativeRetentionPerformance: number | null;
 }
 
-export type RetentionCurveSuccess = { success: true; points: RetentionCurvePoint[]; provisional: boolean };
+export type RetentionCurveSuccess = {
+  success: true;
+  points: RetentionCurvePoint[];
+  drop: RetentionDrop | null;
+  provisional: boolean;
+};
 
 type RetentionCurveFetchResult =
   | RetentionCurveSuccess
@@ -146,6 +153,19 @@ function isCurvePoint(value: unknown): value is RetentionCurvePoint {
     && (point.relativeRetentionPerformance === null || typeof point.relativeRetentionPerformance === 'number');
 }
 
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isRetentionDrop(drop: unknown): drop is RetentionDrop {
+  return isRecordValue(drop)
+    && typeof drop.atRatio === 'number'
+    && (drop.atSeconds === null || typeof drop.atSeconds === 'number')
+    && typeof drop.fromWatch === 'number'
+    && typeof drop.toWatch === 'number'
+    && RETENTION_DROP_PHASES.some((phase) => phase === drop.phase);
+}
+
 async function fetchRetentionCurve(accountId: string, videoId: string): Promise<RetentionCurveFetchResult> {
   try {
     const params = new URLSearchParams({ account: accountId, video: videoId });
@@ -158,10 +178,17 @@ async function fetchRetentionCurve(accountId: string, videoId: string): Promise<
       return { success: false, reconnect: RECONNECT_CODES.has(code), error: `status ${response.status}` };
     }
     const points = record.points;
-    if (record.success !== true || !Array.isArray(points) || !points.every(isCurvePoint) || typeof record.provisional !== 'boolean') {
+    const drop = record.drop;
+    if (
+      record.success !== true
+      || !Array.isArray(points)
+      || !points.every(isCurvePoint)
+      || typeof record.provisional !== 'boolean'
+      || (drop !== null && !isRetentionDrop(drop))
+    ) {
       return { success: false, reconnect: false, error: 'unexpected response' };
     }
-    return { success: true, points, provisional: record.provisional };
+    return { success: true, points, drop, provisional: record.provisional };
   } catch (error) {
     return { success: false, reconnect: false, error: error instanceof Error ? error.message : String(error) };
   }

@@ -161,6 +161,7 @@ function holdContext(client: unknown): PublishExistingContext {
     } as unknown as PublishExistingContext['input'],
     accountIds: { youtube: ['ch-1'] } as unknown as PublishExistingContext['accountIds'],
     reconnectWarning: null,
+    copyWarning: null,
     uploadRow: uploadRow() as never,
     image: null,
     logId: 'log-1',
@@ -226,6 +227,27 @@ describe('replayAsapHold', () => {
 
     expect(response).toBeNull();
     expect(client.__deletedSchedules).toHaveLength(0);
+  });
+
+  it('keeps the near-duplicate copy warning on an idempotent replay', async () => {
+    const client = fakeSupabase({
+      existingSchedule: { id: SCHEDULE_ID, created_at: new Date().toISOString() },
+      existingSlots: [{ id: 'slot-1', slot_at: new Date().toISOString(), status: 'awaiting_approval' }],
+    });
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Hold video', similarity: 0.9 },
+    };
+
+    const response = await replayAsapHold(
+      client as never,
+      SCHEDULE_ID,
+      USER_ID,
+      'POST /api/media/publish-existing',
+      copyWarning,
+    );
+
+    await expect(response?.json()).resolves.toMatchObject({ replayed: true, warnings: [copyWarning] });
   });
 });
 
@@ -293,5 +315,34 @@ describe('scheduleAsapHold', () => {
 
     expect(response.status).toBe(200);
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBe('Link in bio');
+  });
+});
+
+describe('scheduleAsapHold near-duplicate copy warning', () => {
+  const copyWarning = {
+    code: 'NEAR_DUPLICATE_COPY' as const,
+    similarPost: { id: 'slot-old', title: 'Hold video', similarity: 0.9 },
+  };
+
+  it('holds the slot and returns the warning naming the similar post', async () => {
+    const client = fakeSupabase();
+    mockStore(vi.fn(async () => true));
+    const ctx = holdContext(client);
+    ctx.copyWarning = copyWarning;
+
+    const response = await scheduleAsapHold(ctx, SCHEDULE_ID);
+
+    expect(response.status).toBe(200);
+    expect(client.__insertedSlots).toHaveLength(1);
+    await expect(response.json()).resolves.toMatchObject({ approvalRequired: true, warnings: [copyWarning] });
+  });
+
+  it('omits warnings when the copy is new', async () => {
+    const client = fakeSupabase();
+    mockStore(vi.fn(async () => true));
+
+    const response = await scheduleAsapHold(holdContext(client), SCHEDULE_ID);
+
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });
 });

@@ -148,6 +148,7 @@ describe('metrics dashboard', () => {
           { ratio: 0.5, audienceWatchRatio: 0.7, relativeRetentionPerformance: 0.9 },
           { ratio: 1, audienceWatchRatio: 0.4, relativeRetentionPerformance: null },
         ],
+        drop: { atRatio: 0, atSeconds: 0, fromWatch: 1, toWatch: 0.7, phase: 'opening' },
       },
     }).as('getCurve');
 
@@ -161,6 +162,8 @@ describe('metrics dashboard', () => {
     cy.get('.recharts-wrapper').should('have.length', 1);
     cy.get('.recharts-wrapper').last().trigger('mousemove', { clientX: 200, clientY: 90 });
     cy.contains('Público assistindo:').should('be.visible');
+    cy.get('.recharts-reference-line').should('have.length', 1);
+    cy.contains('Maior queda em 0:00 (abertura): de 100% para 70% do público assistindo.').should('be.visible');
     cy.contains('button', 'Esconder curva de retenção').click();
     cy.get('.recharts-wrapper').should('have.length', 0);
   });

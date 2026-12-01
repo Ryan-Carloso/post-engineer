@@ -24,7 +24,12 @@ vi.mock('@/lib/ui', () => ({
 }));
 
 vi.mock('@/components/ui/retention-curve-chart', () => ({
-  RetentionCurveChart: ({ points }: { points: unknown[] }) => <div data-testid="retention-curve">{points.length} points</div>,
+  RetentionCurveChart: ({ points, dropMarker }: { points: unknown[]; dropMarker?: { atRatio: number; label: string } | null }) => (
+    <div data-testid="retention-curve">
+      {points.length} points
+      {dropMarker === undefined || dropMarker === null ? null : <span data-testid="drop-marker">{`${dropMarker.label}@${dropMarker.atRatio}`}</span>}
+    </div>
+  ),
 }));
 
 vi.mock('@/components/provider-icon', () => ({
@@ -91,7 +96,7 @@ describe('MetricsRow', () => {
   it('opens the retention curve of a long-form video on demand', async () => {
     const fetchMock = vi.fn(async (url: string) => new Response(JSON.stringify(
       url.startsWith('/api/metrics/retention-curve')
-        ? { success: true, points: [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: 0.5 }], provisional: true }
+        ? { success: true, points: [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: 0.5 }], drop: null, provisional: true }
         : { success: false },
     )));
     vi.stubGlobal('fetch', fetchMock);
@@ -103,6 +108,59 @@ describe('MetricsRow', () => {
     await waitFor(() => expect(screen.getByTestId('retention-curve')).toHaveTextContent('1 points'));
     expect(fetchMock).toHaveBeenCalledWith('/api/metrics/retention-curve?account=UC1&video=v1');
     expect(screen.getByRole('button', { name: 'metrics.curveHide' })).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('marks the steepest drop on the curve and names its second, phase and audience share', async () => {
+    const drop = { atRatio: 0.35, atSeconds: 81, fromWatch: 0.72, toWatch: 0.3, phase: 'middle' };
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
+      url.startsWith('/api/metrics/retention-curve')
+        ? { success: true, points: [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: null }], drop, provisional: false }
+        : { success: false },
+    ))));
+    renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });
+    fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
+
+    expect(await screen.findByTestId('drop-marker')).toHaveTextContent('metrics.curveDropMarker@0.35');
+    expect(screen.getByTestId('retention-drop-note')).toHaveTextContent(
+      'metrics.curveDropAt {"time":"1:21","phase":"metrics.curveDropPhaseMiddle","from":72,"to":30}',
+    );
+  });
+
+  it('falls back to the elapsed share when the drop has no second', async () => {
+    const drop = { atRatio: 0.05, atSeconds: null, fromWatch: 1, toWatch: 0.6, phase: 'opening' };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(
+      { success: true, points: [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: null }], drop, provisional: false },
+    ))));
+    renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });
+    fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
+
+    expect(await screen.findByTestId('retention-drop-note')).toHaveTextContent(
+      'metrics.curveDropAt {"time":"metrics.curveAxis {\\"percent\\":5}","phase":"metrics.curveDropPhaseOpening","from":100,"to":60}',
+    );
+  });
+
+  it('says there is no sharp drop when the curve has none', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(
+      { success: true, points: [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: null }], drop: null, provisional: false },
+    ))));
+    renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });
+    fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
+
+    expect(await screen.findByText('metrics.curveNoDrop')).toBeInTheDocument();
+    expect(screen.queryByTestId('drop-marker')).toBeNull();
+  });
+
+  it('treats a curve with a missing or malformed drop as an error', async () => {
+    for (const body of [
+      { success: true, points: [], provisional: false },
+      { success: true, points: [], drop: { atRatio: 0.2, atSeconds: 3, fromWatch: 1, toWatch: 0.5, phase: 'outro' }, provisional: false },
+    ]) {
+      vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify(body))));
+      const { unmount } = renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });
+      fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
+      expect(await screen.findByRole('alert')).toHaveTextContent('metrics.curveError');
+      unmount();
+    }
   });
 
   it('shows the reconnect copy when the curve endpoint reports a missing scope', async () => {
@@ -148,7 +206,7 @@ describe('MetricsRow', () => {
   it('says so when a long-form video has no retention points', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
       url.startsWith('/api/metrics/retention-curve')
-        ? { success: true, points: [], provisional: false }
+        ? { success: true, points: [], drop: null, provisional: false }
         : { success: false },
     ))));
     renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });

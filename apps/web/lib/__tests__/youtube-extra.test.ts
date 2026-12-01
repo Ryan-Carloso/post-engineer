@@ -123,6 +123,14 @@ describe('youtube getYouTubeVideoInfo', () => {
     );
   });
 
+  it('requests contentDetails so callers can read the video duration', async () => {
+    mockList.mockResolvedValue({ data: { items: [{ id: 'v1' }] } });
+    await getYouTubeVideoInfo(fakeAuth, 'v1');
+    expect(mockList).toHaveBeenCalledWith(
+      expect.objectContaining({ part: ['snippet', 'status', 'statistics', 'contentDetails'] }),
+    );
+  });
+
   it('throws when no videos are found', async () => {
     mockList.mockResolvedValue({ data: { items: [] } });
     await expect(getYouTubeVideoInfo(fakeAuth, 'v1')).rejects.toThrow('Video not found');

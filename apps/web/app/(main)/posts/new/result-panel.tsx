@@ -8,6 +8,7 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
 import { useI18n } from '@/lib/i18n/provider';
 import type { PublishResult } from '@/lib/post-composer/request';
+import { NearDuplicateNote } from './near-duplicate-note';
 
 function formatSlot(slotAt: string, timezone: string, locale: 'pt' | 'en'): string {
   const date = new Date(slotAt);
@@ -51,6 +52,7 @@ export function ResultPanel({
             ) : null}
           </div>
         </div>
+        <NearDuplicateNote similarPost={result.similarPost} />
         <div className="mt-4 flex flex-wrap gap-2">
           {first !== undefined ? (
             <Button asChild size="sm">
@@ -88,6 +90,7 @@ export function ResultPanel({
           ) : null}
         </div>
       </div>
+      <NearDuplicateNote similarPost={result.similarPost} />
       <ul className="mt-4 space-y-2">
         {result.publishes.map((provider) => (
           <li key={provider.provider}>

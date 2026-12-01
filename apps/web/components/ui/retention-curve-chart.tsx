@@ -1,6 +1,6 @@
 'use client';
 
-import { CartesianGrid, Line, LineChart, XAxis, YAxis } from 'recharts';
+import { CartesianGrid, Line, LineChart, ReferenceLine, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 
 export interface RetentionCurveDatum {
@@ -14,11 +14,12 @@ interface RetentionCurveChartProps {
   watchingLabel: string;
   relativeLabel: string;
   axisLabel: (percent: number) => string;
+  dropMarker?: { atRatio: number; label: string } | null;
 }
 
 const toPercent = (value: number): number => Math.round(value * 1000) / 10;
 
-export function RetentionCurveChart({ points, watchingLabel, relativeLabel, axisLabel }: RetentionCurveChartProps): React.ReactElement {
+export function RetentionCurveChart({ points, watchingLabel, relativeLabel, axisLabel, dropMarker = null }: RetentionCurveChartProps): React.ReactElement {
   const config: ChartConfig = {
     watching: { label: watchingLabel, color: '#ff544c' },
     relative: { label: relativeLabel, theme: { light: '#94a3b8', dark: '#7f8da3' } },
@@ -52,6 +53,14 @@ export function RetentionCurveChart({ points, watchingLabel, relativeLabel, axis
             formatter={(value, name) => `${String(config[String(name)]?.label ?? name)}: ${String(value)}%`}
           />}
         />
+        {dropMarker !== null && (
+          <ReferenceLine
+            x={toPercent(dropMarker.atRatio)}
+            stroke="var(--color-warning)"
+            strokeDasharray="3 3"
+            label={{ value: dropMarker.label, position: 'insideTopRight', fill: 'var(--color-warning)', fontSize: 11 }}
+          />
+        )}
         <Line dataKey="watching" type="monotone" stroke="var(--color-watching)" strokeWidth={2} dot={false} />
         {hasRelative && (
           <Line dataKey="relative" type="monotone" stroke="var(--color-relative)" strokeWidth={1.5} strokeDasharray="4 4" dot={false} />
