@@ -28,6 +28,10 @@ on:
         required: false
         default: 'HEAD'
 
+concurrency:
+  group: api-naming-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest

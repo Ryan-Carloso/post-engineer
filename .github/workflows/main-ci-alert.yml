@@ -1,0 +1,64 @@
+name: main-ci-alert
+
+on:
+  workflow_run:
+    workflows: [CI, CodeQL Advanced]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: read
+  issues: write
+
+jobs:
+  report-main-health:
+    if: github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or resolve the main CI alert
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const marker = '<!-- main-ci-alert -->';
+            const title = 'Main branch CI or security scan failure';
+            const run = context.payload.workflow_run;
+            const { owner, repo } = context.repo;
+            const issues = await github.paginate(github.rest.issues.listForRepo, {
+              owner,
+              repo,
+              state: 'open',
+              per_page: 100,
+            });
+            const existing = issues.find((issue) => !issue.pull_request && issue.body?.includes(marker));
+
+            const failed = !['success', 'cancelled', 'skipped'].includes(run.conclusion);
+            if (failed) {
+              const details = `${marker}\n${run.name} failed on main for commit \`${run.head_sha.slice(0, 12)}\`.\n\n[Open failed workflow run](${run.html_url}).`;
+              if (existing === undefined) {
+                const created = await github.rest.issues.create({ owner, repo, title, body: details });
+                core.setFailed(`Main workflow failed; opened alert issue #${created.data.number}.`);
+                return;
+              }
+              await github.rest.issues.createComment({ owner, repo, issue_number: existing.number, body: details });
+              core.setFailed(`Main workflow failed; updated alert issue #${existing.number}.`);
+              return;
+            }
+
+            if (run.conclusion !== 'success' || existing === undefined) {
+              return;
+            }
+            const workflowFiles = ['ci.yml', 'codeql.yml'];
+            const latestRuns = await Promise.all(workflowFiles.map((workflow_id) =>
+              github.rest.actions.listWorkflowRuns({ owner, repo, workflow_id, branch: 'main', per_page: 1 }),
+            ));
+            if (latestRuns.some((latest) => latest.data.workflow_runs[0]?.conclusion !== 'success')) {
+              return;
+            }
+            await github.rest.issues.createComment({
+              owner,
+              repo,
+              issue_number: existing.number,
+              body: `${marker}\nMain CI and CodeQL are green again on commit \`${run.head_sha.slice(0, 12)}\`. Closing this alert.`,
+            });
+            await github.rest.issues.update({ owner, repo, issue_number: existing.number, state: 'closed' });

@@ -54,6 +54,10 @@ on:
         default: ''
         type: string
 
+concurrency:
+  group: mutation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   stryker:
     name: mutation (${{ matrix.app }})

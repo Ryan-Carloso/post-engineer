@@ -29,6 +29,10 @@ on:
         required: false
         default: 'HEAD'
 
+concurrency:
+  group: file-size-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
