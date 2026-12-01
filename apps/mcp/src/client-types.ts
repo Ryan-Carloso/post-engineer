@@ -94,7 +94,7 @@ interface PublishExistingSlot {
   status: string;
 }
 
-export interface PublishExistingReconnectWarning {
+interface PublishExistingReconnectWarning {
   code: 'account_needs_reconnect';
   accounts: Array<{ provider: string; accountId: string }>;
 }

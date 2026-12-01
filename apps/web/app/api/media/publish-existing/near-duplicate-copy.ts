@@ -30,8 +30,7 @@ interface NearDuplicateCopyInput {
 function readablePersona(auth: PersonaScopeContext, personaId: string | null): { personaId: string | null } | null {
   if (personaId !== null && !isUuid(personaId)) return null;
   if (!isScopedApiKey(auth)) return { personaId };
-  if (personaId === null) return null;
-  return auth.personaIds.filter(isUuid).includes(personaId) ? { personaId } : null;
+  return personaId !== null && auth.personaIds.filter(isUuid).includes(personaId) ? { personaId } : null;
 }
 
 function toCandidate(row: unknown): CopyCandidate | null {

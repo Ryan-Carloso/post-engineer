@@ -13,7 +13,7 @@ const PHASE_KEYS: Record<RetentionDropPhase, TranslationKey> = {
 
 const toPercent = (value: number): number => Math.round(value * 1000) / 10;
 
-export function videoClock(totalSeconds: number): string {
+function videoClock(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);
   const seconds = totalSeconds % 60;
   return `${minutes}:${String(seconds).padStart(2, '0')}`;
