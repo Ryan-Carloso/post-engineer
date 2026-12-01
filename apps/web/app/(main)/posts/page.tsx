@@ -227,98 +227,98 @@ export default function PostsPage() {
       </div>
       {tab === 'pipeline' ? <PipelineBoard /> : null}
       {tab === 'calendario' ? <>
-      <PostFiltersBar
-        filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
-        disabled={isLoading || isAccountEmpty || isError}
-        unavailable={isError}
-      />
+        <PostFiltersBar
+          filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
+          disabled={isLoading || isAccountEmpty || isError}
+          unavailable={isError}
+        />
 
-      <div className="mt-4 sm:mt-6">
-        <div className="min-w-0 flex-1">
-          {isLoading ? (
-            <CalendarLoadingSkeleton weeks={monthWeeks} />
-          ) : (
-            <div className="flex flex-col">
-              <div className="min-w-0">
-                {rangeQuery.data?.truncated === true && (
-                  <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
-                )}
-                {isError ? (
-                  <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
-                    <CalendarUnavailableFrame>
-                      <CalendarLoadErrorEmptyState messageKey={loadErrorKey} onRetry={handleRefresh} />
-                    </CalendarUnavailableFrame>
-                  </div>
-                ) : (
-                  <PostsCalendar
-                    events={calendarEvents}
-                    date={new Date(cursor.year, cursor.month, 1)}
-                    weekStartsOn={firstWeekday}
-                    locale={locale}
-                    loading={rangeQuery.isFetching}
-                    muted={isAccountEmpty}
-                    todayPressed={!isAccountEmpty && selectedKey === todayKey}
-                    onDateChange={handleCalendarDateChange}
-                    onSelectDay={handlePickDay}
-                    onMonthNavigate={handleMonthNavigate}
-                    onGoToToday={handleGoToToday}
-                  />
-                )}
-              </div>
-              {!isError && monthNoteKey !== null && (
-                <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
-                  {t(monthNoteKey, { month: monthLabel })}
-                </p>
-              )}
-              {!isError && showInlineSection ? (
-                <section
-                  ref={daySectionRef}
-                  aria-live="polite"
-                  className={cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4')}
-                >
-                  {isAccountEmpty ? (
-                    <>
-                      <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
-                        {t('posts.calendarMonthHeading', { month: monthLabel })}
-                      </h2>
-                      <div className="mt-3">
-                        <AccountEmptyState />
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
-                        {selectedDayHeading === null ? (
-                          t('posts.calendarMonthHeading', { month: monthLabel })
-                        ) : (
-                          <>
-                            <span>{selectedDayHeading}</span>
-                            {selectedSlots.length > 0 && (
-                              <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>
-                            )}
-                          </>
-                        )}
-                      </h2>
-                      <div className="mt-3">{dayCards}</div>
-                    </>
+        <div className="mt-4 sm:mt-6">
+          <div className="min-w-0 flex-1">
+            {isLoading ? (
+              <CalendarLoadingSkeleton weeks={monthWeeks} />
+            ) : (
+              <div className="flex flex-col">
+                <div className="min-w-0">
+                  {rangeQuery.data?.truncated === true && (
+                    <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
                   )}
-                </section>
-              ) : null}
-            </div>
-          )}
+                  {isError ? (
+                    <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
+                      <CalendarUnavailableFrame>
+                        <CalendarLoadErrorEmptyState messageKey={loadErrorKey} onRetry={handleRefresh} />
+                      </CalendarUnavailableFrame>
+                    </div>
+                  ) : (
+                    <PostsCalendar
+                      events={calendarEvents}
+                      date={new Date(cursor.year, cursor.month, 1)}
+                      weekStartsOn={firstWeekday}
+                      locale={locale}
+                      loading={rangeQuery.isFetching}
+                      muted={isAccountEmpty}
+                      todayPressed={!isAccountEmpty && selectedKey === todayKey}
+                      onDateChange={handleCalendarDateChange}
+                      onSelectDay={handlePickDay}
+                      onMonthNavigate={handleMonthNavigate}
+                      onGoToToday={handleGoToToday}
+                    />
+                  )}
+                </div>
+                {!isError && monthNoteKey !== null && (
+                  <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
+                    {t(monthNoteKey, { month: monthLabel })}
+                  </p>
+                )}
+                {!isError && showInlineSection ? (
+                  <section
+                    ref={daySectionRef}
+                    aria-live="polite"
+                    className={cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4')}
+                  >
+                    {isAccountEmpty ? (
+                      <>
+                        <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
+                          {t('posts.calendarMonthHeading', { month: monthLabel })}
+                        </h2>
+                        <div className="mt-3">
+                          <AccountEmptyState />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
+                          {selectedDayHeading === null ? (
+                            t('posts.calendarMonthHeading', { month: monthLabel })
+                          ) : (
+                            <>
+                              <span>{selectedDayHeading}</span>
+                              {selectedSlots.length > 0 && (
+                                <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>
+                              )}
+                            </>
+                          )}
+                        </h2>
+                        <div className="mt-3">{dayCards}</div>
+                      </>
+                    )}
+                  </section>
+                ) : null}
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-      {!isMobile && !isError && selectedDayHeading !== null && (
-        <SidePanel
-          open={dayPanelOpen}
-          onClose={() => setDayPanelOpen(false)}
-          title={selectedDayHeading}
-          description={selectedSlots.length > 0 ? dayCount : undefined}
-          closeLabel={t('posts.calendarDayPanelClose')}
-        >
-          {dayCards}
-        </SidePanel>
-      )}
+        {!isMobile && !isError && selectedDayHeading !== null && (
+          <SidePanel
+            open={dayPanelOpen}
+            onClose={() => setDayPanelOpen(false)}
+            title={selectedDayHeading}
+            description={selectedSlots.length > 0 ? dayCount : undefined}
+            closeLabel={t('posts.calendarDayPanelClose')}
+          >
+            {dayCards}
+          </SidePanel>
+        )}
       </> : null}
       <OnboardingWizard />
     </div>
