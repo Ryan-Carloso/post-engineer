@@ -100,6 +100,7 @@ describe('GET /api/metrics', () => {
       success: true,
       truncated: false,
       coverage: [],
+      coverageByNetwork: [],
       coverageTruncated: false,
       asOf: '2026-10-21T12:00:00Z',
       rows: [{
@@ -326,6 +327,9 @@ describe('GET /api/metrics', () => {
     const body = await (await get('?window=24h')).json();
     expect(body.asOf).toBe('2026-10-22T08:00:00Z');
     expect(body.coverageTruncated).toBe(false);
+    expect(body.coverageByNetwork).toEqual([{
+      provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
+    }]);
     expect(body.coverage).toEqual([expect.objectContaining({
       postId: 'post-2', provider: 'youtube', accountId: 'yt', externalId: 'v2',
       reason: 'retrying', personaId: PERSONA, publishedAt,
@@ -352,6 +356,7 @@ describe('GET /api/metrics', () => {
     expect(body.rows).toHaveLength(1);
     expect(body.rows[0]).toMatchObject({ publishedAt });
     expect(body.coverage).toEqual([]);
+    expect(body.coverageByNetwork).toEqual([]);
     expect(body.coverageTruncated).toBe(false);
     expect(logger.error).toHaveBeenCalledWith('[api/metrics] coverage lookup failed', expect.any(Error));
   });
@@ -393,6 +398,52 @@ describe('GET /api/metrics', () => {
     );
     expect(publishDateRead?.calls).toContainEqual(['in', 'id', ['post-own']]);
     expect(publishDateRead?.calls).toContainEqual(['eq', 'user_id', 'user-1']);
+  });
+
+  it('keeps another persona out of coverageByNetwork for a scoped key', async () => {
+    const publishedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    const other = '99999999-8888-4777-8666-555555555555';
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
+    } as never);
+    mockQuery(
+      { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
+      {
+        scheduled_posts: [
+          { data: [parent('post-own', publishedAt)], error: null },
+          {
+            data: [
+              {
+                id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published',
+                published_at: publishedAt,
+                publish_outcomes: [{ provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/gap-own' }],
+              },
+              {
+                id: 'post-other', schedule_id: 'sched-other', user_id: 'user-1', status: 'published',
+                published_at: publishedAt,
+                publish_outcomes: [{ provider: 'instagram', accountId: 'ig1', status: 'published', postId: 'ig-other' }],
+              },
+            ],
+            error: null,
+          },
+        ],
+        schedules: {
+          data: [
+            { id: 'sched-own', persona_id: PERSONA },
+            { id: 'sched-other', persona_id: other },
+          ],
+          error: null,
+        },
+        post_metrics_done: { data: [], error: null },
+        post_metrics: { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
+      },
+    );
+    const body = await (await get('?window=24h')).json();
+    expect(body.coverage.map((item: { postId: string }) => item.postId)).toEqual(['post-own']);
+    expect(body.coverageByNetwork).toEqual([{
+      provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
+    }]);
+    expect(JSON.stringify(body.coverageByNetwork)).not.toContain('instagram');
   });
 
   it('returns a logged 500 when the publish-date lookup fails', async () => {

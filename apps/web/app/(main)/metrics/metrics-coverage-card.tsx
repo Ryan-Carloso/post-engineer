@@ -3,10 +3,18 @@
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { ProviderIcon } from '@/components/provider-icon';
+import { Bar, BarChart, ChartContainer, XAxis, YAxis, type ChartConfig } from '@/components/ui/chart';
+import { PROVIDER_LABELS } from '@/lib/account-options';
 import { cn } from '@/lib/utils';
+import {
+  coverageBarRows,
+  COVERAGE_SEGMENTS,
+  type CoverageSegment,
+} from '@/lib/metrics/metrics-coverage-bars';
 import {
   METRICS_ROW_LIMIT,
   type CoverageItem,
+  type CoverageNetworkTotal,
   type CoverageReason,
   type MetricsWindow,
 } from '@/lib/metrics/metrics-query';
@@ -27,8 +35,29 @@ const REASON_CHIP_CLASS: Record<CoverageReason, string> = { pending: pendingChip
 
 const ATTENTION_REASONS: ReadonlySet<CoverageReason> = new Set(['retrying', 'missed', 'no-target', 'publish-failed']);
 
+const collectedLabel: TranslationKey = 'metrics.coverageSegmentCollected';
+const waitingLabel: TranslationKey = 'metrics.coverageSegmentWaiting';
+const missedSegmentLabel: TranslationKey = 'metrics.coverageSegmentMissed';
+const noTargetSegmentLabel: TranslationKey = 'metrics.coverageSegmentNoTarget';
+const publishFailedSegmentLabel: TranslationKey = 'metrics.coverageSegmentPublishFailed';
+const SEGMENT_LABELS: Record<CoverageSegment, TranslationKey> = {
+  collected: collectedLabel,
+  waiting: waitingLabel,
+  missed: missedSegmentLabel,
+  noTarget: noTargetSegmentLabel,
+  publishFailed: publishFailedSegmentLabel,
+};
+const SEGMENT_COLORS: Record<CoverageSegment, string> = {
+  collected: 'var(--chart-3)',
+  waiting: 'var(--chart-2)',
+  missed: 'var(--chart-5)',
+  noTarget: 'var(--chart-1)',
+  publishFailed: 'var(--chart-4)',
+};
+
 interface MetricsCoverageCardProps {
   items: CoverageItem[];
+  networks: CoverageNetworkTotal[];
   truncated: boolean;
   window: MetricsWindow;
   personaLabel: (id: string | null) => string;
@@ -38,6 +67,7 @@ interface MetricsCoverageCardProps {
 
 export function MetricsCoverageCard({
   items,
+  networks,
   truncated,
   window,
   personaLabel,
@@ -47,12 +77,56 @@ export function MetricsCoverageCard({
   const { t } = useI18n();
   const attention = items.filter((item) => ATTENTION_REASONS.has(item.reason));
   const waiting = items.filter((item) => item.reason === 'pending');
+  const rows = coverageBarRows(networks);
+  const chartConfig: ChartConfig = {
+    collected: { label: t(SEGMENT_LABELS.collected), color: SEGMENT_COLORS.collected },
+    waiting: { label: t(SEGMENT_LABELS.waiting), color: SEGMENT_COLORS.waiting },
+    missed: { label: t(SEGMENT_LABELS.missed), color: SEGMENT_COLORS.missed },
+    noTarget: { label: t(SEGMENT_LABELS.noTarget), color: SEGMENT_COLORS.noTarget },
+    publishFailed: { label: t(SEGMENT_LABELS.publishFailed), color: SEGMENT_COLORS.publishFailed },
+  };
   return (
     <section className="rounded-2xl border border-hairline bg-card p-4 shadow-[0_8px_24px_rgba(20,32,51,0.04)] lg:p-6">
       <h2 className="text-lg font-semibold tracking-[-0.02em] text-ink">{t('metrics.coverageTitle')}</h2>
       <p className="mt-0.5 text-sm text-muted-text">
         {t('metrics.coverageSummary', { count: items.length, window })}
       </p>
+      {rows.length === 0 ? (
+        <p className="mt-4 text-sm text-muted-text">{t('metrics.coverageChartEmpty')}</p>
+      ) : (
+        <>
+          <ul className="mt-4 flex flex-col gap-2" aria-label={t('metrics.coverageChartLabel')}>
+            {rows.map((row) => (
+              <li key={row.provider} className="flex items-center gap-3">
+                <span className="w-24 shrink-0 truncate text-sm font-medium text-ink">{PROVIDER_LABELS[row.provider]}</span>
+                <ChartContainer config={chartConfig} className="aspect-auto h-6 min-w-0 flex-1">
+                  <BarChart data={[row]} layout="vertical" stackOffset="expand" barCategoryGap={0} margin={{ top: 0, right: 0, bottom: 0, left: 0 }}>
+                    <XAxis type="number" hide domain={[0, 1]} />
+                    <YAxis type="category" dataKey="provider" hide />
+                    {COVERAGE_SEGMENTS.map((segment) => (
+                      <Bar key={segment} dataKey={segment} stackId="coverage" fill={`var(--color-${segment})`} barSize={12} isAnimationActive={false} />
+                    ))}
+                  </BarChart>
+                </ChartContainer>
+                <span className="w-24 shrink-0 text-right text-sm tabular-nums text-ink">
+                  {t('metrics.coverageCollectedShare', { pct: row.collectedPct, count: row.total })}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1">
+            {COVERAGE_SEGMENTS.map((segment) => (
+              <li key={segment} className="flex items-center gap-1.5 text-xs text-ink-soft">
+                <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: SEGMENT_COLORS[segment] }} />
+                {t(SEGMENT_LABELS[segment])}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {truncated && (
+        <p className="mt-3 text-xs text-muted-text">{t('metrics.truncated', { limit: METRICS_ROW_LIMIT })}</p>
+      )}
       {attention.length > 0 && (
         <CoverageGroup
           title={t('metrics.coverageAttentionTitle')}
@@ -70,6 +144,9 @@ export function MetricsCoverageCard({
           accountLabel={accountLabel}
           formatDateTime={formatDateTime}
         />
+      )}
+      {items.length === 0 && (
+        <p className="mt-4 text-sm text-muted-text">{t('metrics.coverageListEmpty')}</p>
       )}
       {truncated && (
         <p className="mt-3 text-xs text-muted-text">{t('metrics.truncated', { limit: METRICS_ROW_LIMIT })}</p>

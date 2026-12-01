@@ -190,11 +190,22 @@ const CoverageItemSchema = z.object({
 });
 export type CoverageItem = z.infer<typeof CoverageItemSchema>;
 
+const CoverageNetworkTotalSchema = z.object({
+  provider: z.enum(SOCIAL_PROVIDERS),
+  collected: z.number().int().nonnegative(),
+  waiting: z.number().int().nonnegative(),
+  missed: z.number().int().nonnegative(),
+  noTarget: z.number().int().nonnegative(),
+  publishFailed: z.number().int().nonnegative(),
+});
+export type CoverageNetworkTotal = z.infer<typeof CoverageNetworkTotalSchema>;
+
 export const MetricsResponseSchema = z.object({
   success: z.literal(true),
   rows: z.array(MetricsRowSchema),
   truncated: z.boolean(),
   coverage: z.array(CoverageItemSchema),
+  coverageByNetwork: z.array(CoverageNetworkTotalSchema),
   coverageTruncated: z.boolean(),
   asOf: z.string().nullable(),
 });
