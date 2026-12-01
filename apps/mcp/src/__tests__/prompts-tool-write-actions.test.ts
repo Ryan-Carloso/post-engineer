@@ -48,7 +48,10 @@ function setup(routes: Record<string, unknown>): {
     seen,
     headers,
     async call(args) {
+      const seenStart = seen.length;
+      const headersStart = headers.length;
       const server = createPostEngineerMcpServer(api, 'stdio');
+      seen.splice(seenStart); headers.splice(headersStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -176,6 +179,7 @@ describe('prompts write actions', () => {
       );
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
       const server = createPostEngineerMcpServer(api, 'stdio');
+      search.length = 0;
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);

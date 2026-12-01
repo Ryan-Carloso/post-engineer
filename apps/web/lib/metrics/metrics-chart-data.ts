@@ -85,10 +85,6 @@ export function countWithoutViews(rows: MetricsRowView[]): number {
   return rows.filter((row) => row.views === null).length;
 }
 
-export function shouldUseDonut(groupCount: number): boolean {
-  return groupCount <= 5;
-}
-
 const TOP_VIDEOS_LIMIT = 10;
 
 export function topVideosByViews(

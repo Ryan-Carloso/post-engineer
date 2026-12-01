@@ -1,7 +1,10 @@
 const RECIPE_LINES = [
   'post-engineer schedules and publishes finished media (videos and images) to social accounts, measures the posts, and compares prompts.',
   'It does not generate video: make the media with your own tool, upload it, then publish it.',
-  'When the user asks for copy about a topic — news of the day, a real place, a concrete subject like a car or a product, GitHub pull requests — call prompts (action: list) first and follow the matching prompt via prompts (action: get) instead of assembling the copy yourself.',
+  'When the user asks for copy about a topic, call prompts (action: list) first and follow the matching prompt via prompts (action: get) instead of assembling the copy yourself.',
+  'Bot flow: call prompts (action: get) with persona, account and topic for the run context, then pass its promptVersionId on scripts (action: create) or publish_video (action: publish_existing, mode scheduled); when no prompt was followed, pass noPrompt: true instead. Mode asap takes noPrompt: true only.',
+  'Interactive sessions only: after a persona exists, ask the user for the persona\'s niche, suggest 1-2 prompts by matching their description text to that niche, and offer to set up a routine in the client\'s own scheduler (Claude Code /schedule, or cron with claude -p).',
+  'An unattended bot never asks: it follows its configured slug, and when topic is missing it picks one by matching prompt descriptions and states its choice in its output.',
 ];
 
 export const ROUTING_LIFECYCLE =
@@ -34,7 +37,7 @@ export const TESTING_SAMPLE_RULES =
   'Schedule at least 10 posts per variant; fewer than 5 is always insufficient. Call a prompt the winner only when results labels it clear. Prefer rotating variants across posts the user already plans to make.';
 
 export const TESTING_KNOBS =
-  'Other comparisons (posting time, caption style) are read with insights (action: post_metrics). promptVersionId is optional: posts made without a prompt are the "no prompt" baseline group.';
+  'Other comparisons (posting time, caption style) are read with insights (action: post_metrics). Posts made with noPrompt: true are the "no prompt" baseline group.';
 
 export const TESTING_FOLLOW_UPS =
   '"Which prompt won?" → experiments (action: results), only clear counts. "Now what?" → clear: keep using that version (prompts (action: restore) if it is an older one); insufficient or no_signal: keep rotating until each variant reaches 10.';

@@ -188,7 +188,7 @@ The server offers **12 intent tools**, not one tool per API endpoint. A tool is 
 | `posts` | `list`, `get` | Published and scheduled posts. |
 | `insights` | `post_metrics`, `last_day`, `retention_curve` | How posts performed: per-video metrics, the last 24 hours, and a YouTube retention curve. |
 | `scripts` | `create`, `list`, `get`, `review`, `next`, `release` | Video scripts between a prompt and a video. A writer `create`s a draft for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the `promptVersionId` it followed; the server opens every source and refuses the draft when an excerpt is not on its page. The user approves or rejects it on the site; `review` can reject from any key but approves only with an API key in yolo mode (approving copies the persona's identity card into the script, so a later persona edit does not change what was approved); a video maker calls `next` to take the oldest approved script (optionally of one persona) with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |
-| `experiments` | `results` | Compares your prompts inside each publishing account: every post scheduled with a `promptVersionId` records its prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. |
+| `experiments` | `results` | Compares your prompts inside each publishing account: every post scheduled with a `promptVersionId` records its prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. Each result lists the views of its videos and publishFailures (failed/attempted) for that prompt version over the same period. |
 | `prompts` | `list`, `get`, `create`, `update`, `delete`, `versions`, `restore` | Read and write prompts. `list` (optional `query` words and `source` own or community) and `get` return the account's own prompts (private ones included) and other users' public ones; unverified community prompts carry a notice, verified ones do not. `create`, `update`, `delete` and `restore` write the account's own prompts, private by default; only the owner can change one. `versions` only reads the account's own history: it lists a prompt's saved texts newest first (a short preview each, plus `currentVersion`; pass `version` to read one in full) and is owner-only. `restore` makes an old version the current text by writing it as a new version (pass the `currentVersion` as `expectedCurrentVersion`; the title stays, and experiment results count the new version separately). `visibility` `public` makes a prompt readable by anyone (no review while the product is in beta), `private` keeps it to the account. |
 | `pipeline_posts` | `create`, `list`, `update_status` | Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. `create` starts a post for a persona (title). `list` reads the posts of one persona, or every persona the key can see. `update_status` moves a post to a new status, attaching the script, the error or the finished video upload, and schedules it with `publishAt`. A missing persona permission returns 403 and the post stays where it is. |
 
@@ -255,21 +255,21 @@ There is no alias for the old names. Saved prompts, recipes and agent configurat
 | `validate_script`, `score_draft` | removed |
 | `publish_video_direct`, `create_video_upload`, `complete_video_upload`, `publish_uploaded_video` | `publish_video` `from_file`, `create_upload`, `complete_upload`, `publish_upload` |
 
-## Prompts (slash commands)
+## Prompts
 
-The server serves the prompts stored on the Post Engineer web platform over
-the MCP [prompts capability](https://modelcontextprotocol.io/docs/concepts/prompts),
-so MCP clients (Cursor, Claude) list them as slash commands: the account's own
-prompts and every public prompt. Each prompt is zero-arg: the agent asks you for
-the persona, accounts, and timing when you run it. The list and the text are
-fetched from the web API on demand (`GET /api/prompts`, `GET /api/prompts/{slug}`),
-so a prompt edit reaches every install without a package update. Prompts live
-only in the database (`user_prompts`); there is no prompt text in git.
-
-An agent that arrives without a human typing a slash command can still self-serve
-the same prompts through MCP **tools**: `prompts (action: list)` lists them
+Prompts are served through MCP **tools** only: `prompts (action: list)` lists them
 (slug/title/description) and `prompts (action: get)` returns one prompt's full text by
-`slug`. The server's initialize instructions point agents there for
+`slug`, with optional persona, account and topic run context. At startup the server
+reads `GET /api/prompts` once and appends the catalog (capped) to the `prompts` tool
+description; only trusted rows appear there (your own prompts and verified prompts —
+unverified community prompts stay available through `prompts (action: list | get)`,
+never as tool-description text). A failed fetch is logged and startup still succeeds. The list and the text are
+fetched from the web API (`GET /api/prompts`, `GET /api/prompts/{slug}`),
+so a prompt edit reaches every install without a package update. Prompts live
+only in the database (`user_prompts`); there is no prompt text in git. Writes that
+follow a prompt (`scripts (action: create)`, `publish_video (action: publish_existing)`)
+require an explicit prompt decision: `promptVersionId` or `noPrompt: true`.
+The server's initialize instructions point agents there for
 topic-shaped requests. Until the agent lists or fetches a prompt, the results
 of `personas (action: create)`, `personas (action: list)`, and `accounts (action: list)` end with a short next-step block pointing at
 `prompts (action: list)`.

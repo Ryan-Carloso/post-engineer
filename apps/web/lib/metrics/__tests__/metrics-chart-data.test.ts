@@ -7,7 +7,6 @@ import {
   dayKeyToDate,
   localDayKey,
   rowMetricValue,
-  shouldUseDonut,
   topVideosByViews,
 } from '../metrics-chart-data';
 
@@ -177,6 +176,22 @@ describe('breakdownBy', () => {
   it('skips null views', () => {
     expect(breakdownBy([row({ views: null })], 'provider')).toEqual([]);
   });
+
+  it('orders equal totals by key and keeps a single group', () => {
+    expect(breakdownBy([
+      row({ postId: 'a', provider: 'youtube', views: 10 }),
+      row({ postId: 'b', provider: 'instagram', views: 10 }),
+    ], 'provider')).toEqual([
+      { key: 'instagram', value: 10 },
+      { key: 'youtube', value: 10 },
+    ]);
+    expect(breakdownBy([row({ views: 7 })], 'provider')).toEqual([{ key: 'youtube', value: 7 }]);
+  });
+
+  it('does not export a donut switch', async () => {
+    const data = await import('../metrics-chart-data');
+    expect(Object.prototype.hasOwnProperty.call(data, 'shouldUseDonut')).toBe(false);
+  });
 });
 
 describe('countWithoutViews', () => {
@@ -186,14 +201,6 @@ describe('countWithoutViews', () => {
       row({ postId: 'b', views: 0 }),
       row({ postId: 'c', views: 3 }),
     ])).toBe(1);
-  });
-});
-
-describe('shouldUseDonut', () => {
-  it('allows a donut up to five groups, bars past that', () => {
-    expect(shouldUseDonut(5)).toBe(true);
-    expect(shouldUseDonut(1)).toBe(true);
-    expect(shouldUseDonut(6)).toBe(false);
   });
 });
 

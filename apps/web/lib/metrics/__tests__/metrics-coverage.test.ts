@@ -231,8 +231,52 @@ describe('computeCoverage', () => {
   });
 
   it('skips targets that already have a snapshot row', () => {
-    const { items } = compute({ rows: [row()] });
+    const { items, networks } = compute({ rows: [row()] });
     expect(items).toEqual([]);
+    expect(networks).toEqual([{
+      provider: 'youtube', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0,
+    }]);
+  });
+
+  it('counts collected, waiting, missed, no-target and publish-failed per network', () => {
+    const posts = [
+      post({ id: 'collected', outcomes: [YT_OUTCOME] }),
+      post({ id: 'pending', publishedAt: '2026-10-21T13:00:00.000Z', outcomes: [YT_OUTCOME] }),
+      post({ id: 'retrying', outcomes: [IG_OUTCOME] }),
+      post({ id: 'missed', publishedAt: '2026-10-20T12:00:00.000Z', outcomes: [IG_OUTCOME] }),
+      post({ id: 'done', publishedAt: '2026-10-20T12:00:00.000Z', outcomes: [THREADS_OUTCOME] }),
+      post({ id: 'failed', outcomes: [IG_FAILED_OUTCOME] }),
+    ];
+    const { items, networks } = compute({
+      posts,
+      rows: [{ postId: 'collected', provider: 'youtube', externalId: 'abc123' }],
+      donePostIds: new Set(['done']),
+    });
+    expect(items.map((item) => item.postId)).not.toContain('collected');
+    expect(networks).toEqual([
+      { provider: 'youtube', collected: 1, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
+      { provider: 'instagram', collected: 0, waiting: 1, missed: 1, noTarget: 0, publishFailed: 1 },
+      { provider: 'threads', collected: 0, waiting: 0, missed: 0, noTarget: 1, publishFailed: 0 },
+    ]);
+  });
+
+  it('applies persona, provider and account filters to the network totals', () => {
+    const posts = [
+      post({ id: 'own', outcomes: [YT_OUTCOME, IG_OUTCOME] }),
+      post({ id: 'other', personaId: 'other-persona', outcomes: [THREADS_OUTCOME] }),
+    ];
+    const rows = [{ postId: 'own', provider: 'youtube' as const, externalId: 'abc123' }];
+    expect(compute({ posts, rows, query: query({ provider: 'instagram' }) }).networks).toEqual([
+      { provider: 'instagram', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
+    ]);
+    expect(compute({ posts, rows, query: query({ accountId: 'ig1' }) }).networks).toEqual([
+      { provider: 'instagram', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
+    ]);
+    expect(compute({ posts, rows, personaIds: [PERSONA] }).networks).toEqual([
+      { provider: 'youtube', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0 },
+      { provider: 'instagram', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
+    ]);
+    expect(compute({ posts, rows, personaIds: [] }).networks).toEqual([]);
   });
 
   it('respects the persona, provider and account filters', () => {
@@ -263,10 +307,13 @@ describe('computeCoverage', () => {
       id: `post-${index}`,
       publishedAt: '2026-10-21T12:00:00.000Z',
     }));
-    const { items, truncated } = compute({ posts });
+    const { items, networks, truncated } = compute({ posts });
     expect(items).toHaveLength(METRICS_ROW_LIMIT);
     expect(truncated).toBe(true);
     expect(items[0]?.postId).toBe('post-0');
+    expect(networks).toEqual([{
+      provider: 'youtube', collected: 0, waiting: METRICS_ROW_LIMIT + 1, missed: 0, noTarget: 0, publishFailed: 0,
+    }]);
   });
 });
 
@@ -367,8 +414,11 @@ describe('fetchCoverage', () => {
       post_metrics_done: { data: [], error: null },
       post_metrics: { data: [], error: null },
     });
-    const { items } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
+    const { items, networks } = await fetchCoverage(client, 'user-1', query(), NOW, { personaIds: [PERSONA] });
     expect(items.map((item) => item.postId)).toEqual(['post-own']);
+    expect(networks).toEqual([{
+      provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
+    }]);
   });
 
   it('hides a persona-less post (deleted schedule) from a scoped caller', async () => {
@@ -466,7 +516,7 @@ describe('fetchCoverage', () => {
       schedules: { data: [], error: null },
     });
     const empty = await fetchCoverage(client, 'user-1', query(), NOW);
-    expect(empty).toEqual({ items: [], truncated: false });
+    expect(empty).toEqual({ items: [], networks: [], truncated: false });
 
     const noPersonas = fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
@@ -642,7 +692,10 @@ describe('fetchCoverage', () => {
       post_metrics_done: { data: [], error: null },
       post_metrics: { data: [], error: null },
     });
-    const { truncated } = await fetchCoverage(client, 'user-1', query(), NOW);
+    const { truncated, networks } = await fetchCoverage(client, 'user-1', query(), NOW);
     expect(truncated).toBe(true);
+    expect(networks).toEqual([{
+      provider: 'youtube', collected: 0, waiting: METRICS_ROW_LIMIT, missed: 0, noTarget: 0, publishFailed: 0,
+    }]);
   });
 });

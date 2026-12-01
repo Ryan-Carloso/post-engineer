@@ -16,9 +16,8 @@ import { savePersonaBinding } from './create-binding';
 import { uploadFile } from './upload-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { trackApiEvent } from '@/lib/analytics';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { attachApiErrorProperties, resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-reporting';
 import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
@@ -86,7 +85,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code });
   }
 
-  trackApiEvent('persona_created', { personaId: persona.id });
   return NextResponse.json({ success: true, personaId: persona.id });
 }
 
@@ -268,16 +266,15 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  trackApiEvent('persona_deleted', {
-    userId: user.id,
+  const response = NextResponse.json({
+    success: true,
+  });
+  attachApiErrorProperties(response, {
     personaId,
     schedulesDeleted: schedulesCount ?? scheduleIds.length,
     slotsDeleted,
   });
-
-  return NextResponse.json({
-    success: true,
-  });
+  return response;
 }
 
 

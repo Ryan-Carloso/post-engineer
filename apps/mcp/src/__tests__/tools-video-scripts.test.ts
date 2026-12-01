@@ -118,7 +118,7 @@ describe('scripts tool handlers', () => {
   it('create resolves the persona by name and says the script is a draft', async () => {
     const request = vi.fn().mockResolvedValue({ success: true, script: SCRIPT });
     const client = fakeClient(request, [{ id: PERSONA, name: 'Maria' }]);
-    const response = await handleCreateScript(client, { persona: 'maria', title: 't', hook: 'h', body: 'b', scene: SCENE, sources: SOURCES });
+    const response = await handleCreateScript(client, { persona: 'maria', title: 't', hook: 'h', body: 'b', scene: SCENE, sources: SOURCES, noPrompt: true });
     expect(response.isError).toBeUndefined();
     expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body))).toEqual({
       personaId: PERSONA,
@@ -140,6 +140,7 @@ describe('scripts tool handlers', () => {
       body: 'b',
       scene: SCENE,
       sources: SOURCES,
+      noPrompt: true,
     });
     expect(response.isError).toBe(true);
     expect(request).not.toHaveBeenCalled();

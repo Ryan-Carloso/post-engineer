@@ -105,6 +105,7 @@ const METRICS_RESPONSE = {
   rows: [METRICS_ROW],
   truncated: false,
   coverage: [],
+  coverageByNetwork: [],
   coverageTruncated: false,
   asOf: '2026-11-14T10:00:00.000Z',
 };
@@ -258,6 +259,7 @@ describe('get_youtube_retention_curve', () => {
 describe('registered posts and insights tools', () => {
   async function callTool(name: string, args: Record<string, unknown>, request: ReturnType<typeof vi.fn>) {
     const server = createPostEngineerMcpServer(fakeClient(request));
+    request.mockClear();
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

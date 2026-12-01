@@ -11,6 +11,16 @@ import { useI18n } from '@/lib/i18n/provider';
 import { LOCALES } from '@/lib/i18n';
 import VersionBadge from '@/components/ui/version-badge';
 import { KeyIcon, ProfileIcon } from '@/lib/ui';
+import posthog from 'posthog-js';
+
+function resetBrowserIdentity(): void {
+  try {
+    posthog.reset();
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.name : 'unknown error';
+    console.warn(`[posthog] failed to reset the browser identity (${detail})`);
+  }
+}
 
 interface UserDisplay {
   avatarUrl?: string;
@@ -98,7 +108,8 @@ function SignOutButton({ compact = false }: { compact?: boolean }) {
   const handleSignOut = async () => {
     const { createSupabaseClient } = await import('@/lib/supabase/client');
     const supabase = createSupabaseClient();
-    await supabase.auth.signOut({ scope: 'local' });
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error === null || error === undefined) resetBrowserIdentity();
     router.push('/login');
   };
 
@@ -175,6 +186,7 @@ function SignOutAllButton() {
         setFailed(true);
         return;
       }
+      resetBrowserIdentity();
       setConfirming(false);
       router.push('/login');
     } catch {

@@ -2,7 +2,7 @@ import * as fc from 'fast-check';
 import { NextRequest } from 'next/server';
 import { describe, expect, it, vi } from 'vitest';
 
-import { isProtectedPath } from '@/lib/protected-routes';
+import { isProtectedPath, PROTECTED_PREFIXES } from '@/lib/protected-routes';
 import { getClientIp, profileForCaller, type CallerRateLimitProfiles } from '@/lib/rate-limit';
 import { isSafeNextPath, safeNextPath } from '@/lib/safe-next-path';
 import { sameOriginRedirect } from '@/lib/same-origin-redirect';
@@ -72,16 +72,23 @@ describe('protected routes match whole segments', () => {
     fc.assert(
       fc.property(pathSegment, (rest) => {
         expect(isProtectedPath('/')).toBe(true);
-        for (const prefix of ['/account', '/accounts', '/metrics', '/persona', '/personas', '/posts']) {
+        for (const prefix of PROTECTED_PREFIXES) {
+          const joined = `${prefix}${rest}`;
           expect(isProtectedPath(prefix)).toBe(true);
           expect(isProtectedPath(`${prefix}/${rest}`)).toBe(true);
-          expect(isProtectedPath(`${prefix}${rest}`)).toBe(false);
+          expect(isProtectedPath(joined)).toBe(PROTECTED_PREFIXES.some((other) => other === joined));
         }
         expect(isProtectedPath(`/login/${rest}`)).toBe(false);
         expect(isProtectedPath(`/docs/${rest}`)).toBe(false);
       }),
       { numRuns: RUNS },
     );
+  });
+
+  it('keeps a joined prefix protected when the letters spell another prefix', () => {
+    expect(isProtectedPath('/accounts')).toBe(true);
+    expect(isProtectedPath('/personas')).toBe(true);
+    expect(isProtectedPath('/accountx')).toBe(false);
   });
 });
 

@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 import { Check, ExternalLink, ShieldAlert, ShieldCheck, X } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
+import { ScriptListenControls, type ScriptListenProps } from '@/components/ui/script-listen-controls';
 import { VIDEO_SCRIPT_NOTE_MAX, type VideoScript } from '@/lib/contracts/video-scripts';
 import { useI18n } from '@/lib/i18n/provider';
 import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
@@ -18,11 +19,13 @@ export function ScriptReviewCard({
   script,
   personaName,
   pending,
+  listen,
   onDecide,
 }: {
   script: VideoScript;
   personaName: string;
   pending: boolean;
+  listen: ScriptListenProps;
   onDecide: (decision: ScriptDecision, note: string | null) => void;
 }) {
   const { t } = useI18n();
@@ -42,6 +45,8 @@ export function ScriptReviewCard({
         <p className="text-xs font-semibold text-muted-foreground">{personaName}</p>
         <h2 className="text-base leading-snug font-bold text-primary">{script.title}</h2>
       </header>
+
+      <ScriptListenControls listen={listen} disabled={pending} />
 
       <section className="space-y-1">
         <h3 className={SECTION_LABEL_CLASS}>{t('scripts.hook')}</h3>

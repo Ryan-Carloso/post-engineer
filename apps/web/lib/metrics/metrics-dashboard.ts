@@ -3,6 +3,7 @@ import {
   isCoverageReason,
   metricsSearchParams,
   type CoverageItem,
+  type CoverageNetworkTotal,
   type MetricsQuery,
   type MetricsResponse,
   type MetricsRowView,
@@ -19,7 +20,7 @@ export interface MetricsSummary {
 }
 
 export type MetricsFetchResult =
-  | { success: true; rows: MetricsRowView[]; truncated: boolean; coverage: CoverageItem[]; coverageTruncated: boolean; asOf: string | null }
+  | { success: true; rows: MetricsRowView[]; truncated: boolean; coverage: CoverageItem[]; coverageByNetwork: CoverageNetworkTotal[]; coverageTruncated: boolean; asOf: string | null }
   | { success: false; error: string };
 
 function isMetricsResponse(value: unknown): value is MetricsResponse {
@@ -61,8 +62,36 @@ function parseCoverageItem(value: unknown): CoverageItem | null {
   };
 }
 
+function isWholeCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function parseCoverageNetwork(value: unknown): CoverageNetworkTotal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const item = value as Record<string, unknown>;
+  if (
+    !isSocialProvider(item.provider)
+    || !isWholeCount(item.collected)
+    || !isWholeCount(item.waiting)
+    || !isWholeCount(item.missed)
+    || !isWholeCount(item.noTarget)
+    || !isWholeCount(item.publishFailed)
+  ) {
+    return null;
+  }
+  return {
+    provider: item.provider,
+    collected: item.collected,
+    waiting: item.waiting,
+    missed: item.missed,
+    noTarget: item.noTarget,
+    publishFailed: item.publishFailed,
+  };
+}
+
 function parseCoverage(body: unknown): {
   coverage: CoverageItem[];
+  coverageByNetwork: CoverageNetworkTotal[];
   coverageTruncated: boolean;
   asOf: string | null;
 } {
@@ -71,8 +100,13 @@ function parseCoverage(body: unknown): {
   const coverage = raw
     .map(parseCoverageItem)
     .filter((item): item is CoverageItem => item !== null);
+  const rawNetworks = Array.isArray(record.coverageByNetwork) ? record.coverageByNetwork : [];
+  const coverageByNetwork = rawNetworks
+    .map(parseCoverageNetwork)
+    .filter((item): item is CoverageNetworkTotal => item !== null);
   return {
     coverage,
+    coverageByNetwork,
     coverageTruncated: record.coverageTruncated === true,
     asOf: typeof record.asOf === 'string' ? record.asOf : null,
   };

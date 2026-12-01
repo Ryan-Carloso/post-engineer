@@ -519,7 +519,8 @@ describe('MetricsPage', () => {
     expect(screen.getByText('metrics.coverageReasonPublishFailed')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageReasonPending')).toBeInTheDocument();
     expect(screen.getByText(/unknown-acct/)).toBeInTheDocument();
-    expect(screen.getByText(/metrics\.truncated/)).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageChartEmpty')).toBeInTheDocument();
+    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(2);
     expect(screen.getByText('metrics.coverageYoutubeHint')).toBeInTheDocument();
     expect(screen.getByText('metrics.coveragePublishFailedHint')).toBeInTheDocument();
     expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument();
@@ -541,11 +542,35 @@ describe('MetricsPage', () => {
     expect(screen.getAllByText(/21 de out\. de 2026/).length).toBe(3);
   });
 
-  it('hides the coverage card when nothing is missing, but still dates the data', async () => {
-    stubMetricsFetch({ success: true, rows: [row()], truncated: false, coverage: [], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z' });
+  it('shows empty coverage states when the window has no published videos', async () => {
+    stubMetricsFetch({ success: true, rows: [row()], truncated: false, coverage: [], coverageByNetwork: [], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z' });
     renderPage();
-    await waitFor(() => expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument());
-    expect(screen.queryByText('metrics.coverageTitle')).toBeNull();
+    await waitFor(() => expect(screen.getByText('metrics.coverageTitle')).toBeInTheDocument());
+    expect(screen.getByText('metrics.coverageChartEmpty')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageListEmpty')).toBeInTheDocument();
+    expect(screen.queryByText(/metrics\.truncated/)).toBeNull();
+    expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument();
+  });
+
+  it('shows one collected-share bar per network, and the truncated warning on the chart and the list', async () => {
+    stubMetricsFetch({
+      success: true, rows: [row()], truncated: false,
+      coverage: [],
+      coverageByNetwork: [
+        { provider: 'youtube', collected: 8, waiting: 1, missed: 1, noTarget: 0, publishFailed: 0 },
+        { provider: 'instagram', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 3 },
+      ],
+      coverageTruncated: true,
+      asOf: '2026-10-21T12:00:00Z',
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('YouTube')).toBeInTheDocument());
+    expect(screen.getByText('Instagram')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageCollectedShare {"pct":80,"count":10}')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageCollectedShare {"pct":25,"count":4}')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageSegmentCollected')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageListEmpty')).toBeInTheDocument();
+    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(2);
   });
 
   it('notes when the row cap truncated the result', async () => {
@@ -562,8 +587,59 @@ describe('MetricsPage', () => {
     expect(screen.getByText('metrics.statEngagement')).toBeInTheDocument();
     expect(screen.getByText('metrics.statMeasurementsHint')).toBeInTheDocument();
     expect(screen.getByText('metrics.statEngagementHint')).toBeInTheDocument();
+    expect(screen.getByText('metrics.statMeasurements').parentElement?.querySelector('svg')).toBeNull();
+    expect(screen.getByText('metrics.statTotalViews').parentElement?.querySelector('svg')).toBeNull();
+    expect(screen.getByText('metrics.statEngagement').parentElement?.querySelector('svg')).toBeNull();
     expect(screen.getByText('metrics.windowCaption')).toBeInTheDocument();
     expect(screen.queryByText(/metrics\.asOf/)).toBeNull();
+  });
+
+  it('draws a hidden sparkline and a publish-day trend once three publish days exist', async () => {
+    const published = (day: number): string => new Date(2026, 9, day, 12, 0, 0, 0).toISOString();
+    stubMetricsFetch({
+      success: true,
+      rows: [
+        row({ postId: 'a', externalId: 'a', publishedAt: published(19), views: 10, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'b', externalId: 'b', publishedAt: published(20), views: 20, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'c', externalId: 'c', publishedAt: published(21), views: 40, likes: 1, comments: 0, saves: 0 }),
+      ],
+      truncated: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.statMeasurements')).toBeInTheDocument());
+    expect(screen.getByText('metrics.statMeasurements').parentElement?.parentElement).toHaveClass('grid-cols-1', 'sm:grid-cols-3');
+    for (const label of ['metrics.statMeasurements', 'metrics.statTotalViews', 'metrics.statEngagement']) {
+      const tile = screen.getByText(label).parentElement;
+      const svg = tile?.querySelector('svg');
+      expect(svg).not.toBeNull();
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(tile?.querySelector('.text-2xl')?.closest('svg')).toBeNull();
+    }
+    expect(screen.getByText('metrics.statMeasurements').parentElement).toHaveTextContent('3');
+    expect(screen.getByText('metrics.statTotalViews').parentElement).toHaveTextContent('70');
+    expect(screen.getByText('metrics.statEngagement').parentElement).toHaveTextContent('3');
+    expect(screen.getAllByText('metrics.sparklineFlat')).toHaveLength(2);
+    expect(screen.getByText('metrics.sparklineRising')).toBeInTheDocument();
+    expect(screen.queryByText('metrics.statMeasurementsHint')).toBeNull();
+    expect(screen.queryByText('metrics.statEngagementHint')).toBeNull();
+    expect(screen.queryByText(/last 7/i)).toBeNull();
+  });
+
+  it('labels a falling views series across publish days', async () => {
+    const published = (day: number): string => new Date(2026, 9, day, 12, 0, 0, 0).toISOString();
+    stubMetricsFetch({
+      success: true,
+      rows: [
+        row({ postId: 'a', externalId: 'a', publishedAt: published(19), views: 40, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'b', externalId: 'b', publishedAt: published(20), views: 20, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'c', externalId: 'c', publishedAt: published(21), views: 10, likes: 1, comments: 0, saves: 0 }),
+      ],
+      truncated: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.sparklineFalling')).toBeInTheDocument());
+    expect(screen.getAllByText('metrics.sparklineFlat')).toHaveLength(2);
+    expect(screen.getByText('metrics.statTotalViews').parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('hides the total tiles when no videos were measured', async () => {

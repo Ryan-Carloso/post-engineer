@@ -7,6 +7,7 @@ import {
   comparePrompts,
   comparisonLabel,
   median,
+  sampleSizeTone,
   signTestPValue,
   type ComparedVideo,
   type PromptVersionFacts,
@@ -64,6 +65,13 @@ describe('comparePrompts', () => {
     expect(prompt?.lift).toBe(3);
     expect(prompt?.direction).toBe('above');
     expect(prompt?.medianViews).toBe(300);
+    expect(prompt?.views).toEqual([300]);
+    expect(prompt?.publishFailures).toEqual({ failed: 0, attempted: 0 });
+  });
+
+  it('keeps every view of a prompt in the order the videos were given', () => {
+    const [account] = comparePrompts([...videos(A, [4, 1, 9, 2, 8]), ...videos(B, [3])], VERSIONS);
+    expect(account?.prompts.find((entry) => entry.versionId === A)?.views).toEqual([4, 1, 9, 2, 8]);
   });
 
   it('names each version with its slug, title, number and source', () => {
@@ -185,6 +193,15 @@ describe('comparisonLabel', () => {
 
   it('labels fewer than the minimum compared videos insufficient before looking at the p-value', () => {
     expect(comparisonLabel(MIN_COMPARED_VIDEOS - 1, 0, 1)).toBe('insufficient');
+  });
+});
+
+describe('sampleSizeTone', () => {
+  it('marks fewer than the minimum as insufficient, the gap up to the recommendation as short, and the rest as ready', () => {
+    expect(sampleSizeTone(MIN_COMPARED_VIDEOS - 1)).toBe('insufficient');
+    expect(sampleSizeTone(MIN_COMPARED_VIDEOS)).toBe('short');
+    expect(sampleSizeTone(RECOMMENDED_VIDEOS_PER_PROMPT - 1)).toBe('short');
+    expect(sampleSizeTone(RECOMMENDED_VIDEOS_PER_PROMPT)).toBe('ready');
   });
 });
 

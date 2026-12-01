@@ -16,8 +16,7 @@ vi.mock('@/lib/i18n/provider', () => {
     'recipes.stepKeyHint': 'It connects your agent to your account.',
     'recipes.stepSetupTitle': 'Send the setup prompt to your agent',
     'recipes.stepSetupHint': 'Paste it into your agent.',
-    'recipes.stepRecipesTitle': 'Public prompts',
-    'recipes.stepRecipesHint': 'Copy a prompt and paste it into your agent.',
+    'recipes.agentFindsPrompts': 'Your agent finds the right prompt on its own via MCP.',
     'recipes.signInCta': 'Sign in or create an account',
     'recipes.signInHint': 'Sign in to create your API key.',
     'apiKeys.copyPrompt': 'Copy prompt',
@@ -37,10 +36,6 @@ vi.mock('@/lib/i18n/provider', () => {
 
 vi.mock('../components/my-prompts-section', () => ({
   default: () => <div data-testid="my-prompts-section" />,
-}));
-
-vi.mock('../components/public-prompts-section', () => ({
-  default: () => <div data-testid="public-prompts-section" />,
 }));
 
 vi.mock('@/components/ui/api-keys-section', () => ({
@@ -94,21 +89,20 @@ describe('/recipes prompts hub', () => {
     const step1 = screen.getByRole('heading', { name: 'Create your API key' });
     expect(hero.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(heading.compareDocumentPosition(step1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByRole('region')).toHaveLength(4);
+    expect(screen.getAllByRole('region')).toHaveLength(3);
   });
 
-  it('lays out numbered steps in order: key, setup, recipes, then your prompts', () => {
+  it('lays out numbered steps in order: key, setup, then your prompts as step 3', () => {
     renderHub(true);
     const steps = screen.getAllByRole('region');
     expect(steps.map((step) => step.getAttribute('aria-labelledby'))).toEqual([
       'hub-step-1',
       'hub-step-2',
       'hub-step-3',
-      'hub-step-4',
     ]);
-    expect(within(steps[3]).getByRole('heading', { name: 'Your prompts' })).toBeInTheDocument();
-    expect(within(steps[3]).getByTestId('my-prompts-section')).toBeInTheDocument();
-    expect(within(steps[3]).getByText('4')).toBeInTheDocument();
+    expect(within(steps[2]).getByRole('heading', { name: 'Your prompts' })).toBeInTheDocument();
+    expect(within(steps[2]).getByTestId('my-prompts-section')).toBeInTheDocument();
+    expect(within(steps[2]).getByText('3')).toBeInTheDocument();
     expect(within(steps[0]).getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
     expect(within(steps[0]).getByText('It connects your agent to your account.')).toBeInTheDocument();
     expect(within(steps[0]).getByText('1')).toBeInTheDocument();
@@ -117,16 +111,29 @@ describe('/recipes prompts hub', () => {
     ).toBeInTheDocument();
     expect(within(steps[1]).getByText('Paste it into your agent.')).toBeInTheDocument();
     expect(within(steps[1]).getByText('2')).toBeInTheDocument();
-    expect(within(steps[2]).getByRole('heading', { name: 'Public prompts' })).toBeInTheDocument();
-    expect(within(steps[2]).getByText('Copy a prompt and paste it into your agent.')).toBeInTheDocument();
-    expect(within(steps[2]).getByText('3')).toBeInTheDocument();
+  });
+
+  it('says the agent finds prompts on its own via MCP instead of a public catalog', () => {
+    renderHub(true);
+    expect(screen.getByText('Your agent finds the right prompt on its own via MCP.')).toBeInTheDocument();
+    expect(screen.queryByTestId('public-prompts-section')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Public prompts' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy a prompt and paste it into your agent.')).not.toBeInTheDocument();
+  });
+
+  it('shows the agent line and only steps 1 and 2 to a signed-out visitor', () => {
+    renderHub(false);
+    expect(screen.getByText('Your agent finds the right prompt on its own via MCP.')).toBeInTheDocument();
+    expect(screen.queryByTestId('public-prompts-section')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Send the setup prompt to your agent' })).toBeInTheDocument();
   });
 
   it('hides the prompt manager from a visitor who is not signed in, so nothing fetches for them', () => {
     renderHub(false);
     expect(screen.queryByTestId('my-prompts-section')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Your prompts' })).not.toBeInTheDocument();
-    expect(screen.getAllByRole('region')).toHaveLength(3);
+    expect(screen.getAllByRole('region')).toHaveLength(2);
   });
 
   it('shows the key manager to a signed-in visitor', () => {
@@ -196,29 +203,15 @@ describe('/recipes prompts hub', () => {
 
   it('dims the steps after the setup prompt until it is copied, and keeps them usable', async () => {
     renderHub(true);
-    for (const step of ['hub-step-3', 'hub-step-4']) {
-      expect(screen.getByTestId(step)).toHaveAttribute('data-dimmed', 'true');
-    }
+    expect(screen.getByTestId('hub-step-3')).toHaveAttribute('data-dimmed', 'true');
     expect(screen.getByTestId('hub-step-1')).toHaveAttribute('data-dimmed', 'false');
     expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-dimmed', 'false');
-    expect(screen.getByTestId('public-prompts-section')).toBeInTheDocument();
     expect(screen.getByTestId('my-prompts-section')).toBeInTheDocument();
 
     fireEvent.click(screen.getByTestId('copy-mcp-prompt-btn'));
     await screen.findByText('Copied!');
 
-    for (const step of ['hub-step-3', 'hub-step-4']) {
-      expect(screen.getByTestId(step)).toHaveAttribute('data-dimmed', 'false');
-    }
+    expect(screen.getByTestId('hub-step-3')).toHaveAttribute('data-dimmed', 'false');
   });
 
-  it('lists the public prompts from the database in step 3, signed in or not', () => {
-    for (const signedIn of [true, false]) {
-      const { unmount } = renderHub(signedIn);
-      const steps = screen.getAllByRole('region');
-      expect(within(steps[2]).getByTestId('public-prompts-section')).toBeInTheDocument();
-      expect(screen.queryByRole('link', { name: 'Add your prompt' })).not.toBeInTheDocument();
-      unmount();
-    }
-  });
 });

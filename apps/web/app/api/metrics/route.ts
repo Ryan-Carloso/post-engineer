@@ -17,6 +17,7 @@ import {
   parseMetricsQuery,
   stayedToWatchPct,
   type CoverageItem,
+  type CoverageNetworkTotal,
   type MetricsRowView,
 } from '@/lib/metrics/metrics-query';
 import { fetchCoverage } from '@/lib/metrics/metrics-coverage';
@@ -126,12 +127,14 @@ async function getHandler(request: Request): Promise<NextResponse> {
     });
   }
   let coverage: CoverageItem[] = [];
+  let coverageByNetwork: CoverageNetworkTotal[] = [];
   let coverageTruncated = false;
   try {
     const found = await fetchCoverage(supabase, auth.userId, query, new Date(), {
       personaIds: isScopedApiKey(auth) ? (auth.personaIds ?? []).filter((id) => UUID.test(id)) : null,
     });
     coverage = found.items;
+    coverageByNetwork = found.networks;
     coverageTruncated = found.truncated;
   } catch (error) {
     logger.error('[api/metrics] coverage lookup failed', error);
@@ -142,6 +145,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     rows,
     truncated: records.length > METRICS_ROW_LIMIT,
     coverage,
+    coverageByNetwork,
     coverageTruncated,
     asOf: rows.reduce<string | null>(
       (max, row) => (max === null || row.collectedAt > max ? row.collectedAt : max),

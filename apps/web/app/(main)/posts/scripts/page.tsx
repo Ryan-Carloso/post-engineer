@@ -11,6 +11,7 @@ import { ScriptReviewCard } from '@/components/ui/script-review-card';
 import { usePersonasQuery } from '@/lib/api';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
+import { useScriptSpeech } from '@/lib/use-script-speech';
 import { useDraftScriptsQuery, useReviewScriptMutation, type ScriptDecision } from '@/lib/video-scripts-client';
 
 type Feedback = { tone: 'success' | 'error'; key: TranslationKey } | null;
@@ -34,7 +35,8 @@ function feedbackFor(decision: ScriptDecision, success: boolean, code: string | 
 }
 
 export default function ScriptsPage() {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const speech = useScriptSpeech(locale);
   const drafts = useDraftScriptsQuery();
   const personas = usePersonasQuery();
   const review = useReviewScriptMutation();
@@ -44,6 +46,7 @@ export default function ScriptsPage() {
 
   const decide = (id: string, decision: ScriptDecision, note: string | null) => {
     setFeedback(null);
+    if (speech.speakingId === id) speech.stop();
     review.mutate(
       { id, decision, note },
       {
@@ -98,6 +101,15 @@ export default function ScriptsPage() {
               script={script}
               personaName={personaName(script.personaId)}
               pending={review.isPending}
+              listen={{
+                languageOptions: speech.languageOptions,
+                language: speech.language,
+                speaking: speech.speakingId === script.id,
+                failed: speech.failedId === script.id,
+                onLanguageChange: speech.setLanguage,
+                onListen: () => speech.speak(script.id, `${script.hook}\n\n${script.body}`),
+                onStop: speech.stop,
+              }}
               onDecide={(decision, note) => decide(script.id, decision, note)}
             />
           ))}

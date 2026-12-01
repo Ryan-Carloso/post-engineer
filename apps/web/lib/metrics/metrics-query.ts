@@ -14,6 +14,7 @@ export {
 export type {
   AnalyticsStatus,
   CoverageItem,
+  CoverageNetworkTotal,
   CoverageReason,
   Last24hQuery,
   Last24hResponse,
