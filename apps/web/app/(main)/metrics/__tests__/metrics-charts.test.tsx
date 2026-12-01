@@ -204,6 +204,39 @@ describe('MetricsCharts', () => {
     expect(names).toEqual(['Threads 50', 'Bluesky 40', 'Instagram 30', 'LinkedIn 20', 'YouTube 10']);
   });
 
+  it('draws horizontal bars for four breakdown groups, sorted by value, with each total at the end', () => {
+    renderCharts([
+      row({ postId: 'a', provider: 'youtube', views: 10 }),
+      row({ postId: 'b', provider: 'instagram', views: 40 }),
+      row({ postId: 'c', provider: 'linkedin', views: 20 }),
+      row({ postId: 'd', provider: 'bluesky', views: 30 }),
+    ]);
+    expectBreakdownBars(['40', '30', '20', '10']);
+    expect(within(breakdownCard().getByTestId('bar-chart')).getAllByRole('button').map((button) => button.textContent)).toEqual([
+      'Instagram 40', 'Bluesky 30', 'LinkedIn 20', 'YouTube 10',
+    ]);
+  });
+
+  it('draws horizontal bars for three breakdown groups, sorted by value, with each total at the end', () => {
+    renderCharts([
+      row({ postId: 'a', provider: 'youtube', views: 5 }),
+      row({ postId: 'b', provider: 'instagram', views: 9 }),
+      row({ postId: 'c', provider: 'threads', views: 7 }),
+    ]);
+    expect(breakdownCard().queryByTestId('pie-chart')).not.toBeInTheDocument();
+    expect(within(breakdownCard().getByTestId('bar-end-labels')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['9', '7', '5']);
+  });
+
+  it('draws horizontal bars for two breakdown groups, sorted by value, with each total at the end', () => {
+    renderCharts([
+      row({ postId: 'a', provider: 'youtube', views: 2 }),
+      row({ postId: 'b', provider: 'facebook', views: 8 }),
+    ]);
+    expect(breakdownCard().queryByTestId('pie-chart')).not.toBeInTheDocument();
+    expect(within(breakdownCard().getByTestId('bar-end-labels')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['8', '2']);
+    expect(breakdownCard().getByTestId('bar-end-labels')).toHaveAttribute('data-position', 'right');
+  });
+
   it('draws horizontal bars past five breakdown groups, sorted by value, with each total at the end', () => {
     renderCharts([
       row({ postId: 'a', provider: 'youtube', views: 10 }),

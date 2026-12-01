@@ -176,6 +176,22 @@ describe('breakdownBy', () => {
   it('skips null views', () => {
     expect(breakdownBy([row({ views: null })], 'provider')).toEqual([]);
   });
+
+  it('orders equal totals by key and keeps a single group', () => {
+    expect(breakdownBy([
+      row({ postId: 'a', provider: 'youtube', views: 10 }),
+      row({ postId: 'b', provider: 'instagram', views: 10 }),
+    ], 'provider')).toEqual([
+      { key: 'instagram', value: 10 },
+      { key: 'youtube', value: 10 },
+    ]);
+    expect(breakdownBy([row({ views: 7 })], 'provider')).toEqual([{ key: 'youtube', value: 7 }]);
+  });
+
+  it('does not export a donut switch', async () => {
+    const data = await import('../metrics-chart-data');
+    expect(Object.prototype.hasOwnProperty.call(data, 'shouldUseDonut')).toBe(false);
+  });
 });
 
 describe('countWithoutViews', () => {
