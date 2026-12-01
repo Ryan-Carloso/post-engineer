@@ -86,6 +86,7 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     title: 'T',
     description: 'D',
     mode: 'scheduled',
+    noPrompt: true,
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',
     ...overrides,
