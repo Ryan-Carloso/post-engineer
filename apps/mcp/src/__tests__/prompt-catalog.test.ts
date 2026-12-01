@@ -119,12 +119,16 @@ describe('prompt catalog in the prompts tool description', () => {
     vi.stubGlobal('fetch', fetchMock);
     clientCounter += 1;
     const firstClient = new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL });
-    await createPostEngineerMcpServerWithCatalog(firstClient);
+    await createPostEngineerMcpServerWithCatalog(firstClient, 'http', 'caller-first');
     for (let index = 0; index < 300; index += 1) {
       clientCounter += 1;
-      await createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL }));
+      await createPostEngineerMcpServerWithCatalog(
+        new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL }),
+        'http',
+        `caller-${index}`,
+      );
     }
-    await createPostEngineerMcpServerWithCatalog(firstClient);
+    await createPostEngineerMcpServerWithCatalog(firstClient, 'http', 'caller-first');
     expect(fetchMock).toHaveBeenCalledTimes(302);
   });
 

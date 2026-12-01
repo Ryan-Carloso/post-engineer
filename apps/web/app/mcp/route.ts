@@ -103,6 +103,7 @@ async function handleMcpRequest(request: Request): Promise<Response> {
       createPostEngineerMcpServerWithCatalog(
         new PostEngineerClient({ apiKey: token, suppressVersionHeader: true }),
         'http',
+        claims.sub,
       ),
     );
   } catch (error) {

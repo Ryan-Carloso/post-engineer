@@ -22,7 +22,7 @@ export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
 const PROMPT_CATALOG_CACHE_MAX_ENTRIES = 256;
-const catalogByCredential = new Map<string, Promise<string>>();
+const catalogByCaller = new Map<string, Promise<string>>();
 const catalogByClient = new WeakMap<object, Promise<string>>();
 
 async function fetchPromptCatalog(client: PostEngineerClient): Promise<string> {
@@ -34,27 +34,26 @@ async function fetchPromptCatalog(client: PostEngineerClient): Promise<string> {
   }
 }
 
-function loadPromptCatalog(client: PostEngineerClient): Promise<string> {
-  const authorization = client.getHeaders(false).Authorization;
-  if (authorization === undefined) {
+function loadPromptCatalog(client: PostEngineerClient, callerKey?: string): Promise<string> {
+  if (callerKey === undefined) {
     const cached = catalogByClient.get(client);
     if (cached !== undefined) return cached;
     const pending = fetchPromptCatalog(client);
     catalogByClient.set(client, pending);
     return pending;
   }
-  const credential = `${client.baseUrl}|${authorization}`;
-  const cached = catalogByCredential.get(credential);
+  const cacheKey = `${client.baseUrl}|${callerKey}`;
+  const cached = catalogByCaller.get(cacheKey);
   if (cached !== undefined) {
-    catalogByCredential.delete(credential);
-    catalogByCredential.set(credential, cached);
+    catalogByCaller.delete(cacheKey);
+    catalogByCaller.set(cacheKey, cached);
     return cached;
   }
   const pending = fetchPromptCatalog(client);
-  catalogByCredential.set(credential, pending);
-  if (catalogByCredential.size > PROMPT_CATALOG_CACHE_MAX_ENTRIES) {
-    const oldestCredential = catalogByCredential.keys().next().value;
-    if (oldestCredential !== undefined) catalogByCredential.delete(oldestCredential);
+  catalogByCaller.set(cacheKey, pending);
+  if (catalogByCaller.size > PROMPT_CATALOG_CACHE_MAX_ENTRIES) {
+    const oldestCaller = catalogByCaller.keys().next().value;
+    if (oldestCaller !== undefined) catalogByCaller.delete(oldestCaller);
   }
   return pending;
 }
@@ -62,9 +61,10 @@ function loadPromptCatalog(client: PostEngineerClient): Promise<string> {
 export async function createPostEngineerMcpServerWithCatalog(
   client?: PostEngineerClient,
   transport: McpTransportKind = 'stdio',
+  callerKey?: string,
 ): Promise<McpServer> {
   const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
-  const catalogText = await loadPromptCatalog(apiClient);
+  const catalogText = await loadPromptCatalog(apiClient, callerKey);
   return createPostEngineerMcpServer(apiClient, transport, catalogText === '' ? undefined : catalogText);
 }
 
@@ -111,7 +111,12 @@ export async function main() {
     const authOptions = parseHttpAuthOptions(process.env);
     const apiKey = authOptions !== null ? process.env.POST_ENGINEER_API_KEY : requireApiKey();
     await serveHttpTransport(
-      (auth) => createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }), 'http'),
+      (auth) =>
+        createPostEngineerMcpServerWithCatalog(
+          new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }),
+          'http',
+          auth?.sub ?? 'api-key',
+        ),
       httpOptions,
       authOptions,
     );
