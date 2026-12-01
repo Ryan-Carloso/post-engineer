@@ -2525,6 +2525,36 @@
                         }
                       }
                     },
+                    "drop": {
+                      "type": "object",
+                      "properties": {
+                        "atRatio": {
+                          "type": "number",
+                          "description": "Elapsed share of the video (0..1) where the steepest step starts."
+                        },
+                        "atSeconds": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "atRatio in seconds; null when YouTube reports no usable duration."
+                        },
+                        "fromWatch": {
+                          "type": "number"
+                        },
+                        "toWatch": {
+                          "type": "number"
+                        },
+                        "phase": {
+                          "type": "string",
+                          "enum": [
+                            "opening",
+                            "middle",
+                            "ending"
+                          ]
+                        }
+                      },
+                      "nullable": true,
+                      "description": "The steepest drop in the curve, or null when no step loses enough of the starting audience."
+                    },
                     "startDate": {
                       "type": "string"
                     },
