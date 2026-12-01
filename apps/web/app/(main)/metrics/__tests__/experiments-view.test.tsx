@@ -193,7 +193,7 @@ describe('ExperimentsView', () => {
     render(<ExperimentsView />);
     expect(document.querySelector('[data-mark="median"]')).toBeNull();
     expect(screen.getByText('experiments.sampleCount [4, 5, 10]').className).toContain('text-destructive');
-    expect(screen.getByText('experiments.publishFailuresNone')).toBeInTheDocument();
+    expect(screen.getByText('experiments.publishFailuresNone')).toHaveClass('text-xs', 'text-muted-text');
   });
 
   it('marks ten videos as a full sample', () => {
@@ -209,8 +209,48 @@ describe('ExperimentsView', () => {
       }),
     });
     render(<ExperimentsView />);
-    expect(screen.getByText('experiments.sampleCount [10, 5, 10]').className).toContain('text-success');
+    expect(screen.getByText('experiments.sampleCount [10, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-success');
     expect(document.querySelector('[data-mark="median"]')).not.toBeNull();
+  });
+
+  it('pins the slug line and treats one failed publish as a failure', () => {
+    queryReturns({
+      data: comparison({
+        accounts: [{
+          provider: 'youtube',
+          accountId: 'yt-1',
+          videos: 8,
+          baselineViews: null,
+          prompts: [
+            prompt({ publishFailures: { failed: 1, attempted: 1 } }),
+            prompt({
+              versionId: null,
+              slug: null,
+              title: null,
+              version: null,
+              source: null,
+              videos: 2,
+              views: [3, 6],
+              medianViews: null,
+              lift: null,
+              pValue: null,
+              label: 'insufficient',
+              direction: null,
+            }),
+          ],
+        }],
+      }),
+    });
+    render(<ExperimentsView />);
+    expect(screen.getByText('calm-hook')).toHaveClass('truncate');
+    expect(screen.getByText('experiments.videos [6]')).toBeInTheDocument();
+    expect(screen.getByText('experiments.sampleCount [6, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-warning');
+    expect(screen.getByText('experiments.sampleCount [2, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-destructive');
+    const quiet = screen.getByText('experiments.noPrompt').closest('li');
+    expect(quiet).not.toBeNull();
+    expect(within(quiet as HTMLElement).queryByText('experiments.version []')).not.toBeInTheDocument();
+    expect((quiet as HTMLElement).querySelector('span.truncate')).toBeNull();
+    expect(screen.getByText('experiments.publishFailures [1, 1]')).toHaveClass('text-xs', 'font-semibold', 'text-destructive');
   });
 
   it('shows a localized error with a retry for a failed fetch', () => {
