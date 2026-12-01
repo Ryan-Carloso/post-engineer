@@ -11,7 +11,7 @@ const PHASE_KEYS: Record<RetentionDropPhase, TranslationKey> = {
   ending: 'metrics.curveDropPhaseEnding',
 };
 
-const toPercent = (value: number): number => Math.round(value * 1000) / 10;
+const toPercent = (value: number): number => Math.round(value * 100);
 
 function videoClock(totalSeconds: number): string {
   const minutes = Math.floor(totalSeconds / 60);

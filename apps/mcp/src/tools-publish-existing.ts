@@ -129,6 +129,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
     return (
       `${resolved}This hold was already ${result.slot.status}; nothing new was posted.\n` +
       `Slot ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
+      warningSentences(result) +
       JSON.stringify({
         success: true,
         mode: 'asap',
@@ -136,6 +137,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         held: false,
         approvalRequired: false,
         slot: result.slot,
+        ...warningsJson(result),
       })
     );
   }

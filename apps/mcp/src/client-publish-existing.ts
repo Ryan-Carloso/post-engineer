@@ -87,6 +87,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
       held: false,
       approvalRequired: false,
       slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
+      ...warningsField(value.warnings),
     };
   }
   if (

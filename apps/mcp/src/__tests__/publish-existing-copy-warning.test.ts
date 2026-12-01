@@ -43,6 +43,14 @@ const HELD_REPLY = {
   slot: { id: 'slot-held', slotAt: '2026-12-01T20:00:00.000Z', status: 'awaiting_approval' },
 };
 
+const HELD_PUBLISHED_REPLY = {
+  success: true,
+  mode: 'asap',
+  approvalRequired: false,
+  replayed: true,
+  slot: { id: 'slot-held', slotAt: '2026-12-01T20:00:00.000Z', status: 'published' },
+};
+
 const BASE: PublishExistingInput = {
   media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
   accounts: { youtube: ['UC1'] },
@@ -94,6 +102,7 @@ describe('publishExisting near-duplicate copy warning', () => {
     ['scheduled', SCHEDULED_REPLY],
     ['asap', ASAP_REPLY],
     ['held', HELD_REPLY],
+    ['held replay', HELD_PUBLISHED_REPLY],
   ])('keeps the warning on a %s result', async (_label, reply) => {
     const result = await publishExisting(fakeClient({ ...reply, warnings: [COPY_WARNING] }), BASE);
     expect('warnings' in result ? result.warnings : undefined).toEqual([COPY_WARNING]);
@@ -152,6 +161,18 @@ describe('publish_existing tool text', () => {
     );
     expect(text).toContain('Held existing upload for approval');
     expect(text).toContain('Warning NEAR_DUPLICATE_COPY');
+  });
+
+  it('names the similar post on a held replay whose slot already published', async () => {
+    const text = textOf(
+      await handlePublishExisting(
+        fakeClient({ ...HELD_PUBLISHED_REPLY, warnings: [COPY_WARNING] }),
+        args({ mode: 'asap', publishAt: undefined, timezone: undefined }),
+      ),
+    );
+    expect(text).toContain('This hold was already published; nothing new was posted.');
+    expect(text).toContain('Warning NEAR_DUPLICATE_COPY: the title and description are 82% similar to post slot-old ("Day 5 of bread") of the same persona.');
+    expect(text).toContain('"warnings":[{"code":"NEAR_DUPLICATE_COPY"');
   });
 
   it('prints no warning line without warnings', async () => {
