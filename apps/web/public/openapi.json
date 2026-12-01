@@ -6402,6 +6402,13 @@
                                 "videos": {
                                   "type": "integer"
                                 },
+                                "views": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "description": "Views of each compared video of this prompt, in the order they were measured."
+                                },
                                 "medianViews": {
                                   "type": "number",
                                   "nullable": true
@@ -6432,6 +6439,24 @@
                                     "below"
                                   ],
                                   "nullable": true
+                                },
+                                "publishFailures": {
+                                  "type": "object",
+                                  "description": "Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.",
+                                  "properties": {
+                                    "failed": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "attempted": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "failed",
+                                    "attempted"
+                                  ]
                                 }
                               },
                               "required": [
@@ -6441,11 +6466,13 @@
                                 "version",
                                 "source",
                                 "videos",
+                                "views",
                                 "medianViews",
                                 "lift",
                                 "pValue",
                                 "label",
-                                "direction"
+                                "direction",
+                                "publishFailures"
                               ]
                             }
                           }

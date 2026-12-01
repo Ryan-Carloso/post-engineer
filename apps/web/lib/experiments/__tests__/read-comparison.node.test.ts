@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 vi.mock('server-only', () => ({}));
 
 import { COMPARISON_ROW_LIMIT } from '../comparison-limits';
+import { comparisonPeriod } from '../publish-guardrail';
 import { readPromptComparison } from '../read-comparison';
 
 const A = '11111111-1111-4111-8111-111111111111';
@@ -19,7 +20,7 @@ function fakeDb(results: Record<string, { data: unknown; error: unknown }>): { c
   const client = {
     from(table: string) {
       const chain: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'in', 'order', 'limit']) {
+      for (const method of ['select', 'eq', 'in', 'order', 'limit', 'gte', 'lte', 'not']) {
         chain[method] = (...args: unknown[]) => {
           calls.push({ table, method, args });
           return chain;
@@ -32,8 +33,21 @@ function fakeDb(results: Record<string, { data: unknown; error: unknown }>): { c
   return { client: client as unknown as SupabaseClient, calls };
 }
 
-function row(views: number | null, promptVersionId: string | null, accountId = 'yt-1'): Record<string, unknown> {
-  return { provider: 'youtube', account_id: accountId, views, prompt_version_id: promptVersionId };
+const COLLECTED_AT = '2026-06-08T12:00:00.000Z';
+
+function row(views: number | null, promptVersionId: string | null, accountId = 'yt-1', collectedAt = COLLECTED_AT): Record<string, unknown> {
+  return { provider: 'youtube', account_id: accountId, views, prompt_version_id: promptVersionId, collected_at: collectedAt };
+}
+
+function publish(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    prompt_version_id: A,
+    status: 'failed',
+    publish_outcomes: [],
+    schedule_id: 's-1',
+    slot_at: '2026-06-02T12:00:00.000Z',
+    ...overrides,
+  };
 }
 
 describe('readPromptComparison', () => {
@@ -48,9 +62,17 @@ describe('readPromptComparison', () => {
     expect(outcome.value.window).toBe('28d');
     expect(outcome.value.truncated).toBe(false);
     expect(outcome.value.accounts[0]?.videos).toBe(2);
-    expect(outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: A, title: 'Calm hook', version: 2, videos: 1 });
+    expect(outcome.value.accounts[0]?.prompts[0]).toMatchObject({
+      versionId: A,
+      title: 'Calm hook',
+      version: 2,
+      videos: 1,
+      views: [100],
+      publishFailures: { failed: 0, attempted: 0 },
+    });
+    expect(outcome.value.accounts[0]?.prompts[1]).toMatchObject({ versionId: null, views: [50] });
     expect(db.calls.filter((call) => call.table === 'post_metrics').map((call) => [call.method, ...call.args])).toEqual([
-      ['select', 'provider, account_id, views, prompt_version_id'],
+      ['select', 'provider, account_id, views, prompt_version_id, collected_at'],
       ['eq', 'user_id', 'user-1'],
       ['eq', 'metrics_window', '28d'],
       ['order', 'collected_at', { ascending: false }],
@@ -95,6 +117,80 @@ describe('readPromptComparison', () => {
     });
     const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '7d', personaIds: null });
     expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]).toMatchObject({ versionId: A, title: null });
+  });
+
+  it('counts publish failures of the same period and leaves another persona out of a scoped key', async () => {
+    const posts = [
+      publish(),
+      publish({ schedule_id: 's-2', status: 'published', publish_outcomes: [{ status: 'published' }, { status: 'failed' }] }),
+      publish({ slot_at: '2020-01-01T00:00:00.000Z' }),
+    ];
+    const schedules = [
+      { id: 's-1', persona_id: 'p-1' },
+      { id: 's-2', persona_id: 'p-2' },
+    ];
+    const versions = [{ id: A, slug: 'calm-hook', title: 'Calm hook', version: 2, source: 'user' }];
+    const scoped = fakeDb({
+      post_metrics: { data: [row(100, A), row(40, A)], error: null },
+      prompt_versions: { data: versions, error: null },
+      schedules: { data: schedules, error: null },
+      scheduled_posts: { data: posts, error: null },
+    });
+    const period = comparisonPeriod([COLLECTED_AT], '7d');
+    const scopedOutcome = await readPromptComparison(scoped.client, { userId: 'user-1', window: '7d', personaIds: ['p-1'] });
+    expect(scopedOutcome.ok && scopedOutcome.value.accounts[0]?.prompts[0]).toMatchObject({
+      views: [100, 40],
+      publishFailures: { failed: 1, attempted: 1 },
+    });
+    expect(scoped.calls.find((call) => call.table === 'schedules' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
+    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'gte')?.args).toEqual(['slot_at', period?.start]);
+    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'lte')?.args).toEqual(['slot_at', period?.end]);
+    expect(scoped.calls.find((call) => call.table === 'scheduled_posts' && call.method === 'in')?.args).toEqual(['schedule_id', ['s-1']]);
+    expect(scoped.calls.find((call) => call.table === 'post_metrics' && call.method === 'in')?.args).toEqual(['persona_id', ['p-1']]);
+
+    const open = fakeDb({
+      post_metrics: { data: [row(100, A), row(40, A)], error: null },
+      prompt_versions: { data: versions, error: null },
+      scheduled_posts: { data: posts, error: null },
+    });
+    const openOutcome = await readPromptComparison(open.client, { userId: 'user-1', window: '7d', personaIds: null });
+    expect(openOutcome.ok && openOutcome.value.accounts[0]?.prompts[0]?.publishFailures).toEqual({ failed: 2, attempted: 3 });
+    expect(open.calls.some((call) => call.table === 'schedules')).toBe(false);
+  });
+
+  it('skips the publish read when a scoped key has no schedule in its personas', async () => {
+    const db = fakeDb({
+      post_metrics: { data: [row(10, A)], error: null },
+      prompt_versions: { data: [], error: null },
+      schedules: { data: [{ id: 's-2', persona_id: 'p-2' }], error: null },
+      scheduled_posts: { data: [publish()], error: null },
+    });
+    const outcome = await readPromptComparison(db.client, { userId: 'user-1', window: '7d', personaIds: ['p-1'] });
+    expect(outcome.ok && outcome.value.accounts[0]?.prompts[0]?.publishFailures).toEqual({ failed: 0, attempted: 0 });
+    expect(db.calls.some((call) => call.table === 'scheduled_posts')).toBe(false);
+  });
+
+  it('returns the cause of a failed publish read and of a failed schedule read', async () => {
+    const publishError = { message: 'posts down' };
+    const failedPosts = await readPromptComparison(
+      fakeDb({
+        post_metrics: { data: [row(10, A)], error: null },
+        prompt_versions: { data: [], error: null },
+        scheduled_posts: { data: null, error: publishError },
+      }).client,
+      { userId: 'u', window: '7d', personaIds: null },
+    );
+    expect(failedPosts).toEqual({ ok: false, cause: publishError });
+    const schedulesError = { message: 'schedules down' };
+    const failedSchedules = await readPromptComparison(
+      fakeDb({
+        post_metrics: { data: [row(10, A)], error: null },
+        prompt_versions: { data: [], error: null },
+        schedules: { data: null, error: schedulesError },
+      }).client,
+      { userId: 'u', window: '7d', personaIds: ['p-1'] },
+    );
+    expect(failedSchedules).toEqual({ ok: false, cause: schedulesError });
   });
 
   it('returns the cause of a failed metrics read and of a failed version read', async () => {

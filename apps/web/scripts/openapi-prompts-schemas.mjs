@@ -29,13 +29,27 @@ export function promptOperationSchemas({ success, object, str }) {
       version: { type: 'integer', nullable: true },
       source: { type: 'string', enum: ['official', 'user'], nullable: true },
       videos: { type: 'integer' },
+      views: {
+        type: 'array',
+        items: { type: 'number' },
+        description: 'Views of each compared video of this prompt, in the order they were measured.',
+      },
       medianViews: { type: 'number', nullable: true },
       lift: { type: 'number', nullable: true, description: 'Median of each video views divided by the median views of the other videos of the same account.' },
       pValue: { type: 'number', nullable: true, description: 'Two-sided sign test of the lifts against 1.' },
       label: { type: 'string', enum: ['insufficient', 'no_signal', 'indicative', 'clear'] },
       direction: { type: 'string', enum: ['above', 'below'], nullable: true },
+      publishFailures: {
+        type: 'object',
+        description: 'Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.',
+        properties: {
+          failed: { type: 'integer', minimum: 0 },
+          attempted: { type: 'integer', minimum: 0 },
+        },
+        required: ['failed', 'attempted'],
+      },
     },
-    ['versionId', 'slug', 'title', 'version', 'source', 'videos', 'medianViews', 'lift', 'pValue', 'label', 'direction'],
+    ['versionId', 'slug', 'title', 'version', 'source', 'videos', 'views', 'medianViews', 'lift', 'pValue', 'label', 'direction', 'publishFailures'],
   );
   const accountResult = object(
     {
