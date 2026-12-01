@@ -21,7 +21,10 @@ import {
   VIDEO_SCRIPT_TITLE_MAX,
 } from './contracts/video-scripts.js';
 import { optionalPersonaRefShape, personaRefShape, withOptionalPersona, withPersona } from './refs.js';
+import { promptDecisionFailure } from './prompt-decision.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const SCRIPT_ID = z.string().min(1, 'id is required').describe('The script id (from scripts list, create or next).');
 const NOTE = z
@@ -63,8 +66,13 @@ export const CreateScriptShape = personaRefShape({
     ),
   promptVersionId: z
     .string()
+    .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('The versionId of the prompt you followed to write this script (prompts get returns it). Lets the user compare prompts.'),
+    .describe('The versionId of the prompt you followed to write this script (prompts get returns it). Lets the user compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+  noPrompt: z
+    .boolean()
+    .optional()
+    .describe('Pass true instead of promptVersionId when this script was written without a prompt. Exactly one of promptVersionId or noPrompt: true is required.'),
 });
 
 export const ListScriptsShape = optionalPersonaRefShape({
@@ -91,6 +99,10 @@ export async function handleCreateScript(
   client: PostEngineerClient,
   args: z.infer<z.ZodObject<typeof CreateScriptShape>>,
 ): Promise<McpToolResponse> {
+  const failure = await promptDecisionFailure(client, args);
+  if (failure !== null) {
+    return { content: [{ type: 'text', text: `Error creating script: ${failure}` }], isError: true };
+  }
   return withPersona(client, args, ({ personaId, title, hook, body, scene, sources, promptVersionId }) =>
     handleLibraryCall(
       () => createVideoScript(client, { personaId, title, hook, body, scene, sources, promptVersionId }),

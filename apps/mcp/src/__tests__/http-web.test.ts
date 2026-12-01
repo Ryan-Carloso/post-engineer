@@ -40,11 +40,11 @@ async function listedNames(client: PostEngineerClient, transport: 'stdio' | 'htt
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
-function testFetch(serverFactory: () => McpServer): FetchLike {
+function testFetch(serverFactory: () => McpServer | Promise<McpServer>): FetchLike {
   return (input, init) => handleMcpWebRequest(new Request(input, init), serverFactory);
 }
 
-async function connectClient(serverFactory: () => McpServer): Promise<Client> {
+async function connectClient(serverFactory: () => McpServer | Promise<McpServer>): Promise<Client> {
   const client = new Client({ name: 'http-web-test', version: '1.0.0' });
   const transport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
     fetch: testFetch(serverFactory),

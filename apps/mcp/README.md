@@ -254,21 +254,21 @@ There is no alias for the old names. Saved prompts, recipes and agent configurat
 | `validate_script`, `score_draft` | removed |
 | `publish_video_direct`, `create_video_upload`, `complete_video_upload`, `publish_uploaded_video` | `publish_video` `from_file`, `create_upload`, `complete_upload`, `publish_upload` |
 
-## Prompts (slash commands)
+## Prompts
 
-The server serves the prompts stored on the Post Engineer web platform over
-the MCP [prompts capability](https://modelcontextprotocol.io/docs/concepts/prompts),
-so MCP clients (Cursor, Claude) list them as slash commands: the account's own
-prompts and every public prompt. Each prompt is zero-arg: the agent asks you for
-the persona, accounts, and timing when you run it. The list and the text are
-fetched from the web API on demand (`GET /api/prompts`, `GET /api/prompts/{slug}`),
-so a prompt edit reaches every install without a package update. Prompts live
-only in the database (`user_prompts`); there is no prompt text in git.
-
-An agent that arrives without a human typing a slash command can still self-serve
-the same prompts through MCP **tools**: `prompts (action: list)` lists them
+Prompts are served through MCP **tools** only: `prompts (action: list)` lists them
 (slug/title/description) and `prompts (action: get)` returns one prompt's full text by
-`slug`. The server's initialize instructions point agents there for
+`slug`, with optional persona, account and topic run context. At startup the server
+reads `GET /api/prompts` once and appends the catalog (capped) to the `prompts` tool
+description; only trusted rows appear there (your own prompts and verified prompts —
+unverified community prompts stay available through `prompts (action: list | get)`,
+never as tool-description text). A failed fetch is logged and startup still succeeds. The list and the text are
+fetched from the web API (`GET /api/prompts`, `GET /api/prompts/{slug}`),
+so a prompt edit reaches every install without a package update. Prompts live
+only in the database (`user_prompts`); there is no prompt text in git. Writes that
+follow a prompt (`scripts (action: create)`, `publish_video (action: publish_existing)`)
+require an explicit prompt decision: `promptVersionId` or `noPrompt: true`.
+The server's initialize instructions point agents there for
 topic-shaped requests. Until the agent lists or fetches a prompt, the results
 of `personas (action: create)`, `personas (action: list)`, and `accounts (action: list)` end with a short next-step block pointing at
 `prompts (action: list)`.

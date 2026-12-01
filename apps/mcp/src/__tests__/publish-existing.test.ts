@@ -92,6 +92,7 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',
+    noPrompt: true,
     ...overrides,
   };
 }

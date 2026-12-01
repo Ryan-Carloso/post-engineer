@@ -21,9 +21,7 @@ export const recipesI18nEn = {
   stepSetupTitle: 'Send the setup prompt to your agent',
   stepSetupHint:
       'Paste it into Claude, Cursor, OpenCode, or any agent: it installs the Post Engineer MCP server. The prompt never carries your key: put the key in your agent configuration yourself.',
-  stepRecipesTitle: 'Public prompts',
-  stepRecipesHint: 'Once set up, copy a prompt and paste it into your agent.',
-  noPublicPrompts: 'No public prompts yet.',
+  agentFindsPrompts: 'Your agent finds the right prompt on its own via MCP — just ask for the copy you need.',
   signInCta: 'Sign in or create an account',
   signInHint: 'Sign in to create your API key. The setup prompt and the recipes below use it.',
 } as const;

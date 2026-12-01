@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createPostEngineerMcpServer, isMainModule } from '../index.js';
 import type { PostEngineerClient } from '../client.js';
 
@@ -57,7 +58,8 @@ describe('createPostEngineerMcpServer', () => {
   });
 
   it('does not require environment variables when a client is injected', () => {
-    expect(() => createPostEngineerMcpServer({} as unknown as PostEngineerClient)).not.toThrow();
+    const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient);
+    expect(server).toBeInstanceOf(McpServer);
   });
 
   it('exposes a description for every tool', async () => {

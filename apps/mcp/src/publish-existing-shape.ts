@@ -61,7 +61,11 @@ export const PublishExistingShape = {
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts.'),
+    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+  noPrompt: z
+    .boolean()
+    .optional()
+    .describe('Pass true instead of promptVersionId when this post was written without a prompt. Mode scheduled requires exactly one of promptVersionId or noPrompt: true; mode asap requires noPrompt: true.'),
   idempotencyKey: z
     .string()
     .min(1)

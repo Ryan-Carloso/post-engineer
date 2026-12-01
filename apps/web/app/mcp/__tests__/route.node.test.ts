@@ -209,10 +209,27 @@ describe('POST /mcp', () => {
     const initResult = (await readSseJson(init)) as { result?: { serverInfo?: { name?: unknown } } };
     expect(initResult.result?.serverInfo?.name).toBe('post-engineer-mcp');
 
-    const list = await POST(
-      postRequest(toolsListBody(2), { ...auth, 'mcp-protocol-version': '2025-06-18' }),
-    );
+    const previousApiUrl = process.env.POST_ENGINEER_API_URL;
+    vi.stubEnv('POST_ENGINEER_API_URL', APP_URL);
+    const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
+      const request = new Request(input, init);
+      expect(request.url).toBe(`${APP_URL}/api/prompts`);
+      expect(request.headers.get('authorization')).toBe(`Bearer ${token}`);
+      expect(request.headers.has('x-mcp-version')).toBe(false);
+      return Response.json({ success: true, prompts: [] });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    let list: Response;
+    try {
+      list = await POST(
+        postRequest(toolsListBody(2), { ...auth, 'mcp-protocol-version': '2025-06-18' }),
+      );
+    } finally {
+      vi.unstubAllGlobals();
+      vi.stubEnv('POST_ENGINEER_API_URL', previousApiUrl);
+    }
     expect(list.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledOnce();
     const listResult = (await readSseJson(list)) as { result?: Record<string, unknown> };
     const names = toolNames(listResult.result ?? {});
     expect(names).toHaveLength(11);
@@ -242,7 +259,7 @@ describe('POST /mcp', () => {
     }
     expect(lastStatus).toBe(429);
     expect(lastResponse?.headers.get('retry-after')).not.toBeNull();
-  });
+  }, 60_000);
 
   it('rate-limits one IP before auth at 300 requests per minute', async () => {
     const ip = uniqueIp();

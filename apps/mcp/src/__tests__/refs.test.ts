@@ -22,13 +22,13 @@ const PERSONAS = { personas: [{ id: PERSONA_ID, name: 'Maria', niche: 'cooking' 
 describe('resolvePersonaRef', () => {
   it('takes a UUID as the id without listing personas', async () => {
     const { client: c, listPersonas } = client({ personas: PERSONAS });
-    expect(await resolvePersonaRef(c, PERSONA_ID)).toEqual({ kind: 'ok', value: { id: PERSONA_ID, name: null } });
+    expect(await resolvePersonaRef(c, PERSONA_ID)).toEqual({ kind: 'ok', value: { id: PERSONA_ID, name: null, niche: null } });
     expect(listPersonas).not.toHaveBeenCalled();
   });
 
   it('matches a name exactly, ignoring case and surrounding spaces', async () => {
     const { client: c } = client({ personas: PERSONAS });
-    expect(await resolvePersonaRef(c, '  maria ')).toEqual({ kind: 'ok', value: { id: PERSONA_ID, name: 'Maria' } });
+    expect(await resolvePersonaRef(c, '  maria ')).toEqual({ kind: 'ok', value: { id: PERSONA_ID, name: 'Maria', niche: 'cooking' } });
   });
 
   it('does not match a prefix or a fragment', async () => {
