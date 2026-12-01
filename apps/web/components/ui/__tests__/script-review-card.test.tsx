@@ -101,6 +101,9 @@ describe('ScriptReviewCard', () => {
     const props = listen();
     render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={props} onDecide={vi.fn()} />);
     expect(screen.getByTestId('script-listen-language')).toHaveTextContent('American English');
+    expect(screen.getByTestId('script-listen-language')).toHaveAttribute('aria-label', 'scripts.listenLanguage');
+    expect(screen.getByTestId('script-listen-language')).toBeEnabled();
+    expect(screen.getByTestId('script-listen-play')).toHaveTextContent('scripts.listen');
     fireEvent.click(screen.getByTestId('script-listen-play'));
     expect(props.onListen).toHaveBeenCalledTimes(1);
     expect(screen.queryByTestId('script-listen-stop')).not.toBeInTheDocument();
@@ -110,6 +113,7 @@ describe('ScriptReviewCard', () => {
     const props = listen({ speaking: true });
     render(<ScriptReviewCard script={script()} personaName="Ana" pending={false} listen={props} onDecide={vi.fn()} />);
     expect(screen.queryByTestId('script-listen-play')).not.toBeInTheDocument();
+    expect(screen.getByTestId('script-listen-stop')).toHaveTextContent('scripts.listenStop');
     expect(screen.getByTestId('script-listen-language')).toBeDisabled();
     fireEvent.click(screen.getByTestId('script-listen-stop'));
     expect(props.onStop).toHaveBeenCalledTimes(1);
@@ -129,6 +133,32 @@ describe('ScriptReviewCard', () => {
         personaName="Ana"
         pending={false}
         listen={listen({ languageOptions: [], language: null })}
+        onDecide={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('script-listen')).not.toBeInTheDocument();
+  });
+
+  it('hides the listen controls when the voice list is empty but a language is set', () => {
+    render(
+      <ScriptReviewCard
+        script={script()}
+        personaName="Ana"
+        pending={false}
+        listen={listen({ languageOptions: [] })}
+        onDecide={vi.fn()}
+      />,
+    );
+    expect(screen.queryByTestId('script-listen')).not.toBeInTheDocument();
+  });
+
+  it('hides the listen controls when no language is chosen but voices exist', () => {
+    render(
+      <ScriptReviewCard
+        script={script()}
+        personaName="Ana"
+        pending={false}
+        listen={listen({ language: null })}
         onDecide={vi.fn()}
       />,
     );
