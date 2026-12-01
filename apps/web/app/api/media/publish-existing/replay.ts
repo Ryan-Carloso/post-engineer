@@ -5,6 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import type { AccountNeedsReconnectWarning } from '@/lib/account-needs-reconnect';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { warningsField } from './warnings-field';
 
 const ZOMBIE_SCHEDULE_MIN_AGE_MS = 5 * 60_000;
 
@@ -25,12 +26,6 @@ export function toSlotSummaries(rows: unknown): SlotSummary[] {
       title: String(row.title),
       status: typeof row.status === 'string' ? row.status : 'ready',
     }));
-}
-
-function warningFields(
-  warning: AccountNeedsReconnectWarning | null,
-): { warnings?: AccountNeedsReconnectWarning[] } {
-  return warning === null ? {} : { warnings: [warning] };
 }
 
 export async function loadReplaySlots(
@@ -98,6 +93,6 @@ export async function replaySchedule(
     replayed: true,
     schedule: { id: scheduleId },
     slots: toSlotSummaries(loaded.rows),
-    ...warningFields(reconnectWarning),
+    ...warningsField(reconnectWarning),
   });
 }

@@ -1,6 +1,7 @@
 import type { FirstCommentWarningCode } from './contracts/first-comment.js';
 import type { SocialProvider } from './contracts/providers.js';
 import type { IdentityCard } from './contracts/persona-identity-card.js';
+import type { NearDuplicateCopyWarning } from './contracts/schedule-warnings.js';
 
 export interface PostEngineerClientOptions {
   apiKey?: string;
@@ -98,6 +99,8 @@ export interface PublishExistingReconnectWarning {
   accounts: Array<{ provider: string; accountId: string }>;
 }
 
+export type PublishExistingWarning = PublishExistingReconnectWarning | NearDuplicateCopyWarning;
+
 export type PublishExistingResult =
   | {
       mode: 'scheduled';
@@ -105,7 +108,7 @@ export type PublishExistingResult =
       replayed: boolean;
       scheduleId: string;
       slots: PublishExistingSlot[];
-      warnings?: PublishExistingReconnectWarning[];
+      warnings?: PublishExistingWarning[];
     }
   | {
       mode: 'asap';
@@ -115,6 +118,7 @@ export type PublishExistingResult =
       mediaKind: 'upload' | 'image';
       publishes: Array<{ provider: string; success: boolean; results: DirectPublishAccountResult[] }>;
       logId: string;
+      warnings?: PublishExistingWarning[];
     }
   | {
       mode: 'asap';
@@ -123,6 +127,7 @@ export type PublishExistingResult =
       held: true;
       approvalRequired: true;
       slot: { id: string; slotAt: string; status: string };
+      warnings?: PublishExistingWarning[];
     }
   | {
       mode: 'asap';

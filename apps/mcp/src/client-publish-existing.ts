@@ -2,21 +2,25 @@ import type { PostEngineerClient } from './client.js';
 import type {
   DirectPublishAccountResult,
   PublishExistingInput,
-  PublishExistingReconnectWarning,
   PublishExistingResult,
+  PublishExistingWarning,
 } from './client-types.js';
 import { isRecord, narrowDirectPublishAccountResult } from './direct-publish-narrowing.js';
-import { AccountNeedsReconnectWarningSchema } from './contracts/schedule-warnings.js';
+import { AccountNeedsReconnectWarningSchema, NearDuplicateCopyWarningSchema } from './contracts/schedule-warnings.js';
 
 const PUBLISH_EXISTING_TIMEOUT_MS = 120_000;
 
-function narrowReconnectWarnings(value: unknown): PublishExistingReconnectWarning[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const warnings = value.flatMap((item) => {
-    const parsed = AccountNeedsReconnectWarningSchema.safeParse(item);
-    return parsed.success ? [parsed.data] : [];
-  });
-  return warnings.length > 0 ? warnings : undefined;
+function narrowWarning(item: unknown): PublishExistingWarning[] {
+  const reconnect = AccountNeedsReconnectWarningSchema.safeParse(item);
+  if (reconnect.success) return [reconnect.data];
+  const nearDuplicate = NearDuplicateCopyWarningSchema.safeParse(item);
+  return nearDuplicate.success ? [nearDuplicate.data] : [];
+}
+
+function warningsField(value: unknown): { warnings?: PublishExistingWarning[] } {
+  if (!Array.isArray(value)) return {};
+  const warnings = value.flatMap(narrowWarning);
+  return warnings.length > 0 ? { warnings } : {};
 }
 
 function narrowScheduledSlot(value: unknown): { id: string; slot_at: string; title: string; status: string } | null {
@@ -39,14 +43,13 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
     ) {
       throw new Error('Malformed publish-existing response from the API.');
     }
-    const warnings = narrowReconnectWarnings(value.warnings);
     return {
       mode: 'scheduled',
       success: true,
       replayed: value.replayed === true,
       scheduleId: value.schedule.id,
       slots: value.slots.map((slot) => narrowScheduledSlot(slot) as { id: string; slot_at: string; title: string; status: string }),
-      ...(warnings === undefined ? {} : { warnings }),
+      ...warningsField(value.warnings),
     };
   }
   if (value.mode === 'asap' && value.approvalRequired === true) {
@@ -65,6 +68,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
       held: true,
       approvalRequired: true,
       slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
+      ...warningsField(value.warnings),
     };
   }
   if (value.mode === 'asap' && value.approvalRequired === false) {
@@ -112,6 +116,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
     mediaKind: value.mediaKind as 'upload' | 'image',
     publishes,
     logId: value.logId,
+    ...warningsField(value.warnings),
   };
 }
 

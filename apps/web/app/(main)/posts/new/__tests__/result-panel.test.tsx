@@ -36,17 +36,19 @@ afterEach(() => {
   testLocale = 'pt';
 });
 
-const SCHEDULED: PublishResult = {
+const SCHEDULED: Extract<PublishResult, { mode: 'scheduled' }> = {
   mode: 'scheduled',
   replayed: false,
   scheduleId: 'schedule-1',
   slots: [{ id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', title: 'A day in Lisbon', status: 'ready' }],
+  similarPost: null,
 };
 
-const ASAP: PublishResult = {
+const ASAP: Extract<PublishResult, { mode: 'asap' }> = {
   mode: 'asap',
   success: true,
   replayed: false,
+  similarPost: null,
   publishes: [
     {
       provider: 'youtube',
@@ -136,6 +138,7 @@ describe('ResultPanel', () => {
       mode: 'asap',
       success: true,
       replayed: false,
+      similarPost: null,
       publishes: [
         {
           provider: 'threads',
@@ -156,6 +159,7 @@ describe('ResultPanel', () => {
       mode: 'asap',
       success: true,
       replayed: false,
+      similarPost: null,
       publishes: [
         {
           provider: 'youtube',
@@ -173,6 +177,7 @@ describe('ResultPanel', () => {
       mode: 'asap',
       success: true,
       replayed: false,
+      similarPost: null,
       publishes: [
         {
           provider: 'mystery',
@@ -188,5 +193,32 @@ describe('ResultPanel', () => {
     const { onAgain } = renderPanel(SCHEDULED);
     fireEvent.click(screen.getByRole('button', { name: 'composer.successAgain' }));
     expect(onAgain).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('ResultPanel near-duplicate copy warning', () => {
+  const similarPost = { id: 'slot-old', title: 'A day in Lisbon', similarity: 0.874 };
+
+  it('shows the amber warning on a scheduled result with a link to the similar post', () => {
+    renderPanel({ ...SCHEDULED, similarPost });
+    const note = screen.getByTestId('composer-near-duplicate');
+    expect(note).toHaveAttribute('role', 'status');
+    expect(note.className).toContain('text-warning');
+    expect(note).toHaveTextContent('composer.nearDuplicateWarning({"title":"A day in Lisbon","percent":87})');
+    expect(screen.getByRole('link', { name: 'composer.nearDuplicateOpen' })).toHaveAttribute('href', '/posts/slot-old');
+  });
+
+  it('shows the warning on a published result and names an untitled post', () => {
+    renderPanel({ ...ASAP, similarPost: { ...similarPost, title: null } });
+    expect(screen.getByTestId('composer-near-duplicate')).toHaveTextContent(
+      'composer.nearDuplicateWarning({"title":"composer.nearDuplicateUntitled","percent":87})',
+    );
+  });
+
+  it('shows no warning when the copy is new', () => {
+    renderPanel(SCHEDULED);
+    expect(screen.queryByTestId('composer-near-duplicate')).not.toBeInTheDocument();
+    renderPanel(ASAP);
+    expect(screen.queryByTestId('composer-near-duplicate')).not.toBeInTheDocument();
   });
 });

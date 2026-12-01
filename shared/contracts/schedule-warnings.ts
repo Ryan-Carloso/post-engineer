@@ -12,3 +12,17 @@ export const AccountNeedsReconnectWarningSchema = z.object({
   })).min(1),
 });
 
+
+export const NEAR_DUPLICATE_COPY_WARNING_CODE = 'NEAR_DUPLICATE_COPY';
+export const NEAR_DUPLICATE_COPY_RECENT_POSTS = 20;
+export const NEAR_DUPLICATE_COPY_MIN_SIMILARITY = 0.6;
+
+export const NearDuplicateCopyWarningSchema = z.object({
+  code: z.literal(NEAR_DUPLICATE_COPY_WARNING_CODE),
+  similarPost: z.object({
+    id: z.string().min(1),
+    title: z.string().nullable(),
+    similarity: z.number().min(0).max(1),
+  }),
+});
+export type NearDuplicateCopyWarning = z.infer<typeof NearDuplicateCopyWarningSchema>;

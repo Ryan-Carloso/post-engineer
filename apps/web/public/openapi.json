@@ -1948,6 +1948,14 @@
                     },
                     "logId": {
                       "type": "string"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      },
+                      "description": "Never blocks the publish. account_needs_reconnect: reconnect the named accounts before the slot publishes. NEAR_DUPLICATE_COPY: the title and description are close to a recent post of the same persona, named in similarPost (id, title, similarity)."
                     }
                   },
                   "required": [

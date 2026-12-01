@@ -172,7 +172,7 @@ describe('PostComposer', () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'asap',
       success: true,
-      replayed: false,
+      replayed: false, similarPost: null,
       publishes: [
         {
           provider: 'youtube',
@@ -209,7 +209,7 @@ describe('PostComposer', () => {
   it('schedules the post and links to the created slot', async () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'scheduled',
-      replayed: false,
+      replayed: false, similarPost: null,
       scheduleId: 'schedule-1',
       slots: [{ id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', title: 'A day in Lisbon', status: 'ready' }],
     });
@@ -236,7 +236,7 @@ describe('PostComposer', () => {
   it('invalidates the schedules query after a successful schedule', async () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'scheduled',
-      replayed: false,
+      replayed: false, similarPost: null,
       scheduleId: 'schedule-1',
       slots: [{ id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', title: 'A day in Lisbon', status: 'ready' }],
     });
@@ -429,7 +429,7 @@ describe('PostComposer', () => {
       )
       .mockResolvedValueOnce({
         mode: 'scheduled',
-        replayed: false,
+        replayed: false, similarPost: null,
         scheduleId: 'schedule-1',
         slots: [{ id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', title: 'A day in Lisbon', status: 'ready' }],
       });
@@ -476,7 +476,7 @@ describe('PostComposer', () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'asap',
       success: true,
-      replayed: false,
+      replayed: false, similarPost: null,
       publishes: [
         {
           provider: 'youtube',
@@ -530,7 +530,7 @@ describe('PostComposer', () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'asap',
       success: true,
-      replayed: false,
+      replayed: false, similarPost: null,
       publishes: [],
     });
     render(<PostComposer />, { wrapper: wrapper() });
@@ -631,7 +631,7 @@ describe('PostComposer', () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'asap',
       success: true,
-      replayed: false,
+      replayed: false, similarPost: null,
       publishes: [
         {
           provider: 'youtube',

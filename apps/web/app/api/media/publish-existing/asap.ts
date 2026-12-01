@@ -10,6 +10,7 @@ import { accountFailure } from '@/lib/upload/account-error';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import {
   createPublishLedgerClient,
   mergePartitionResults,
@@ -30,6 +31,7 @@ import { fieldsFor, type PublishExistingContext } from './context';
 import { ExistingMediaError } from './media-resolve';
 import { buildExistingMediaForm } from './publish-form';
 import type { PublishExistingRequest } from './schema';
+import { warningsField } from './warnings-field';
 
 export interface AsapLedger {
   client: SupabaseClient;
@@ -97,6 +99,7 @@ function asapResponse(
   logId: string,
   publishes: ProviderPublish[],
   replayed: boolean,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): NextResponse {
   const derived = publishes.map((publish) => ({ ...publish, success: publish.results.some((result) => result.success) }));
   const success = derived.every((publish) => publish.success);
@@ -107,7 +110,15 @@ function asapResponse(
     success,
     replayed,
   });
-  return NextResponse.json({ success, mode: 'asap', mediaKind: input.media.kind, replayed, publishes: derived, logId });
+  return NextResponse.json({
+    success,
+    mode: 'asap',
+    mediaKind: input.media.kind,
+    replayed,
+    publishes: derived,
+    logId,
+    ...warningsField(copyWarning),
+  });
 }
 
 export function asapReplayResponse(
@@ -228,7 +239,7 @@ export async function publishHeldMedia(
 export async function publishExistingMediaAsap(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<NextResponse> {
   try {
     const publishes = await publishHeldMedia(ctx, ledger);
-    return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false);
+    return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false, ctx.copyWarning);
   } catch (error) {
     return mediaErrorResponse(error, ctx);
   }
