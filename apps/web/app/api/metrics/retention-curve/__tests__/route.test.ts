@@ -28,6 +28,11 @@ import { RetentionCurveResponseSchema } from '@/lib/contracts/metrics';
 const PERSONA = '11111111-2222-4333-8444-555555555555';
 const OWN_VIDEO = { snippet: { channelId: 'UC-own', publishedAt: '2026-10-01T10:00:00Z' } };
 const POINTS = [{ ratio: 0.01, audienceWatchRatio: 1, relativeRetentionPerformance: 0.5 }];
+const LEAKY_POINTS = [1, 0.95, 0.9, 0.85, 0.72, 0.3, 0.29, 0.28, 0.27, 0.26, 0.25].map((audienceWatchRatio, index) => ({
+  ratio: index / 10,
+  audienceWatchRatio,
+  relativeRetentionPerformance: null,
+}));
 
 function mockLookup(result: { data: unknown; error: unknown }) {
   const calls: Array<[string, ...unknown[]]> = [];
@@ -70,6 +75,32 @@ describe('GET /api/metrics/retention-curve', () => {
     const body: unknown = await response.json();
     expect(body).toMatchObject({ success: true, points: POINTS, startDate: '2026-10-01', provisional: true });
     expect(RetentionCurveResponseSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('reports no drop for a single-point curve', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    await expect((await get('?account=UC-own&video=vid_1')).json()).resolves.toMatchObject({ drop: null });
+  });
+
+  it('returns the steepest drop with its second from the video duration', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    vi.mocked(getYouTubeVideoInfo).mockResolvedValueOnce({ ...OWN_VIDEO, contentDetails: { duration: 'PT50S' } });
+    vi.mocked(queryRetentionCurve).mockResolvedValueOnce({ kind: 'ok', points: LEAKY_POINTS });
+    const body: unknown = await (await get('?account=UC-own&video=vid_1')).json();
+    expect(body).toMatchObject({
+      drop: { atRatio: 0.4, atSeconds: 20, fromWatch: 0.72, toWatch: 0.3, phase: 'middle' },
+    });
+    expect(RetentionCurveResponseSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('keeps atSeconds null when the video duration is missing or malformed', async () => {
+    mockLookup({ data: [{ post_id: 'p1' }], error: null });
+    for (const video of [OWN_VIDEO, { ...OWN_VIDEO, contentDetails: { duration: 'P0D' } }, { ...OWN_VIDEO, contentDetails: 'PT50S' }]) {
+      vi.mocked(getYouTubeVideoInfo).mockResolvedValueOnce(video);
+      vi.mocked(queryRetentionCurve).mockResolvedValueOnce({ kind: 'ok', points: LEAKY_POINTS });
+      const body: unknown = await (await get('?account=UC-own&video=vid_1')).json();
+      expect(body).toMatchObject({ drop: { atRatio: 0.4, atSeconds: null, phase: 'middle' } });
+    }
   });
 
   it('rejects unknown, missing, duplicate and malformed params with 400', async () => {

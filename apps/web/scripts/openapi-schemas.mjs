@@ -260,6 +260,7 @@ export const operationSchemas = {
         items: object({ provider: str, success: { type: 'boolean' }, results: { type: 'array', items: anyObject } }),
       },
       logId: str,
+      warnings: { type: 'array', items: anyObject, description: 'Never blocks the publish. account_needs_reconnect: reconnect the named accounts before the slot publishes. NEAR_DUPLICATE_COPY: the title and description are close to a recent post of the same persona, named in similarPost (id, title, similarity).' },
     }),
     extraResponses: {
       409: 'The video upload was already used to publish, is already scheduled, or is not completed yet.',

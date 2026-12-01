@@ -115,4 +115,24 @@ describe('replaySchedule', () => {
     expect(body.warnings).toEqual([warning]);
     expect(JSON.stringify(body)).not.toMatch(/invalid_credentials|401|OAuthException/);
   });
+
+  it('keeps the near-duplicate copy warning on an idempotent replay', async () => {
+    const schedule = { id: SCHEDULE_ID, created_at: new Date(Date.now() - 10 * 60_000).toISOString() };
+    const { client } = stubSupabase({
+      schedule,
+      slots: [{ id: 'slot-1', slot_at: '2026-11-20T18:00:00Z', title: 'Ready video', status: 'ready' }],
+    });
+    const reconnectWarning = {
+      code: 'account_needs_reconnect' as const,
+      accounts: [{ provider: 'youtube', accountId: 'UC1' }],
+    };
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Ready video', similarity: 0.9 },
+    };
+    const result = await replaySchedule(client, SCHEDULE_ID, USER_ID, ROUTE, reconnectWarning, copyWarning);
+    const body = await result?.json();
+    expect(body.replayed).toBe(true);
+    expect(body.warnings).toEqual([reconnectWarning, copyWarning]);
+  });
 });

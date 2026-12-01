@@ -3,8 +3,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import type { AccountNeedsReconnectWarning } from '@/lib/account-needs-reconnect';
+import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { warningsField } from './warnings-field';
 
 const ZOMBIE_SCHEDULE_MIN_AGE_MS = 5 * 60_000;
 
@@ -25,12 +27,6 @@ export function toSlotSummaries(rows: unknown): SlotSummary[] {
       title: String(row.title),
       status: typeof row.status === 'string' ? row.status : 'ready',
     }));
-}
-
-function warningFields(
-  warning: AccountNeedsReconnectWarning | null,
-): { warnings?: AccountNeedsReconnectWarning[] } {
-  return warning === null ? {} : { warnings: [warning] };
 }
 
 export async function loadReplaySlots(
@@ -88,6 +84,7 @@ export async function replaySchedule(
   userId: string,
   route: string,
   reconnectWarning: AccountNeedsReconnectWarning | null = null,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): Promise<NextResponse | null> {
   const loaded = await loadReplaySlots(supabase, scheduleId, userId, route, 'id, slot_at, title, status');
   if (loaded === null) return null;
@@ -98,6 +95,6 @@ export async function replaySchedule(
     replayed: true,
     schedule: { id: scheduleId },
     slots: toSlotSummaries(loaded.rows),
-    ...warningFields(reconnectWarning),
+    ...warningsField(reconnectWarning, copyWarning),
   });
 }

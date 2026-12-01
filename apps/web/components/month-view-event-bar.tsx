@@ -14,6 +14,7 @@ import {
   DECLINED_EVENT_TEXT_CLASS,
   EVENT_FOCUS_RING_CLASS,
 } from "./calendar-event-item";
+import { eventStatusNote } from "./event-status-mark";
 import {
   getEventLabel,
   isDeclinedByViewer,
@@ -132,6 +133,7 @@ export function MonthViewEventBar({
   /** Declined by the viewer: an outline only, struck-through text */
   const isDeclined = isDeclinedByViewer(event);
   const showsDeclined = isDeclined && !isSelected;
+  const showsApproval = eventStatusNote(event).length > 0 && !isDeclined;
   // `false` on the server and during hydration, so the markup matches
   const eventIsPast = useIsPast(event.end, timeZone);
 
@@ -202,6 +204,7 @@ export function MonthViewEventBar({
       aria-pressed={isSelected}
       {...(!isGhost && !isDragging && detailsTriggerProps)}
       data-event-id={isGhost || isDragging ? undefined : event.id}
+      data-awaiting-approval={showsApproval ? "true" : undefined}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onPointerDown={handlePointerDown}

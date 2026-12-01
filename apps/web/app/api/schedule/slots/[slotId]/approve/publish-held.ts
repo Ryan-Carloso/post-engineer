@@ -256,6 +256,7 @@ export async function publishHeldSlot(options: {
     input,
     accountIds,
     reconnectWarning: null,
+    copyWarning: null,
     uploadRow: media.uploadRow,
     image: media.image,
     logId: logger.generateLogId(),

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from './providers.js';
+import { RETENTION_DROP_PHASES } from './retention-drop.js';
 
 export const METRICS_WINDOWS = ['24h', '7d', '28d'] as const;
 export type MetricsWindow = (typeof METRICS_WINDOWS)[number];
@@ -236,9 +237,19 @@ const RetentionPointSchema = z.object({
 });
 export type RetentionPoint = z.infer<typeof RetentionPointSchema>;
 
+const RetentionDropSchema = z.object({
+  atRatio: z.number(),
+  atSeconds: z.number().nullable(),
+  fromWatch: z.number(),
+  toWatch: z.number(),
+  phase: z.enum(RETENTION_DROP_PHASES),
+});
+export type RetentionDrop = z.infer<typeof RetentionDropSchema>;
+
 export const RetentionCurveResponseSchema = z.object({
   success: z.literal(true),
   points: z.array(RetentionPointSchema),
+  drop: RetentionDropSchema.nullable(),
   startDate: z.string(),
   endDate: z.string(),
   provisional: z.boolean(),
