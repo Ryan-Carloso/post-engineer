@@ -107,6 +107,7 @@ function MetricsPageContent(): React.ReactElement {
     [result],
   );
   const coverage: CoverageItem[] = result !== undefined && result.success ? result.coverage : [];
+  const coverageByNetwork = result !== undefined && result.success ? result.coverageByNetwork : [];
   const coverageTruncated = result !== undefined && result.success ? result.coverageTruncated : false;
   const asOf = result !== undefined && result.success ? result.asOf : null;
   const summary = summarize(rows);
@@ -289,9 +290,10 @@ function MetricsPageContent(): React.ReactElement {
             </section>
           )}
 
-          {coverage.length > 0 && (
+          {result !== undefined && result.success && (
             <MetricsCoverageCard
               items={coverage}
+              networks={coverageByNetwork}
               truncated={coverageTruncated}
               window={query.window}
               personaLabel={personaLabel}

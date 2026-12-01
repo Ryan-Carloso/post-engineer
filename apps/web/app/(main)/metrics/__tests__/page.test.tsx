@@ -519,7 +519,8 @@ describe('MetricsPage', () => {
     expect(screen.getByText('metrics.coverageReasonPublishFailed')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageReasonPending')).toBeInTheDocument();
     expect(screen.getByText(/unknown-acct/)).toBeInTheDocument();
-    expect(screen.getByText(/metrics\.truncated/)).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageChartEmpty')).toBeInTheDocument();
+    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(2);
     expect(screen.getByText('metrics.coverageYoutubeHint')).toBeInTheDocument();
     expect(screen.getByText('metrics.coveragePublishFailedHint')).toBeInTheDocument();
     expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument();
@@ -541,11 +542,35 @@ describe('MetricsPage', () => {
     expect(screen.getAllByText(/21 de out\. de 2026/).length).toBe(3);
   });
 
-  it('hides the coverage card when nothing is missing, but still dates the data', async () => {
-    stubMetricsFetch({ success: true, rows: [row()], truncated: false, coverage: [], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z' });
+  it('shows empty coverage states when the window has no published videos', async () => {
+    stubMetricsFetch({ success: true, rows: [row()], truncated: false, coverage: [], coverageByNetwork: [], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z' });
     renderPage();
-    await waitFor(() => expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument());
-    expect(screen.queryByText('metrics.coverageTitle')).toBeNull();
+    await waitFor(() => expect(screen.getByText('metrics.coverageTitle')).toBeInTheDocument());
+    expect(screen.getByText('metrics.coverageChartEmpty')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageListEmpty')).toBeInTheDocument();
+    expect(screen.queryByText(/metrics\.truncated/)).toBeNull();
+    expect(screen.getByText(/metrics\.asOf/)).toBeInTheDocument();
+  });
+
+  it('shows one collected-share bar per network, and the truncated warning on the chart and the list', async () => {
+    stubMetricsFetch({
+      success: true, rows: [row()], truncated: false,
+      coverage: [],
+      coverageByNetwork: [
+        { provider: 'youtube', collected: 8, waiting: 1, missed: 1, noTarget: 0, publishFailed: 0 },
+        { provider: 'instagram', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 3 },
+      ],
+      coverageTruncated: true,
+      asOf: '2026-10-21T12:00:00Z',
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('YouTube')).toBeInTheDocument());
+    expect(screen.getByText('Instagram')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageCollectedShare {"pct":80,"count":10}')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageCollectedShare {"pct":25,"count":4}')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageSegmentCollected')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageListEmpty')).toBeInTheDocument();
+    expect(screen.getAllByText(/metrics\.truncated/)).toHaveLength(2);
   });
 
   it('notes when the row cap truncated the result', async () => {

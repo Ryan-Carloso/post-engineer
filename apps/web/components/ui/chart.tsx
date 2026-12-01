@@ -355,10 +355,19 @@ function getPayloadConfigFromPayload(
     : config[key as keyof typeof config]
 }
 
+const Bar = RechartsPrimitive.Bar
+const BarChart = RechartsPrimitive.BarChart
+const XAxis = RechartsPrimitive.XAxis
+const YAxis = RechartsPrimitive.YAxis
+
 export {
   ChartContainer,
   ChartTooltip,
   ChartTooltipContent,
   ChartLegendContent,
   ChartStyle,
+  Bar,
+  BarChart,
+  XAxis,
+  YAxis,
 }

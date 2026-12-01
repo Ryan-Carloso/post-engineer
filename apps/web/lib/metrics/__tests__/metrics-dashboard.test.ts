@@ -79,7 +79,7 @@ describe('fetchMetrics', () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, rows: [view()], truncated: false })));
     vi.stubGlobal('fetch', fetchMock);
     await expect(fetchMetrics(query)).resolves.toEqual({
-      success: true, rows: [view()], truncated: false, coverage: [], coverageTruncated: false, asOf: null,
+      success: true, rows: [view()], truncated: false, coverage: [], coverageByNetwork: [], coverageTruncated: false, asOf: null,
     });
     expect(fetchMock).toHaveBeenCalledWith('/api/metrics?window=24h&account=yt');
   });
@@ -91,10 +91,14 @@ describe('fetchMetrics', () => {
       windowOpensAt: '2026-10-22T12:00:00.000Z', windowClosesAt: '2026-10-23T12:00:00.000Z',
     };
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
-      success: true, rows: [view()], truncated: false, coverage: [item], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z',
+      success: true, rows: [view()], truncated: false, coverage: [item], coverageByNetwork: [{
+        provider: 'youtube', collected: 3, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
+      }], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z',
     }))));
     await expect(fetchMetrics(query)).resolves.toEqual({
-      success: true, rows: [view()], truncated: false, coverage: [item], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z',
+      success: true, rows: [view()], truncated: false, coverage: [item], coverageByNetwork: [{
+        provider: 'youtube', collected: 3, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
+      }], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z',
     });
   });
 
@@ -107,10 +111,18 @@ describe('fetchMetrics', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
       success: true, rows: [view()], truncated: false,
       coverage: [item, { postId: 'bad', reason: 'nonsense' }, 'nope'],
+      coverageByNetwork: [
+        { provider: 'youtube', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0 },
+        { provider: 'tiktok', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0 },
+        { provider: 'instagram', collected: 1.5, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0 },
+        { provider: 'threads', collected: -1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0 },
+      ],
       coverageTruncated: 'yes', asOf: 42,
     }))));
     await expect(fetchMetrics(query)).resolves.toEqual({
-      success: true, rows: [view()], truncated: false, coverage: [item], coverageTruncated: false, asOf: null,
+      success: true, rows: [view()], truncated: false, coverage: [item], coverageByNetwork: [{
+        provider: 'youtube', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0,
+      }], coverageTruncated: false, asOf: null,
     });
   });
 

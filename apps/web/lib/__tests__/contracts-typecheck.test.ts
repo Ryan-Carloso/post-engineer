@@ -120,6 +120,14 @@ describe('contracts typecheck', () => {
       ],
       truncated: false,
       coverage: [],
+      coverageByNetwork: [{
+        provider: 'youtube',
+        collected: 4,
+        waiting: 1,
+        missed: 0,
+        noTarget: 0,
+        publishFailed: 0,
+      }],
       coverageTruncated: false,
       asOf: '2026-11-14T10:00:00.000Z',
     };

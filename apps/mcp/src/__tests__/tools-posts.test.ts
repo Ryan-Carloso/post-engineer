@@ -105,6 +105,7 @@ const METRICS_RESPONSE = {
   rows: [METRICS_ROW],
   truncated: false,
   coverage: [],
+  coverageByNetwork: [],
   coverageTruncated: false,
   asOf: '2026-11-14T10:00:00.000Z',
 };
