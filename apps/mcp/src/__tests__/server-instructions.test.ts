@@ -32,7 +32,7 @@ interface Connected {
 }
 
 async function connect(transport: Transport): Promise<Connected> {
-  const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
+  const server = await createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);

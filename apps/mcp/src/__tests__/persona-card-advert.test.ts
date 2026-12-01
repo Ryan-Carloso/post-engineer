@@ -29,7 +29,7 @@ const V3_CARD = {
 
 async function personasInputSchema(kind: 'stdio' | 'http'): Promise<{ properties: Record<string, Record<string, unknown>> }> {
   const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: 'https://api.example.test' });
-  const server = createPostEngineerMcpServer(api, kind);
+  const server = await createPostEngineerMcpServer(api, kind);
   const [a, b] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 't', version: '0.0.0' });
   await Promise.all([server.connect(b), client.connect(a)]);

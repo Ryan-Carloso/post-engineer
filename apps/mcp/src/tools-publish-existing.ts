@@ -10,6 +10,7 @@ import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
 import { firstCommentWarningSuffix } from './first-comment-warnings.js';
+import { promptDecisionFailure } from './prompt-decision.js';
 import { sanitizeEngineError } from './tools.js';
 import { type McpToolResponse } from './tools-call.js';
 
@@ -152,6 +153,8 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
     return failure(parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; '));
   }
   const input = parsed.data;
+  const decisionFailure = await promptDecisionFailure(client, input);
+  if (decisionFailure !== null) return failure(decisionFailure);
   try {
     const targets = await resolveTargets(client, input);
     if (targets.kind === 'response') return targets.response;

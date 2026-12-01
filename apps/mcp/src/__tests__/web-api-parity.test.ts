@@ -183,7 +183,7 @@ describe('Web -> MCP parity', () => {
     const recorded: RecordedRequest[] = [];
     for (const sample of samples ?? []) {
       expect(sample.args.action, `${tool}.${action} sample must select the action`).toBe(action);
-      const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'parity-proof' }), 'stdio');
+      const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'parity-proof' }), 'stdio');
       const args = withTempFiles(sample.args);
       recorded.push(...(await callToolRecordingRequests(server, tool, typeof args === 'object' && args !== null ? (args as Record<string, unknown>) : {}, sample.responses)));
     }

@@ -27,7 +27,7 @@ function actionsOf(tools: Awaited<ReturnType<typeof listTools>>, name: string): 
 }
 
 async function connect(client: PostEngineerClient, transport: 'stdio' | 'http') {
-  const server = createPostEngineerMcpServer(client, transport);
+  const server = await createPostEngineerMcpServer(client, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcpClient = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), mcpClient.connect(clientTransport)]);

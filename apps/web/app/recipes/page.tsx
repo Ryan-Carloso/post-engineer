@@ -8,7 +8,6 @@ import { useSignedIn } from './viewer-context';
 import PromptsHero from './components/prompts-hero';
 import HubStep from './components/hub-step';
 import SignInCta from './components/sign-in-cta';
-import PublicPromptsSection from './components/public-prompts-section';
 import MyPromptsSection from './components/my-prompts-section';
 
 const SETUP_HIGHLIGHT_MS = 2500;
@@ -71,17 +70,10 @@ export default function RecipesPage() {
       >
         <McpDocsSection onPromptCopied={markPromptCopied} />
       </HubStep>
-      <HubStep
-        number={3}
-        title={t('recipes.stepRecipesTitle')}
-        hint={t('recipes.stepRecipesHint')}
-        dimmed={!promptCopied}
-      >
-        <PublicPromptsSection />
-      </HubStep>
+      <p className="text-sm leading-relaxed text-ink-soft">{t('recipes.agentFindsPrompts')}</p>
       {signedIn ? (
         <HubStep
-          number={4}
+          number={3}
           title={t('userPrompts.stepTitle')}
           hint={t('userPrompts.stepHint')}
           dimmed={!promptCopied}

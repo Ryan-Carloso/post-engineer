@@ -371,7 +371,7 @@ describe('publish_uploaded_video tool handler', () => {
 
 describe('signed-upload tools on both transports', () => {
   async function listTools(transport: 'stdio' | 'http') {
-    const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
+    const server = await createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -421,7 +421,7 @@ describe('signed-upload tools on both transports', () => {
         maxBytes: 8,
       };
     });
-    const server = createPostEngineerMcpServer(fakeClient(request), 'http');
+    const server = await createPostEngineerMcpServer(fakeClient(request), 'http');
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

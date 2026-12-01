@@ -45,7 +45,7 @@ describe('HTTP startup client identity', () => {
 
     await main();
 
-    const factory = serveHttpTransport.mock.calls[0]?.[0] as ((auth?: AuthContext) => McpServer) | undefined;
+    const factory = serveHttpTransport.mock.calls[0]?.[0] as ((auth?: AuthContext) => Promise<McpServer>) | undefined;
     expect(factory).toEqual(expect.any(Function));
     if (factory === undefined) return;
 
@@ -59,9 +59,11 @@ describe('HTTP startup client identity', () => {
   });
 });
 
-async function headersFrom(server: McpServer): Promise<Record<string, string>> {
+async function headersFrom(serverPromise: Promise<McpServer>): Promise<Record<string, string>> {
   const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ authenticated: true, personas: [] }), { status: 200 }));
   vi.stubGlobal('fetch', fetchMock);
+  const server = await serverPromise;
+  fetchMock.mockClear();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

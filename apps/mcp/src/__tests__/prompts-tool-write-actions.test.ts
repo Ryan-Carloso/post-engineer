@@ -48,7 +48,10 @@ function setup(routes: Record<string, unknown>): {
     seen,
     headers,
     async call(args) {
-      const server = createPostEngineerMcpServer(api, 'stdio');
+      const seenStart = seen.length;
+      const headersStart = headers.length;
+      const server = await createPostEngineerMcpServer(api, 'stdio');
+      seen.splice(seenStart); headers.splice(headersStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -127,7 +130,7 @@ describe('prompts write actions', () => {
   it('surfaces a conflict from the server as a tool error', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, error: 'You already have a prompt with this slug, or another public prompt uses it.', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 })));
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-    const server = createPostEngineerMcpServer(api, 'stdio');
+    const server = await createPostEngineerMcpServer(api, 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);
@@ -175,7 +178,8 @@ describe('prompts write actions', () => {
         }),
       );
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-      const server = createPostEngineerMcpServer(api, 'stdio');
+      const server = await createPostEngineerMcpServer(api, 'stdio');
+      search.length = 0;
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -266,7 +270,7 @@ describe('prompts write actions', () => {
         ),
       );
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-      const server = createPostEngineerMcpServer(api, 'stdio');
+      const server = await createPostEngineerMcpServer(api, 'stdio');
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -289,7 +293,7 @@ describe('prompts write actions', () => {
   describe('merged tool surface', () => {
     async function listPromptsTool(): Promise<{ description: string; properties: Record<string, { description?: string; pattern?: string; maxLength?: number }> }> {
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-      const server = createPostEngineerMcpServer(api, 'stdio');
+      const server = await createPostEngineerMcpServer(api, 'stdio');
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -337,7 +341,7 @@ describe('prompts write actions', () => {
         }),
       );
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-      const server = createPostEngineerMcpServer(api, 'stdio');
+      const server = await createPostEngineerMcpServer(api, 'stdio');
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);

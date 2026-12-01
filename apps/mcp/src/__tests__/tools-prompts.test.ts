@@ -79,7 +79,8 @@ function textOf(result: CallToolResult | { toolResult?: unknown }): string {
 }
 
 async function withMcpClient(run: (mcp: Client) => Promise<void>): Promise<void> {
-  const server = createPostEngineerMcpServer(client());
+  const server = await createPostEngineerMcpServer(client());
+  fetchMock.mockClear();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
@@ -142,7 +143,7 @@ describe('handleListPrompts', () => {
 
   it('takes an optional query and source for list and only a slug for get', () => {
     expect(Object.keys(ListPromptsShape)).toEqual(['query', 'source']);
-    expect(Object.keys(GetPromptShape)).toEqual(['slug']);
+    expect(Object.keys(GetPromptShape)).toEqual(['slug', 'persona', 'account', 'topic']);
   });
 });
 
@@ -199,6 +200,23 @@ describe('SERVER_INSTRUCTIONS', () => {
     expect(SERVER_INSTRUCTIONS).toContain('prompts (action: get)');
     expect(SERVER_INSTRUCTIONS).toContain('instead of assembling the copy yourself');
   });
+
+  it('describes the bot flow from prompts get to the write with promptVersionId', () => {
+    expect(SERVER_INSTRUCTIONS).toContain('prompts (action: get) with persona, account and topic');
+    expect(SERVER_INSTRUCTIONS).toContain('scripts (action: create)');
+    expect(SERVER_INSTRUCTIONS).toContain('publish_existing, mode scheduled');
+    expect(SERVER_INSTRUCTIONS).toContain('noPrompt: true');
+  });
+
+  it('tells interactive sessions to ask for the niche and match by description, with no concrete slugs', () => {
+    expect(SERVER_INSTRUCTIONS).toContain('ask the user for the persona\'s niche');
+    expect(SERVER_INSTRUCTIONS).toContain('matching their description text');
+    expect(SERVER_INSTRUCTIONS).toContain('Claude Code /schedule');
+    expect(SERVER_INSTRUCTIONS).toContain('cron with claude -p');
+    expect(SERVER_INSTRUCTIONS).toContain('An unattended bot never asks');
+    expect(SERVER_INSTRUCTIONS).not.toContain('github-prs');
+    expect(SERVER_INSTRUCTIONS).not.toContain('product-story');
+  });
 });
 
 describe('prompt tools over MCP', () => {
@@ -207,7 +225,7 @@ describe('prompt tools over MCP', () => {
       const { tools } = await mcp.listTools();
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
-        'action', 'before', 'description', 'expectedCurrentVersion', 'limit', 'prompt', 'query', 'slug', 'source', 'title', 'version', 'visibility',
+        'account', 'action', 'before', 'description', 'expectedCurrentVersion', 'limit', 'persona', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
       ]);
       expect(prompts?.inputSchema.required).toEqual(['action']);
       expect(prompts?.description).toContain('get (slug)');
@@ -260,7 +278,7 @@ describe('prompt tools over MCP', () => {
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(prompts?.description).toContain('Call this BEFORE writing copy');
       expect(prompts?.description).toContain('prompts (action: get)');
-      expect(prompts?.description).toContain("pass its versionId as promptVersionId on publish_video");
+      expect(prompts?.description).toContain("pass its versionId as promptVersionId on scripts");
     });
   });
 
@@ -278,49 +296,6 @@ describe('prompt tools over MCP', () => {
         InitializeResultSchema,
       );
       expect(result.instructions).toBe(SERVER_INSTRUCTIONS);
-    });
-  });
-});
-
-describe('slash commands over MCP', () => {
-  it('lists the API catalog as zero-arg prompts, fetched on demand', async () => {
-    await withMcpClient(async (mcp) => {
-      expect(fetchMock).not.toHaveBeenCalled();
-      const { prompts } = await mcp.listPrompts();
-      expect(prompts).toEqual(
-        CATALOG.map((entry) => ({ name: entry.slug, title: entry.title, description: entry.description })),
-      );
-      expect(toolHeaders()).toEqual(['slash_list_prompts']);
-    });
-  });
-
-  it('returns the prompt text plus the declare-the-recipe footer as one user message', async () => {
-    await withMcpClient(async (mcp) => {
-      const result = await mcp.getPrompt({ name: 'daily-news' });
-      expect(result.messages).toEqual([
-        { role: 'user', content: { type: 'text', text: recipeRunText({ slug: 'daily-news', prompt: PROMPT_TEXT['daily-news'] ?? '', source: 'own', visibility: 'public', verified: false, versionId: VERSION_ID }) } },
-      ]);
-      expect(toolHeaders()).toEqual(['slash_get_prompt']);
-    });
-  });
-
-  it('answers an unknown slug with an invalid-params error naming the valid slugs', async () => {
-    await withMcpClient(async (mcp) => {
-      await expect(mcp.getPrompt({ name: 'nope' })).rejects.toThrow('daily-news, full-setup');
-    });
-  });
-
-  it('surfaces an API failure as an MCP error, never an empty list', async () => {
-    fetchMock.mockResolvedValueOnce(json(503, { success: false, error: 'down' }));
-    await withMcpClient(async (mcp) => {
-      await expect(mcp.listPrompts()).rejects.toThrow('Failed to list prompts');
-    });
-  });
-
-  it('surfaces a non-404 failure on prompts/get as an MCP error', async () => {
-    fetchMock.mockResolvedValueOnce(json(503, { success: false, error: 'down' }));
-    await withMcpClient(async (mcp) => {
-      await expect(mcp.getPrompt({ name: 'daily-news' })).rejects.toThrow('Failed to get prompt');
     });
   });
 });
@@ -367,24 +342,10 @@ describe('prompts from users', () => {
     );
   });
 
-  it('labels a community prompt in the slash prompt list so it is not mistaken for one of the caller own', async () => {
-    const community = { slug: 'shared', title: 'Shared', description: 'By someone', source: 'community', visibility: 'public', verified: false };
-    fetchMock.mockResolvedValueOnce(json(200, { success: true, prompts: [...CATALOG, community] }));
-    const { listSlashPrompts } = await import('../prompts.js');
-    const listed = await listSlashPrompts(client());
-    expect(listed.prompts.map((prompt) => prompt.title)).toEqual([CATALOG[0]?.title, CATALOG[1]?.title, 'Shared (community)']);
-  });
 
-  it('does not label a verified community prompt as community in the slash prompt list', async () => {
-    const verified = { slug: 'checked', title: 'Checked', description: 'By Post Engineer', source: 'community', visibility: 'public', verified: true };
-    fetchMock.mockResolvedValueOnce(json(200, { success: true, prompts: [verified] }));
-    const { listSlashPrompts } = await import('../prompts.js');
-    const listed = await listSlashPrompts(client());
-    expect(listed.prompts.map((prompt) => prompt.title)).toEqual(['Checked']);
-  });
 
   it('does not record a private prompt as a fetched recipe, so its slug never reaches the request telemetry', async () => {
-    const server = createPostEngineerMcpServer(client(), 'stdio');
+    const server = await createPostEngineerMcpServer(client(), 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), mcp.connect(a)]);

@@ -25,7 +25,7 @@ function mockClient() {
 }
 
 async function listedNames(client: PostEngineerClient, transport: 'stdio' | 'http'): Promise<string[]> {
-  const server = createPostEngineerMcpServer(client, transport);
+  const server = await createPostEngineerMcpServer(client, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const memoryClient = new Client({ name: 'memory-test', version: '1.0.0' });
@@ -40,11 +40,11 @@ async function listedNames(client: PostEngineerClient, transport: 'stdio' | 'htt
 
 type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
-function testFetch(serverFactory: () => McpServer): FetchLike {
+function testFetch(serverFactory: () => McpServer | Promise<McpServer>): FetchLike {
   return (input, init) => handleMcpWebRequest(new Request(input, init), serverFactory);
 }
 
-async function connectClient(serverFactory: () => McpServer): Promise<Client> {
+async function connectClient(serverFactory: () => McpServer | Promise<McpServer>): Promise<Client> {
   const client = new Client({ name: 'http-web-test', version: '1.0.0' });
   const transport = new StreamableHTTPClientTransport(new URL('https://mcp.test/mcp'), {
     fetch: testFetch(serverFactory),
@@ -94,7 +94,7 @@ describe('handleMcpWebRequest', () => {
 
   it('builds a fresh server per request: the factory runs once per HTTP request', async () => {
     let builds = 0;
-    const factory = (): McpServer => {
+    const factory = (): Promise<McpServer> => {
       builds += 1;
       return createPostEngineerMcpServer(mockClient(), 'http');
     };

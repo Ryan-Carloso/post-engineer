@@ -5,9 +5,9 @@ export const MAX_MCP_HTTP_BODY_BYTES = 1024 * 1024;
 
 export async function handleMcpWebRequest(
   request: Request,
-  serverFactory: () => McpServer,
+  serverFactory: () => McpServer | Promise<McpServer>,
 ): Promise<Response> {
-  const server = serverFactory();
+  const server = await serverFactory();
   const transport = new WebStandardStreamableHTTPServerTransport({
     sessionIdGenerator: undefined,
     maxRequestBodySize: MAX_MCP_HTTP_BODY_BYTES,

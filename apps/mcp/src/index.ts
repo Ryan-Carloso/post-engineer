@@ -13,16 +13,22 @@ import { registerPersonaMediaTools, registerPersonaTools } from './intent-person
 import { registerToolConfigTools } from './intent-tool-config.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
 import { parseHttpAuthOptions } from './http-auth.js';
-import { SERVER_INSTRUCTIONS, registerPromptTools, type McpTransportKind } from './tools-prompts.js';
-import { registerRemotePrompts } from './prompts.js';
+import { SERVER_INSTRUCTIONS, formatPromptCatalog, registerPromptTools, type McpTransportKind } from './tools-prompts.js';
+import { listPrompts } from './client-prompts.js';
 
 const { default: pkg } = await import('../package.json', { with: { type: 'json' } });
 
 export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
-export function createPostEngineerMcpServer(client?: PostEngineerClient, transport: McpTransportKind = 'stdio'): McpServer {
+export async function createPostEngineerMcpServer(client?: PostEngineerClient, transport: McpTransportKind = 'stdio'): Promise<McpServer> {
   const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
+  let catalogText: string | undefined;
+  try {
+    catalogText = formatPromptCatalog(await listPrompts(apiClient));
+  } catch (error) {
+    console.error('Failed to load prompt catalog:', error);
+  }
   const server = new McpServer(
     {
       name: 'post-engineer-mcp',
@@ -31,8 +37,7 @@ export function createPostEngineerMcpServer(client?: PostEngineerClient, transpo
     { instructions: SERVER_INSTRUCTIONS },
   );
   const remote = transport === 'http';
-  registerRemotePrompts(server, apiClient);
-  const recipeSession = registerPromptTools(server, apiClient, transport);
+  const recipeSession = registerPromptTools(server, apiClient, transport, catalogText);
 
   registerPersonaTools(server, apiClient, recipeSession, remote);
   registerPersonaMediaTools(server, apiClient);
@@ -67,7 +72,7 @@ export async function main() {
     );
     return;
   }
-  const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: requireApiKey() }));
+  const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: requireApiKey() }));
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

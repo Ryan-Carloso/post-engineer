@@ -29,7 +29,9 @@ function setup(routes: Record<string, unknown>): { call: (name: string, args: Re
   return {
     seen,
     async call(name, args) {
-      const server = createPostEngineerMcpServer(api, 'stdio');
+      const seenStart = seen.length;
+      const server = await createPostEngineerMcpServer(api, 'stdio');
+      seen.splice(seenStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -130,7 +132,8 @@ describe('accounts', () => {
         return Response.json(parsed.pathname === '/api/account' && (init.method ?? 'GET') === 'GET' ? accounts : { success: true });
       }),
     );
-    const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE }), 'stdio');
+    const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE }), 'stdio');
+    seen.length = 0;
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);
@@ -168,7 +171,7 @@ describe('accounts', () => {
 
   it('keeps the whole listing when the provider filter is not given', async () => {
     const { call } = setup({ 'GET /api/account': ACCOUNTS });
-    const first = (text: string): unknown => JSON.parse(text.slice(0, text.indexOf('\nNext step') === -1 ? undefined : text.indexOf('\nNext step')));
+    const first = (text: string): unknown => JSON.parse(text.slice(0, text.indexOf('\nInteractive sessions only') === -1 ? undefined : text.indexOf('\nInteractive sessions only')));
     const all = first((await call('accounts', { action: 'list' })).text) as { accounts: unknown[] };
     expect(all.accounts).toHaveLength(3);
     const some = first((await call('accounts', { action: 'list', provider: 'pinterest' })).text) as { accounts: unknown[] };
@@ -197,7 +200,7 @@ describe('malformed API payloads are reported, not turned into empty results', (
   it('passes an accounts failure through when filtering by provider', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-    const server = createPostEngineerMcpServer(api, 'stdio');
+    const server = await createPostEngineerMcpServer(api, 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);

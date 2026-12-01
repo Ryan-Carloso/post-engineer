@@ -34,7 +34,7 @@ const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 const LOCAL_ONLY: Record<string, string[]> = { publish_video: ['from_file'] };
 
 async function listTools(transport: 'stdio' | 'http'): Promise<Map<string, Tool>> {
-  const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
+  const server = await createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -56,8 +56,8 @@ describe('createPostEngineerMcpServer', () => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 
-  it('does not require environment variables when a client is injected', () => {
-    expect(() => createPostEngineerMcpServer({} as unknown as PostEngineerClient)).not.toThrow();
+  it('does not require environment variables when a client is injected', async () => {
+    await expect(createPostEngineerMcpServer({} as unknown as PostEngineerClient)).resolves.toBeDefined();
   });
 
   it('exposes a description for every tool', async () => {
@@ -131,7 +131,7 @@ describe('isMainModule', () => {
 describe('server version', () => {
   it('advertises the same version as package.json', async () => {
     const { default: pkg } = await import('../../package.json', { with: { type: 'json' } });
-    const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient);
+    const server = await createPostEngineerMcpServer({} as unknown as PostEngineerClient);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -144,10 +144,10 @@ describe('server version', () => {
 });
 
 describe('createPostEngineerMcpServer without injected client', () => {
-  it('throws when POST_ENGINEER_API_KEY is missing', () => {
+  it('throws when POST_ENGINEER_API_KEY is missing', async () => {
     vi.stubEnv('POST_ENGINEER_API_KEY', '');
     try {
-      expect(() => createPostEngineerMcpServer()).toThrow('POST_ENGINEER_API_KEY is required');
+      await expect(createPostEngineerMcpServer()).rejects.toThrow('POST_ENGINEER_API_KEY is required');
     } finally {
       vi.unstubAllEnvs();
     }
@@ -171,7 +171,7 @@ describe('every action runs its handler against the client', () => {
   });
 
   async function call(name: string, args: Record<string, unknown>) {
-    const server = createPostEngineerMcpServer(mockClient);
+    const server = await createPostEngineerMcpServer(mockClient);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

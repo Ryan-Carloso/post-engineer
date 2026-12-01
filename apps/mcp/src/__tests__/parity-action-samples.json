@@ -404,7 +404,8 @@
         "mode": "scheduled",
         "publishAt": "2026-11-15T20:00:00",
         "timezone": "UTC",
-        "uploadId": "22222222-2222-4222-8222-222222222222"
+        "uploadId": "22222222-2222-4222-8222-222222222222",
+        "noPrompt": true
       },
       "responses": {
         "GET /api/account": {
@@ -549,7 +550,8 @@
             "title": "Sleep study",
             "excerpt": "adults who slept seven hours reported"
           }
-        ]
+        ],
+        "noPrompt": true
       }
     }
   ],

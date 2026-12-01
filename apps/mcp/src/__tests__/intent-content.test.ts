@@ -16,7 +16,7 @@ vi.mock('../analytics.js', async (importOriginal) => {
 });
 
 async function publishVideoDescription(transport: 'stdio' | 'http'): Promise<string> {
-  const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
+  const server = await createPostEngineerMcpServer({} as unknown as PostEngineerClient, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

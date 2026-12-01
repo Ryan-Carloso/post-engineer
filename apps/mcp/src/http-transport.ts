@@ -164,7 +164,7 @@ async function readBody(req: IncomingMessage, res: ServerResponse): Promise<unkn
 }
 
 export async function serveHttpTransport(
-  serverFactory: (auth?: AuthContext) => McpServer,
+  serverFactory: (auth?: AuthContext) => McpServer | Promise<McpServer>,
   options: HttpTransportOptions,
   auth: HttpAuthConfig | null = null,
   deps: HttpTransportDeps = {},
@@ -248,7 +248,7 @@ export async function serveHttpTransport(
         }
         authContext = verified;
       }
-      const server = serverFactory(authContext);
+      const server = await serverFactory(authContext);
       const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined });
       let cleanedUp = false;
       const cleanup = (): void => {

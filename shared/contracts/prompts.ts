@@ -79,6 +79,8 @@ export const DeleteUserPromptResponseSchema = z.object({
 
 export const PROMPT_SEARCH_MAX_LENGTH = 100;
 
+export const PROMPT_RUN_TOPIC_MAX_LENGTH = 500;
+
 export const ListPromptsQuerySchema = z
   .object({
     q: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional(),

@@ -116,10 +116,35 @@ describe('withRecipeNudge', () => {
 
 });
 
+describe('RECIPE_NUDGE_TEXT on every nudge surface', () => {
+  it('tells interactive sessions to ask for the niche, match by description and offer a routine, with no concrete slugs', () => {
+    expect(RECIPE_NUDGE_TEXT).toContain('Interactive sessions only');
+    expect(RECIPE_NUDGE_TEXT).toContain('ask the user for the persona\'s niche');
+    expect(RECIPE_NUDGE_TEXT).toContain('description fits that niche');
+    expect(RECIPE_NUDGE_TEXT).toContain('suggest 1-2 prompts');
+    expect(RECIPE_NUDGE_TEXT).toContain('Claude Code /schedule');
+    expect(RECIPE_NUDGE_TEXT).toContain('cron with claude -p');
+    expect(RECIPE_NUDGE_TEXT).toContain('An unattended bot never asks');
+    expect(RECIPE_NUDGE_TEXT).toContain('states its choice');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('github-prs');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('product-story');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('place-spotlight');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('daily-news');
+  });
+
+  it.each(['personas_create', 'personas_list', 'accounts_list'] as const)('appends the nudge on %s', async (surface) => {
+    const session = new RecipeSession('stdio');
+    const wrapped = withRecipeNudge(session, surface, async () => ok('payload'));
+    expect(texts(await wrapped({}))).toEqual(['payload', RECIPE_NUDGE_TEXT]);
+    expect(session.telemetryHeaders(undefined)[MCP_NUDGED_BY_HEADER]).toBe(surface);
+  });
+});
+
 describe('recipe adoption through the registered server', () => {
   async function withServer(transport: 'stdio' | 'http', run: (mcp: Client) => Promise<void>): Promise<void> {
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE_URL });
-    const server = createPostEngineerMcpServer(api, transport);
+    const server = await createPostEngineerMcpServer(api, transport);
+    fetchMock.mockClear();
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);

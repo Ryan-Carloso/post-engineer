@@ -9,6 +9,7 @@ export type RefOutcome<T> = { kind: 'ok'; value: T } | { kind: 'response'; respo
 export interface ResolvedPersona {
   id: string;
   name: string | null;
+  niche: string | null;
 }
 
 export interface ResolvedAccount {
@@ -50,7 +51,7 @@ type Listing = () => Promise<unknown>;
 async function resolvePersona(listPersonas: Listing, ref: string): Promise<RefOutcome<ResolvedPersona>> {
   const wanted = ref.trim();
   if (wanted === '') return fail('persona is empty. Pass a persona name or id; call personas (action: list) to see them.');
-  if (UUID.test(wanted)) return { kind: 'ok', value: { id: wanted, name: null } };
+  if (UUID.test(wanted)) return { kind: 'ok', value: { id: wanted, name: null, niche: null } };
   let listing: unknown;
   try {
     listing = await listPersonas();
@@ -67,11 +68,11 @@ async function resolvePersona(listPersonas: Listing, ref: string): Promise<RefOu
     const name = text(item?.name);
     if (item === null || id === null || name === null || normalize(name) !== normalize(wanted)) return [];
     const niche = text(item.niche);
-    return [{ id, name, summary: niche === null ? name : `${name} (${niche})` }];
+    return [{ id, name, niche, summary: niche === null ? name : `${name} (${niche})` }];
   });
   if (matches.length === 0) return fail(`No persona named "${wanted}". Call personas (action: list) to see the names and ids.`);
   if (matches.length > 1) return candidates('persona', wanted, matches);
-  return { kind: 'ok', value: { id: matches[0].id, name: matches[0].name } };
+  return { kind: 'ok', value: { id: matches[0].id, name: matches[0].name, niche: matches[0].niche } };
 }
 
 const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {

@@ -92,6 +92,7 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',
+    noPrompt: true,
     ...overrides,
   };
 }
@@ -442,7 +443,7 @@ describe('publish_existing tool handler', () => {
 
 describe('publish_existing tool on both transports', () => {
   async function connect(client: PostEngineerClient, transport: 'stdio' | 'http'): Promise<Client> {
-    const server = createPostEngineerMcpServer(client, transport);
+    const server = await createPostEngineerMcpServer(client, transport);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
