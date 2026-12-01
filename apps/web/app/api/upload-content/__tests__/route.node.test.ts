@@ -127,6 +127,23 @@ describe('POST /api/upload-content', () => {
     });
     mockApplyRateLimit.mockResolvedValue(null);
     mockAssertAccessActive.mockResolvedValue(null);
+    mockCreateSupabaseServiceClient.mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: async () => ({
+            data: [
+              {
+                api_key_id: 'key-1',
+                persona_id: '11111111-1111-4111-8111-111111111111',
+                scopes: ['scripts:create', 'videos:upload', 'schedule'],
+              },
+            ],
+            error: null,
+          }),
+          in: async () => ({ data: [], error: null }),
+        }),
+      }),
+    });
     mockHandleYoutubeUpload.mockResolvedValue({ success: true, provider: 'youtube', results: [] });
     mockHandleInstagramUpload.mockResolvedValue({ success: true, provider: 'instagram', results: [] });
     mockHandleBlueskyUpload.mockResolvedValue({ success: true, provider: 'bluesky', results: [] });
@@ -205,7 +222,7 @@ describe('POST /api/upload-content', () => {
 
   it('applies the access gate for an API-key caller', async () => {
     mockRequireSupabaseSession.mockResolvedValue({
-      auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true },
+      auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1' },
       error: null,
     });
 
@@ -218,19 +235,17 @@ describe('POST /api/upload-content', () => {
     expect(mockHandleYoutubeUpload).toHaveBeenCalledTimes(1);
   });
 
-  it('rejects an approval-mode API key before reading the body', async () => {
+  it('rejects an approval-mode API key without publishing', async () => {
     mockRequireSupabaseSession.mockResolvedValue({
-      auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true, approvalMode: 'approval' },
+      auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1', approvalMode: 'approval' },
       error: null,
     });
-    const formData = vi.spyOn(Request.prototype, 'formData');
 
     const res = await POST(await makeRequest());
 
     expect(res.status).toBe(403);
-    expect(formData).not.toHaveBeenCalled();
+    expect(mockHandleYoutubeUpload).not.toHaveBeenCalled();
     expect(mockApplyRateLimit).not.toHaveBeenCalled();
-    formData.mockRestore();
   });
 
   it('rate limits with the youtube profile and the caller id', async () => {
@@ -565,6 +580,23 @@ describe('POST /api/upload-content with a personal API key', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockApplyRateLimit.mockResolvedValue(null);
+    mockCreateSupabaseServiceClient.mockReturnValue({
+      from: () => ({
+        select: () => ({
+          eq: async () => ({
+            data: [
+              {
+                api_key_id: 'key-1',
+                persona_id: '11111111-1111-4111-8111-111111111111',
+                scopes: ['scripts:create', 'videos:upload', 'schedule'],
+              },
+            ],
+            error: null,
+          }),
+          in: async () => ({ data: [], error: null }),
+        }),
+      }),
+    });
     mockHandleYoutubeUpload.mockResolvedValue({ success: true, provider: 'youtube', results: [] });
     mockHandleBlueskyUpload.mockResolvedValue({ success: true, provider: 'bluesky', results: [] });
     mockHandleLinkedinUpload.mockResolvedValue({ success: true, provider: 'linkedin', results: [] });
@@ -572,7 +604,7 @@ describe('POST /api/upload-content with a personal API key', () => {
 
   it('passes the request to requireSupabaseSession so personal API keys are accepted', async () => {
     mockRequireSupabaseSession.mockResolvedValue({
-      auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true },
+      auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1' },
       error: null,
     });
 
@@ -588,7 +620,7 @@ describe('POST /api/upload-content with a personal API key', () => {
 
   it('returns 403 for an approval-mode API key without publishing', async () => {
     mockRequireSupabaseSession.mockResolvedValue({
-      auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true, approvalMode: 'approval' },
+      auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1', approvalMode: 'approval' },
       error: null,
     });
 
