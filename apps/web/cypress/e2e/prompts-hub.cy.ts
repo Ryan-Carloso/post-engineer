@@ -33,6 +33,12 @@ describe('Prompts hub', () => {
     cy.get('[data-testid="public-prompts-section"]').should('not.exist');
   });
 
+  it('tells a Portuguese visitor the agent finds prompts on its own via MCP', () => {
+    cy.visit('/recipes');
+    cy.contains('Seu agente encontra o prompt certo sozinho via MCP').should('be.visible');
+    cy.get('[data-testid="public-prompts-section"]').should('not.exist');
+  });
+
   it('shows a signed-out visitor the sign-in step and the setup prompt', () => {
     stubPrompts();
     visitEnglish('/recipes');

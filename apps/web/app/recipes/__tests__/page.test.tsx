@@ -117,6 +117,16 @@ describe('/recipes prompts hub', () => {
     renderHub(true);
     expect(screen.getByText('Your agent finds the right prompt on its own via MCP.')).toBeInTheDocument();
     expect(screen.queryByTestId('public-prompts-section')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Public prompts' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Copy a prompt and paste it into your agent.')).not.toBeInTheDocument();
+  });
+
+  it('shows the agent line and only steps 1 and 2 to a signed-out visitor', () => {
+    renderHub(false);
+    expect(screen.getByText('Your agent finds the right prompt on its own via MCP.')).toBeInTheDocument();
+    expect(screen.queryByTestId('public-prompts-section')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Send the setup prompt to your agent' })).toBeInTheDocument();
   });
 
   it('hides the prompt manager from a visitor who is not signed in, so nothing fetches for them', () => {

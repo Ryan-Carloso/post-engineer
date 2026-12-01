@@ -38,6 +38,20 @@ function json(status: number, body: unknown): Response {
 
 function apiResponse(url: string): Response {
   const path = new URL(url).pathname;
+  if (path === '/api/persona/list') {
+    return json(200, {
+      authenticated: true,
+      personas: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Maria',
+          createdAt: '2026-01-01T00:00:00Z',
+          aiLabel: false,
+          boundAccounts: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [] },
+        },
+      ],
+    });
+  }
   if (path === '/api/prompts') return json(200, { success: true, prompts: CATALOG });
   const slug = decodeURIComponent(path.replace('/api/prompts/', ''));
   const entry = CATALOG.find((candidate) => candidate.slug === slug);
@@ -297,6 +311,48 @@ describe('prompt tools over MCP', () => {
       );
       expect(result.instructions).toBe(SERVER_INSTRUCTIONS);
     });
+  });
+});
+
+describe('startup catalog and run context over MCP', () => {
+  it('lists the startup catalog in the prompts tool description', async () => {
+    await withMcpClient(async (mcp) => {
+      const { tools } = await mcp.listTools();
+      const prompts = tools.find((tool) => tool.name === 'prompts');
+      expect(prompts?.description).toContain('daily-news: Turn one news story into a video.');
+      expect(prompts?.description).toContain('full-setup: Connect accounts and publish.');
+    });
+  });
+
+  it('does not offer the MCP prompts capability', async () => {
+    await withMcpClient(async (mcp) => {
+      await expect(mcp.listPrompts()).rejects.toThrow();
+    });
+  });
+
+  it('appends the topic as a Context for this run block', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', topic: 'sourdough basics' });
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)).toContain('Context for this run:');
+    expect(textOf(result)).toContain('- Topic: sourdough basics');
+  });
+
+  it('appends the resolved persona to the run context', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', persona: 'Maria' });
+    expect(result.isError).toBeFalsy();
+    expect(textOf(result)).toContain('- Persona: Maria (11111111-1111-4111-8111-111111111111)');
+  });
+
+  it('rejects an unknown persona with the refs error', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', persona: 'Nobody' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('No persona named "Nobody"');
+  });
+
+  it('rejects an over-length topic instead of truncating it', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', topic: 'x'.repeat(501) });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('topic must be at most 500 characters');
   });
 });
 
