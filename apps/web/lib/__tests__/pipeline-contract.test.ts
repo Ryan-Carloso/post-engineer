@@ -7,6 +7,7 @@ import {
   PIPELINE_SCOPES,
   PIPELINE_STATUSES,
   pipelineColumn,
+  resolvePublishInstant,
   scopesForStatusMove,
 } from '@/lib/pipeline-contract';
 import { missingScope, parsePersonaGrants } from '@/lib/pipeline-permissions';
@@ -25,8 +26,8 @@ describe('pipeline status moves', () => {
     expect(scopesForStatusMove('video_awaiting_approval', 'scheduled', false)).toEqual(['approve', 'schedule']);
   });
 
-  it('publishes now only with the publish scope', () => {
-    expect(scopesForStatusMove('video_awaiting_approval', 'scheduled', true)).toEqual(['publish']);
+  it('publishes now only with approve and publish scopes', () => {
+    expect(scopesForStatusMove('video_awaiting_approval', 'scheduled', true)).toEqual(['approve', 'publish']);
   });
 
   it('lets only the owner reject, and retry returns to prompt', () => {
@@ -46,6 +47,34 @@ describe('pipeline status moves', () => {
     expect(pipelineColumn('script_awaiting_approval')).toBe('script');
     expect(pipelineColumn('video_generating')).toBe('video');
     expect(pipelineColumn('scheduled')).toBe('scheduled');
+  });
+});
+
+describe('resolvePublishInstant', () => {
+  const now = new Date(Date.now());
+  const future = new Date(now.getTime() + 60 * 60 * 1000).toISOString();
+  const past = new Date(now.getTime() - 60 * 60 * 1000).toISOString();
+
+  it('keeps a future slot time when no publish time is given', () => {
+    expect(resolvePublishInstant(future, undefined, false, now)).toEqual({ ok: true, value: future });
+  });
+
+  it('refuses to schedule now when the slot time already passed and no time is given', () => {
+    expect(resolvePublishInstant(past, undefined, false, now)).toEqual({ ok: false, error: 'publishAt is required.' });
+    expect(resolvePublishInstant('not-a-date', undefined, false, now)).toEqual({ ok: false, error: 'publishAt is required.' });
+  });
+
+  it('accepts an explicit future publish time', () => {
+    expect(resolvePublishInstant(past, future, false, now)).toEqual({ ok: true, value: future });
+  });
+
+  it('rejects an explicit past publish time instead of publishing now', () => {
+    expect(resolvePublishInstant(future, past, false, now)).toEqual({ ok: false, error: 'publishAt must be in the future.' });
+    expect(resolvePublishInstant(future, 'not-a-date', false, now)).toEqual({ ok: false, error: 'publishAt must be a timestamp.' });
+  });
+
+  it('publishes now only when publishNow is set', () => {
+    expect(resolvePublishInstant(past, undefined, true, now)).toEqual({ ok: true, value: now.toISOString() });
   });
 });
 

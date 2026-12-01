@@ -12,6 +12,7 @@ import {
   PIPELINE_SCRIPT_MAX,
   PIPELINE_TITLE_MAX,
   isPipelineStatus,
+  resolvePublishInstant,
   scopesForStatusMove,
   type PipelineScope,
   type PipelineStatus,
@@ -287,7 +288,7 @@ export async function updatePipelinePost(
     patch.media_content_type = media.value.contentType;
   }
   if (move.status === 'scheduled') {
-    const when = publishInstant(move, current.row.slot_at, publishNow);
+    const when = resolvePublishInstant(current.row.slot_at, move.publishAt, publishNow, new Date());
     if (!when.ok) return fail({ status: 400, error: when.error });
     patch.status = 'ready';
     patch.slot_at = when.value;
@@ -306,23 +307,6 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   return { ok: true, value: toPost(updated.data as StoredPost, personaId, current.personaName, current.providers, current.keyName) };
-}
-
-function publishInstant(
-  move: StatusMove,
-  currentSlot: string,
-  publishNow: boolean,
-): { ok: true; value: string } | { ok: false; error: string } {
-  if (publishNow) return { ok: true, value: new Date().toISOString() };
-  if (move.publishAt === undefined || move.publishAt === null) {
-    const current = Date.parse(currentSlot);
-    if (Number.isNaN(current) || current <= Date.now()) return { ok: true, value: new Date().toISOString() };
-    return { ok: true, value: new Date(current).toISOString() };
-  }
-  if (typeof move.publishAt !== 'string' || Number.isNaN(Date.parse(move.publishAt))) {
-    return { ok: false, error: 'publishAt must be a timestamp.' };
-  }
-  return { ok: true, value: new Date(move.publishAt).toISOString() };
 }
 
 async function readyUpload(

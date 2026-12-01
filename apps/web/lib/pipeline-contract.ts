@@ -76,7 +76,27 @@ export function scopesForStatusMove(
   if (from === 'script_awaiting_approval' && to === 'video_generating') return ['approve'];
   if (from === 'video_generating' && to === 'video_awaiting_approval') return ['videos:upload'];
   if (from === 'video_awaiting_approval' && to === 'scheduled') {
-    return publishNow ? ['publish'] : ['approve', 'schedule'];
+    return publishNow ? ['approve', 'publish'] : ['approve', 'schedule'];
   }
   return null;
+}
+
+export function resolvePublishInstant(
+  currentSlot: string,
+  publishAt: unknown,
+  publishNow: boolean,
+  now: Date,
+): { ok: true; value: string } | { ok: false; error: string } {
+  if (publishNow) return { ok: true, value: now.toISOString() };
+  if (publishAt !== undefined && publishAt !== null) {
+    if (typeof publishAt !== 'string' || Number.isNaN(Date.parse(publishAt))) {
+      return { ok: false, error: 'publishAt must be a timestamp.' };
+    }
+    const at = Date.parse(publishAt);
+    if (at <= now.getTime()) return { ok: false, error: 'publishAt must be in the future.' };
+    return { ok: true, value: new Date(at).toISOString() };
+  }
+  const current = Date.parse(currentSlot);
+  if (!Number.isNaN(current) && current > now.getTime()) return { ok: true, value: new Date(current).toISOString() };
+  return { ok: false, error: 'publishAt is required.' };
 }
