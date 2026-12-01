@@ -1,14 +1,6 @@
-export const PIPELINE_STATUSES = [
-  'prompt',
-  'prompt_failed',
-  'script_awaiting_approval',
-  'video_generating',
-  'video_awaiting_approval',
-  'scheduled',
-  'rejected',
-] as const;
+import { PIPELINE_STATUSES, type PipelineStatus } from '@/lib/contracts/pipeline';
 
-export type PipelineStatus = (typeof PIPELINE_STATUSES)[number];
+export { PIPELINE_STATUSES, type PipelineStatus };
 
 export const PIPELINE_SCOPES = [
   'scripts:create',

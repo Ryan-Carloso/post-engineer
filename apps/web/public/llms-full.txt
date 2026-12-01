@@ -161,6 +161,9 @@ GET    /api/scripts/{id}                                      read a video scrip
 POST   /api/scripts/{id}/review                               approve or reject a video script
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next approved video script
+GET    /api/pipeline/posts                                    list pipeline posts
+POST   /api/pipeline/posts                                    create a pipeline post
+PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
 GET    /api/experiments                                       compare prompts per account
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
@@ -210,7 +213,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 
 ## MCP tools
 
-11 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+12 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
 - `personas` — List, read, create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `list`, `get`, `create`, `update`, `delete`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
@@ -223,6 +226,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
 - `prompts` — The prompt library: list and read prompts, and create, update, delete and restore your own, with version history. Actions: `list`, `get`, `create`, `update`, `delete`, `versions`, `restore`.
 - `tool_config` — Read and save the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`, `save`.
+- `pipeline_posts` — Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. A missing persona permission returns 403 and the post stays where it is. Actions: `create`, `list`, `update_status`.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs` (GitHub PRs become posts), `/full-setup` (full setup becomes posts).
 
 ## More

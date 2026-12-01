@@ -1,28 +1,20 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
+import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
+import { PipelineStatusSchema } from './contracts/pipeline.js';
 import { PERSONA_REF, withOptionalPersona, withPersona } from './refs.js';
-import { DESTRUCTIVE, READ_ONLY } from './tool-annotations.js';
+import { DESTRUCTIVE } from './tool-annotations.js';
 import { handleLibraryCall } from './tools-call.js';
 
-const PIPELINE_STATUSES = [
-  'prompt',
-  'prompt_failed',
-  'script_awaiting_approval',
-  'video_generating',
-  'video_awaiting_approval',
-  'scheduled',
-  'rejected',
-] as const;
-
-const CreateShape = {
+const CreatePipelinePostShape = {
   persona: PERSONA_REF,
   title: z.string().trim().min(1).max(200).describe('Title of the pipeline post.'),
 };
 
-const UpdateShape = {
-  postId: z.string().uuid().describe('Pipeline post id from create_pipeline_post or list_pipeline_posts.'),
-  status: z.enum(PIPELINE_STATUSES).describe('Next pipeline status. The post stays put when the key lacks the scope for this persona.'),
+const UpdatePipelineStatusShape = {
+  postId: z.string().uuid().describe('Pipeline post id from pipeline_posts (action: create or list).'),
+  status: PipelineStatusSchema.describe('Next pipeline status. The post stays put when the key lacks the scope for this persona.'),
   script: z.string().trim().min(1).max(20000).optional().describe('Script text. Required when moving to script_awaiting_approval.'),
   error: z.string().trim().min(1).max(1000).optional().describe('Failure message. Required when moving to prompt_failed.'),
   reason: z.string().trim().min(1).max(1000).optional().describe('Why the owner rejected the post. Owners only.'),
@@ -31,54 +23,55 @@ const UpdateShape = {
   publishNow: z.boolean().optional().describe('Publish as soon as the scheduler runs. Requires the publish scope.'),
 };
 
-const ListShape = {
+const ListPipelinePostsShape = {
   persona: PERSONA_REF.optional().describe('Only posts of this persona. Omit to list every persona this key can access.'),
+};
+
+const PIPELINE_SPECS = {
+  create: CreatePipelinePostShape,
+  list: ListPipelinePostsShape,
+  update_status: UpdatePipelineStatusShape,
 };
 
 export function registerPipelineTools(server: McpServer, client: PostEngineerClient): void {
   server.tool(
-    'create_pipeline_post',
-    'Create a pipeline post in the prompt stage for a persona this key can access. The server stores the post; it does not generate a script or a video. Requires scripts:create on that persona, otherwise 403 and nothing is created.',
-    CreateShape,
-    DESTRUCTIVE,
-    async (args) => withPersona(client, args, (resolved) => handleLibraryCall(
-      () => client.createPipelinePost({ personaId: resolved.personaId, title: resolved.title }),
-      'creating pipeline post',
-    )),
-  );
-
-  server.tool(
-    'update_pipeline_status',
-    'Move a pipeline post to the next stage and attach the script, the error, or a completed upload. Approve and schedule need those scopes on the post persona; a missing scope returns 403 and the post stays where it is. Reject is owner-only. The server never generates media. Moving to scheduled marks the post ready for the existing publisher.',
-    UpdateShape,
-    DESTRUCTIVE,
-    async (args) => handleLibraryCall(
-      () => client.updatePipelineStatus(args.postId, {
-        status: args.status,
-        script: args.script,
-        error: args.error,
-        reason: args.reason,
-        uploadId: args.uploadId,
-        publishAt: args.publishAt,
-        publishNow: args.publishNow,
-      }),
-      'updating pipeline status',
+    'pipeline_posts',
+    actionDescription(
+      'Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. create: start a post for a persona (title). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, publishAt the scheduled time. A missing persona permission returns 403 and the post stays where it is.',
+      PIPELINE_SPECS,
     ),
-  );
-
-  server.tool(
-    'list_pipeline_posts',
-    'List pipeline posts for the personas this key can access. Each post includes its stage, script, error, persona and the key that created it.',
-    ListShape,
-    READ_ONLY,
-    async (args) => withOptionalPersona(client, args, (resolved) => handleLibraryCall(async () => {
-      const listed = await client.listPipelinePosts();
-      if (resolved.personaId === undefined || typeof listed !== 'object' || listed === null || !('posts' in listed)) return listed;
-      const record = listed as { posts?: unknown };
-      const posts = Array.isArray(record.posts)
-        ? record.posts.filter((post) => typeof post === 'object' && post !== null && (post as { personaId?: unknown }).personaId === resolved.personaId)
-        : record.posts;
-      return { ...record, posts };
-    }, 'listing pipeline posts')),
+    actionShape(PIPELINE_SPECS),
+    DESTRUCTIVE,
+    byAction(
+      {
+        create: async (args) =>
+          withPersona(client, args, (resolved) =>
+            handleLibraryCall(
+              () => client.createPipelinePost({ personaId: resolved.personaId, title: resolved.title }),
+              'creating pipeline post',
+            ),
+          ),
+        list: async (args) =>
+          withOptionalPersona(client, args, (resolved) =>
+            handleLibraryCall(() => client.listPipelinePosts(resolved.personaId), 'listing pipeline posts'),
+          ),
+        update_status: async (args) =>
+          handleLibraryCall(
+            () =>
+              client.updatePipelineStatus(args.postId, {
+                status: args.status,
+                script: args.script,
+                error: args.error,
+                reason: args.reason,
+                uploadId: args.uploadId,
+                publishAt: args.publishAt,
+                publishNow: args.publishNow,
+              }),
+            'updating pipeline status',
+          ),
+      },
+      PIPELINE_SPECS,
+      'pipeline_posts',
+    ),
   );
 }

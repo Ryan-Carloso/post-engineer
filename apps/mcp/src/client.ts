@@ -301,9 +301,10 @@ export class PostEngineerClient {
     return publishVideoDirect(this, input);
   }
 
-  async listPipelinePosts(): Promise<unknown> {
+  async listPipelinePosts(personaId?: string): Promise<unknown> {
+    const query = personaId === undefined ? '' : `?personaId=${encodeURIComponent(personaId)}`;
     return this.request(
-      '/api/pipeline/posts',
+      `/api/pipeline/posts${query}`,
       { method: 'GET', headers: this.getHeaders() },
       'list pipeline posts',
     );
