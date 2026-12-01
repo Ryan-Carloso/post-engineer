@@ -1,13 +1,36 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const initArgs: unknown[][] = [];
+interface SessionSnapshot {
+  user?: { id?: string };
+}
+
+type AuthListener = (event: string, session: SessionSnapshot | null) => void;
+
+const harness = vi.hoisted(() => ({
+  initArgs: [] as unknown[][],
+  identify: vi.fn(),
+  getSession: vi.fn(),
+  onAuthStateChange: vi.fn(),
+}));
+
+const { initArgs, identify, getSession, onAuthStateChange } = harness;
 
 vi.mock('posthog-js', () => ({
   default: {
     init: (...args: unknown[]) => {
-      initArgs.push(args);
+      harness.initArgs.push(args);
     },
+    identify: (...args: unknown[]) => harness.identify(...args),
   },
+}));
+
+vi.mock('@/lib/supabase/client', () => ({
+  createSupabaseClient: () => ({
+    auth: {
+      getSession: (...args: unknown[]) => harness.getSession(...args),
+      onAuthStateChange: (...args: unknown[]) => harness.onAuthStateChange(...args),
+    },
+  }),
 }));
 
 import { DEFAULT_POSTHOG_HOST } from '@/lib/posthog-config';
@@ -32,9 +55,27 @@ function lastApiHost(): unknown {
   return options?.api_host;
 }
 
+function sessionResult(userId: string): { data: { session: SessionSnapshot }; error: null } {
+  return { data: { session: { user: { id: userId } } }, error: null };
+}
+
+function installListener(): { current: AuthListener | undefined } {
+  const box: { current: AuthListener | undefined } = { current: undefined };
+  onAuthStateChange.mockImplementation((callback: AuthListener) => {
+    box.current = callback;
+    return { data: { subscription: { unsubscribe: vi.fn() } } };
+  });
+  return box;
+}
+
 describe('instrumentation-client PostHog host', () => {
   beforeEach(() => {
     initArgs.length = 0;
+    identify.mockReset();
+    getSession.mockReset();
+    onAuthStateChange.mockReset();
+    getSession.mockResolvedValue({ data: { session: null }, error: null });
+    onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
   });
 
   afterEach(() => {
@@ -89,5 +130,75 @@ describe('instrumentation-client PostHog host', () => {
   it('still allows a loopback http host', async () => {
     await loadClient('http://localhost:8000');
     expect(lastApiHost()).toBe('http://localhost:8000');
+  });
+});
+
+describe('instrumentation-client identify', () => {
+  beforeEach(() => {
+    initArgs.length = 0;
+    identify.mockReset();
+    getSession.mockReset();
+    onAuthStateChange.mockReset();
+    getSession.mockResolvedValue({ data: { session: null }, error: null });
+    onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+    vi.resetModules();
+  });
+
+  it('identifies the authenticated user once', async () => {
+    getSession.mockResolvedValue(sessionResult('user-1'));
+    const listener = installListener();
+    await loadClient('https://eu.i.posthog.com');
+    await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(1));
+    expect(identify).toHaveBeenCalledWith('user-1');
+    listener.current?.('INITIAL_SESSION', { user: { id: 'user-1' } });
+    listener.current?.('TOKEN_REFRESHED', { user: { id: 'user-1' } });
+    listener.current?.('SIGNED_IN', { user: { id: 'user-1' } });
+    expect(identify).toHaveBeenCalledTimes(1);
+  });
+
+  it('identifies again after logout when a new session starts', async () => {
+    getSession.mockResolvedValue(sessionResult('user-1'));
+    const listener = installListener();
+    await loadClient('https://eu.i.posthog.com');
+    await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(1));
+    listener.current?.('SIGNED_OUT', null);
+    listener.current?.('SIGNED_IN', { user: { id: 'user-2' } });
+    expect(identify).toHaveBeenCalledTimes(2);
+    expect(identify).toHaveBeenLastCalledWith('user-2');
+  });
+
+  it('identifies when the session appears after the page loads logged out', async () => {
+    const listener = installListener();
+    await loadClient('https://eu.i.posthog.com');
+    await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
+    expect(identify).not.toHaveBeenCalled();
+    listener.current?.('SIGNED_IN', { user: { id: 'user-9' } });
+    expect(identify).toHaveBeenCalledTimes(1);
+    expect(identify).toHaveBeenCalledWith('user-9');
+  });
+
+  it('does not identify an empty user id', async () => {
+    getSession.mockResolvedValue({ data: { session: { user: { id: '' } } }, error: null });
+    await loadClient('https://eu.i.posthog.com');
+    await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
+    expect(identify).not.toHaveBeenCalled();
+  });
+
+  it('does not read the session when PostHog is disabled', async () => {
+    vi.resetModules();
+    initArgs.length = 0;
+    identify.mockClear();
+    getSession.mockClear();
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await import('@/instrumentation-client');
+    expect(initArgs).toEqual([]);
+    expect(getSession).not.toHaveBeenCalled();
+    expect(identify).not.toHaveBeenCalled();
   });
 });

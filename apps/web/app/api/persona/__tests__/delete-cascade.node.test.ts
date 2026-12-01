@@ -13,6 +13,15 @@ vi.mock('@/lib/request-auth', () => ({
 vi.mock('@/lib/analytics', () => ({
   trackApiEvent: vi.fn(),
 }));
+const posthogMock = vi.hoisted(() => ({
+  capture: vi.fn(),
+  captureAs: vi.fn(),
+  captureException: vi.fn(),
+  captureExceptionAs: vi.fn(),
+}));
+vi.mock('@/lib/posthog-server', () => ({
+  getPostHogServer: vi.fn(() => posthogMock),
+}));
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
@@ -264,10 +273,12 @@ describe('DELETE /api/persona cascade', () => {
     expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 
-  it('emits persona_deleted with counts and no sensitive data', async () => {
+  it('emits persona_deleted once as the user with counts and no sensitive data', async () => {
     setup();
     await del(PERSONA_ID);
-    expect(trackApiEvent).toHaveBeenCalledWith(
+    await vi.waitFor(() => expect(posthogMock.captureAs).toHaveBeenCalledTimes(1));
+    expect(posthogMock.captureAs).toHaveBeenCalledWith(
+      USER_ID,
       'persona_deleted',
       expect.objectContaining({
         userId: USER_ID,
@@ -276,7 +287,10 @@ describe('DELETE /api/persona cascade', () => {
         slotsDeleted: 3,
       }),
     );
-    const props = vi.mocked(trackApiEvent).mock.calls[0][1] as Record<string, unknown>;
+    expect(posthogMock.capture).not.toHaveBeenCalled();
+    expect(trackApiEvent).not.toHaveBeenCalled();
+    expect(posthogMock.captureAs.mock.calls[0]?.[0]).not.toBe('post-engineer-server');
+    const props = posthogMock.captureAs.mock.calls[0]?.[2] as Record<string, unknown>;
     expect(JSON.stringify(props)).not.toContain('photo.png');
   });
 
