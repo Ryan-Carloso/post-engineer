@@ -138,26 +138,26 @@ function PipelineCard({
   onToggleScript: () => void;
   onMove: (id: string, status: PipelineStatus, fields?: Omit<PipelineMoveInput, 'id' | 'status'>) => void;
 }): ReactNode {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [reason, setReason] = useState('');
   const [publishAt, setPublishAt] = useState(() => toDatetimeLocalValue(post.slotAt));
   const [renderedAt] = useState(() => Date.now());
   const when = new Date(post.slotAt);
-  const whenLabel = Number.isNaN(when.getTime()) ? post.slotAt : when.toLocaleString();
+  const whenLabel = Number.isNaN(when.getTime()) ? post.slotAt : when.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US');
   const publishAtValid = publishAt !== '' && !Number.isNaN(Date.parse(publishAt)) && new Date(publishAt).getTime() > renderedAt;
   return (
     <article data-testid={`pipeline-card-${post.id}`} className="rounded-lg border border-line bg-card p-3 text-sm">
       <p className="font-semibold text-ink">{post.title ?? t('posts.unknownTitle')}</p>
       <p className="mt-1 text-xs text-muted-text">{[post.personaName, post.providers.join(', '), whenLabel].filter((part) => part !== null && part !== '').join(' · ')}</p>
-      {post.createdByKeyName !== null ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineKey', { name: post.createdByKeyName })}</p> : null}
-      {post.lastMovedByKeyName !== null ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineMovedBy', { name: post.lastMovedByKeyName })}</p> : null}
+      {post.createdByKeyName !== null && post.createdByKeyName !== undefined ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineKey', { name: post.createdByKeyName })}</p> : null}
+      {post.lastMovedByKeyName !== null && post.lastMovedByKeyName !== undefined ? <p className="mt-1 text-xs text-muted-text">{t('posts.pipelineMovedBy', { name: post.lastMovedByKeyName })}</p> : null}
       {post.pipelineStatus === 'prompt' ? <p className="mt-2 text-xs text-muted-text">{t('posts.pipelineGenerating')}</p> : null}
-      {post.pipelineError !== null ? <p className="mt-2 text-xs text-destructive">{post.pipelineError}</p> : null}
-      {post.rejectedReason !== null ? <p className="mt-2 text-xs text-muted-text">{post.rejectedReason}</p> : null}
-      {post.pipelineStatus === 'video_awaiting_approval' && post.mediaUrl !== null ? (
+      {post.pipelineError !== null && post.pipelineError !== undefined ? <p className="mt-2 text-xs text-destructive">{post.pipelineError}</p> : null}
+      {post.rejectedReason !== null && post.rejectedReason !== undefined ? <p className="mt-2 text-xs text-muted-text">{post.rejectedReason}</p> : null}
+      {post.pipelineStatus === 'video_awaiting_approval' && post.mediaUrl !== null && post.mediaUrl !== undefined ? (
         <video data-testid={`pipeline-video-${post.id}`} src={post.mediaUrl} controls preload="metadata" className="mt-2 w-full rounded-lg" />
       ) : null}
-      {scriptOpen && post.script !== null ? <pre className="mt-2 max-h-40 overflow-auto text-xs whitespace-pre-wrap text-ink">{post.script}</pre> : null}
+      {scriptOpen && post.script !== null && post.script !== undefined ? <pre className="mt-2 max-h-40 overflow-auto text-xs whitespace-pre-wrap text-ink">{post.script}</pre> : null}
       <div className="mt-3 flex flex-wrap gap-2">
         {post.pipelineStatus === 'prompt_failed' || post.pipelineStatus === 'rejected' ? (
           <Button type="button" disabled={pending} onClick={() => onMove(post.id, 'prompt')}>{t('posts.retryPrompt')}</Button>

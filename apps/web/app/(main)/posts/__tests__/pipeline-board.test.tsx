@@ -31,6 +31,13 @@ vi.mock('@/lib/i18n/provider', () => {
 
 import { PipelineBoard } from '../pipeline-board';
 import { usePipelinePostsQuery } from '@/lib/pipeline-client';
+import { useI18n } from '@/lib/i18n/provider';
+
+function omitPostKeys(value: PipelinePostView, keys: Array<keyof PipelinePostView>): Record<string, unknown> {
+  const copy: Record<string, unknown> = { ...value };
+  for (const key of keys) delete copy[key as string];
+  return copy;
+}
 
 function post(overrides: Partial<PipelinePostView> & { id: string }): PipelinePostView {
   return {
@@ -160,5 +167,39 @@ describe('PipelineBoard', () => {
     render(<PipelineBoard />);
     expect(screen.getByText('posts.pipelineKey', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('posts.pipelineMovedBy', { exact: false })).toBeInTheDocument();
+  });
+
+  it('renders no key or moved-by line when the post omits both key names', () => {
+    const bare = omitPostKeys(post({ id: 'post-1', createdByKeyName: 'Agente', lastMovedByKeyName: 'Editor' }), [
+      'createdByKeyName',
+      'lastMovedByKeyName',
+    ]);
+    queryWith([bare as never]);
+    render(<PipelineBoard />);
+    expect(screen.queryByText('posts.pipelineKey', { exact: false })).not.toBeInTheDocument();
+    expect(screen.queryByText('posts.pipelineMovedBy', { exact: false })).not.toBeInTheDocument();
+  });
+
+  it('renders no video preview when the post omits its media url', () => {
+    const bare = omitPostKeys(
+      post({ id: 'post-1', pipelineStatus: 'video_awaiting_approval', mediaKind: 'upload', mediaRef: 'upload-1', mediaUrl: 'https://example.invalid/video.mp4' }),
+      ['mediaUrl'],
+    );
+    queryWith([bare as never]);
+    render(<PipelineBoard />);
+    expect(screen.queryByTestId('pipeline-video-post-1')).not.toBeInTheDocument();
+  });
+
+  it('renders the slot time in the app locale, not the runtime default', () => {
+    vi.mocked(useI18n).mockReturnValue({ t: (key: string) => key, locale: 'pt', setLocale: vi.fn() });
+    try {
+      queryWith([post({ id: 'post-1', slotAt: '2026-12-01T12:00:00.000Z' })]);
+      render(<PipelineBoard />);
+      const card = screen.getByTestId('pipeline-card-post-1');
+      expect(card.textContent).toContain('01/12/2026');
+      expect(card.textContent).not.toContain('12/1/2026');
+    } finally {
+      vi.mocked(useI18n).mockReturnValue({ t: (key: string) => key, locale: 'en', setLocale: vi.fn() });
+    }
   });
 });
