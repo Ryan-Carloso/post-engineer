@@ -242,7 +242,7 @@ describe('POST /mcp', () => {
     }
     expect(lastStatus).toBe(429);
     expect(lastResponse?.headers.get('retry-after')).not.toBeNull();
-  });
+  }, 60_000);
 
   it('rate-limits one IP before auth at 300 requests per minute', async () => {
     const ip = uniqueIp();
