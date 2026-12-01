@@ -9,11 +9,12 @@ type AuthListener = (event: string, session: SessionSnapshot | null) => void;
 const harness = vi.hoisted(() => ({
   initArgs: [] as unknown[][],
   identify: vi.fn(),
+  reset: vi.fn(),
   getSession: vi.fn(),
   onAuthStateChange: vi.fn(),
 }));
 
-const { initArgs, identify, getSession, onAuthStateChange } = harness;
+const { initArgs, identify, reset, getSession, onAuthStateChange } = harness;
 
 vi.mock('posthog-js', () => ({
   default: {
@@ -21,6 +22,7 @@ vi.mock('posthog-js', () => ({
       harness.initArgs.push(args);
     },
     identify: (...args: unknown[]) => harness.identify(...args),
+    reset: (...args: unknown[]) => harness.reset(...args),
   },
 }));
 
@@ -72,6 +74,7 @@ describe('instrumentation-client PostHog host', () => {
   beforeEach(() => {
     initArgs.length = 0;
     identify.mockReset();
+    reset.mockReset();
     getSession.mockReset();
     onAuthStateChange.mockReset();
     getSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -137,6 +140,7 @@ describe('instrumentation-client identify', () => {
   beforeEach(() => {
     initArgs.length = 0;
     identify.mockReset();
+    reset.mockReset();
     getSession.mockReset();
     onAuthStateChange.mockReset();
     getSession.mockResolvedValue({ data: { session: null }, error: null });
@@ -167,9 +171,21 @@ describe('instrumentation-client identify', () => {
     await loadClient('https://eu.i.posthog.com');
     await vi.waitFor(() => expect(identify).toHaveBeenCalledTimes(1));
     listener.current?.('SIGNED_OUT', null);
+    expect(reset).toHaveBeenCalledTimes(1);
+    listener.current?.('SIGNED_OUT', null);
+    expect(reset).toHaveBeenCalledTimes(1);
     listener.current?.('SIGNED_IN', { user: { id: 'user-2' } });
     expect(identify).toHaveBeenCalledTimes(2);
     expect(identify).toHaveBeenLastCalledWith('user-2');
+  });
+
+  it('does not reset PostHog for a visitor who never signed in', async () => {
+    const listener = installListener();
+    await loadClient('https://eu.i.posthog.com');
+    await vi.waitFor(() => expect(getSession).toHaveBeenCalled());
+    listener.current?.('INITIAL_SESSION', null);
+    expect(reset).not.toHaveBeenCalled();
+    expect(identify).not.toHaveBeenCalled();
   });
 
   it('identifies when the session appears after the page loads logged out', async () => {
@@ -193,6 +209,7 @@ describe('instrumentation-client identify', () => {
     vi.resetModules();
     initArgs.length = 0;
     identify.mockClear();
+    reset.mockClear();
     getSession.mockClear();
     vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', undefined);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
@@ -200,5 +217,6 @@ describe('instrumentation-client identify', () => {
     expect(initArgs).toEqual([]);
     expect(getSession).not.toHaveBeenCalled();
     expect(identify).not.toHaveBeenCalled();
+    expect(reset).not.toHaveBeenCalled();
   });
 });

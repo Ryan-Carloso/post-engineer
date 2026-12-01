@@ -27,6 +27,17 @@ function identifyAuthenticatedUser(userId: string): void {
   identifiedUserId = userId;
 }
 
+function forgetAuthenticatedUser(): void {
+  if (identifiedUserId === undefined) return;
+  try {
+    posthog.reset();
+  } catch (error: unknown) {
+    warnIdentityWatch(error);
+    return;
+  }
+  identifiedUserId = undefined;
+}
+
 function warnIdentityWatch(error: unknown): void {
   const detail = error instanceof Error ? `${error.name}: ${error.message}` : "unknown error";
   console.warn(`[posthog] failed to bind the authenticated user (${detail})`);
@@ -41,7 +52,7 @@ async function watchAuthenticatedSession(): Promise<void> {
   supabase.auth.onAuthStateChange((_event, session) => {
     const nextId = userIdFromSession(session);
     if (nextId === undefined) {
-      identifiedUserId = undefined;
+      forgetAuthenticatedUser();
       return;
     }
     identifyAuthenticatedUser(nextId);
