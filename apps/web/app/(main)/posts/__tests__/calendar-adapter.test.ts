@@ -45,7 +45,7 @@ describe('slotToCalendarEvent', () => {
     ['expired', 'gray'],
     ['paused', 'gray'],
     ['unknown-status', 'gray'],
-  ] as const)('paints a %s slot %s', (status, color) => {
+  ] as const)('paints a %s slot %s and ignores an approval note', (status, color) => {
     expect(slotToCalendarEvent(slot({ status }), 'Unknown title').color).toBe(color);
     expect(slotToCalendarEvent(slot({ status }), 'Unknown title', 'Awaiting approval').statusNote).toBeUndefined();
   });
@@ -74,18 +74,19 @@ describe('calendarEntryStyle', () => {
     expect(AWAITING_APPROVAL_TINT_CLASS).toBe('bg-event-yellow-bg');
     expect(AWAITING_APPROVAL_BAR_CLASS).toBe('bg-event-yellow-border');
 
+    let awaitingSeen = 0;
     for (const status of [...SCHEDULED_POST_STATUSES, 'paused', 'unknown-status']) {
       const style = calendarEntryStyle(status);
-      expect(style).toEqual(calendarEntryStyle(status));
       if (status === 'awaiting_approval') {
-        expect(style.showClock).toBe(true);
-        expect(style.tintClass).toBe(AWAITING_APPROVAL_TINT_CLASS);
+        awaitingSeen += 1;
+        expect(style).toEqual(awaiting);
         continue;
       }
       expect(style.showClock).toBe(false);
       expect(style.tintClass).toBe('');
       expect(style.color).not.toBe('yellow');
     }
+    expect(awaitingSeen).toBe(1);
   });
 
   it('keeps the other statuses on their existing colors', () => {
