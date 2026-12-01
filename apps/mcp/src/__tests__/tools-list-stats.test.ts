@@ -63,7 +63,7 @@ describe('formatToolsListReport', () => {
 
 describe('listServerTools', () => {
   it('lists the tools of a real server over an in-memory transport, as a client would see them', async () => {
-    const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'measure-only' }), 'stdio');
+    const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'measure-only' }), 'stdio');
     const tools = await listServerTools(server);
     const names = tools.map((entry) => entry.name);
     expect(tools).toHaveLength(11);
@@ -73,8 +73,8 @@ describe('listServerTools', () => {
   });
 
   it('lists the remote (http) tool set when asked, which offers fewer actions than stdio', async () => {
-    const stdio = await listServerTools(await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'measure-only' }), 'stdio'));
-    const http = await listServerTools(await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'measure-only' }), 'http'));
+    const stdio = await listServerTools(createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'measure-only' }), 'stdio'));
+    const http = await listServerTools(createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'measure-only' }), 'http'));
     expect(http.map((entry) => entry.name)).toEqual(stdio.map((entry) => entry.name));
     expect(JSON.stringify(http)).not.toEqual(JSON.stringify(stdio));
     expect(summarizeTools(http).totalBytes).toBeLessThan(summarizeTools(stdio).totalBytes);

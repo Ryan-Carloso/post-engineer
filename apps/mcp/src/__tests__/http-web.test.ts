@@ -25,7 +25,7 @@ function mockClient() {
 }
 
 async function listedNames(client: PostEngineerClient, transport: 'stdio' | 'http'): Promise<string[]> {
-  const server = await createPostEngineerMcpServer(client, transport);
+  const server = createPostEngineerMcpServer(client, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const memoryClient = new Client({ name: 'memory-test', version: '1.0.0' });
@@ -94,7 +94,7 @@ describe('handleMcpWebRequest', () => {
 
   it('builds a fresh server per request: the factory runs once per HTTP request', async () => {
     let builds = 0;
-    const factory = (): Promise<McpServer> => {
+    const factory = (): McpServer => {
       builds += 1;
       return createPostEngineerMcpServer(mockClient(), 'http');
     };

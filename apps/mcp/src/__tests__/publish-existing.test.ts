@@ -443,7 +443,7 @@ describe('publish_existing tool handler', () => {
 
 describe('publish_existing tool on both transports', () => {
   async function connect(client: PostEngineerClient, transport: 'stdio' | 'http'): Promise<Client> {
-    const server = await createPostEngineerMcpServer(client, transport);
+    const server = createPostEngineerMcpServer(client, transport);
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);

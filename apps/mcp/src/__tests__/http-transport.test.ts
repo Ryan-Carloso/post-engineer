@@ -110,7 +110,7 @@ describe('parseHttpTransportOptions', () => {
 const FILE_ONLY_ACTIONS: Array<[string, string]> = [['publish_video', 'from_file']];
 
 async function listedNames(client: PostEngineerClient, transport: 'stdio' | 'http'): Promise<string[]> {
-  const server = await createPostEngineerMcpServer(client, transport);
+  const server = createPostEngineerMcpServer(client, transport);
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   await server.connect(serverTransport);
   const memoryClient = new Client({ name: 'memory-test', version: '1.0.0' });

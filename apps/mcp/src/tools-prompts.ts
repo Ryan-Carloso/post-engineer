@@ -67,10 +67,13 @@ const GetPromptDescription =
 export const PROMPT_CATALOG_MAX_ENTRIES = 20;
 const PROMPT_CATALOG_MAX_CHARS = 2000;
 
-export function formatPromptCatalog(prompts: Array<{ slug: string; description: string }>): string {
-  const lines = prompts.slice(0, PROMPT_CATALOG_MAX_ENTRIES).map((prompt) => `${prompt.slug}: ${prompt.description}`);
+export function formatPromptCatalog(
+  prompts: Array<{ slug: string; description: string; source: string; verified: boolean }>,
+): string {
+  const trusted = prompts.filter((prompt) => prompt.source === 'own' || prompt.verified === true);
+  const lines = trusted.slice(0, PROMPT_CATALOG_MAX_ENTRIES).map((prompt) => `${prompt.slug}: ${prompt.description}`);
   let text = lines.join('\n');
-  let truncated = prompts.length > PROMPT_CATALOG_MAX_ENTRIES;
+  let truncated = trusted.length > PROMPT_CATALOG_MAX_ENTRIES;
   if (text.length > PROMPT_CATALOG_MAX_CHARS) {
     text = text.slice(0, PROMPT_CATALOG_MAX_CHARS);
     truncated = true;

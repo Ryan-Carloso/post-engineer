@@ -57,7 +57,7 @@ describe('tool annotations over HTTP tools/list', () => {
   });
 
   it('annotates the same tools on the stdio server, whose extra actions read local files', async () => {
-    const server = await createPostEngineerMcpServer({} as unknown as PostEngineerClient, 'stdio');
+    const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, 'stdio');
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'annotations-stdio-test', version: '1.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

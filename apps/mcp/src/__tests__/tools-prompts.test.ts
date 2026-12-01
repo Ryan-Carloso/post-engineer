@@ -93,7 +93,7 @@ function textOf(result: CallToolResult | { toolResult?: unknown }): string {
 }
 
 async function withMcpClient(run: (mcp: Client) => Promise<void>): Promise<void> {
-  const server = await createPostEngineerMcpServer(client());
+  const server = createPostEngineerMcpServer(client());
   fetchMock.mockClear();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: 'test-client', version: '0.0.0' });
@@ -315,15 +315,6 @@ describe('prompt tools over MCP', () => {
 });
 
 describe('startup catalog and run context over MCP', () => {
-  it('lists the startup catalog in the prompts tool description', async () => {
-    await withMcpClient(async (mcp) => {
-      const { tools } = await mcp.listTools();
-      const prompts = tools.find((tool) => tool.name === 'prompts');
-      expect(prompts?.description).toContain('daily-news: Turn one news story into a video.');
-      expect(prompts?.description).toContain('full-setup: Connect accounts and publish.');
-    });
-  });
-
   it('does not offer the MCP prompts capability', async () => {
     await withMcpClient(async (mcp) => {
       await expect(mcp.listPrompts()).rejects.toThrow();
@@ -401,7 +392,7 @@ describe('prompts from users', () => {
 
 
   it('does not record a private prompt as a fetched recipe, so its slug never reaches the request telemetry', async () => {
-    const server = await createPostEngineerMcpServer(client(), 'stdio');
+    const server = createPostEngineerMcpServer(client(), 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), mcp.connect(a)]);

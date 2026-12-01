@@ -95,7 +95,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 async function connectedClient(transport: McpTransportKind): Promise<Client> {
-  const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'remote-io-proof', baseUrl: API_ORIGIN }), transport);
+  const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'remote-io-proof', baseUrl: API_ORIGIN }), transport);
   const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
   const client = new Client({ name: 'remote-io-sweep', version: '0.0.0' });
   await Promise.all([server.connect(serverSide), client.connect(clientSide)]);

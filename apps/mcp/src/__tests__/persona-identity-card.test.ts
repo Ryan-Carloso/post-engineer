@@ -66,7 +66,7 @@ function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio'
     api,
     async call(name: string, args: Record<string, unknown>) {
       const seenStart = seen.length;
-      const server = await createPostEngineerMcpServer(api, kind);
+      const server = createPostEngineerMcpServer(api, kind);
       seen.splice(seenStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
@@ -81,7 +81,7 @@ function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio'
     },
     async tools() {
       const seenStart = seen.length;
-      const server = await createPostEngineerMcpServer(api, kind);
+      const server = createPostEngineerMcpServer(api, kind);
       seen.splice(seenStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });

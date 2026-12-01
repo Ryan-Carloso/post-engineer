@@ -143,7 +143,7 @@ describe('RECIPE_NUDGE_TEXT on every nudge surface', () => {
 describe('recipe adoption through the registered server', () => {
   async function withServer(transport: 'stdio' | 'http', run: (mcp: Client) => Promise<void>): Promise<void> {
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE_URL });
-    const server = await createPostEngineerMcpServer(api, transport);
+    const server = createPostEngineerMcpServer(api, transport);
     fetchMock.mockClear();
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 'test-client', version: '0.0.0' });

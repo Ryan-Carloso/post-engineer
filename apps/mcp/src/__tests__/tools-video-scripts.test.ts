@@ -206,7 +206,7 @@ describe('scripts create source shape', () => {
 
   it('advertises a source URL without promising redirect handling', async () => {
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: 'https://api.example.test' });
-    const server = await createPostEngineerMcpServer(api, 'stdio');
+    const server = createPostEngineerMcpServer(api, 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);

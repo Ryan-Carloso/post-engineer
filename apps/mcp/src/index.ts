@@ -21,14 +21,55 @@ const { default: pkg } = await import('../package.json', { with: { type: 'json' 
 export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
-export async function createPostEngineerMcpServer(client?: PostEngineerClient, transport: McpTransportKind = 'stdio'): Promise<McpServer> {
-  const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
-  let catalogText: string | undefined;
+const catalogByCredential = new Map<string, Promise<string>>();
+const catalogByClient = new WeakMap<object, Promise<string>>();
+
+async function fetchPromptCatalog(client: PostEngineerClient): Promise<string> {
   try {
-    catalogText = formatPromptCatalog(await listPrompts(apiClient));
+    return formatPromptCatalog(await listPrompts(client));
   } catch (error) {
     console.error('Failed to load prompt catalog:', error);
+    return '';
   }
+}
+
+function loadPromptCatalog(client: PostEngineerClient): Promise<string> {
+  let credential: string | null = null;
+  try {
+    const authorization = client.getHeaders(false).Authorization;
+    if (authorization !== undefined) credential = `${client.baseUrl}|${authorization}`;
+  } catch {
+    credential = null;
+  }
+  if (credential !== null) {
+    const cached = catalogByCredential.get(credential);
+    if (cached !== undefined) return cached;
+    const pending = fetchPromptCatalog(client);
+    catalogByCredential.set(credential, pending);
+    return pending;
+  }
+  const cached = catalogByClient.get(client);
+  if (cached !== undefined) return cached;
+  const pending = fetchPromptCatalog(client);
+  catalogByClient.set(client, pending);
+  return pending;
+}
+
+export async function createPostEngineerMcpServerWithCatalog(
+  client?: PostEngineerClient,
+  transport: McpTransportKind = 'stdio',
+): Promise<McpServer> {
+  const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
+  const catalogText = await loadPromptCatalog(apiClient);
+  return createPostEngineerMcpServer(apiClient, transport, catalogText === '' ? undefined : catalogText);
+}
+
+export function createPostEngineerMcpServer(
+  client?: PostEngineerClient,
+  transport: McpTransportKind = 'stdio',
+  catalogText?: string,
+): McpServer {
+  const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
   const server = new McpServer(
     {
       name: 'post-engineer-mcp',
@@ -66,13 +107,13 @@ export async function main() {
     const authOptions = parseHttpAuthOptions(process.env);
     const apiKey = authOptions !== null ? process.env.POST_ENGINEER_API_KEY : requireApiKey();
     await serveHttpTransport(
-      (auth) => createPostEngineerMcpServer(new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }), 'http'),
+      (auth) => createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }), 'http'),
       httpOptions,
       authOptions,
     );
     return;
   }
-  const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: requireApiKey() }));
+  const server = await createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: requireApiKey() }));
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

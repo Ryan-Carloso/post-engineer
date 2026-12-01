@@ -260,7 +260,9 @@ Prompts are served through MCP **tools** only: `prompts (action: list)` lists th
 (slug/title/description) and `prompts (action: get)` returns one prompt's full text by
 `slug`, with optional persona, account and topic run context. At startup the server
 reads `GET /api/prompts` once and appends the catalog (capped) to the `prompts` tool
-description; a failed fetch is logged and startup still succeeds. The list and the text are
+description; only trusted rows appear there (your own prompts and verified prompts —
+unverified community prompts stay available through `prompts (action: list | get)`,
+never as tool-description text). A failed fetch is logged and startup still succeeds. The list and the text are
 fetched from the web API (`GET /api/prompts`, `GET /api/prompts/{slug}`),
 so a prompt edit reaches every install without a package update. Prompts live
 only in the database (`user_prompts`); there is no prompt text in git. Writes that

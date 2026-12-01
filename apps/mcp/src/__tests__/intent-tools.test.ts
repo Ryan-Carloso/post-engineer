@@ -30,7 +30,7 @@ function setup(routes: Record<string, unknown>): { call: (name: string, args: Re
     seen,
     async call(name, args) {
       const seenStart = seen.length;
-      const server = await createPostEngineerMcpServer(api, 'stdio');
+      const server = createPostEngineerMcpServer(api, 'stdio');
       seen.splice(seenStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
@@ -132,7 +132,7 @@ describe('accounts', () => {
         return Response.json(parsed.pathname === '/api/account' && (init.method ?? 'GET') === 'GET' ? accounts : { success: true });
       }),
     );
-    const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE }), 'stdio');
+    const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE }), 'stdio');
     seen.length = 0;
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 't', version: '0.0.0' });
@@ -200,7 +200,7 @@ describe('malformed API payloads are reported, not turned into empty results', (
   it('passes an accounts failure through when filtering by provider', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('boom', { status: 500 })));
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
-    const server = await createPostEngineerMcpServer(api, 'stdio');
+    const server = createPostEngineerMcpServer(api, 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);

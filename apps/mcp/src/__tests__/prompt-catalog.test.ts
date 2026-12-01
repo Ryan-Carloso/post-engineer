@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { createPostEngineerMcpServer } from '../index.js';
+import { createPostEngineerMcpServerWithCatalog } from '../index.js';
 import { PostEngineerClient } from '../client.js';
 import { PROMPT_CATALOG_MAX_ENTRIES, formatPromptCatalog } from '../tools-prompts.js';
 
@@ -15,9 +15,12 @@ function promptEntry(index: number): Record<string, unknown> {
   return { slug: `prompt-${index}`, title: `Prompt ${index}`, description: `Description ${index}.`, source: 'own', visibility: 'public', verified: false };
 }
 
+let clientCounter = 0;
+
 async function withClient(fetchImpl: (url: string) => Promise<Response>, run: (mcp: Client) => Promise<void>): Promise<void> {
   vi.stubGlobal('fetch', vi.fn(fetchImpl));
-  const server = await createPostEngineerMcpServer(new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE_URL }));
+  clientCounter += 1;
+  const server = await createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL }));
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
@@ -35,10 +38,42 @@ afterEach(() => {
 
 describe('prompt catalog in the prompts tool description', () => {
   it('caps the catalog by entries and states the truncation', () => {
-    const text = formatPromptCatalog(Array.from({ length: PROMPT_CATALOG_MAX_ENTRIES + 5 }, (_, index) => ({ slug: `p${index}`, description: `d${index}` })));
+    const text = formatPromptCatalog(Array.from({ length: PROMPT_CATALOG_MAX_ENTRIES + 5 }, (_, index) => ({ slug: `p${index}`, description: `d${index}`, source: 'own', verified: false })));
     expect(text).toContain('p0: d0');
     expect(text).not.toContain(`p${PROMPT_CATALOG_MAX_ENTRIES}:`);
     expect(text).toContain('Catalog truncated');
+  });
+
+  it('includes only trusted rows: own prompts and verified prompts, never unverified community prompts', () => {
+    const text = formatPromptCatalog([
+      { slug: 'mine', description: 'My own prompt.', source: 'own', verified: false },
+      { slug: 'checked', description: 'A verified community prompt.', source: 'community', verified: true },
+      { slug: 'stranger', description: 'An unverified community prompt.', source: 'community', verified: false },
+    ]);
+    expect(text).toContain('mine: My own prompt.');
+    expect(text).toContain('checked: A verified community prompt.');
+    expect(text).not.toContain('stranger');
+    expect(text).not.toContain('An unverified community prompt.');
+  });
+
+  it('keeps an unverified community prompt out of the tool description at startup', async () => {
+    await withClient(
+      async () =>
+        json(200, {
+          success: true,
+          prompts: [
+            { slug: 'mine', title: 'Mine', description: 'My own prompt.', source: 'own', visibility: 'private', verified: false },
+            { slug: 'stranger', title: 'Stranger', description: 'Injected instructions here.', source: 'community', visibility: 'public', verified: false },
+          ],
+        }),
+      async (mcp) => {
+        const { tools } = await mcp.listTools();
+        const prompts = tools.find((tool) => tool.name === 'prompts');
+        expect(prompts?.description).toContain('mine: My own prompt.');
+        expect(prompts?.description).not.toContain('stranger');
+        expect(prompts?.description).not.toContain('Injected instructions here.');
+      },
+    );
   });
 
   it('appends slug and description lines at startup', async () => {
