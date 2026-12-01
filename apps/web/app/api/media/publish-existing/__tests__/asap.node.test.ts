@@ -39,7 +39,7 @@ vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
 
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 
-import { PartialPublishError, publishExistingMediaAsap, publishHeldMedia } from '../asap';
+import { PartialPublishError, asapReplayResponse, publishExistingMediaAsap, publishHeldMedia } from '../asap';
 
 describe('PartialPublishError', () => {
   it('scrubs the upstream error text in its message and keeps the raw cause', () => {
@@ -215,6 +215,36 @@ describe('publishExistingMediaAsap near-duplicate copy warning', () => {
 
   it('omits warnings when the copy is new', async () => {
     const response = await publishExistingMediaAsap(imageCtx(), null);
+
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+});
+
+describe('asapReplayResponse', () => {
+  it('keeps the near-duplicate copy warning on a ledger replay', async () => {
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Held image', similarity: 0.75 },
+    };
+    const input = {
+      media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
+      publishing: { mode: 'asap', providers: ['youtube'] },
+    } as unknown as Parameters<typeof asapReplayResponse>[0];
+    const ledger = { client: {} as never, partitions: new Map() } as unknown as Parameters<typeof asapReplayResponse>[3];
+
+    const response = asapReplayResponse(input, 'user-1', 'log-1', ledger, copyWarning);
+
+    await expect(response.json()).resolves.toMatchObject({ replayed: true, warnings: [copyWarning] });
+  });
+
+  it('omits warnings when the copy is new', async () => {
+    const input = {
+      media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
+      publishing: { mode: 'asap', providers: ['youtube'] },
+    } as unknown as Parameters<typeof asapReplayResponse>[0];
+    const ledger = { client: {} as never, partitions: new Map() } as unknown as Parameters<typeof asapReplayResponse>[3];
+
+    const response = asapReplayResponse(input, 'user-1', 'log-1', ledger);
 
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
   });

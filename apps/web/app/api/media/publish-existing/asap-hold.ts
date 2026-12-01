@@ -36,6 +36,7 @@ export async function replayAsapHold(
   scheduleId: string,
   userId: string,
   route: string,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): Promise<NextResponse | null> {
   const loaded = await loadReplaySlots(supabase, scheduleId, userId, route, 'id, slot_at, status');
   if (loaded === null) return null;
@@ -48,6 +49,7 @@ export async function replayAsapHold(
       status: typeof first.status === 'string' ? first.status : 'awaiting_approval',
     },
     true,
+    copyWarning,
   );
 }
 
@@ -81,7 +83,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   if (scheduleError) {
     await discardStagedImage(supabase, media, scheduleId, userId);
     if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replayAsapHold(supabase, scheduleId, userId, route);
+      const replay = await replayAsapHold(supabase, scheduleId, userId, route, ctx.copyWarning);
       if (replay !== null) return replay;
     }
     logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });

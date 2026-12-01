@@ -98,7 +98,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   if (scheduleError) {
     await discardStagedImage(supabase, media, scheduleId, userId);
     if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning);
+      const replay = await replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
       if (replay !== null) return replay;
     }
     logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
@@ -212,12 +212,19 @@ async function postHandler(request: Request): Promise<NextResponse> {
   );
   const reconnectWarning = resolved instanceof NextResponse ? null : resolved.reconnectWarning;
   const idem = resolveIdempotency(userId, input.idempotencyKey, request, PUBLISH_EXISTING_NAMESPACE);
+  const copyWarning = await nearDuplicateCopyWarning(supabase, auth, {
+    userId,
+    personaId,
+    title: input.title,
+    description: input.description,
+    excludeScheduleId: idem.scheduleId,
+  });
   if (input.publishing.mode === 'scheduled') {
-    const replay = await replaySchedule(supabase, idem.scheduleId, userId, ROUTE, reconnectWarning);
+    const replay = await replaySchedule(supabase, idem.scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
     if (replay !== null) return replay;
   }
   if (input.publishing.mode === 'asap' && auth.approvalMode === 'approval') {
-    const holdReplay = await replayAsapHold(supabase, idem.scheduleId, userId, ROUTE);
+    const holdReplay = await replayAsapHold(supabase, idem.scheduleId, userId, ROUTE, copyWarning);
     if (holdReplay !== null) return holdReplay;
   }
   if (resolved instanceof NextResponse) return resolved;
@@ -234,7 +241,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
         code: ERROR_CODES.INTERNAL_ERROR,
       });
     }
-    if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger);
+    if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger, copyWarning);
   }
 
   const verified = await verifyMedia(supabase, auth, input);
@@ -262,12 +269,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const copyWarning = await nearDuplicateCopyWarning(supabase, auth, {
-    userId,
-    personaId,
-    title: input.title,
-    description: input.description,
-  });
   const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, approvalMode: auth.approvalMode ?? 'yolo', ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);

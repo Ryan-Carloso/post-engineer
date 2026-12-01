@@ -126,13 +126,14 @@ export function asapReplayResponse(
   userId: string,
   logId: string,
   ledger: AsapLedger,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): NextResponse {
   const publishes = [...ledger.partitions.entries()].map(([provider, partition]) => ({
     provider,
     success: false,
     results: mergePartitionResults(partition, []),
   }));
-  return asapResponse(input, userId, logId, publishes, true);
+  return asapResponse(input, userId, logId, publishes, true, copyWarning);
 }
 
 async function publishToProvider(

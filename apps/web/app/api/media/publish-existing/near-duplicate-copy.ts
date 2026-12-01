@@ -25,6 +25,7 @@ interface NearDuplicateCopyInput {
   personaId: string | null;
   title: string;
   description: string;
+  excludeScheduleId?: string;
 }
 
 function readablePersona(auth: PersonaScopeContext, personaId: string | null): { personaId: string | null } | null {
@@ -54,6 +55,7 @@ async function loadRecentCopy(
   supabase: SupabaseClient,
   userId: string,
   personaId: string | null,
+  excludeScheduleId?: string,
 ): Promise<CopyCandidate[]> {
   const schedules = supabase.from('schedules').select('id').eq('user_id', userId);
   const { data: scheduleRows, error: schedulesError } = await (personaId === null
@@ -66,7 +68,7 @@ async function loadRecentCopy(
   const scheduleIds = (Array.isArray(scheduleRows) ? scheduleRows : [])
     .slice(0, NEAR_DUPLICATE_COPY_RECENT_POSTS)
     .map(scheduleIdOf)
-    .filter((id): id is string => id !== null);
+    .filter((id): id is string => id !== null && id !== excludeScheduleId);
   if (scheduleIds.length === 0) return [];
 
   const { data: postRows, error: postsError } = await supabase
@@ -94,7 +96,7 @@ export async function nearDuplicateCopyWarning(
   if (readable === null) return null;
   let candidates: CopyCandidate[];
   try {
-    candidates = await loadRecentCopy(supabase, input.userId, readable.personaId);
+    candidates = await loadRecentCopy(supabase, input.userId, readable.personaId, input.excludeScheduleId);
   } catch (error) {
     logger.error('[publish-existing] near-duplicate copy read failed', error, {
       userId: input.userId,

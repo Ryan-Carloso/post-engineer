@@ -193,4 +193,34 @@ describe('nearDuplicateCopyWarning', () => {
       { userId: USER_ID, personaId: null },
     );
   });
+
+  it('does not match the post against its own schedule on a retry', async () => {
+    const { client, calls } = fakeSupabase({
+      schedules: { data: [{ id: 'sch-own' }], error: null },
+      scheduled_posts: { data: [post('slot-own', COPY.description, COPY.title)], error: null },
+    });
+
+    await expect(
+      nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, excludeScheduleId: 'sch-own', ...COPY }),
+    ).resolves.toBeNull();
+    expect(calls.scheduled_posts).toEqual([]);
+  });
+
+  it('still matches other schedules when its own schedule is excluded', async () => {
+    const { client, calls } = fakeSupabase({
+      schedules: { data: [{ id: 'sch-own' }, { id: 'sch-2' }], error: null },
+      scheduled_posts: { data: [post('slot-dup', COPY.description, COPY.title)], error: null },
+    });
+
+    const warning = await nearDuplicateCopyWarning(client, {}, {
+      userId: USER_ID,
+      personaId: PERSONA,
+      excludeScheduleId: 'sch-own',
+      ...COPY,
+    });
+
+    expect(warning).toMatchObject({ similarPost: { id: 'slot-dup' } });
+    const scheduleFilter = calls.scheduled_posts.find((call) => call[0] === 'in' && call[1] === 'schedule_id');
+    expect(scheduleFilter?.[2]).toEqual(['sch-2']);
+  });
 });

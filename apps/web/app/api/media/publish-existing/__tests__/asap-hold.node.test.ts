@@ -228,6 +228,27 @@ describe('replayAsapHold', () => {
     expect(response).toBeNull();
     expect(client.__deletedSchedules).toHaveLength(0);
   });
+
+  it('keeps the near-duplicate copy warning on an idempotent replay', async () => {
+    const client = fakeSupabase({
+      existingSchedule: { id: SCHEDULE_ID, created_at: new Date().toISOString() },
+      existingSlots: [{ id: 'slot-1', slot_at: new Date().toISOString(), status: 'awaiting_approval' }],
+    });
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Hold video', similarity: 0.9 },
+    };
+
+    const response = await replayAsapHold(
+      client as never,
+      SCHEDULE_ID,
+      USER_ID,
+      'POST /api/media/publish-existing',
+      copyWarning,
+    );
+
+    await expect(response?.json()).resolves.toMatchObject({ replayed: true, warnings: [copyWarning] });
+  });
 });
 
 describe('scheduleAsapHold', () => {

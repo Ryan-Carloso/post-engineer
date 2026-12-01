@@ -46,8 +46,9 @@ vi.mock('../near-duplicate-copy', () => ({ nearDuplicateCopyWarning: vi.fn() }))
 
 import { POST } from '../route';
 import { publishExistingMediaAsap } from '../asap';
-import { scheduleAsapHold } from '../asap-hold';
+import { scheduleAsapHold, replayAsapHold } from '../asap-hold';
 import { nearDuplicateCopyWarning } from '../near-duplicate-copy';
+import { replaySchedule } from '../replay';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
@@ -141,7 +142,13 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
     expect(nearDuplicateCopyWarning).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ userId: USER_ID }),
-      { userId: USER_ID, personaId: PERSONA_ID, title: 'Porto walk', description: 'Walking the riverside at dawn.' },
+      {
+        userId: USER_ID,
+        personaId: PERSONA_ID,
+        title: 'Porto walk',
+        description: 'Walking the riverside at dawn.',
+        excludeScheduleId: expect.any(String),
+      },
     );
   });
 
@@ -178,5 +185,32 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
     await post(body('asap'));
 
     expect(scheduleAsapHold).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), expect.any(String));
+  });
+
+  it('passes the warning to the scheduled replay so a retry keeps it', async () => {
+    await post(body('scheduled'));
+
+    expect(replaySchedule).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      USER_ID,
+      'POST /api/media/publish-existing',
+      null,
+      COPY_WARNING,
+    );
+  });
+
+  it('passes the warning to the approval-hold replay so a retry keeps it', async () => {
+    authAs({ isApiKey: true, approvalMode: 'approval' });
+
+    await post(body('asap'));
+
+    expect(replayAsapHold).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      USER_ID,
+      'POST /api/media/publish-existing',
+      COPY_WARNING,
+    );
   });
 });
