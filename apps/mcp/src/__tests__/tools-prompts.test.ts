@@ -384,7 +384,7 @@ describe('prompts from users', () => {
     fetchMock.mockResolvedValueOnce(userPrompt('own'));
     const result = await handleGetPrompt(client(), { slug: 'their-prompt' });
     expect(textOf(result)).toBe(
-      `Follow these steps.\n\nWhen you schedule a post written from this prompt with publish_video (action: publish_existing), pass promptVersionId: "${VERSION_ID}", so experiments (action: results) can compare this prompt.`,
+      `Follow these steps.\n\nWhen you schedule a post written from this prompt with scripts (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${VERSION_ID}", so experiments (action: results) can compare this prompt.`,
     );
   });
 
