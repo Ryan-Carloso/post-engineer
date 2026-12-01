@@ -79,7 +79,7 @@ export default function ApiKeyPermissionsForm({
     setGrants((current) => current.map((grant) => {
       if (grant.personaId !== selectedId) return grant;
       const scopes = on ? [...grant.scopes, scope] : grant.scopes.filter((item) => item !== scope);
-      return { ...grant, scopes: PIPELINE_SCOPES.filter((item) => scopes.includes(item)) };
+      return { ...grant, scopes };
     }));
   };
 

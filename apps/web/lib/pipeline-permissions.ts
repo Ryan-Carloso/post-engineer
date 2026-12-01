@@ -3,7 +3,6 @@ import type { ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import {
   DEFAULT_PERSONA_SCOPES,
-  LEGACY_APPROVAL_SCOPES,
   PIPELINE_SCOPES,
   isPipelineScope,
   type PipelineScope,
@@ -22,8 +21,12 @@ export interface PermissionRow {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function isPersonaUuid(value: string): boolean {
+export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
+}
+
+export function isPersonaUuid(value: string): boolean {
+  return isUuid(value);
 }
 
 export function normalizeScopes(values: readonly string[]): PipelineScope[] {
@@ -32,10 +35,6 @@ export function normalizeScopes(values: readonly string[]): PipelineScope[] {
     if (values.includes(value)) scopes.push(value);
   }
   return scopes;
-}
-
-export function scopesForApprovalMode(mode: ApprovalMode): PipelineScope[] {
-  return mode === 'yolo' ? [...PIPELINE_SCOPES] : [...LEGACY_APPROVAL_SCOPES];
 }
 
 export function approvalModeForGrants(grants: readonly PersonaGrant[]): ApprovalMode {
@@ -93,7 +92,7 @@ export function grantsFromRows(rows: readonly PermissionRow[]): Map<string, Pers
 }
 
 export function missingScope(grants: readonly PersonaGrant[] | null, personaId: string, scope: PipelineScope): boolean {
-  if (grants === null) return false;
+  if (grants === null) return true;
   const grant = grants.find((item) => item.personaId === personaId);
   if (grant === undefined) return true;
   return !grant.scopes.includes(scope);
@@ -109,7 +108,7 @@ export async function loadKeyGrants(
     .eq('api_key_id', keyId);
   if (error) return { grants: null, error };
   const rows = (data ?? []) as PermissionRow[];
-  if (rows.length === 0) return { grants: null, error: null };
+  if (rows.length === 0) return { grants: [], error: null };
   return { grants: grantsFromRows(rows).get(keyId) ?? [], error: null };
 }
 

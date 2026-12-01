@@ -4,7 +4,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
 import { isPipelineStatus } from '@/lib/pipeline-contract';
-import { isPersonaUuid } from '@/lib/pipeline-permissions';
+import { isUuid } from '@/lib/pipeline-permissions';
 import { pipelineFailureResponse } from '@/lib/pipeline-http';
 import { updatePipelinePost } from '@/lib/pipeline-posts';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -14,7 +14,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 function decodePostId(raw: string): string | null {
   try {
     const decoded = decodeURIComponent(raw);
-    return isPersonaUuid(decoded) ? decoded : null;
+    return isUuid(decoded) ? decoded : null;
   } catch (error) {
     logger.warn('[pipeline] post id was not decodable', { cause: serializeCause(error) });
     return null;
