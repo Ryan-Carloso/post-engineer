@@ -562,8 +562,59 @@ describe('MetricsPage', () => {
     expect(screen.getByText('metrics.statEngagement')).toBeInTheDocument();
     expect(screen.getByText('metrics.statMeasurementsHint')).toBeInTheDocument();
     expect(screen.getByText('metrics.statEngagementHint')).toBeInTheDocument();
+    expect(screen.getByText('metrics.statMeasurements').parentElement?.querySelector('svg')).toBeNull();
+    expect(screen.getByText('metrics.statTotalViews').parentElement?.querySelector('svg')).toBeNull();
+    expect(screen.getByText('metrics.statEngagement').parentElement?.querySelector('svg')).toBeNull();
     expect(screen.getByText('metrics.windowCaption')).toBeInTheDocument();
     expect(screen.queryByText(/metrics\.asOf/)).toBeNull();
+  });
+
+  it('draws a hidden sparkline and a publish-day trend once three publish days exist', async () => {
+    const published = (day: number): string => new Date(2026, 9, day, 12, 0, 0, 0).toISOString();
+    stubMetricsFetch({
+      success: true,
+      rows: [
+        row({ postId: 'a', externalId: 'a', publishedAt: published(19), views: 10, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'b', externalId: 'b', publishedAt: published(20), views: 20, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'c', externalId: 'c', publishedAt: published(21), views: 40, likes: 1, comments: 0, saves: 0 }),
+      ],
+      truncated: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.statMeasurements')).toBeInTheDocument());
+    expect(screen.getByText('metrics.statMeasurements').parentElement?.parentElement).toHaveClass('grid-cols-1', 'sm:grid-cols-3');
+    for (const label of ['metrics.statMeasurements', 'metrics.statTotalViews', 'metrics.statEngagement']) {
+      const tile = screen.getByText(label).parentElement;
+      const svg = tile?.querySelector('svg');
+      expect(svg).not.toBeNull();
+      expect(svg).toHaveAttribute('aria-hidden', 'true');
+      expect(tile?.querySelector('.text-2xl')?.closest('svg')).toBeNull();
+    }
+    expect(screen.getByText('metrics.statMeasurements').parentElement).toHaveTextContent('3');
+    expect(screen.getByText('metrics.statTotalViews').parentElement).toHaveTextContent('70');
+    expect(screen.getByText('metrics.statEngagement').parentElement).toHaveTextContent('3');
+    expect(screen.getAllByText('metrics.sparklineFlat')).toHaveLength(2);
+    expect(screen.getByText('metrics.sparklineRising')).toBeInTheDocument();
+    expect(screen.queryByText('metrics.statMeasurementsHint')).toBeNull();
+    expect(screen.queryByText('metrics.statEngagementHint')).toBeNull();
+    expect(screen.queryByText(/last 7/i)).toBeNull();
+  });
+
+  it('labels a falling views series across publish days', async () => {
+    const published = (day: number): string => new Date(2026, 9, day, 12, 0, 0, 0).toISOString();
+    stubMetricsFetch({
+      success: true,
+      rows: [
+        row({ postId: 'a', externalId: 'a', publishedAt: published(19), views: 40, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'b', externalId: 'b', publishedAt: published(20), views: 20, likes: 1, comments: 0, saves: 0 }),
+        row({ postId: 'c', externalId: 'c', publishedAt: published(21), views: 10, likes: 1, comments: 0, saves: 0 }),
+      ],
+      truncated: false,
+    });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.sparklineFalling')).toBeInTheDocument());
+    expect(screen.getAllByText('metrics.sparklineFlat')).toHaveLength(2);
+    expect(screen.getByText('metrics.statTotalViews').parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('hides the total tiles when no videos were measured', async () => {

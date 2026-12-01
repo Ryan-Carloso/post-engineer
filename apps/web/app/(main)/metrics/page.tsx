@@ -32,11 +32,18 @@ import {
   type MetricsRowView,
 } from '@/lib/metrics/metrics-query';
 import { sortByViews, summarize, useMetricsQuery } from '@/lib/metrics/metrics-dashboard';
+import { sparkline, type SparklineTrend } from '@/lib/metrics/metrics-sparkline-data';
 
 const WINDOW_LABEL_KEYS: Record<MetricsQuery['window'], TranslationKey> = {
   '24h': 'metrics.window24h',
   '7d': 'metrics.window7d',
   '28d': 'metrics.window28d',
+};
+
+const TREND_HINT_KEYS: Record<SparklineTrend, TranslationKey> = {
+  rising: 'metrics.sparklineRising',
+  flat: 'metrics.sparklineFlat',
+  falling: 'metrics.sparklineFalling',
 };
 
 const EMPTY_QUERY: MetricsQuery = { window: '24h', personaId: null, accountId: null, provider: null };
@@ -104,6 +111,13 @@ function MetricsPageContent(): React.ReactElement {
   const asOf = result !== undefined && result.success ? result.asOf : null;
   const summary = summarize(rows);
   const sorted = useMemo(() => sortByViews(rows), [rows]);
+  const tiles = useMemo(() => ({
+    measurements: sparkline(rows, 'measurements'),
+    views: sparkline(rows, 'views'),
+    engagement: sparkline(rows, 'engagement'),
+  }), [rows]);
+  const trendHint = (trend: SparklineTrend | null): string | undefined =>
+    trend === null ? undefined : t(TREND_HINT_KEYS[trend]);
 
   const personaLabel = (id: string | null): string =>
     id === null || id === METRICS_NONE ? t('metrics.noPersona') : personaNames.get(id) ?? t('metrics.unknownPersona');
@@ -210,13 +224,20 @@ function MetricsPageContent(): React.ReactElement {
               <StatTile
                 label={t('metrics.statMeasurements')}
                 value={formatNumber(summary.measurements)}
-                hint={t('metrics.statMeasurementsHint')}
+                hint={trendHint(tiles.measurements.trend) ?? t('metrics.statMeasurementsHint')}
+                series={tiles.measurements.points}
               />
-              <StatTile label={t('metrics.statTotalViews')} value={formatNumber(summary.views)} />
+              <StatTile
+                label={t('metrics.statTotalViews')}
+                value={formatNumber(summary.views)}
+                hint={trendHint(tiles.views.trend)}
+                series={tiles.views.points}
+              />
               <StatTile
                 label={t('metrics.statEngagement')}
                 value={formatNumber(summary.engagement)}
-                hint={t('metrics.statEngagementHint')}
+                hint={trendHint(tiles.engagement.trend) ?? t('metrics.statEngagementHint')}
+                series={tiles.engagement.points}
               />
             </div>
           )}

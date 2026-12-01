@@ -47,6 +47,27 @@ function interceptMetrics(body: unknown, statusCode = 200): void {
   cy.intercept('GET', '/api/metrics**', { statusCode, body }).as('getMetrics');
 }
 
+function rowOnDay(publishedAt: string, views: number, likes: number): Record<string, unknown> {
+  return {
+    ...ROWS[0],
+    postId: `post-${publishedAt}`,
+    externalId: `video-${publishedAt}`,
+    publishedAt,
+    views,
+    likes,
+    comments: 0,
+    saves: 0,
+    analyticsViews: null,
+    engagedViews: null,
+    stayedToWatchPct: null,
+    averageViewDurationSeconds: null,
+    averageViewPercentage: null,
+    contentType: null,
+    analyticsStatus: null,
+    provisional: false,
+  };
+}
+
 describe('metrics dashboard', () => {
   beforeEach(() => {
     cy.loginE2EUser();
@@ -166,6 +187,38 @@ describe('metrics dashboard', () => {
     cy.contains('Maior queda em 0:00 (abertura): de 100% para 70% do público assistindo.').should('be.visible');
     cy.contains('button', 'Esconder curva de retenção').click();
     cy.get('.recharts-wrapper').should('have.length', 0);
+  });
+
+  it('draws a sparkline and a trend hint when posts span three publish days', () => {
+    interceptMetrics({
+      success: true,
+      truncated: false,
+      rows: [
+        rowOnDay('2026-10-18T15:00:00Z', 10, 100),
+        rowOnDay('2026-10-19T15:00:00Z', 40, 20),
+        rowOnDay('2026-10-20T15:00:00Z', 200, 10),
+      ],
+    });
+    cy.visit('/metrics');
+    cy.wait('@getMetrics');
+
+    cy.contains('p', 'Medições').parent().within(() => {
+      cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
+      cy.contains('Estável entre os dias de publicação').should('be.visible');
+      cy.contains('Uma por vídeo por rede').should('not.exist');
+      cy.contains('p', '3').should('be.visible');
+    });
+    cy.contains('p', 'Total de views').parent().within(() => {
+      cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
+      cy.contains('Em alta entre os dias de publicação').should('be.visible');
+      cy.contains('p', '250').should('be.visible');
+    });
+    cy.contains('p', 'Total de engajamento').parent().within(() => {
+      cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
+      cy.contains('Em queda entre os dias de publicação').should('be.visible');
+      cy.contains('Curtidas + comentários + salvamentos').should('not.exist');
+      cy.contains('p', '130').should('be.visible');
+    });
   });
 
   it('shows the empty state when nothing was measured', () => {
