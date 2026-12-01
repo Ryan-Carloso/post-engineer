@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import { createHmac, randomBytes } from 'node:crypto';
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
@@ -23,7 +22,6 @@ export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
 const PROMPT_CATALOG_CACHE_MAX_ENTRIES = 256;
-const promptCatalogCacheKey = randomBytes(32);
 const catalogByCredential = new Map<string, Promise<string>>();
 const catalogByClient = new WeakMap<object, Promise<string>>();
 
@@ -45,7 +43,7 @@ function loadPromptCatalog(client: PostEngineerClient): Promise<string> {
     catalogByClient.set(client, pending);
     return pending;
   }
-  const credential = createHmac('sha256', promptCatalogCacheKey).update(`${client.baseUrl}|${authorization}`).digest('hex');
+  const credential = `${client.baseUrl}|${authorization}`;
   const cached = catalogByCredential.get(credential);
   if (cached !== undefined) {
     catalogByCredential.delete(credential);
