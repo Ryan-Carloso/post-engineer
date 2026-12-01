@@ -68,6 +68,7 @@ export function parseStatusLimit(value: string | null): number {
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
 export const RANGE_STATUSES = [
+  'pending',
   'ready',
   'awaiting_approval',
   'publishing',
@@ -126,6 +127,7 @@ const StatusSlotSchema = z.object({
   id: z.string(),
   slot_at: z.string(),
   status: z.enum([
+    'pending',
     'ready',
     'awaiting_approval',
     'publishing',
@@ -134,6 +136,7 @@ const StatusSlotSchema = z.object({
     'expired',
     'cancelled',
   ]),
+  pipeline_status: z.string().nullable().optional(),
   title: z.string().nullable(),
   description: z.string().nullable().optional(),
   error: z.string().nullable(),

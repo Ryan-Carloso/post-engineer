@@ -457,7 +457,7 @@ describe('GET query contracts', () => {
       'id, slot_at, status, title, error, published_at, schedule_id',
     );
     expect(client.chain.select).toHaveBeenCalledWith(
-      'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes',
+      'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, pipeline_status',
     );
     expect(client.chain.select).toHaveBeenCalledWith('id');
   });
@@ -872,6 +872,7 @@ describe('GET range mode', () => {
       { id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null},
       { id: 'b', slot_at: '2026-11-03T10:00:00Z', status: 'published', title: 'B', schedule_id: 's1', error: null, published_at: null},
       { id: 'c', slot_at: '2026-11-04T10:00:00Z', status: 'expired', title: 'C', schedule_id: 's1', error: null, published_at: null},
+      { id: 'd', slot_at: '2026-11-05T10:00:00Z', status: 'pending', title: 'D', schedule_id: 's1', error: null, published_at: null, pipeline_status: 'script_awaiting_approval'},
     ];
     const client = mockRangeClient(rows);
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
@@ -886,8 +887,11 @@ describe('GET range mode', () => {
       ['a', 'ready'],
       ['b', 'published'],
       ['c', 'expired'],
+      ['d', 'pending'],
     ]);
+    expect(body.slots[3].pipeline_status).toBe('script_awaiting_approval');
     expect(RANGE_STATUSES).toContain('expired');
+    expect(RANGE_STATUSES).toContain('pending');
     expect(body.upcoming).toBeUndefined();
     expect(client.chain.eq).toHaveBeenCalledWith('user_id', USER_ID);
     expect(client.chain.gte).toHaveBeenCalledWith('slot_at', FROM);

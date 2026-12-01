@@ -19,7 +19,7 @@ import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
 const RESULT_SELECT =
-  'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes';
+  'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, pipeline_status';
 
 function withPostUrl<T extends { id?: unknown }>(slots: T[]): (T & { postUrl: string | null })[] {
   return slots.map((slot) => ({
