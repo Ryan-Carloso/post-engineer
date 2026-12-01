@@ -127,7 +127,7 @@ describe('parseIsoDurationSeconds', () => {
   });
 
   it('rejects missing, zero and malformed durations instead of guessing', () => {
-    for (const value of [undefined, null, 42, '', 'P', 'PT', 'P0D', 'PT0S', 'PT1.5S', 'PT-1S', 'pt1m', '1M', 'PT1M5', ' PT5S', 'P1W', 'PT99999999999999999999S']) {
+    for (const value of [undefined, null, 42, '', 'P', 'PT', 'P0D', 'P1DT', 'PT0S', 'PT1.5S', 'PT-1S', 'pt1m', '1M', 'PT1M5', ' PT5S', 'P1W', 'PT99999999999999999999S']) {
       expect(parseIsoDurationSeconds(value)).toBeNull();
     }
   });
