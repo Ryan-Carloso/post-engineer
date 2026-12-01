@@ -164,6 +164,45 @@ describe('Posts approval queue', () => {
     );
   });
 
+  it('paints awaiting-approval posts amber and filters the calendar to them', () => {
+    const ready = {
+      id: 'slot-e2e-ready',
+      schedule_id: SCHEDULE_ID,
+      slot_at: new Date().toISOString(),
+      status: 'ready',
+      title: 'Ready video',
+      description: 'Goes out.',
+      media: { kind: 'image', url: null, contentType: 'image/jpeg' },
+    };
+    cy.intercept('GET', '/api/schedule/status*', (req) => {
+      const awaiting = [freshSlot(), expiredSlot(), asapSlot()].filter((slot) => !decided.has(slot.id));
+      if (req.url.includes('limit=')) {
+        req.reply({ success: true, upcoming: awaiting, recent: [], hasAnyPost: true });
+      } else {
+        req.reply({ success: true, slots: [...awaiting, ready], truncated: false });
+      }
+    }).as('statusMixed');
+    cy.visit('/posts', {
+      onBeforeLoad(win) {
+        win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
+        win.localStorage.setItem('social-hub-locale', 'pt');
+      },
+    });
+
+    cy.get('[aria-label="Legenda do calendário"]', { timeout: 20000 }).should('contain', 'Aguardando aprovação');
+    cy.contains('[data-awaiting-approval="true"]', 'Held video', { timeout: 20000 })
+      .should('have.class', 'bg-event-yellow-bg')
+      .find('.bg-event-yellow-border')
+      .should('exist');
+    cy.contains('[data-awaiting-approval="true"]', 'Held video').find('[data-awaiting-approval-icon]').should('exist');
+    cy.contains('[data-event-id]', 'Ready video').should('not.have.attr', 'data-awaiting-approval');
+
+    cy.get('#posts-filter-status').click();
+    cy.contains('[role="option"]', 'Aguardando aprovação').click();
+    cy.contains('[data-event-id]', 'Held video').should('exist');
+    cy.contains('[data-event-id]', 'Ready video').should('not.exist');
+  });
+
   it('shows the queue with title, description, accounts and the nav badge', () => {
     visitPosts();
 

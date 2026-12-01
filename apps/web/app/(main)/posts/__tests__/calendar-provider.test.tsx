@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 vi.mock('@/lib/i18n/provider', () => {
@@ -15,7 +15,9 @@ vi.mock('@/lib/i18n/provider', () => {
 const pushMock = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: pushMock }) }));
 
+import { AWAITING_APPROVAL_BAR_CLASS, AWAITING_APPROVAL_TINT_CLASS } from '@/components/event-status-mark';
 import { PostsCalendar } from '../calendar-provider';
+import { CALENDAR_GROUP_KEY, POST_STATUS_FILTER_ORDER } from '../status';
 import type { DetailedCalendarEvent } from '@/components/calendar-types';
 
 function calendarEvent(overrides: Partial<DetailedCalendarEvent> = {}): DetailedCalendarEvent {
@@ -99,6 +101,34 @@ describe('PostsCalendar', () => {
     renderCalendar({ events: [calendarEvent({ color: 'red' })] });
     const chip = screen.getByText('Morning post').closest('[data-event-id]');
     expect(chip?.querySelector('.bg-event-red-border')).not.toBeNull();
+    expect(chip).not.toHaveAttribute('data-awaiting-approval');
+    expect(chip?.className).not.toContain(AWAITING_APPROVAL_TINT_CLASS);
+  });
+
+  it('paints an awaiting-approval chip with the amber tint, bar, clock and status name', () => {
+    renderCalendar({
+      events: [calendarEvent({ color: 'yellow', statusNote: 'Awaiting approval', title: 'Held video' })],
+    });
+    const chip = screen.getByRole('button', { name: /Held video/ });
+    expect(chip).toHaveAttribute('data-awaiting-approval', 'true');
+    expect(chip.className).toContain(AWAITING_APPROVAL_TINT_CLASS);
+    expect(chip.querySelector(`.${AWAITING_APPROVAL_BAR_CLASS}`)).not.toBeNull();
+    expect(chip.querySelector('[data-awaiting-approval-icon]')).not.toBeNull();
+    expect(chip).toHaveAccessibleName(expect.stringContaining('Awaiting approval'));
+    expect(chip.className).not.toContain('bg-event-gray-bg');
+  });
+
+  it('lists every status in the calendar legend, with the approval swatch tinted', () => {
+    renderCalendar();
+    const legend = screen.getByRole('list', { name: 'posts.calendarLegend' });
+    const labels = within(legend).getAllByRole('listitem').map((item) => item.textContent);
+    expect(labels).toEqual(POST_STATUS_FILTER_ORDER.map((group) => CALENDAR_GROUP_KEY[group]));
+    const approval = within(legend).getByText('posts.groupAwaitingApproval').closest('li');
+    expect(approval?.querySelector(`.${AWAITING_APPROVAL_TINT_CLASS}`)).not.toBeNull();
+    expect(approval?.querySelector(`.${AWAITING_APPROVAL_BAR_CLASS}`)).not.toBeNull();
+    const published = within(legend).getByText('posts.groupPublished').closest('li');
+    expect(published?.querySelector(`.${AWAITING_APPROVAL_TINT_CLASS}`)).toBeNull();
+    expect(published?.querySelector('.bg-event-green-border')).not.toBeNull();
   });
 
   it('navigates to the post detail when its chip is clicked', () => {

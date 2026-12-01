@@ -17,6 +17,7 @@ import { enUS } from "date-fns/locale";
 import { useControllableState } from "@/hooks/use-controllable-state";
 import { useToday } from "@/hooks/use-now";
 import { EventTitleFocusProvider } from "./event-title-focus-context";
+import { EventStatusMark, eventStatusNote } from "./event-status-mark";
 import {
   CalendarPeopleProvider,
   useCalendarPeopleState,
@@ -3136,6 +3137,23 @@ export function EventContentSlot({
   ...contentProps
 }: EventContentSlotProps) {
   const { renderEventContent } = useCalendarRenderSlots();
-  if (!renderEventContent) return fallback;
-  return <div className={className}>{renderEventContent(contentProps)}</div>;
+  const approvalMark =
+    eventStatusNote(contentProps.event).length > 0 ? (
+      <EventStatusMark event={contentProps.event} />
+    ) : null;
+  if (!renderEventContent) {
+    if (approvalMark === null) return fallback;
+    return (
+      <>
+        {approvalMark}
+        {fallback}
+      </>
+    );
+  }
+  return (
+    <div className={className}>
+      {approvalMark}
+      {renderEventContent(contentProps)}
+    </div>
+  );
 }

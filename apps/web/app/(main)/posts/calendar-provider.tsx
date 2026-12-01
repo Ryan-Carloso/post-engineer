@@ -7,6 +7,7 @@ import { enUS, ptBR } from 'date-fns/locale';
 import { format } from 'date-fns';
 import { CalendarProvider } from '@/components/calendar-provider';
 import { MonthView } from '@/components/month-view';
+import { CalendarLegend } from './calendar-legend';
 import type { DetailedCalendarEvent } from '@/components/calendar-types';
 import { useI18n } from '@/lib/i18n/provider';
 import type { Locale } from '@/lib/i18n';
@@ -176,6 +177,7 @@ export function PostsCalendar({
           </button>
         </div>
       </div>
+      <CalendarLegend />
       <CalendarProvider
         events={events}
         view="month"

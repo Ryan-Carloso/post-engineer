@@ -475,6 +475,12 @@ export interface CalendarEvent {
    * `CalendarInfo` its `calendarId` names), else blue.
    */
   color?: EventColor;
+  /**
+   * Short status appended to the event's accessible name ("Awaiting
+   * approval"). Month entries that carry one also draw the approval tint
+   * and a clock.
+   */
+  statusNote?: string;
 }
 
 /**
