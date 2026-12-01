@@ -52,6 +52,7 @@ describe('slotRetryState', () => {
 
   it('is null for a slot that cannot be retried', () => {
     expect(slotRetryState('published', [published], future, NOW)).toBeNull();
+    expect(slotRetryState('published', [published], past, NOW)).toBeNull();
     expect(slotRetryState('ready', [], future, NOW)).toBeNull();
   });
 });

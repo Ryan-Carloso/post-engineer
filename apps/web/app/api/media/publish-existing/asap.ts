@@ -5,6 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { accountFailure } from '@/lib/upload/account-error';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
@@ -46,7 +47,12 @@ export class PartialPublishError extends Error {
   readonly cause: unknown;
 
   constructor(publishes: ProviderPublish[], cause: unknown) {
-    super(cause instanceof Error ? cause.message : 'publish-existing stopped part-way through its providers');
+    super(
+      scrubErrorText(
+        cause instanceof Error ? cause.message : 'publish-existing stopped part-way through its providers',
+        200,
+      ),
+    );
     this.name = 'PartialPublishError';
     this.publishes = publishes;
     this.cause = cause;

@@ -38,6 +38,23 @@ vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
 });
 
 import { PartialPublishError, publishHeldMedia } from '../asap';
+
+describe('PartialPublishError', () => {
+  it('scrubs the upstream error text in its message and keeps the raw cause', () => {
+    const error = new PartialPublishError([], new Error('provider failed: api_key=live_secret_value'));
+
+    expect(error.message).toBe('provider failed: api_key=[redacted]');
+    expect(error.cause).toBeInstanceOf(Error);
+    expect((error.cause as Error).message).toBe('provider failed: api_key=live_secret_value');
+  });
+
+  it('keeps a clean upstream message and the default message untouched', () => {
+    expect(new PartialPublishError([], new Error('form failed')).message).toBe('form failed');
+    expect(new PartialPublishError([], null).message).toBe(
+      'publish-existing stopped part-way through its providers',
+    );
+  });
+});
 import type { PublishExistingContext } from '../context';
 import type { Provider } from '../providers-validation';
 
