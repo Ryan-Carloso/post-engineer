@@ -26,6 +26,10 @@ export const videoScriptsStrings = {
       rejected: 'Roteiro rejeitado.',
       reviewError: 'Não foi possível salvar a decisão. Tente de novo.',
       stateConflict: 'Este roteiro mudou de estado. Recarregue a lista.',
+      listen: 'Ouvir',
+      listenStop: 'Parar',
+      listenLanguage: 'Idioma da voz',
+      listenError: 'Não foi possível tocar o áudio neste navegador.',
     },
   },
   en: {
@@ -55,6 +59,10 @@ export const videoScriptsStrings = {
       rejected: 'Script rejected.',
       reviewError: 'Could not save the decision. Try again.',
       stateConflict: 'This script changed state. Reload the list.',
+      listen: 'Listen',
+      listenStop: 'Stop',
+      listenLanguage: 'Voice language',
+      listenError: 'Could not play the audio in this browser.',
     },
   },
 } as const;
