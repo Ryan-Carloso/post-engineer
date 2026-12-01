@@ -286,13 +286,33 @@ describe('POST /api/persona', () => {
     expect(inserted).toEqual([]);
   });
 
-  it('tracks persona_created on success and not on failure', async () => {
-    const { inserted } = mockSupabase();
-    await POST(formRequest({ name: 'Ana' }));
-    expect(trackApiEvent).toHaveBeenCalledWith('persona_created', { personaId: inserted[0]?.id });
+  it('emits persona_created once as the user through captureAs and never as post-engineer-server', async () => {
+    mockSupabase();
+    const res = await POST(formRequest({ name: 'Ana' }));
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => expect(posthogMock.captureAs).toHaveBeenCalledTimes(1));
+    expect(posthogMock.captureAs).toHaveBeenCalledWith(
+      USER_ID,
+      'persona_created',
+      expect.objectContaining({ route: 'POST /api/persona', status: 200, userId: USER_ID }),
+    );
+    expect(posthogMock.capture).not.toHaveBeenCalled();
+    expect(trackApiEvent).not.toHaveBeenCalled();
+    for (const call of posthogMock.captureAs.mock.calls) {
+      expect(call[0]).toBe(USER_ID);
+      expect(call[0]).not.toBe('post-engineer-server');
+      expect(call[1]).toBe('persona_created');
+    }
+
+    posthogMock.captureAs.mockClear();
+    posthogMock.capture.mockClear();
     vi.mocked(trackApiEvent).mockClear();
     mockSupabase({ insertError: { message: 'boom' } });
-    await POST(formRequest({ name: 'Ana' }));
+    const failed = await POST(formRequest({ name: 'Ana' }));
+    expect(failed.status).toBe(500);
+    await Promise.resolve();
+    expect(posthogMock.captureAs.mock.calls.filter((call) => call[1] === 'persona_created')).toEqual([]);
+    expect(posthogMock.capture.mock.calls.filter((call) => call[0] === 'persona_created')).toEqual([]);
     expect(trackApiEvent).not.toHaveBeenCalled();
   });
 
