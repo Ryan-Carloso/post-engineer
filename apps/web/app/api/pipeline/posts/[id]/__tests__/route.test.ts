@@ -103,10 +103,30 @@ describe('PATCH /api/pipeline/posts/[id]', () => {
       error: undefined,
       reason: undefined,
       uploadId: undefined,
+      thumbnailUploadId: undefined,
       publishAt: '2030-06-01T10:00:00.000Z',
       publishNow: undefined,
     });
     expect(await response.json()).toEqual({ success: true, post: UPDATED_ROW });
+  });
+
+  it('passes the thumbnail upload id of a finished video through to the move', async () => {
+    vi.mocked(updatePipelinePost).mockResolvedValue({ ok: true, value: UPDATED_ROW } as never);
+    const { request, context } = patchRequest(POST_ID, {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId: '33333333-3333-4333-8333-333333333333',
+    });
+
+    const response = await PATCH(request, context);
+
+    expect(response.status).toBe(200);
+    expect(updatePipelinePost).toHaveBeenCalledWith(
+      expect.anything(),
+      CALLER,
+      POST_ID,
+      expect.objectContaining({ uploadId: 'upload-1', thumbnailUploadId: '33333333-3333-4333-8333-333333333333' }),
+    );
   });
 
   it('decodes a percent-encoded post id before validating it', async () => {

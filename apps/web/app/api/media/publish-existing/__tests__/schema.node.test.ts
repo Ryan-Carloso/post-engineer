@@ -340,3 +340,66 @@ describe('first comment', () => {
     expect(checkPublishExistingSemantics(parsed.value).ok).toBe(true);
   });
 });
+
+describe('thumbnailUploadId', () => {
+  const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
+
+  function checked(body: Record<string, unknown>) {
+    const parsed = parsePublishExistingBody(body);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    return checkPublishExistingSemantics(parsed.value);
+  }
+
+  it('carries the thumbnail upload id of a YouTube video to the request', () => {
+    const result = checked({ ...ASAP_BODY, thumbnailUploadId: THUMBNAIL_ID });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.thumbnailUploadId).toBe(THUMBNAIL_ID);
+  });
+
+  it('leaves the thumbnail upload id undefined when the caller sends none', () => {
+    const result = checked(ASAP_BODY);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.thumbnailUploadId).toBeUndefined();
+  });
+
+  it('rejects a thumbnail upload id that is not a UUID at parse', () => {
+    const parsed = parsePublishExistingBody({ ...ASAP_BODY, thumbnailUploadId: 'cover.png' });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.issues[0]).toMatchObject({ field: 'thumbnailUploadId' });
+  });
+
+  it('rejects a thumbnail when YouTube is not among the providers, naming the field', () => {
+    const result = checked({
+      ...ASAP_BODY,
+      publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
+      thumbnailUploadId: THUMBNAIL_ID,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toContainEqual(expect.objectContaining({ field: 'thumbnailUploadId' }));
+      expect(JSON.stringify(result.issues)).toContain('only applies to YouTube');
+    }
+  });
+
+  it('rejects a thumbnail for an image post, which has no video to dress', () => {
+    const result = checked({
+      ...ASAP_BODY,
+      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
+      publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+      thumbnailUploadId: THUMBNAIL_ID,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(JSON.stringify(result.issues)).toContain('needs a video');
+  });
+
+  it('rejects a thumbnail that is the video upload itself', () => {
+    const result = checked({ ...ASAP_BODY, thumbnailUploadId: '22222222-2222-4222-8222-222222222222' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(JSON.stringify(result.issues)).toContain('different upload than the video');
+  });
+
+  it('accepts a thumbnail on a scheduled YouTube post', () => {
+    const result = checked(scheduledBody({ thumbnailUploadId: THUMBNAIL_ID }));
+    expect(result.ok).toBe(true);
+  });
+});

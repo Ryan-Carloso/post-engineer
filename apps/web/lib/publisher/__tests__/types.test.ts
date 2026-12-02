@@ -12,6 +12,18 @@ const SCHEDULE = {
   personas: { name: 'Maya', ai_label: true },
 };
 
+describe('parseClaimedSlot thumbnail', () => {
+  it('reads the thumbnail upload id of the slot row', () => {
+    const slot = parseClaimedSlot({ id: 's', thumbnail_upload_id: '33333333-3333-4333-8333-333333333333', schedules: SCHEDULE });
+    expect(slot.thumbnailUploadId).toBe('33333333-3333-4333-8333-333333333333');
+  });
+
+  it('leaves it out for a null or blank thumbnail column', () => {
+    expect(parseClaimedSlot({ id: 's', thumbnail_upload_id: null, schedules: SCHEDULE })).not.toHaveProperty('thumbnailUploadId');
+    expect(parseClaimedSlot({ id: 's', thumbnail_upload_id: '', schedules: SCHEDULE })).not.toHaveProperty('thumbnailUploadId');
+  });
+});
+
 describe('parseClaimedSlot', () => {
   it('maps the claim row, its schedule accounts and persona', () => {
     const slot = parseClaimedSlot({

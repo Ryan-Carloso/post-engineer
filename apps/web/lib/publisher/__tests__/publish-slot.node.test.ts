@@ -32,6 +32,7 @@ function build(publish: PublishFn, storeOverrides: Partial<PublisherStore> = {})
     discord: vi.fn(async () => true),
     mailFailed: vi.fn(async () => undefined),
     mailPartial: vi.fn(async () => undefined),
+    mailThumbnail: vi.fn(async () => undefined),
     newLogId: () => 'log-1',
   };
   return { deps, store, events };
@@ -357,6 +358,104 @@ describe('publishSlot', () => {
     expect(store.downloadStorageObject).toHaveBeenCalledWith('uploads', ref);
     expect(store.removeStorageObject).toHaveBeenCalledWith('uploads', ref);
     expect(publish.mock.calls[0]![0].formData.get('video')).toBeInstanceOf(File);
+  });
+
+  it('sends the stored thumbnail to YouTube with the video', async () => {
+    const publish = publishedOk();
+    const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    const downloads: string[] = [];
+    const { deps } = build(publish, {
+      getVideoUpload: vi.fn(async (id: string) =>
+        id === 'thumb-1'
+          ? readyUpload({ id, storage_path: `${USER_ID}/thumb-1.jpg`, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })
+          : readyUpload(),
+      ),
+      downloadStorageObject: vi.fn(async (_bucket: string, path: string) => {
+        downloads.push(path);
+        return path.endsWith('.jpg') ? jpeg : new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+      }),
+    });
+    await publishSlot(deps, makeSlot({ thumbnailUploadId: 'thumb-1' }));
+    const thumbnail = vi.mocked(publish).mock.calls[0]![0].formData.get('thumbnail');
+    expect(thumbnail).toBeInstanceOf(File);
+    expect((thumbnail as File).type).toBe('image/jpeg');
+    expect(downloads).toContain(`${USER_ID}/thumb-1.jpg`);
+  });
+
+  it('still publishes the video, with a warning on the account, when the thumbnail upload is gone', async () => {
+    const publish = publishedOk();
+    const { deps, store } = build(publish, {
+      getVideoUpload: vi.fn(async (id: string) => (id === 'thumb-1' ? null : readyUpload())),
+    });
+    const published = await publishSlot(deps, makeSlot({ thumbnailUploadId: 'thumb-1' }));
+    expect(published).toBe(true);
+    expect(vi.mocked(publish).mock.calls[0]![0].formData.has('thumbnail')).toBe(false);
+    const stored = store.updates.at(-1)!.publish_outcomes as Array<{ warnings?: string[] }>;
+    expect(stored[0]!.warnings).toEqual(['THUMBNAIL_FAILED']);
+  });
+
+  describe('thumbnail retention', () => {
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    const THUMBNAIL_PATH = `${USER_ID}/thumb-1.jpg`;
+
+    function thumbnailStore(): Partial<PublisherStore> {
+      return {
+        getVideoUpload: vi.fn(async (id: string) =>
+          id === 'thumb-1'
+            ? readyUpload({ id, storage_path: THUMBNAIL_PATH, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })
+            : readyUpload(),
+        ),
+        downloadStorageObject: vi.fn(async (_bucket: string, path: string) => (path === THUMBNAIL_PATH ? JPEG : new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]))),
+      };
+    }
+
+    it('removes the thumbnail and marks its upload consumed when every account published', async () => {
+      const { deps, store } = build(publishedOk(), thumbnailStore());
+      await publishSlot(deps, makeSlot({ thumbnailUploadId: 'thumb-1' }));
+      expect(store.removeStorageObject).toHaveBeenCalledWith('videos', THUMBNAIL_PATH);
+      expect(store.claimVideoUpload).toHaveBeenCalledWith('thumb-1', NOW);
+      expect(store.retainSlotMedia).not.toHaveBeenCalled();
+    });
+
+    it('keeps the thumbnail with the video when one account failed, leaving it to retain_slot_media', async () => {
+      const publish: PublishFn = vi.fn(async () =>
+        completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }, { accountId: 'bs-1', success: false, error: 'boom', errorCode: 'publish_rejected' }]),
+      );
+      const { deps, store } = build(publish, thumbnailStore());
+      await publishSlot(deps, twoProvidersWithThumbnail());
+      expect(store.removeStorageObject).not.toHaveBeenCalledWith('videos', THUMBNAIL_PATH);
+      expect(store.claimVideoUpload).not.toHaveBeenCalledWith('thumb-1', expect.anything());
+      expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
+    });
+
+    function twoProvidersWithThumbnail() {
+      return { ...twoProviders(), thumbnailUploadId: 'thumb-1' };
+    }
+  });
+
+  it('mails the owner once when the video went live without its thumbnail', async () => {
+    const publish: PublishFn = vi.fn(async () =>
+      completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1', warnings: ['THUMBNAIL_CHANNEL_UNVERIFIED'] }]),
+    );
+    const { deps } = build(publish);
+    const published = await publishSlot(deps, makeSlot());
+    expect(published).toBe(true);
+    expect(deps.mailThumbnail).toHaveBeenCalledTimes(1);
+    expect(deps.mailThumbnail).toHaveBeenCalledWith({
+      userId: USER_ID,
+      slotId: SLOT_ID,
+      title: 'Porto in one minute',
+      persona: 'Maya',
+      notices: [{ provider: 'youtube', accountId: 'yt-1', code: 'THUMBNAIL_CHANNEL_UNVERIFIED' }],
+    });
+    expect(deps.mailPartial).not.toHaveBeenCalled();
+    expect(deps.mailFailed).not.toHaveBeenCalled();
+  });
+
+  it('sends no thumbnail mail when the thumbnail was applied or the post has none', async () => {
+    const { deps } = build(publishedOk());
+    await publishSlot(deps, makeSlot());
+    expect(deps.mailThumbnail).not.toHaveBeenCalled();
   });
 
   it('sends the slot first comment through to the publish form', async () => {

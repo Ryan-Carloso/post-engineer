@@ -67,6 +67,7 @@ const BodySchema = z
     caption: z.string().optional(),
     firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
+    thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
     idempotencyKey: z.string().optional(),
   })
   .strict();
@@ -90,6 +91,7 @@ export interface PublishExistingRequest {
   caption: string | undefined;
   firstComment: string | null;
   promptVersionId: string | undefined;
+  thumbnailUploadId: string | undefined;
   idempotencyKey: string | undefined;
 }
 
@@ -164,6 +166,11 @@ export function checkPublishExistingSemantics(
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
 
+  if (input.thumbnailUploadId !== undefined) {
+    const issue = thumbnailIssue(input.media, input.thumbnailUploadId, input.publishing.providers);
+    if (issue !== null) issues.push(issue);
+  }
+
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
   if (youtubeAsap && (input.tags === undefined || input.tags.length === 0)) {
     issues.push(invalid('Video tags are required', 'tags'));
@@ -194,6 +201,7 @@ export function checkPublishExistingSemantics(
       caption: input.caption,
       firstComment: firstComment.value,
       promptVersionId: input.promptVersionId,
+      thumbnailUploadId: input.thumbnailUploadId,
       idempotencyKey: input.idempotencyKey,
     },
   };
@@ -226,6 +234,23 @@ export function decodeImageMedia(media: {
     };
   }
   return { ok: true, value: { buffer, contentType } };
+}
+
+function thumbnailIssue(
+  media: PublishExistingMediaInput,
+  thumbnailUploadId: string,
+  providers: readonly string[],
+): ValidationIssue | null {
+  if (!providers.includes('youtube')) {
+    return invalid('thumbnailUploadId only applies to YouTube: add youtube to publishing.providers.', 'thumbnailUploadId');
+  }
+  if (media.kind !== 'upload') {
+    return invalid('thumbnailUploadId needs a video: use media.kind upload.', 'thumbnailUploadId');
+  }
+  if (media.uploadId.toLowerCase() === thumbnailUploadId.toLowerCase()) {
+    return invalid('thumbnailUploadId must be a different upload than the video.', 'thumbnailUploadId');
+  }
+  return null;
 }
 
 export function imageProvidersIssue(providers: readonly string[]): ValidationIssue | null {

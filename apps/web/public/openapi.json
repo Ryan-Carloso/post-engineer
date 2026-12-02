@@ -2190,6 +2190,11 @@
                     "maxLength": 1000,
                     "description": "Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
                   },
+                  "thumbnailUploadId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "YouTube only, with media.kind upload: a completed JPEG or PNG upload (at most 2 MB) set as the custom thumbnail once the video is live. Rejected with 400 when youtube is not in publishing.providers. Single use like the video: 409 when another post already holds it, and it is removed after the post publishes (kept with the video while a failed post can be retried). YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the account result carries a THUMBNAIL_CHANNEL_UNVERIFIED or THUMBNAIL_FAILED warnings code."
+                  },
                   "idempotencyKey": {
                     "type": "string",
                     "description": "Retry with the same key: scheduled replays the schedule, asap replays the recorded posts per account."
@@ -8822,6 +8827,11 @@
                   },
                   "uploadId": {
                     "type": "string"
+                  },
+                  "thumbnailUploadId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "With video_awaiting_approval: an optional completed JPEG or PNG upload (at most 2 MB), shown as the poster of the video and sent to YouTube as its custom thumbnail when the post publishes."
                   },
                   "publishAt": {
                     "type": "string"

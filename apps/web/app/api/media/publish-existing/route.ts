@@ -19,6 +19,7 @@ import {
   type VideoUploadRow,
 } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { scheduleAccountColumns } from './account-columns';
 import { discardStagedImage, rollbackSlotInsert, slotMediaColumns, stageSlotMedia } from './slot-media';
 import {
@@ -53,6 +54,7 @@ import {
 } from './media-resolve';
 import { replaySchedule, toSlotSummaries } from './replay';
 import { resolvePublishAtSlot } from './schedule-slot';
+import { verifyThumbnailUpload } from './thumbnail-media';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 
@@ -119,6 +121,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     firstComment: input.firstComment,
     youtubeTags: input.tags,
     youtubePrivacy: input.privacyStatus,
+    thumbnailUploadId: input.thumbnailUploadId,
   }).map((row) => ({
     ...row,
     status: ctx.approvalMode === 'approval' ? 'awaiting_approval' : 'ready',
@@ -257,7 +260,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger, copyWarning);
   }
 
-  const verified = await verifyMedia(supabase, auth, input);
+  const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && gate.approvalMode !== 'approval');
   if (verified instanceof NextResponse) {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
@@ -295,16 +298,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
 interface VerifiedMedia {
   uploadRow: VideoUploadRow | null;
   image: { buffer: Buffer; contentType: ImageContentType } | null;
+  thumbnailRow: VideoUploadRow | null;
+  thumbnail: YoutubeThumbnail | null;
 }
 
 async function verifyMedia(
   supabase: PublishExistingContext['supabase'],
   auth: { userId: string },
   input: PublishExistingContext['input'],
+  readThumbnailBytes: boolean,
 ): Promise<VerifiedMedia | NextResponse> {
   const { userId } = auth;
   let uploadRow: VideoUploadRow | null = null;
   let image: { buffer: Buffer; contentType: ImageContentType } | null = null;
+  let thumbnailRow: VideoUploadRow | null = null;
+  let thumbnail: YoutubeThumbnail | null = null;
   try {
     if (input.media.kind === 'upload') {
       uploadRow = await loadReadyVideoUpload(createSupabaseVideoUploadStore(), userId, input.media.uploadId, new Date());
@@ -314,6 +322,11 @@ async function verifyMedia(
       const decoded = decodeImageMedia(input.media);
       if (!decoded.ok) return rejectInvalidRequest(decoded.issues);
       image = decoded.value;
+    }
+    if (input.thumbnailUploadId !== undefined) {
+      const verifiedThumbnail = await verifyThumbnailUpload(supabase, userId, input.thumbnailUploadId, readThumbnailBytes, new Date());
+      thumbnailRow = verifiedThumbnail.row;
+      thumbnail = verifiedThumbnail.media;
     }
   } catch (error) {
     if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
@@ -325,7 +338,7 @@ async function verifyMedia(
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
-  return { uploadRow, image };
+  return { uploadRow, image, thumbnailRow, thumbnail };
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

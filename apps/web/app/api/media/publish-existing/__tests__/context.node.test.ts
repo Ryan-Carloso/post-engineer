@@ -21,6 +21,7 @@ function request(overrides: Partial<PublishExistingRequest> = {}): PublishExisti
     caption: undefined,
     firstComment: null,
     promptVersionId: undefined,
+    thumbnailUploadId: undefined,
     idempotencyKey: undefined,
     ...overrides,
   };

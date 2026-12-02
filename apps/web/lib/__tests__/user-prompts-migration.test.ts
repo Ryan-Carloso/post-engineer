@@ -42,14 +42,14 @@ describe('supabase/migrations/076_user-prompts.sql', () => {
   });
 });
 
-describe('supabase/migrations/106_user-prompts-drop-description.sql', () => {
-  const dropSql = read('supabase', 'migrations', '106_user-prompts-drop-description.sql');
+describe('supabase/migrations/107_user-prompts-drop-description.sql', () => {
+  const dropSql = read('supabase', 'migrations', '107_user-prompts-drop-description.sql');
 
   it('drops the description column idempotently so existing prompts keep their rows', () => {
     expect(dropSql).toContain('alter table public.user_prompts drop column if exists description');
   });
 
   it('is listed in the migration README', () => {
-    expect(read('supabase', 'README.md')).toContain('`migrations/106_user-prompts-drop-description.sql`');
+    expect(read('supabase', 'README.md')).toContain('`migrations/107_user-prompts-drop-description.sql`');
   });
 });

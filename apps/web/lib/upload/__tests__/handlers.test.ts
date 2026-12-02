@@ -107,6 +107,7 @@ vi.mock('@/lib/youtube', () => ({
     },
   })),
   uploadYouTubeVideo: vi.fn().mockResolvedValue({ id: 'yt-123', url: 'https://youtube.com/watch?v=yt-123' }),
+  setYouTubeThumbnail: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('@/lib/first-comment/youtube', () => ({ postYouTubeFirstComment: vi.fn() }));
@@ -918,6 +919,84 @@ describe('first comment on YouTube and Instagram', () => {
     await expect(
       handleYoutubeUpload(youtubeForm({ firstComment: 'x'.repeat(1001) }), OWNER_USER_ID, 'l', Date.now()),
     ).rejects.toThrow('firstComment');
+    expect(uploadYouTubeVideo).not.toHaveBeenCalled();
+  });
+
+  const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+
+  function youtubeFormWithThumbnail(thumbnail: File, extra: Record<string, string> = {}): FormData {
+    const fd = youtubeForm(extra);
+    fd.set('thumbnail', thumbnail);
+    return fd;
+  }
+
+  it('YouTube: sets the custom thumbnail on the uploaded video', async () => {
+    const { setYouTubeThumbnail } = await import('@/lib/youtube');
+    vi.mocked(setYouTubeThumbnail).mockClear().mockResolvedValue(undefined);
+    const response = await handleYoutubeUpload(
+      youtubeFormWithThumbnail(new File([JPEG_BYTES], 'cover.jpg', { type: 'image/jpeg' })),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+    );
+    expect(setYouTubeThumbnail).toHaveBeenCalledTimes(1);
+    const [, videoId, thumbnail] = vi.mocked(setYouTubeThumbnail).mock.calls[0];
+    expect(videoId).toBe('yt-123');
+    expect(thumbnail.contentType).toBe('image/jpeg');
+    expect(Buffer.from(JPEG_BYTES).equals(thumbnail.buffer)).toBe(true);
+    expect(response.success && response.results[0].warnings).toBeUndefined();
+  });
+
+  it('YouTube: does not touch the thumbnail API without a thumbnail', async () => {
+    const { setYouTubeThumbnail } = await import('@/lib/youtube');
+    vi.mocked(setYouTubeThumbnail).mockClear();
+    await handleYoutubeUpload(youtubeForm(), OWNER_USER_ID, 'l', Date.now());
+    expect(setYouTubeThumbnail).not.toHaveBeenCalled();
+  });
+
+  it('YouTube: a refused thumbnail keeps the video and warns that the channel is unverified', async () => {
+    const { setYouTubeThumbnail } = await import('@/lib/youtube');
+    vi.mocked(setYouTubeThumbnail).mockClear().mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }));
+    vi.mocked(trackApiEvent).mockClear();
+    const response = await handleYoutubeUpload(
+      youtubeFormWithThumbnail(new File([JPEG_BYTES], 'cover.jpg', { type: 'image/jpeg' })),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+    );
+    expect(response.success && response.results[0]).toMatchObject({
+      success: true,
+      videoId: 'yt-123',
+      warnings: ['THUMBNAIL_CHANNEL_UNVERIFIED'],
+    });
+    expect(trackApiEvent).not.toHaveBeenCalled();
+  });
+
+  it('YouTube: any other thumbnail failure warns with the generic code, after the comment warning', async () => {
+    const { setYouTubeThumbnail } = await import('@/lib/youtube');
+    vi.mocked(setYouTubeThumbnail).mockClear().mockRejectedValueOnce(new Error('socket hang up'));
+    vi.mocked(postYouTubeFirstComment).mockClear().mockRejectedValue(new FirstCommentError('YOUTUBE_COMMENT_FAILED: boom', 500));
+    await withAccessToken('ya29.tok');
+    const response = await handleYoutubeUpload(
+      youtubeFormWithThumbnail(new File([JPEG_BYTES], 'cover.jpg', { type: 'image/jpeg' }), { firstComment: 'Link in bio' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+    );
+    expect(response.success && response.results[0].warnings).toEqual(['FIRST_COMMENT_FAILED', 'THUMBNAIL_FAILED']);
+  });
+
+  it('YouTube: rejects an invalid thumbnail before uploading the video', async () => {
+    const { uploadYouTubeVideo } = await import('@/lib/youtube');
+    vi.mocked(uploadYouTubeVideo).mockClear();
+    await expect(
+      handleYoutubeUpload(
+        youtubeFormWithThumbnail(new File([JPEG_BYTES], 'cover.gif', { type: 'image/gif' })),
+        OWNER_USER_ID,
+        'l',
+        Date.now(),
+      ),
+    ).rejects.toThrow('JPEG or PNG');
     expect(uploadYouTubeVideo).not.toHaveBeenCalled();
   });
 

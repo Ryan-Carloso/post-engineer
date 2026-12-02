@@ -1,4 +1,5 @@
 import { isSocialProvider } from '@/lib/contracts/providers';
+import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
 import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
@@ -19,6 +20,7 @@ import {
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
+import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 
 export type PublishFn = (input: PublishContentInput) => Promise<PublishContentResult>;
@@ -54,6 +56,7 @@ export interface AccountPublishResult {
 export interface PublishAccountsInput {
   slot: PublishSlot;
   media: SlotMedia;
+  thumbnail?: ResolvedThumbnail;
   title: string;
   description: string;
   publish: PublishFn;
@@ -67,12 +70,15 @@ function accountIdsFor(provider: string, slot: PublishSlot): string[] {
   return ids.length > 0 ? ids : [''];
 }
 
-function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null): FormData {
+function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
   const form = new FormData();
   for (const [name, value] of plan.fields) form.append(name, value);
   appendFirstComment(form, plan.provider, firstComment);
   const fileField = plan.provider === 'instagram' ? 'file' : 'video';
   form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
+  if (plan.provider === 'youtube' && thumbnail !== null) {
+    form.append(THUMBNAIL_FIELD, new File([thumbnail.bytes], thumbnail.name, { type: thumbnail.contentType }));
+  }
   return form;
 }
 
@@ -91,6 +97,11 @@ async function publishWithTimeout(publish: PublishFn, input: PublishContentInput
   } finally {
     clearTimeout(timer);
   }
+}
+
+function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
+  const warnings = outcome.warnings ?? [];
+  if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
 function maxAttemptsOf(outcomes: AccountOutcome[]): number {
@@ -133,6 +144,7 @@ function summarize(
 
 export async function publishSlotAccounts(input: PublishAccountsInput): Promise<AccountPublishResult> {
   const { slot, media, title, description, publish, persistOutcomes, clock, logId } = input;
+  const thumbnail = input.thumbnail ?? { media: null, unavailable: false };
   const outcomes = slot.outcomes;
   const legacySlot = outcomes.length === 0;
   const indexed = indexOutcomes(outcomes);
@@ -208,7 +220,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
       continue;
     }
 
-    const form = buildForm(plan, media, slot.firstComment);
+    const form = buildForm(plan, media, slot.firstComment, thumbnail.media);
     let publishResult: PublishContentResult;
     try {
       publishResult = await publishWithTimeout(publish, {
@@ -245,6 +257,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
         const target = targets.get(outcome.accountId);
         if (target !== undefined && target.kind === 'published') {
           publishOutcome(outcome, target.source);
+          if (provider === 'youtube' && thumbnail.unavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
           continue;
         }
         const source = target === undefined ? {} : target.source;

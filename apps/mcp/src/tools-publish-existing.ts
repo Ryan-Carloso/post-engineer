@@ -9,7 +9,7 @@ import { IMAGE_PROVIDERS, isImageProvider, type SocialProvider as Provider } fro
 import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
-import { firstCommentWarningSuffix } from './first-comment-warnings.js';
+import { publishWarningSuffix } from './publish-warnings.js';
 import { promptDecisionFailure } from './prompt-decision.js';
 import { sanitizeEngineError } from './tools.js';
 import { type McpToolResponse } from './tools-call.js';
@@ -147,7 +147,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       .map((account) => {
         if (account.success) {
           const link = account.videoUrl ?? account.permalink ?? account.postId ?? account.videoId ?? '';
-          return `- ${account.accountId}: published${link ? ` (${link})` : ''}${firstCommentWarningSuffix(account)}`;
+          return `- ${account.accountId}: published${link ? ` (${link})` : ''}${publishWarningSuffix(account)}`;
         }
         return `- ${account.accountId}: FAILED — ${account.error ?? 'unknown error'}`;
       })
@@ -207,6 +207,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       privacyStatus: input.privacyStatus,
       boardId: input.boardId,
       promptVersionId: input.promptVersionId,
+      thumbnailUploadId: input.thumbnailUploadId,
       idempotencyKey: input.idempotencyKey ?? randomUUID(),
     });
     return { content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note) }] };

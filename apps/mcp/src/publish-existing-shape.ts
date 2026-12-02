@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_PUBLISH_IMAGE_MB } from './limits.js';
+import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PublishVideoDirectShape } from './publish-direct-shape.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -62,6 +63,11 @@ export const PublishExistingShape = {
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
     .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+  thumbnailUploadId: z
+    .string()
+    .regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID')
+    .optional()
+    .describe(`YouTube only, with mediaKind upload: a completed JPEG or PNG upload (create_upload + complete_upload, max ${YOUTUBE_THUMBNAIL_MAX_MB} MB, 16:9, 1280x720 recommended) set as the video's custom thumbnail once it is live. Single use, like the video upload: upload one per post. The call is rejected without a YouTube account. YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the result carries a THUMBNAIL_ warning.`),
   noPrompt: z
     .boolean()
     .optional()

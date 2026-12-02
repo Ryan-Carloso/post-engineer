@@ -55,6 +55,7 @@ async function patchHandler(
     error: input.error,
     reason: input.reason,
     uploadId: input.uploadId,
+    thumbnailUploadId: input.thumbnailUploadId,
     publishAt: input.publishAt,
     publishNow: input.publishNow,
   });

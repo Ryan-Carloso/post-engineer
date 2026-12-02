@@ -1,5 +1,6 @@
-import type { DirectPublishAccountResult } from './client-types.js';
+import type { DirectPublishAccountResult, PublishWarningCode } from './client-types.js';
 import { isFirstCommentWarningCode } from './contracts/first-comment.js';
+import { isThumbnailWarningCode } from './contracts/thumbnail.js';
 
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -20,7 +21,9 @@ export function narrowDirectPublishAccountResult(value: unknown): DirectPublishA
   if (typeof value.error === 'string') result.error = value.error;
   if (typeof value.errorCode === 'string') result.errorCode = value.errorCode;
   if (Array.isArray(value.warnings)) {
-    const warnings = value.warnings.filter(isFirstCommentWarningCode);
+    const warnings = value.warnings.filter(
+      (code): code is PublishWarningCode => isFirstCommentWarningCode(code) || isThumbnailWarningCode(code),
+    );
     if (warnings.length > 0) result.warnings = warnings;
   }
   return result;

@@ -43,7 +43,7 @@ Never widen an allowlist, ignore list, exclusion, threshold or entry list, and n
 
 ## Chat replies
 
-- **Every summary the agent posts in chat ships with a spoken MP3** next to the text. Never run it inside the live `mpt-tts-cpu` container (the deploy recreates it); run a one-off container: `docker run --rm -v tts_models:/models -v tts_voices:/voices -v <script>:/tmp/tts.py:ro -v /tmp/opencode:/out mpt-tts-cpu:latest python /tmp/tts.py`, where the script calls `local_tts.backends._use_system_espeak()` then `kokoro.KPipeline(lang_code="p", repo_id=backends.KOKORO_REPO, device="cpu")` with voice `pf_dora` (pt-BR). It is a reply format, not a code path.
+- **Every summary the agent posts in chat ships with a spoken MP3** next to the text, made with Microsoft Edge TTS: `uvx edge-tts --voice pt-BR-FranciscaNeural --file <summary.txt> --write-media <summary.mp3>` (write the summary as plain spoken pt-BR text, no markdown, code or paths). It sends the summary text to Microsoft's speech service, so keep secrets and personal data out of it. It is a reply format, not a code path.
 
 ## Env files (never commit secrets)
 

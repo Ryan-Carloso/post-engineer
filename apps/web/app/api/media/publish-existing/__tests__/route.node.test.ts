@@ -112,6 +112,7 @@ interface FakeConfig {
   storageUpload?: { data: { path: string } | null; error: { message: string } | null };
   uploadRow?: Record<string, unknown> | null;
   liveUploadSlots?: Record<string, unknown>[];
+  thumbnailSlots?: Record<string, unknown>[];
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
@@ -149,6 +150,7 @@ function fakeSupabase(config: FakeConfig = {}) {
     private table: string;
     private op: 'select' | 'insert' | 'delete' | 'update' = 'select';
     private liveUploadRead = false;
+    private thumbnailRead = false;
     private selectedColumns: string[] | null = null;
 
     constructor(table: string) {
@@ -161,7 +163,8 @@ function fakeSupabase(config: FakeConfig = {}) {
       return this;
     }
 
-    eq(): this {
+    eq(column?: string): this {
+      if (column === 'thumbnail_upload_id') this.thumbnailRead = true;
       return this;
     }
 
@@ -240,6 +243,8 @@ function fakeSupabase(config: FakeConfig = {}) {
         };
       } else if (this.op === 'insert') {
         result = { data: null, error: config.scheduleInsertError ?? null };
+      } else if (this.table === 'scheduled_posts' && this.thumbnailRead) {
+        result = { data: config.thumbnailSlots ?? [], error: null };
       } else if (this.table === 'scheduled_posts' && this.liveUploadRead) {
         result = { data: config.liveUploadSlots ?? [], error: config.liveUploadSlotsError ?? null };
       } else if (this.table === 'scheduled_posts') {
@@ -1725,5 +1730,245 @@ describe('POST /api/media/publish-existing', () => {
       expect(client.__rpcCalls).toHaveLength(0);
       expect(vi.mocked(dispatchPublish)).toHaveBeenCalledTimes(2);
     });
+  });
+});
+
+describe('POST /api/media/publish-existing thumbnail', () => {
+  const THUMBNAIL_ID = '44444444-4444-4444-8444-444444444444';
+  const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+
+  function thumbnailRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return uploadRow({
+      id: THUMBNAIL_ID,
+      storage_path: `${USER_ID}/direct-uploads/${THUMBNAIL_ID}.jpg`,
+      declared_content_type: 'image/jpeg',
+      detected_content_type: 'image/jpeg',
+      size_bytes: JPEG_BYTES.length,
+      ...overrides,
+    });
+  }
+
+  function mockUploads(thumbnail: Record<string, unknown> | null, thumbnailBytes: Uint8Array = JPEG_BYTES) {
+    const { store, storage } = mockUploadStore({ uploadRow: uploadRow() });
+    store.getUpload.mockImplementation(async (id: string) => {
+      if (id === UPLOAD_ID) return uploadRow();
+      if (id === THUMBNAIL_ID) return thumbnail;
+      return null;
+    });
+    storage.download.mockImplementation(async (path: string) => ({
+      data: new Blob([path.endsWith('.jpg') ? new Uint8Array(thumbnailBytes) : new Uint8Array([1, 2, 3])]),
+      error: null,
+    }));
+    return { store, storage };
+  }
+
+  function asapBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+    return {
+      media: { kind: 'upload', uploadId: UPLOAD_ID },
+      title: 'Ready video',
+      description: 'Edited outside.',
+      publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+      tags: ['ready'],
+      privacyStatus: 'public',
+      thumbnailUploadId: THUMBNAIL_ID,
+      ...overrides,
+    };
+  }
+
+  function youtubeClient() {
+    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    return client;
+  }
+
+  it('publishes the thumbnail with the video to YouTube and claims only the video upload', async () => {
+    youtubeClient();
+    mockUploads(thumbnailRow());
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(200);
+    expect(vi.mocked(claimUploadForPublish)).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(claimUploadForPublish).mock.calls[0]?.[3]).toBe(UPLOAD_ID);
+    const form = vi.mocked(dispatchPublish).mock.calls[0]?.[1] as FormData;
+    const thumbnail = form.get('thumbnail');
+    expect(thumbnail).toBeInstanceOf(File);
+    expect((thumbnail as File).type).toBe('image/jpeg');
+    expect(Buffer.from(await (thumbnail as File).arrayBuffer()).equals(Buffer.from(JPEG_BYTES))).toBe(true);
+  });
+
+  it('publishes without a thumbnail field when none is sent', async () => {
+    youtubeClient();
+    mockUploads(null);
+
+    const response = await POST(jsonRequest(asapBody({ thumbnailUploadId: undefined })));
+
+    expect(response.status).toBe(200);
+    const form = vi.mocked(dispatchPublish).mock.calls[0]?.[1] as FormData;
+    expect(form.has('thumbnail')).toBe(false);
+  });
+
+  it('removes the thumbnail with the video and marks its upload consumed after the publish', async () => {
+    youtubeClient();
+    const { store, storage } = mockUploads(thumbnailRow());
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(200);
+    expect(storage.remove).toHaveBeenCalledWith([`${USER_ID}/direct-uploads/${THUMBNAIL_ID}.jpg`]);
+    expect(store.updateUpload).toHaveBeenCalledWith(THUMBNAIL_ID, 'ready', expect.objectContaining({ status: 'consumed' }));
+  });
+
+  it('answers 409 and publishes nothing when a live slot already holds the thumbnail upload', async () => {
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+      thumbnailSlots: [{ id: 'slot-9' }],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploads(thumbnailRow());
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(409);
+    const body = await response.json();
+    expect(body.code).toBe('VIDEO_UPLOAD_SCHEDULED');
+    expect(body.error).toContain('thumbnailUploadId');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 and publishes nothing when the thumbnail upload is not found', async () => {
+    youtubeClient();
+    mockUploads(null);
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(404);
+    expect((await response.json()).error).toBe('thumbnailUploadId: Video upload not found.');
+    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it("answers 404 for another user's thumbnail upload", async () => {
+    youtubeClient();
+    mockUploads(thumbnailRow({ user_id: 'someone-else' }));
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(404);
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 THUMBNAIL_INVALID when the thumbnail upload is a video, publishing nothing', async () => {
+    youtubeClient();
+    mockUploads(thumbnailRow({ declared_content_type: 'video/mp4', detected_content_type: 'video/mp4' }));
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body.code).toBe('THUMBNAIL_INVALID');
+    expect(body.error).toContain('JPEG or PNG image of at most 2 MB');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 THUMBNAIL_INVALID when the thumbnail upload is over 2 MB', async () => {
+    youtubeClient();
+    mockUploads(thumbnailRow({ size_bytes: 2 * 1024 * 1024 + 1 }));
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe('THUMBNAIL_INVALID');
+  });
+
+  it('answers 400 THUMBNAIL_INVALID when the stored bytes are not the declared image', async () => {
+    youtubeClient();
+    mockUploads(thumbnailRow(), new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]));
+
+    const response = await POST(jsonRequest(asapBody()));
+
+    expect(response.status).toBe(400);
+    expect((await response.json()).code).toBe('THUMBNAIL_INVALID');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 naming the field when no YouTube account is targeted', async () => {
+    const client = fakeSupabase({ socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploads(thumbnailRow());
+
+    const response = await POST(
+      jsonRequest(asapBody({ publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } } })),
+    );
+
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(await response.json())).toContain('thumbnailUploadId');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it('stores the thumbnail upload id on the scheduled slot and keeps the thumbnail until the slot time', async () => {
+    const client = youtubeClient();
+    const { store, storage } = mockUploads(thumbnailRow());
+
+    const response = await POST(
+      jsonRequest(
+        asapBody({
+          publishing: {
+            mode: 'scheduled',
+            providers: ['youtube'],
+            accounts: { youtube: ['UC1'] },
+            schedule: { publishAt: futurePublishAt(48), timezone: 'UTC' },
+          },
+          idempotencyKey: 'key-thumbnail',
+        }),
+      ),
+    );
+
+    expect(response.status).toBe(200);
+    expect(client.__insertedSlots[0]).toMatchObject({ media_ref: UPLOAD_ID, thumbnail_upload_id: THUMBNAIL_ID });
+    expect(store.updateUpload).toHaveBeenCalledWith(THUMBNAIL_ID, 'ready', expect.objectContaining({ expires_at: expect.any(String) }));
+    expect(storage.download).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 and stores no slot when the thumbnail upload was consumed before the slot was staged', async () => {
+    const client = youtubeClient();
+    const { store } = mockUploads(thumbnailRow());
+    store.updateUpload.mockImplementation(async (id: string) => id !== THUMBNAIL_ID);
+
+    const response = await POST(
+      jsonRequest(
+        asapBody({
+          publishing: {
+            mode: 'scheduled',
+            providers: ['youtube'],
+            accounts: { youtube: ['UC1'] },
+            schedule: { publishAt: futurePublishAt(48), timezone: 'UTC' },
+          },
+          idempotencyKey: 'key-thumbnail-consumed',
+        }),
+      ),
+    );
+
+    expect(response.status).toBe(409);
+    expect((await response.json()).field).toBe('thumbnailUploadId');
+    expect(client.__insertedSlots).toHaveLength(0);
+  });
+
+  it('holds the thumbnail upload id on the awaiting-approval slot without reading its bytes', async () => {
+    const client = fakeSupabase({
+      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const { storage } = mockUploads(thumbnailRow());
+    authAs(null, true, 'approval');
+
+    const response = await POST(jsonRequest(asapBody({ idempotencyKey: 'hold-thumbnail' })));
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).approvalRequired).toBe(true);
+    expect(client.__insertedSlots[0]).toMatchObject({ status: 'awaiting_approval', thumbnail_upload_id: THUMBNAIL_ID });
+    expect(storage.download).not.toHaveBeenCalled();
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
 });
