@@ -42,6 +42,13 @@
       "severity": "moderate",
       "scope": "dev",
       "reason": "The fix is minimatch 11, whose changed exports break @eslint/config-array 0.21, which is why this workspace already overrides minimatch to ^9.0.7. Patterns come from our own config and CI, never from callers."
+    },
+    {
+      "ghsa": "GHSA-c859-jr93-m5j4",
+      "package": "minimatch",
+      "severity": "moderate",
+      "scope": "dev",
+      "reason": "Reached only through nx > minimatch 9.0.9; the fix is minimatch 11.0.8, whose changed exports break @eslint/config-array 0.21, which is why this workspace already overrides minimatch to ^9.0.7. Same dev-only path as GHSA-g3hv-75wg-m249: patterns come from our own nx config, never from callers."
     }
   ]
 }

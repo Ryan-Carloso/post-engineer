@@ -14,9 +14,14 @@ comment:
 # Pull requests upload coverage for the vitest files affected by the diff.
 # Carry the rest forward from the base report so the project check does not
 # treat unexecuted files as a coverage drop. main uploads a full report, which
-# replaces every file that suite still loads.
+# replaces every file that suite still loads. The cypress flag is carried
+# forward for the same reason: pull requests that touch nothing the E2E suite
+# covers skip that job (see .github/CI.md), and their project check must not
+# count the missing upload as a drop.
 flags:
   web:
+    carryforward: true
+  cypress:
     carryforward: true
 
 coverage:

@@ -163,7 +163,9 @@ jobs:
       # Unconditional: a registry republish of a version npm already serves
       # needs the stamped server.json too.
       - name: Stamp the release version
-        run: bash .github/scripts/mcp-release-stamp.sh "${{ steps.version.outputs.version }}"
+        run: bash .github/scripts/mcp-release-stamp.sh "${STEPS_VERSION_OUTPUTS_VERSION}"
+        env:
+          STEPS_VERSION_OUTPUTS_VERSION: ${{ steps.version.outputs.version }}
 
       - name: Upload the stamped server.json
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
