@@ -198,6 +198,7 @@ describe('MyPromptsSection', () => {
     const row = await screen.findByTestId('user-prompt-mine');
     fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
     expect(await screen.findByTestId('user-prompt-form')).toBeInTheDocument();
+    expect(screen.queryByLabelText(/Slug/)).not.toBeInTheDocument();
     expect(screen.getByLabelText(/Prompt text/)).toHaveValue('Text of mine');
     fill('Title', 'Renamed');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));

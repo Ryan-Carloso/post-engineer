@@ -90,6 +90,7 @@ describe('prompt detail page for user prompts', () => {
     expect(requested).toEqual(['/api/prompts/luna-spicy-sfw-a-tease', '/api/prompts/luna-spicy-sfw-a-tease/versions']);
     expect(screen.getByText('Private')).toBeInTheDocument();
     expect(screen.getByText('Version 3')).toBeInTheDocument();
+    expect(screen.queryByText('A/B test A for Luna Summer.')).not.toBeInTheDocument();
     expect(screen.getByTestId('full-prompt')).toHaveTextContent('Write a curiosity tease hook.');
     expect(screen.queryByText(/not verified by post-engineer/)).not.toBeInTheDocument();
   });
