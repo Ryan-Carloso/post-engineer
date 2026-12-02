@@ -27,6 +27,7 @@ import {
 } from './constraint-violations';
 import { rejectInvalidRequest } from './invalid-request';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
+import { checkRelatedPost } from './related-post';
 import { buildSlotRows } from './slot-rows';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';
@@ -116,6 +117,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     scheduleId,
     userId,
     promptVersionId: input.promptVersionId,
+    relatedPostId: input.relatedPostId,
     firstComment: input.firstComment,
     youtubeTags: input.tags,
     youtubePrivacy: input.privacyStatus,
@@ -212,6 +214,30 @@ async function postHandler(request: Request): Promise<NextResponse> {
         code: ERROR_CODES.PROMPT_NOT_FOUND,
         field: 'promptVersionId',
       });
+    }
+  }
+
+  if (input.relatedPostId !== undefined) {
+    const related = await checkRelatedPost(supabase, {
+      relatedPostId: input.relatedPostId,
+      userId,
+      personaScope: auth.personaIds,
+    });
+    if (related === 'error') {
+      return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+        route: ROUTE,
+        code: ERROR_CODES.INTERNAL_ERROR,
+      });
+    }
+    if (related === 'not_found') {
+      return apiErrorResponse(404, formatErrorMessage(ERROR_CODES.RELATED_POST_NOT_FOUND), {
+        route: ROUTE,
+        code: ERROR_CODES.RELATED_POST_NOT_FOUND,
+        field: 'relatedPostId',
+      });
+    }
+    if (related === 'not_youtube') {
+      return rejectInvalidRequest([invalid('relatedPostId must point at a post that publishes to YouTube.', 'relatedPostId')]);
     }
   }
 

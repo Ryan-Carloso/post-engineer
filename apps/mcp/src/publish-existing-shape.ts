@@ -62,6 +62,11 @@ export const PublishExistingShape = {
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
     .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+  relatedPostId: z
+    .string()
+    .regex(UUID_PATTERN, 'relatedPostId must be a UUID')
+    .optional()
+    .describe('mode scheduled only, YouTube long video: the slot id returned when the long video was scheduled. This post is a short cut from that video: it waits until the long video is published, then carries its YouTube link in the description and the first comment. Keep description and firstComment short enough to leave room for the link.'),
   noPrompt: z
     .boolean()
     .optional()
@@ -95,6 +100,9 @@ export const PublishExistingSchema = z.object(PublishExistingShape).strict().sup
   }
   if (value.mode === 'scheduled' && value.publishAt === undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: 'publishAt is required when mode is scheduled.' });
+  }
+  if (value.mode === 'asap' && value.relatedPostId !== undefined) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['relatedPostId'], message: "relatedPostId must not be set when mode is asap: the short waits for the long video, so schedule it with mode 'scheduled'." });
   }
   if (value.mode === 'asap' && value.publishAt !== undefined) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['publishAt'], message: "publishAt must not be set when mode is asap: asap publishes now. Use mode 'scheduled' to publish later." });

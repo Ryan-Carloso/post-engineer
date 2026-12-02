@@ -17,6 +17,8 @@ export interface ExpiredSlot {
   mediaRef: string | null;
 }
 
+export type RelatedVideoLink = { found: false } | { found: true; link: string | null };
+
 export class StorageNotFoundError extends Error {
   constructor(bucket: string) {
     super(`storage object not found in ${bucket}`);
@@ -35,4 +37,5 @@ export interface PublisherStore {
   downloadStorageObject(bucket: string, path: string): Promise<Uint8Array<ArrayBuffer>>;
   removeStorageObject(bucket: string, path: string): Promise<boolean>;
   retainSlotMedia(slotId: string, now: Date): Promise<void>;
+  relatedVideoLink(relatedPostId: string): Promise<RelatedVideoLink>;
 }

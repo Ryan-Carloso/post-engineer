@@ -25,6 +25,7 @@ describe('buildSlotRows', () => {
         description: 'Agent description.',
         prompt_version_id: null,
         first_comment: null,
+        related_post_id: null,
         youtube_tags: null,
         youtube_privacy: null,
       },
@@ -44,6 +45,21 @@ describe('buildSlotRows', () => {
       youtubePrivacy: undefined,
     });
     expect(rows.map((row) => row.prompt_version_id)).toEqual(['version-1', 'version-1']);
+  });
+
+  it('stores the related long video slot on the slot row', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT],
+      title: 'Porto walks',
+      description: '',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      relatedPostId: 'long-1',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+    });
+    expect(rows.map((row) => row.related_post_id)).toEqual(['long-1']);
   });
 
   it('stores the first comment on every slot row', () => {

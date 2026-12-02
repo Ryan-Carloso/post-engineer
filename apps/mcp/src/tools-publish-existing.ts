@@ -207,6 +207,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       privacyStatus: input.privacyStatus,
       boardId: input.boardId,
       promptVersionId: input.promptVersionId,
+      relatedPostId: input.relatedPostId,
       idempotencyKey: input.idempotencyKey ?? randomUUID(),
     });
     return { content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note) }] };

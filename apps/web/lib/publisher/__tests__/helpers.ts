@@ -36,6 +36,7 @@ export function makeSlot(overrides: Partial<PublishSlot> = {}): PublishSlot {
     title: 'Porto in one minute',
     description: 'A short guide to Porto',
     firstComment: null,
+    relatedPostId: null,
     mediaKind: 'upload',
     mediaRef: UPLOAD_ID,
     mediaContentType: null,
@@ -78,6 +79,7 @@ export function makeStore(overrides: Partial<PublisherStore> = {}): PublisherSto
     downloadStorageObject: vi.fn(async () => new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])),
     removeStorageObject: vi.fn(async () => true),
     retainSlotMedia: vi.fn(async () => undefined),
+    relatedVideoLink: vi.fn(async () => ({ found: true as const, link: null })),
     ...overrides,
   };
   return Object.assign(store, { updates });

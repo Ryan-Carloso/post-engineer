@@ -15,9 +15,10 @@ import {
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { withRelatedLink } from '@/lib/publisher/related-link';
 import { publishSlotAccounts, type PublishFn } from '@/lib/publisher/publish-accounts';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
-import type { PublisherStore } from '@/lib/publisher/store-types';
+import type { PublisherStore, RelatedVideoLink } from '@/lib/publisher/store-types';
 import type { AccountOutcome, MediaCleanup, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail } from '@/lib/publisher/owner-mail';
 import {
@@ -124,11 +125,46 @@ async function validateBoundPlan(
   return 'ok';
 }
 
-export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Promise<boolean> {
+type RelatedResolution = { kind: 'none' } | { kind: 'linked'; link: string } | { kind: 'stop' };
+
+async function resolveRelatedLink(deps: PublishSlotDeps, slot: PublishSlot, now: Date): Promise<RelatedResolution> {
+  const relatedPostId = slot.relatedPostId;
+  if (relatedPostId === null) return { kind: 'none' };
+  let related: RelatedVideoLink;
+  try {
+    related = await deps.store.relatedVideoLink(relatedPostId);
+  } catch (error) {
+    logger.warn('[publisher] related video read failed, leaving the slot for the next tick', {
+      slotId: slot.id,
+      relatedPostId,
+      reason: scrubErrorText(errorMessageOf(error), 200),
+    });
+    await deps.store.updateSlot(slot.id, {
+      publish_not_before: new Date(now.getTime() + BINDING_RETRY_DELAY_SECONDS * 1000).toISOString(),
+    });
+    return { kind: 'stop' };
+  }
+  if (!related.found) {
+    await failSlotPermanently(deps, slot, 'the long video this short links to no longer exists');
+    return { kind: 'stop' };
+  }
+  if (related.link === null) {
+    await failSlotPermanently(deps, slot, 'the long video this short links to has no published YouTube link');
+    return { kind: 'stop' };
+  }
+  return { kind: 'linked', link: related.link };
+}
+
+export async function publishSlot(deps: PublishSlotDeps, claimed: PublishSlot): Promise<boolean> {
   const { store, clock } = deps;
   const now = clock();
+  const related = await resolveRelatedLink(deps, claimed, now);
+  if (related.kind === 'stop') return false;
+  const slot =
+    related.kind === 'linked' ? { ...claimed, firstComment: withRelatedLink(claimed.firstComment, related.link) } : claimed;
+  const baseDescription = (slot.description ?? '').trim();
+  const description = related.kind === 'linked' ? withRelatedLink(baseDescription, related.link) : baseDescription;
   const title = slot.title ?? 'Scheduled post';
-  const description = (slot.description ?? '').trim();
   const personaName = slot.schedule.personaName ?? 'Persona';
   const resumed = slot.resumed;
   let mediaCleanup: MediaCleanup = imageCleanup(slot) ?? (await claimedUploadCleanup(store, slot, resumed));

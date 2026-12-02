@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { detectMagicMimeType } from '@/lib/media/magic-bytes';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
+import { FIRST_COMMENT_MAX_LENGTH } from '@/lib/contracts/first-comment';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
+import { RELATED_LINK_RESERVE } from '@/lib/publisher/related-link';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
@@ -24,6 +26,8 @@ export type ScheduledMediaKind = (typeof SCHEDULED_MEDIA_KINDS)[number];
 
 const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
 export type ImageContentType = (typeof IMAGE_CONTENT_TYPES)[number];
+
+const DESCRIPTION_MAX_LENGTH = 5000;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -59,7 +63,7 @@ const BodySchema = z
   .object({
     media: MediaSchema,
     title: z.string().max(100, 'title must be at most 100 characters.'),
-    description: z.string().max(5000, 'description must be at most 5000 characters.'),
+    description: z.string().max(DESCRIPTION_MAX_LENGTH, `description must be at most ${DESCRIPTION_MAX_LENGTH} characters.`),
     personaId: z.string().optional(),
     publishing: PublishingSchema,
     tags: z.array(z.string()).optional(),
@@ -67,6 +71,7 @@ const BodySchema = z
     caption: z.string().optional(),
     firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
+    relatedPostId: z.string().regex(UUID_PATTERN, 'relatedPostId must be a UUID.').optional(),
     idempotencyKey: z.string().optional(),
   })
   .strict();
@@ -90,6 +95,7 @@ export interface PublishExistingRequest {
   caption: string | undefined;
   firstComment: string | null;
   promptVersionId: string | undefined;
+  relatedPostId?: string;
   idempotencyKey: string | undefined;
 }
 
@@ -130,6 +136,26 @@ function resolveDescription(description: string): Checked<string> {
   return { ok: true, value: trimmed };
 }
 
+function relatedPostIssues(
+  input: z.infer<typeof BodySchema>,
+  mode: 'scheduled' | 'asap',
+  firstComment: ReturnType<typeof checkFirstComment>,
+): ValidationIssue[] {
+  if (mode === 'asap') {
+    return [invalid('relatedPostId only applies to scheduled posts: the short waits for the long video to publish.', 'relatedPostId')];
+  }
+  const issues: ValidationIssue[] = [];
+  const descriptionLimit = DESCRIPTION_MAX_LENGTH - RELATED_LINK_RESERVE;
+  if (input.description.trim().length > descriptionLimit) {
+    issues.push(invalid(`description must be at most ${descriptionLimit} characters when relatedPostId is set: the long video link is appended.`, 'description'));
+  }
+  const commentLimit = FIRST_COMMENT_MAX_LENGTH - RELATED_LINK_RESERVE;
+  if (firstComment.ok && firstComment.value !== null && firstComment.value.length > commentLimit) {
+    issues.push(invalid(`firstComment must be at most ${commentLimit} characters when relatedPostId is set: the long video link is appended.`, 'firstComment'));
+  }
+  return issues;
+}
+
 export function checkPublishExistingSemantics(
   input: z.infer<typeof BodySchema>,
 ): Checked<PublishExistingRequest> {
@@ -164,6 +190,10 @@ export function checkPublishExistingSemantics(
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
 
+  if (input.relatedPostId !== undefined) {
+    issues.push(...relatedPostIssues(input, mode, firstComment));
+  }
+
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
   if (youtubeAsap && (input.tags === undefined || input.tags.length === 0)) {
     issues.push(invalid('Video tags are required', 'tags'));
@@ -194,6 +224,7 @@ export function checkPublishExistingSemantics(
       caption: input.caption,
       firstComment: firstComment.value,
       promptVersionId: input.promptVersionId,
+      relatedPostId: input.relatedPostId,
       idempotencyKey: input.idempotencyKey,
     },
   };

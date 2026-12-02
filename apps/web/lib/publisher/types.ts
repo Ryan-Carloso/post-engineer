@@ -35,6 +35,7 @@ export interface PublishSlot {
   title: string | null;
   description: string | null;
   firstComment: string | null;
+  relatedPostId: string | null;
   mediaKind: string | null;
   mediaRef: string | null;
   mediaContentType: string | null;
@@ -133,6 +134,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     title: optionalString(raw.title),
     description: optionalString(raw.description),
     firstComment: optionalString(raw.first_comment),
+    relatedPostId: optionalString(raw.related_post_id),
     mediaKind: optionalString(raw.media_kind),
     mediaRef: optionalString(raw.media_ref),
     mediaContentType: optionalString(raw.media_content_type),

@@ -84,6 +84,7 @@ export interface PublishExistingInput {
   privacyStatus?: 'public' | 'private' | 'unlisted';
   boardId?: string;
   promptVersionId?: string;
+  relatedPostId?: string;
   idempotencyKey: string;
 }
 

@@ -11,6 +11,7 @@ import {
   type PublisherStore,
   type VideoUploadRecord,
 } from '@/lib/publisher/store-types';
+import { youtubeLinkOf } from '@/lib/publisher/related-link';
 import { isRecord, optionalString, parseClaimedSlot } from '@/lib/publisher/types';
 
 export class PublisherStoreError extends Error {
@@ -130,6 +131,17 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
 
     async retainSlotMedia(slotId, now) {
       await retainSlotMedia(supabase, slotId, now);
+    },
+
+    async relatedVideoLink(relatedPostId) {
+      const { data, error } = await supabase
+        .from('scheduled_posts')
+        .select('publish_outcomes')
+        .eq('id', relatedPostId)
+        .maybeSingle();
+      if (error) throw new PublisherStoreError('scheduled_posts related read', error.message);
+      if (data === null) return { found: false };
+      return { found: true, link: youtubeLinkOf(data.publish_outcomes) };
     },
   };
 }
