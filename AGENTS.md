@@ -4,6 +4,13 @@
 - `apps/mcp/` — MCP server (npm `post-engineer-mcp`, stdio; tests via `pnpm exec nx test mcp`)
 - Root commands: `pnpm test`, `pnpm lint`, `pnpm typecheck`, `pnpm build`
 
+## Where rules live
+
+- `AGENTS.md` (imported by `CLAUDE.md`) holds only rules for changing this project: code, tests, git, CI, PRs, docs and security. Every contributor and agent follows them.
+- Personal conversation preferences (voice, tone, reply format, spoken or audio summaries, chat language, tools used only to deliver replies) belong in the user's own agent settings (for Claude Code, `~/.claude/CLAUDE.md`), never in this repo. An agent asked for one writes it there, not here.
+- When unsure which side a rule belongs to, ask before writing it to a project file.
+- A conversation rule found in a project file is removed in the same change.
+
 ## Workflow
 
 - Never push to `main` — always open a PR. Small, focused PRs; CI green and review threads resolved before merge.
@@ -40,10 +47,6 @@ Never widen an allowlist, ignore list, exclusion, threshold or entry list, and n
 - **Every PR body has a before/after diagram** explaining the change (left = problem, right = solution): Excalidraw style (white background, sketchy strokes, colors, English), drawn by the agent and attached with `gh pr edit <n> --attach <png>` (gh ≥ 2.99) so it is a `github.com/user-attachments` URL. Never commit it or push it to `ui-diff-assets`.
 - **A PR that changes what the user sees (layout, styling or copy) is not merge-ready without before/after screenshots in the body's `UI changes` section** — same screen, locale and viewport; mobile when layout changes; both locales when copy changes. Take them with the `ui-diff` skill (`.opencode/skills/ui-diff/SKILL.md`): `run` → `publish --pr <n>` → paste the published URLs into the body (the sticky comment never replaces the body). When publish is impossible, attach the images in chat for the owner. Captures are public: mark any new element showing a person's or account's identity with `[data-ui-diff-mask]` (pinned by `lib/__tests__/ui-diff-config.test.ts`). Run with `TMPDIR` on disk (`/tmp` is a 512M tmpfs); never `--motion`.
 - Before that, look at the UI you changed with the `preview-ui` skill (`.opencode/skills/preview-ui/SKILL.md`): both locales (PT is default), console. Never schedule a real post for a screenshot.
-
-## Chat replies
-
-- **Every summary the agent posts in chat ships with a spoken MP3** next to the text. Never run it inside the live `mpt-tts-cpu` container (the deploy recreates it); run a one-off container: `docker run --rm -v tts_models:/models -v tts_voices:/voices -v <script>:/tmp/tts.py:ro -v /tmp/opencode:/out mpt-tts-cpu:latest python /tmp/tts.py`, where the script calls `local_tts.backends._use_system_espeak()` then `kokoro.KPipeline(lang_code="p", repo_id=backends.KOKORO_REPO, device="cpu")` with voice `pf_dora` (pt-BR). It is a reply format, not a code path.
 
 ## Env files (never commit secrets)
 
