@@ -63,7 +63,7 @@ function seedDb(seed: Parameters<typeof createFakeUserPromptsDb>[0] = []): FakeU
 }
 
 function publicRow(owner: string, slug: string, title = 'Shared'): Record<string, unknown> {
-  return { owner_id: owner, slug, title, description: 'About', body: 'Community text', visibility: 'public' };
+  return { owner_id: owner, slug, title, body: 'Community text', visibility: 'public' };
 }
 
 beforeEach(() => {
@@ -85,8 +85,8 @@ describe('GET /api/prompts', () => {
     const body = (await response.json()) as { prompts: Array<Record<string, unknown>> };
     expect(ListPromptsResponseSchema.safeParse(body).success).toBe(true);
     expect(body.prompts).toEqual([
-      { slug: 'mine', title: 'Mine', description: '', source: 'own', visibility: 'private', verified: false },
-      { slug: 'bobs-shared', title: 'Bobs shared', description: 'About', source: 'community', visibility: 'public', verified: false },
+      { slug: 'mine', title: 'Mine', source: 'own', visibility: 'private', verified: false },
+      { slug: 'bobs-shared', title: 'Bobs shared', source: 'community', visibility: 'public', verified: false },
     ]);
     expect(JSON.stringify(body)).not.toContain('bobs-private');
     expect(JSON.stringify(body)).not.toContain('Community text');
@@ -139,13 +139,13 @@ describe('GET /api/prompts', () => {
     expect(body.prompts.map((entry) => entry.slug)).not.toContain('mine');
   });
 
-  it('filters the list by search words across slug, title and description, case-insensitively', async () => {
+  it('filters the list by search words across slug and title, case-insensitively', async () => {
     seedDb([
-      { owner_id: ALICE, slug: 'weekly-report', title: 'Weekly Report', body: 'a', description: 'for the team' },
+      { owner_id: ALICE, slug: 'weekly-report', title: 'Weekly Report', body: 'a' },
       { owner_id: ALICE, slug: 'other', title: 'Other', body: 'b' },
     ]);
     authenticatedAs(ALICE);
-    const body = (await (await listPrompts(request('/api/prompts?q=WEEKLY%20team'))).json()) as { prompts: Array<{ slug: string }> };
+    const body = (await (await listPrompts(request('/api/prompts?q=WEEKLY%20report'))).json()) as { prompts: Array<{ slug: string }> };
     expect(body.prompts.map((entry) => entry.slug)).toEqual(['weekly-report']);
   });
 
@@ -212,7 +212,7 @@ describe('GET /api/prompts', () => {
     scopedKeyOf(ALICE);
     const body = (await (await listPrompts(request('/api/prompts'))).json()) as { prompts: Array<{ slug: string; source: string }> };
     expect(body.prompts.filter((entry) => entry.slug === 'mine-shared')).toEqual([
-      { slug: 'mine-shared', title: 'Mine shared', description: '', source: 'community', visibility: 'public', verified: false },
+      { slug: 'mine-shared', title: 'Mine shared', source: 'community', visibility: 'public', verified: false },
     ]);
   });
 
@@ -256,9 +256,9 @@ describe('GET /api/prompts', () => {
 });
 
 describe('POST /api/prompts', () => {
-  const valid = { slug: 'my-prompt', title: 'Title', description: 'About', prompt: 'Body text' };
+  const valid = { title: 'Title', prompt: 'Body text' };
 
-  it('creates a private prompt by default and returns it', async () => {
+  it('creates a private prompt by default and returns it, with the slug derived from the title', async () => {
     const db = seedDb();
     authenticatedAs(ALICE);
     const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
@@ -267,7 +267,7 @@ describe('POST /api/prompts', () => {
     expect(GetPromptResponseSchema.safeParse(body).success).toBe(true);
     expect(body).toEqual({
       success: true,
-      prompt: { slug: 'my-prompt', title: 'Title', description: 'About', source: 'own', visibility: 'private', verified: false, prompt: 'Body text', body: 'Body text', versionId: db.versions[0]?.id, version: 1 },
+      prompt: { slug: 'title', title: 'Title', source: 'own', visibility: 'private', verified: false, prompt: 'Body text', body: 'Body text', versionId: db.versions[0]?.id, version: 1 },
     });
     expect(db.rows).toHaveLength(1);
     expect(db.rows[0].owner_id).toBe(ALICE);
@@ -282,22 +282,47 @@ describe('POST /api/prompts', () => {
     expect(db.rows[0].visibility).toBe('public');
   });
 
-  it('stores an empty description when none is sent', async () => {
+  it('derives the slug from the title, stripping accents', async () => {
     const db = seedDb();
     authenticatedAs(ALICE);
-    await createPrompt(request('/api/prompts', { method: 'POST', body: { slug: 'no-about', title: 'T', prompt: 'P' } }));
-    expect(db.rows[0].description).toBe('');
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: { title: 'São Paulo!', prompt: 'P' } }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ prompt: { slug: 'sao-paulo' } });
+    expect(db.rows[0].slug).toBe('sao-paulo');
+  });
+
+  it('numbers the slug when the derived one is already taken by the owner', async () => {
+    const db = seedDb([
+      { owner_id: ALICE, slug: 'title', title: 'Old', body: 'a' },
+      { owner_id: ALICE, slug: 'title-2', title: 'Old 2', body: 'a' },
+    ]);
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ prompt: { slug: 'title-3' } });
+    expect(db.rows).toHaveLength(3);
+  });
+
+  it('numbers a public slug when another user took it publicly, but lets a private one reuse it', async () => {
+    seedDb([publicRow(BOB, 'title')]);
+    authenticatedAs(ALICE);
+    const privateResponse = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
+    expect(privateResponse.status).toBe(201);
+    expect(await privateResponse.json()).toMatchObject({ prompt: { slug: 'title', visibility: 'private' } });
+    seedDb([publicRow(BOB, 'title')]);
+    const publicResponse = await createPrompt(request('/api/prompts', { method: 'POST', body: { ...valid, visibility: 'public' } }));
+    expect(publicResponse.status).toBe(201);
+    expect(await publicResponse.json()).toMatchObject({ prompt: { slug: 'title-2', visibility: 'public' } });
   });
 
   it.each([
-    ['a malformed slug', { ...valid, slug: 'Bad Slug' }, 'slug'],
     ['an empty title', { ...valid, title: '' }, 'title'],
     ['an over-long title', { ...valid, title: 'x'.repeat(USER_PROMPT_LIMITS.title + 1) }, 'title'],
-    ['an over-long description', { ...valid, description: 'x'.repeat(USER_PROMPT_LIMITS.description + 1) }, 'description'],
     ['an empty prompt', { ...valid, prompt: '' }, 'prompt'],
     ['an over-long prompt', { ...valid, prompt: 'x'.repeat(USER_PROMPT_LIMITS.prompt + 1) }, 'prompt'],
     ['an unknown visibility', { ...valid, visibility: 'approved' }, 'visibility'],
     ['an unknown field', { ...valid, owner_id: BOB }, undefined],
+    ['a slug the caller tried to set', { ...valid, slug: 'my-prompt' }, undefined],
     ['a caller trying to verify its own prompt', { ...valid, verified: true }, undefined],
   ])('returns 400 for %s without writing anything', async (_label, body, field) => {
     const db = seedDb();
@@ -309,21 +334,21 @@ describe('POST /api/prompts', () => {
     expect(db.queries).toEqual([]);
   });
 
+  it('returns 400 for a title with no letter or digit, before touching the database', async () => {
+    const db = seedDb();
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: { title: '!!!', prompt: 'P' } }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ code: 'VALIDATION_FAILED', field: 'title' });
+    expect(db.rows).toEqual([]);
+    expect(db.queries).toEqual([]);
+  });
+
   it('returns 400 for a body that is not JSON', async () => {
     const db = seedDb();
     authenticatedAs(ALICE);
     expect((await createPrompt(request('/api/prompts', { method: 'POST', rawBody: '{nope' }))).status).toBe(400);
     expect(db.queries).toEqual([]);
-  });
-
-  it('returns 409 PROMPT_SLUG_TAKEN when the owner already has the slug, and when the slug is public and taken', async () => {
-    seedDb([{ owner_id: ALICE, slug: 'my-prompt', title: 'Old', body: 'a' }]);
-    authenticatedAs(ALICE);
-    expect((await createPrompt(request('/api/prompts', { method: 'POST', body: valid }))).status).toBe(409);
-    seedDb([publicRow(BOB, 'my-prompt')]);
-    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: { ...valid, visibility: 'public' } }));
-    expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: 'PROMPT_SLUG_TAKEN' });
   });
 
   it('answers 401 to a caller with no credentials before touching the database', async () => {
@@ -455,12 +480,12 @@ describe('GET /api/prompts/[slug]', () => {
 
 describe('PATCH /api/prompts/[slug]', () => {
   it('edits the supplied fields of the caller prompt and keeps the rest', async () => {
-    const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Old', description: 'Keep', body: 'old body' }]);
+    const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Old', body: 'old body' }]);
     authenticatedAs(ALICE);
     const response = await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body: { title: 'New', prompt: 'new body' } }), slugContext('mine'));
     expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ prompt: { title: 'New', description: 'Keep', prompt: 'new body', body: 'new body', visibility: 'private' } });
-    expect(db.rows[0]).toMatchObject({ title: 'New', description: 'Keep', body: 'new body' });
+    expect(await response.json()).toMatchObject({ prompt: { title: 'New', prompt: 'new body', body: 'new body', visibility: 'private' } });
+    expect(db.rows[0]).toMatchObject({ title: 'New', body: 'new body' });
   });
 
   it('makes a prompt public and private again with no review in between', async () => {
@@ -492,7 +517,7 @@ describe('PATCH /api/prompts/[slug]', () => {
   it('returns 400 for an empty patch and for a field the caller may not set', async () => {
     const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'Old', body: 'old body' }]);
     authenticatedAs(ALICE);
-    for (const body of [{}, { slug: 'renamed' }, { owner_id: BOB }, { visibility: 'approved' }, { verified: true }]) {
+    for (const body of [{}, { slug: 'renamed' }, { description: 'gone' }, { owner_id: BOB }, { visibility: 'approved' }, { verified: true }]) {
       expect((await patchPrompt(request('/api/prompts/mine', { method: 'PATCH', body }), slugContext('mine'))).status).toBe(400);
     }
     expect(db.queries).toEqual([]);
@@ -544,7 +569,7 @@ describe('DELETE /api/prompts/[slug]', () => {
 });
 
 describe('database failures answer a logged 500, never a partial success', () => {
-  const body = { slug: 'my-prompt', title: 'T', prompt: 'P' };
+  const body = { title: 'T', prompt: 'P' };
 
   it('on create, update and delete', async () => {
     const db = seedDb([{ owner_id: ALICE, slug: 'mine', title: 'T', body: 'a' }]);

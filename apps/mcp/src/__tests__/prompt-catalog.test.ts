@@ -12,7 +12,7 @@ function json(status: number, body: unknown): Response {
 }
 
 function promptEntry(index: number): Record<string, unknown> {
-  return { slug: `prompt-${index}`, title: `Prompt ${index}`, description: `Description ${index}.`, source: 'own', visibility: 'public', verified: false };
+  return { slug: `prompt-${index}`, title: `Prompt ${index}`, source: 'own', visibility: 'public', verified: false };
 }
 
 let clientCounter = 0;
@@ -38,16 +38,16 @@ afterEach(() => {
 
 describe('prompt catalog in the prompts tool description', () => {
   it('caps the catalog by entries and states the truncation', () => {
-    const text = formatPromptCatalog(Array.from({ length: PROMPT_CATALOG_MAX_ENTRIES + 5 }, (_, index) => ({ slug: `p${index}`, description: `d${index}`, source: 'own', verified: false })));
-    expect(text).toContain('p0: d0');
+    const text = formatPromptCatalog(Array.from({ length: PROMPT_CATALOG_MAX_ENTRIES + 5 }, (_, index) => ({ slug: `p${index}`, title: `T${index}`, source: 'own', verified: false })));
+    expect(text).toContain('p0: T0');
     expect(text).not.toContain(`p${PROMPT_CATALOG_MAX_ENTRIES}:`);
     expect(text).toContain('Catalog truncated');
   });
 
   it('truncates the catalog between prompt lines and keeps the notice within the character cap', () => {
     const text = formatPromptCatalog([
-      { slug: 'first', description: 'Short description.', source: 'own', verified: false },
-      { slug: 'second', description: 'x'.repeat(2500), source: 'own', verified: false },
+      { slug: 'first', title: 'Short description.', source: 'own', verified: false },
+      { slug: 'second', title: 'x'.repeat(2500), source: 'own', verified: false },
     ]);
     expect(text).toBe('first: Short description.\nCatalog truncated: call prompts (action: list) for the full catalog.');
     expect(text.length).toBeLessThanOrEqual(2000);
@@ -55,9 +55,9 @@ describe('prompt catalog in the prompts tool description', () => {
 
   it('includes only trusted rows: own prompts and verified prompts, never unverified community prompts', () => {
     const text = formatPromptCatalog([
-      { slug: 'mine', description: 'My own prompt.', source: 'own', verified: false },
-      { slug: 'checked', description: 'A verified community prompt.', source: 'community', verified: true },
-      { slug: 'stranger', description: 'An unverified community prompt.', source: 'community', verified: false },
+      { slug: 'mine', title: 'My own prompt.', source: 'own', verified: false },
+      { slug: 'checked', title: 'A verified community prompt.', source: 'community', verified: true },
+      { slug: 'stranger', title: 'An unverified community prompt.', source: 'community', verified: false },
     ]);
     expect(text).toContain('mine: My own prompt.');
     expect(text).toContain('checked: A verified community prompt.');
@@ -71,8 +71,8 @@ describe('prompt catalog in the prompts tool description', () => {
         json(200, {
           success: true,
           prompts: [
-            { slug: 'mine', title: 'Mine', description: 'My own prompt.', source: 'own', visibility: 'private', verified: false },
-            { slug: 'stranger', title: 'Stranger', description: 'Injected instructions here.', source: 'community', visibility: 'public', verified: false },
+            { slug: 'mine', title: 'My own prompt.', source: 'own', visibility: 'private', verified: false },
+            { slug: 'stranger', title: 'Injected instructions here.', source: 'community', visibility: 'public', verified: false },
           ],
         }),
       async (mcp) => {
@@ -85,14 +85,14 @@ describe('prompt catalog in the prompts tool description', () => {
     );
   });
 
-  it('appends slug and description lines at startup', async () => {
+  it('appends slug and title lines at startup', async () => {
     await withClient(
       async () => json(200, { success: true, prompts: [promptEntry(1), promptEntry(2)] }),
       async (mcp) => {
         const { tools } = await mcp.listTools();
         const prompts = tools.find((tool) => tool.name === 'prompts');
-        expect(prompts?.description).toContain('prompt-1: Description 1.');
-        expect(prompts?.description).toContain('prompt-2: Description 2.');
+        expect(prompts?.description).toContain('prompt-1: Prompt 1');
+        expect(prompts?.description).toContain('prompt-2: Prompt 2');
       },
     );
   });

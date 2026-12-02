@@ -24,10 +24,10 @@ export { type McpTransportKind } from './recipe-session.js';
 export { SERVER_INSTRUCTIONS } from './server-instructions.js';
 
 const ListPromptsDescription =
-  'List the available prompts (slug, title, description, source): your own and other users\' public ones. Call this BEFORE writing copy when the user\'s request describes a topic rather than ready text. Then call prompts (action: get) with the matching slug to load the full workflow for that prompt.';
+  'List the available prompts (slug, title, source): your own and other users\' public ones. Call this BEFORE writing copy when the user\'s request describes a topic rather than ready text. Then call prompts (action: get) with the matching slug to load the full workflow for that prompt.';
 
 export const ListPromptsShape = {
-  query: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional().describe('Words to find in slug, title or description.'),
+  query: z.string().max(PROMPT_SEARCH_MAX_LENGTH).optional().describe('Words to find in slug or title.'),
   source: z.enum(PROMPT_SOURCES).optional().describe('Only own or community prompts.'),
 };
 
@@ -68,7 +68,7 @@ export const PROMPT_CATALOG_MAX_ENTRIES = 20;
 const PROMPT_CATALOG_MAX_CHARS = 2000;
 
 export function formatPromptCatalog(
-  prompts: Array<{ slug: string; description: string; source: string; verified: boolean }>,
+  prompts: Array<{ slug: string; title: string; source: string; verified: boolean }>,
 ): string {
   const trusted = prompts.filter((prompt) => prompt.source === 'own' || prompt.verified === true);
   const entries = trusted.slice(0, PROMPT_CATALOG_MAX_ENTRIES);
@@ -76,7 +76,7 @@ export function formatPromptCatalog(
   let text = '';
   let truncated = trusted.length > entries.length;
   for (const [index, prompt] of entries.entries()) {
-    const line = `${prompt.slug}: ${prompt.description}`;
+    const line = `${prompt.slug}: ${prompt.title}`;
     const nextText = text.length === 0 ? line : `${text}\n${line}`;
     const moreEntries = index < entries.length - 1 || truncated;
     const noticeLength = moreEntries ? truncationNotice.length + 1 : 0;

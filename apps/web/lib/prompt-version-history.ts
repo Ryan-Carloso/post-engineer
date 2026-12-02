@@ -8,7 +8,7 @@ import { findOwnUserPrompt, UserPromptStoreError, type UserPromptRow } from '@/l
 
 type Db = SupabaseClient<Database>;
 
-const PROMPT_COLUMNS = 'id, owner_id, slug, title, description, body, visibility, verified, created_at, updated_at';
+const PROMPT_COLUMNS = 'id, owner_id, slug, title, body, visibility, verified, created_at, updated_at';
 
 interface PromptVersionSummary {
   versionId: string;

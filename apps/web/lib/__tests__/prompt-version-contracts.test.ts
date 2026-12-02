@@ -69,7 +69,6 @@ describe('prompt version contracts', () => {
     const prompt = {
       slug: 's',
       title: 't',
-      description: '',
       source: 'own',
       visibility: 'private',
       verified: false,

@@ -25,7 +25,6 @@ import MyPromptsSection from '../components/my-prompts-section';
 interface StoredPrompt {
   slug: string;
   title: string;
-  description: string;
   prompt: string;
   source: 'own' | 'community';
   visibility: 'private' | 'public';
@@ -40,7 +39,7 @@ let nextFailure: { status: number; body: unknown } | null;
 let failDetail: boolean;
 
 function own(slug: string, visibility: StoredPrompt['visibility'], extra: Partial<StoredPrompt> = {}): StoredPrompt {
-  return { slug, title: `Title ${slug}`, description: `About ${slug}`, prompt: `Text of ${slug}`, source: 'own', visibility, verified: false, versionId: '44444444-4444-4444-8444-444444444444', version: 1, ...extra };
+  return { slug, title: `Title ${slug}`, prompt: `Text of ${slug}`, source: 'own', visibility, verified: false, versionId: '44444444-4444-4444-8444-444444444444', version: 1, ...extra };
 }
 
 function summary(entry: StoredPrompt): Record<string, unknown> {
@@ -64,8 +63,17 @@ async function handle(url: string, init: RequestInit | undefined): Promise<Respo
   if (failDetail && method === 'GET' && url !== '/api/prompts') return Response.json({ success: false }, { status: 500 });
   if (url === '/api/prompts' && method === 'GET') return Response.json({ success: true, prompts: stored.map(summary) });
   if (url === '/api/prompts' && method === 'POST') {
-    const draft = body as { slug: string; title: string; description: string; prompt: string; visibility: StoredPrompt['visibility'] };
-    const created = own(draft.slug, draft.visibility, { title: draft.title, description: draft.description, prompt: draft.prompt });
+    const draft = body as { title: string; prompt: string; visibility: StoredPrompt['visibility'] };
+    const base = draft.title.normalize('NFKD').replace(/[\u0300-\u036f]/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'prompt';
+    let slug = base;
+    let attempt = 2;
+    const taken = (candidate: string): boolean =>
+      stored.some((entry) => (entry.slug === candidate && entry.source === 'own') || (draft.visibility === 'public' && entry.slug === candidate && entry.visibility === 'public'));
+    while (taken(slug)) {
+      slug = `${base}-${attempt}`;
+      attempt += 1;
+    }
+    const created = own(slug, draft.visibility, { title: draft.title, prompt: draft.prompt });
     stored.push(created);
     return Response.json({ success: true, prompt: detail(created) }, { status: 201 });
   }
@@ -132,18 +140,14 @@ describe('MyPromptsSection', () => {
     renderSection();
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
-    fill('Slug', 'my-prompt');
     fill('Title', 'My prompt');
-    fill('What it is for', 'About it');
     fill('Prompt text', 'Write three beats.');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByTestId('user-prompt-my-prompt')).toBeInTheDocument();
     expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-visibility-my-prompt')).toHaveTextContent('Private');
     expect(requests.find((request) => request.method === 'POST')?.body).toEqual({
-      slug: 'my-prompt',
       title: 'My prompt',
-      description: 'About it',
       prompt: 'Write three beats.',
       visibility: 'private',
     });
@@ -154,7 +158,6 @@ describe('MyPromptsSection', () => {
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
     expect(screen.queryByRole('note')).not.toBeInTheDocument();
-    fill('Slug', 'open-one');
     fill('Title', 'Open one');
     fill('Prompt text', 'Anyone may read this.');
     fireEvent.click(screen.getByLabelText(/Public: anyone can read and copy it/));
@@ -164,17 +167,15 @@ describe('MyPromptsSection', () => {
     expect(requests.find((request) => request.method === 'POST')?.body).toMatchObject({ visibility: 'public' });
   });
 
-  it('keeps Save disabled until the slug is valid and the title and text are filled', async () => {
+  it('keeps Save disabled until the title and text are filled', async () => {
     renderSection();
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
     const save = screen.getByRole('button', { name: 'Save' });
     expect(save).toBeDisabled();
-    fill('Slug', 'Bad Slug');
     fill('Title', 'T');
-    fill('Prompt text', 'P');
     expect(save).toBeDisabled();
-    fill('Slug', 'good-slug');
+    fill('Prompt text', 'P');
     expect(save).toBeEnabled();
   });
 
@@ -182,30 +183,28 @@ describe('MyPromptsSection', () => {
     renderSection();
     await screen.findByText('You have no prompts yet.');
     fireEvent.click(screen.getByTestId('new-user-prompt-btn'));
-    fill('Slug', 'taken');
     fill('Title', 'T');
     fill('Prompt text', 'P');
     nextFailure = { status: 409, body: { success: false, error: 'duplicate key value violates', code: 'PROMPT_SLUG_TAKEN' } };
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('You already have a prompt with this slug, or another public prompt uses it.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Another public prompt already uses this prompt address.');
     expect(screen.queryByText(/duplicate key/)).not.toBeInTheDocument();
     expect(screen.getByTestId('user-prompt-form')).toBeInTheDocument();
   });
 
-  it('edits a prompt: loads its stored text, locks the slug and sends only title, description and text', async () => {
+  it('edits a prompt: loads its stored text and sends only title and text', async () => {
     stored = [own('mine', 'private')];
     renderSection();
     const row = await screen.findByTestId('user-prompt-mine');
     fireEvent.click(within(row).getByRole('button', { name: 'Edit' }));
     expect(await screen.findByTestId('user-prompt-form')).toBeInTheDocument();
-    expect(screen.getByLabelText(/Slug/)).toBeDisabled();
     expect(screen.getByLabelText(/Prompt text/)).toHaveValue('Text of mine');
     fill('Title', 'Renamed');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByTestId('user-prompt-form')).not.toBeInTheDocument());
     expect(requests.find((request) => request.method === 'PATCH')).toMatchObject({
       path: '/api/prompts/mine',
-      body: { title: 'Renamed', description: 'About mine', prompt: 'Text of mine', visibility: 'private' },
+      body: { title: 'Renamed', prompt: 'Text of mine', visibility: 'private' },
     });
     expect(await screen.findByText('Renamed')).toBeInTheDocument();
   });
@@ -228,7 +227,7 @@ describe('MyPromptsSection', () => {
     const row = await screen.findByTestId('user-prompt-mine');
     nextFailure = { status: 409, body: { success: false, error: 'duplicate key value', code: 'PROMPT_SLUG_TAKEN' } };
     fireEvent.click(within(row).getByRole('button', { name: 'Make public' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('another public prompt uses it');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Another public prompt already uses this prompt address.');
     expect(screen.getByTestId('user-prompt-visibility-mine')).toHaveTextContent('Private');
   });
 

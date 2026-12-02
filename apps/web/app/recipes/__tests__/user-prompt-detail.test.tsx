@@ -45,7 +45,6 @@ function detail(source: 'own' | 'community', visibility: 'private' | 'public', v
   return {
     slug: 'luna-spicy-sfw-a-tease',
     title: 'Luna Summer: test A',
-    description: 'A/B test A for Luna Summer.',
     prompt: 'Write a curiosity tease hook.',
     body: 'Write a curiosity tease hook.',
     source,
@@ -91,7 +90,6 @@ describe('prompt detail page for user prompts', () => {
     expect(requested).toEqual(['/api/prompts/luna-spicy-sfw-a-tease', '/api/prompts/luna-spicy-sfw-a-tease/versions']);
     expect(screen.getByText('Private')).toBeInTheDocument();
     expect(screen.getByText('Version 3')).toBeInTheDocument();
-    expect(screen.getByText('A/B test A for Luna Summer.')).toBeInTheDocument();
     expect(screen.getByTestId('full-prompt')).toHaveTextContent('Write a curiosity tease hook.');
     expect(screen.queryByText(/not verified by post-engineer/)).not.toBeInTheDocument();
   });
@@ -159,7 +157,7 @@ describe('user prompt card', () => {
     render(
       <ul>
         <UserPromptRow
-          prompt={{ slug: 'luna-spicy-sfw-b-pov', title: 'Luna test B', description: '', source: 'own', visibility: 'private', verified: false }}
+          prompt={{ slug: 'luna-spicy-sfw-b-pov', title: 'Luna test B', source: 'own', visibility: 'private', verified: false }}
           busy={false}
           copied={false}
           onCopy={vi.fn()}
@@ -175,7 +173,7 @@ describe('user prompt card', () => {
     render(
       <ul>
         <UserPromptRow
-          prompt={{ slug: 'daily-news', title: 'Daily news', description: '', source: 'community', visibility: 'public', verified: true }}
+          prompt={{ slug: 'daily-news', title: 'Daily news', source: 'community', visibility: 'public', verified: true }}
           busy={false}
           copied={false}
           onCopy={vi.fn()}

@@ -16,9 +16,7 @@ const SlugField = z
   .regex(USER_PROMPT_SLUG_PATTERN)
   .describe('Prompt slug: lowercase letters, digits, hyphens.');
 
-const TitleField = z.string().min(1).max(USER_PROMPT_LIMITS.title).describe('A short title.');
-
-const DescriptionField = z.string().max(USER_PROMPT_LIMITS.description).describe('What the prompt is for.');
+const TitleField = z.string().min(1).max(USER_PROMPT_LIMITS.title).describe('A short title. The prompt slug is derived from it.');
 
 const PromptField = z.string().min(1).max(USER_PROMPT_LIMITS.prompt).describe('The prompt text.');
 
@@ -27,9 +25,7 @@ const VisibilityField = z
   .describe('"private" (default): only this account. "public": anyone can read it.');
 
 export const CreatePromptShape = {
-  slug: SlugField,
   title: TitleField,
-  description: DescriptionField.optional(),
   prompt: PromptField,
   visibility: VisibilityField.optional(),
 };
@@ -37,7 +33,6 @@ export const CreatePromptShape = {
 export const UpdatePromptShape = {
   slug: SlugField,
   title: TitleField.optional(),
-  description: DescriptionField.optional(),
   prompt: PromptField.optional(),
   visibility: VisibilityField.optional(),
 };
@@ -92,7 +87,7 @@ export async function handleUpdatePrompt(
 ): Promise<McpToolResponse> {
   const { slug, ...changes } = args;
   if (Object.keys(changes).length === 0) {
-    return invalid('update', 'send at least one of title, description, prompt or visibility.');
+    return invalid('update', 'send at least one of title, prompt or visibility.');
   }
   return handleLibraryCall(() => updateUserPrompt(client, slug, changes), 'updating prompt', 'Prompt updated');
 }

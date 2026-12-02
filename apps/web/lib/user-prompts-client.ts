@@ -20,14 +20,12 @@ export interface PromptCallFailure {
 export type PromptCall<Body> = { success: true; body: Body } | PromptCallFailure;
 
 export interface PromptDraft {
-  slug: string;
   title: string;
-  description: string;
   prompt: string;
   visibility: PromptVisibility;
 }
 
-export type PromptChanges = Partial<Omit<PromptDraft, 'slug'>>;
+export type PromptChanges = Partial<PromptDraft>;
 
 const NETWORK_FAILURE: PromptCallFailure = { success: false, status: 0, code: null };
 

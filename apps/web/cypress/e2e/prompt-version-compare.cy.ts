@@ -29,7 +29,6 @@ describe('Comparing prompt versions', () => {
         prompt: {
           slug: SLUG,
           title: 'Cold brew hook',
-          description: '',
           source: 'own',
           visibility: 'private',
           verified: false,

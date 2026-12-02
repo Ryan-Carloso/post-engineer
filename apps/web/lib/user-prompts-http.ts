@@ -148,7 +148,6 @@ export function storeFailure(route: string, error: unknown): NextResponse {
 export interface PromptSummaryBody {
   slug: string;
   title: string;
-  description: string;
   source: PromptSource;
   visibility: PromptVisibility;
   verified: boolean;
@@ -158,7 +157,6 @@ export function promptSummaryBody(row: UserPromptRow, source: PromptSource): Pro
   return {
     slug: row.slug,
     title: row.title,
-    description: row.description,
     source,
     visibility: PromptVisibilitySchema.parse(row.visibility),
     verified: row.verified,

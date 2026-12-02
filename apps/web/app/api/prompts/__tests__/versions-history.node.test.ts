@@ -472,7 +472,7 @@ describe('history of a deleted prompt', () => {
     await writeVersions('mine', ['v2 text']);
     expect((await deletePrompt(request('/api/prompts/mine', { method: 'DELETE' }), slugContext('mine'))).status).toBe(200);
     const created = await createPrompt(
-      request('/api/prompts', { method: 'POST', body: { slug: 'mine', title: 'Reborn', prompt: 'fresh text' } }),
+      request('/api/prompts', { method: 'POST', body: { title: 'Mine', prompt: 'fresh text' } }),
     );
     expect(created.status).toBe(201);
     const body = await (await listCall('mine')).json();

@@ -53,7 +53,6 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       owner_id: '',
       slug: '',
       title: '',
-      description: '',
       body: '',
       visibility: 'private',
       verified: false,

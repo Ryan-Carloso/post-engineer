@@ -3,8 +3,8 @@ const RECIPE_LINES = [
   'It does not generate video: make the media with your own tool, upload it, then publish it.',
   'When the user asks for copy about a topic, call prompts (action: list) first and follow the matching prompt via prompts (action: get) instead of assembling the copy yourself.',
   'Bot flow: call prompts (action: get) with persona, account and topic for the run context, then pass its promptVersionId on scripts (action: create) or publish_video (action: publish_existing, mode scheduled); when no prompt was followed, pass noPrompt: true instead. Mode asap takes noPrompt: true only.',
-  'Interactive sessions only: after a persona exists, ask the user for the persona\'s niche, suggest 1-2 prompts by matching their description text to that niche, and offer to set up a routine in the client\'s own scheduler (Claude Code /schedule, or cron with claude -p).',
-  'An unattended bot never asks: it follows its configured slug, and when topic is missing it picks one by matching prompt descriptions and states its choice in its output.',
+  'Interactive sessions only: after a persona exists, ask the user for the persona\'s niche, suggest 1-2 prompts by matching their title text to that niche, and offer to set up a routine in the client\'s own scheduler (Claude Code /schedule, or cron with claude -p).',
+  'An unattended bot never asks: it follows its configured slug, and when topic is missing it picks one by matching prompt titles and states its choice in its output.',
 ];
 
 export const ROUTING_LIFECYCLE =

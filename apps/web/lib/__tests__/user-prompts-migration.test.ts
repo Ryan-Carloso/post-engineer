@@ -41,3 +41,15 @@ describe('supabase/migrations/076_user-prompts.sql', () => {
     expect(read('scripts', 'db', 'check-user-prompts.sql')).toContain('two public prompts cannot share a slug');
   });
 });
+
+describe('supabase/migrations/106_user-prompts-drop-description.sql', () => {
+  const dropSql = read('supabase', 'migrations', '106_user-prompts-drop-description.sql');
+
+  it('drops the description column idempotently so existing prompts keep their rows', () => {
+    expect(dropSql).toContain('alter table public.user_prompts drop column if exists description');
+  });
+
+  it('is listed in the migration README', () => {
+    expect(read('supabase', 'README.md')).toContain('`migrations/106_user-prompts-drop-description.sql`');
+  });
+});

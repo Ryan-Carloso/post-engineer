@@ -258,7 +258,7 @@ There is no alias for the old names. Saved prompts, recipes and agent configurat
 ## Prompts
 
 Prompts are served through MCP **tools** only: `prompts (action: list)` lists them
-(slug/title/description) and `prompts (action: get)` returns one prompt's full text by
+(slug/title) and `prompts (action: get)` returns one prompt's full text by
 `slug`, with optional persona, account and topic run context. At startup the server
 reads `GET /api/prompts` once and appends the catalog (capped) to the `prompts` tool
 description; only trusted rows appear there (your own prompts and verified prompts —
