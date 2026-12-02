@@ -314,7 +314,7 @@ describe('POST /api/prompts', () => {
     authenticatedAs(ALICE);
     const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
     expect(response.status).toBe(409);
-    expect(await response.json()).toMatchObject({ code: 'PROMPT_SLUG_TAKEN' });
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_SLUG_TAKEN', error: 'Another public prompt already uses this prompt address.' });
     expect(db.rows).toHaveLength(100);
   });
 
