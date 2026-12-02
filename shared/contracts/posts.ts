@@ -46,6 +46,7 @@ const SlotPostSchema = z.object({
   commentWarnings: z.array(FirstCommentWarningSchema),
   postUrl: z.string().nullable(),
   media: SlotMediaSchema.nullable().optional(),
+  customThumbnailUrl: z.string().nullable().optional(),
   retry: z.enum(['available', 'media_expired']).nullable(),
 });
 
