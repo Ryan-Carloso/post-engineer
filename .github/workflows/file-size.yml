@@ -43,6 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4 pinned 2026-09-25
         with:
@@ -59,8 +60,8 @@ jobs:
             base="${{ github.event.pull_request.base.sha }}"
             head="${{ github.sha }}"
           else
-            base="${{ inputs.base }}"
-            head="${{ inputs.head }}"
+            base="${INPUTS_BASE}"
+            head="${INPUTS_HEAD}"
           fi
           set +e
           node .github/scripts/file-size/check.mjs --base "$base" --head "$head"
@@ -68,12 +69,17 @@ jobs:
           set -e
           echo "lint_exit=$code" >> "$GITHUB_OUTPUT"
           echo "file-size lint exited $code (reported as a job failure below)"
+        env:
+          INPUTS_BASE: ${{ inputs.base }}
+          INPUTS_HEAD: ${{ inputs.head }}
 
       - name: Fail on file-size violations
         if: always()
         run: |
-          if [[ "${{ steps.lint.outputs.lint_exit }}" != "0" ]]; then
+          if [[ "${STEPS_LINT_OUTPUTS_LINT_EXIT}" != "0" ]]; then
             echo "::error::File-size ratchet found violations (see annotations)."
             exit 1
           fi
           echo "File-size ratchet clean."
+        env:
+          STEPS_LINT_OUTPUTS_LINT_EXIT: ${{ steps.lint.outputs.lint_exit }}

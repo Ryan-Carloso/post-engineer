@@ -75,6 +75,7 @@ jobs:
         with:
           # Full history: the changed-files diff needs origin/<base>.
           fetch-depth: 0
+          persist-credentials: false
 
       # Stryker incremental state. Without this cache, `incremental: true`
       # is a no-op on ephemeral runners — the cache is the point: each
@@ -124,7 +125,7 @@ jobs:
           files=""
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             files="$(git diff --name-only --diff-filter=ACMR \
-              "origin/${{ github.base_ref }}...HEAD" \
+              "origin/${GITHUB_BASE_REF}...HEAD" \
               -- 'apps/${{ matrix.app }}/**/*.ts' 'apps/${{ matrix.app }}/**/*.tsx' \
               | grep -v '/__tests__/' | grep -v '/cypress/' \
               | grep -vE '\.(test|cy)\.tsx?$' | grep -vE '\.gen\.tsx?$' || true)"
@@ -133,7 +134,7 @@ jobs:
             # error, keep the unfiltered list: the scope only widens.
             if [ -n "$files" ]; then
               filtered="$(printf '%s\n' "$files" | node .github/scripts/ui-gates/code-changed.mjs \
-                --base "origin/${{ github.base_ref }}" --head HEAD)" && files="$filtered"
+                --base "origin/${GITHUB_BASE_REF}" --head HEAD)" && files="$filtered"
             fi
             # Strip the app prefix for Stryker's working directory.
             files="$(echo "$files" | sed "s|^apps/${{ matrix.app }}/||" | paste -sd ',' -)"
@@ -178,6 +179,7 @@ jobs:
           # spaces, $ or backticks.
           MUTATE_GLOBS: ${{ steps.ranges.outputs.mutate }}
           CHANGED_FILES: ${{ steps.changed.outputs.files }}
+          INPUTS_SCOPE: ${{ inputs.scope }}
         run: |
           set -euo pipefail
           if [ -n "$MUTATE_GLOBS" ]; then
@@ -221,17 +223,19 @@ jobs:
           if [ -n "$CHANGED_FILES" ]; then
             echo "Mutating whole changed files (fallback)."
             pnpm exec stryker run --mutate "$stryker_files"
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.scope }}" ]; then
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${INPUTS_SCOPE}" ]; then
             # Manual scoped run: the glob resolves relative to the app
             # directory. Skip gracefully when it matches nothing here so a
             # folder that exists in only one app keeps the dispatch green.
             shopt -s globstar nullglob
-            matches=( ${{ inputs.scope }} )
+            # The dispatch scope is a glob list that globstar must expand unquoted.
+            # shellcheck disable=SC2206
+            matches=( ${INPUTS_SCOPE} )
             if [ "${#matches[@]}" -eq 0 ]; then
-              echo "Scope '${{ inputs.scope }}' matches no files in ${{ matrix.app }} — skipping."
+              echo "Scope '${INPUTS_SCOPE}' matches no files in ${{ matrix.app }} — skipping."
             else
-              echo "Scoped dispatch: mutating '${{ inputs.scope }}' (${#matches[@]} path(s))."
-              pnpm exec stryker run --mutate "${{ inputs.scope }}"
+              echo "Scoped dispatch: mutating '${INPUTS_SCOPE}' (${#matches[@]} path(s))."
+              pnpm exec stryker run --mutate "${INPUTS_SCOPE}"
             fi
           else
             pnpm exec stryker run
