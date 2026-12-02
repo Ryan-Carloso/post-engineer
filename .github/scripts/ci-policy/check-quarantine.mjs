@@ -90,11 +90,25 @@ export function validateQuarantineRegistry(registry, options) {
   return errors;
 }
 
+export function loadRegistry(registryPath) {
+  let raw;
+  try {
+    raw = readFileSync(registryPath, 'utf8');
+  } catch (error) {
+    throw new Error(`cannot read ${registryPath}: ${error.message}`, { cause: error });
+  }
+  try {
+    return JSON.parse(raw);
+  } catch (error) {
+    throw new Error(`${registryPath} is not valid JSON: ${error.message}`, { cause: error });
+  }
+}
+
 function main() {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
   const repositoryRoot = path.resolve(scriptDir, '../../..');
   const registryPath = path.join(repositoryRoot, '.github/ci/flake-quarantine.json');
-  const registry = JSON.parse(readFileSync(registryPath, 'utf8'));
+  const registry = loadRegistry(registryPath);
   const errors = validateQuarantineRegistry(registry, { today: new Date(), repositoryRoot });
   if (errors.length > 0) {
     for (const error of errors) process.stderr.write(`::error::${error}\n`);
@@ -105,5 +119,10 @@ function main() {
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
-  main();
+  try {
+    main();
+  } catch (error) {
+    process.stderr.write(`::error::${error.message}\n`);
+    process.exitCode = 1;
+  }
 }

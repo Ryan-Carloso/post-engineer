@@ -2,7 +2,9 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { validateQuarantineRegistry } from './check-quarantine.mjs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import os from 'node:os';
+import { loadRegistry, validateQuarantineRegistry } from './check-quarantine.mjs';
 
 const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const VALID_ENTRY = {
@@ -52,5 +54,57 @@ describe('validateQuarantineRegistry', () => {
     assert.deepEqual(validateQuarantineRegistry(null, { today: new Date(), repositoryRoot: REPOSITORY_ROOT }), [
       'registry must contain an entries array',
     ]);
+  });
+});
+
+describe('quarantine deadlines', () => {
+  it('still accepts an entry on its expiry day and rejects it the day after', () => {
+    assert.deepEqual(validate([VALID_ENTRY], new Date('2026-01-15T23:59:59Z')), []);
+    const errors = validate([VALID_ENTRY], new Date('2026-01-16T00:00:00Z'));
+    assert.deepEqual(errors, ['login-timeout: quarantine expired on 2026-01-15; fix the test or remove its quarantine']);
+  });
+
+  it('accepts exactly 14 days and rejects 15', () => {
+    assert.deepEqual(validate([{ ...VALID_ENTRY, expires_on: '2026-01-15' }]), []);
+    const errors = validate([{ ...VALID_ENTRY, expires_on: '2026-01-16' }]);
+    assert.deepEqual(errors, ['login-timeout: quarantine may last no more than 14 days']);
+  });
+
+  it('rejects an expiry on or before the quarantine date', () => {
+    for (const expires_on of ['2026-01-01', '2025-12-31']) {
+      const errors = validate([{ ...VALID_ENTRY, expires_on }]);
+      assert.ok(errors.some((error) => error.includes('expires_on must be after quarantined_on')), expires_on);
+    }
+  });
+
+  it('rejects impossible calendar dates and wrong formats', () => {
+    const errors = validate([{ ...VALID_ENTRY, quarantined_on: '2026-02-30', expires_on: '01/15/2026' }]);
+    assert.ok(errors.some((error) => error.includes('quarantined_on is not a valid calendar date')));
+    assert.ok(errors.some((error) => error.includes('expires_on must use YYYY-MM-DD')));
+  });
+
+  it('rejects a quarantined file that does not exist', () => {
+    const errors = validate([{ ...VALID_ENTRY, file: 'apps/web/does-not-exist.test.ts' }]);
+    assert.ok(errors.some((error) => error.includes('file does not exist')));
+  });
+
+  it('judges a deadline by the UTC calendar date', () => {
+    assert.deepEqual(validate([VALID_ENTRY], new Date('2026-01-16T01:00:00+05:00')), []);
+  });
+});
+
+describe('loadRegistry', () => {
+  it('reads the committed registry', () => {
+    const registry = loadRegistry(path.join(REPOSITORY_ROOT, '.github/ci/flake-quarantine.json'));
+    assert.deepEqual(validateQuarantineRegistry(registry, { today: new Date(), repositoryRoot: REPOSITORY_ROOT }), []);
+  });
+
+  it('names the file when it is missing or is not JSON', () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'quarantine-'));
+    const broken = path.join(dir, 'broken.json');
+    writeFileSync(broken, '{ nope');
+
+    assert.throws(() => loadRegistry(path.join(dir, 'missing.json')), /cannot read .*missing\.json/);
+    assert.throws(() => loadRegistry(broken), /broken\.json is not valid JSON/);
   });
 });

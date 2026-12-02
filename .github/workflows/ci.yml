@@ -27,6 +27,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 pinned 2026-09-27.1.0
         with:
@@ -55,7 +57,7 @@ jobs:
           node-version: '22'
 
       - name: Test CI policy and reporting scripts
-        run: node --test .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs
+        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs
 
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
@@ -74,6 +76,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+        with:
+          persist-credentials: false
 
       - name: Test the MCP release workflows
         run: |
@@ -94,6 +98,8 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+        with:
+          persist-credentials: false
 
       - name: Fail if secret-bearing files are tracked
         run: |
@@ -145,6 +151,8 @@ jobs:
         working-directory: apps/mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -206,6 +214,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -262,15 +271,19 @@ jobs:
         working-directory: apps/web
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       # Build metadata (same contract as the web job): the Cypress
       # production build inlines the same VERSION/BUILD/COMMIT the unit
       # job verified.
       - name: Set build metadata
         run: |
-          echo "VERSION=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/VERSION")" >> "$GITHUB_ENV"
-          echo "BUILD=${{ github.run_number }}" >> "$GITHUB_ENV"
-          echo "COMMIT=$(git rev-parse --short HEAD)" >> "$GITHUB_ENV"
+          {
+            echo "VERSION=$(tr -d '[:space:]' < "$GITHUB_WORKSPACE/VERSION")"
+            echo "BUILD=${{ github.run_number }}"
+            echo "COMMIT=$(git rev-parse --short HEAD)"
+          } >> "$GITHUB_ENV"
 
       - uses: ./.github/actions/local-supabase
 
@@ -410,6 +423,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - name: Validate migration numbering
         run: |
@@ -638,6 +652,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:
@@ -661,7 +676,7 @@ jobs:
         id: detect
         run: |
           set -euo pipefail
-          files="$(node .github/scripts/ui-gates/detect.mjs --base "origin/${{ github.base_ref }}" --head HEAD)"
+          files="$(node .github/scripts/ui-gates/detect.mjs --base "origin/${GITHUB_BASE_REF}" --head HEAD)"
           echo "files=$files" >> "$GITHUB_OUTPUT"
           if [ -n "$files" ]; then
             echo "Changed UI files: $files"
@@ -750,11 +765,16 @@ jobs:
             echo "gates_exit=1" >> "$GITHUB_OUTPUT"
             exit 0
           fi
+          if [[ -n "${STEPS_DETECT_OUTPUTS_FILES}" && "${NEEDS_CYPRESS_RESULT}" == "skipped" ]]; then
+            echo "::error::UI files changed but the cypress job was skipped; there is no E2E coverage to evaluate."
+            echo "gates_exit=1" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           cobertura="$(find /tmp/ui-gates/vitest -name 'cobertura-coverage.xml' 2>/dev/null | head -n 1 || true)"
           lcov="$(find /tmp/ui-gates/cypress -name 'lcov.info' 2>/dev/null | head -n 1 || true)"
           set +e
           node .github/scripts/ui-gates/evaluate.mjs \
-            --ui-files "${{ steps.detect.outputs.files }}" \
+            --ui-files "${STEPS_DETECT_OUTPUTS_FILES}" \
             --cobertura "$cobertura" \
             --lcov "$lcov" \
             --mutation apps/web/reports/mutation/mutation.json \
@@ -766,6 +786,9 @@ jobs:
             echo "::error::UI coverage gates failed (see the PR comment and the findings below)."
             cat /tmp/ui-gates/findings.json || true
           fi
+        env:
+          STEPS_DETECT_OUTPUTS_FILES: ${{ steps.detect.outputs.files }}
+          NEEDS_CYPRESS_RESULT: ${{ needs.cypress.result }}
 
       - name: Post/update PR comment
         if: always() && github.event_name == 'pull_request'
@@ -804,8 +827,10 @@ jobs:
       - name: Fail on gate violations
         if: always()
         run: |
-          if [[ "${{ steps.evaluate.outputs.gates_exit }}" != "0" ]]; then
+          if [[ "${STEPS_EVALUATE_OUTPUTS_GATES_EXIT}" != "0" ]]; then
             echo "::error::UI coverage gates failed: vitest ≥ 80%, cypress ≥ 80%, mutation ≥ 60% on changed UI files."
             exit 1
           fi
           echo "UI coverage gates pass."
+        env:
+          STEPS_EVALUATE_OUTPUTS_GATES_EXIT: ${{ steps.evaluate.outputs.gates_exit }}

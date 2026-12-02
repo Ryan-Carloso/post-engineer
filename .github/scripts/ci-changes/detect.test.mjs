@@ -1,47 +1,121 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyChangedPaths } from './detect.mjs';
+import { changedPaths, classifyChangedPaths } from './detect.mjs';
+import { isUiFile } from '../ui-gates/ui-files.mjs';
+
+const CYPRESS_PATHS = [
+  'apps/web/app/page.tsx',
+  'apps/web/app/api/posts/route.ts',
+  'apps/web/components/ui/button.tsx',
+  'apps/web/lib/api.ts',
+  'apps/web/cypress/e2e/login.cy.ts',
+  'apps/web/cypress/support/commands.ts',
+  'apps/web/cypress/supabase/seed-e2e.sh',
+  'apps/web/public/logo.svg',
+  'cypress.config.ts',
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  '.npmrc',
+  'tsconfig.base.json',
+  'nx.json',
+  'VERSION',
+  'shared/contracts/providers.ts',
+  '.github/workflows/ci.yml',
+  '.github/actions/local-supabase/action.yml',
+  '.github/scripts/ci-changes/detect.mjs',
+  'supabase/migrations/001_new.sql',
+  'supabase/config.toml',
+];
+
+const MIGRATION_PATHS = [
+  'supabase/migrations/001_new.sql',
+  'supabase/config.toml',
+  'supabase/schema.snapshot.json',
+  'scripts/db/dump-schema.mjs',
+  '.github/workflows/ci.yml',
+  '.github/scripts/ci-changes/detect.test.mjs',
+];
 
 describe('classifyChangedPaths', () => {
-  it('runs Cypress for web and shared build changes', () => {
-    for (const file of [
-      'apps/web/app/page.tsx',
-      'apps/web/cypress/e2e/login.cy.ts',
-      'cypress.config.ts',
-      'package.json',
-      'pnpm-lock.yaml',
-      'pnpm-workspace.yaml',
-      '.npmrc',
-      'tsconfig.base.json',
-      'nx.json',
-      '.github/workflows/ci.yml',
-      '.github/actions/local-supabase/action.yml',
-      'supabase/migrations/001_new.sql',
-      'supabase/config.toml',
-      '.github/scripts/ci-changes/detect.mjs',
-    ]) {
+  it('runs Cypress for every path that feeds the web build or the E2E stack', () => {
+    for (const file of CYPRESS_PATHS) {
       assert.equal(classifyChangedPaths([file]).cypress, true, file);
     }
   });
 
-  it('does not run Cypress for unrelated app, migration, or documentation changes', () => {
-    for (const file of ['apps/mcp/src/index.ts', 'apps/engine/app/main.py', 'supabase/README.md', 'README.md']) {
+  it('runs Cypress when any one changed path is relevant among unrelated ones', () => {
+    assert.equal(classifyChangedPaths(['README.md', 'apps/mcp/src/index.ts', 'apps/web/lib/api.ts']).cypress, true);
+  });
+
+  it('runs Cypress for every UI file the coverage gate would measure', () => {
+    const uiFiles = [
+      'apps/web/app/landing/header.tsx',
+      'apps/web/app/api/posts/route.ts',
+      'apps/web/app/[locale]/[id]/page.tsx',
+      'apps/web/components/account-panel.tsx',
+      'apps/web/components/ui/__tests__/account-panel.tsx',
+    ].filter(isUiFile);
+    assert.ok(uiFiles.length >= 3);
+    for (const file of uiFiles) {
+      assert.equal(classifyChangedPaths([file]).cypress, true, file);
+    }
+  });
+
+  it('does not run Cypress for unrelated app, documentation or workflow changes', () => {
+    for (const file of [
+      'apps/mcp/src/index.ts',
+      'supabase/README.md',
+      'supabase/schema.snapshot.json',
+      'scripts/db/dump-schema.mjs',
+      'README.md',
+      'docs/overview.md',
+      '.github/workflows/mutation.yml',
+      '.github/CI.md',
+      '.github/scripts/ci-health/report.mjs',
+    ]) {
       assert.equal(classifyChangedPaths([file]).cypress, false, file);
     }
   });
 
-  it('runs migration validation for database changes', () => {
-    for (const file of [
-      'supabase/migrations/001_new.sql',
-      'supabase/config.toml',
-      'supabase/schema.snapshot.json',
-      'scripts/db/dump-schema.mjs',
-    ]) {
+  it('does not run Cypress when nothing changed', () => {
+    assert.deepEqual(classifyChangedPaths([]), { cypress: false, migrations: false });
+  });
+
+  it('runs migration validation for database and CI definition changes', () => {
+    for (const file of MIGRATION_PATHS) {
       assert.equal(classifyChangedPaths([file]).migrations, true, file);
     }
   });
 
-  it('skips migration validation for non-schema documentation and app changes', () => {
-    assert.equal(classifyChangedPaths(['apps/web/lib/api.ts', 'README.md', 'supabase/README.md']).migrations, false);
+  it('skips migration validation for application, documentation and other workflow changes', () => {
+    for (const file of [
+      'apps/web/lib/api.ts',
+      'apps/web/cypress/e2e/login.cy.ts',
+      'README.md',
+      'supabase/README.md',
+      '.github/workflows/mutation.yml',
+      'package.json',
+    ]) {
+      assert.equal(classifyChangedPaths([file]).migrations, false, file);
+    }
+  });
+});
+
+describe('changedPaths', () => {
+  it('lists deleted and renamed paths so removing a web file still runs Cypress', () => {
+    const calls = [];
+    const runGit = (args) => {
+      calls.push(args);
+      return 'apps/web/app/old.tsx\n\nREADME.md\n';
+    };
+
+    assert.deepEqual(changedPaths('base', 'head', runGit), ['apps/web/app/old.tsx', 'README.md']);
+    assert.deepEqual(calls, [['diff', '--name-only', '--no-renames', 'base...head']]);
+    assert.ok(!calls[0].some((arg) => arg.startsWith('--diff-filter')));
+  });
+
+  it('returns no paths for an empty diff', () => {
+    assert.deepEqual(changedPaths('base', 'head', () => ''), []);
   });
 });

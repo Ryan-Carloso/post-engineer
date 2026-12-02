@@ -13,7 +13,6 @@ permissions:
   actions: read
   checks: read
   contents: read
-  pull-requests: read
   statuses: read
 
 jobs:
