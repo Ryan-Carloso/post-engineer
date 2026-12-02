@@ -116,6 +116,15 @@ describe('resolvePublishEmbed', () => {
     expect(youtubeThumbnailUrl([link('youtube', 'https://www.youtube.com.evil.test/watch?v=dQw4w9WgXcQ')])).toBeNull();
   });
 
+  it('uses the first YouTube link when a post published to more than one YouTube account', () => {
+    expect(
+      youtubeThumbnailUrl([
+        link('youtube', 'https://www.youtube.com/watch?v=AAAAAAAAAAA'),
+        link('youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      ]),
+    ).toBe('https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg');
+  });
+
   it('frames every embeddable provider from one https origin', () => {
     expect(EMBED_FRAME_ORIGINS).toEqual([
       'https://www.youtube.com',
