@@ -303,6 +303,21 @@ describe('POST /api/prompts', () => {
     expect(db.rows).toHaveLength(3);
   });
 
+  it('returns 409 when every numbered slug candidate is already taken', async () => {
+    const seed = Array.from({ length: 100 }, (_unused, index) => ({
+      owner_id: ALICE,
+      slug: index === 0 ? 'title' : `title-${index + 1}`,
+      title: 'Old',
+      body: 'a',
+    }));
+    const db = seedDb(seed);
+    authenticatedAs(ALICE);
+    const response = await createPrompt(request('/api/prompts', { method: 'POST', body: valid }));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ code: 'PROMPT_SLUG_TAKEN' });
+    expect(db.rows).toHaveLength(100);
+  });
+
   it('numbers a public slug when another user took it publicly, but lets a private one reuse it', async () => {
     seedDb([publicRow(BOB, 'title')]);
     authenticatedAs(ALICE);
