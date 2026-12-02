@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
 import { FirstCommentWarningSchema } from './first-comment.js';
+import { MetricsRowSchema, METRICS_WINDOWS } from './metrics.js';
 import { SOCIAL_PROVIDERS } from './providers.js';
 
 const PublishLinkSchema = z.object({
@@ -70,10 +71,30 @@ const SlotScheduleSchema = z.object({
   publishMode: z.enum(['scheduled', 'asap']),
 });
 
+const PostScriptSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  hook: z.string(),
+  status: z.string(),
+});
+
+const PostMetricEntrySchema = MetricsRowSchema.extend({
+  collected: z.boolean(),
+});
+
+const PostMetricsWindowSchema = z.object({
+  window: z.enum(METRICS_WINDOWS),
+  entries: z.array(PostMetricEntrySchema),
+});
+
+const PostMetricsSchema = z.array(PostMetricsWindowSchema);
+
 export const SlotDetailSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+  script: PostScriptSchema.nullable(),
+  metrics: PostMetricsSchema,
 });
 
 export const GetPostResponseSchema = z.object({
@@ -81,6 +102,8 @@ export const GetPostResponseSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+  script: PostScriptSchema.nullable(),
+  metrics: PostMetricsSchema,
 });
 
 export const getPost = defineEndpoint({

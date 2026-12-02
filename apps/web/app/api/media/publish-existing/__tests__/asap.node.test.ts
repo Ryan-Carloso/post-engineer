@@ -40,6 +40,8 @@ vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
 
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+const mockMarkVideoScriptUsed = vi.hoisted(() => vi.fn(async (_supabase: unknown, _userId: string, _scriptId: string, _source: string) => {}));
+vi.mock('@/lib/video-scripts/mark-used', () => ({ markVideoScriptUsed: mockMarkVideoScriptUsed }));
 
 import { logger } from '@/lib/logger';
 import { PartialPublishError, asapReplayResponse, publishExistingMediaAsap, publishHeldMedia } from '../asap';
@@ -275,6 +277,26 @@ describe('publishExistingMediaAsap near-duplicate copy warning', () => {
     const response = await publishExistingMediaAsap(imageCtx(), null);
 
     await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+
+  it('marks the linked script used once a provider published', async () => {
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    await publishExistingMediaAsap(ctx, null);
+
+    expect(mockMarkVideoScriptUsed).toHaveBeenCalledWith(ctx.supabase, 'user-1', 'script-1', 'publish-existing');
+  });
+
+  it('leaves the linked script in production when every provider failed', async () => {
+    const failed = (provider: string) => ({ provider, success: false, results: [{ accountId: 'UC1', success: false }] });
+    mockDispatchPublish.mockResolvedValueOnce(failed('youtube') as never).mockResolvedValueOnce(failed('instagram') as never);
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    await publishExistingMediaAsap(ctx, null);
+
+    expect(mockMarkVideoScriptUsed).not.toHaveBeenCalled();
   });
 });
 

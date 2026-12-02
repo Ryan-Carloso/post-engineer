@@ -485,6 +485,7 @@ export interface Database {
         created_by_api_key_id: string | null;
         updated_by_api_key_id: string | null;
         thumbnail_upload_id: string | null;
+        script_id: string | null;
         };
         Insert: {
         id?: string;
@@ -517,6 +518,7 @@ export interface Database {
         created_by_api_key_id?: string | null;
         updated_by_api_key_id?: string | null;
         thumbnail_upload_id?: string | null;
+        script_id?: string | null;
         };
         Update: {
         id?: string;
@@ -549,6 +551,7 @@ export interface Database {
         created_by_api_key_id?: string | null;
         updated_by_api_key_id?: string | null;
         thumbnail_upload_id?: string | null;
+        script_id?: string | null;
         };
         Relationships: [];
       };

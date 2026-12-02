@@ -196,6 +196,9 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
       publish_not_before: null,
       ...outcomeFields,
     });
+    if (slot.scriptId !== undefined && slot.userId !== null) {
+      await store.markScriptUsed(slot.scriptId, slot.userId);
+    }
     if (allAccountsPublished(result.outcomes)) {
       await cleanupExistingMedia(store, slot.id, mediaCleanup);
       await discardSlotThumbnail(store, slot.id, thumbnail, clock());

@@ -68,6 +68,7 @@ const BodySchema = z
     firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
     thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
+    scriptId: z.string().regex(UUID_PATTERN, 'scriptId must be a UUID.').optional(),
     idempotencyKey: z.string().optional(),
   })
   .strict();
@@ -92,6 +93,7 @@ export interface PublishExistingRequest {
   firstComment: string | null;
   promptVersionId: string | undefined;
   thumbnailUploadId: string | undefined;
+  scriptId?: string | undefined;
   idempotencyKey: string | undefined;
 }
 
@@ -171,6 +173,10 @@ export function checkPublishExistingSemantics(
     if (issue !== null) issues.push(issue);
   }
 
+  if (input.scriptId !== undefined && input.media.kind !== 'upload') {
+    issues.push(invalid('scriptId needs a video: use media.kind upload.', 'scriptId'));
+  }
+
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
   if (youtubeAsap && (input.tags === undefined || input.tags.length === 0)) {
     issues.push(invalid('Video tags are required', 'tags'));
@@ -202,6 +208,7 @@ export function checkPublishExistingSemantics(
       firstComment: firstComment.value,
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,
+      scriptId: input.scriptId,
       idempotencyKey: input.idempotencyKey,
     },
   };

@@ -134,6 +134,8 @@ function slotPayload(
     schedule: SLOT_SCHEDULE,
     persona: { id: 'p1', name: 'Viva Leve' },
     prompt: null,
+    script: null,
+    metrics: [],
     ...topOverrides,
   };
 }
@@ -887,5 +889,102 @@ describe('PostDetailPage — first comment', () => {
     }
     expect(mockT).toHaveBeenCalledWith('posts.commentWarningReconnect', { provider: 'YouTube' });
     expect(mockT).toHaveBeenCalledWith('posts.commentWarningUnsupportedChat', { provider: 'Telegram' });
+  });
+});
+
+describe('PostDetailPage — script and metrics', () => {
+  const METRIC_ENTRY = {
+    postId: 'u1',
+    personaId: 'p1',
+    provider: 'youtube',
+    accountId: 'ch1',
+    externalId: 'vid-1',
+    publishedAt: '2020-01-01T10:05:00.000Z',
+    views: 1200,
+    likes: 40,
+    comments: 5,
+    saves: 2,
+    analyticsViews: null,
+    engagedViews: null,
+    stayedToWatchPct: null,
+    averageViewDurationSeconds: null,
+    averageViewPercentage: null,
+    contentType: null,
+    analyticsStatus: null,
+    provisional: false,
+    collected: true,
+    collectedAt: '2020-01-02T10:00:00.000Z',
+  };
+
+  const publishedWithMetrics = (metrics: unknown) =>
+    slotPayload({ status: 'published', publishedAt: '2020-01-01T10:05:00.000Z' }, { metrics });
+
+  it('shows the linked script with a link to the scripts page', () => {
+    mockQueries({
+      slot: slotPayload({}, { script: { id: 'script-1', title: 'Script title', hook: 'Script hook', status: 'used' } }),
+    });
+    render(<DetailPage />);
+
+    const section = screen.getByLabelText('posts.scriptTitle');
+    expect(section).toHaveTextContent('Script title');
+    expect(section).toHaveTextContent('Script hook');
+    expect(screen.getByText('posts.scriptStatusUsed')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'posts.scriptView' })).toHaveAttribute('href', '/posts/scripts');
+  });
+
+  it('shows no script section for a post that was not made from a script', () => {
+    render(<DetailPage />);
+    expect(screen.queryByLabelText('posts.scriptTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the published moment in the header', () => {
+    mockQueries({ slot: PUBLISHED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByText(/posts.publishedAtLabel/)).toBeInTheDocument();
+  });
+
+  it('shows the not-collected state for a published post with no metrics', () => {
+    mockQueries({
+      slot: publishedWithMetrics([
+        { window: '24h', entries: [] },
+        { window: '7d', entries: [] },
+        { window: '28d', entries: [] },
+      ]),
+    });
+    render(<DetailPage />);
+
+    expect(screen.getByLabelText('posts.metricsTitle')).toHaveTextContent('posts.metricsNotCollected');
+  });
+
+  it('renders the collected metrics per account with the window tabs', () => {
+    mockQueries({
+      slot: publishedWithMetrics([
+        { window: '24h', entries: [METRIC_ENTRY] },
+        { window: '7d', entries: [] },
+        { window: '28d', entries: [] },
+      ]),
+    });
+    render(<DetailPage />);
+
+    const section = screen.getByLabelText('posts.metricsTitle');
+    expect(section).toHaveTextContent('Europa Na Estrada');
+    expect(section).toHaveTextContent('1.2K');
+    expect(screen.getByRole('tab', { name: 'metrics.window24h' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'metrics.window7d' })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('explains a missing YouTube analytics scope instead of showing nothing', () => {
+    mockQueries({
+      slot: publishedWithMetrics([
+        { window: '24h', entries: [{ ...METRIC_ENTRY, analyticsStatus: 'scope_missing', collected: false }] },
+        { window: '7d', entries: [] },
+        { window: '28d', entries: [] },
+      ]),
+    });
+    render(<DetailPage />);
+
+    expect(screen.getByLabelText('posts.metricsTitle')).toHaveTextContent('posts.metricsScopeMissing');
   });
 });

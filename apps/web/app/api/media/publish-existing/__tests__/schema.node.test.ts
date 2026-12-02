@@ -341,6 +341,39 @@ describe('first comment', () => {
   });
 });
 
+describe('scriptId', () => {
+  const SCRIPT_ID = '44444444-4444-4444-8444-444444444444';
+
+  function checked(body: Record<string, unknown>) {
+    const parsed = parsePublishExistingBody(body);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.issues));
+    return checkPublishExistingSemantics(parsed.value);
+  }
+
+  it('carries the script id of a video to the request', () => {
+    const result = checked({ ...ASAP_BODY, scriptId: SCRIPT_ID });
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.value.scriptId).toBe(SCRIPT_ID);
+  });
+
+  it('rejects a script id that is not a UUID at parse', () => {
+    const parsed = parsePublishExistingBody({ ...ASAP_BODY, scriptId: 'script-1' });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) expect(parsed.issues[0]).toMatchObject({ field: 'scriptId' });
+  });
+
+  it('rejects a script for an image post, which has no video from a script', () => {
+    const result = checked({
+      ...ASAP_BODY,
+      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
+      publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
+      scriptId: SCRIPT_ID,
+    });
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.issues).toContainEqual(expect.objectContaining({ field: 'scriptId' }));
+  });
+});
+
 describe('thumbnailUploadId', () => {
   const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
 

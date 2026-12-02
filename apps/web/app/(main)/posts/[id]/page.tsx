@@ -19,6 +19,8 @@ import { PostAccountsSection } from './post-accounts-section';
 import { SlotImagePreview } from './slot-image-preview';
 import { PublishedEmbed } from './published-embed';
 import { YoutubeThumbnail } from './youtube-thumbnail';
+import { ScriptSection } from './script-section';
+import { PostMetricsSection } from './post-metrics-section';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
@@ -78,9 +80,16 @@ export default function PostDetailPage() {
         statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
         statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
       />
+      {slot?.publishedAt && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t('posts.publishedAtLabel')}:{' '}
+          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}
+        </p>
+      )}
       {slot && slotDetail && (
         <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
       )}
+      <PublishLinks links={slotDetail?.slot.publishLinks ?? []} />
       {slot && slotDetail && (
         <SlotDetail
           slot={slot}
@@ -90,6 +99,8 @@ export default function PostDetailPage() {
           publishMode={slotDetail.schedule.publishMode}
           publishLinks={slotDetail.slot.publishLinks ?? []}
           prompt={slotDetail.prompt}
+          script={slotDetail.script}
+          metrics={slotDetail.metrics}
         />
       )}
     </div>
@@ -184,6 +195,8 @@ export const SlotDetail = ({
   publishMode,
   publishLinks,
   prompt,
+  script,
+  metrics,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -192,6 +205,8 @@ export const SlotDetail = ({
   publishMode: SlotDetailPayload['schedule']['publishMode'];
   publishLinks: PublishLink[];
   prompt: PostPromptFacts | null;
+  script: SlotDetailPayload['script'];
+  metrics: SlotDetailPayload['metrics'];
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -289,7 +304,9 @@ export const SlotDetail = ({
         canEdit={canEdit}
       />
 
-      <PostIdSection postId={slot.id} />
+      {slot.status === 'published' && <PostMetricsSection windows={metrics} accounts={accounts} />}
+
+      <ScriptSection script={script} />
 
       <PromptSection prompt={prompt} />
 
@@ -299,7 +316,12 @@ export const SlotDetail = ({
 
       <PostAccountsSection accounts={accounts} />
 
-      <PublishLinks links={publishLinks} />
+      <details className="mt-6">
+        <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {t('posts.technicalTitle')}
+        </summary>
+        <PostIdSection postId={slot.id} />
+      </details>
 
       {mutationError && (
         <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">

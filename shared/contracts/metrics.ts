@@ -164,7 +164,7 @@ const PostCountsShape = {
   saves: z.number().nullable(),
 };
 
-const MetricsRowSchema = z.object({
+export const MetricsRowSchema = z.object({
   ...PostCountsShape,
   analyticsViews: z.number().nullable(),
   engagedViews: z.number().nullable(),

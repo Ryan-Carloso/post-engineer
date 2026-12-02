@@ -109,6 +109,8 @@ describe('GET /api/posts/[id]', () => {
       },
       persona: { id: 'persona-1', name: 'Viva Leve' },
       prompt: null,
+      script: null,
+      metrics: [],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);
@@ -162,6 +164,8 @@ describe('GET /api/posts/[id]', () => {
       },
       persona: { id: 'persona-1', name: 'Viva Leve' },
       prompt: null,
+      script: null,
+      metrics: [],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);
