@@ -235,7 +235,7 @@ export const SlotDetail = ({
       ) : (
         <PublishedEmbed links={publishLinks} />
       )}
-      <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl ?? null} links={publishLinks} />
+      <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />
       <PostFailureNotice
         slotId={slot.id}
         status={slot.status}
