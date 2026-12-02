@@ -1193,6 +1193,12 @@
                     "type": "uuid",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "thumbnail_upload_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {

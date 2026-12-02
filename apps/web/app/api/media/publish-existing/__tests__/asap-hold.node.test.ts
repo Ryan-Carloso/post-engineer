@@ -163,6 +163,8 @@ function holdContext(client: unknown): PublishExistingContext {
     reconnectWarning: null,
     copyWarning: null,
     uploadRow: uploadRow() as never,
+    thumbnailRow: null,
+    thumbnail: null,
     image: null,
     logId: 'log-1',
     startTime: Date.now(),

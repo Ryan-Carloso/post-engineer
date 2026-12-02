@@ -22,12 +22,13 @@ vi.mock('@/lib/videos/publish-uploaded', () => ({
   dispatchPublish: mockDispatchPublish,
 }));
 
-const mockRemove = vi.hoisted(() => vi.fn(async (_paths: string[]) => ({ error: null })));
+const mockRemove = vi.hoisted(() => vi.fn(async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })));
+const mockUpdateUpload = vi.hoisted(() => vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => true));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
   return {
     ...actual,
-    createSupabaseVideoUploadStore: () => ({}),
+    createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }),
     createSupabaseVideoUploadStorage: () => ({ remove: mockRemove }),
     claimUploadForPublish: vi.fn(async () => ({
       row: { id: 'upload-1', storage_path: 'user-1/upload-1.mp4' },
@@ -38,7 +39,9 @@ vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
 });
 
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
 
+import { logger } from '@/lib/logger';
 import { PartialPublishError, asapReplayResponse, publishExistingMediaAsap, publishHeldMedia } from '../asap';
 
 describe('PartialPublishError', () => {
@@ -98,6 +101,7 @@ function imageCtx(): PublishExistingContext {
       caption: undefined,
       firstComment: null,
       promptVersionId: undefined,
+      thumbnailUploadId: undefined,
       idempotencyKey: undefined,
     },
     accountIds,
@@ -105,6 +109,8 @@ function imageCtx(): PublishExistingContext {
     copyWarning: null,
     uploadRow: null,
     image: { buffer: Buffer.from([9]), contentType: 'image/jpeg' },
+    thumbnailRow: null,
+    thumbnail: null,
     logId: 'log-1',
     startTime: Date.now(),
   };
@@ -181,6 +187,58 @@ describe('publishHeldMedia', () => {
       expect(error).toBeInstanceOf(PartialPublishError);
       expect((error as PartialPublishError).publishes.map((publish) => publish.success)).toEqual([true]);
       expect(mockRemove).not.toHaveBeenCalled();
+    });
+
+    describe('thumbnail', () => {
+      const THUMBNAIL_ROW = { id: 'thumb-1', storage_path: 'user-1/direct-uploads/thumb-1.jpg' };
+
+      function thumbnailCtx(): PublishExistingContext {
+        return { ...uploadCtx(), thumbnailRow: THUMBNAIL_ROW as never };
+      }
+
+      it('removes the thumbnail and marks its upload consumed with the video once every account published', async () => {
+        await publishHeldMedia(thumbnailCtx(), null, true);
+
+        expect(mockRemove).toHaveBeenCalledWith(['user-1/direct-uploads/thumb-1.jpg']);
+        expect(mockUpdateUpload).toHaveBeenCalledWith('thumb-1', 'ready', expect.objectContaining({ status: 'consumed' }));
+      });
+
+      it('keeps the thumbnail of a held slot when an account failed, like the video', async () => {
+        mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+        await publishHeldMedia(thumbnailCtx(), null, true);
+
+        expect(mockRemove).not.toHaveBeenCalled();
+        expect(mockUpdateUpload).not.toHaveBeenCalled();
+      });
+
+      it('always removes the thumbnail of a direct publish with its video', async () => {
+        mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+        await publishHeldMedia(thumbnailCtx(), null);
+
+        expect(mockRemove).toHaveBeenCalledWith(['user-1/direct-uploads/thumb-1.jpg']);
+        expect(mockUpdateUpload).toHaveBeenCalledWith('thumb-1', 'ready', expect.objectContaining({ status: 'consumed' }));
+      });
+
+      it('leaves the thumbnail upload ready for the sweep when its file could not be removed, and logs', async () => {
+        mockRemove.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: 'storage down' } });
+
+        await publishHeldMedia(thumbnailCtx(), null, true);
+
+        expect(mockUpdateUpload).not.toHaveBeenCalled();
+        expect(logger.error).toHaveBeenCalledWith('[publish-existing] thumbnail cleanup failed', expect.any(Error), {
+          uploadId: 'thumb-1',
+          userId: 'user-1',
+        });
+      });
+
+      it('touches no thumbnail when the post has none', async () => {
+        await publishHeldMedia(uploadCtx(), null, true);
+
+        expect(mockRemove).toHaveBeenCalledTimes(1);
+        expect(mockUpdateUpload).not.toHaveBeenCalled();
+      });
     });
 
     it('always removes the upload of a direct publish, which has no slot to retry', async () => {

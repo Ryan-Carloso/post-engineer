@@ -1,5 +1,6 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
+import type { ThumbnailWarningCode } from '@/lib/contracts/thumbnail';
 import { logger } from '@/lib/logger';
 import { normalizeFrom } from '@/lib/owner-alert-mail';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -156,13 +157,14 @@ interface DeliveryInput {
   subject: string;
   html: string;
   text: string;
+  windowDays?: number;
 }
 
 async function deliver(db: MailDb, settings: { apiKey: string; from: string }, input: DeliveryInput, deps?: OwnerMailDeps): Promise<void> {
   const claimed = await db.rpc('claim_owner_alert', {
     p_user_id: input.userId,
     p_dedup_key: input.dedupKey,
-    p_window_days: null,
+    p_window_days: input.windowDays ?? null,
   });
   if (claimed.error !== null) {
     logger.error('[OWNER_ALERT] claim failed', new Error(claimed.error.message ?? 'claim failed'));
@@ -273,6 +275,47 @@ export async function notifyPublishPartial(mail: PublishPartialMail, deps?: Owne
     ['Reconnect accounts', `${base}/accounts`],
   ]);
   await send({ userId: mail.userId, dedupKey: `publish-partial:${mail.slotId}`, subject, html, text }, deps);
+}
+
+const THUMBNAIL_MAIL_WINDOW_DAYS = 1;
+
+const THUMBNAIL_MAIL_REASONS: Record<ThumbnailWarningCode, string> = {
+  THUMBNAIL_CHANNEL_UNVERIFIED:
+    'YouTube only accepts custom thumbnails on verified channels. Verify the channel at youtube.com/verify, then set the thumbnail in YouTube Studio.',
+  THUMBNAIL_FAILED: 'The thumbnail could not be set. Set it in YouTube Studio.',
+};
+
+export interface ThumbnailNotice {
+  provider: string;
+  accountId: string;
+  code: ThumbnailWarningCode;
+}
+
+export interface ThumbnailMail {
+  userId: string | null;
+  slotId: string;
+  title: string;
+  persona: string | null;
+  notices: ThumbnailNotice[];
+}
+
+export async function notifyThumbnailNotApplied(mail: ThumbnailMail, deps?: OwnerMailDeps): Promise<void> {
+  if (mail.userId === null || mail.slotId === '' || mail.notices.length === 0) return;
+  const names = await lookupAccountNames(deps?.supabase ?? createDefaultDb(), mail.userId);
+  const base = origin(deps);
+  const subject = 'A video went live without its custom thumbnail';
+  const bits = [clean(mail.title) || 'A scheduled post'];
+  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
+  for (const notice of mail.notices) {
+    const who = names.get(`${notice.provider}\u0000${notice.accountId}`) ?? notice.accountId;
+    bits.push(clean(`${providerLabel(notice.provider)} — ${who} — ${THUMBNAIL_MAIL_REASONS[notice.code]}`));
+  }
+  const { html, text } = render(subject, bits, [['Open the post', postLink(mail.slotId, base)]]);
+  const accountKey = mail.notices.map((notice) => `${notice.provider}:${notice.accountId}`).sort().join(',');
+  await send(
+    { userId: mail.userId, dedupKey: `thumbnail:${accountKey}`, subject, html, text, windowDays: THUMBNAIL_MAIL_WINDOW_DAYS },
+    deps,
+  );
 }
 
 export function resetOwnerMailWarningForTests(): void {

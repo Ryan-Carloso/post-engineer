@@ -144,6 +144,7 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
       media_ref: null,
       media_kind: null,
       media_content_type: null,
+      thumbnail_upload_id: null,
     });
     const inCall = serviceClient.calls.find((c) => c.op === 'in');
     expect(inCall?.args).toEqual(['status', ['awaiting_approval']]);

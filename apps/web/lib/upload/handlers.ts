@@ -2,7 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata } from '@/lib/youtube';
+import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
 import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
@@ -24,6 +24,7 @@ import { uploadErrorStatus } from '@/lib/upload/upload-error-status';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import { postInstagramFirstComment } from '@/lib/first-comment/instagram';
 import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
+import { attemptThumbnail, readThumbnailField } from '@/lib/upload/youtube-thumbnail';
 import type { OAuth2Client } from 'google-auth-library';
 
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
@@ -138,6 +139,7 @@ export async function handleYoutubeUpload(
   }
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
+  const thumbnail = await readThumbnailField(formData);
   const metadata = {
     title: title.trim(),
     description: description.trim(),
@@ -169,18 +171,23 @@ export async function handleYoutubeUpload(
         duration: Date.now() - accountStart,
       });
 
+      const thumbnailOutcome = await attemptThumbnail({ accountId, videoId: uploadResult.id, thumbnail }, (bytes) =>
+        setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes),
+      );
+      const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstComment.text }, async (text) => {
+        const { token } = await oauth2Client.getAccessToken();
+        if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the comment', 'invalid_token');
+        await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text });
+        return 'posted';
+      });
+      const warnings = [...(commentOutcome.warnings ?? []), ...(thumbnailOutcome.warnings ?? [])];
       results.push({
         accountId,
         success: true,
         videoId: uploadResult.id,
         videoUrl: uploadResult.url,
         uploadDuration: durationStr,
-        ...(await attemptFirstComment({ provider: 'youtube', accountId, text: firstComment.text }, async (text) => {
-          const { token } = await oauth2Client.getAccessToken();
-          if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the comment', 'invalid_token');
-          await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text });
-          return 'posted';
-        })),
+        ...(warnings.length > 0 ? { warnings } : {}),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown upload error';

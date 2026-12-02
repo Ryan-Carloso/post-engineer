@@ -8,6 +8,7 @@ import { logger } from '@/lib/logger';
 import {
   notifyPublishFailed,
   notifyPublishPartial,
+  notifyThumbnailNotApplied,
   resetOwnerMailWarningForTests,
   type MailDb,
   type OwnerMailDeps,
@@ -226,5 +227,70 @@ describe('notifyPublishPartial', () => {
     await notifyPublishPartial({ userId: 'user-1', slotId: 'slot-1', title: 'Porto', persona: null, failures: FAILED.failures }, deps);
     expect(sentBody(fetchMock).text).toMatch(/Open the post: https?:\/\/[^\s]+\/posts\/slot-1/);
     vi.unstubAllEnvs();
+  });
+});
+
+describe('notifyThumbnailNotApplied', () => {
+  const MAIL = {
+    userId: 'user-1',
+    slotId: 'slot-1',
+    title: 'Porto in one minute',
+    persona: 'Maya',
+    notices: [{ provider: 'youtube', accountId: 'yt-1', code: 'THUMBNAIL_CHANNEL_UNVERIFIED' as const }],
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOwnerMailWarningForTests();
+  });
+
+  it('claims one alert per channel per day and tells the owner to verify the channel', async () => {
+    const { deps, rpc, fetchMock } = build();
+    await notifyThumbnailNotApplied(MAIL, deps);
+
+    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', { p_user_id: 'user-1', p_dedup_key: 'thumbnail:youtube:yt-1', p_window_days: 1 });
+    const body = sentBody(fetchMock);
+    expect(body.subject).toBe('A video went live without its custom thumbnail');
+    expect(body.to).toEqual(['owner@example.com']);
+    expect(body.text).toContain('Porto in one minute');
+    expect(body.text).toContain('Persona: Maya');
+    expect(body.text).toContain('YouTube — Maya Channel — YouTube only accepts custom thumbnails on verified channels. Verify the channel at youtube.com/verify');
+    expect(body.text).toContain('Open the post: https://app.example.com/posts/slot-1');
+    expect(body.text).not.toContain('Reconnect accounts');
+  });
+
+  it('uses the generic reason for any other thumbnail failure', async () => {
+    const { deps, fetchMock } = build();
+    await notifyThumbnailNotApplied({ ...MAIL, notices: [{ provider: 'youtube', accountId: 'yt-1', code: 'THUMBNAIL_FAILED' }] }, deps);
+    expect(sentBody(fetchMock).text).toContain('The thumbnail could not be set. Set it in YouTube Studio.');
+  });
+
+  it('keys the alert on every channel of the post, in a stable order', async () => {
+    const { deps, rpc } = build();
+    await notifyThumbnailNotApplied(
+      {
+        ...MAIL,
+        notices: [
+          { provider: 'youtube', accountId: 'yt-2', code: 'THUMBNAIL_FAILED' },
+          { provider: 'youtube', accountId: 'yt-1', code: 'THUMBNAIL_FAILED' },
+        ],
+      },
+      deps,
+    );
+    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', expect.objectContaining({ p_dedup_key: 'thumbnail:youtube:yt-1,youtube:yt-2' }));
+  });
+
+  it('does not email when the channel was already told today', async () => {
+    const { deps, fetchMock } = build({ claim: false });
+    await notifyThumbnailNotApplied(MAIL, deps);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('sends nothing without an owner, a slot or a notice', async () => {
+    const { deps, rpc } = build();
+    await notifyThumbnailNotApplied({ ...MAIL, userId: null }, deps);
+    await notifyThumbnailNotApplied({ ...MAIL, slotId: '' }, deps);
+    await notifyThumbnailNotApplied({ ...MAIL, notices: [] }, deps);
+    expect(rpc).not.toHaveBeenCalled();
   });
 });

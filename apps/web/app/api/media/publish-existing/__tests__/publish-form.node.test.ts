@@ -122,3 +122,27 @@ describe('buildExistingMediaForm', () => {
     expect(form.has('firstComment')).toBe(false);
   });
 });
+
+describe('buildExistingMediaForm thumbnail', () => {
+  const THUMBNAIL = { buffer: Buffer.from([0xff, 0xd8, 0xff]), contentType: 'image/jpeg' as const };
+
+  it('adds the thumbnail file to the youtube form', () => {
+    const form = buildExistingMediaForm('youtube', BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4', THUMBNAIL);
+    expect(formEntries(form)).toContainEqual(['thumbnail', 'FILE:thumbnail.jpg:image/jpeg']);
+  });
+
+  it('names a PNG thumbnail with a png extension', () => {
+    const form = buildExistingMediaForm('youtube', BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4', { buffer: Buffer.from([0x89]), contentType: 'image/png' });
+    expect(formEntries(form)).toContainEqual(['thumbnail', 'FILE:thumbnail.png:image/png']);
+  });
+
+  it('sends no thumbnail field when there is none', () => {
+    const form = buildExistingMediaForm('youtube', BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4');
+    expect(form.has('thumbnail')).toBe(false);
+  });
+
+  it.each(['instagram', 'bluesky', 'rumble', 'pinterest'] as const)('keeps the thumbnail out of the %s form', (provider) => {
+    const form = buildExistingMediaForm(provider, BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4', THUMBNAIL);
+    expect(form.has('thumbnail')).toBe(false);
+  });
+});

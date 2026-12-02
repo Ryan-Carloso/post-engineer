@@ -45,6 +45,11 @@ class FakeQuery {
     return this;
   }
 
+  neq(column: string, value: unknown): this {
+    this.filters.push((row) => row[column] !== value);
+    return this;
+  }
+
   not(column: string, operator: string, value: unknown): this {
     if (operator === 'is' && value === null) this.filters.push((row) => row[column] !== null);
     return this;
@@ -135,7 +140,11 @@ class FakeQuery {
 
 function makeSupabase(tables: Record<string, Row[]>, options: FakeOptions = {}): SupabaseClient {
   const sign = (bucket: string, path: string): string | null =>
-    bucket === 'videos' && path === 'v/1.mp4' ? 'https://signed.invalid/v1.mp4' : null;
+    bucket === 'videos' && path === 'v/1.mp4'
+      ? 'https://signed.invalid/v1.mp4'
+      : bucket === 'videos' && path === 'v/t1.jpg'
+        ? 'https://signed.invalid/t1.jpg'
+        : null;
   return {
     from: (table: string) => new FakeQuery(tables[table] ?? [], table, options),
     storage: {
@@ -172,6 +181,7 @@ const NO_SCOPE_CALLER: PipelineCaller = {
   legacyScopes: null,
 };
 
+const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
 const FUTURE = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 const PAST = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
 
@@ -192,6 +202,7 @@ function postRow(overrides: Row = {}): Row {
     media_kind: 'upload',
     media_ref: 'upload-1',
     media_content_type: 'video/mp4',
+    thumbnail_upload_id: null,
     ...overrides,
   };
 }
@@ -215,6 +226,7 @@ function tables(posts: Row[] = [postRow()]): Record<string, Row[]> {
     video_uploads: [
       { id: 'upload-1', storage_path: 'v/1.mp4', user_id: 'user-1', status: 'ready' },
       { id: 'upload-2', storage_path: 'v/2.mp4', user_id: 'user-1', status: 'processing' },
+      { id: THUMBNAIL_ID, storage_path: 'v/t1.jpg', user_id: 'user-1', status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg', size_bytes: 1000 },
     ],
   };
 }
@@ -232,6 +244,149 @@ describe('listPipelinePosts media and mover', () => {
     expect(result.value.posts[0]?.mediaUrl).toBe('https://signed.invalid/v1.mp4');
     expect(result.value.posts[0]?.createdByKeyName).toBe('Agente');
     expect(result.value.posts[0]?.lastMovedByKeyName).toBe('Editor');
+  });
+});
+
+describe('pipeline post thumbnail', () => {
+  function awaitingVideo(): Row {
+    return postRow({ pipeline_status: 'video_generating', media_kind: null, media_ref: null, media_content_type: null });
+  }
+
+  it('stores the ready thumbnail upload with the video and returns its signed preview', async () => {
+    const store = tables([awaitingVideo()]);
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId: `  ${THUMBNAIL_ID} `,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(store.scheduled_posts[0]?.thumbnail_upload_id).toBe(THUMBNAIL_ID);
+    expect(result.value.thumbnailUploadId).toBe(THUMBNAIL_ID);
+    expect(result.value.thumbnailUrl).toBe('https://signed.invalid/t1.jpg');
+  });
+
+  it('stores no thumbnail when the move sends none', async () => {
+    const store = tables([awaitingVideo()]);
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(store.scheduled_posts[0]?.thumbnail_upload_id).toBeNull();
+    expect(result.value.thumbnailUploadId).toBeNull();
+    expect(result.value.thumbnailUrl).toBeNull();
+  });
+
+  it.each([
+    ['not an id', 'cover.png', 400, 'thumbnailUploadId must be an upload id.'],
+    ['a non-string', 42, 400, 'thumbnailUploadId must be an upload id.'],
+    ['unknown', '99999999-9999-4999-8999-999999999999', 404, 'Thumbnail upload not found.'],
+  ])('answers %s with %i before touching the post', async (_label, thumbnailUploadId, status, error) => {
+    const store = tables([awaitingVideo()]);
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId,
+    });
+    expect(result).toEqual({ ok: false, failure: { status, error } });
+    expect(store.scheduled_posts[0]?.pipeline_status).toBe('video_generating');
+  });
+
+  it('answers 404 for a thumbnail upload that is not ready', async () => {
+    const store = tables([awaitingVideo()]);
+    store.video_uploads.push({ id: '55555555-5555-4555-8555-555555555555', storage_path: 'v/t5.jpg', user_id: 'user-1', status: 'pending', declared_content_type: 'image/jpeg', size_bytes: 10 });
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId: '55555555-5555-4555-8555-555555555555',
+    });
+    expect(result).toEqual({ ok: false, failure: { status: 404, error: 'Thumbnail upload not found.' } });
+  });
+
+  it('answers 404 for another user thumbnail upload', async () => {
+    const store = tables([awaitingVideo()]);
+    store.video_uploads.push({ id: '66666666-6666-4666-8666-666666666666', storage_path: 'v/t6.jpg', user_id: 'user-2', status: 'ready', declared_content_type: 'image/jpeg', size_bytes: 10 });
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId: '66666666-6666-4666-8666-666666666666',
+    });
+    expect(result).toEqual({ ok: false, failure: { status: 404, error: 'Thumbnail upload not found.' } });
+  });
+
+  it('answers 400 for a thumbnail upload that is a video or over 2 MB', async () => {
+    for (const id of ['video', 'big']) {
+      const store = tables([awaitingVideo()]);
+      store.video_uploads.push(
+        id === 'video'
+          ? { id: '77777777-7777-4777-8777-777777777777', storage_path: 'v/t7.mp4', user_id: 'user-1', status: 'ready', declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 10 }
+          : { id: '88888888-8888-4888-8888-888888888888', storage_path: 'v/t8.jpg', user_id: 'user-1', status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg', size_bytes: 3 * 1024 * 1024 },
+      );
+      const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+        status: 'video_awaiting_approval',
+        uploadId: 'upload-1',
+        thumbnailUploadId: id === 'video' ? '77777777-7777-4777-8777-777777777777' : '88888888-8888-4888-8888-888888888888',
+      });
+      expect(result.ok).toBe(false);
+      if (!result.ok) {
+        expect(result.failure.status).toBe(400);
+        expect(result.failure.error).toContain('JPEG or PNG image of at most 2 MB');
+      }
+    }
+  });
+
+  it('answers 409 when the thumbnail upload is already attached to another post', async () => {
+    const store = tables([awaitingVideo(), postRow({ id: 'post-2', thumbnail_upload_id: THUMBNAIL_ID, status: 'pending' })]);
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId: THUMBNAIL_ID,
+    });
+    expect(result).toEqual({ ok: false, failure: { status: 409, error: 'That thumbnail upload is already attached to another post.' } });
+    expect(store.scheduled_posts[0]?.pipeline_status).toBe('video_generating');
+  });
+
+  it('lets a failed post release its thumbnail upload for a new post', async () => {
+    const store = tables([awaitingVideo(), postRow({ id: 'post-2', thumbnail_upload_id: THUMBNAIL_ID, status: 'failed' })]);
+    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      status: 'video_awaiting_approval',
+      uploadId: 'upload-1',
+      thumbnailUploadId: THUMBNAIL_ID,
+    });
+    expect(result.ok).toBe(true);
+  });
+
+  it('answers 500 when the thumbnail upload lookup fails', async () => {
+    const result = await updatePipelinePost(
+      makeSupabase(tables([awaitingVideo()]), { errors: { video_uploads: { message: 'db down' } } }),
+      ALL_SCOPES_CALLER,
+      'post-1',
+      { status: 'video_awaiting_approval', uploadId: 'upload-1', thumbnailUploadId: THUMBNAIL_ID },
+    );
+    expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to update the pipeline post.' } });
+  });
+
+  it('lists the thumbnail preview of a post that has one and none for a post without', async () => {
+    const withThumbnail = postRow({ id: 'post-1', thumbnail_upload_id: THUMBNAIL_ID });
+    const without = postRow({ id: 'post-2' });
+    const result = await listPipelinePosts(makeSupabase(tables([withThumbnail, without])), SESSION_CALLER, {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    const byId = new Map(result.value.posts.map((post) => [post.id, post]));
+    expect(byId.get('post-1')?.thumbnailUrl).toBe('https://signed.invalid/t1.jpg');
+    expect(byId.get('post-1')?.thumbnailUploadId).toBe(THUMBNAIL_ID);
+    expect(byId.get('post-2')?.thumbnailUrl).toBeNull();
+  });
+
+  it('lists no thumbnail preview once the post is no longer pending or ready', async () => {
+    const published = postRow({ thumbnail_upload_id: THUMBNAIL_ID, status: 'published' });
+    const result = await listPipelinePosts(makeSupabase(tables([published])), SESSION_CALLER, {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.posts[0]?.thumbnailUploadId).toBe(THUMBNAIL_ID);
+    expect(result.value.posts[0]?.thumbnailUrl).toBeNull();
   });
 });
 

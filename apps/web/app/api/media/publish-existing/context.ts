@@ -6,6 +6,7 @@ import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings
 import type { VideoUploadRow } from '@/lib/videos/signed-upload';
 import type { Provider } from './providers-validation';
 import type { ExistingMediaFormFields } from './publish-form';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import type { ImageContentType, PublishExistingRequest } from './schema';
 
 export interface PublishExistingContext {
@@ -21,6 +22,8 @@ export interface PublishExistingContext {
   copyWarning: NearDuplicateCopyWarning | null;
   uploadRow: VideoUploadRow | null;
   image: { buffer: Buffer; contentType: ImageContentType } | null;
+  thumbnailRow: VideoUploadRow | null;
+  thumbnail: YoutubeThumbnail | null;
   logId: string;
   startTime: number;
 }

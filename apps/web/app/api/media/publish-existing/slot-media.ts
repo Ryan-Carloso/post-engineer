@@ -10,6 +10,7 @@ import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/
 import { violatedConstraint } from './constraint-violations';
 import type { PublishExistingContext } from './context';
 import { ExistingMediaError, SCHEDULED_IMAGE_BUCKET, storeScheduledImage } from './media-resolve';
+import { extendThumbnailExpiry } from './thumbnail-media';
 import type { ScheduledMediaKind } from './schema';
 
 export interface StagedSlotMedia {
@@ -36,6 +37,15 @@ export async function stageSlotMedia(ctx: PublishExistingContext, slotAtISO: str
             route,
             code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
             field: 'media.uploadId',
+          }),
+        };
+      }
+      if (ctx.thumbnailRow !== null && !(await extendThumbnailExpiry(ctx.thumbnailRow.id, slotAtISO))) {
+        return {
+          error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
+            route,
+            code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
+            field: 'thumbnailUploadId',
           }),
         };
       }

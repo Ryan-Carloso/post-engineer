@@ -2,26 +2,9 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PipelineStatus } from '@/lib/pipeline-contract';
+import type { PipelinePost } from '@/lib/pipeline-posts';
 
-export interface PipelinePostView {
-  id: string;
-  title: string | null;
-  pipelineStatus: PipelineStatus;
-  pipelineError: string | null;
-  script: string | null;
-  rejectedReason: string | null;
-  slotAt: string;
-  status: string;
-  personaId: string | null;
-  personaName: string | null;
-  providers: string[];
-  createdByKeyId: string | null;
-  createdByKeyName: string | null;
-  lastMovedByKeyName: string | null;
-  mediaKind: string | null;
-  mediaRef: string | null;
-  mediaUrl: string | null;
-}
+export type PipelinePostView = PipelinePost;
 
 export interface PipelineMoveInput {
   id: string;

@@ -1,4 +1,7 @@
 import type { FirstCommentWarningCode } from './contracts/first-comment.js';
+import type { ThumbnailWarningCode } from './contracts/thumbnail.js';
+
+export type PublishWarningCode = FirstCommentWarningCode | ThumbnailWarningCode;
 import type { SocialProvider } from './contracts/providers.js';
 import type { IdentityCard } from './contracts/persona-identity-card.js';
 import type { NearDuplicateCopyWarning } from './contracts/schedule-warnings.js';
@@ -84,6 +87,7 @@ export interface PublishExistingInput {
   privacyStatus?: 'public' | 'private' | 'unlisted';
   boardId?: string;
   promptVersionId?: string;
+  thumbnailUploadId?: string;
   idempotencyKey: string;
 }
 
@@ -147,7 +151,7 @@ export interface DirectPublishAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
-  warnings?: FirstCommentWarningCode[];
+  warnings?: PublishWarningCode[];
 }
 
 export interface DirectPublishResult {
