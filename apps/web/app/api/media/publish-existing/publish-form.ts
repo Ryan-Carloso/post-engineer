@@ -1,6 +1,8 @@
 import { PUBLISH_ACCOUNT_FIELDS, isAiLabelProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import type { SocialProvider } from '@/lib/providers/registry';
+import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 
 export interface ExistingMediaFormFields {
   title: string;
@@ -21,11 +23,17 @@ function fileName(contentType: string): string {
   return 'video.mp4';
 }
 
+function thumbnailFile(thumbnail: YoutubeThumbnail): File {
+  const name = thumbnail.contentType === 'image/png' ? 'thumbnail.png' : 'thumbnail.jpg';
+  return new File([new Uint8Array(thumbnail.buffer)], name, { type: thumbnail.contentType });
+}
+
 export function buildExistingMediaForm(
   provider: SocialProvider,
   fields: ExistingMediaFormFields,
   buffer: Buffer,
   contentType: string,
+  thumbnail: YoutubeThumbnail | null = null,
 ): FormData {
   const file = new File([new Uint8Array(buffer)], fileName(contentType), { type: contentType });
   const formData = new FormData();
@@ -38,6 +46,7 @@ export function buildExistingMediaForm(
     formData.append('tags', fields.tags.join(','));
     formData.append('privacyStatus', fields.privacyStatus);
     formData.append('aiLabel', String(fields.aiLabel));
+    if (thumbnail !== null) formData.append(THUMBNAIL_FIELD, thumbnailFile(thumbnail));
     for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.youtube, accountId);
     return formData;
   }

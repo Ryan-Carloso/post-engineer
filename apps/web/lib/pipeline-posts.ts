@@ -20,7 +20,9 @@ import {
 } from '@/lib/pipeline-contract';
 import type { PersonaGrant } from '@/lib/pipeline-permissions';
 import { missingScope } from '@/lib/pipeline-permissions';
+import { loadKeyNames, loadNames } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
+import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
 
 export interface PipelineCaller {
   userId: string;
@@ -48,6 +50,8 @@ export interface PipelinePost {
   mediaKind: string | null;
   mediaRef: string | null;
   mediaUrl: string | null;
+  thumbnailUploadId: string | null;
+  thumbnailUrl: string | null;
 }
 
 export type PipelineFailure =
@@ -112,12 +116,13 @@ interface StoredPost {
   media_kind: string | null;
   media_ref: string | null;
   media_content_type: string | null;
+  thumbnail_upload_id: string | null;
 }
 
 const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
 
 const POST_COLUMNS =
-  'id, title, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type';
+  'id, title, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id';
 
 async function personaOfSchedule(
   supabase: SupabaseClient,
@@ -199,7 +204,7 @@ export async function createPipelinePost(
   }
   return {
     ok: true,
-    value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null),
+    value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null, null),
   };
 }
 
@@ -215,6 +220,7 @@ function toPost(
   keyName: string | null,
   movedByKeyName: string | null,
   mediaUrl: string | null,
+  thumbnailUrl: string | null,
 ): PipelinePost {
   const status = isPipelineStatus(row.pipeline_status) ? row.pipeline_status : 'prompt';
   return {
@@ -235,6 +241,8 @@ function toPost(
     mediaKind: row.media_kind,
     mediaRef: row.media_ref,
     mediaUrl,
+    thumbnailUploadId: row.thumbnail_upload_id,
+    thumbnailUrl,
   };
 }
 
@@ -244,6 +252,7 @@ export interface StatusMove {
   error?: unknown;
   reason?: unknown;
   uploadId?: unknown;
+  thumbnailUploadId?: unknown;
   publishAt?: unknown;
   publishNow?: unknown;
 }
@@ -297,6 +306,9 @@ export async function updatePipelinePost(
     patch.media_kind = 'upload';
     patch.media_ref = media.value.id;
     patch.media_content_type = media.value.contentType;
+    const thumbnail = await readyThumbnailUpload(supabase, caller.userId, move.thumbnailUploadId);
+    if (!thumbnail.ok) return fail(thumbnail.failure);
+    patch.thumbnail_upload_id = thumbnail.uploadId;
   }
   if (move.status === 'scheduled') {
     const when = resolvePublishInstant(current.row.slot_at, move.publishAt, publishNow, new Date());
@@ -319,8 +331,9 @@ export async function updatePipelinePost(
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
+  const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await keyNameOf(supabase, caller.userId, caller.keyId) : null;
-  return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null) };
+  return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null, thumbnailUrl) };
 }
 
 async function readyUpload(
@@ -435,7 +448,8 @@ export async function listPipelinePosts(
     const providers = schedule?.providers ?? [];
     if (filter.provider !== undefined && !providers.includes(filter.provider)) continue;
     const media = await resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null));
+    const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
+    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl));
   }
   return { ok: true, value: { posts, truncated } };
 }
@@ -457,32 +471,4 @@ async function loadSchedules(
     map.set(row.id as string, { personaId: typeof row.persona_id === 'string' ? row.persona_id : null, providers });
   }
   return { ok: true, value: map };
-}
-
-async function loadNames(supabase: SupabaseClient, userId: string, ids: string[]): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  if (ids.length === 0) return map;
-  const { data, error } = await supabase.from('personas').select('id, name').eq('user_id', userId).in('id', ids);
-  if (error) {
-    logger.error('[pipeline] persona names failed', error);
-    return map;
-  }
-  for (const row of data ?? []) {
-    if (typeof row.id === 'string' && typeof row.name === 'string') map.set(row.id, row.name);
-  }
-  return map;
-}
-
-async function loadKeyNames(supabase: SupabaseClient, userId: string, ids: string[]): Promise<Map<string, string>> {
-  const map = new Map<string, string>();
-  if (ids.length === 0) return map;
-  const { data, error } = await supabase.from('user_api_keys').select('id, name').eq('user_id', userId).in('id', ids);
-  if (error) {
-    logger.error('[pipeline] key names failed', error);
-    return map;
-  }
-  for (const row of data ?? []) {
-    if (typeof row.id === 'string' && typeof row.name === 'string') map.set(row.id, row.name);
-  }
-  return map;
 }

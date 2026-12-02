@@ -6,7 +6,7 @@ import { ATTEMPT_LEASE_SECONDS, PUBLISH_DUE_MAX_SLOTS_PER_TICK, PUBLISH_DUE_TICK
 import { schedulerStartedMessage, sendDiscord } from '@/lib/publisher/discord';
 import { trackPublishEvent } from '@/lib/publisher/events';
 import { createOutageTracker, isConnectionFailure } from '@/lib/publisher/outage';
-import { notifyPublishFailed, notifyPublishPartial } from '@/lib/publisher/owner-mail';
+import { notifyPublishFailed, notifyPublishPartial, notifyThumbnailNotApplied } from '@/lib/publisher/owner-mail';
 import { failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { runPublishDue } from '@/lib/publisher/run-due';
 import { createPublisherStore } from '@/lib/publisher/store';
@@ -24,6 +24,7 @@ export async function runPublishDueTick(): Promise<void> {
     discord: (message) => sendDiscord(message),
     mailFailed: (mail) => notifyPublishFailed(mail),
     mailPartial: (mail) => notifyPublishPartial(mail),
+    mailThumbnail: (mail) => notifyThumbnailNotApplied(mail),
     newLogId: () => logger.generateLogId(),
   };
   try {

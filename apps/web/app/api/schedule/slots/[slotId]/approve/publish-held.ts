@@ -12,8 +12,12 @@ import { youtubePublishOptions } from '@/lib/publisher/text';
 import {
   VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
+  type VideoUploadRow,
+  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
+import { readThumbnailUpload } from '@/lib/videos/thumbnail-upload';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import {
   asapScopeKey,
   claimAsapLedger,
@@ -44,6 +48,7 @@ export interface HeldSlot {
   first_comment: string | null;
   youtube_tags: string[] | null;
   youtube_privacy: string | null;
+  thumbnail_upload_id: string | null;
 }
 
 interface PublishScheduleRow {
@@ -148,6 +153,25 @@ async function resolveHeldMedia(
   throw new VideoUploadError('This slot has no uploaded media.', 400, 'VIDEO_UPLOAD_NOT_FOUND');
 }
 
+async function resolveHeldThumbnail(
+  slot: HeldSlot,
+  userId: string,
+): Promise<{ row: VideoUploadRow | null; media: YoutubeThumbnail | null }> {
+  if (slot.thumbnail_upload_id === null) return { row: null, media: null };
+  try {
+    const row = await createSupabaseVideoUploadStore().getUpload(slot.thumbnail_upload_id);
+    if (row === null || row.user_id !== userId) throw new VideoUploadError('Thumbnail upload not found.', 404, 'VIDEO_UPLOAD_NOT_FOUND');
+    return { row, media: await readThumbnailUpload(createSupabaseVideoUploadStorage(), row) };
+  } catch (error) {
+    logger.warn('[api/schedule/slots] held slot thumbnail could not be read, publishing without it', {
+      slotId: slot.id,
+      userId,
+      reason: scrubErrorText(error instanceof Error ? error.message : String(error), 200),
+    });
+    return { row: null, media: null };
+  }
+}
+
 function mediaErrorResponse(error: unknown, route: string): NextResponse {
   if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
     return apiErrorResponse(error.status, error.message, { route, code: error.code });
@@ -225,6 +249,7 @@ export async function publishHeldSlot(options: {
     });
   }
 
+  const heldThumbnail = await resolveHeldThumbnail(slot, userId);
   const input: PublishExistingRequest = {
     media:
       slot.media_kind === 'upload' && slot.media_ref !== null
@@ -244,6 +269,7 @@ export async function publishHeldSlot(options: {
     caption: undefined,
     firstComment: slot.first_comment ?? null,
     promptVersionId: undefined,
+    thumbnailUploadId: slot.thumbnail_upload_id ?? undefined,
     idempotencyKey: undefined,
   };
   const ctx: PublishExistingContext = {
@@ -259,6 +285,8 @@ export async function publishHeldSlot(options: {
     copyWarning: null,
     uploadRow: media.uploadRow,
     image: media.image,
+    thumbnailRow: heldThumbnail.row,
+    thumbnail: heldThumbnail.media,
     logId: logger.generateLogId(),
     startTime: Date.now(),
   };

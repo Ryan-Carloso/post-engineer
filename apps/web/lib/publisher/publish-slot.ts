@@ -16,10 +16,11 @@ import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { publishSlotAccounts, type PublishFn } from '@/lib/publisher/publish-accounts';
+import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, MediaCleanup, PublishSlot } from '@/lib/publisher/types';
-import type { PublishFailedMail, PublishFailure, PublishPartialMail } from '@/lib/publisher/owner-mail';
+import type { PublishFailedMail, PublishFailure, PublishPartialMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
 import {
   partialPublishMessage,
   slotFailedMessage,
@@ -35,6 +36,7 @@ export interface PublishSlotDeps {
   discord: (message: string) => Promise<unknown>;
   mailFailed: (mail: PublishFailedMail) => Promise<void>;
   mailPartial: (mail: PublishPartialMail) => Promise<void>;
+  mailThumbnail: (mail: ThumbnailMail) => Promise<void>;
   newLogId: () => string;
 }
 
@@ -154,10 +156,12 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   );
   if (resolved === null) return false;
   mediaCleanup = resolved.cleanup ?? mediaCleanup;
+  const thumbnail = await resolveSlotThumbnail(store, slot);
 
   const result = await publishSlotAccounts({
     slot,
     media: resolved.media,
+    thumbnail,
     title,
     description,
     publish: deps.publish,
@@ -192,9 +196,17 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
       publish_not_before: null,
       ...outcomeFields,
     });
-    if (allAccountsPublished(result.outcomes)) await cleanupExistingMedia(store, slot.id, mediaCleanup);
-    else await keepMediaForRetry(deps, slot.id);
+    if (allAccountsPublished(result.outcomes)) {
+      await cleanupExistingMedia(store, slot.id, mediaCleanup);
+      await discardSlotThumbnail(store, slot.id, thumbnail, clock());
+    } else {
+      await keepMediaForRetry(deps, slot.id);
+    }
     deps.track('video_published', { ...publishTrackingContext(slot), providers: result.publishedProviders });
+    const notices = thumbnailNotices(result.outcomes);
+    if (notices.length > 0) {
+      void deps.mailThumbnail({ userId: slot.userId, slotId: slot.id, title, persona: slot.schedule.personaName, notices });
+    }
     void deps.discord(slotPublishedMessage(personaName, title, result.publishedProviders));
     if (result.failedProviders.length > 0) {
       deps.track(

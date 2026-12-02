@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { noticeSummary } from './publish-notices.js';
-import { firstCommentWarningSuffix } from './first-comment-warnings.js';
+import { publishWarningSuffix } from './publish-warnings.js';
 import {
   CancelScheduleSchema,
   CancelScheduleShape,
@@ -326,7 +326,7 @@ export async function handlePublishVideoDirect(
     const lines = result.results.map((account) => {
       if (account.success) {
         const link = account.videoUrl ?? account.permalink ?? account.postId ?? account.videoId ?? '';
-        return `- ${account.accountId}: published${link ? ` (${link})` : ''}${firstCommentWarningSuffix(account)}`;
+        return `- ${account.accountId}: published${link ? ` (${link})` : ''}${publishWarningSuffix(account)}`;
       }
       return `- ${account.accountId}: FAILED — ${account.error ?? 'unknown error'}`;
     });

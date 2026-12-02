@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import { PipelineStatusSchema } from './contracts/pipeline.js';
+import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PERSONA_REF, withOptionalPersona, withPersona } from './refs.js';
 import { DESTRUCTIVE } from './tool-annotations.js';
 import { handleLibraryCall } from './tools-call.js';
@@ -19,6 +20,11 @@ const UpdatePipelineStatusShape = {
   error: z.string().trim().min(1).max(1000).optional().describe('Failure message. Required when moving to prompt_failed.'),
   reason: z.string().trim().min(1).max(1000).optional().describe('Why the owner rejected the post. Owners only.'),
   uploadId: z.string().min(1).optional().describe('Completed upload id. Required when moving to video_awaiting_approval.'),
+  thumbnailUploadId: z
+    .string()
+    .uuid()
+    .optional()
+    .describe(`Optional with video_awaiting_approval: a completed JPEG or PNG upload (max ${YOUTUBE_THUMBNAIL_MAX_MB} MB) shown on the card and sent to YouTube as the video's custom thumbnail when the post publishes.`),
   publishAt: z.string().datetime().optional().describe('When the existing scheduler should publish. Used when moving to scheduled.'),
   publishNow: z.boolean().optional().describe('Publish as soon as the scheduler runs. Requires the publish scope.'),
 };
@@ -37,7 +43,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
   server.tool(
     'pipeline_posts',
     actionDescription(
-      'Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. create: start a post for a persona (title). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, publishAt the scheduled time. A missing persona permission returns 403 and the post stays where it is.',
+      'Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. create: start a post for a persona (title). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. A missing persona permission returns 403 and the post stays where it is.',
       PIPELINE_SPECS,
     ),
     actionShape(PIPELINE_SPECS),
@@ -64,6 +70,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
                 error: args.error,
                 reason: args.reason,
                 uploadId: args.uploadId,
+                thumbnailUploadId: args.thumbnailUploadId,
                 publishAt: args.publishAt,
                 publishNow: args.publishNow,
               }),

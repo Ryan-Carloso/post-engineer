@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
@@ -57,17 +57,20 @@ const mockGetUpload = vi.hoisted(() =>
 const mockUpdateUpload = vi.hoisted(() =>
   vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => true),
 );
+const mockThumbnailDownload = vi.hoisted(() => vi.fn(async (_path: string): Promise<{ data: Blob | null; error: { message: string } | null }> => ({ data: null, error: { message: 'unset' } })));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
   return {
     ...actual,
     createSupabaseVideoUploadStore: () => ({ getUpload: mockGetUpload, updateUpload: mockUpdateUpload }),
+    createSupabaseVideoUploadStorage: () => ({ download: mockThumbnailDownload }),
   };
 });
 
 import { publishHeldSlot, type HeldSlot } from '../publish-held';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
 import { PartialPublishError, type ProviderPublish } from '@/app/api/media/publish-existing/asap';
+import { logger } from '@/lib/logger';
 
 const USER_ID = 'user-1';
 const ROUTE = 'POST /api/schedule/slots/[slotId]/approve';
@@ -87,6 +90,7 @@ const awaitingSlot: HeldSlot = {
   first_comment: null,
   youtube_tags: null,
   youtube_privacy: null,
+  thumbnail_upload_id: null,
 };
 
 const scheduleRow = {
@@ -549,5 +553,102 @@ describe('publishHeldSlot', () => {
 
     expect(response.status).toBe(500);
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
+  });
+
+  describe('thumbnail', () => {
+    const THUMBNAIL_ID = 'thumb-1';
+    const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    const thumbnailRow = {
+      id: THUMBNAIL_ID,
+      user_id: USER_ID,
+      storage_path: `${USER_ID}/direct-uploads/${THUMBNAIL_ID}.jpg`,
+      declared_content_type: 'image/jpeg',
+      detected_content_type: 'image/jpeg',
+      status: 'ready',
+      expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+    };
+
+    function lookUp(thumbnail: typeof thumbnailRow | null): void {
+      mockGetUpload.mockImplementation((async (id: string) => (id === THUMBNAIL_ID ? thumbnail : (await mockGetUploadDefault()))) as never);
+    }
+
+    async function mockGetUploadDefault() {
+      return {
+        id: 'upload-1',
+        user_id: 'user-1',
+        storage_path: 'user-1/direct-uploads/upload-1.mp4',
+        declared_content_type: 'video/mp4',
+        detected_content_type: 'video/mp4',
+        status: 'ready',
+        expires_at: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+      };
+    }
+
+    function publishedContext(): { thumbnail: unknown; input: { thumbnailUploadId?: string } } {
+      return mockPublishHeldMedia.mock.calls[0]?.[0] as { thumbnail: unknown; input: { thumbnailUploadId?: string } };
+    }
+
+    beforeEach(() => {
+      mockThumbnailDownload.mockReset();
+    });
+
+    afterEach(() => {
+      mockGetUpload.mockImplementation((async () => mockGetUploadDefault()) as never);
+    });
+
+    it('hands the stored thumbnail bytes to the publish', async () => {
+      lookUp(thumbnailRow);
+      mockThumbnailDownload.mockResolvedValue({ data: new Blob([JPEG]), error: null });
+      const { client } = mockServiceClient();
+
+      const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: { ...awaitingSlot, thumbnail_upload_id: THUMBNAIL_ID }, route: ROUTE });
+
+      expect(response.status).toBe(200);
+      expect(mockThumbnailDownload).toHaveBeenCalledWith(thumbnailRow.storage_path);
+      const ctx = publishedContext();
+      expect(ctx.input.thumbnailUploadId).toBe(THUMBNAIL_ID);
+      expect(ctx.thumbnail).toMatchObject({ contentType: 'image/jpeg' });
+      expect((ctx.thumbnail as { buffer: Buffer }).buffer.equals(Buffer.from(JPEG))).toBe(true);
+    });
+
+    it('reads no thumbnail for a slot that has none', async () => {
+      const { client } = mockServiceClient();
+
+      await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
+
+      expect(mockThumbnailDownload).not.toHaveBeenCalled();
+      expect(publishedContext().thumbnail).toBeNull();
+      expect(publishedContext().input.thumbnailUploadId).toBeUndefined();
+    });
+
+    it('still publishes the video and logs when the thumbnail upload is gone', async () => {
+      lookUp(null);
+      const { client } = mockServiceClient();
+
+      const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: { ...awaitingSlot, thumbnail_upload_id: THUMBNAIL_ID }, route: ROUTE });
+
+      expect(response.status).toBe(200);
+      expect(publishedContext().thumbnail).toBeNull();
+      expect(logger.warn).toHaveBeenCalledWith('[api/schedule/slots] held slot thumbnail could not be read, publishing without it', {
+        slotId: 'slot-1',
+        userId: USER_ID,
+        reason: 'Thumbnail upload not found.',
+      });
+    });
+
+    it('still publishes the video and logs when the thumbnail file is not the declared image', async () => {
+      lookUp(thumbnailRow);
+      mockThumbnailDownload.mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null });
+      const { client } = mockServiceClient();
+
+      const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: { ...awaitingSlot, thumbnail_upload_id: THUMBNAIL_ID }, route: ROUTE });
+
+      expect(response.status).toBe(200);
+      expect(publishedContext().thumbnail).toBeNull();
+      expect(logger.warn).toHaveBeenCalledWith(
+        '[api/schedule/slots] held slot thumbnail could not be read, publishing without it',
+        expect.objectContaining({ slotId: 'slot-1' }),
+      );
+    });
   });
 });

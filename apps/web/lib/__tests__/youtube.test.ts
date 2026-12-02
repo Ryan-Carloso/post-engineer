@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockInsert, mockYoutube } = vi.hoisted(() => {
+const { mockInsert, mockThumbSet, mockYoutube } = vi.hoisted(() => {
   const mockInsert = vi.fn().mockResolvedValue({
     data: { id: 'yt-123', snippet: { title: 't' } },
   });
@@ -30,6 +30,7 @@ import {
   getYouTubeClient,
   createVideoMetadata,
   uploadYouTubeVideo,
+  setYouTubeThumbnail,
   type YouTubeUploadOptions,
 } from '@/lib/youtube';
 import { logger } from '@/lib/logger';
@@ -230,5 +231,32 @@ describe('uploadYouTubeVideo', () => {
         requestBody: metadata,
       }),
     );
+  });
+});
+
+describe('setYouTubeThumbnail', () => {
+  const fakeAuth = { setCredentials: vi.fn() } as never;
+
+  beforeEach(() => {
+    mockThumbSet.mockClear();
+    mockThumbSet.mockResolvedValue({ data: {} });
+  });
+
+  it('sends the image bytes with their MIME type to thumbnails.set for the video', async () => {
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0]);
+    await setYouTubeThumbnail(fakeAuth, 'yt-123', { buffer: bytes, contentType: 'image/jpeg' });
+
+    expect(mockThumbSet).toHaveBeenCalledTimes(1);
+    const request = mockThumbSet.mock.calls[0][0] as { videoId: string; media: { mimeType: string; body: AsyncIterable<Buffer> } };
+    expect(request.videoId).toBe('yt-123');
+    expect(request.media.mimeType).toBe('image/jpeg');
+    const chunks: Buffer[] = [];
+    for await (const chunk of request.media.body) chunks.push(Buffer.from(chunk));
+    expect(Buffer.concat(chunks).equals(bytes)).toBe(true);
+  });
+
+  it('lets a YouTube refusal reach the caller instead of swallowing it', async () => {
+    mockThumbSet.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }));
+    await expect(setYouTubeThumbnail(fakeAuth, 'yt-123', { buffer: Buffer.from([1]), contentType: 'image/png' })).rejects.toMatchObject({ code: 403 });
   });
 });

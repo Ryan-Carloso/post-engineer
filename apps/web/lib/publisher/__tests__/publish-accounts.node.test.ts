@@ -7,6 +7,7 @@ import { logger } from '@/lib/logger';
 import { PUBLISH_CALL_TIMEOUT_MS } from '@/lib/publisher/constants';
 import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
+import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { NOW, SLOT_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot } from './helpers';
@@ -21,12 +22,13 @@ function rejected(status: number, errorCode: string, error: string): PublishCont
   return { ok: false, status, errorCode: errorCode as never, error, cause: new Error(error) };
 }
 
-function setup(slot: PublishSlot, publish: PublishFn) {
+function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbnail) {
   const persisted: Array<{ outcomes: AccountOutcome[]; fields: Record<string, unknown> }> = [];
   const run = () =>
     publishSlotAccounts({
       slot,
       media: MEDIA,
+      thumbnail,
       title: 'Porto in one minute',
       description: 'A short guide',
       publish,
@@ -81,6 +83,60 @@ describe('publishSlotAccounts', () => {
     expect(form.get('file')).toBeInstanceOf(File);
     expect(form.get('video')).toBeNull();
     expect(form.getAll('igAccountIds')).toEqual(['ig-1']);
+  });
+
+  describe('thumbnail', () => {
+    const THUMBNAIL: ResolvedThumbnail = {
+      media: { name: 'thumbnail.jpg', bytes: new Uint8Array([0xff, 0xd8, 0xff]), contentType: 'image/jpeg' },
+      unavailable: false,
+    };
+
+    function instagramSlot(): PublishSlot {
+      return makeSlot({
+        schedule: makeSchedule({ providers: ['instagram'], accountIds: { ...emptyAccountIds(), instagram: ['ig-1'] } }),
+      });
+    }
+
+    it('sends the thumbnail file to YouTube next to the video', async () => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u' }]));
+      await setup(makeSlot(), publish, THUMBNAIL).run();
+      const thumbnail = publish.mock.calls[0]![0].formData.get('thumbnail');
+      expect(thumbnail).toBeInstanceOf(File);
+      expect((thumbnail as File).name).toBe('thumbnail.jpg');
+      expect((thumbnail as File).type).toBe('image/jpeg');
+    });
+
+    it('sends no thumbnail field without a thumbnail', async () => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u' }]));
+      await setup(makeSlot(), publish).run();
+      expect(publish.mock.calls[0]![0].formData.has('thumbnail')).toBe(false);
+    });
+
+    it('keeps the thumbnail out of every other network form', async () => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'ig-1', success: true, permalink: 'p' }]));
+      await setup(instagramSlot(), publish, THUMBNAIL).run();
+      expect(publish.mock.calls[0]![0].formData.has('thumbnail')).toBe(false);
+    });
+
+    it('marks a published YouTube account with THUMBNAIL_FAILED when the thumbnail could not be loaded', async () => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u', warnings: ['FIRST_COMMENT_FAILED'] }]));
+      const result = await setup(makeSlot(), publish, { media: null, unavailable: true }).run();
+      expect(publish.mock.calls[0]![0].formData.has('thumbnail')).toBe(false);
+      expect(result.outcomes[0]).toMatchObject({ status: 'published', warnings: ['FIRST_COMMENT_FAILED', 'THUMBNAIL_FAILED'] });
+    });
+
+    it('does not warn another network about a thumbnail it never takes', async () => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'ig-1', success: true, permalink: 'p' }]));
+      const result = await setup(instagramSlot(), publish, { media: null, unavailable: true }).run();
+      expect(result.outcomes[0]!.warnings).toBeUndefined();
+    });
+
+    it('does not warn a failed YouTube account: the thumbnail did not decide the outcome', async () => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: false, error: 'quota', errorCode: 'quota_exceeded' }]));
+      const result = await setup(makeSlot(), publish, { media: null, unavailable: true }).run();
+      expect(result.outcomes[0]!.status).not.toBe('published');
+      expect(result.outcomes[0]!.warnings).toBeUndefined();
+    });
   });
 
   it('persists the lease and the attempt count before publishing and the outcome after', async () => {

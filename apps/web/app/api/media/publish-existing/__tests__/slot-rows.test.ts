@@ -14,6 +14,7 @@ describe('buildSlotRows', () => {
       firstComment: null,
       youtubeTags: undefined,
       youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
     });
     expect(rows).toEqual([
       {
@@ -27,6 +28,7 @@ describe('buildSlotRows', () => {
         first_comment: null,
         youtube_tags: null,
         youtube_privacy: null,
+        thumbnail_upload_id: null,
       },
     ]);
   });
@@ -42,6 +44,7 @@ describe('buildSlotRows', () => {
       firstComment: null,
       youtubeTags: undefined,
       youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
     });
     expect(rows.map((row) => row.prompt_version_id)).toEqual(['version-1', 'version-1']);
   });
@@ -56,6 +59,7 @@ describe('buildSlotRows', () => {
       firstComment: 'Link in bio',
       youtubeTags: undefined,
       youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
     });
     expect(rows.map((row) => row.first_comment)).toEqual(['Link in bio', 'Link in bio']);
   });
@@ -70,6 +74,7 @@ describe('buildSlotRows', () => {
       firstComment: null,
       youtubeTags: ['porto', 'walks'],
       youtubePrivacy: 'unlisted',
+      thumbnailUploadId: undefined,
     });
     expect(rows[0]).toMatchObject({ youtube_tags: ['porto', 'walks'], youtube_privacy: 'unlisted' });
   });
@@ -84,7 +89,23 @@ describe('buildSlotRows', () => {
       firstComment: null,
       youtubeTags: [],
       youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
     });
     expect(rows[0]).toMatchObject({ youtube_tags: null, youtube_privacy: null });
+  });
+
+  it('stores the thumbnail upload id on every slot row so the publisher sends it to YouTube', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+      thumbnailUploadId: '33333333-3333-4333-8333-333333333333',
+    });
+    expect(rows[0]).toMatchObject({ thumbnail_upload_id: '33333333-3333-4333-8333-333333333333' });
   });
 });

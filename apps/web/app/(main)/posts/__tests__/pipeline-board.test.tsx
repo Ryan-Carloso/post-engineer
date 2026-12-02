@@ -56,6 +56,8 @@ function post(overrides: Partial<PipelinePostView> & { id: string }): PipelinePo
     mediaKind: null,
     mediaRef: null,
     mediaUrl: null,
+    thumbnailUploadId: null,
+    thumbnailUrl: null,
     lastMovedByKeyName: null,
     ...overrides,
   };
@@ -160,6 +162,30 @@ describe('PipelineBoard', () => {
     expect(preview.tagName).toBe('VIDEO');
     expect(preview.getAttribute('src')).toBe('https://example.invalid/video.mp4');
     expect(screen.queryByText('upload-1')).not.toBeInTheDocument();
+  });
+
+  it('uses the thumbnail as the poster of the video preview', () => {
+    queryWith([
+      post({
+        id: 'post-1',
+        pipelineStatus: 'video_awaiting_approval',
+        mediaKind: 'upload',
+        mediaRef: 'upload-1',
+        mediaUrl: 'https://example.invalid/video.mp4',
+        thumbnailUploadId: 'thumb-1',
+        thumbnailUrl: 'https://example.invalid/thumb.jpg',
+      }),
+    ]);
+    render(<PipelineBoard />);
+    expect(screen.getByTestId('pipeline-video-post-1').getAttribute('poster')).toBe('https://example.invalid/thumb.jpg');
+  });
+
+  it('leaves the video preview without a poster when the post has no thumbnail', () => {
+    queryWith([
+      post({ id: 'post-1', pipelineStatus: 'video_awaiting_approval', mediaKind: 'upload', mediaRef: 'upload-1', mediaUrl: 'https://example.invalid/video.mp4' }),
+    ]);
+    render(<PipelineBoard />);
+    expect(screen.getByTestId('pipeline-video-post-1').hasAttribute('poster')).toBe(false);
   });
 
   it('shows which key created and which key moved the post', () => {

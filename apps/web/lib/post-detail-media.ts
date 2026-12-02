@@ -39,6 +39,25 @@ async function signMediaUrl(
   return data.signedUrl;
 }
 
+export async function signUploadPreviewUrl(
+  service: SupabaseClient,
+  slotId: string,
+  userId: string,
+  uploadId: string,
+): Promise<string | null> {
+  const { data, error } = await service
+    .from('video_uploads')
+    .select('storage_path, user_id, status')
+    .eq('id', uploadId)
+    .maybeSingle();
+  if (error !== null) {
+    logger.warn('[post-detail] media upload lookup failed', { slotId, error: error.message });
+    return null;
+  }
+  if (!isUploadRow(data) || data.user_id !== userId || data.status === 'consumed') return null;
+  return signMediaUrl(service, 'videos', data.storage_path, slotId);
+}
+
 export async function resolveSlotMedia(
   service: SupabaseClient,
   slotId: string,
@@ -62,17 +81,7 @@ export async function resolveSlotMedia(
       media.url = await signMediaUrl(service, 'uploads', row.media_ref, slotId);
       return media;
     }
-    const { data, error } = await service
-      .from('video_uploads')
-      .select('storage_path, user_id, status')
-      .eq('id', row.media_ref)
-      .maybeSingle();
-    if (error !== null) {
-      logger.warn('[post-detail] media upload lookup failed', { slotId, error: error.message });
-      return media;
-    }
-    if (!isUploadRow(data) || data.user_id !== userId || data.status === 'consumed') return media;
-    media.url = await signMediaUrl(service, 'videos', data.storage_path, slotId);
+    media.url = await signUploadPreviewUrl(service, slotId, userId, row.media_ref);
     return media;
   } catch (error) {
     logger.warn('[post-detail] media preview lookup failed', {

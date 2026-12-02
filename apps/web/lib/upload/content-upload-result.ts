@@ -1,5 +1,8 @@
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
+import type { ThumbnailWarningCode } from '@/lib/contracts/thumbnail';
 import type { SocialProvider } from '@/lib/types';
+
+type PublishWarningCode = FirstCommentWarningCode | ThumbnailWarningCode;
 
 export interface ContentUploadAccountResult {
   accountId: string;
@@ -12,7 +15,7 @@ export interface ContentUploadAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
-  warnings?: FirstCommentWarningCode[];
+  warnings?: PublishWarningCode[];
 }
 
 interface ContentUploadSuccess {

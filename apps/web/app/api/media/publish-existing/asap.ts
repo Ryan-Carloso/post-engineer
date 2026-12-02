@@ -29,6 +29,7 @@ import {
 import type { Provider } from './providers-validation';
 import { fieldsFor, type PublishExistingContext } from './context';
 import { ExistingMediaError } from './media-resolve';
+import { discardThumbnailUpload } from './thumbnail-media';
 import { buildExistingMediaForm } from './publish-form';
 import type { PublishExistingRequest } from './schema';
 import { warningsField } from './warnings-field';
@@ -149,7 +150,7 @@ async function publishToProvider(
   }
   const stopHeartbeat = ledger !== null && partition !== null ? startLedgerHeartbeat(ledger.client, partition) : null;
   try {
-    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.buffer, media.contentType);
+    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.buffer, media.contentType, ctx.thumbnail);
     let response;
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
@@ -211,6 +212,7 @@ export async function publishHeldMedia(
         if (removeError) {
           logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: ctx.uploadRow.id, userId });
         }
+        if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
       }
     }
     return publishes;

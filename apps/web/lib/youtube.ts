@@ -172,6 +172,18 @@ export async function uploadYouTubeVideo(
   };
 }
 
+export async function setYouTubeThumbnail(
+  authClient: OAuth2Client,
+  videoId: string,
+  thumbnail: { buffer: Buffer; contentType: string },
+): Promise<void> {
+  const youtube = getYouTubeClient(authClient);
+  await youtube.thumbnails.set({
+    videoId,
+    media: { mimeType: thumbnail.contentType, body: Readable.from(thumbnail.buffer) },
+  });
+}
+
 export async function getYouTubeVideoInfo(
   authClient: OAuth2Client,
   videoId: string

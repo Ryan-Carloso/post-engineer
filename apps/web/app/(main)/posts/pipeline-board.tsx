@@ -157,7 +157,7 @@ function PipelineCard({
       {post.pipelineError !== null && post.pipelineError !== undefined ? <p className="mt-2 text-xs text-destructive">{post.pipelineError}</p> : null}
       {post.rejectedReason !== null && post.rejectedReason !== undefined ? <p className="mt-2 text-xs text-muted-text">{post.rejectedReason}</p> : null}
       {post.pipelineStatus === 'video_awaiting_approval' && post.mediaUrl !== null && post.mediaUrl !== undefined ? (
-        <video data-testid={`pipeline-video-${post.id}`} src={post.mediaUrl} controls preload="metadata" className="mt-2 w-full rounded-lg" />
+        <video data-testid={`pipeline-video-${post.id}`} src={post.mediaUrl} poster={post.thumbnailUrl ?? undefined} controls preload="metadata" className="mt-2 w-full rounded-lg" />
       ) : null}
       {scriptOpen && post.script !== null && post.script !== undefined ? <pre className="mt-2 max-h-40 overflow-auto text-xs whitespace-pre-wrap text-ink">{post.script}</pre> : null}
       <div className="mt-3 flex flex-wrap gap-2">
