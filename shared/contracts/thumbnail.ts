@@ -1,6 +1,6 @@
 export const YOUTUBE_THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024;
 export const YOUTUBE_THUMBNAIL_MAX_MB = YOUTUBE_THUMBNAIL_MAX_BYTES / (1024 * 1024);
-export const YOUTUBE_THUMBNAIL_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
+const YOUTUBE_THUMBNAIL_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
 export type YoutubeThumbnailContentType = (typeof YOUTUBE_THUMBNAIL_CONTENT_TYPES)[number];
 
 export const THUMBNAIL_FIELD = 'thumbnail';
