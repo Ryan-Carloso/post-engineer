@@ -85,6 +85,7 @@ describe('GET /api/posts/[id]', () => {
         commentWarnings: [],
         postUrl: 'https://example.com/posts/slot-1',
         media: null,
+        customThumbnailUrl: null,
         retry: null,
       },
       schedule: {

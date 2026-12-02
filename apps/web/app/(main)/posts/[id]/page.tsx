@@ -18,6 +18,7 @@ import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
 import { SlotImagePreview } from './slot-image-preview';
 import { PublishedEmbed } from './published-embed';
+import { YoutubeThumbnail } from './youtube-thumbnail';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
@@ -234,6 +235,7 @@ export const SlotDetail = ({
       ) : (
         <PublishedEmbed links={publishLinks} />
       )}
+      <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl ?? null} links={publishLinks} />
       <PostFailureNotice
         slotId={slot.id}
         status={slot.status}

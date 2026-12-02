@@ -39,11 +39,23 @@ function youtubeVideoId(url: URL): string | null {
   return match === null ? null : match[1];
 }
 
-function youtubeEmbed(postUrl: string): string | null {
+function youtubeVideoIdFromPostUrl(postUrl: string): string | null {
   const url = httpsUrl(postUrl);
   if (url === null || !hostIn(url, YOUTUBE_HOSTS)) return null;
   const id = youtubeVideoId(url);
-  return id !== null && YOUTUBE_ID.test(id) ? `https://www.youtube.com/embed/${id}` : null;
+  return id !== null && YOUTUBE_ID.test(id) ? id : null;
+}
+
+function youtubeEmbed(postUrl: string): string | null {
+  const id = youtubeVideoIdFromPostUrl(postUrl);
+  return id === null ? null : `https://www.youtube.com/embed/${id}`;
+}
+
+export function youtubeThumbnailUrl(links: readonly PublishLink[]): string | null {
+  const link = links.find((candidate) => candidate.provider === 'youtube');
+  if (link === undefined) return null;
+  const id = youtubeVideoIdFromPostUrl(link.url);
+  return id === null ? null : `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 }
 
 const INSTAGRAM_HOSTS = ['instagram.com', 'www.instagram.com'];

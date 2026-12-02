@@ -9,7 +9,7 @@ import { postUrlFor } from './post-url';
 import { readPostPromptFacts } from './prompt-versions';
 import type { PostPromptFacts } from './slot-detail';
 import { createSupabaseServiceClient } from './supabase/service';
-import { resolveSlotMedia } from './post-detail-media';
+import { resolveCustomThumbnailUrl, resolveSlotMedia } from './post-detail-media';
 import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
 import type { SlotMedia } from './slot-detail';
 
@@ -39,6 +39,7 @@ export interface SlotPostDetail {
     commentWarnings: FirstCommentOutcomeWarning[];
     postUrl: string | null;
     media: SlotMedia | null;
+    customThumbnailUrl: string | null;
     retry: SlotRetryState;
   };
   schedule: ReturnType<typeof buildScheduleDetail>;
@@ -58,7 +59,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -82,6 +83,7 @@ export async function getSlotPost(
     media_content_type: string | null;
     media_expires_at: string | null;
     first_comment: string | null;
+    thumbnail_upload_id: string | null;
   };
 
   const { data: schedule, error: scheduleError } = await supabase
@@ -115,6 +117,9 @@ export async function getSlotPost(
   const prompt =
     promptVersionId === null ? null : await readPostPromptFacts(createSupabaseServiceClient(), promptVersionId);
 
+  const customThumbnailUrl = (scheduleRow.providers ?? []).includes('youtube')
+    ? await resolveCustomThumbnailUrl(supabase, row.id, userId, row)
+    : null;
   const publishNotices = noticesFromOutcomes(row.publish_outcomes);
   const media =
     row.media_kind === 'upload' || row.media_kind === 'image'
@@ -133,6 +138,7 @@ export async function getSlotPost(
       publishedAt: row.published_at,
       postUrl: postUrlFor(row.id),
       media,
+      customThumbnailUrl,
       publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
       userNotices: publishNotices.userNotices,
       providerFailures: publishNotices.providerFailures,

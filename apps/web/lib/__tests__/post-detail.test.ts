@@ -78,7 +78,7 @@ describe('getSlotPost', () => {
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
-      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at'
+      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
       'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, timezone, publish_mode'
@@ -89,6 +89,48 @@ describe('getSlotPost', () => {
     expect(detail?.prompt).toBeNull();
     expect(detail).not.toHaveProperty('generation');
     expect(detail?.slot).not.toHaveProperty('progress');
+  });
+
+  it('returns the signed custom thumbnail of a scheduled YouTube slot and none once published', async () => {
+    const tables = {
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+      video_uploads: {
+        data: { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' },
+        error: null,
+      },
+    };
+    const scheduled = mockSupabase({
+      ...tables,
+      scheduled_posts: { data: { ...SLOT_ROW, thumbnail_upload_id: 'thumb-1' }, error: null },
+    });
+    const withStorage = scheduled.supabase as unknown as Record<string, unknown>;
+    withStorage.storage = {
+      from: () => ({
+        createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.test/thumb.jpg' }, error: null }),
+      }),
+    };
+    const detail = await getSlotPost(scheduled.supabase, 'slot-1', 'user-1', null);
+    expect(detail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
+
+    const published = mockSupabase({
+      ...tables,
+      scheduled_posts: { data: { ...SLOT_ROW, status: 'published', thumbnail_upload_id: 'thumb-1' }, error: null },
+    });
+    const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);
+    expect(publishedDetail?.slot.customThumbnailUrl).toBeNull();
+    expect(published.from).not.toHaveBeenCalledWith('video_uploads');
+  });
+
+  it('returns no custom thumbnail for a non-YouTube slot', async () => {
+    const { supabase, from } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, thumbnail_upload_id: 'thumb-1' }, error: null },
+      schedules: { data: { ...SCHEDULE_ROW, providers: ['instagram'] }, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.slot.customThumbnailUrl).toBeNull();
+    expect(from).not.toHaveBeenCalledWith('video_uploads');
   });
 
   it('returns the first comment and the comment warnings of the published outcomes', async () => {

@@ -69,6 +69,7 @@ export interface NarrowedSlotFields {
   firstComment: string | null;
   commentWarnings: FirstCommentOutcomeWarning[];
   media: SlotMedia | null;
+  customThumbnailUrl: string | null;
 }
 
 export function narrowSlotFields(slot: object): NarrowedSlotFields {
@@ -78,6 +79,10 @@ export function narrowSlotFields(slot: object): NarrowedSlotFields {
     firstComment: typeof record.firstComment === 'string' ? record.firstComment : null,
     commentWarnings: narrowCommentWarnings(record.commentWarnings),
     media: narrowSlotMedia(record.media),
+    customThumbnailUrl:
+      typeof record.customThumbnailUrl === 'string' && record.customThumbnailUrl.length > 0
+        ? record.customThumbnailUrl
+        : null,
   };
 }
 
