@@ -227,9 +227,11 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          code="${{ steps.grade.outputs.exit_code }}"
+          code="${STEPS_GRADE_OUTPUTS_EXIT_CODE}"
           if [ "$code" != "0" ]; then
             echo "::error::Verification evidence failed. See the job summary and the pull request comment."
             exit 1
           fi
           echo "Verification evidence passed."
+        env:
+          STEPS_GRADE_OUTPUTS_EXIT_CODE: ${{ steps.grade.outputs.exit_code }}

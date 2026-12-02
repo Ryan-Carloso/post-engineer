@@ -28,6 +28,10 @@ on:
         required: false
         default: 'HEAD'
 
+concurrency:
+  group: api-naming-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -39,6 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
         with:
           fetch-depth: 0
+          persist-credentials: false
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4 pinned 2026-09-25
         with:
@@ -54,14 +59,16 @@ jobs:
           # deterministic denylist layer still runs. Set in repo Settings >
           # Secrets and variables > Actions.
           API_NAMING_LLM_API_KEY: ${{ secrets.API_NAMING_LLM_API_KEY }}
+          INPUTS_BASE: ${{ inputs.base }}
+          INPUTS_HEAD: ${{ inputs.head }}
         run: |
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             base="${{ github.event.pull_request.base.sha }}"
             head="${{ github.sha }}"
           else
-            base="${{ inputs.base }}"
-            head="${{ inputs.head }}"
+            base="${INPUTS_BASE}"
+            head="${INPUTS_HEAD}"
           fi
           echo "head_sha=$head" >> "$GITHUB_OUTPUT"
           set +e
@@ -77,12 +84,13 @@ jobs:
         if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          STEPS_LINT_OUTPUTS_HEAD_SHA: ${{ steps.lint.outputs.head_sha }}
         run: |
           set -euo pipefail
           findings=/tmp/api-naming-findings.json
           pr="${{ github.event.pull_request.number }}"
           repo="${{ github.repository }}"
-          head_sha="${{ steps.lint.outputs.head_sha }}"
+          head_sha="${STEPS_LINT_OUTPUTS_HEAD_SHA}"
           if [[ ! -f "$findings" ]]; then
             echo "no findings file; skipping PR comment"
             exit 0
@@ -106,8 +114,10 @@ jobs:
       - name: Fail on naming errors
         if: always()
         run: |
-          if [[ "${{ steps.lint.outputs.lint_exit }}" != "0" ]]; then
+          if [[ "${STEPS_LINT_OUTPUTS_LINT_EXIT}" != "0" ]]; then
             echo "::error::API naming lint found error-severity findings (see annotations and the PR comment)."
             exit 1
           fi
           echo "API naming lint clean."
+        env:
+          STEPS_LINT_OUTPUTS_LINT_EXIT: ${{ steps.lint.outputs.lint_exit }}

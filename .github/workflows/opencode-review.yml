@@ -236,10 +236,12 @@ jobs:
               json.dump(config, handle, indent=2)
           print("wrote", dest, "with providers:", ", ".join(providers))
           EOF
-          echo "OPENCODE_DISABLE_PROJECT_CONFIG=1" >> "$GITHUB_ENV"
-          echo "OPENCODE_DISABLE_AUTOUPDATE=1" >> "$GITHUB_ENV"
-          echo "OPENCODE_CONFIG=${cfg}/opencode.json" >> "$GITHUB_ENV"
-          echo "OPENCODE_CONFIG_DIR=${cfg}" >> "$GITHUB_ENV"
+          {
+            echo "OPENCODE_DISABLE_PROJECT_CONFIG=1"
+            echo "OPENCODE_DISABLE_AUTOUPDATE=1"
+            echo "OPENCODE_CONFIG=${cfg}/opencode.json"
+            echo "OPENCODE_CONFIG_DIR=${cfg}"
+          } >> "$GITHUB_ENV"
 
       - name: Assert reviewer agent loaded
         if: steps.check.outputs.has_key == 'true'
@@ -266,8 +268,8 @@ jobs:
           # on a fixture line that was already fixed at HEAD. Two-dot diff
           # against the base branch needs no history beyond the two trees,
           # so it works with the default shallow checkout.
-          git fetch --quiet origin "${{ github.base_ref }}"
-          base="origin/${{ github.base_ref }}"
+          git fetch --quiet origin "${GITHUB_BASE_REF}"
+          base="origin/${GITHUB_BASE_REF}"
           # full.diff feeds the mechanical checks and heuristics, so the
           # secret scan still sees every added line. The model gets pr.diff,
           # which leaves out what it cannot review but pays for on every
@@ -636,7 +638,7 @@ jobs:
             echo "Pass 1 produced no review." >&2
             fail=1
           fi
-          if [ "${{ steps.mechanical.outputs.status }}" != "0" ]; then
+          if [ "${STEPS_MECHANICAL_OUTPUTS_STATUS}" != "0" ]; then
             echo "Mechanical checks failed — see the posted review comment." >&2
             fail=1
           fi
@@ -649,3 +651,5 @@ jobs:
             fail=1
           fi
           exit "$fail"
+        env:
+          STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}
