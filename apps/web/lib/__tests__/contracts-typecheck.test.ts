@@ -86,6 +86,8 @@ describe('contracts typecheck', () => {
         timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
+      script: null,
+      metrics: [],
     };
     expect(detail.slot.title).toBe('Gym');
     expectTypeOf(detail.slot).exclude<undefined>().not.toHaveProperty('taskId');
@@ -220,6 +222,8 @@ describe('contracts typecheck', () => {
         fanvueAccountIds: [], telegramAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
+      script: null,
+      metrics: [],
     };
     expect(slot.slot.title).toBe('T');
     expectTypeOf(slot).exclude<undefined>().not.toHaveProperty('generation');

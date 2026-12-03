@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveSlotMedia, signUploadPreviewUrl } from '../post-detail-media';
+import { resolveCustomThumbnailUrl, resolveSlotMedia, signUploadPreviewUrl } from '../post-detail-media';
 import { logger } from '../logger';
 
 vi.mock('../logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
@@ -133,6 +133,36 @@ describe('resolveSlotMedia', () => {
     await expect(resolveSlotMedia(service, 'slot-1', 'user-1', {
       media_kind: null, media_ref: null, media_content_type: null, status: 'ready',
     })).resolves.toBeNull();
+  });
+});
+
+describe('resolveCustomThumbnailUrl', () => {
+  const THUMB_ROW = { thumbnail_upload_id: 'thumb-1', status: 'ready' };
+  const OWNED_THUMB = { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' };
+
+  it('signs the custom thumbnail of a scheduled slot', async () => {
+    const { service } = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
+    await expect(resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', THUMB_ROW)).resolves.toBe('https://signed.test/thumb.jpg');
+    const awaiting = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
+    await expect(
+      resolveCustomThumbnailUrl(awaiting.service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'awaiting_approval' }),
+    ).resolves.toBe('https://signed.test/thumb.jpg');
+  });
+
+  it('returns null for a published slot, whose thumbnail upload was consumed', async () => {
+    const { service, from } = fakeService({ upload: { ...OWNED_THUMB, status: 'consumed' } });
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'published' }),
+    ).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the slot has no custom thumbnail', async () => {
+    const { service, from } = fakeService({});
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { thumbnail_upload_id: null, status: 'ready' }),
+    ).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
   });
 });
 

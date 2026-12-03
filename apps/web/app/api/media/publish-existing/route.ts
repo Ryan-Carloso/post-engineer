@@ -55,6 +55,7 @@ import {
 import { replaySchedule, toSlotSummaries } from './replay';
 import { resolvePublishAtSlot } from './schedule-slot';
 import { verifyThumbnailUpload } from './thumbnail-media';
+import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 
@@ -122,6 +123,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     youtubeTags: input.tags,
     youtubePrivacy: input.privacyStatus,
     thumbnailUploadId: input.thumbnailUploadId,
+    scriptId: input.scriptId,
   }).map((row) => ({
     ...row,
     status: ctx.approvalMode === 'approval' ? 'awaiting_approval' : 'ready',
@@ -216,6 +218,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
         field: 'promptVersionId',
       });
     }
+  }
+
+  if (input.scriptId !== undefined) {
+    const scriptFailure = await validatePublishScript(supabase, userId, input.scriptId, personaId, ROUTE);
+    if (scriptFailure !== null) return scriptFailure;
   }
 
   const resolved = await resolvePublishAccounts(

@@ -136,7 +136,7 @@ export async function handleReviewScript(
 }
 
 export const NEXT_SCRIPT_TAKEN =
-  'You now own this script (status in_production). Make the video from hook, body and scene; imagePrompt (when not null) is the prompt for your image tool. If it is the wrong script or you cannot make it, call scripts (action: release, id, note) so it goes back to the queue.';
+  'You now own this script (status in_production). Make the video from hook, body and scene; imagePrompt (when not null) is the prompt for your image tool. When you publish the video, pass this script id as scriptId to publish_video (action: publish_existing) so the post links back to it. If it is the wrong script or you cannot make it, call scripts (action: release, id, note) so it goes back to the queue.';
 
 export const NO_SCRIPT_WAITING =
   'No approved script is waiting. Nothing was taken. Ask the user to approve a draft (scripts list with status draft), then call next again.';

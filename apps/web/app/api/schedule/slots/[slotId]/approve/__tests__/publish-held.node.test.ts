@@ -91,6 +91,7 @@ const awaitingSlot: HeldSlot = {
   youtube_tags: null,
   youtube_privacy: null,
   thumbnail_upload_id: null,
+  script_id: null,
 };
 
 const scheduleRow = {
@@ -236,6 +237,33 @@ describe('publishHeldSlot', () => {
     const heldCtx = mockPublishHeldMedia.mock.calls[0]?.[0] as { input?: { tags?: string[]; privacyStatus?: string } } | undefined;
     expect(heldCtx?.input?.tags).toEqual(['porto', 'walks']);
     expect(heldCtx?.input?.privacyStatus).toBe('unlisted');
+  });
+
+  it('marks the linked script used when the held video publishes', async () => {
+    const { client, calls } = mockServiceClient();
+    const slot = { ...awaitingSlot, script_id: 'script-1' };
+
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot, route: ROUTE });
+
+    const scriptCalls = calls.filter((call) => call.table === 'video_scripts');
+    expect(scriptCalls).toContainEqual({ table: 'video_scripts', op: 'update', args: [{ status: 'used' }] });
+    expect(scriptCalls.filter((call) => call.op === 'eq').map((call) => call.args)).toEqual([
+      ['id', 'script-1'],
+      ['user_id', USER_ID],
+      ['status', 'in_production'],
+    ]);
+  });
+
+  it('leaves the linked script in production when the held video fails', async () => {
+    mockPublishHeldMedia.mockResolvedValueOnce([
+      { provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false, error: 'rejected' }] },
+    ]);
+    const { client, calls } = mockServiceClient();
+    const slot = { ...awaitingSlot, script_id: 'script-1' };
+
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot, route: ROUTE });
+
+    expect(calls.some((call) => call.table === 'video_scripts')).toBe(false);
   });
 
   it('derives YouTube tags from the title and publishes public when the slot stored none', async () => {

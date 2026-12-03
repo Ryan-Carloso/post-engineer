@@ -19,10 +19,11 @@ const PGRST116 = { code: 'PGRST116', message: 'zero rows' };
 function chain(result: { data: unknown; error: unknown }) {
   const single = vi.fn(async () => result);
   const maybeSingle = vi.fn(async () => result);
-  const order = vi.fn(async () => result);
-  const eq = vi.fn(() => ({ single, maybeSingle, eq, order }));
+  const limit = vi.fn(async () => result);
+  const order = vi.fn(() => ({ limit, order }));
+  const eq = vi.fn(() => ({ single, maybeSingle, eq, order, limit }));
   const select = vi.fn(() => ({ eq, order }));
-  return { select, eq, single, maybeSingle, order };
+  return { select, eq, single, maybeSingle, order, limit };
 }
 
 function mockSupabase(tables: Record<string, { data: unknown; error: unknown }>) {
@@ -78,7 +79,7 @@ describe('getSlotPost', () => {
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
-      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at'
+      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
       'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, timezone, publish_mode'
@@ -89,6 +90,122 @@ describe('getSlotPost', () => {
     expect(detail?.prompt).toBeNull();
     expect(detail).not.toHaveProperty('generation');
     expect(detail?.slot).not.toHaveProperty('progress');
+  });
+
+  it('returns the signed custom thumbnail of a scheduled YouTube slot and none once published', async () => {
+    const tables = {
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+      video_uploads: {
+        data: { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' },
+        error: null,
+      },
+    };
+    const scheduled = mockSupabase({
+      ...tables,
+      scheduled_posts: { data: { ...SLOT_ROW, thumbnail_upload_id: 'thumb-1' }, error: null },
+    });
+    const withStorage = scheduled.supabase as unknown as Record<string, unknown>;
+    withStorage.storage = {
+      from: () => ({
+        createSignedUrl: async () => ({ data: { signedUrl: 'https://signed.test/thumb.jpg' }, error: null }),
+      }),
+    };
+    const detail = await getSlotPost(scheduled.supabase, 'slot-1', 'user-1', null);
+    expect(detail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
+
+    const published = mockSupabase({
+      ...tables,
+      scheduled_posts: { data: { ...SLOT_ROW, status: 'published', thumbnail_upload_id: 'thumb-1' }, error: null },
+    });
+    const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);
+    expect(publishedDetail?.slot.customThumbnailUrl).toBeNull();
+    expect(published.from).not.toHaveBeenCalledWith('video_uploads');
+  });
+
+  it('returns the linked script for the owner and hides a foreign script', async () => {
+    const tables = {
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    };
+    const owned = mockSupabase({
+      ...tables,
+      scheduled_posts: { data: { ...SLOT_ROW, script_id: 'script-1' }, error: null },
+      video_scripts: {
+        data: { id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'used', persona_id: 'persona-1', user_id: 'user-1' },
+        error: null,
+      },
+    });
+    const detail = await getSlotPost(owned.supabase, 'slot-1', 'user-1', null);
+    expect(detail?.script).toEqual({ id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'used' });
+
+    const foreign = mockSupabase({
+      ...tables,
+      scheduled_posts: { data: { ...SLOT_ROW, script_id: 'script-1' }, error: null },
+      video_scripts: {
+        data: { id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'used', persona_id: 'persona-1', user_id: 'someone-else' },
+        error: null,
+      },
+    });
+    const foreignDetail = await getSlotPost(foreign.supabase, 'slot-1', 'user-1', null);
+    expect(foreignDetail?.script).toBeNull();
+  });
+
+  it('hides the script from a persona-scoped key of another persona', async () => {
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, script_id: 'script-1' }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+      video_scripts: {
+        data: { id: 'script-1', title: 'Hook title', hook: 'Hook text', status: 'in_production', persona_id: 'persona-2', user_id: 'user-1' },
+        error: null,
+      },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', ['persona-1']);
+    expect(detail?.script).toBeNull();
+  });
+
+  it('returns per-window metrics for a published slot, marking an uncollected YouTube row', async () => {
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, status: 'published' }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+      post_metrics: {
+        data: [
+          {
+            persona_id: 'persona-1', provider: 'youtube', account_id: 'acct-1', external_id: 'vid-1',
+            metrics_window: '24h', views: 1200, likes: 40, comments: 5, saves: 2,
+            collected_at: '2026-10-19T10:00:00.000Z', analytics_status: 'ok',
+            analytics_views: 1000, engaged_views: 640, average_view_percentage: 55, analytics_end_date: '2026-10-18',
+          },
+          {
+            persona_id: 'persona-1', provider: 'youtube', account_id: 'acct-1', external_id: 'vid-2',
+            metrics_window: '7d', views: 10, likes: 0, comments: 0, saves: 0,
+            collected_at: '2026-10-19T10:00:00.000Z', analytics_status: 'scope_missing',
+            analytics_views: null, engaged_views: null, average_view_percentage: null, analytics_end_date: null,
+          },
+        ],
+        error: null,
+      },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    const day = detail?.metrics.find((window) => window.window === '24h');
+    expect(day?.entries).toHaveLength(1);
+    expect(day?.entries[0]).toMatchObject({ provider: 'youtube', views: 1200, stayedToWatchPct: 64, collected: true });
+    const week = detail?.metrics.find((window) => window.window === '7d');
+    expect(week?.entries[0]?.collected).toBe(false);
+    expect(week?.entries[0]?.analyticsStatus).toBe('scope_missing');
+  });
+
+  it('returns no custom thumbnail for a non-YouTube slot', async () => {
+    const { supabase, from } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, thumbnail_upload_id: 'thumb-1' }, error: null },
+      schedules: { data: { ...SCHEDULE_ROW, providers: ['instagram'] }, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.slot.customThumbnailUrl).toBeNull();
+    expect(from).not.toHaveBeenCalledWith('video_uploads');
   });
 
   it('returns the first comment and the comment warnings of the published outcomes', async () => {

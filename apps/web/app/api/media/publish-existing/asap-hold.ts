@@ -104,6 +104,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
     youtubeTags: input.tags,
     youtubePrivacy: input.privacyStatus,
     thumbnailUploadId: input.thumbnailUploadId,
+    scriptId: input.scriptId,
   }).map((row) => ({
     ...row,
     status: 'awaiting_approval',

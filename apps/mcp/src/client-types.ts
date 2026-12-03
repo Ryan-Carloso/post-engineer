@@ -88,6 +88,7 @@ export interface PublishExistingInput {
   boardId?: string;
   promptVersionId?: string;
   thumbnailUploadId?: string;
+  scriptId?: string;
   idempotencyKey: string;
 }
 

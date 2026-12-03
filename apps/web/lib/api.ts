@@ -11,7 +11,16 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import type { PublishLink } from '@/lib/publish-links';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
-import { narrowPostPrompt, narrowSlotFields, type PostPromptFacts, type SlotMedia } from './slot-detail';
+import {
+  narrowPostMetrics,
+  narrowPostPrompt,
+  narrowPostScript,
+  narrowSlotFields,
+  type PostMetricsWindow,
+  type PostPromptFacts,
+  type PostScriptFacts,
+  type SlotMedia,
+} from './slot-detail';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
 
@@ -326,6 +335,7 @@ export interface SlotDetailPayload {
     firstComment: string | null;
     commentWarnings: FirstCommentOutcomeWarning[];
     media: SlotMedia | null;
+    customThumbnailUrl: string | null;
     retry: 'available' | 'media_expired' | null;
   };
   schedule: {
@@ -349,6 +359,8 @@ export interface SlotDetailPayload {
   };
   persona: { id: string; name: string } | null;
   prompt: PostPromptFacts | null;
+  script: PostScriptFacts | null;
+  metrics: PostMetricsWindow[];
 }
 
 export type PostDetail = SlotDetailPayload;
@@ -369,6 +381,8 @@ export async function fetchPostDetail(id: string): Promise<PostDetail | null> {
     schedule: { ...payload.schedule, publishMode: rawSchedule.publishMode === 'asap' ? 'asap' : 'scheduled' },
     persona: payload.persona ?? null,
     prompt: narrowPostPrompt((data as Record<string, unknown>).prompt),
+    script: narrowPostScript((data as Record<string, unknown>).script),
+    metrics: narrowPostMetrics((data as Record<string, unknown>).metrics),
   };
 }
 
