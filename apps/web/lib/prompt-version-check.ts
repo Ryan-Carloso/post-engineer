@@ -1,12 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
+import { resolvePromptAccess, type PromptKeyAuth } from '@/lib/prompt-key-access';
 
 export type PromptVersionCheck = 'ok' | 'not_found' | 'error';
 
 export interface PromptVersionQuery {
   versionId: string;
   userId: string;
-  allowOwn: boolean;
+  auth: PromptKeyAuth;
 }
 
 export async function checkPromptVersion(supabase: SupabaseClient, query: PromptVersionQuery): Promise<PromptVersionCheck> {
@@ -21,7 +22,11 @@ export async function checkPromptVersion(supabase: SupabaseClient, query: Prompt
   }
   if (version === null) return 'not_found';
   if (version.source === 'official') return 'ok';
-  if (query.allowOwn && version.owner_id === query.userId) return 'ok';
+  if (version.owner_id === query.userId) {
+    const access = await resolvePromptAccess(supabase, query.auth);
+    if (access === 'error') return 'error';
+    if (access !== 'public') return 'ok';
+  }
   if (version.prompt_id === null) return 'not_found';
   const { data: prompt, error: promptError } = await supabase
     .from('user_prompts')

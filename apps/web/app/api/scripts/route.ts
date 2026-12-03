@@ -104,7 +104,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
       userId: caller.userId,
-      allowOwn: !caller.scoped,
+      auth: caller.keyAuth,
     });
     if (version === 'error') {
       return apiErrorResponse(500, 'Failed to process the script.', { route: POST_ROUTE, code: ERROR_CODES.INTERNAL_ERROR });

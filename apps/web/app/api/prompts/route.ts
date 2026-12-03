@@ -13,7 +13,7 @@ import {
   promptSummaryBody,
   readJsonBody,
   readListFilter,
-  requireOwner,
+  requireAuthor,
   resolvePromptCaller,
   slugTaken,
   storeFailure,
@@ -33,15 +33,15 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const terms = searchTerms(filter.filter.q);
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
-    const own =
-      !wantsOwn || caller.userId === null || caller.scopedKey ? [] : await listOwnUserPrompts(db, caller.userId, terms);
+    const reader = caller.access === 'public' ? null : caller.userId;
+    const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms);
     const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms) : [];
-    const slugOwner = wantsCommunity && !caller.scopedKey ? caller.userId : null;
+    const slugOwner = wantsCommunity ? reader : null;
     const ownSlugs =
       slugOwner === null ? [] : wantsOwn && terms.length === 0 ? own.map((row) => row.slug) : await listOwnPromptSlugs(db, slugOwner);
     const taken = new Set(ownSlugs);
     const community = publicPrompts
-      .filter((row) => (caller.scopedKey || row.owner_id !== caller.userId) && !taken.has(row.slug))
+      .filter((row) => (reader === null || row.owner_id !== reader) && !taken.has(row.slug))
       .map((row) => promptSummaryBody(row, 'community'));
     return NextResponse.json({
       success: true,
@@ -58,7 +58,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
 async function postHandler(request: Request): Promise<NextResponse> {
   const caller = await resolvePromptCaller(request, POST_ROUTE, RATE_LIMITS.promptsWrite, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  const owner = requireOwner(caller, POST_ROUTE);
+  const owner = requireAuthor(caller, POST_ROUTE);
   if (owner instanceof NextResponse) return owner;
   const parsed = await readJsonBody(request, CreateUserPromptBodySchema, POST_ROUTE);
   if (!parsed.ok) return parsed.response;

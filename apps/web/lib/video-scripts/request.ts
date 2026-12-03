@@ -3,6 +3,7 @@ import type { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { isScopedApiKey } from '@/lib/api-keys';
+import type { PromptKeyAuth } from '@/lib/prompt-key-access';
 import { applyRateLimit, profileForCaller, type CallerRateLimitProfiles, type RateLimitProfile } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -19,6 +20,7 @@ export interface ScriptCaller {
   personaIds: string[] | null;
   scoped: boolean;
   canApprove: boolean;
+  keyAuth: PromptKeyAuth;
 }
 
 function isCallerProfiles(profile: RateLimitProfile | CallerRateLimitProfiles): profile is CallerRateLimitProfiles {
@@ -43,6 +45,7 @@ export async function authenticateScriptCaller(
       personaIds: scoped ? auth.personaIds.filter((id) => UUID.test(id)) : null,
       scoped,
       canApprove: browserSession || yoloKey,
+      keyAuth: { isApiKey: auth.isApiKey, keyId: auth.keyId, personaIds: auth.personaIds },
     },
   };
 }
