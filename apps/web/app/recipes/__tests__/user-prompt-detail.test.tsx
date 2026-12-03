@@ -26,6 +26,8 @@ import PromptDetailPage from '../[slug]/page';
 import UserPromptRow from '../components/user-prompt-row';
 
 const VERSION_ID = '44444444-4444-4444-8444-444444444444';
+const ANA = '11111111-1111-4111-8111-111111111111';
+const BETO = '22222222-2222-4222-8222-222222222222';
 
 const VERSIONS_PAGE = {
   success: true,
@@ -65,14 +67,18 @@ function renderPage(slug: string): void {
   );
 }
 
+const PERSONAS_PAGE = { success: true, personas: [] as Array<{ id: string; name: string; linked: boolean }> };
+
 beforeEach(() => {
   requested = [];
   reply = { status: 200, body: { success: true, prompt: detail('own', 'private') } };
+  PERSONAS_PAGE.personas = [];
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
       requested.push(url);
       if (url.endsWith('/versions')) return Response.json(VERSIONS_PAGE);
+      if (url.endsWith('/personas')) return Response.json(PERSONAS_PAGE);
       return Response.json(reply.body, { status: reply.status });
     }),
   );
@@ -87,12 +93,29 @@ describe('prompt detail page for user prompts', () => {
   it('shows an own private prompt with its full text, version and copy block', async () => {
     renderPage('luna-spicy-sfw-a-tease');
     expect(await screen.findByRole('heading', { level: 1, name: 'Luna Summer: test A' })).toBeInTheDocument();
-    expect(requested).toEqual(['/api/prompts/luna-spicy-sfw-a-tease', '/api/prompts/luna-spicy-sfw-a-tease/versions']);
+    expect(requested).toEqual([
+      '/api/prompts/luna-spicy-sfw-a-tease',
+      '/api/prompts/luna-spicy-sfw-a-tease/personas',
+      '/api/prompts/luna-spicy-sfw-a-tease/versions',
+    ]);
     expect(screen.getByText('Private')).toBeInTheDocument();
     expect(screen.getByText('Version 3')).toBeInTheDocument();
     expect(screen.queryByText('A/B test A for Luna Summer.')).not.toBeInTheDocument();
     expect(screen.getByTestId('full-prompt')).toHaveTextContent('Write a curiosity tease hook.');
     expect(screen.queryByText(/not verified by post-engineer/)).not.toBeInTheDocument();
+  });
+
+  it('shows which of the owner personas use an own prompt', async () => {
+    PERSONAS_PAGE.personas = [
+      { id: ANA, name: 'Ana', linked: true },
+      { id: BETO, name: 'Beto', linked: false },
+    ];
+    renderPage('luna-spicy-sfw-a-tease');
+    expect(await screen.findByTestId('prompt-personas-section')).toBeInTheDocument();
+    expect(await screen.findByTestId(`prompt-persona-${ANA}`)).toHaveTextContent('Ana');
+    expect(screen.getByTestId(`prompt-persona-${ANA}`)).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId(`prompt-persona-${BETO}`)).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('prompt-personas-count')).toHaveTextContent('1');
   });
 
   it('shows the version history of an own prompt, with Restore only on the older version', async () => {

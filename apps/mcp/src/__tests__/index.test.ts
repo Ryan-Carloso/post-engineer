@@ -27,7 +27,7 @@ const ACTIONS: Record<string, string[]> = {
   insights: ['post_metrics', 'last_day', 'retention_curve'],
   scripts: ['create', 'list', 'get', 'review', 'next', 'release'],
   experiments: ['results'],
-  prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'],
+  prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore', 'personas', 'link_personas'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
   pipeline_posts: ['create', 'list', 'update_status'],
 };

@@ -146,6 +146,7 @@ describe('definer-function-grants', () => {
         'review_video_script',
         'revoke_access',
         'rotate_mcp_refresh_token',
+        'set_prompt_personas',
         'touch_publish_ledger',
       ].sort(),
     );

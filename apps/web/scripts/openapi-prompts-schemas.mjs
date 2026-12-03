@@ -93,6 +93,21 @@ export function promptOperationSchemas({ success, object, str }) {
     ['versionId', 'version', 'title', 'createdAt', 'body', 'current'],
   );
   const taken = 'Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).';
+  const persona = object(
+    {
+      id: { type: 'string', format: 'uuid' },
+      name: str,
+      linked: { type: 'boolean', description: 'true when this persona uses the prompt.' },
+    },
+    ['id', 'name', 'linked'],
+  );
+  const personas = success({ personas: { type: 'array', items: persona } });
+  const personaIds = {
+    type: 'array',
+    items: { type: 'string', format: 'uuid' },
+    maxItems: 50,
+    description: 'The personas that use this prompt. Replaces the current set; an empty list unlinks every persona.',
+  };
   return {
     'GET /api/prompts': {
       query: [{ name: 'q', required: false }, { name: 'source', required: false }],
@@ -136,6 +151,17 @@ export function promptOperationSchemas({ success, object, str }) {
       },
       response: success({ restored: { type: 'boolean' }, prompt: detail }),
       extraResponses: { ...historyOwned, 409: 'The prompt changed since expectedCurrentVersion (PROMPT_VERSION_CONFLICT). Read the list again.' },
+    },
+    'GET /api/prompts/[slug]/personas': {
+      description: 'Owner-only. Lists every persona of the caller with linked: true when it uses this prompt. A public prompt never exposes this list.',
+      response: personas,
+      extraResponses: owned,
+    },
+    'PUT /api/prompts/[slug]/personas': {
+      description: 'Owner-only. Replaces the whole set of personas that use this prompt in one call; an empty list unlinks every persona.',
+      request: { ...object({ personaIds }, ['personaIds']), additionalProperties: false },
+      response: personas,
+      extraResponses: { ...owned, 400: 'personaIds must reference your own personas (VALIDATION_FAILED).' },
     },
     'GET /api/experiments': {
       query: [{ name: 'window', required: false, enum: ['24h', '7d', '28d'] }],

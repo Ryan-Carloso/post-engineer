@@ -339,6 +339,49 @@
       }
     }
   ],
+  "prompts.personas": [
+    {
+      "args": {
+        "action": "personas",
+        "slug": "my-prompt"
+      },
+      "responses": {
+        "GET /api/prompts/my-prompt/personas": {
+          "success": true,
+          "personas": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "name": "Ana",
+              "linked": true
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "prompts.link_personas": [
+    {
+      "args": {
+        "action": "link_personas",
+        "slug": "my-prompt",
+        "personas": [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        ]
+      },
+      "responses": {
+        "PUT /api/prompts/my-prompt/personas": {
+          "success": true,
+          "personas": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "name": "Ana",
+              "linked": true
+            }
+          ]
+        }
+      }
+    }
+  ],
   "prompts.get": [
     {
       "args": {

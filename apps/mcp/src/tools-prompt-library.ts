@@ -1,13 +1,23 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
-import { createUserPrompt, deleteUserPrompt, listPromptVersions, restorePromptVersion, updateUserPrompt } from './client-prompt-library.js';
 import {
+  createUserPrompt,
+  deleteUserPrompt,
+  getPromptPersonas,
+  listPromptVersions,
+  restorePromptVersion,
+  setPromptPersonas,
+  updateUserPrompt,
+} from './client-prompt-library.js';
+import {
+  PROMPT_PERSONA_LINK_LIMIT,
   PROMPT_VERSION_LIST_LIMITS,
   PROMPT_VERSION_MAX,
   PROMPT_VISIBILITIES,
   USER_PROMPT_LIMITS,
   USER_PROMPT_SLUG_PATTERN,
 } from './contracts/prompts.js';
+import { createRefResolvers } from './refs.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const SlugField = z
@@ -70,6 +80,18 @@ export const RestorePromptShape = {
   ),
 };
 
+export const PromptPersonasShape = { slug: SlugField };
+
+export const LinkPromptPersonasShape = {
+  slug: SlugField,
+  personas: z
+    .array(z.string().min(1))
+    .max(PROMPT_PERSONA_LINK_LIMIT)
+    .describe(
+      `Persona names or ids that use this prompt (at most ${PROMPT_PERSONA_LINK_LIMIT}). Replaces the current set; send an empty list to unlink every persona.`,
+    ),
+};
+
 function invalid(action: string, message: string): McpToolResponse {
   return { content: [{ type: 'text', text: `Error in prompts · ${action}: ${message}` }], isError: true };
 }
@@ -127,7 +149,34 @@ export const PROMPT_WRITE_SPECS = {
   delete: DeletePromptShape,
   versions: VersionsPromptShape,
   restore: RestorePromptShape,
+  personas: PromptPersonasShape,
+  link_personas: LinkPromptPersonasShape,
 };
 
 export const PromptWriteDescription =
-  'list and get read prompts; create, update, delete and restore write your own; versions only reads your own history. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. Set visibility public so anyone can read a prompt, private to keep it to this account. Unverified community prompts carry a notice, verified ones do not. versions lists the saved texts of your own prompt, newest first, with a short preview and the currentVersion (pass version to read one in full). restore makes an old version the current text by writing it as a new version: pass the currentVersion from versions as expectedCurrentVersion, and the restore is refused if the prompt changed since. Experiment results count the new version separately from the old one, even with the same text.';
+  'list and get read prompts; create, update, delete and restore write your own; versions only reads your own history. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. Set visibility public so anyone can read a prompt, private to keep it to this account. Unverified community prompts carry a notice, verified ones do not. versions lists the saved texts of your own prompt, newest first, with a short preview and the currentVersion (pass version to read one in full). restore makes an old version the current text by writing it as a new version: pass the currentVersion from versions as expectedCurrentVersion, and the restore is refused if the prompt changed since. Experiment results count the new version separately from the old one, even with the same text. personas lists which of your personas use a prompt and which do not; link_personas replaces that set with persona names or ids, and an empty list unlinks every persona. Only the prompt owner can read or change the list, and a public prompt never shows who uses it.';
+
+export async function handlePromptPersonas(
+  client: PostEngineerClient,
+  args: z.infer<z.ZodObject<typeof PromptPersonasShape>>,
+): Promise<McpToolResponse> {
+  return handleLibraryCall(() => getPromptPersonas(client, args.slug), 'listing prompt personas');
+}
+
+export async function handleLinkPromptPersonas(
+  client: PostEngineerClient,
+  args: z.infer<z.ZodObject<typeof LinkPromptPersonasShape>>,
+): Promise<McpToolResponse> {
+  const resolvers = createRefResolvers(client);
+  const personaIds: string[] = [];
+  for (const ref of args.personas) {
+    const outcome = await resolvers.persona(ref);
+    if (outcome.kind === 'response') return outcome.response;
+    if (!personaIds.includes(outcome.value.id)) personaIds.push(outcome.value.id);
+  }
+  return handleLibraryCall(
+    () => setPromptPersonas(client, args.slug, personaIds),
+    'linking prompt personas',
+    'Prompt personas updated',
+  );
+}

@@ -70,8 +70,12 @@ export function requireAuthor(caller: PromptCaller, route: string): { userId: st
   return requireAccess(caller, route, ['manage', 'author'], 'This persona-scoped API key needs the scripts:create permission to write prompts.');
 }
 
-export function requireManager(caller: PromptCaller, route: string): { userId: string } | NextResponse {
-  return requireAccess(caller, route, ['manage'], 'A persona-scoped API key cannot delete prompts.');
+export function requireManager(
+  caller: PromptCaller,
+  route: string,
+  denial = 'A persona-scoped API key cannot delete prompts.',
+): { userId: string } | NextResponse {
+  return requireAccess(caller, route, ['manage'], denial);
 }
 
 export type BodyOutcome<Body> = { ok: true; body: Body } | { ok: false; response: NextResponse };
@@ -116,6 +120,18 @@ export async function readPromptSlug(params: Promise<{ slug: string }>, route: s
   }
 }
 
+async function resolveSlugFor(
+  owner: { userId: string } | NextResponse,
+  params: Promise<{ slug: string }>,
+  route: string,
+): Promise<{ userId: string; slug: string } | NextResponse> {
+  if (owner instanceof NextResponse) return owner;
+  const slug = await readPromptSlug(params, route);
+  if (slug instanceof NextResponse) return slug;
+  if (!USER_PROMPT_SLUG_PATTERN.test(slug)) return promptNotFound(route);
+  return { userId: owner.userId, slug };
+}
+
 export async function resolvePromptOwnerSlug(
   request: Request,
   params: Promise<{ slug: string }>,
@@ -124,12 +140,19 @@ export async function resolvePromptOwnerSlug(
 ): Promise<{ userId: string; slug: string } | NextResponse> {
   const caller = await resolvePromptCaller(request, route, limit, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  const owner = requireAuthor(caller, route);
-  if (owner instanceof NextResponse) return owner;
-  const slug = await readPromptSlug(params, route);
-  if (slug instanceof NextResponse) return slug;
-  if (!USER_PROMPT_SLUG_PATTERN.test(slug)) return promptNotFound(route);
-  return { userId: owner.userId, slug };
+  return resolveSlugFor(requireAuthor(caller, route), params, route);
+}
+
+export async function resolvePromptManagerSlug(
+  request: Request,
+  params: Promise<{ slug: string }>,
+  route: string,
+  limit: RateLimitProfile,
+  denial: string,
+): Promise<{ userId: string; slug: string } | NextResponse> {
+  const caller = await resolvePromptCaller(request, route, limit, { allowAnonymous: false });
+  if (caller instanceof NextResponse) return caller;
+  return resolveSlugFor(requireManager(caller, route, denial), params, route);
 }
 
 export function promptNotFound(route: string): NextResponse {

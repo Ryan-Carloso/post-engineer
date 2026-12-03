@@ -85,6 +85,27 @@ export const DeleteUserPromptResponseSchema = z.object({
   success: z.literal(true),
 });
 
+export const PROMPT_PERSONA_LINK_LIMIT = 50;
+
+export const PromptPersonaSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  linked: z.boolean(),
+});
+
+export type PromptPersona = z.output<typeof PromptPersonaSchema>;
+
+export const PromptPersonasResponseSchema = z.object({
+  success: z.literal(true),
+  personas: z.array(PromptPersonaSchema),
+});
+
+export const SetPromptPersonasBodySchema = z
+  .object({
+    personaIds: z.array(z.string().uuid()).max(PROMPT_PERSONA_LINK_LIMIT),
+  })
+  .strict();
+
 export const PROMPT_SEARCH_MAX_LENGTH = 100;
 
 export const PROMPT_RUN_TOPIC_MAX_LENGTH = 500;
@@ -207,4 +228,17 @@ export const restorePromptVersion = defineEndpoint({
   path: '/api/prompts/:slug/versions/:version/restore',
   body: RestorePromptVersionBodySchema,
   response: RestorePromptVersionResponseSchema,
+});
+
+export const getPromptPersonas = defineEndpoint({
+  method: 'GET',
+  path: '/api/prompts/:slug/personas',
+  response: PromptPersonasResponseSchema,
+});
+
+export const setPromptPersonas = defineEndpoint({
+  method: 'PUT',
+  path: '/api/prompts/:slug/personas',
+  body: SetPromptPersonasBodySchema,
+  response: PromptPersonasResponseSchema,
 });

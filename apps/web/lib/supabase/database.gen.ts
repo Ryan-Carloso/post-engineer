@@ -183,6 +183,24 @@ export interface Database {
         };
         Relationships: [];
       };
+      persona_prompts: {
+        Row: {
+        persona_id: string;
+        prompt_id: string;
+        created_at: string;
+        };
+        Insert: {
+        persona_id: string;
+        prompt_id: string;
+        created_at?: string;
+        };
+        Update: {
+        persona_id?: string;
+        prompt_id?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       personas: {
         Row: {
         id: string;

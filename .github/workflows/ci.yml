@@ -539,6 +539,14 @@ jobs:
           # slug uniqueness and the service-role-only grants of 076_user-prompts.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-user-prompts.sql
 
+      - name: Check persona_prompts behaviour
+        run: |
+          set -euo pipefail
+          # The replace-the-set function, the refusal of a foreign prompt or
+          # persona, the cascade on either side and the service-role-only
+          # grants of 110_persona-prompts.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-prompts.sql
+
       - name: Check prompt_versions behaviour
         run: |
           set -euo pipefail

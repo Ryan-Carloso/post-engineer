@@ -36,6 +36,7 @@ table['GET /api/pipeline/posts'] = 'pipeline_posts_listed';
 table['GET /api/posts/[id]'] = 'post_fetched';
 table['GET /api/prompts'] = 'prompts_listed';
 table['GET /api/prompts/[slug]'] = 'prompt_fetched';
+table['GET /api/prompts/[slug]/personas'] = 'prompt_personas_listed';
 table['GET /api/prompts/[slug]/versions'] = 'prompt_versions_listed';
 table['GET /api/prompts/[slug]/versions/[version]'] = 'prompt_version_fetched';
 table['GET /api/schedule'] = 'schedule_fetched';
@@ -75,6 +76,7 @@ table['POST /api/schedule/slots/[slotId]/approve'] = 'schedule_slot_approved';
 table['POST /api/schedule/slots/[slotId]/retry'] = 'schedule_slot_retried';
 table['POST /api/schedule/slots/[slotId]/reject'] = 'schedule_slot_rejected';
 table['PUT /api/persona/publishing-accounts'] = 'persona_publishing_accounts_updated';
+table['PUT /api/prompts/[slug]/personas'] = 'prompt_personas_updated';
 table['PUT /api/tool-config'] = 'tool_config_saved';
 
 export const API_TELEMETRY_NAMES: Record<string, string> = table;

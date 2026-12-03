@@ -13,7 +13,9 @@ import {
   PromptWriteDescription,
   handleCreatePrompt,
   handleDeletePrompt,
+  handleLinkPromptPersonas,
   handleListPromptVersions,
+  handlePromptPersonas,
   handleRestorePrompt,
   handleUpdatePrompt,
 } from './tools-prompt-library.js';
@@ -174,6 +176,8 @@ export function registerPromptTools(server: McpServer, client: PostEngineerClien
         delete: async (args) => handleDeletePrompt(client, args),
         versions: async (args) => handleListPromptVersions(client, args),
         restore: async (args) => handleRestorePrompt(client, args),
+        personas: async (args) => handlePromptPersonas(client, args),
+        link_personas: async (args) => handleLinkPromptPersonas(client, args),
         list: async (args) => {
           const listed = await session.run(undefined, () => fetchPromptList(client, args));
           if (listed.response.isError !== true && listed.listedAny) session.recordRecipesListed();
