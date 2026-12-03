@@ -68,6 +68,11 @@ export const PublishExistingShape = {
     .regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID')
     .optional()
     .describe(`YouTube only, with mediaKind upload: a completed JPEG or PNG upload (create_upload + complete_upload, max ${YOUTUBE_THUMBNAIL_MAX_MB} MB, 16:9, 1280x720 recommended) set as the video's custom thumbnail once it is live. Single use, like the video upload: upload one per post. The call is rejected without a YouTube account. YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the result carries a THUMBNAIL_ warning.`),
+  scriptId: z
+    .string()
+    .regex(UUID_PATTERN, 'scriptId must be a UUID')
+    .optional()
+    .describe('With mediaKind upload: the script id returned by scripts (action: next) when you claimed the script for this video. The post is linked to that script and the script moves to used once the post publishes. Omit for a video that was not made from a claimed script: the server never guesses a script.'),
   noPrompt: z
     .boolean()
     .optional()

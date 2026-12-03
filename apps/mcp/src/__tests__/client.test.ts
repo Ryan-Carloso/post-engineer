@@ -351,6 +351,8 @@ describe('PostEngineerClient', () => {
         publishMode: 'scheduled',
       },
       persona: null,
+      script: null,
+      metrics: [],
     };
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,

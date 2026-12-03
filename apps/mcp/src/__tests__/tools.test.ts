@@ -125,6 +125,8 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     publishMode: 'scheduled',
   },
   persona: { id: 'persona-1', name: 'Ava' },
+  script: null,
+  metrics: [],
 };
 
 describe('MCP Tool Handlers', () => {

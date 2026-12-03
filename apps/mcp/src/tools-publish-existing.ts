@@ -208,6 +208,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       boardId: input.boardId,
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,
+      scriptId: input.scriptId,
       idempotencyKey: input.idempotencyKey ?? randomUUID(),
     });
     return { content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note) }] };

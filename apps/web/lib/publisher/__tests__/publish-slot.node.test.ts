@@ -81,6 +81,32 @@ describe('publishSlot', () => {
     expect(eventNames(events)).toEqual(['video_published']);
   });
 
+  it('marks the claimed script used once the post publishes', async () => {
+    const { deps, store } = build(publishedOk());
+    await publishSlot(deps, makeSlot({ scriptId: 'script-1' }));
+    expect(store.markScriptUsed).toHaveBeenCalledWith('script-1', USER_ID);
+  });
+
+  it('leaves the claimed script in production when the slot fails for good', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(400, 'publish_rejected', 'bad media'));
+    const { deps, store } = build(publish);
+    await publishSlot(deps, makeSlot({ scriptId: 'script-1' }));
+    expect(store.markScriptUsed).not.toHaveBeenCalled();
+  });
+
+  it('leaves the claimed script in production when the slot is only retrying', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+    const { deps, store } = build(publish);
+    await publishSlot(deps, makeSlot({ scriptId: 'script-1' }));
+    expect(store.markScriptUsed).not.toHaveBeenCalled();
+  });
+
+  it('does not mark a script when the post was not made from one', async () => {
+    const { deps, store } = build(publishedOk());
+    await publishSlot(deps, makeSlot());
+    expect(store.markScriptUsed).not.toHaveBeenCalled();
+  });
+
   it('one provider failing and another publishing is a partial publish: published, alerted, media kept for a retry', async () => {
     const publish = vi
       .fn<PublishFn>()

@@ -86,10 +86,11 @@ describe('Post details page', () => {
   it('shows the post ID and copies it to the clipboard', () => {
     stubClipboard();
 
-    cy.contains(/ID do post|Post ID/).should('be.visible');
-    cy.contains('code', POST_DETAIL_SLOT_ID).should('be.visible');
+    cy.contains('summary', /Informações técnicas|Technical info/).scrollIntoView().click();
+    cy.contains(/ID do post|Post ID/).scrollIntoView().should('be.visible');
+    cy.contains('code', POST_DETAIL_SLOT_ID).scrollIntoView().should('be.visible');
 
-    cy.contains('button', /Copiar|Copy/).click();
+    cy.contains('button', /Copiar|Copy/).scrollIntoView().click();
     cy.get('@clipboardWrite').should('have.been.calledWith', POST_DETAIL_SLOT_ID);
     cy.contains(/Copiado|Copied/).should('be.visible');
   });

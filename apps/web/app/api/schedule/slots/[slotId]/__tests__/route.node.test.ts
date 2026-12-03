@@ -81,6 +81,7 @@ function mockSlotsClient(options: {
       maybeSingle: vi.fn(async () => ({ data: options.schedule ?? null, error: null })),
       delete: track('delete'),
       update: track('update'),
+      order: track('order'),
       limit: vi.fn(async () => ({ data: options.remaining ?? [], error: null })),
     });
     return chain;
@@ -1301,7 +1302,7 @@ describe('slot id normalization', () => {
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'select')
         .map((c) => c.args),
-    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at']]);
+    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id']]);
     expect(
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'eq')

@@ -145,6 +145,7 @@ export async function publishExisting(
   if (input.firstComment !== undefined) body.firstComment = input.firstComment;
   if (input.promptVersionId !== undefined) body.promptVersionId = input.promptVersionId;
   if (input.thumbnailUploadId !== undefined) body.thumbnailUploadId = input.thumbnailUploadId;
+  if (input.scriptId !== undefined) body.scriptId = input.scriptId;
 
   const result: unknown = await client.request(
     '/api/media/publish-existing',

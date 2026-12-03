@@ -58,6 +58,25 @@ export async function signUploadPreviewUrl(
   return signMediaUrl(service, 'videos', data.storage_path, slotId);
 }
 
+export async function resolveCustomThumbnailUrl(
+  service: SupabaseClient,
+  slotId: string,
+  userId: string,
+  row: { thumbnail_upload_id: string | null; status: string },
+): Promise<string | null> {
+  if (typeof row.thumbnail_upload_id !== 'string' || row.thumbnail_upload_id.length === 0) return null;
+  if (!PREVIEW_STATUSES.has(row.status)) return null;
+  try {
+    return await signUploadPreviewUrl(service, slotId, userId, row.thumbnail_upload_id);
+  } catch (error) {
+    logger.warn('[post-detail] thumbnail preview lookup failed', {
+      slotId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 export async function resolveSlotMedia(
   service: SupabaseClient,
   slotId: string,

@@ -42,6 +42,7 @@ export interface PublishSlot {
   youtubeTags?: string[];
   youtubePrivacy?: string;
   thumbnailUploadId?: string;
+  scriptId?: string;
   outcomes: AccountOutcome[];
   attempts: number;
   resumed: boolean;
@@ -128,6 +129,11 @@ function thumbnailChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'thu
   return uploadId === null ? {} : { thumbnailUploadId: uploadId };
 }
 
+function scriptChoiceOf(raw: Record<string, unknown>): Pick<PublishSlot, 'scriptId'> {
+  const scriptId = optionalString(raw.script_id);
+  return scriptId === null ? {} : { scriptId };
+}
+
 export function parseClaimedSlot(raw: unknown): PublishSlot {
   if (!isRecord(raw) || typeof raw.id !== 'string' || raw.id === '') {
     throw new Error('claim_next_publish_slot returned a row without an id');
@@ -145,6 +151,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     mediaClaimedAt: optionalString(raw.media_claimed_at),
     ...youtubeChoiceOf(raw),
     ...thumbnailChoiceOf(raw),
+    ...scriptChoiceOf(raw),
     outcomes: loadOutcomes(raw.publish_outcomes),
     attempts: typeof raw.publish_attempts === 'number' ? raw.publish_attempts : 0,
     resumed: raw.resumed === true,

@@ -77,6 +77,8 @@ const SLOT_DETAIL = {
     publishMode: 'scheduled',
   },
   persona: null,
+  script: null,
+  metrics: [],
 };
 
 const METRICS_ROW = {

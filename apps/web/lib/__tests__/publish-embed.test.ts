@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PublishProvider } from '../publish-links';
 import { EMBED_FRAME_ORIGINS } from '../embed-frame-origins';
-import { resolvePublishEmbed } from '../publish-embed';
+import { resolvePublishEmbed, youtubeThumbnailUrl } from '../publish-embed';
 
 function link(provider: PublishProvider, url: string) {
   return { provider, url };
@@ -96,6 +96,33 @@ describe('resolvePublishEmbed', () => {
   it('refuses a look-alike host', () => {
     expect(resolvePublishEmbed([link('youtube', 'https://www.youtube.com.evil.test/watch?v=dQw4w9WgXcQ')])).toBeNull();
     expect(resolvePublishEmbed([link('pinterest', 'https://pinterest.com.evil.test/pin/123456789/')])).toBeNull();
+  });
+
+  it('builds the YouTube thumbnail url for watch, shorts and youtu.be links', () => {
+    for (const url of [
+      'https://www.youtube.com/watch?v=dQw4w9WgXcQ',
+      'https://www.youtube.com/shorts/dQw4w9WgXcQ',
+      'https://youtu.be/dQw4w9WgXcQ',
+    ]) {
+      expect(youtubeThumbnailUrl([link('youtube', url)])).toBe('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg');
+    }
+  });
+
+  it('returns no YouTube thumbnail without a valid YouTube video link', () => {
+    expect(youtubeThumbnailUrl([])).toBeNull();
+    expect(youtubeThumbnailUrl([link('instagram', 'https://www.instagram.com/p/Cabc123/')])).toBeNull();
+    expect(youtubeThumbnailUrl([link('youtube', 'https://www.youtube.com/@canal')])).toBeNull();
+    expect(youtubeThumbnailUrl([link('youtube', 'http://www.youtube.com/watch?v=dQw4w9WgXcQ')])).toBeNull();
+    expect(youtubeThumbnailUrl([link('youtube', 'https://www.youtube.com.evil.test/watch?v=dQw4w9WgXcQ')])).toBeNull();
+  });
+
+  it('uses the first YouTube link when a post published to more than one YouTube account', () => {
+    expect(
+      youtubeThumbnailUrl([
+        link('youtube', 'https://www.youtube.com/watch?v=AAAAAAAAAAA'),
+        link('youtube', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ'),
+      ]),
+    ).toBe('https://i.ytimg.com/vi/AAAAAAAAAAA/hqdefault.jpg');
   });
 
   it('frames every embeddable provider from one https origin', () => {
