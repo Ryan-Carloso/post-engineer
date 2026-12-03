@@ -35,4 +35,5 @@ export interface PublisherStore {
   downloadStorageObject(bucket: string, path: string): Promise<Uint8Array<ArrayBuffer>>;
   removeStorageObject(bucket: string, path: string): Promise<boolean>;
   retainSlotMedia(slotId: string, now: Date): Promise<void>;
+  markScriptUsed(scriptId: string, userId: string): Promise<void>;
 }

@@ -26,6 +26,7 @@ import {
   createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
+import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { Provider } from './providers-validation';
 import { fieldsFor, type PublishExistingContext } from './context';
 import { ExistingMediaError } from './media-resolve';
@@ -242,6 +243,10 @@ export async function publishHeldMedia(
 export async function publishExistingMediaAsap(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<NextResponse> {
   try {
     const publishes = await publishHeldMedia(ctx, ledger);
+    const anyPublished = publishes.some((publish) => publish.results.some((result) => result.success));
+    if (anyPublished && ctx.input.scriptId !== undefined) {
+      await markVideoScriptUsed(ctx.supabase, ctx.userId, ctx.input.scriptId, 'publish-existing');
+    }
     return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false, ctx.copyWarning);
   } catch (error) {
     return mediaErrorResponse(error, ctx);

@@ -7,11 +7,11 @@ import { isPersonaAllowed, isScopedApiKey, type PersonaScopeContext } from './ap
 import { logger } from './logger';
 import { postUrlFor } from './post-url';
 import { readPostPromptFacts } from './prompt-versions';
-import type { PostPromptFacts } from './slot-detail';
+import type { PostMetricsWindow, PostPromptFacts, PostScriptFacts, SlotMedia } from './slot-detail';
 import { createSupabaseServiceClient } from './supabase/service';
-import { resolveSlotMedia } from './post-detail-media';
+import { resolveCustomThumbnailUrl, resolveSlotMedia } from './post-detail-media';
+import { readPostMetrics } from './post-detail-metrics';
 import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
-import type { SlotMedia } from './slot-detail';
 
 export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
   return isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
@@ -39,11 +39,14 @@ export interface SlotPostDetail {
     commentWarnings: FirstCommentOutcomeWarning[];
     postUrl: string | null;
     media: SlotMedia | null;
+    customThumbnailUrl: string | null;
     retry: SlotRetryState;
   };
   schedule: ReturnType<typeof buildScheduleDetail>;
   persona: { id: string; name: string } | null;
   prompt: PostPromptFacts | null;
+  script: PostScriptFacts | null;
+  metrics: PostMetricsWindow[];
 }
 
 function isNotFound(error: unknown): boolean {
@@ -58,7 +61,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -82,6 +85,8 @@ export async function getSlotPost(
     media_content_type: string | null;
     media_expires_at: string | null;
     first_comment: string | null;
+    thumbnail_upload_id: string | null;
+    script_id: string | null;
   };
 
   const { data: schedule, error: scheduleError } = await supabase
@@ -115,6 +120,31 @@ export async function getSlotPost(
   const prompt =
     promptVersionId === null ? null : await readPostPromptFacts(createSupabaseServiceClient(), promptVersionId);
 
+  let script: PostScriptFacts | null = null;
+  if (typeof row.script_id === 'string' && row.script_id.length > 0) {
+    const { data: scriptRow, error: scriptError } = await supabase
+      .from('video_scripts')
+      .select('id, title, hook, status, persona_id, user_id')
+      .eq('id', row.script_id)
+      .maybeSingle();
+    if (scriptError) {
+      logger.warn('[post-detail] script lookup failed', { slotId: row.id, message: scriptError.message });
+    } else if (scriptRow !== null) {
+      const candidate = scriptRow as { id: string; title: string; hook: string; status: string; persona_id: string; user_id: string };
+      const inScope = candidate.user_id === userId && inPersonaScope(personaScope, candidate.persona_id);
+      if (inScope) {
+        script = { id: candidate.id, title: candidate.title, hook: candidate.hook, status: candidate.status };
+      }
+    }
+  }
+  const metrics =
+    row.status === 'published'
+      ? await readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)
+      : [];
+
+  const customThumbnailUrl = (scheduleRow.providers ?? []).includes('youtube')
+    ? await resolveCustomThumbnailUrl(supabase, row.id, userId, row)
+    : null;
   const publishNotices = noticesFromOutcomes(row.publish_outcomes);
   const media =
     row.media_kind === 'upload' || row.media_kind === 'image'
@@ -133,6 +163,7 @@ export async function getSlotPost(
       publishedAt: row.published_at,
       postUrl: postUrlFor(row.id),
       media,
+      customThumbnailUrl,
       publishLinks: row.status === 'published' ? resolvePublishLinks(row.publish_outcomes) : [],
       userNotices: publishNotices.userNotices,
       providerFailures: publishNotices.providerFailures,
@@ -143,5 +174,7 @@ export async function getSlotPost(
     schedule: buildScheduleDetail(scheduleRow),
     persona: personaRow,
     prompt,
+    script,
+    metrics,
   };
 }

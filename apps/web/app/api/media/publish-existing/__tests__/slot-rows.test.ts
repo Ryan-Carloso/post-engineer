@@ -29,6 +29,7 @@ describe('buildSlotRows', () => {
         youtube_tags: null,
         youtube_privacy: null,
         thumbnail_upload_id: null,
+        script_id: null,
       },
     ]);
   });
@@ -107,5 +108,33 @@ describe('buildSlotRows', () => {
       thumbnailUploadId: '33333333-3333-4333-8333-333333333333',
     });
     expect(rows[0]).toMatchObject({ thumbnail_upload_id: '33333333-3333-4333-8333-333333333333' });
+  });
+
+  it('stores the script id on every slot row and null when the post has no script', () => {
+    const rows = buildSlotRows({
+      slots: [SLOT],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
+      scriptId: '44444444-4444-4444-8444-444444444444',
+    });
+    expect(rows[0]).toMatchObject({ script_id: '44444444-4444-4444-8444-444444444444' });
+    const without = buildSlotRows({
+      slots: [SLOT],
+      title: 't',
+      description: 'd',
+      scheduleId: 'sched-1',
+      userId: 'user-1',
+      firstComment: null,
+      youtubeTags: undefined,
+      youtubePrivacy: undefined,
+      thumbnailUploadId: undefined,
+    });
+    expect(without[0]).toMatchObject({ script_id: null });
   });
 });

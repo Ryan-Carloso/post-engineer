@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
-const MIGRATION_PATH = join(root, 'supabase', 'migrations', '107_api-query-indexes.sql');
+const MIGRATION_PATH = join(root, 'supabase', 'migrations', '108_api-query-indexes.sql');
 const README_PATH = join(root, 'supabase', 'README.md');
 
 const EXPECTED_INDEXES = [
@@ -37,7 +37,7 @@ function createdIndexes(sql: string): string[] {
   return found.sort();
 }
 
-describe('migration 107 api query indexes', () => {
+describe('migration 108 api query indexes', () => {
   it('creates exactly the eleven per-user API lookup indexes', () => {
     expect(existsSync(MIGRATION_PATH)).toBe(true);
     const sql = readFileSync(MIGRATION_PATH, 'utf8');
@@ -65,10 +65,10 @@ describe('migration 107 api query indexes', () => {
     expect(sql).not.toContain('scheduled_posts_publish_not_before_idx');
   });
 
-  it('lists migration 107 in the supabase README', () => {
+  it('lists migration 108 in the supabase README', () => {
     const readme = readFileSync(README_PATH, 'utf8');
-    expect(readme).toContain('| 107 |');
-    expect(readme).toContain('107_api-query-indexes.sql');
-    expect(readme).toContain('migration-107-api-query-indexes.node.test.ts');
+    expect(readme).toContain('| 108 |');
+    expect(readme).toContain('108_api-query-indexes.sql');
+    expect(readme).toContain('migration-108-api-query-indexes.node.test.ts');
   });
 });

@@ -4,6 +4,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT } from '@/lib/publisher/constants';
 import { retainSlotMedia } from '@/lib/publisher/media-retention';
+import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
 import {
   StorageNotFoundError,
@@ -130,6 +131,10 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
 
     async retainSlotMedia(slotId, now) {
       await retainSlotMedia(supabase, slotId, now);
+    },
+
+    async markScriptUsed(scriptId, userId) {
+      await markVideoScriptUsed(supabase, userId, scriptId, 'publisher');
     },
   };
 }

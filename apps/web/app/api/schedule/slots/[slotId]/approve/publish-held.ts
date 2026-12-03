@@ -17,6 +17,7 @@ import {
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
 import { readThumbnailUpload } from '@/lib/videos/thumbnail-upload';
+import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import {
   asapScopeKey,
@@ -49,6 +50,7 @@ export interface HeldSlot {
   youtube_tags: string[] | null;
   youtube_privacy: string | null;
   thumbnail_upload_id: string | null;
+  script_id: string | null;
 }
 
 interface PublishScheduleRow {
@@ -270,6 +272,7 @@ export async function publishHeldSlot(options: {
     firstComment: slot.first_comment ?? null,
     promptVersionId: undefined,
     thumbnailUploadId: slot.thumbnail_upload_id ?? undefined,
+    scriptId: slot.script_id ?? undefined,
     idempotencyKey: undefined,
   };
   const ctx: PublishExistingContext = {
@@ -363,6 +366,7 @@ export async function publishHeldSlot(options: {
         });
       }
       logger.error('[api/schedule/slots] held publish stopped part-way after publishing', error, { slotId: slot.id, userId });
+      if (slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
       await keepHeldMedia(serviceClient, slot.id, userId);
       await releaseAsapLedger(ledger, error);
       return NextResponse.json({ success: true, status: 'published', publishes: partial });
@@ -400,6 +404,7 @@ export async function publishHeldSlot(options: {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
+  if (anyPublished && slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
   if (!allAccountsPublished(outcomes)) await keepHeldMedia(serviceClient, slot.id, userId);
   return NextResponse.json({ success: true, status: finalStatus, publishes });
 }
