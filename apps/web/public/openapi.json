@@ -5089,9 +5089,6 @@
                           "title": {
                             "type": "string"
                           },
-                          "description": {
-                            "type": "string"
-                          },
                           "source": {
                             "type": "string",
                             "enum": [
@@ -5116,7 +5113,6 @@
                         "required": [
                           "slug",
                           "title",
-                          "description",
                           "source",
                           "visibility",
                           "verified"
@@ -5225,9 +5221,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -5269,7 +5262,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -5328,7 +5320,7 @@
             }
           },
           "409": {
-            "description": "The slug is already yours, or used by another public prompt (PROMPT_SLUG_TAKEN).",
+            "description": "Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5355,19 +5347,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "slug": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
-                  },
                   "title": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 500
                   },
                   "prompt": {
                     "type": "string",
@@ -5383,7 +5366,6 @@
                   }
                 },
                 "required": [
-                  "slug",
                   "title",
                   "prompt"
                 ],
@@ -5429,9 +5411,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -5473,7 +5452,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -5577,9 +5555,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -5621,7 +5596,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -5680,7 +5654,7 @@
             }
           },
           "409": {
-            "description": "The slug is already yours, or used by another public prompt (PROMPT_SLUG_TAKEN).",
+            "description": "Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5711,10 +5685,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 500
                   },
                   "prompt": {
                     "type": "string",
@@ -6199,9 +6169,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -6243,7 +6210,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",

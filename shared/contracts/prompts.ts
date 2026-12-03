@@ -19,19 +19,30 @@ export const USER_PROMPT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const USER_PROMPT_LIMITS = {
   slug: 64,
   title: 120,
-  description: 500,
   prompt: 20000,
 } as const;
 
-const PromptSlugSchema = z
-  .string()
-  .max(USER_PROMPT_LIMITS.slug)
-  .regex(USER_PROMPT_SLUG_PATTERN, 'Use lowercase letters, digits and hyphens, starting with a letter or digit.');
+export function promptSlugFromTitle(title: string): string | null {
+  const base = title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, USER_PROMPT_LIMITS.slug)
+    .replace(/-+$/g, '');
+  return base.length === 0 ? null : base;
+}
+
+export function promptSlugCandidate(base: string, attempt: number): string {
+  if (attempt <= 1) return base;
+  const suffix = `-${attempt}`;
+  return `${base.slice(0, USER_PROMPT_LIMITS.slug - suffix.length).replace(/-+$/g, '')}${suffix}`;
+}
 
 export const PromptSummarySchema = z.object({
   slug: z.string(),
   title: z.string(),
-  description: z.string(),
   source: PromptSourceSchema,
   visibility: PromptVisibilitySchema,
   verified: z.boolean(),
@@ -56,9 +67,7 @@ export const GetPromptResponseSchema = z.object({
 
 export const CreateUserPromptBodySchema = z
   .object({
-    slug: PromptSlugSchema,
     title: z.string().min(1).max(USER_PROMPT_LIMITS.title),
-    description: z.string().max(USER_PROMPT_LIMITS.description).optional(),
     prompt: z.string().min(1).max(USER_PROMPT_LIMITS.prompt),
     visibility: PromptVisibilitySchema.optional(),
   })
@@ -67,7 +76,6 @@ export const CreateUserPromptBodySchema = z
 export const UpdateUserPromptBodySchema = z
   .object({
     title: z.string().min(1).max(USER_PROMPT_LIMITS.title).optional(),
-    description: z.string().max(USER_PROMPT_LIMITS.description).optional(),
     prompt: z.string().min(1).max(USER_PROMPT_LIMITS.prompt).optional(),
     visibility: PromptVisibilitySchema.optional(),
   })

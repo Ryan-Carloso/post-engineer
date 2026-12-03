@@ -14,7 +14,7 @@ import { createFakeUserPromptsDb } from '@/lib/__tests__/support/fake-user-promp
 const ALICE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BOB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 
-const draft = { slug: 'my-prompt', title: 'Title', description: 'About', prompt: 'Body text', visibility: 'private' as const };
+const draft = { slug: 'my-prompt', title: 'Title', prompt: 'Body text', visibility: 'private' as const };
 
 describe('createUserPrompt', () => {
   it('stores a prompt owned by the caller with the text in the body column', async () => {

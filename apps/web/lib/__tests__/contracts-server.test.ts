@@ -3,7 +3,7 @@ import { readBody } from '@/lib/contracts-server';
 import { createUserPrompt } from '@/lib/contracts/prompts';
 import { renderPersonaIdentityPrompt } from '@/lib/contracts/persona-identity-card';
 
-const VALID = { slug: 'hook-test', title: 'Hook test', prompt: 'Write a hook.', visibility: 'private' };
+const VALID = { title: 'Hook test', prompt: 'Write a hook.', visibility: 'private' };
 
 function postRequest(body: unknown): Request {
   return new Request('http://localhost/api/prompts', { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) });

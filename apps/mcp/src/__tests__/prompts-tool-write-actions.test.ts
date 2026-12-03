@@ -16,7 +16,6 @@ interface Seen {
 const OWN = {
   slug: 'my-prompt',
   title: 'My prompt',
-  description: 'About',
   source: 'own',
   visibility: 'private',
   verified: false,
@@ -73,16 +72,16 @@ afterEach(() => {
 describe('prompts write actions', () => {
   it('create posts the prompt text as `prompt` and leaves visibility to the server default', async () => {
     const { call, seen } = setup({ 'POST /api/prompts': { success: true, prompt: OWN } });
-    const result = await call({ action: 'create', slug: 'my-prompt', title: 'My prompt', description: 'About', prompt: 'Write it in three beats.' });
+    const result = await call({ action: 'create', title: 'My prompt', prompt: 'Write it in three beats.' });
     expect(result.isError).toBe(false);
-    expect(seen).toEqual([{ method: 'POST', path: '/api/prompts', body: { slug: 'my-prompt', title: 'My prompt', description: 'About', prompt: 'Write it in three beats.' } }]);
+    expect(seen).toEqual([{ method: 'POST', path: '/api/prompts', body: { title: 'My prompt', prompt: 'Write it in three beats.' } }]);
     expect(result.text).toContain('Prompt created');
   });
 
   it('create sends visibility public when asked', async () => {
     const { call, seen } = setup({ 'POST /api/prompts': { success: true, prompt: { ...OWN, visibility: 'public' } } });
-    await call({ action: 'create', slug: 'my-prompt', title: 'T', prompt: 'P', visibility: 'public' });
-    expect(seen[0]?.body).toEqual({ slug: 'my-prompt', title: 'T', prompt: 'P', visibility: 'public' });
+    await call({ action: 'create', title: 'T', prompt: 'P', visibility: 'public' });
+    expect(seen[0]?.body).toEqual({ title: 'T', prompt: 'P', visibility: 'public' });
   });
 
   it('update sends only the fields given and never the slug in the body', async () => {
@@ -103,7 +102,7 @@ describe('prompts write actions', () => {
     const { call, seen } = setup({});
     const result = await call({ action: 'update', slug: 'my-prompt' });
     expect(result.isError).toBe(true);
-    expect(result.text).toContain('at least one of title, description, prompt or visibility');
+    expect(result.text).toContain('at least one of title, prompt or visibility');
     expect(seen).toEqual([]);
   });
 
@@ -115,7 +114,7 @@ describe('prompts write actions', () => {
   });
 
   it.each([
-    ['a slug with capitals', { action: 'create', slug: 'My Prompt', title: 'T', prompt: 'P' }],
+    ['a slug with capitals', { action: 'update', slug: 'My Prompt', title: 'T' }],
     ['an unknown visibility', { action: 'update', slug: 'my-prompt', visibility: 'approved' }],
     ['a field of another action', { action: 'delete', slug: 'my-prompt', title: 'T' }],
     ['a removed review action', { action: 'review', slug: 'my-prompt' }],
@@ -128,7 +127,7 @@ describe('prompts write actions', () => {
   });
 
   it('surfaces a conflict from the server as a tool error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, error: 'You already have a prompt with this slug, or another public prompt uses it.', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 })));
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, error: 'Another public prompt already uses this prompt address.', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 })));
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
     const server = createPostEngineerMcpServer(api, 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
@@ -137,7 +136,7 @@ describe('prompts write actions', () => {
     try {
       const result = await client.callTool({ name: 'prompts', arguments: { action: 'update', slug: 'my-prompt', visibility: 'public' } });
       expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.content)).toContain('another public prompt uses it');
+      expect(JSON.stringify(result.content)).toContain('Another public prompt already uses this prompt address.');
     } finally {
       await client.close();
     }
@@ -361,14 +360,14 @@ describe('prompts write actions', () => {
     it('describes the write actions and no longer names prompt_library', async () => {
       const { description } = await listPromptsTool();
       expect(description).toContain('list and get read prompts; create, update, delete and restore write your own; versions only reads your own history');
-      expect(description).toContain('create (slug, title, prompt)');
+      expect(description).toContain('create (title, prompt)');
       expect(description).toContain('restore (slug, version, expectedCurrentVersion)');
       expect(description).not.toContain('prompt_library');
     });
 
     it('sends no session or recipe headers on a write but does on a list', async () => {
       const { call, headers } = setup({ 'POST /api/prompts': { success: true, prompt: OWN }, 'GET /api/prompts': { success: true, prompts: [] } });
-      await call({ action: 'create', slug: 'my-prompt', title: 'T', prompt: 'P' });
+      await call({ action: 'create', title: 'T', prompt: 'P' });
       await call({ action: 'list' });
       const [writeHeaders, listHeaders] = headers;
       expect(writeHeaders).toBeDefined();

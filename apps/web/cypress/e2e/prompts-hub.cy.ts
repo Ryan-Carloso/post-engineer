@@ -3,7 +3,6 @@ import { promptDetail } from '../support/prompt-mocks';
 const DAILY_NEWS = {
   slug: 'daily-news',
   title: 'Daily news becomes a video',
-  description: 'Turn one news story of the day into one persona video.',
   source: 'community',
   visibility: 'public',
   verified: true,

@@ -289,9 +289,7 @@
     {
       "args": {
         "action": "create",
-        "slug": "my-prompt",
         "title": "My prompt",
-        "description": "What it is for",
         "prompt": "Write the script in three beats.",
         "visibility": "public"
       }

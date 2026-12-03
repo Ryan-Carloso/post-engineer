@@ -18,9 +18,9 @@ import type { PromptSummary } from '@/lib/user-prompts-types';
 import UserPromptForm from './user-prompt-form';
 import UserPromptRow from './user-prompt-row';
 
-const EMPTY_DRAFT: PromptDraft = { slug: '', title: '', description: '', prompt: '', visibility: 'private' };
+const EMPTY_DRAFT: PromptDraft = { title: '', prompt: '', visibility: 'private' };
 
-type FormState = { mode: 'new' } | { mode: 'edit'; draft: PromptDraft };
+type FormState = { mode: 'new' } | { mode: 'edit'; slug: string; draft: PromptDraft };
 
 export default function MyPromptsSection(): React.ReactElement {
   const { t } = useI18n();
@@ -69,10 +69,9 @@ export default function MyPromptsSection(): React.ReactElement {
     const detail = result.body.prompt;
     setForm({
       mode: 'edit',
+      slug: detail.slug,
       draft: {
-        slug: detail.slug,
         title: detail.title,
-        description: detail.description,
         prompt: detail.body,
         visibility: detail.visibility,
       },
@@ -84,10 +83,9 @@ export default function MyPromptsSection(): React.ReactElement {
     const result =
       form?.mode === 'edit'
         ? await updateMutation.mutateAsync({
-          slug: draft.slug,
+          slug: form.slug,
           changes: {
             title: draft.title,
-            description: draft.description,
             prompt: draft.prompt,
             visibility: draft.visibility,
           },
@@ -136,7 +134,7 @@ export default function MyPromptsSection(): React.ReactElement {
 
       {form === null ? null : (
         <UserPromptForm
-          key={form.mode === 'edit' ? form.draft.slug : 'new'}
+          key={form.mode === 'edit' ? form.slug : 'new'}
           mode={form.mode}
           initial={form.mode === 'edit' ? form.draft : EMPTY_DRAFT}
           pending={formPending}

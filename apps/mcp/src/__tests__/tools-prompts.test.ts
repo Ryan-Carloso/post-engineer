@@ -19,8 +19,8 @@ const BASE_URL = 'https://api.example.test';
 const SHAPE = { source: 'own', visibility: 'public', verified: false } as const;
 
 const CATALOG = [
-  { slug: 'daily-news', title: 'Daily news becomes a video', description: 'Turn one news story into a video.', ...SHAPE },
-  { slug: 'full-setup', title: 'Full setup becomes videos', description: 'Connect accounts and publish.', ...SHAPE },
+  { slug: 'daily-news', title: 'Daily news becomes a video', ...SHAPE },
+  { slug: 'full-setup', title: 'Full setup becomes videos', ...SHAPE },
 ];
 
 const VERSION_ID = '44444444-4444-4444-8444-444444444444';
@@ -115,7 +115,7 @@ afterEach(() => {
 });
 
 describe('handleListPrompts', () => {
-  it('returns the API catalog as slug + title + description', async () => {
+  it('returns the API catalog as slug + title', async () => {
     const result = await handleListPrompts(client());
     expect(result.isError).toBeFalsy();
     expect(JSON.parse(textOf(result))).toEqual(CATALOG);
@@ -222,9 +222,9 @@ describe('SERVER_INSTRUCTIONS', () => {
     expect(SERVER_INSTRUCTIONS).toContain('noPrompt: true');
   });
 
-  it('tells interactive sessions to ask for the niche and match by description, with no concrete slugs', () => {
+  it('tells interactive sessions to ask for the niche and match by title, with no concrete slugs', () => {
     expect(SERVER_INSTRUCTIONS).toContain('ask the user for the persona\'s niche');
-    expect(SERVER_INSTRUCTIONS).toContain('matching their description text');
+    expect(SERVER_INSTRUCTIONS).toContain('matching their title text');
     expect(SERVER_INSTRUCTIONS).toContain('Claude Code /schedule');
     expect(SERVER_INSTRUCTIONS).toContain('cron with claude -p');
     expect(SERVER_INSTRUCTIONS).toContain('An unattended bot never asks');
@@ -239,7 +239,7 @@ describe('prompt tools over MCP', () => {
       const { tools } = await mcp.listTools();
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
-        'account', 'action', 'before', 'description', 'expectedCurrentVersion', 'limit', 'persona', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
+        'account', 'action', 'before', 'expectedCurrentVersion', 'limit', 'persona', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
       ]);
       expect(prompts?.inputSchema.required).toEqual(['action']);
       expect(prompts?.description).toContain('get (slug)');
@@ -353,7 +353,6 @@ describe('prompts from users', () => {
       prompt: {
         slug: 'their-prompt',
         title: 'Their prompt',
-        description: 'About',
         source,
         visibility: source === 'own' ? 'private' : 'public',
         verified,

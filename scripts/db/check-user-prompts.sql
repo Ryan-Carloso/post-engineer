@@ -40,11 +40,11 @@ begin
 end;
 $$;
 
-insert into public.user_prompts (id, owner_id, slug, title, description, body)
+insert into public.user_prompts (id, owner_id, slug, title, body)
 values (
   'cccccccc-cccc-cccc-cccc-cccccccccc01',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  'my-prompt', 'Title', 'About', 'First body'
+  'my-prompt', 'Title', 'First body'
 );
 
 select pg_temp.expect_value(

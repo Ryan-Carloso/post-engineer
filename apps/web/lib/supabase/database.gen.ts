@@ -819,7 +819,6 @@ export interface Database {
         owner_id: string;
         slug: string;
         title: string;
-        description: string;
         body: string;
         visibility: 'private' | 'public';
         created_at: string;
@@ -831,7 +830,6 @@ export interface Database {
         owner_id: string;
         slug: string;
         title: string;
-        description?: string;
         body: string;
         visibility?: 'private' | 'public';
         created_at?: string;
@@ -843,7 +841,6 @@ export interface Database {
         owner_id?: string;
         slug?: string;
         title?: string;
-        description?: string;
         body?: string;
         visibility?: 'private' | 'public';
         created_at?: string;

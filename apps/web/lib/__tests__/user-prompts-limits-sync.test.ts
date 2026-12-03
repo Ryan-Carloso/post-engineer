@@ -16,8 +16,9 @@ describe('user_prompts limits match the contract', () => {
     expect(checks.user_prompts_title_check).toContain(`char_length(title) <= ${USER_PROMPT_LIMITS.title}`);
   });
 
-  it('caps the description at the contract length', () => {
-    expect(checks.user_prompts_description_check).toContain(`char_length(description) <= ${USER_PROMPT_LIMITS.description}`);
+  it('has no description column: the title and prompt text carry the meaning', () => {
+    expect(checks.user_prompts_description_check).toBeUndefined();
+    expect(USER_PROMPT_LIMITS).not.toHaveProperty('description');
   });
 
   it('caps the stored prompt text at the contract length', () => {

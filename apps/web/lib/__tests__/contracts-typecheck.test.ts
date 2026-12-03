@@ -42,12 +42,12 @@ type PublishByIdBody = BodyOf<typeof publishUploadedVideo>;
 
 describe('contracts typecheck', () => {
   it('pins BodyOf and ResponseOf field names', async () => {
-    const validBody: CreateBody = { slug: 'hook-test', title: 'Hook test', prompt: 'Write a hook.' };
+    const validBody: CreateBody = { title: 'Hook test', prompt: 'Write a hook.' };
     expect(validBody.title).toBe('Hook test');
 
     expectTypeOf<CreateBody>().not.toHaveProperty('nome');
 
-    const response = { success: true, prompt: { slug: 'hook-test', title: 'Hook test', description: '', source: 'own', visibility: 'private', prompt: 'Write a hook.', versionId: '11111111-2222-4333-8444-555555555555', version: 1 } } as CreateResponse;
+    const response = { success: true, prompt: { slug: 'hook-test', title: 'Hook test', source: 'own', visibility: 'private', prompt: 'Write a hook.', versionId: '11111111-2222-4333-8444-555555555555', version: 1 } } as CreateResponse;
     expect(response.prompt.versionId).toBe('11111111-2222-4333-8444-555555555555');
 
     expectTypeOf(response.prompt).not.toHaveProperty('name');
@@ -62,11 +62,11 @@ describe('contracts typecheck', () => {
   });
 
   it('pins the prompts response field names', () => {
-    const list: ListPromptsResponse = { success: true, prompts: [{ slug: 'daily-news', title: 'News', description: 'News', source: 'community', visibility: 'public', verified: true }] };
+    const list: ListPromptsResponse = { success: true, prompts: [{ slug: 'daily-news', title: 'News', source: 'community', visibility: 'public', verified: true }] };
     expect(list.prompts[0]?.title).toBe('News');
     expectTypeOf(list.prompts[0]).exclude<undefined>().not.toHaveProperty('name');
 
-    const detail: GetPromptResponse = { success: true, prompt: { slug: 'daily-news', title: 'News', description: 'News', source: 'community', visibility: 'public', verified: true, prompt: 'Write...', body: 'Write...', versionId: '11111111-2222-4333-8444-555555555555', version: 3 } };
+    const detail: GetPromptResponse = { success: true, prompt: { slug: 'daily-news', title: 'News', source: 'community', visibility: 'public', verified: true, prompt: 'Write...', body: 'Write...', versionId: '11111111-2222-4333-8444-555555555555', version: 3 } };
     expect(detail.prompt.prompt).toBe('Write...');
     expectTypeOf(detail.prompt).exclude<undefined>().not.toHaveProperty('text');
   });

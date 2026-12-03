@@ -11,7 +11,7 @@ export type UserPromptRow = Database['public']['Tables']['user_prompts']['Row'];
 
 const USER_PROMPT_LIST_LIMIT = 200;
 
-const COLUMNS = 'id, owner_id, slug, title, description, body, visibility, verified, created_at, updated_at';
+const COLUMNS = 'id, owner_id, slug, title, body, visibility, verified, created_at, updated_at';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -28,14 +28,12 @@ export class UserPromptStoreError extends Error {
 export interface NewUserPrompt {
   slug: string;
   title: string;
-  description: string;
   prompt: string;
   visibility: PromptVisibility;
 }
 
 export interface UserPromptPatch {
   title?: string;
-  description?: string;
   prompt?: string;
   visibility?: PromptVisibility;
 }
@@ -60,7 +58,6 @@ export async function createUserPrompt(db: Db, ownerId: string, input: NewUserPr
       owner_id: ownerId,
       slug: input.slug,
       title: input.title,
-      description: input.description,
       body: input.prompt,
       visibility: input.visibility,
     })
@@ -131,7 +128,6 @@ export async function updateOwnUserPrompt(
 ): Promise<WriteOutcome> {
   const columns: Database['public']['Tables']['user_prompts']['Update'] = {};
   if (patch.title !== undefined) columns.title = patch.title;
-  if (patch.description !== undefined) columns.description = patch.description;
   if (patch.prompt !== undefined) columns.body = patch.prompt;
   if (patch.visibility !== undefined) columns.visibility = patch.visibility;
   const { data, error } = await db
