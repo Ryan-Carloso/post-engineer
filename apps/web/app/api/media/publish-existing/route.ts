@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isPersonaAllowed, isScopedApiKey } from '@/lib/api-keys';
+import { isPersonaAllowed } from '@/lib/api-keys';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
@@ -203,7 +203,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
       userId,
-      allowOwn: !isScopedApiKey(auth),
+      auth,
     });
     if (version === 'error') {
       return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
