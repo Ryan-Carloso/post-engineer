@@ -34,6 +34,14 @@ function reportsUnauthorizedAccount(source: string): boolean {
   return source.includes('reportAccountUnauthorized(');
 }
 
+const BARE_CALL_ASSERTION = ['toHaveBeenCalled', '()'].join('');
+
+function assertsLoggerCallWithoutArguments(source: string): boolean {
+  return source
+    .split('\n')
+    .some((line) => /[Ll]ogger(\.error|\.warn|Error|Warn)[A-Za-z]*\)\./.test(line) && line.includes(`).${BARE_CALL_ASSERTION}`) && !line.includes('.not.'));
+}
+
 describe('web tests locate repo files without the working directory', () => {
   it('flags a working-directory read and ignores findRepoRoot', () => {
     expect(readsWorkingDirectory(`join(${WORKING_DIRECTORY_CALL}, 'lib')`)).toBe(true);
@@ -84,5 +92,21 @@ describe('upload handlers report dead accounts', () => {
   it('every handler calls reportAccountUnauthorized', () => {
     const silent = handlers.filter((file) => !reportsUnauthorizedAccount(readFileSync(file, 'utf8'))).map((file) => relative(WEB_ROOT, file));
     expect(silent).toEqual([]);
+  });
+});
+
+describe('logger assertions check what was logged', () => {
+  it('flags a bare call assertion and accepts one with arguments or a negation', () => {
+    expect(assertsLoggerCallWithoutArguments(`expect(logger.error).${BARE_CALL_ASSERTION};`)).toBe(true);
+    expect(assertsLoggerCallWithoutArguments(`expect(loggerWarn).${BARE_CALL_ASSERTION};`)).toBe(true);
+    expect(assertsLoggerCallWithoutArguments("expect(logger.error).toHaveBeenCalledWith('x', cause);")).toBe(false);
+    expect(assertsLoggerCallWithoutArguments(`expect(logger.error).not.${BARE_CALL_ASSERTION};`)).toBe(false);
+  });
+
+  it('no web test asserts a logger call without its arguments', () => {
+    const offenders = filesUnder(WEB_ROOT, isTestFile)
+      .filter((file) => assertsLoggerCallWithoutArguments(readFileSync(file, 'utf8')))
+      .map((file) => relative(WEB_ROOT, file));
+    expect(offenders).toEqual([]);
   });
 });
