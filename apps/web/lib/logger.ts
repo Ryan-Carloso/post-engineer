@@ -48,6 +48,13 @@ function sanitizeReportBody(value: unknown): unknown {
   return value;
 }
 
+function nestedCauseOf(error: Error): unknown {
+  const nested = (error as { cause?: unknown }).cause;
+  if (nested === undefined || nested === null) return undefined;
+  if (nested instanceof Error) return nested.message;
+  return nested;
+}
+
 function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record<string, unknown>, logId?: string): void {
   try {
     const client = getPostHogServer();
@@ -66,6 +73,10 @@ function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record
       ...safeMetadata,
     };
     if (!(cause instanceof Error) && cause !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(cause, MAX_REPORT_BODY_CHARS));
+    if (cause instanceof Error) {
+      const nested = nestedCauseOf(cause);
+      if (nested !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(nested, MAX_REPORT_BODY_CHARS));
+    }
     error.message = String(properties['$exception_message']);
     if (typeof properties['$exception_stacktrace'] === 'string') {
       error.stack = properties['$exception_stacktrace'];

@@ -332,6 +332,53 @@ describe('logger production routing', () => {
     expect(cause).toContain('[redacted]');
   });
 
+  it('surfaces the nested cause of a wrapped Error: a plain-object cause reaches PostHog as parseable JSON', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const wrapped = new Error('user_prompts find public failed');
+    (wrapped as { cause?: unknown }).cause = { message: 'Could not query the database for the schema cache' };
+    logger.error('[user-prompts] store failed', wrapped, { route: 'GET /api/prompts/[slug]' });
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    const cause = props['cause'] as string;
+    expect(typeof cause).toBe('string');
+    expect(JSON.parse(cause)).toMatchObject({ message: 'Could not query the database for the schema cache' });
+  });
+
+  it('surfaces the nested cause of a wrapped Error: an Error cause contributes its message', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const wrapped = new Error('user_prompts find public failed');
+    (wrapped as { cause?: unknown }).cause = new Error('connection pool exhausted');
+    logger.error('[user-prompts] store failed', wrapped);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props['cause']).toContain('connection pool exhausted');
+  });
+
+  it('scrubs absolute paths inside a nested Error cause while keeping it parseable', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    const wrapped = new Error('user_prompts find public failed');
+    (wrapped as { cause?: unknown }).cause = { message: 'cannot open /srv/data/cache/clip.mp4 now' };
+    logger.error('[user-prompts] store failed', wrapped);
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    const cause = props['cause'] as string;
+    expect(cause).toContain('<path>/clip.mp4');
+    expect(cause).not.toContain('/srv/data/cache/clip.mp4');
+    expect(JSON.parse(cause)).toMatchObject({ message: expect.stringContaining('<path>/clip.mp4') });
+  });
+
+  it('adds no cause property when the reported Error carries no nested cause', () => {
+    vi.stubEnv('NODE_ENV', 'production');
+    logger.error('insert failed', new Error('db down'));
+
+    expect(captureException).toHaveBeenCalledTimes(1);
+    const [, props] = captureException.mock.calls[0] as [Error, Record<string, unknown>];
+    expect(props).not.toHaveProperty('cause');
+  });
+
   it('a PostHog outage never breaks logging', () => {
     vi.stubEnv('NODE_ENV', 'production');
     capture.mockImplementation(() => {
