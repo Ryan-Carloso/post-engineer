@@ -239,7 +239,7 @@ describe('prompt tools over MCP', () => {
       const { tools } = await mcp.listTools();
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
-        'account', 'action', 'before', 'expectedCurrentVersion', 'limit', 'persona', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
+        'account', 'action', 'before', 'expectedCurrentVersion', 'limit', 'persona', 'personas', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
       ]);
       expect(prompts?.inputSchema.required).toEqual(['action']);
       expect(prompts?.description).toContain('get (slug)');

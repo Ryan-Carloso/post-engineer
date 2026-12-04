@@ -931,6 +931,36 @@
                 "publish_ledger_status_check": "CHECK ((status = ANY (ARRAY['in_progress'::text, 'published'::text, 'failed'::text, 'unknown'::text])))"
             }
         },
+        "persona_prompts": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "prompt_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_prompts_pkey": "PRIMARY KEY (persona_id, prompt_id)",
+                "persona_prompts_prompt_id_fkey": "FOREIGN KEY (prompt_id) REFERENCES user_prompts(id) ON DELETE CASCADE",
+                "persona_prompts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
+            }
+        },
         "prompt_versions": {
             "rls": true,
             "columns": [

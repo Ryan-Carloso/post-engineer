@@ -257,6 +257,18 @@
       "action": "restore"
     }
   ],
+  "GET /api/prompts/[slug]/personas": [
+    {
+      "tool": "prompts",
+      "action": "personas"
+    }
+  ],
+  "PUT /api/prompts/[slug]/personas": [
+    {
+      "tool": "prompts",
+      "action": "link_personas"
+    }
+  ],
   "GET /api/experiments": [
     {
       "tool": "experiments",

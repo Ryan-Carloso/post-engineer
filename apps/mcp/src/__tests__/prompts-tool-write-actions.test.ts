@@ -384,4 +384,96 @@ describe('prompts write actions', () => {
       expect(seen).toEqual([]);
     });
   });
+
+  describe('personas', () => {
+    const ANA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const PERSONAS = { success: true, personas: [{ id: ANA, name: 'Ana', linked: true }] };
+    const PERSONA_LISTING = {
+      authenticated: true,
+      personas: [
+        {
+          id: ANA,
+          name: 'Ana',
+          createdAt: '2026-11-24T10:00:00Z',
+          aiLabel: false,
+          boundAccounts: {
+            youtube: [],
+            instagram: [],
+            bluesky: [],
+            linkedin: [],
+            threads: [],
+            facebook: [],
+            pinterest: [],
+            '3speak': [],
+            rumble: [],
+            fanvue: [],
+            telegram: [],
+          },
+        },
+      ],
+    };
+
+    it('reads the personas of a prompt with GET on its personas endpoint', async () => {
+      const { call, seen } = setup({ 'GET /api/prompts/my-prompt/personas': PERSONAS });
+      const result = await call({ action: 'personas', slug: 'my-prompt' });
+      expect(result.isError).toBe(false);
+      expect(seen).toEqual([{ method: 'GET', path: '/api/prompts/my-prompt/personas', body: undefined }]);
+      expect(result.text).toContain('"name": "Ana"');
+      expect(result.text).toContain('"linked": true');
+    });
+
+    it('replaces the set with the ids it was given', async () => {
+      const { call, seen } = setup({ 'PUT /api/prompts/my-prompt/personas': PERSONAS });
+      const result = await call({ action: 'link_personas', slug: 'my-prompt', personas: [ANA] });
+      expect(result.isError).toBe(false);
+      expect(seen).toEqual([{ method: 'PUT', path: '/api/prompts/my-prompt/personas', body: { personaIds: [ANA] } }]);
+      expect(result.text).toContain('Prompt personas updated');
+    });
+
+    it('resolves a persona name to its id before the write, once per repeated name', async () => {
+      const { call, seen } = setup({
+        'GET /api/persona/list': PERSONA_LISTING,
+        'PUT /api/prompts/my-prompt/personas': PERSONAS,
+      });
+      const result = await call({ action: 'link_personas', slug: 'my-prompt', personas: ['ana', 'Ana'] });
+      expect(result.isError).toBe(false);
+      expect(seen.map((request) => `${request.method} ${request.path}`)).toEqual([
+        'GET /api/persona/list',
+        'PUT /api/prompts/my-prompt/personas',
+      ]);
+      expect(seen[1]?.body).toEqual({ personaIds: [ANA] });
+    });
+
+    it('unlinks every persona when the list is empty', async () => {
+      const { call, seen } = setup({ 'PUT /api/prompts/my-prompt/personas': { success: true, personas: [] } });
+      await call({ action: 'link_personas', slug: 'my-prompt', personas: [] });
+      expect(seen).toEqual([{ method: 'PUT', path: '/api/prompts/my-prompt/personas', body: { personaIds: [] } }]);
+    });
+
+    it('refuses an unknown persona name before the write', async () => {
+      const { call, seen } = setup({ 'GET /api/persona/list': PERSONA_LISTING });
+      const result = await call({ action: 'link_personas', slug: 'my-prompt', personas: ['Beto'] });
+      expect(result.isError).toBe(true);
+      expect(result.text).toContain('No persona named');
+      expect(seen.map((request) => request.path)).toEqual(['/api/persona/list']);
+    });
+
+    it('refuses more personas than the shared limit before any request', async () => {
+      const { call, seen } = setup({});
+      const result = await call({
+        action: 'link_personas',
+        slug: 'my-prompt',
+        personas: Array.from({ length: 51 }, (_value, index) => `persona-${index}`),
+      });
+      expect(result.isError).toBe(true);
+      expect(seen).toEqual([]);
+    });
+
+    it('surfaces the web refusal when the prompt is not the caller own', async () => {
+      const { call } = setup({ 'GET /api/prompts/my-prompt/personas': { success: false, code: 'PROMPT_NOT_FOUND' } });
+      const result = await call({ action: 'personas', slug: 'my-prompt' });
+      expect(result.isError).toBe(true);
+      expect(result.text.startsWith('Error listing prompt personas:')).toBe(true);
+    });
+  });
 });

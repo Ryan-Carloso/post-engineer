@@ -117,6 +117,8 @@ GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt
 PATCH  /api/prompts/{slug}                                    update prompt
 DELETE /api/prompts/{slug}                                    delete prompt
+GET    /api/prompts/{slug}/personas                           list the personas that use your prompt
+PUT    /api/prompts/{slug}/personas                           set the personas that use your prompt
 GET    /api/prompts/{slug}/versions                           list old versions of your prompt
 GET    /api/prompts/{slug}/versions/{version}                 read one old version in full
 POST   /api/prompts/{slug}/versions/{version}/restore         restore an old version as a new one
