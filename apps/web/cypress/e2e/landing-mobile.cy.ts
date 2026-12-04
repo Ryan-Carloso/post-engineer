@@ -52,3 +52,5 @@ describe('Landing — Mobile (390px)', () => {
     cy.get('[data-testid="landing-mobile-menu-button"]').should('not.be.visible');
   });
 });
+
+export {};

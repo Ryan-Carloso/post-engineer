@@ -52,6 +52,7 @@ const eslintConfig = [
       ],
       indent: ['error', 2, { SwitchCase: 1 }],
       '@typescript-eslint/no-explicit-any': 'error',
+      eqeqeq: ['error', 'always'],
       '@typescript-eslint/no-non-null-assertion': 'warn',
       ...tailwind.configs.recommended.rules,
       'tailwindcss/no-custom-classname': [

@@ -94,3 +94,5 @@ describe('Bluesky — conectar conta na página de contas', () => {
     cy.get('[data-testid="bluesky-password-input"]').should('have.value', '');
   });
 });
+
+export {};

@@ -23,7 +23,7 @@ function isWhitespace(code: number): boolean {
 }
 
 export function sanitizeClientName(value: string | null | undefined, fallback = 'this application'): string {
-  if (value == null) return fallback;
+  if (value === null || value === undefined) return fallback;
   let out = '';
   let pendingSpace = false;
   for (const ch of value.normalize('NFC')) {

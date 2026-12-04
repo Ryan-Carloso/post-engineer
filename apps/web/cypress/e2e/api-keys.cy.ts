@@ -186,3 +186,5 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
       .should('contain', 'post-engineer-mcp');
   });
 });
+
+export {};

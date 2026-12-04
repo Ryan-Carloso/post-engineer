@@ -21,3 +21,5 @@ describe('Login — UI', () => {
     cy.contains('button', 'Continuar com GitHub').should('not.be.disabled');
   });
 });
+
+export {};
