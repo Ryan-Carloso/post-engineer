@@ -87,7 +87,7 @@ jobs:
           bash .github/scripts/test-release-mcp-registry-wait.sh
 
   # Fails if secret-bearing files are tracked in git. Real .env files must
-  # never be committed (see the env-files policy in AGENTS.md).
+  # never be committed (the secrets-hygiene job enforces it).
   secrets-hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 5
