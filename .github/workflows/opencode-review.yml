@@ -151,7 +151,7 @@ jobs:
               ),
           }
           limits = {"modal": {"context": 262144, "output": 32768}}
-          model_options = {"modal": {"reasoningEffort": "high"}}
+          model_options = {"modal": {"reasoningEffort": "low"}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")

@@ -77,7 +77,7 @@ def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_p
         "context": 262144,
         "output": 32768,
     }
-    assert providers["modal"]["models"]["qwen4-35b"]["options"] == {"reasoningEffort": "high"}
+    assert providers["modal"]["models"]["qwen4-35b"]["options"] == {"reasoningEffort": "low"}
 
 
 def test_modal_provider_is_left_out_without_its_key(tmp_path):

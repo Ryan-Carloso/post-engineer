@@ -91,9 +91,11 @@ def main() -> int:
         "providers map to their own key variable",
         '''if base_url == "https://opencode.ai/zen/v1":
                   key_var = "OPENCODE_ZEN_API_KEY"''' in text
+        and '''elif base_url == "{env:MODAL_LLM_URL}/v1":
+                  key_var = "MODAL_LLM_API_KEY"''' in text
         and '''else:
                   key_var = "OPENROUTER_API_KEY"''' in text,
-        "opencode/openrouter providers must map to their own key variable",
+        "each provider must map to its own key variable",
     )
     check("OpenCode Zen endpoint configured", "https://opencode.ai/zen/v1" in text)
     check(
@@ -329,11 +331,12 @@ def main() -> int:
 
     check("secret scrub step exists", "Scrub secrets from review output" in text)
     check(
-        "masks both keys in logs",
-        text.count("::add-mask::") >= 2
-        and "::add-mask::${ZAI_API_KEY}" in text
-        and "::add-mask::${OPENROUTER_API_KEY}" in text,
-        "both ZAI_API_KEY and OPENROUTER_API_KEY must be masked",
+        "masks every provider secret in logs",
+        all(
+            "::add-mask::${%s}" % name in text
+            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MODAL_LLM_URL", "MODAL_LLM_API_KEY")
+        ),
+        "every provider key and the Modal URL must be masked",
     )
     check(
         "masking happens before any LLM output is logged",
@@ -348,9 +351,10 @@ def main() -> int:
         "not the raw review.md",
     )
     check(
-        "scrubs both key values from review.md",
-        'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY")' in text,
-        "the scrub step must iterate over every provider key env var",
+        "scrubs every provider secret from review.md",
+        'modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")' in text
+        and 'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY") + modal_vars:' in text,
+        "the scrub step must iterate over every provider secret env var",
     )
 
     check("concurrency cancels superseded runs", "cancel-in-progress: true" in text)
