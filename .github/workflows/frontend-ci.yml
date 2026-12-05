@@ -74,7 +74,7 @@ jobs:
       - uses: ./.github/actions/setup-pnpm
 
       - name: Restore Next.js build cache
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: apps/web/.next/cache
           key: next-build-web-${{ hashFiles('pnpm-lock.yaml') }}-${{ github.sha }}
@@ -127,7 +127,7 @@ jobs:
         run: pnpm --filter post-engineer-mcp build
 
       - name: Restore vitest timings
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .github/frontend-ci/web-test-timings.json
           key: web-vitest-timings-${{ github.run_id }}
@@ -221,7 +221,7 @@ jobs:
           persist-credentials: false
 
       - name: Restore previous vitest timings
-        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: .github/frontend-ci/web-test-timings.json
           key: web-vitest-timings-${{ github.run_id }}-incoming
