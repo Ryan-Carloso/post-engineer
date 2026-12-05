@@ -572,6 +572,14 @@ jobs:
           # 105_pipeline-persona-permissions.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-pipeline-permissions.sql
 
+      - name: Check API key persona grant
+        run: |
+          set -euo pipefail
+          # The permissions a key receives on a persona it created, the scope
+          # append, the refusals and the service-role-only grant of
+          # 111_api-key-created-persona-grant.sql.
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-api-key-persona-grant.sql
+
       - name: Check publish entitlement behaviour
         run: |
           set -euo pipefail

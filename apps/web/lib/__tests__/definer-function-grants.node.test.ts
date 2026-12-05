@@ -134,6 +134,7 @@ describe('definer-function-grants', () => {
         'expire_inactive_ready_slots',
         'find_post_metrics_daily_due',
         'find_post_metrics_due',
+        'grant_created_persona_to_api_key',
         'link_stripe_customer',
         'mark_publish_unknown',
         'monthly_published_posts',
