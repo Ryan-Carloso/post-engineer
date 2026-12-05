@@ -23,7 +23,7 @@ interface Calls {
   removedPaths: string[][];
 }
 
-function mockDatabase(rpcError: { code: string } | null = null): Calls {
+function mockDatabase(rpcError: { code: string } | null = null, deleteError: { code: string } | null = null): Calls {
   const calls: Calls = { rpc: [], deletedPersonas: [], removedPaths: [] };
   let createdId = '';
   const client = {
@@ -57,7 +57,7 @@ function mockDatabase(rpcError: { code: string } | null = null): Calls {
           eq: (_column: string, id: string) => ({
             eq: async () => {
               calls.deletedPersonas.push(id);
-              return { error: null };
+              return { error: deleteError };
             },
           }),
         }),
@@ -137,6 +137,22 @@ describe('POST /api/persona with an API key', () => {
       '[api/persona] key grant failed; rolling back creation',
       { code: '57014' },
       { keyId: 'key-1', personaId: calls.deletedPersonas[0] },
+    );
+  });
+
+  it('logs a failed removal and still removes the photo when the grant fails', async () => {
+    const errorSpy = vi.spyOn(logger, 'error');
+    const calls = mockDatabase({ code: '57014' }, { code: '08006' });
+    signIn({ isApiKey: true, keyId: 'key-1', personaIds: [ALLOWED_ID] });
+
+    const response = await POST(createRequest(true));
+
+    expect(response.status).toBe(500);
+    expect(calls.removedPaths).toHaveLength(1);
+    expect(errorSpy).toHaveBeenCalledWith(
+      '[api/persona] creation rollback failed after key grant',
+      { code: '08006' },
+      { personaId: calls.deletedPersonas[0] },
     );
   });
 
