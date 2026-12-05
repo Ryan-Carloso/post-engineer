@@ -1,12 +1,3 @@
--- 029: per-post video material choice on scheduled_posts.
---
--- What fills a video, with or without a face: 'broll' (stock footage only)
--- or 'svg' (catalog illustrations only); the two never mix. The web writes
--- it at slot creation next to `faceless`, and the engine's batch pipeline
--- (fill_schedule) forwards it as `faceless_material`, exactly like the web's
--- direct dispatch. Existing rows default to 'broll', which is what every
--- video rendered before this choice already was.
-
 alter table public.scheduled_posts
   add column if not exists faceless_material text not null default 'broll';
 

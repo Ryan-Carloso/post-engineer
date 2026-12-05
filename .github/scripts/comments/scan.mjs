@@ -2,6 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { languageOf } from './languages.mjs';
+import { cssComments, dockerComments, inlineLineComments, jsoncComments, lineComments, markdownComments, markupComments } from './scan-plain.mjs';
+import { shellComments } from './scan-shell.mjs';
+import { sqlComments } from './scan-sql.mjs';
+import { yamlComments } from './scan-yaml.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../..');
@@ -82,7 +87,24 @@ export function lineOf(text, pos) {
   return text.slice(0, pos).split('\n').length;
 }
 
+const shell = (text) => shellComments(text, pyComments);
+
+const SCANNERS = {
+  script: tsComments,
+  python: pyComments,
+  shell,
+  yaml: (text) => yamlComments(text, shell),
+  sql: sqlComments,
+  css: cssComments,
+  jsonc: jsoncComments,
+  docker: dockerComments,
+  lines: lineComments,
+  'inline-lines': inlineLineComments,
+  markup: markupComments,
+  markdown: markdownComments,
+};
+
 export function findComments(text, file) {
-  if (file.endsWith('.py')) return pyComments(text);
-  return tsComments(text, file);
+  const language = languageOf(file);
+  return language === null ? [] : SCANNERS[language](text, file);
 }

@@ -10,15 +10,10 @@ description: >-
 runs:
   using: composite
   steps:
-    - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1 pinned 2026-10-03
+    - uses: supabase/setup-cli@45a513f8c64c0bc8e0e3dfe572b5c95be85f6359 # v3.0.1
       with:
         version: '2.119.0'
 
-    # Only the services the web app calls: Postgres, GoTrue (password
-    # grant + getUser), PostgREST, Storage (migration 014 writes
-    # storage.buckets, whose schema the storage service creates) and Kong in
-    # front of them. Studio, realtime, edge functions, logs, mail and the
-    # pooler stay off (also disabled in apps/web/cypress/supabase/config.toml).
     - name: Start local Supabase
       shell: bash
       run: |

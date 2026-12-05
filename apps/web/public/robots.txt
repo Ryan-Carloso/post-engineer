@@ -1,5 +1,3 @@
-# robots.txt - Post Engineer
-
 User-agent: *
 Allow: /$
 Disallow: /api/
@@ -16,7 +14,6 @@ Disallow: /.env*
 
 Crawl-delay: 1
 
-# AI crawlers — see https://post-engineer.com/llms.txt and https://post-engineer.com/llms-full.txt (comment only; robots.txt has no llms.txt directive)
 User-agent: GPTBot
 Allow: /
 Disallow: /api/
@@ -212,7 +209,6 @@ Disallow: /.env
 Disallow: /.env*
 Crawl-delay: 1
 
-# social preview bots
 User-agent: facebookexternalhit
 Allow: /
 Disallow: /api/

@@ -5,8 +5,6 @@ import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
 
-const DEFINED_OUTSIDE_THE_CHAIN = new Set(['grant_signup_bonus', 'credit_tokens_for_payment', 'spend_tokens', 'refund_generation_tokens']);
-
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -43,6 +41,19 @@ function migratedFunctions(): Set<string> {
   return names;
 }
 
+function liveFunctions(): Set<string> {
+  const dir = join(root, 'supabase', 'migrations');
+  const live = new Set<string>();
+  for (const file of readdirSync(dir).filter((name) => name.endsWith('.sql')).sort()) {
+    for (const match of readFileSync(join(dir, file), 'utf8').matchAll(/(create\s+(?:or\s+replace\s+)?|drop\s+)function\s+(?:if\s+exists\s+)?(?:public\.)?([a-z_][a-z0-9_]*)/gi)) {
+      const name = (match[2] ?? '').toLowerCase();
+      if ((match[1] ?? '').toLowerCase().startsWith('drop')) live.delete(name);
+      else live.add(name);
+    }
+  }
+  return live;
+}
+
 describe('supabase rpc names', () => {
   it('finds the rpc calls and the migrated functions', () => {
     expect(rpcNames().size).toBeGreaterThan(5);
@@ -50,14 +61,14 @@ describe('supabase rpc names', () => {
     expect(rpcNames().has('delete_slot_if_not_last')).toBe(true);
   });
 
-  it('lists outside-the-chain functions only while 001_schema.sql still names them', () => {
-    const schema = readFileSync(join(root, 'supabase', 'migrations', '001_schema.sql'), 'utf8');
-    for (const name of DEFINED_OUTSIDE_THE_CHAIN) expect(schema, name).toContain(`public.${name}`);
-  });
-
   it('names a function a migration defines in every literal .rpc(...) call', () => {
     const functions = migratedFunctions();
-    const unknown = [...rpcNames()].filter((name) => !functions.has(name.toLowerCase()) && !DEFINED_OUTSIDE_THE_CHAIN.has(name));
+    const unknown = [...rpcNames()].filter((name) => !functions.has(name.toLowerCase()));
     expect(unknown).toEqual([]);
+  });
+
+  it('calls no function that the migrations drop without creating it again', () => {
+    const live = liveFunctions();
+    expect([...rpcNames()].filter((name) => !live.has(name.toLowerCase()))).toEqual([]);
   });
 });

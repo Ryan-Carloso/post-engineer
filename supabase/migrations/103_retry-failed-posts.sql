@@ -1,34 +1,3 @@
--- ============================================================================
--- 103 — Failed posts keep their media and can be retried (issue #877).
---
--- scheduled_posts gains:
---   * youtube_tags / youtube_privacy: the tags and privacy the user sent with
---     publish_existing. The approval path used to drop them, so an approved
---     YouTube post failed with "Video tags are required" and a post asked as
---     private or unlisted would have gone out public. NULL on rows that never
---     carried them: the publisher then derives tags from the title and
---     publishes public, as before.
---   * media_expires_at: set when a slot ends failed or partly failed; the
---     media is kept until then so the post can be retried. NULL means no
---     retained media (never failed, retried, or already swept).
---
--- retain_slot_media(slot, expires_at): stamps media_expires_at and reopens the
--- slot's video upload (consumed -> ready, expires_at aligned), so the
--- video-upload sweep deletes the bytes on the same date. Images have no upload
--- record: only media_expires_at is set, and the slot-media sweep deletes the
--- storage object on that date. Both publish paths (scheduler and held approval)
--- call it.
---
--- retry_failed_slot(slot, user, now): under a row lock, re-checks that the
--- slot is failed, or published with a failed account outcome, and that its
--- media has not expired; reopens the upload; keeps only the published
--- outcomes (so a published account is never posted twice) and puts the slot
--- back to ready for the scheduler. Returns ok, not_found, not_retryable or
--- media_expired.
---
--- Service role only. Idempotent.
--- ============================================================================
-
 alter table public.scheduled_posts add column if not exists youtube_tags text[];
 alter table public.scheduled_posts add column if not exists youtube_privacy text;
 alter table public.scheduled_posts add column if not exists media_expires_at timestamptz;
@@ -121,8 +90,6 @@ begin
     return 'media_expired';
   end if;
 
-  -- Images have no upload record to reopen: the slot row above is already
-  -- locked for this user, and media_ref lives under scheduled-media/{user_id}/.
   if v_kind = 'upload' then
     update public.video_uploads
     set status = 'ready', consumed_at = null

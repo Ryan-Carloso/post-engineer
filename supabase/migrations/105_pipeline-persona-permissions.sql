@@ -1,10 +1,3 @@
--- Pipeline posts and per-persona API key scopes (issue #882).
--- The site does not generate media. Agents store a script and a video on a
--- scheduled_posts row and move pipeline_status; scheduled rows become ready
--- and the existing publisher claims them. api_key_persona_permissions is the
--- grant of scopes for one key on one persona. Service role only, like
--- user_api_keys. Idempotent.
-
 alter table public.scheduled_posts
   add column if not exists pipeline_status text;
 

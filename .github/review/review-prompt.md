@@ -1,4 +1,4 @@
-# Pass 1 — find issues
+# Find issues
 
 You are reviewing a post-engineer pull request. Attached:
 

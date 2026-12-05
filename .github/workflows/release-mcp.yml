@@ -1,57 +1,5 @@
 name: release-mcp
 
-# Publishes post-engineer-mcp to npm via trusted publishing (GitHub OIDC, no
-# token), then to the official MCP Registry. The filename is load-bearing:
-# npm's trusted publisher for the package names this exact workflow file
-# (org Ryan-Carloso, repo post-engineer, workflow release-mcp.yml).
-#
-# VERSION — generated, never committed (.github/scripts/mcp-release-version.sh):
-#   MAJOR.MINOR from the repo-root VERSION file + the ordinal of the last commit
-#   touching apps/mcp/ in main's history (e.g. 1.53.219), so the patch follows
-#   merge order and can never drop below the version npm already serves. No
-#   version-bump commit, no bump PR, no manual tag. The build job stamps the
-#   version into package.json/server.json in its own workspace only.
-#
-# ONE VERSION, WEB AND MCP — the web accepts exactly one MCP version
-# (apps/web/lib/mcp-version-gate.ts, X-MCP-Version vs REQUIRED_MCP_VERSION).
-# The VPS deploy (deployment repo, deploy.sh) computes REQUIRED_MCP_VERSION
-# with the same rule and deploys the web only once npm serves it, so a failed
-# publish leaves the previous web (and the previous MCP) running instead of
-# locking every agent out.
-#
-# SELF-HEALING — the run is level-triggered, like the deploy's .deploy-state:
-# on every push to main that touches apps/mcp/ or the rule itself (VERSION,
-# mcp-release-version.sh), on a best-effort schedule and on demand, it
-# computes the version for main's HEAD and asks npm whether it already
-# exists. The rule's own inputs are triggers because the deploy computes the
-# same version: a release-line cut or a rule change moves the required version
-# with no apps/mcp/ file touched, and nothing would publish it (1.53.220 and
-# 1.54.220 both waited on a manual dispatch). Present: the run ends in
-# seconds. Missing: build, test,
-# publish. GitHub throttles frequent schedules — observed ticks are hours
-# apart, not the 10-minute cron — so a publish that never happened needs a
-# merge touching apps/mcp/ or `gh workflow run release-mcp.yml`; the deploy
-# reports that wait on Discord.
-#
-# The MCP Registry (metadata only) runs in its own job after npm and never
-# affects the deploy. If it fails, re-run it with Run workflow ->
-# republish_registry.
-#
-# MAIN ONLY, AND NO TREE CODE NEXT TO THE OIDC TOKEN (issue #456) — pinned by
-# .github/scripts/tests/test_release_mcp_workflow.py:
-#   - every job runs only for this repository, on refs/heads/main, for a push,
-#     schedule or dispatch event: a dispatch on another branch, a fork or a
-#     tag push never reaches a job that holds a token
-#   - `build` (contents: read, no OIDC) checks out refs/heads/main, verifies
-#     the checkout is on origin/main, and runs every repository script:
-#     pnpm install, stamp, build, lint, typecheck, tests, npm pack. It hands
-#     over only the packed tarball and the stamped server.json
-#   - `publish` and `registry` hold id-token: write and never check out the
-#     repository: they publish the build's artifacts with a pinned npm and a
-#     SHA-256-pinned mcp-publisher, so no package.json script, dependency
-#     install hook or test file runs where the OIDC token can be minted
-#   - `tag` (contents: write, no OIDC) tags the commit the build resolved
-
 on:
   push:
     branches: [main]
@@ -69,8 +17,6 @@ on:
         type: boolean
         default: false
 
-# One release at a time: a push run and a scheduled run must never publish
-# the same version concurrently.
 concurrency:
   group: mcp-release
   cancel-in-progress: false
@@ -91,13 +37,9 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       exists: ${{ steps.npm.outputs.exists }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # Always the tip of main, by full ref name so a tag called "main"
-          # can never shadow the branch: a scheduled or re-run job publishes
-          # what is merged now, which is also what the deploy computes.
           ref: refs/heads/main
-          # git log over apps/mcp/ needs the history.
           fetch-depth: 0
           persist-credentials: false
 
@@ -137,8 +79,6 @@ jobs:
               echo "npm already serves post-engineer-mcp@${VERSION}: nothing to publish."
               ;;
             404)
-              # Never move `latest` back: an older apps/mcp/ PR merged after
-              # a newer one computes a lower version (mcp-release-not-older.sh).
               latest_status="$(curl -s -o "$RUNNER_TEMP/latest.json" -w '%{http_code}' --max-time 30 "https://registry.npmjs.org/post-engineer-mcp/latest" || true)"
               case "$latest_status" in
                 200) published="$(node -p "JSON.parse(require('fs').readFileSync(process.argv[1], 'utf8')).version" "$RUNNER_TEMP/latest.json")" ;;
@@ -153,15 +93,11 @@ jobs:
               echo "npm does not serve post-engineer-mcp@${VERSION} yet: publishing."
               ;;
             *)
-              # Neither answer is trustworthy: never publish on a guess. The
-              # next scheduled run asks again.
               echo "::error::npm answered HTTP ${status:-none} for post-engineer-mcp@${VERSION}; the next run retries."
               exit 1
               ;;
           esac
 
-      # Unconditional: a registry republish of a version npm already serves
-      # needs the stamped server.json too.
       - name: Stamp the release version
         run: bash .github/scripts/mcp-release-stamp.sh "${STEPS_VERSION_OUTPUTS_VERSION}"
         env:
@@ -211,8 +147,6 @@ jobs:
         working-directory: apps/mcp
         run: pnpm test
 
-      # Before npm publish: a server.json drift must stop the release before
-      # anything ships, not leave npm ahead of the registry metadata.
       - name: Verify server.json matches the package
         if: steps.npm.outputs.exists == 'false'
         working-directory: apps/mcp
@@ -258,7 +192,7 @@ jobs:
     timeout-minutes: 15
     permissions:
       contents: read
-      id-token: write # npm trusted publishing / provenance
+      id-token: write
     env:
       VERSION: ${{ needs.build.outputs.version }}
     steps:
@@ -285,10 +219,6 @@ jobs:
             }
           " "$RUNNER_TEMP/package.json"
 
-      # A tarball publish runs no lifecycle script, so nothing from the tree
-      # executes here. npm is pinned: the bundled one predates OIDC trusted
-      # publishing, and an unpinned upgrade would run whatever `latest` is
-      # next to the OIDC token.
       - name: Publish to npm (trusted publishing)
         run: |
           set -euo pipefail
@@ -296,19 +226,15 @@ jobs:
           npm install -g npm@11.6.2
           npm publish "$TARBALL" --provenance --access public
 
-  # Idempotent and run on every tick, so a tag push that failed after a
-  # successful npm publish is created by the next run instead of never.
-  # The tag marks the commit the version was computed from; the stamped
-  # package.json is never committed.
   tag:
     needs: [build, publish]
     if: ${{ !cancelled() && github.repository == 'Ryan-Carloso/post-engineer' && github.ref == 'refs/heads/main' && contains(fromJSON('["push","schedule","workflow_dispatch"]'), github.event_name) && needs.build.result == 'success' && needs.publish.result != 'failure' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
-      contents: write # push the mcp-v<version> tag
+      contents: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ needs.build.outputs.tag_sha }}
           persist-credentials: true
@@ -341,7 +267,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
-      id-token: write # MCP Registry GitHub OIDC login
+      id-token: write
     defaults:
       run:
         shell: bash
@@ -349,16 +275,11 @@ jobs:
     env:
       PKG_VERSION: ${{ needs.build.outputs.version }}
     steps:
-      # The registry reads server.json from the working directory: the one
-      # the build stamped with the version npm received.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: mcp-server-json
           path: registry
 
-      # Pinned by SHA-256 like the SHA-pinned actions: this job holds
-      # id-token: write, so a re-pointed release tag must not run here.
-      # Hash computed from the v1.8.7 tarball when it was pinned.
       - name: Install mcp-publisher
         run: |
           set -euo pipefail
@@ -366,11 +287,6 @@ jobs:
           echo "00b21004149a4ce66f0782508ae4a2bce67d1bea395a8da0bd8028159fb59579  $RUNNER_TEMP/mcp-publisher.tar.gz" | sha256sum -c -
           tar -xzf "$RUNNER_TEMP/mcp-publisher.tar.gz" mcp-publisher
 
-      # npm can take minutes to serve a just-published version, and the MCP
-      # Registry verifies the version against npm before it accepts the
-      # publish (every release from 1.39.0 to 1.42.0 failed here with a 404
-      # while the version was still propagating). Poll until npm serves it.
-      # Attempts/sleep are env-overridable for the committed test script.
       - name: Wait for npm propagation
         run: |
           set -euo pipefail
@@ -392,9 +308,6 @@ jobs:
       - name: Publish to the MCP Registry
         run: |
           set -euo pipefail
-          # The Registry re-validates the npm version on every attempt, so a
-          # transient propagation 404 is retried here as well as waited for
-          # above. Log in again per attempt: the OIDC token is short-lived.
           attempt=1
           while true; do
             if ./mcp-publisher login github-oidc && ./mcp-publisher publish; then

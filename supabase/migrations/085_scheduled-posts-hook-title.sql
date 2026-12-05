@@ -1,13 +1,3 @@
--- ============================================================================
--- 085 — scheduled_posts.hook_title: the on-screen headline of a slot's video.
---
--- A scheduled slot is rendered later by the engine, so the optional hook title
--- (a short headline over the first seconds, issue #768) must be stored with
--- the slot. NULL means no title. The check mirrors HOOK_TITLE_MAX_CHARS in
--- shared/script-segments/hook-title.ts (60); a file-parsing test pins both.
--- Idempotent: the column is guarded by IF NOT EXISTS, the check by pg_constraint.
--- ============================================================================
-
 alter table public.scheduled_posts
   add column if not exists hook_title text;
 

@@ -1,20 +1,5 @@
 name: file-size
 
-# Ratchet on source-file size: fails when a PR creates a file above the
-# line cap or grows an existing file past it.
-#
-# Diff-based: only files CHANGED in the PR diff are linted. Files already
-# above the cap are grandfathered and may only shrink — any growth past
-# the cap fails (true ratchet, no warning-only loophole).
-#
-# Scope: *.py / *.ts / *.tsx. Exempt: test files (*.test.*, *_test.*,
-# **/tests/**, **/test/**), supabase/migrations/**, lockfiles, *.md,
-# generated *.gen.<ext> and vendored CalendarCN files.
-#
-# The real cost of large files is slow mutation testing, not the line
-# count itself; this lint is the cheap static proxy of that incentive.
-# Findings become ::error annotations and fail the job.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -40,12 +25,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4 pinned 2026-09-25
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 

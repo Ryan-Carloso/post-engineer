@@ -1,21 +1,3 @@
--- ============================================================================
--- 060 — Signed video uploads for publish-by-id (issue #561).
--- A remote (HTTP) MCP caller cannot send a local video path, so it first
--- mints a short-lived signed upload: one row per upload, bound to its
--- owner, holding the storage path in the private `videos` bucket
--- ({user_id}/direct-uploads/{upload_id}.{ext} — the first-segment prefix
--- is what the bucket RLS policies from 014 match on). The caller PUTs the
--- bytes straight to storage with the signed URL, the web app verifies the
--- real content (magic bytes) and marks the row `ready`, and publish-by-id
--- consumes the row exactly once (status `ready` -> `consumed` in one
--- conditional update, so a replay or a concurrent second publish loses).
--- Rows are never reused after consumption. An abandoned pending or
--- ready row expires at `expires_at`. The next mint and the hourly
--- in-app scheduler each remove a bounded batch of those objects and
--- then delete the rows. Complete and publish still drop an object as
--- soon as that request notices it is expired or refused. Idempotent.
--- ============================================================================
-
 create table if not exists public.video_uploads (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
@@ -42,9 +24,6 @@ create index if not exists video_uploads_user_status_idx
 
 alter table public.video_uploads enable row level security;
 
--- Owner-read only. All writes go through the service role (which bypasses
--- RLS); the policy keeps direct user-JWT reads scoped to the owner, the
--- same shape as the other owner tables.
 do $$
 begin
   if not exists (

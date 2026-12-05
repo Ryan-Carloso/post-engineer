@@ -1,20 +1,5 @@
 name: verification
 
-# Mechanical verification evidence for every pull request.
-#
-# Fork-safe on purpose:
-# - trigger is pull_request (the merge commit), never the target-event
-#   variant that checks out pull-request code with this repository's secrets
-# - no `secrets` context is read
-# - checkout uses persist-credentials: false
-# - steps that execute pull-request Python blank GITHUB_TOKEN
-# - a fork token cannot write, so the comment step is skipped and the job
-#   summary still holds the evidence table
-#
-# The grader script is taken from the base commit when that commit has one,
-# so a pull request cannot silence a finding by editing the script. The pull
-# request that introduces the script is graded by its own copy and says so.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
@@ -35,13 +20,13 @@ jobs:
       pull-requests: write
     steps:
       - name: Checkout merge commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
       - name: Set up Python
-        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 pinned 2026-09-27.1.0
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -50,18 +35,10 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          # The grader runs from the base copy so a pull request cannot
-          # silence a finding by editing the script. Its interpreter must
-          # be built from the base requirements too: a pull-request
-          # requirements file could redirect the index or install a
-          # package whose install step poisons site-packages, and every
-          # later python3 in this job would run that code.
           if git cat-file -e "${BASE_SHA}:.github/scripts/requirements-validator.txt" 2>/dev/null; then
             git show "${BASE_SHA}:.github/scripts/requirements-validator.txt" > /tmp/requirements-validator.txt
             python3 -m pip install --quiet -r /tmp/requirements-validator.txt
           else
-            # The grader does not exist on the base yet; this pull request
-            # is the one introducing it, so its copy is the only source.
             python3 -m pip install --quiet -r .github/scripts/requirements-validator.txt
           fi
 
@@ -71,9 +48,6 @@ jobs:
           GITHUB_TOKEN: ""
           GH_TOKEN: ""
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          # The suites below run pull-request test code. It must not be able
-          # to poison the runner for later steps by writing BASH_ENV into
-          # GITHUB_ENV, or to append to the runner PATH.
           BASH_ENV: ""
           GITHUB_ENV: ""
           GITHUB_PATH: ""
@@ -98,10 +72,6 @@ jobs:
             --source "$source" \
             --json /tmp/honesty.json
           collect_code=$?
-          # Hash the payload now, in a shell variable no test process can
-          # rewrite: the suites below run pull-request test code on this
-          # filesystem, and the hash is the only record of what the grader
-          # actually found.
           honesty_sha=$(sha256sum /tmp/honesty.json | awk '{print $1}')
           set -e
           if [ "$collect_code" -gt 1 ]; then
@@ -134,10 +104,6 @@ jobs:
               tail -n 40 "$log" || true
             fi
           done < /tmp/suites.txt
-          # Rebuild the suite results from the exit codes recorded above in
-          # shell variables and the pytest logs on disk. A test that ran in
-          # the loop shares this filesystem and could have rewritten the
-          # file, so nothing it contains is trusted here.
           SUITE_CODES="$suite_codes" python3 - <<'PY'
           import json
           import os
@@ -157,9 +123,6 @@ jobs:
             report_code=1
           else
             if [ "$source" = "base" ]; then
-              # The suites above run pull-request test code on this
-              # filesystem, so re-extract the base grader before rendering:
-              # the copy it ran from may have been rewritten.
               rm -rf /tmp/verifier-render
               mkdir -p /tmp/verifier-render
               git archive "$base" .github/scripts/verification | tar -x -C /tmp/verifier-render
@@ -180,9 +143,6 @@ jobs:
             final=1
           fi
           echo "exit_code=${final}" >> "$GITHUB_OUTPUT"
-          # Fail here, in the step that graded: a later step cannot be
-          # trusted to do it, since pull-request test code ran above and
-          # could have poisoned the runner environment for later steps.
           if [ "$final" -ne 0 ]; then
             exit 1
           fi

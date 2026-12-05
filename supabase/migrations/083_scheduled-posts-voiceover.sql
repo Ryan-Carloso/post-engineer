@@ -1,20 +1,3 @@
--- ============================================================================
--- 083 — The 'faceless' video mode is now 'voiceover'.
---
--- "Faceless" described the images, not the render: the mode only means the
--- persona is not lip-synced on camera. The agent images may show people, and
--- agents read "faceless" as "never use a photo with a face". The mode is now
--- named for what it renders: the persona's voice over the agent images.
---
--- 1. scheduled_posts.video_type: 'faceless' rows become 'voiceover' and the
---    check pins the new value set (NOT VALID + VALIDATE, migration 056).
--- 2. scheduled_posts.faceless -> voiceover (same boolean, same default).
--- 3. scheduled_posts.faceless_material -> voiceover_material, and its check
---    is renamed to scheduled_posts_voiceover_material_check.
--- No SQL function reads these columns, so no function body changes.
--- Idempotent: every rename is guarded, the update is a no-op on rerun.
--- ============================================================================
-
 alter table public.scheduled_posts
   drop constraint if exists scheduled_posts_video_type_check;
 
