@@ -1,0 +1,164 @@
+"""Behaviour of the Modal provider in opencode-review.yml.
+
+The workflow's own shell and Python blocks are extracted and executed, so
+these tests fail when the YAML stops wiring the Modal secrets through.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[3]
+WORKFLOW = ROOT / ".github" / "workflows" / "opencode-review.yml"
+MODAL_URL = "https://example--serve.modal.run"
+MODAL_KEY = "modal-test-value"
+
+
+def workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text())
+
+
+def step(name: str) -> dict:
+    return next(s for s in workflow()["jobs"]["review"]["steps"] if s.get("name") == name)
+
+
+def heredoc(name: str) -> str:
+    return step(name)["run"].split("<<'EOF'\n", 1)[1].split("\nEOF", 1)[0]
+
+
+def clean_env(**values: str) -> dict:
+    return {"PATH": os.environ["PATH"], **values}
+
+
+def configure(tmp_path: Path, **values: str) -> dict:
+    dest = tmp_path / "opencode.json"
+    subprocess.run(
+        [sys.executable, "-c", heredoc("Configure review providers")],
+        env=clean_env(REVIEW_CONFIG=str(dest), **values),
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+    )
+    return json.loads(dest.read_text())["provider"]
+
+
+def check_keys(tmp_path: Path, **values: str) -> tuple[subprocess.CompletedProcess, str]:
+    output = tmp_path / "output"
+    output.write_text("")
+    result = subprocess.run(
+        ["bash", "-c", step("Check for review API keys")["run"]],
+        env=clean_env(GITHUB_OUTPUT=str(output), **values),
+        capture_output=True,
+        text=True,
+    )
+    return result, output.read_text()
+
+
+def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_path):
+    providers = configure(
+        tmp_path,
+        REVIEW_MODELS="modal/qwen4-35b",
+        MODAL_LLM_URL=MODAL_URL,
+        MODAL_LLM_API_KEY=MODAL_KEY,
+    )
+    assert providers["modal"]["options"] == {
+        "baseURL": "{env:MODAL_LLM_URL}/v1",
+        "apiKey": "{env:MODAL_LLM_API_KEY}",
+    }
+    assert providers["modal"]["models"]["qwen4-35b"]["limit"] == {
+        "context": 65536,
+        "output": 8192,
+    }
+
+
+def test_modal_provider_is_left_out_without_its_key(tmp_path):
+    providers = configure(
+        tmp_path, REVIEW_MODELS="modal/qwen4-35b,openrouter/a/b", OPENROUTER_API_KEY="x"
+    )
+    assert list(providers) == ["openrouter"]
+
+
+def test_other_providers_keep_their_own_key_next_to_modal(tmp_path):
+    providers = configure(
+        tmp_path,
+        REVIEW_MODELS="modal/qwen4-35b,openrouter/a/b,opencode/c",
+        MODAL_LLM_URL=MODAL_URL,
+        MODAL_LLM_API_KEY=MODAL_KEY,
+        OPENROUTER_API_KEY="x",
+        OPENCODE_ZEN_API_KEY="y",
+    )
+    assert {name: p["options"]["apiKey"] for name, p in providers.items()} == {
+        "modal": "{env:MODAL_LLM_API_KEY}",
+        "openrouter": "{env:OPENROUTER_API_KEY}",
+        "opencode": "{env:OPENCODE_ZEN_API_KEY}",
+    }
+    assert "limit" not in providers["openrouter"]["models"]["a/b"]
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [
+        ({"MODAL_LLM_URL": MODAL_URL, "MODAL_LLM_API_KEY": MODAL_KEY}, "has_modal_key=true"),
+        ({}, "has_modal_key=false"),
+    ],
+)
+def test_check_step_records_whether_modal_is_configured(tmp_path, values, expected):
+    result, output = check_keys(tmp_path, **values)
+    assert result.returncode == 0
+    assert expected in output.splitlines()
+
+
+@pytest.mark.parametrize("present", ["MODAL_LLM_URL", "MODAL_LLM_API_KEY"])
+def test_check_step_fails_when_only_one_modal_secret_is_set(tmp_path, present):
+    result, _ = check_keys(tmp_path, **{present: MODAL_KEY})
+    assert result.returncode == 1
+    assert "Set both MODAL_LLM_URL and MODAL_LLM_API_KEY, or neither." in result.stderr
+
+
+def test_scrub_step_redacts_the_modal_url_and_key(tmp_path):
+    review = tmp_path / "review.verified.md"
+    review.write_text(f"call {MODAL_URL}/v1 with {MODAL_KEY}")
+    subprocess.run(
+        [sys.executable, "-c", heredoc("Scrub secrets from review output")],
+        env=clean_env(MODAL_LLM_URL=MODAL_URL, MODAL_LLM_API_KEY=MODAL_KEY),
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    )
+    assert review.read_text() == "call ***REDACTED***/v1 with ***REDACTED***"
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "Check for review API keys",
+        "Mask provider secrets",
+        "Configure review providers",
+        "Run OpenCode review (parallel race)",
+        "Adversarial verification pass",
+        "Scrub secrets from review output",
+    ],
+)
+def test_every_step_that_needs_the_modal_secrets_receives_them(name):
+    env = step(name)["env"]
+    assert env["MODAL_LLM_URL"] == "${{ secrets.MODAL_LLM_URL }}"
+    assert env["MODAL_LLM_API_KEY"] == "${{ secrets.MODAL_LLM_API_KEY }}"
+
+
+def test_modal_secrets_are_masked_when_configured():
+    mask = step("Mask provider secrets")
+    assert "steps.check.outputs.has_modal_key == 'true'" in mask["if"]
+    assert "::add-mask::${MODAL_LLM_URL}" in mask["run"]
+    assert "::add-mask::${MODAL_LLM_API_KEY}" in mask["run"]
+
+
+def test_the_default_review_race_includes_the_modal_model():
+    chain = workflow()["env"]["REVIEW_MODELS"]
+    assert "'modal/qwen4-35b," in chain

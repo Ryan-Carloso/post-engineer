@@ -24,7 +24,10 @@ name: opencode-review
 #   capped at 12 minutes; the first attempt that ends with a Verdict line
 #   wins and the others are stopped. Free models hang for whole runs at
 #   random (the same model answers one hour and hangs the next), so the
-#   default mixes providers: two OpenCode free models, which need no secret
+#   default mixes providers: the owner's own Qwen4 35B served on Modal
+#   (modal/qwen4-35b, 64k context, skipped without its two secrets; a diff
+#   too large for that context fails there and another model wins), two
+#   OpenCode free models, which need no secret
 #   (nemotron-3.5-lightning-free, about 2.5 minutes on a real review, and
 #   flint-40b-free, about 7), plus OpenRouter's
 #   nvidia/nemotron-3-ultra-550b-a55b:free, which completed a review in CI
@@ -54,7 +57,9 @@ name: opencode-review
 #
 # Setup:
 # 1. Optional: OPENROUTER_API_KEY (OpenRouter free/paid) and/or
-#    OPENCODE_ZEN_API_KEY (paid OpenCode Zen). Review still runs with no secrets.
+#    OPENCODE_ZEN_API_KEY (paid OpenCode Zen), MODAL_LLM_URL (Modal endpoint
+#    without /v1) together with MODAL_LLM_API_KEY. Review still runs with no
+#    secrets.
 # 2. Optional repo variables: REVIEW_MODELS (comma-separated attempt list)
 
 on:
@@ -67,7 +72,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/nemotron-3.5-lightning-free,opencode/flint-40b-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
+  REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'modal/qwen4-35b,opencode/nemotron-3.5-lightning-free,opencode/flint-40b-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
   review:
@@ -90,6 +95,8 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
           # has_key is the single gate for the whole job: the review runs if
@@ -111,17 +118,27 @@ jobs:
           else
             echo "has_opencode_key=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "${MODAL_LLM_URL:-}" ] && [ -n "${MODAL_LLM_API_KEY:-}" ]; then
+            echo "has_modal_key=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "${MODAL_LLM_URL:-}" ] && [ -z "${MODAL_LLM_API_KEY:-}" ]; then
+            echo "has_modal_key=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Set both MODAL_LLM_URL and MODAL_LLM_API_KEY, or neither." >&2
+            exit 1
+          fi
           echo "has_key=true" >> "$GITHUB_OUTPUT"
-          if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ]; then
+          if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${MODAL_LLM_API_KEY:-}" ]; then
             echo "No paid provider key is set. Review will use free models only."
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true'
+        if: steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_modal_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
           # Establish log masking before any step that can print LLM output
@@ -131,6 +148,10 @@ jobs:
           echo "::add-mask::${OPENROUTER_API_KEY}"
           if [ -n "${OPENCODE_ZEN_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_ZEN_API_KEY}"
+          fi
+          if [ -n "${MODAL_LLM_API_KEY:-}" ]; then
+            echo "::add-mask::${MODAL_LLM_URL}"
+            echo "::add-mask::${MODAL_LLM_API_KEY}"
           fi
 
       - name: Install OpenCode (pinned release)
@@ -163,6 +184,8 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
           # Temp config: OPENCODE_DISABLE_PROJECT_CONFIG skips the repo's
@@ -198,7 +221,13 @@ jobs:
                   "https://opencode.ai/zen/v1",
                   "OPENCODE_ZEN_API_KEY",
               ),
+              "modal": (
+                  "Modal",
+                  "{env:MODAL_LLM_URL}/v1",
+                  "MODAL_LLM_API_KEY",
+              ),
           }
+          limits = {"modal": {"context": 65536, "output": 8192}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")
@@ -216,6 +245,9 @@ jobs:
                   },
                   "models": {model: {"name": model} for model in sorted(models)},
               }
+              if provider in limits:
+                  for entry in providers[provider]["models"].values():
+                      entry["limit"] = limits[provider]
           # apiKey is built as "{env:<KEY_VAR>}" (the braced form OpenCode
           # expects) from each provider's key variable; the workflow
           # validator checks this construction directly.
@@ -223,6 +255,8 @@ jobs:
               base_url = provider["options"]["baseURL"]
               if base_url == "https://opencode.ai/zen/v1":
                   key_var = "OPENCODE_ZEN_API_KEY"
+              elif base_url == "{env:MODAL_LLM_URL}/v1":
+                  key_var = "MODAL_LLM_API_KEY"
               else:
                   key_var = "OPENROUTER_API_KEY"
               provider["options"]["apiKey"] = "{env:%s}" % key_var
@@ -369,6 +403,8 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
@@ -427,6 +463,8 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
@@ -520,6 +558,8 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
           # Prompt-injection guard: the review is LLM output over
@@ -532,6 +572,7 @@ jobs:
           python3 - <<'EOF'
           import glob
           import os
+          modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")
           files = (
               "review.verified.md",
               "mechanical-checks.md",
@@ -557,7 +598,7 @@ jobs:
                   continue
               text = open(path, encoding="utf-8").read()
               scrubbed = False
-              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY"):
+              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY") + modal_vars:
                   key = os.environ.get(var, "")
                   if key and key in text:
                       text = text.replace(key, "***REDACTED***")

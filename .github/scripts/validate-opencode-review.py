@@ -102,9 +102,10 @@ def main() -> int:
     chain_match = re.search(r"^  REVIEW_MODELS: \$\{\{ vars\.REVIEW_MODELS \|\| '([^']+)' \}\}$", text, re.M)
     chain = chain_match.group(1).split(",") if chain_match else []
     check(
-        "REVIEW_MODELS default races the measured models across two providers",
+        "REVIEW_MODELS default races the Modal model and the measured free models",
         chain
         == [
+            "modal/qwen4-35b",
             "opencode/nemotron-3.5-lightning-free",
             "opencode/flint-40b-free",
             "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
