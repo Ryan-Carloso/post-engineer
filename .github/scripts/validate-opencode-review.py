@@ -10,8 +10,8 @@ Guards the design decisions of the OpenCode review workflow:
 - the job always runs (free OpenCode models need no secret); each paid tier
   is skipped when its key is missing (secret gating via step outputs); only a
   half-configured Modal pair fails it
-- the primary model is never beaten by a reserve and no free model replaces
-  its review
+- the primary model is never beaten by a reserve
+- one review race, no second model pass
 - both keys masked in logs and scrubbed from review.md before the comment
   is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
@@ -74,8 +74,8 @@ def main() -> int:
         "opencode run" not in "\n".join(
             line for line in text.splitlines() if not line.lstrip().startswith("#")
         )
-        and text.count(".github/scripts/review-race.sh .github/review/") == 2,
-        "pass 1 and pass 2 must both race, a single hung model stalls the job",
+        and text.count(".github/scripts/review-race.sh .github/review/") == 1,
+        "the review must race, a single hung model stalls the job",
     )
     check(
         "does not use a `--standalone` flag",
@@ -115,13 +115,6 @@ def main() -> int:
         f"chain={chain}",
     )
     check(
-        "pass 2 races every other REVIEW_MODELS entry, never the pass-1 winner",
-        '[ "$candidate" != "$pass1_model" ]' in text
-        and '"PR #$PR_NUMBER verify" verify "$verify_models"' in text
-        and "REVIEW_MODEL_VERIFY" not in text,
-    )
-
-    check(
         "no OPENROUTER_MODEL paid z-ai default",
         "OPENROUTER_MODEL: z-ai/glm-5.3-flash" not in text,
     )
@@ -142,7 +135,7 @@ def main() -> int:
         "the chain is the static REVIEW_MODELS list",
     )
     check(
-        "pass 1 reads attempts from REVIEW_MODELS",
+        "the race reads attempts from REVIEW_MODELS",
         '"PR #$PR_NUMBER review" attempt "$REVIEW_MODELS"' in text,
     )
     check(
@@ -184,23 +177,21 @@ def main() -> int:
         and 'first_timeout="${REVIEW_FIRST_TIMEOUT:-20m}"' in race,
     )
     check(
-        "no free model replaces the primary model review",
-        '[ "$pass1_model" = "$REVIEW_PRIMARY_MODEL" ]' in text
-        and "Holding ${attempts[$i]} in reserve" in race,
+        "a reserve never beats the primary model",
+        "Holding ${attempts[$i]} in reserve" in race,
     )
     attempt_minutes = 12
     primary_minutes = 20
     head_start_minutes = 8
     overhead_minutes = 5
-    pass_one_minutes = max(primary_minutes, head_start_minutes + attempt_minutes)
-    required_minutes = pass_one_minutes + attempt_minutes + overhead_minutes
+    race_minutes = max(primary_minutes, head_start_minutes + attempt_minutes)
+    required_minutes = race_minutes + overhead_minutes
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
     check(
-        "job timeout covers parallel pass 1 plus pass 2",
+        "job timeout covers the review race",
         timeout_minutes >= required_minutes,
-        f"timeout-minutes is {timeout_minutes}; parallel pass 1 plus pass 2 "
-        f"need at least {required_minutes}m",
+        f"timeout-minutes is {timeout_minutes}; the review race needs at least {required_minutes}m",
     )
     check(
         "review is not skipped when paid keys are missing",
@@ -237,17 +228,10 @@ def main() -> int:
         "APPROVE requires zero ### headings",
         "zero `###` headings" in prompt and "No material findings." in prompt,
     )
-    verify_prompt = (prompt_path.parent / "verify-prompt.md").read_text()
-    check(
-        "verify-prompt has no APPROVE_WITH_NITS verdict",
-        "APPROVE_WITH_NITS" not in verify_prompt
-        and "Verdict: APPROVE | REQUEST_CHANGES" in verify_prompt,
-    )
     review_dir = prompt_path.parent
     english = "Write the entire review in English."
     for name in (
         "review-prompt.md",
-        "verify-prompt.md",
         "review-checklist.md",
         "review-instructions.md",
     ):
@@ -261,12 +245,8 @@ def main() -> int:
         "verify-review-grounding.py" in text,
     )
     check(
-        "pass 1 grounding receives the changed-file list",
-        "review.md pass1.md --context pr-context.md --files pr-files.txt" in text,
-    )
-    check(
-        "pass 2 grounding receives the changed-file list",
-        "pass2-raw.md pass2.md --context pr-context.md --files pr-files.txt" in text,
+        "grounding receives the changed-file list",
+        "review.md review.verified.md --context pr-context.md --files pr-files.txt" in text,
     )
     check(
         "mechanical checks script invoked in workflow",

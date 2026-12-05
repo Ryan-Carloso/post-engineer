@@ -409,7 +409,6 @@ def test_review_prompts_require_english():
     required = "Write the entire review in English."
     for name in (
         "review-prompt.md",
-        "verify-prompt.md",
         "review-checklist.md",
         "review-instructions.md",
     ):
@@ -419,10 +418,9 @@ def test_review_prompts_require_english():
 
 def test_review_verdict_has_no_approve_with_nits():
     review_dir = SCRIPTS_DIR.parent / "review"
-    for name in ("review-prompt.md", "verify-prompt.md"):
-        text = (review_dir / name).read_text(encoding="utf-8")
-        assert "APPROVE_WITH_NITS" not in text, name
-        assert "Verdict: APPROVE | REQUEST_CHANGES" in text, name
+    text = (review_dir / "review-prompt.md").read_text(encoding="utf-8")
+    assert "APPROVE_WITH_NITS" not in text
+    assert "Verdict: APPROVE | REQUEST_CHANGES" in text
 
 
 def _git_show(sha: str, path: str) -> str | None:

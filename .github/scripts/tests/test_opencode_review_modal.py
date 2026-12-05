@@ -144,7 +144,6 @@ def test_scrub_step_redacts_the_modal_url_and_key(tmp_path):
         "Mask provider secrets",
         "Configure review providers",
         "Run OpenCode review (parallel race)",
-        "Adversarial verification pass",
         "Scrub secrets from review output",
     ],
 )
@@ -184,42 +183,38 @@ def test_pass_one_gives_modal_the_head_start_only_when_configured(tmp_path, valu
     assert result.stdout.splitlines()[-1] == expected
 
 
-def test_verification_never_hands_the_first_model_a_head_start():
-    assert "REVIEW_FIRST_MODEL" not in step("Adversarial verification pass")["run"]
+def test_the_review_is_a_single_race_with_no_second_pass():
+    steps = workflow()["jobs"]["review"]["steps"]
+    racing = [s["name"] for s in steps if "review-race.sh" in s.get("run", "")]
+    assert racing == ["Run OpenCode review (parallel race)"]
+    assert not (ROOT / ".github" / "review" / "verify-prompt.md").exists()
 
 
-def run_pass_two_gate(tmp_path: Path, winner: str) -> subprocess.CompletedProcess:
-    (tmp_path / "pr-files.txt").write_text("apps/web/lib/api.ts\n")
-    (tmp_path / "pass1.md").write_text("### MAJOR: something\n")
-    (tmp_path / "review-meta.env").write_text(f"PASS1_MODEL={winner}\nPASS2_MODEL=pending\n")
-    run = step("Adversarial verification pass")["run"].replace("sed -i ", "sed -i.bak ")
-    stub = tmp_path / ".github" / "scripts"
-    stub.mkdir(parents=True)
-    (stub / "review-race.sh").write_text("#!/usr/bin/env bash\necho raced >> raced\nexit 1\n")
-    (stub / "review-race.sh").chmod(0o755)
-    return subprocess.run(
-        ["bash", "-c", run],
+def test_the_grounded_review_is_the_text_that_gets_posted():
+    run = step("Verify review grounding")["run"]
+    assert "review.md review.verified.md --context pr-context.md --files pr-files.txt" in run
+
+
+@pytest.mark.parametrize(("free", "banner"), [("true", True), ("false", False)])
+def test_the_comment_names_the_single_review_model(tmp_path, free, banner):
+    (tmp_path / "review-meta.env").write_text(f"REVIEW_MODEL=own/model\nREVIEW_FREE={free}\n")
+    for name in ("review.verified.md", "mechanical-checks.md", "heuristics.md"):
+        (tmp_path / name).write_text(f"body of {name}\n")
+    gh = tmp_path / "gh"
+    gh.write_text("#!/usr/bin/env bash\nexit 0\n")
+    gh.chmod(0o755)
+    subprocess.run(
+        ["bash", "-c", step("Post review as a new PR comment")["run"]],
         cwd=tmp_path,
-        env=clean_env(
-            REVIEW_PRIMARY_MODEL="own/model", REVIEW_MODELS="free/a,free/b", PR_NUMBER="1"
-        ),
+        env={"PATH": f"{tmp_path}:{os.environ['PATH']}", "PR_NUMBER": "1", "HEAD_SHA": "abcdef012345"},
+        check=True,
         capture_output=True,
-        text=True,
     )
-
-
-def test_a_free_model_never_replaces_the_primary_model_review(tmp_path):
-    result = run_pass_two_gate(tmp_path, "own/model")
-    assert result.returncode == 0, result.stderr
-    assert not (tmp_path / "raced").exists()
-    assert (tmp_path / "review.verified.md").read_text() == "### MAJOR: something\n"
-    assert "PASS2_MODEL=skipped" in (tmp_path / "review-meta.env").read_text()
-
-
-def test_a_free_pass_one_is_still_verified(tmp_path):
-    result = run_pass_two_gate(tmp_path, "free/a")
-    assert result.returncode == 1
-    assert (tmp_path / "raced").read_text() == "raced\n"
+    comment = (tmp_path / "comment.md").read_text()
+    assert "Review model: `own/model`." in comment
+    assert "Pass 2" not in comment
+    assert ("Low-confidence review" in comment) is banner
+    assert "body of review.verified.md" in comment
 
 
 def test_a_half_configured_modal_pair_is_documented_as_fatal():

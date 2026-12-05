@@ -32,7 +32,7 @@ Never widen an allowlist, ignore list, exclusion, threshold or entry list, and n
 
 - **A finding that names an invariant becomes a gate, not a one-off fix.** Default to a regression test that fails with the fix reverted. Promote it to a repo-wide checker only if it passes the whole repository with no new allowlist entry — needing one means it was an incident; keep the test. A finding that cannot be pinned mechanically is said so in the PR body.
 - The AI reviewer often cites stale lines and invents contracts: grep the cited code before changing anything; decline false positives. A red review job with no findings is usually throttling — re-run.
-- Local review: `opencode run --agent reviewer` with a free model (`opencode/nemotron-3.5-lightning-free` or `opencode/flint-40b-free`). CI races every `REVIEW_MODELS` entry (`opencode-review.yml`, `.github/scripts/review-race.sh`) and keeps the first review with a Verdict line.
+- Local review: `opencode run --agent reviewer` with a free model (`opencode/nemotron-3.5-lightning-free` or `opencode/flint-40b-free`). CI runs one review race (`opencode-review.yml`, `.github/scripts/review-race.sh`): `REVIEW_PRIMARY_MODEL` goes first, `REVIEW_MODELS` join as reserves when it fails or runs long, and a reserve review is posted only if the primary delivers none with a Verdict line. There is no second model pass, so grep every finding.
 
 ## PR body
 

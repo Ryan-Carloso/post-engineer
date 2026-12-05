@@ -20,7 +20,7 @@ name: opencode-review
 #   instructions live in a temp OPENCODE_CONFIG / OPENCODE_CONFIG_DIR so the
 #   committed opencode.json is not rewritten and the 190KB review-learnings
 #   file is not injected into the prompt.
-# - In pass 1 the owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL,
+# - The owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL,
 #   256k context, high reasoning, skipped without its two secrets) runs
 #   alone, capped at 20 minutes. The REVIEW_MODELS race starts when it
 #   fails, or after 8 minutes as a reserve: a reserve result is held and
@@ -35,12 +35,8 @@ name: opencode-review
 #   nvidia/nemotron-3-ultra-550b-a55b:free, which completed a review in CI
 #   while the OpenCode free models hung. An attempt with no Verdict line is
 #   discarded.
-# - A second pass races every REVIEW_MODELS entry except the pass-1 winner,
-#   so a model never verifies its own review, and confirms or refutes pass
-#   1. It is skipped when the primary model won pass 1, so a free model never
-#   replaces its review, and when the diff is docs/assets-only and pass 1 has
-#   no CRITICAL/MAJOR. If pass 2 fails or drops every finding, the comment
-#   keeps pass 1. Both races run .github/scripts/review-race.sh.
+# - There is one review race, no second model pass. The race runs
+#   .github/scripts/review-race.sh.
 # - Findings are mechanically grounded: verify-review-grounding.py accepts a
 #   backticked Location, re-anchors line numbers from the verbatim quote, and
 #   exits 1 when every finding is unverified. Unmatched findings are still
@@ -56,7 +52,7 @@ name: opencode-review
 # - Posts the review as a new PR comment on every push (the header carries
 #   the head SHA), so each review round stays visible instead of overwriting
 #   the previous one. A low-confidence banner is added only when the posted
-#   pass came from a free model (exact id match, not a substring).
+#   review came from a free model (exact id match, not a substring).
 #
 # Setup:
 # 1. Optional: OPENROUTER_API_KEY (OpenRouter free/paid) and/or
@@ -81,9 +77,9 @@ env:
 jobs:
   review:
     runs-on: ubuntu-latest
-    # Pass 1 (primary model capped at 20m, reserves from minute 8 with a 12m cap)
-    # and pass 2 (12m), plus install/post overhead. The validator recomputes this.
-    timeout-minutes: 40
+    # One race (primary model capped at 20m, reserves from minute 8 with a 12m
+    # cap), plus install/post overhead. The validator recomputes this.
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
@@ -406,7 +402,7 @@ jobs:
             > pr-context.md
 
       - name: Run OpenCode review (parallel race)
-        id: pass1
+        id: review
         if: steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
@@ -440,18 +436,15 @@ jobs:
             free=true
           fi
           cat > review-meta.env <<EOF
-          PASS1_MODEL=$chosen
-          PASS1_FREE=$free
-          POSTED_MODEL=$chosen
-          POSTED_FREE=$free
-          PASS2_MODEL=pending
+          REVIEW_MODEL=$chosen
+          REVIEW_FREE=$free
           EOF
           echo "model=$chosen" >> "$GITHUB_OUTPUT"
           wc -c review.md
 
       - name: Verify review grounding
         id: grounding
-        if: steps.check.outputs.has_key == 'true' && steps.pass1.outcome == 'success'
+        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         run: |
           set -euo pipefail
           # Anti-hallucination gate. Exit 1 means no finding could be grounded
@@ -461,113 +454,10 @@ jobs:
           # final step fails the job.
           set +e
           python3 .github/scripts/verify-review-grounding.py \
-            review.md pass1.md --context pr-context.md --files pr-files.txt
+            review.md review.verified.md --context pr-context.md --files pr-files.txt
           status=$?
           set -e
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          cp pass1.md review.verified.md
-
-      - name: Adversarial verification pass
-        id: pass2
-        if: steps.check.outputs.has_key == 'true' && steps.pass1.outcome == 'success'
-        continue-on-error: true
-        env:
-          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
-          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          update_meta() {
-            local key="$1"
-            local value="$2"
-            if grep -q "^${key}=" review-meta.env; then
-              sed -i "s|^${key}=.*|${key}=${value}|" review-meta.env
-            else
-              echo "${key}=${value}" >> review-meta.env
-            fi
-          }
-          is_free() {
-            [[ "$1" == *-free || "$1" == *:free ]]
-          }
-          # Docs, images, lockfiles, and docs/* are not code. Workflow YAML,
-          # apps/, supabase/, and .github/ still get pass 2.
-          code=false
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            case "$file" in
-              *.md|*.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg|*.mp4|*.lock|*lock.yaml|docs/*)
-                ;;
-              *)
-                code=true
-                ;;
-            esac
-          done < pr-files.txt
-          has_major=false
-          if grep -qE '^### (CRITICAL|MAJOR):' pass1.md; then
-            has_major=true
-          fi
-          pass1_model=$(sed -n 's/^PASS1_MODEL=//p' review-meta.env)
-          verify_models=""
-          IFS=',' read -r -a candidates <<< "$REVIEW_MODELS"
-          for candidate in "${candidates[@]}"; do
-            candidate="${candidate// /}"
-            if [ -n "$candidate" ] && [ "$candidate" != "$pass1_model" ]; then
-              verify_models="${verify_models:+$verify_models,}$candidate"
-            fi
-          done
-          if [ "$pass1_model" = "$REVIEW_PRIMARY_MODEL" ]; then
-            echo "Skipping pass 2: a free model never replaces the $REVIEW_PRIMARY_MODEL review."
-            cp pass1.md review.verified.md
-            update_meta PASS2_MODEL skipped
-            exit 0
-          fi
-          if [ -z "$verify_models" ] || { [ "$code" != true ] && [ "$has_major" != true ]; }; then
-            echo "Skipping pass 2 (other models: ${verify_models:-none}, code=$code, has_major=$has_major)."
-            cp pass1.md review.verified.md
-            update_meta PASS2_MODEL skipped
-            exit 0
-          fi
-          if ! .github/scripts/review-race.sh .github/review/verify-prompt.md \
-            "PR #$PR_NUMBER verify" verify "$verify_models" \
-            pr.diff pr-context.md .github/review/review-checklist.md pass1.md; then
-            echo "Pass 2 produced no verification; keeping pass 1." >&2
-            exit 1
-          fi
-          verify=$(cat verify-winner.txt)
-          cp verify-winner.md pass2-raw.md
-          cp verify-winner.stderr.txt pass2-stderr.txt
-          set +e
-          python3 .github/scripts/verify-review-grounding.py \
-            pass2-raw.md pass2.md --context pr-context.md --files pr-files.txt
-          ground_rc=$?
-          set -e
-          # An all-unverified pass 2 must not replace a grounded pass 1.
-          if [ "$ground_rc" -ne 0 ] || [ ! -s pass2.md ]; then
-            echo "Pass 2 grounding failed; keeping pass 1." >&2
-            exit 1
-          fi
-          cp pass2.md review.verified.md
-          update_meta PASS2_MODEL "$verify"
-          update_meta POSTED_MODEL "$verify"
-          if is_free "$verify"; then
-            update_meta POSTED_FREE true
-          else
-            update_meta POSTED_FREE false
-          fi
-
-      - name: Fall back to pass 1 when verification fails
-        if: steps.check.outputs.has_key == 'true' && steps.pass2.outcome == 'failure'
-        run: |
-          set -euo pipefail
-          cp pass1.md review.verified.md
-          pass1_model=$(sed -n 's/^PASS1_MODEL=//p' review-meta.env)
-          pass1_free=$(sed -n 's/^PASS1_FREE=//p' review-meta.env)
-          sed -i "s|^PASS2_MODEL=.*|PASS2_MODEL=fell-back-to-pass-1|" review-meta.env
-          sed -i "s|^POSTED_MODEL=.*|POSTED_MODEL=${pass1_model}|" review-meta.env
-          sed -i "s|^POSTED_FREE=.*|POSTED_FREE=${pass1_free}|" review-meta.env
 
       - name: Scrub secrets from review output
         id: scrub
@@ -585,7 +475,7 @@ jobs:
           # in the logs by the earlier "Mask provider secrets" step; here
           # scrub any occurrence of either key value from the verified review
           # and the mechanical checks output before they become a permanent
-          # public PR comment. Raw pass files are scrubbed too, before the
+          # public PR comment. Raw review files are scrubbed too, before the
           # artifact upload.
           python3 - <<'EOF'
           import glob
@@ -596,19 +486,13 @@ jobs:
               "mechanical-checks.md",
               "heuristics.md",
               "review.md",
-              "pass1.md",
-              "pass2.md",
-              "pass2-raw.md",
               "review-raw.md",
               "review-stderr.txt",
-              "pass2-stderr.txt",
           )
           files += tuple(
               sorted(
                   glob.glob("attempt-*.md")
                   + glob.glob("attempt-*.stderr.txt")
-                  + glob.glob("verify-*.md")
-                  + glob.glob("verify-*.stderr.txt")
               )
           )
           for path in files:
@@ -638,19 +522,14 @@ jobs:
           path: |
             pr-context.md
             review.md
-            pass1.md
-            pass2-raw.md
             review.verified.md
             heuristics.md
             review-stderr.txt
-            pass2-stderr.txt
             attempt-*.md
             attempt-*.stderr.txt
-            verify-*.md
-            verify-*.stderr.txt
 
       - name: Post review as a new PR comment
-        if: steps.check.outputs.has_key == 'true' && steps.pass1.outcome == 'success'
+        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -659,9 +538,8 @@ jobs:
           set -euo pipefail
           HEAD_SHORT="${HEAD_SHA:0:7}"
           MARKER="<!-- opencode-review -->"
-          pass1_model=$(sed -n 's/^PASS1_MODEL=//p' review-meta.env)
-          pass2_model=$(sed -n 's/^PASS2_MODEL=//p' review-meta.env)
-          posted_free=$(sed -n 's/^POSTED_FREE=//p' review-meta.env)
+          review_model=$(sed -n 's/^REVIEW_MODEL=//p' review-meta.env)
+          review_free=$(sed -n 's/^REVIEW_FREE=//p' review-meta.env)
           # A new comment per push (never updated in place): each review round
           # stays visible as its own comment, with the head SHA in the header
           # so it is clear which push the review covers. The low-confidence
@@ -671,8 +549,8 @@ jobs:
             echo "$MARKER"
             echo "## OpenCode review — ${HEAD_SHORT}"
             echo ""
-            echo "Pass 1 model: \`${pass1_model}\`. Pass 2 model: \`${pass2_model}\`."
-            if [ "$posted_free" = "true" ]; then
+            echo "Review model: \`${review_model}\`."
+            if [ "$review_free" = "true" ]; then
               echo ""
               echo "> Low-confidence review: the posted findings came from a free model."
             fi
@@ -693,8 +571,8 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          if [ "${{ steps.pass1.outcome }}" != "success" ]; then
-            echo "Pass 1 produced no review." >&2
+          if [ "${{ steps.review.outcome }}" != "success" ]; then
+            echo "No model produced a review." >&2
             fail=1
           fi
           if [ "${STEPS_MECHANICAL_OUTPUTS_STATUS}" != "0" ]; then
@@ -705,7 +583,7 @@ jobs:
             echo "Review grounding could not match any finding — see the unverified section in the posted comment. Treat this PR as NOT reviewed." >&2
             fail=1
           fi
-          if [ ! -f review.verified.md ] && [ "${{ steps.pass1.outcome }}" = "success" ]; then
+          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
             echo "No verified review was produced." >&2
             fail=1
           fi
