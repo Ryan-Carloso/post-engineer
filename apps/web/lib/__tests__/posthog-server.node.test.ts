@@ -7,6 +7,9 @@ import {
   getPostHogServer,
   isPostHogServerConfigured,
 } from '@/lib/posthog-server';
+import { findRepoRoot } from '@/test/repo-root';
+
+const WEB_ROOT = path.join(findRepoRoot(import.meta.url), 'apps', 'web');
 
 describe('getPostHogServer (node runtime)', () => {
   const originalEnv = { ...process.env };
@@ -40,7 +43,7 @@ describe('getPostHogServer (node runtime)', () => {
   });
 
   it('is built on posthog-node, never posthog-js', () => {
-    const source = readFileSync(path.resolve(process.cwd(), 'lib/posthog-server.ts'), 'utf8');
+    const source = readFileSync(path.resolve(WEB_ROOT, 'lib/posthog-server.ts'), 'utf8');
     expect(source).not.toContain("from 'posthog-js'");
     expect(source).not.toContain('from "posthog-js"');
     expect(source).not.toMatch(/^\s*import .* from ['"]posthog-node['"]/m);
@@ -138,7 +141,7 @@ describe('capture delivery (posthog-node v5 has no automatic flush)', () => {
   });
 
   it('does not pass the stale flushAt option (ignored by posthog-node v5)', () => {
-    const source = readFileSync(path.resolve(process.cwd(), 'lib/posthog-server.ts'), 'utf8');
+    const source = readFileSync(path.resolve(WEB_ROOT, 'lib/posthog-server.ts'), 'utf8');
     expect(source).not.toMatch(/flushAt\s*:/);
   });
 });

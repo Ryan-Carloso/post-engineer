@@ -10,7 +10,7 @@
     "dev:web": "pnpm exec nx dev web",
     "build": "node scripts/sync-contracts.mjs && pnpm exec nx build web",
     "test": "pnpm exec nx run-many -t test",
-    "lint": "node .github/scripts/comments/check.mjs && pnpm exec nx run-many -t lint",
+    "lint": "node .github/scripts/comments/check.mjs && pnpm lint:dead-code && pnpm exec nx run-many -t lint",
     "lint:comments": "node .github/scripts/comments/check.mjs",
     "lint:comments:fix": "node .github/scripts/comments/check.mjs --fix",
     "lint:dead-code": "knip --no-progress && node .github/scripts/dead-code/contracts.mjs",
@@ -37,7 +37,10 @@
       "@eslint/eslintrc>minimatch": "3.1.5",
       "js-yaml@4.1.0": "^4.3.2",
       "qs@<6.16.1": "^6.16.1",
-      "cross-spawn@<7.1.0": "^7.1.0"
+      "cross-spawn@<7.1.0": "^7.1.0",
+      "dompurify@<3.5.0": "^3.5.1",
+      "glob@<14.0.6": "^14.0.6",
+      "@cypress/code-coverage>nyc": "^18.0.0"
     }
   }
 }

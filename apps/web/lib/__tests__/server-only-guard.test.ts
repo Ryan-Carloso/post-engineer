@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findRepoRoot } from '@/test/repo-root';
+
+const WEB_ROOT = path.join(findRepoRoot(import.meta.url), 'apps', 'web');
 
 const SERVER_ONLY_MODULES: readonly string[] = [
   'lib/token-crypto.ts',
@@ -18,7 +21,7 @@ const SERVER_ONLY_MODULES: readonly string[] = [
 
 describe('server-only guard', () => {
   it.each(SERVER_ONLY_MODULES)('%s declares import "server-only"', (relativePath) => {
-    const source = readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
+    const source = readFileSync(path.resolve(WEB_ROOT, relativePath), 'utf8');
     expect(source).toMatch(/^import 'server-only';$/m);
   });
 
@@ -33,7 +36,7 @@ describe('server-only guard', () => {
       'lib/media/upload-schema.ts',
     ];
     for (const relativePath of sharedModules) {
-      const source = readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
+      const source = readFileSync(path.resolve(WEB_ROOT, relativePath), 'utf8');
       expect(source, `${relativePath} should not import server-only`).not.toMatch(
         /import 'server-only';/,
       );
@@ -46,7 +49,7 @@ describe('server-only guard', () => {
       'app/login/page.tsx',
     ];
     for (const relativePath of clientComponents) {
-      const source = readFileSync(path.resolve(process.cwd(), relativePath), 'utf8');
+      const source = readFileSync(path.resolve(WEB_ROOT, relativePath), 'utf8');
       expect(
         source,
         `${relativePath} must import lib/client-logger, not lib/logger`,

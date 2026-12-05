@@ -95,3 +95,5 @@ describe('3Speak — conectar conta na página de contas', () => {
     cy.get('[data-testid="threespeak-password-input"]').should('have.value', '');
   });
 });
+
+export {};

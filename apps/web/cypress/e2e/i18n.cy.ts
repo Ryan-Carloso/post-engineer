@@ -80,3 +80,5 @@ describe('i18n — troca de idioma via UI', () => {
     cy.contains('a', 'Redes').should('be.visible');
   });
 });
+
+export {};

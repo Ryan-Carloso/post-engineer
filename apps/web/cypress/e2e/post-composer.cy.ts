@@ -135,3 +135,5 @@ describe('web post composer', () => {
     cy.screenshot('post-composer-mobile-pt', { capture: 'viewport' });
   });
 });
+
+export {};

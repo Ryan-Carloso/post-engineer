@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -232,6 +233,28 @@ test('findings are reported as GitHub annotations under GITHUB_ACTIONS and as fi
   } finally {
     if (previous === undefined) delete process.env.GITHUB_ACTIONS;
     else process.env.GITHUB_ACTIONS = previous;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('without file arguments it scans tracked and new untracked files, skipping ignored ones and symlinks', () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'comments-'));
+  const previous = process.env.GITHUB_ACTIONS;
+  delete process.env.GITHUB_ACTIONS;
+  try {
+    const git = (...args) => execFileSync('git', args, { cwd: dir, stdio: 'ignore' });
+    git('init', '-q');
+    fs.writeFileSync(path.join(dir, '.gitignore'), 'ignored.ts\n');
+    fs.writeFileSync(path.join(dir, 'tracked.ts'), '// tracked\nexport const a = 1;\n');
+    git('add', 'tracked.ts', '.gitignore');
+    fs.writeFileSync(path.join(dir, 'fresh.ts'), '// fresh\nexport const b = 1;\n');
+    fs.writeFileSync(path.join(dir, 'ignored.ts'), '// ignored\nexport const c = 1;\n');
+    fs.symlinkSync('fresh.ts', path.join(dir, 'link.ts'));
+    const logs = [];
+    assert.equal(run([], dir, (line) => logs.push(line)), 1);
+    assert.deepEqual(logs.filter((line) => line.includes(': comment:')).sort(), ['fresh.ts:1: comment: // fresh', 'tracked.ts:1: comment: // tracked']);
+  } finally {
+    if (previous !== undefined) process.env.GITHUB_ACTIONS = previous;
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

@@ -53,7 +53,7 @@ describe('describeClone', () => {
 describe('the repository', () => {
   const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 
-  it('keeps the thresholds the AGENTS.md rule names', () => {
+  it('keeps the duplication thresholds at 100 tokens and 10 lines', () => {
     const config = JSON.parse(readFileSync(path.join(root, CONFIG_PATH), 'utf8'));
     assert.equal(config.minTokens, 100);
     assert.equal(config.minLines, 10);
