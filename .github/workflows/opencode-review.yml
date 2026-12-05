@@ -20,15 +20,16 @@ name: opencode-review
 #   instructions live in a temp OPENCODE_CONFIG / OPENCODE_CONFIG_DIR so the
 #   committed opencode.json is not rewritten and the 190KB review-learnings
 #   file is not injected into the prompt.
+# - In pass 1 the owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL,
+#   256k context, high reasoning, skipped without its two secrets) runs
+#   alone, capped at 20 minutes. The REVIEW_MODELS race starts when it
+#   fails, or after 8 minutes as a reserve: a reserve result is held and
+#   used only if the primary model fails or hits its cap.
 # - Review models (REVIEW_MODELS, comma-separated) run in parallel, each
 #   capped at 12 minutes; the first attempt that ends with a Verdict line
 #   wins and the others are stopped. Free models hang for whole runs at
 #   random (the same model answers one hour and hangs the next), so the
-#   In pass 1 the owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL, 128k
-#   context, high reasoning, skipped without its two secrets) runs alone; the REVIEW_MODELS
-#   race starts when it fails or after a 10-minute head start. Pass 2 races
-#   REVIEW_MODELS only, so Qwen never verifies. The default race
-#   mixes providers: two OpenCode free models, which need no secret
+#   default race mixes providers: two OpenCode free models, which need no secret
 #   (nemotron-3.5-lightning-free, about 2.5 minutes on a real review, and
 #   flint-40b-free, about 7), plus OpenRouter's
 #   nvidia/nemotron-3-ultra-550b-a55b:free, which completed a review in CI
@@ -36,8 +37,9 @@ name: opencode-review
 #   discarded.
 # - A second pass races every REVIEW_MODELS entry except the pass-1 winner,
 #   so a model never verifies its own review, and confirms or refutes pass
-#   1. It is skipped when the diff is docs/assets-only and pass 1 has no
-#   CRITICAL/MAJOR. If pass 2 fails or drops every finding, the comment
+#   1. It is skipped when the primary model won pass 1, so a free model never
+#   replaces its review, and when the diff is docs/assets-only and pass 1 has
+#   no CRITICAL/MAJOR. If pass 2 fails or drops every finding, the comment
 #   keeps pass 1. Both races run .github/scripts/review-race.sh.
 # - Findings are mechanically grounded: verify-review-grounding.py accepts a
 #   backticked Location, re-anchors line numbers from the verbatim quote, and
@@ -79,8 +81,8 @@ env:
 jobs:
   review:
     runs-on: ubuntu-latest
-    # Pass 1 (10m head start, then parallel attempts with a 12m cap) and pass 2 (12m),
-    # plus install/post overhead. The validator recomputes this.
+    # Pass 1 (primary model capped at 20m, reserves from minute 8 with a 12m cap)
+    # and pass 2 (12m), plus install/post overhead. The validator recomputes this.
     timeout-minutes: 40
     permissions:
       contents: read
@@ -104,7 +106,8 @@ jobs:
           # has_key is the single gate for the whole job: the review runs if
           # ANY provider key is configured or not at all (free OpenCode
           # models need no secret). Per-tier outputs let the review step
-          # skip the tiers whose key is missing.
+          # skip the tiers whose key is missing. A half-configured Modal pair fails the job
+          # on purpose: one secret without the other is a setup mistake.
           if [ -z "${ZAI_API_KEY:-}" ]; then
             echo "has_zai_key=false" >> "$GITHUB_OUTPUT"
           else
@@ -231,7 +234,7 @@ jobs:
                   "MODAL_LLM_API_KEY",
               ),
           }
-          limits = {"modal": {"context": 131072, "output": 32768}}
+          limits = {"modal": {"context": 262144, "output": 32768}}
           model_options = {"modal": {"reasoningEffort": "high"}}
           for provider, models in groups.items():
               if provider not in endpoints:
@@ -515,6 +518,12 @@ jobs:
               verify_models="${verify_models:+$verify_models,}$candidate"
             fi
           done
+          if [ "$pass1_model" = "$REVIEW_PRIMARY_MODEL" ]; then
+            echo "Skipping pass 2: a free model never replaces the $REVIEW_PRIMARY_MODEL review."
+            cp pass1.md review.verified.md
+            update_meta PASS2_MODEL skipped
+            exit 0
+          fi
           if [ -z "$verify_models" ] || { [ "$code" != true ] && [ "$has_major" != true ]; }; then
             echo "Skipping pass 2 (other models: ${verify_models:-none}, code=$code, has_major=$has_major)."
             cp pass1.md review.verified.md

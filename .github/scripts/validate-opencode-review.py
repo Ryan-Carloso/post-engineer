@@ -8,7 +8,10 @@ Guards the design decisions of the OpenCode review workflow:
 - static model chain in REVIEW_MODELS: two OpenCode free models measured on
   the real review prompt, 12 minutes per attempt
 - the job always runs (free OpenCode models need no secret); each paid tier
-  is skipped when its key is missing (secret gating via step outputs)
+  is skipped when its key is missing (secret gating via step outputs); only a
+  half-configured Modal pair fails it
+- the primary model is never beaten by a reserve and no free model replaces
+  its review
 - both keys masked in logs and scrubbed from review.md before the comment
   is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
@@ -161,7 +164,7 @@ def main() -> int:
     check(
         "the race stops the losing attempts",
         'kill -- "-$(cat "$prefix-$i.pid")"' in race
-        and "setsid timeout 12m opencode run" in race,
+        and 'setsid timeout "$limit" opencode run' in race,
     )
     check(
         "parallel attempts use separate OpenCode data dirs",
@@ -169,18 +172,28 @@ def main() -> int:
     )
     check(
         "each race attempt is capped at 12m",
-        race.count("timeout 12m opencode run") == 1,
+        race.count("opencode run \\") == 1
+        and race.count("local limit=12m") == 1
+        and 'start_attempt "$i" "${attempts[$i]}" "$limit"' in race,
         "a working review finishes in under 10 minutes; a hung model must not hold the job longer",
     )
     check(
         "the primary model gets a bounded head start",
         "REVIEW_PRIMARY_MODEL: modal/qwen4-35b" in text
-        and 'head_start="${REVIEW_HEAD_START_SECONDS:-600}"' in race,
+        and 'head_start="${REVIEW_HEAD_START_SECONDS:-480}"' in race
+        and 'first_timeout="${REVIEW_FIRST_TIMEOUT:-20m}"' in race,
+    )
+    check(
+        "no free model replaces the primary model review",
+        '[ "$pass1_model" = "$REVIEW_PRIMARY_MODEL" ]' in text
+        and "Holding ${attempts[$i]} in reserve" in race,
     )
     attempt_minutes = 12
-    head_start_minutes = 10
+    primary_minutes = 20
+    head_start_minutes = 8
     overhead_minutes = 5
-    required_minutes = head_start_minutes + attempt_minutes + attempt_minutes + overhead_minutes
+    pass_one_minutes = max(primary_minutes, head_start_minutes + attempt_minutes)
+    required_minutes = pass_one_minutes + attempt_minutes + overhead_minutes
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
     check(

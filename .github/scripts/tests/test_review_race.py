@@ -1,4 +1,4 @@
-"""Behaviour of review-race.sh when one model gets a head start."""
+"""Behaviour of review-race.sh when one model is preferred over the others."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ while [ "$#" -gt 0 ]; do
 done
 echo "$model" >> "$CALLS"
 case "$model" in
+  *dies-late) sleep 12; exit 1 ;;
   *fails) exit 1 ;;
   *slow) sleep 60 ;;
   *late) sleep 12 ;;
@@ -72,13 +73,60 @@ def test_the_others_start_as_soon_as_the_first_model_fails(tmp_path):
     assert "starting the other models" in log
 
 
-def test_the_others_join_after_the_head_start_while_the_first_keeps_running(tmp_path):
+def test_a_quick_reserve_never_beats_a_first_model_that_is_still_running(tmp_path):
     winner, calls, log = race(
-        tmp_path, "free/slow", REVIEW_FIRST_MODEL="own/late", REVIEW_HEAD_START_SECONDS="1"
+        tmp_path, "free/a", REVIEW_FIRST_MODEL="own/late", REVIEW_HEAD_START_SECONDS="1"
     )
     assert winner == "own/late"
-    assert sorted(calls) == ["free/slow", "own/late"]
+    assert sorted(calls) == ["free/a", "own/late"]
+    assert "Holding free/a" in log
+
+
+def test_the_held_reserve_wins_when_the_first_model_fails_afterwards(tmp_path):
+    winner, calls, log = race(
+        tmp_path, "free/a", REVIEW_FIRST_MODEL="own/dies-late", REVIEW_HEAD_START_SECONDS="1"
+    )
+    assert winner == "free/a"
+    assert sorted(calls) == ["free/a", "own/dies-late"]
+    assert "Holding free/a" in log
+
+
+def test_one_held_reserve_stops_the_other_reserves(tmp_path):
+    winner, _, log = race(
+        tmp_path,
+        "free/a,free/slow",
+        REVIEW_FIRST_MODEL="own/late",
+        REVIEW_HEAD_START_SECONDS="1",
+    )
+    assert winner == "own/late"
     assert "Stopping free/slow." in log
+
+
+def test_the_first_model_is_dropped_at_its_own_time_cap(tmp_path):
+    winner, _, log = race(
+        tmp_path,
+        "free/a",
+        REVIEW_FIRST_MODEL="own/slow",
+        REVIEW_HEAD_START_SECONDS="1",
+        REVIEW_FIRST_TIMEOUT="8s",
+    )
+    assert winner == "free/a"
+    assert "own/slow: exit 124" in log
+
+
+def test_the_first_model_gets_20_minutes_and_the_others_12(tmp_path):
+    shim = tmp_path / "timeout"
+    shim.write_text('#!/usr/bin/env bash\necho "$1 $*" >> "$LIMITS"\nshift\nexec "$@"\n')
+    shim.chmod(0o755)
+    limits = tmp_path / "limits"
+    race(
+        tmp_path,
+        "free/a",
+        REVIEW_FIRST_MODEL="own/fails",
+        LIMITS=str(limits),
+    )
+    seen = {line.split(" --model ")[1].split()[0]: line.split()[0] for line in limits.read_text().splitlines()}
+    assert seen == {"own/fails": "20m", "free/a": "12m"}
 
 
 def test_every_model_starts_at_once_without_a_first_model(tmp_path):

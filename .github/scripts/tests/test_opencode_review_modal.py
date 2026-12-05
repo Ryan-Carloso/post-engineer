@@ -74,7 +74,7 @@ def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_p
         "apiKey": "{env:MODAL_LLM_API_KEY}",
     }
     assert providers["modal"]["models"]["qwen4-35b"]["limit"] == {
-        "context": 131072,
+        "context": 262144,
         "output": 32768,
     }
     assert providers["modal"]["models"]["qwen4-35b"]["options"] == {"reasoningEffort": "high"}
@@ -186,3 +186,42 @@ def test_pass_one_gives_modal_the_head_start_only_when_configured(tmp_path, valu
 
 def test_verification_never_hands_the_first_model_a_head_start():
     assert "REVIEW_FIRST_MODEL" not in step("Adversarial verification pass")["run"]
+
+
+def run_pass_two_gate(tmp_path: Path, winner: str) -> subprocess.CompletedProcess:
+    (tmp_path / "pr-files.txt").write_text("apps/web/lib/api.ts\n")
+    (tmp_path / "pass1.md").write_text("### MAJOR: something\n")
+    (tmp_path / "review-meta.env").write_text(f"PASS1_MODEL={winner}\nPASS2_MODEL=pending\n")
+    run = step("Adversarial verification pass")["run"].replace("sed -i ", "sed -i.bak ")
+    stub = tmp_path / ".github" / "scripts"
+    stub.mkdir(parents=True)
+    (stub / "review-race.sh").write_text("#!/usr/bin/env bash\necho raced >> raced\nexit 1\n")
+    (stub / "review-race.sh").chmod(0o755)
+    return subprocess.run(
+        ["bash", "-c", run],
+        cwd=tmp_path,
+        env=clean_env(
+            REVIEW_PRIMARY_MODEL="own/model", REVIEW_MODELS="free/a,free/b", PR_NUMBER="1"
+        ),
+        capture_output=True,
+        text=True,
+    )
+
+
+def test_a_free_model_never_replaces_the_primary_model_review(tmp_path):
+    result = run_pass_two_gate(tmp_path, "own/model")
+    assert result.returncode == 0, result.stderr
+    assert not (tmp_path / "raced").exists()
+    assert (tmp_path / "review.verified.md").read_text() == "### MAJOR: something\n"
+    assert "PASS2_MODEL=skipped" in (tmp_path / "review-meta.env").read_text()
+
+
+def test_a_free_pass_one_is_still_verified(tmp_path):
+    result = run_pass_two_gate(tmp_path, "free/a")
+    assert result.returncode == 1
+    assert (tmp_path / "raced").read_text() == "raced\n"
+
+
+def test_a_half_configured_modal_pair_is_documented_as_fatal():
+    text = WORKFLOW.read_text()
+    assert "A half-configured Modal pair fails the job" in text
