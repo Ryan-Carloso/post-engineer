@@ -74,9 +74,10 @@ def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_p
         "apiKey": "{env:MODAL_LLM_API_KEY}",
     }
     assert providers["modal"]["models"]["qwen4-35b"]["limit"] == {
-        "context": 98304,
-        "output": 8192,
+        "context": 131072,
+        "output": 32768,
     }
+    assert providers["modal"]["models"]["qwen4-35b"]["options"] == {"reasoningEffort": "high"}
 
 
 def test_modal_provider_is_left_out_without_its_key(tmp_path):
@@ -100,7 +101,7 @@ def test_other_providers_keep_their_own_key_next_to_modal(tmp_path):
         "openrouter": "{env:OPENROUTER_API_KEY}",
         "opencode": "{env:OPENCODE_ZEN_API_KEY}",
     }
-    assert "limit" not in providers["openrouter"]["models"]["a/b"]
+    assert providers["openrouter"]["models"]["a/b"] == {"name": "a/b"}
 
 
 @pytest.mark.parametrize(

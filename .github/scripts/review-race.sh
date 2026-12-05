@@ -8,7 +8,7 @@
 # while another answers.
 #
 # With REVIEW_FIRST_MODEL set, that model runs alone first. The others start
-# when it fails, or after REVIEW_HEAD_START_SECONDS (default 360) while it
+# when it fails, or after REVIEW_HEAD_START_SECONDS (default 600) while it
 # keeps running.
 #
 # Writes <prefix>-<i>.md and <prefix>-<i>.stderr.txt per attempt and, on
@@ -73,7 +73,7 @@ attempt_ok() {
 }
 
 first="${REVIEW_FIRST_MODEL:-}"
-head_start="${REVIEW_HEAD_START_SECONDS:-360}"
+head_start="${REVIEW_HEAD_START_SECONDS:-600}"
 attempts=()
 [ -n "$first" ] && attempts+=("$first")
 IFS=',' read -r -a requested <<< "$models_csv"

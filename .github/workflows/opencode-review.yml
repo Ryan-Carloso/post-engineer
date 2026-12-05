@@ -24,9 +24,9 @@ name: opencode-review
 #   capped at 12 minutes; the first attempt that ends with a Verdict line
 #   wins and the others are stopped. Free models hang for whole runs at
 #   random (the same model answers one hour and hangs the next), so the
-#   In pass 1 the owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL, 96k
-#   context, skipped without its two secrets) runs alone; the REVIEW_MODELS
-#   race starts when it fails or after a 6-minute head start. Pass 2 races
+#   In pass 1 the owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL, 128k
+#   context, high reasoning, skipped without its two secrets) runs alone; the REVIEW_MODELS
+#   race starts when it fails or after a 10-minute head start. Pass 2 races
 #   REVIEW_MODELS only, so Qwen never verifies. The default race
 #   mixes providers: two OpenCode free models, which need no secret
 #   (nemotron-3.5-lightning-free, about 2.5 minutes on a real review, and
@@ -79,9 +79,9 @@ env:
 jobs:
   review:
     runs-on: ubuntu-latest
-    # Pass 1 (6m head start, then parallel attempts with a 12m cap) and pass 2 (12m),
+    # Pass 1 (10m head start, then parallel attempts with a 12m cap) and pass 2 (12m),
     # plus install/post overhead. The validator recomputes this.
-    timeout-minutes: 35
+    timeout-minutes: 40
     permissions:
       contents: read
       pull-requests: write
@@ -231,7 +231,8 @@ jobs:
                   "MODAL_LLM_API_KEY",
               ),
           }
-          limits = {"modal": {"context": 98304, "output": 8192}}
+          limits = {"modal": {"context": 131072, "output": 32768}}
+          model_options = {"modal": {"reasoningEffort": "high"}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")
@@ -252,6 +253,7 @@ jobs:
               if provider in limits:
                   for entry in providers[provider]["models"].values():
                       entry["limit"] = limits[provider]
+                      entry["options"] = model_options[provider]
           # apiKey is built as "{env:<KEY_VAR>}" (the braced form OpenCode
           # expects) from each provider's key variable; the workflow
           # validator checks this construction directly.

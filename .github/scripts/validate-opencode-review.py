@@ -175,10 +175,10 @@ def main() -> int:
     check(
         "the primary model gets a bounded head start",
         "REVIEW_PRIMARY_MODEL: modal/qwen4-35b" in text
-        and 'head_start="${REVIEW_HEAD_START_SECONDS:-360}"' in race,
+        and 'head_start="${REVIEW_HEAD_START_SECONDS:-600}"' in race,
     )
     attempt_minutes = 12
-    head_start_minutes = 6
+    head_start_minutes = 10
     overhead_minutes = 5
     required_minutes = head_start_minutes + attempt_minutes + attempt_minutes + overhead_minutes
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
