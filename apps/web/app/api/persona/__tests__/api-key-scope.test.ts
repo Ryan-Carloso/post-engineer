@@ -16,7 +16,7 @@ vi.mock('@/lib/supabase/server', () => ({
 
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { GET as listPersonas } from '../list/route';
-import { PATCH as patchPersona, DELETE as deletePersona } from '../route';
+import { POST as createPersona, PATCH as patchPersona, DELETE as deletePersona } from '../route';
 
 const USER_ID = 'user-1';
 const ALLOWED_ID = '11111111-1111-4111-8111-111111111111';
@@ -45,6 +45,20 @@ function mockFullAccessAuth(): void {
 describe('persona scope enforcement for scoped api keys', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it('validates a persona creation from a scoped key instead of refusing the key', async () => {
+    mockScopedAuth();
+    const formData = new FormData();
+    formData.set('name', 'New');
+    const request = new Request('http://localhost:3434/api/persona', {
+      method: 'POST',
+      body: formData,
+    });
+    const response = await createPersona(request);
+    expect(response.status).toBe(400);
+    const data = await response.json();
+    expect(data.error).toBe('Select at least one publishing account for this persona.');
   });
 
   it('blocks persona update for personas outside the scope', async () => {
