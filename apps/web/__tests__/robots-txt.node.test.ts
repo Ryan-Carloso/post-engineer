@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
@@ -135,6 +135,15 @@ describe('robots.txt', () => {
       expect(groupFor(agent).crawlDelay).toEqual(wildcard.crawlDelay);
     },
   );
+
+  it('carries no comment, and the llms.txt files it no longer mentions stay at the site root', () => {
+    expect(robots.split('\n').filter((line) => line.includes('#'))).toEqual([]);
+    for (const name of ['llms.txt', 'llms-full.txt']) {
+      const path = join(findRepoRoot(import.meta.url), 'apps', 'web', 'public', name);
+      expect(existsSync(path), name).toBe(true);
+      expect(readFileSync(path, 'utf8').startsWith('# Post Engineer'), name).toBe(true);
+    }
+  });
 
   it('uses only directives that robots.txt defines', () => {
     for (const { directive } of directiveLines()) {
