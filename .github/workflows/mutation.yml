@@ -137,7 +137,10 @@ jobs:
             pnpm exec stryker run --mutate "$stryker_files"
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${INPUTS_SCOPE}" ]; then
             shopt -s globstar nullglob
-            matches=( ${INPUTS_SCOPE} )
+            matches=()
+            for match in ${INPUTS_SCOPE}; do
+              matches+=("$match")
+            done
             if [ "${#matches[@]}" -eq 0 ]; then
               echo "Scope '${INPUTS_SCOPE}' matches no files in ${{ matrix.app }} — skipping."
             else
