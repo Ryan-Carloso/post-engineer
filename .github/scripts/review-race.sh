@@ -1,22 +1,4 @@
 #!/usr/bin/env bash
-# Usage: review-race.sh <prompt-file> <title> <prefix> <models-csv> <file>...
-#
-# Starts `opencode run --agent reviewer` on every model at once, each capped
-# at 12 minutes, in its own process group and OpenCode data dirs. The first
-# attempt that ends with a Verdict line wins; the others are stopped. Free
-# models hang for whole runs at random, so one hung model costs nothing
-# while another answers.
-#
-# With REVIEW_FIRST_MODEL set, that model runs alone first, capped at
-# REVIEW_FIRST_TIMEOUT (default 20m). The others start when it fails, or
-# after REVIEW_HEAD_START_SECONDS (default 480) as reserves while it keeps
-# running. A reserve never beats it: the first reserve with a Verdict line is
-# held, the other reserves are stopped, and it wins only if
-# REVIEW_FIRST_MODEL fails or hits its cap.
-#
-# Writes <prefix>-<i>.md and <prefix>-<i>.stderr.txt per attempt and, on
-# success, <prefix>-winner.txt (the model id), <prefix>-winner.md and
-# <prefix>-winner.stderr.txt. Exits 1 when no attempt produced a review.
 set -euo pipefail
 
 if [ "$#" -lt 4 ]; then
@@ -55,9 +37,6 @@ start_attempt() {
   ) &
 }
 
-# The fallback marker is read from stderr only: a review that quotes this
-# script contains the phrase. A bold **Verdict: ...** line is normalized to
-# the plain form the grounding verifier expects.
 attempt_ok() {
   local i="$1"
   local model="$2"

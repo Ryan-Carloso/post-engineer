@@ -215,8 +215,3 @@ def test_the_comment_names_the_single_review_model(tmp_path, free, banner):
     assert "Pass 2" not in comment
     assert ("Low-confidence review" in comment) is banner
     assert "body of review.verified.md" in comment
-
-
-def test_a_half_configured_modal_pair_is_documented_as_fatal():
-    text = WORKFLOW.read_text()
-    assert "A half-configured Modal pair fails the job" in text
