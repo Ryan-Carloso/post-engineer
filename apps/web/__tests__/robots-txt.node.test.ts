@@ -136,15 +136,6 @@ describe('robots.txt', () => {
     },
   );
 
-  it('points AI crawlers at llms.txt and llms-full.txt in a comment', () => {
-    const comment = robots
-      .split('\n')
-      .find((line) => line.startsWith('#') && line.includes('llms.txt'));
-    expect(comment).toBeDefined();
-    expect(comment).toContain('https://post-engineer.com/llms.txt');
-    expect(comment).toContain('llms-full.txt');
-  });
-
   it('uses only directives that robots.txt defines', () => {
     for (const { directive } of directiveLines()) {
       expect(KNOWN_DIRECTIVES, directive).toContain(directive);

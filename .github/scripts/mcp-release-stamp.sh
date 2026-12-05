@@ -1,12 +1,4 @@
 #!/usr/bin/env bash
-# Writes a release version into apps/mcp/package.json and both version
-# fields of apps/mcp/server.json (server + npm package), in the publish
-# workspace only — release-mcp.yml never commits the result. The MCP
-# Registry rejects a server.json whose versions drift from the npm package,
-# and the MCP reports package.json's version in X-MCP-Version, so all three
-# must carry the exact version that is published.
-#
-# Usage: bash .github/scripts/mcp-release-stamp.sh <version> [repo-root]
 set -euo pipefail
 
 version="${1:-}"

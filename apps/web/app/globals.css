@@ -1,9 +1,5 @@
 @import "tailwindcss";
 
-/* Theme tokens. Every token below is defined for both themes; `.dark` overrides the
-   whole set, so components use token classes (bg-card, text-ink, bg-success-soft ...)
-   instead of per-theme classes. Fixed hex / palette colors are only allowed for brand
-   marks and decorative accents; app/__tests__/theme-tokens.node.test.ts pins the rest. */
 :root {
   --background: #f4f8fb;
   --foreground: #0d2b45;
@@ -77,7 +73,6 @@
   --calendar-current-week: #edece9;
   --calendar-day-hover: #eeece8;
   --calendar-day-hover-current-week: #e2e1dc;
-  /* Chart palette (Okabe-Ito, colorblind-safe), one per series/group. */
   --chart-1: #0072b2;
   --chart-2: #e69f00;
   --chart-3: #009e73;
@@ -169,7 +164,6 @@
   --color-foreground: var(--foreground);
   --color-accent: var(--ink-navy);
   --color-accent-hover: var(--accent-hover);
-  /* shadcn/ui token set, mapped to the app palette. */
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
   --color-card: var(--card);
@@ -189,7 +183,6 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
-  /* App semantic tokens (replace fixed hex / bg-white / neutral-* utilities). */
   --color-ink: var(--ink);
   --color-on-ink: var(--on-ink);
   --color-ink-soft: var(--ink-soft);
@@ -277,11 +270,6 @@ body {
 @layer base {
   button, a, input, select { min-height: 2.75rem; }
 
-  /* Default border color. This MUST live inside @layer base: unlayered
-     author CSS beats layered utilities, so a bare `* { border-color }`
-     silently defeats every border-* utility (border-primary on a selected
-     radio, border-success/destructive on the calendar photo rings, ...).
-     In this layer the default still applies, but utilities win. */
   * { border-color: var(--border); }
   [data-event-id], [data-event-id] * {
     cursor: var(--cursor, default);
@@ -349,11 +337,6 @@ input {
     width: 33.333%;
     animation: calendar-loading-slide 1.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
-/* Posts month grid (CalendarCN): today is a filled brand chip on a tinted
- * cell instead of the lib's default filled primary chip, so the current day
- * is unmistakable in a dense month. Unlayered CSS beats Tailwind v4's layered
- * utilities; the only button.bg-primary inside the grid is today's day
- * number. Re-check after any CalendarCN upgrade. */
 [data-posts-calendar-month] [data-date]:has(> div button.bg-primary) {
   background-color: var(--brand-soft);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--brand) 30%, transparent);
@@ -374,12 +357,6 @@ input {
   color: #ffffff;
 }
 
-/* Narrow screens: the lib's weekday names are full words in PT
- * ("domingo" — date-fns "EEE" is the full name there) and the ~50px
- * columns cannot hold them at 13px. The first-of-month label
- * ("novembro 1") spills the same way, and the "+N more" button wraps
- * mid-phrase. Shrink the header, drop the month word, keep "N more"
- * on one line. Re-check after any CalendarCN upgrade. */
 @media (max-width: 639px) {
   [data-posts-calendar-month] div.relative.border-b > div {
     font-size: 11px;

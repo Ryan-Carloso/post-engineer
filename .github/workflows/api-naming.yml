@@ -1,19 +1,5 @@
 name: api-naming
 
-# Blocks bad/ambiguous names in externally-exposed API contracts.
-#
-# Diff-based: only names ADDED in the PR diff under the contract surface
-# (.github/api-naming.yml `api_paths`) are linted — existing names are
-# grandfathered, so this never asks for renames of shipped fields.
-#
-# Two layers:
-#   1. Deterministic denylist (exact, case-insensitive match).
-#   2. LLM review of the remaining new names with code context
-#      (skipped gracefully when API_NAMING_LLM_API_KEY is not set).
-#
-# Findings become ::error/::warning annotations, fail the job on errors,
-# and are posted as an upserted PR comment.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -55,9 +41,6 @@ jobs:
       - name: Run API naming lint
         id: lint
         env:
-          # Optional: when unset, the LLM layer skips with a warning and the
-          # deterministic denylist layer still runs. Set in repo Settings >
-          # Secrets and variables > Actions.
           API_NAMING_LLM_API_KEY: ${{ secrets.API_NAMING_LLM_API_KEY }}
           INPUTS_BASE: ${{ inputs.base }}
           INPUTS_HEAD: ${{ inputs.head }}

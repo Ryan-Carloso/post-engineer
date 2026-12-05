@@ -10,13 +10,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Regression gate for the review-workflow files (opencode-review.yml
-  # and its validator). This job checks out the PR's
-  # own merge ref, so a commit that relaxes both a workflow and its
-  # validator passes the gate by construction — the gate is
-  # accidental-regression protection, NOT tamper-resistance. The remote
-  # opencode-review is the adversarial layer: any such
-  # relaxation shows up as a reviewed diff before merge.
   review-workflows:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -62,10 +55,6 @@ jobs:
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
 
-  # Regression tests for the MCP release workflow (release-mcp.yml): the
-  # generated release version and the version stamp against a scratch git
-  # repo with a stubbed gh, and the npm-propagation wait step against the
-  # live npm registry. Fast, no secrets.
   test-release-workflows:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -86,8 +75,6 @@ jobs:
           bash .github/scripts/test-mcp-release-version.sh
           bash .github/scripts/test-release-mcp-registry-wait.sh
 
-  # Fails if secret-bearing files are tracked in git. Real .env files must
-  # never be committed (the secrets-hygiene job enforces it).
   secrets-hygiene:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -112,18 +99,11 @@ jobs:
           fi
           echo "secrets hygiene OK: no secret-bearing files tracked"
 
-  # Frontend gate. lint, typecheck, the production build, and the sharded
-  # unit tests run in parallel inside frontend-ci.yml. The merged
-  # vitest coverage is still uploaded as `coverage-vitest` for the UI gate.
   web-ci:
     permissions:
       contents: read
     uses: ./.github/workflows/frontend-ci.yml
 
-  # Required `web` check. A reusable-workflow caller job reports no check
-  # run of its own (only the `web-ci / ...` sub-jobs report), so without
-  # this aggregator the ruleset's required `web` context waits forever
-  # and the PR can never merge. It fails when the frontend gate failed.
   web:
     needs: [web-ci]
     if: always()
@@ -170,30 +150,19 @@ jobs:
       - name: Build
         run: pnpm build
 
-      # bun check is a drop-in for this package: the tsconfig has no baseUrl
-      # and lists "types": ["node"]. It only checks. The build above still
-      # emits declarations with tsc.
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.4
 
       - name: Lint
-        # Same pinned oxlint as the web job. The MCP package.json stays on
-        # eslint so this diff does not touch a parity-guarded file.
         run: pnpm dlx oxlint@1.94.0 -c .oxlintrc.json src
 
       - name: Typecheck
         run: bun check --no-script -p tsconfig.json --no-pretty && bun check --no-script -p tsconfig.spec.json --no-pretty
 
       - name: Unit tests
-        # NOTE: pass flags via `pnpm exec vitest` — `pnpm test -- --coverage`
-        # forwards a literal `--` to the script (pnpm 10), which makes vitest
-        # silently skip coverage generation (no report files written).
         run: pnpm exec vitest run --coverage --coverage.reporter=text --coverage.reporter=cobertura
 
-      # Codecov is the coverage gate (GitHub's native coverage needs a paid
-      # plan): fail the job if the upload fails so a silent miss can never
-      # bypass the codecov/project and codecov/patch status checks.
       - name: Upload coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
         with:
@@ -235,22 +204,6 @@ jobs:
           echo "cypress=true" >> "$GITHUB_OUTPUT"
           echo "migrations=true" >> "$GITHUB_OUTPUT"
 
-  # Full Cypress E2E suite (cypress/e2e/**), once per relevant PR:
-  # real Next.js server, real
-  # Supabase session (the middleware validates the cookie server-side, so
-  # intercepts alone cannot authenticate), network-level mocks only for
-  # what cannot run in CI (social OAuth).
-  #
-  # Supabase is a throwaway local stack started in the runner
-  # (.github/actions/local-supabase): the migration chain is applied and the
-  # E2E user below is seeded by apps/web/cypress/supabase/seed-e2e.sh. The
-  # job never talks to the production project and needs no secrets: every
-  # page hit verifies the session in middleware.ts with
-  # supabase.auth.getClaims() (which falls back to a getUser() request while
-  # the project still uses the legacy HS256 secret), and running the suite
-  # against production made CI half of that project's billed log ingestion.
-  # The E2E credentials are fixed values that only exist in that
-  # local stack.
   cypress:
     needs: [ci-change-detection]
     if: ${{ !cancelled() && needs.ci-change-detection.outputs.cypress != 'false' }}
@@ -274,9 +227,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Build metadata (same contract as the web job): the Cypress
-      # production build inlines the same VERSION/BUILD/COMMIT the unit
-      # job verified.
       - name: Set build metadata
         run: |
           {
@@ -300,7 +250,6 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      # System libraries for Cypress's bundled Electron (Ubuntu 24.04).
       - name: Install Cypress system dependencies
         shell: bash
         run: |
@@ -312,8 +261,6 @@ jobs:
       - name: Install Cypress binary
         run: pnpm exec cypress install
 
-      # The instrumented run supplies both the E2E gate and the coverage
-      # report. The temporary config must not land in the repository.
       - name: Enable coverage instrumentation
         run: |
           cat > .babelrc <<'EOF'
@@ -325,9 +272,6 @@ jobs:
           }
           EOF
 
-      # webpack's persistent cache: a warm cache cut the instrumented compile
-      # from 3.2 min to 20s locally. Only main saves it (after its build), so
-      # pull requests restore main's cache and never evict each other's.
       - name: Restore Next.js build cache
         uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
@@ -351,9 +295,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # pnpm 10 forwards a literal `--` to the script, so `pnpm start -- -p 3434`
-          # reaches Next as `next start -- -p 3434` and it reads `-p` as a project
-          # directory. Invoke the binary directly.
           (pnpm exec next start -p 3434 > /tmp/next-start.log 2>&1 &)
           for i in $(seq 1 60); do
             if curl -fsS -o /dev/null http://localhost:3434/; then
@@ -366,8 +307,6 @@ jobs:
           tail -50 /tmp/next-start.log || true
           exit 1
 
-      # Credentials come from the job-level env (E2E_TEST_*, the names
-      # cypress.config.ts reads), so no step-level env is needed here.
       - name: Run Cypress E2E suite with coverage
         run: pnpm exec cypress run
 
@@ -395,11 +334,6 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
-  # Validates Supabase migrations on every PR and push: numbering stays
-  # append-only and strictly increasing, and the whole chain applies
-  # cleanly to a fresh database. The CD workflow
-  # (.github/workflows/deploy.yml) runs `supabase db push` against
-  # production after merge.
   supabase-migrations:
     needs: [ci-change-detection]
     if: ${{ !cancelled() && needs.ci-change-detection.outputs.migrations != 'false' }}
@@ -430,8 +364,6 @@ jobs:
           set -euo pipefail
           shopt -s nullglob
 
-          # 1. Every file is NNN_name.sql with a unique, strictly increasing
-          #    numeric prefix (the prefix IS the apply order).
           prev_num=""
           prev_file=""
           for f in supabase/migrations/*.sql; do
@@ -450,11 +382,6 @@ jobs:
           done
           echo "numbering OK (${prev_file:-no migrations} is latest)"
 
-          # BETA: no destructive-DDL label gate. Destructive migrations are
-          # approved by the owner's merge tap, no separate label step.
-          # Reintroduce the `db:destructive-approved` label gate explicitly
-          # when the first paying user arrives (the BETA flip rule).
-
       - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.0.1
         with:
           version: '2.119.0'
@@ -464,12 +391,6 @@ jobs:
           set -euo pipefail
           sudo apt-get update -qq
           sudo apt-get install -y -qq postgresql-client
-          # Vanilla Postgres lacks Supabase's auth schema, but migrations
-          # reference auth.uid() in RLS policies (name-resolved at DDL time).
-          # Stub it so validation matches production name resolution.
-          # Same for the Storage schema: migration 014 inserts into
-          # storage.buckets and creates policies on storage.objects, which
-          # only exist on a real Supabase project.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 <<'SQL'
           -- Supabase roles and the default GRANT ALL they receive on every
           -- new table. 066 revokes that grant down to the session columns;
@@ -518,147 +439,79 @@ jobs:
       - name: Apply migrations to ephemeral Postgres
         run: |
           set -euo pipefail
-          # Proves the whole chain applies cleanly, in order, to a fresh DB.
-          # (sslmode=disable: the ephemeral service has no TLS; production
-          # uses `supabase link` + `db push --linked`, which negotiates TLS.)
           supabase db push --yes --db-url "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
           echo "migrations applied cleanly"
 
       - name: Check core-table RLS privileges
         run: |
           set -euo pipefail
-          # authenticated must not write billing columns, must not read
-          # another user's rows, and must still be able to do each session
-          # operation. See scripts/db/check-core-tables-rls.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-core-tables-rls.sql
 
       - name: Check user_prompts behaviour
         run: |
           set -euo pipefail
-          # Default private, the updated_at trigger, the visibility transition,
-          # slug uniqueness and the service-role-only grants of 076_user-prompts.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-user-prompts.sql
 
       - name: Check persona_prompts behaviour
         run: |
           set -euo pipefail
-          # The replace-the-set function, the refusal of a foreign prompt or
-          # persona, the cascade on either side and the service-role-only
-          # grants of 110_persona-prompts.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-prompts.sql
 
       - name: Check prompt_versions behaviour
         run: |
           set -euo pipefail
-          # Versions recorded on create and body change only, immutable rows,
-          # kept after the prompt is deleted, no official-version function,
-          # the post_metrics snapshot and the service-role-only grants of
-          # 078_prompt-versions.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-prompt-versions.sql
 
       - name: Check video_scripts behaviour
         run: |
           set -euo pipefail
-          # The claim order and persona filter, the review transitions with
-          # the persona card copy, the service-role-only writes of
-          # 098_video-scripts.sql, and the verified-sources rule for approval
-          # of 104_video-script-sources.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-video-scripts.sql
 
       - name: Check pipeline permissions
         run: |
           set -euo pipefail
-          # Stage check, scope check and service-role-only grants of
-          # 105_pipeline-persona-permissions.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-pipeline-permissions.sql
 
       - name: Check API key persona grant
         run: |
           set -euo pipefail
-          # The permissions a key receives on a persona it created, the scope
-          # append, the refusals and the service-role-only grant of
-          # 111_api-key-created-persona-grant.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-api-key-persona-grant.sql
 
       - name: Check publish entitlement behaviour
         run: |
           set -euo pipefail
-          # The Stripe state -> access_until mapping, the dunning grace, the
-          # refusal to guess an unknown status or customer, the operator
-          # revoke, and the service-role-only grants of 089_access-entitlement.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-access-entitlement.sql
 
       - name: Check beta seats and monthly post count behaviour
         run: |
           set -euo pipefail
-          # The 30-seat auto-admission, the seat freed by a revoke, the UTC
-          # month post count and the grants of 097_beta-auto-admit-monthly-limit.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-beta-seats.sql
 
       - name: Check publish slot claim behaviour
         run: |
           set -euo pipefail
-          # Which slots claim_next_publish_slot may claim (status filter, access,
-          # lease lapse incl. a null lease), the inactive-owner expiry and the
-          # lease release of 094_publish-due-scheduler.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-publish-claim.sql
 
       - name: Check failed slot retry behaviour
         run: |
           set -euo pipefail
-          # retain_slot_media keeps a failed post's media and retry_failed_slot
-          # puts it back to ready without re-posting published accounts
-          # (103_retry-failed-posts.sql).
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-retry-failed-slot.sql
 
       - name: Check publish slot claim under concurrency
         run: |
           set -euo pipefail
-          # Two sessions claim the same due slot: exactly one gets it, the other
-          # skips the locked row and gets nothing.
           scripts/db/check-publish-claim-concurrency.sh "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
       - name: Check metrics readers skip gone accounts
         run: |
           set -euo pipefail
-          # find_post_metrics_due and find_post_metrics_daily_due list a post
-          # only while one of its accounts is connected, list it again after a
-          # reconnect, and keep the service-role-only grants of
-          # 101_metrics-skip-gone-accounts.sql.
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-metrics-gone-accounts.sql
 
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail
-          # supabase/schema.snapshot.json is Postgres's own report of the
-          # migrated schema (columns, NOT NULL, CHECK/FK, RLS, policies). The
-          # unit tests compare the code's enum lists against it; this step
-          # keeps the snapshot honest. Regenerate locally with
-          # `node scripts/db/dump-schema.mjs --db-url <url> --write`.
           node scripts/db/dump-schema.mjs --check --db-url "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
-  # UI coverage gates: when a PR changes UI files (apps/web/app/** or
-  # apps/web/components/**, *.ts/*.tsx excluding tests), enforce minimum
-  # coverage on exactly those files:
-  #   vitest (unit)      ≥ 80% aggregate line coverage (cobertura report)
-  #   cypress (e2e)      ≥ 80% aggregate line coverage (lcov report), over
-  #                        the changed UI files that fall within the
-  #                        Cypress instrumentation scope
-  #                        (codeCoverage.include in cypress.config.ts);
-  #                        files outside that scope are exempt.
-  #   mutation (stryker) ≥ 60% score over the changed UI files.
-  # Posts (and refreshes) a single PR comment with the three percentages.
-  #
-  # This job runs on EVERY PR (never skipped: `always()` + no path
-  # filters) so it can be a required check in the main ruleset — with no
-  # UI changes it passes vacuously. Missing coverage reports with UI
-  # changes are fail-closed: without measurement there is no proof the
-  # threshold holds.
-  #
-  # Stryker runs here scoped to the changed UI files only (the mutation
-  # workflow's informational run is untouched). The stryker.config.json
-  # sets no thresholds, so Stryker exits 0 on low scores and only fails
-  # on execution errors; the 60% threshold is enforced by evaluate.mjs.
   ui-coverage-gates:
     name: ui-coverage-gates
     runs-on: ubuntu-latest
@@ -690,8 +543,6 @@ jobs:
       - name: Unit tests (ui-gates scripts)
         run: node --test .github/scripts/ui-gates/*.test.mjs
 
-      # Installed before detection: detect.mjs drops comment-only changes
-      # by comparing TypeScript tokens, which needs the typescript package.
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
@@ -718,23 +569,10 @@ jobs:
           gh run download "${{ github.run_id }}" -n coverage-cypress -D /tmp/ui-gates/cypress || echo "coverage-cypress artifact not found"
           find /tmp/ui-gates -type f | head -20
 
-      # Stryker runs vitest/tsc directly (no prebuild), and the changed UI
-      # files include the hosted /mcp route, which imports the MCP package
-      # (workspace:*) through apps/mcp/dist — build it first.
       - name: Build MCP package
         if: steps.detect.outputs.files != ''
         run: pnpm --filter post-engineer-mcp build
 
-      # Same scoped invocation as the mutation workflow: line ranges first
-      # (the extractor scopes to the PR's changed lines and emits the
-      # bracket-escaped patterns), whole changed files as fallback. The
-      # mapping comment + summary marker make the run VISIBLE: if the
-      # extractor cannot run, the shard fails loudly — never silently
-      # green. The mutation gate below reads the score over the mutants
-      # the run REPORTED — with line scoping that is exactly the PR's
-      # changed lines' mutants (files outside the PR are mutate:false and
-      # absent from the report), so the "mutation ≥ 60% on changed UI
-      # files" semantics hold.
       - name: Run Stryker on changed UI files
         if: steps.detect.outputs.files != ''
         working-directory: apps/web
@@ -755,23 +593,11 @@ jobs:
               echo "$mutate"
               echo '```'
             } >> "$GITHUB_STEP_SUMMARY"
-            # Stryker's --mutate takes ONE comma-separated argument: a
-            # space-separated list is treated as a single glob pattern
-            # matching nothing, which fails the scoped run and forces the
-            # whole-file fallback (same pitfall as mutation.yml — the
-            # comma-join there, with NO space after the comma, is the
-            # working form; a leading space makes later globs match
-            # nothing and the run passes vacuously with 0 mutants).
             if pnpm exec stryker run --mutate "${mutate// /,}"; then
               exit 0
             fi
             echo "::warning::line-scoped run failed — falling back to whole changed files"
           fi
-          # Brackets in Next.js route paths ([id], [slotId]) are minimatch
-          # character classes — escape them as [[] / []] so Stryker matches
-          # the literal files. (Stryker's normalizeFileName turns
-          # backslashes into slashes, so backslash-escaping cannot work
-          # here.) Single pass only.
           stryker_files="$(echo "$UI_FILES" | sed 's|apps/web/||g' | perl -pe 's/(\[|\])/$1 eq "[" ? "[[]" : "[]]"/ge')"
           echo "Mutating whole UI files: $stryker_files"
           pnpm exec stryker run --mutate "$stryker_files"
@@ -781,8 +607,6 @@ jobs:
         if: always()
         run: |
           set -euo pipefail
-          # Fail closed: if changed-file detection itself failed, never pass
-          # vacuously on an empty file list.
           if [[ "${{ steps.detect.outcome }}" != "success" ]]; then
             echo "::error::Changed-UI-file detection failed; refusing to pass vacuously."
             echo "gates_exit=1" >> "$GITHUB_OUTPUT"

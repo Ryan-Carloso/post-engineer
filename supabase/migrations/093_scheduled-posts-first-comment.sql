@@ -1,15 +1,3 @@
--- ============================================================================
--- 088 — scheduled_posts.first_comment: the optional comment a slot posts on
--- its own published post.
---
--- The slot already holds the per-post copy (title, description), so the first
--- comment is stored with it and the publisher forwards it to the upload API
--- once the post is live. NULL means no comment. The check mirrors
--- FIRST_COMMENT_MAX_LENGTH in shared/contracts/first-comment.ts (1000); a
--- file-parsing test pins both.
--- Idempotent: the column is guarded by IF NOT EXISTS, the check by pg_constraint.
--- ============================================================================
-
 alter table public.scheduled_posts
   add column if not exists first_comment text;
 

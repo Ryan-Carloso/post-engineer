@@ -1,14 +1,3 @@
--- ============================================================================
--- 052 — 3Speak (Hive) as a publishing provider.
--- schedules gets its per-provider account list (the default keeps existing
--- rows and every insert that predates the column valid), post_metrics and
--- social_accounts accept the new provider. Idempotent.
---
--- The social_accounts check is dropped and re-created with the full list
--- for the same reason as 037: the live constraint predates the current
--- migration chain, so a plain add would collide with it.
--- ============================================================================
-
 alter table public.schedules
   add column if not exists threespeak_account_ids text[] not null default '{}';
 

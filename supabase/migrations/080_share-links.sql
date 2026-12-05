@@ -1,26 +1,3 @@
--- ============================================================================
--- 080 — Public read-only share links (issue #645, first slice).
--- share_links: one row per link the owner created. The token is never stored,
--- only its SHA-256 hash (hex). persona_ids null = every persona; a list limits
--- what the public page may show to those personas. expires_at null = never.
--- Owners may read their rows (without token_hash: column grant) and revoke
--- them (update of revoked_at only); inserts and the public lookup come from
--- the service role only.
---
--- create_share_link: inserts a link unless the user already holds p_max active
--- (not revoked, not expired) links; one advisory lock per user keeps the cap
--- exact under concurrent creates. Returns no row when the cap is reached.
--- Service role only.
---
--- share_week_posts: the posts of the week [p_from, p_to) of one owner for the
--- public page. p_persona_ids null reads every post of the owner (a post whose
--- schedule was deleted has no network and is kept). A list keeps only the
--- posts whose schedule belongs to the owner and to one of those personas, so
--- the scope is decided inside one query with no row cap. Returns only title,
--- slot time, status and the networks of the schedule. Service role only.
--- Idempotent.
--- ============================================================================
-
 create table if not exists public.share_links (
   id uuid not null default gen_random_uuid() primary key,
   user_id uuid not null,

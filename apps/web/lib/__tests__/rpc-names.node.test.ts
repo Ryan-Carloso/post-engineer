@@ -5,8 +5,6 @@ import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
 
-const DEFINED_OUTSIDE_THE_CHAIN = new Set(['grant_signup_bonus', 'credit_tokens_for_payment', 'spend_tokens', 'refund_generation_tokens']);
-
 function sourceFiles(dir: string): string[] {
   const out: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -50,14 +48,9 @@ describe('supabase rpc names', () => {
     expect(rpcNames().has('delete_slot_if_not_last')).toBe(true);
   });
 
-  it('lists outside-the-chain functions only while 001_schema.sql still names them', () => {
-    const schema = readFileSync(join(root, 'supabase', 'migrations', '001_schema.sql'), 'utf8');
-    for (const name of DEFINED_OUTSIDE_THE_CHAIN) expect(schema, name).toContain(`public.${name}`);
-  });
-
   it('names a function a migration defines in every literal .rpc(...) call', () => {
     const functions = migratedFunctions();
-    const unknown = [...rpcNames()].filter((name) => !functions.has(name.toLowerCase()) && !DEFINED_OUTSIDE_THE_CHAIN.has(name));
+    const unknown = [...rpcNames()].filter((name) => !functions.has(name.toLowerCase()));
     expect(unknown).toEqual([]);
   });
 });

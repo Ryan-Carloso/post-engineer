@@ -1,24 +1,3 @@
--- prompt_versions: every text a video was generated from, kept forever.
--- An experiment is now a comparison of prompts: each video records the
--- prompt version it was written with, and results compare versions inside
--- one account. The paired A/B experiments of 041/042 are dropped.
---
--- A version row is immutable. A user prompt gets a new version when it is
--- created and whenever its body changes (an AFTER trigger on user_prompts,
--- in the same transaction as the write). Title, description and visibility
--- changes create no version: they do not change what a video says.
--- Visibility is never copied: a version is visible when its prompt is.
--- Deleting a prompt keeps its versions (prompt_id becomes null) with the
--- slug and title they had, so old posts still name what they used.
---
--- Official prompts (shared/prompt-base) live in code, not in user_prompts.
--- ensure_official_prompt_version() records one version per distinct body
--- hash, so a deploy that changes an official prompt yields its next version.
---
--- Breaking change (beta): experiments, experiment_variants, their columns
--- on scheduled_posts and post_metrics, the snapshot trigger and
--- create_experiment() are dropped with their data.
-
 create table if not exists public.prompt_versions (
   id uuid primary key default gen_random_uuid(),
   prompt_id uuid,

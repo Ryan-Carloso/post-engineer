@@ -1,24 +1,3 @@
--- 091 — publish entitlement, independent of how the account got there.
---
--- Before: publishing was gated only by user_profiles.trial_ends_at, so a
--- paying customer who cancelled kept publishing forever, and a refunded or
--- suspended account looked exactly like an active one.
---
--- After: user_profiles.access_until is the single instant publishing stops.
--- Every path writes that one column:
---   * a new account starts on the 7-day trial (access_until = trial_ends_at);
---   * a subscription renewal moves it to the paid-through date;
---   * a cancellation, a refund or an exhausted dunning window moves it to
---     now(), so the next publish tick pauses the account;
---   * an operator can move it by hand while billing stays manual.
--- The engine and the web read access_until only; they know nothing about
--- Stripe. apply_subscription_access() is the one place Stripe state becomes
--- access, and it is callable by the service role alone.
---
--- The Stripe identifiers live in user_billing_links, never on user_profiles:
--- that table has a table-level SELECT grant to authenticated, so a customer
--- id on it would be readable by the owner's browser for no reason.
-
 alter table public.user_profiles
   add column if not exists access_until timestamptz,
   add column if not exists subscription_status text;

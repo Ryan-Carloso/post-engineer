@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Refuses a release version lower than the one npm's `latest` already has.
-#
-# The release patch is the ordinal of the last commit touching apps/mcp/ in
-# main's history (mcp-release-version.sh), so it only grows: an out-of-order
-# merge cannot produce a lower version any more. This guard now protects the
-# one remaining way to go backwards — VERSION edited to an older release line,
-# or main's apps/mcp/ history rewritten — and the deploy pins the web to the
-# version this workflow publishes, so a lower release must fail loudly instead
-# of waiting for a version that will never exist. The fix is a new release
-# line in VERSION (MAJOR.MINOR), which beats the published patch by design.
-#
-# Usage: bash .github/scripts/mcp-release-not-older.sh <version> <published-latest>
-# An empty <published-latest> (nothing published yet) passes.
 set -euo pipefail
 
 version="${1:-}"

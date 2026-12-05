@@ -1,8 +1,4 @@
 #!/usr/bin/env bash
-# Seeds the local Supabase stack the Cypress suite runs against: the E2E
-# user (confirmed, onboarding wizard already seen, as the suite expects of a
-# returning user) and beta access that does not end during the run. Run after
-# the migration chain.
 set -euo pipefail
 
 : "${NEXT_PUBLIC_SUPABASE_URL:?NEXT_PUBLIC_SUPABASE_URL is not set}"

@@ -1,10 +1,3 @@
--- An API key may always create personas. The persona it creates joins the
--- key's own scope and receives the permissions the key already holds on its
--- other personas. When those differ, only the permissions held on all of them
--- are copied, so creating a persona never widens what the key may do. The key
--- row is locked, so two creations by one key cannot lose each other's persona.
--- Service role only. Idempotent.
-
 drop function if exists public.grant_created_persona_to_api_key(uuid, uuid, uuid);
 
 create or replace function public.grant_created_persona_to_api_key(

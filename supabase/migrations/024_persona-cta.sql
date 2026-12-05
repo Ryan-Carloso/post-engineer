@@ -1,19 +1,3 @@
--- ============================================================================
--- Migration 024 — Per-persona call to action
--- ----------------------------------------------------------------------------
--- WHY: every script now ends with a call to action. By default the engine
--- picks a generic one (follow / comment / save); a persona that always wants
--- the same ask ("link na bio", "segue @canal") needs a place to store it.
---
--- WHAT: personas.cta_text holds the persona's call to action (null = generic).
--- schedules.post_cta_text is its creation-time snapshot, like every other
--- post_* column (migration 012): editing the persona later cannot change an
--- already-scheduled post. Both capped at 200 characters, mirrored by the web
--- (PERSONA_CTA_MAX_LENGTH) and the engine (MAX_SCRIPT_CTA_LENGTH).
---
--- Idempotent: safe to re-run (IF NOT EXISTS / pg_constraint-guarded checks).
--- ============================================================================
-
 alter table public.personas add column if not exists cta_text text;
 
 alter table public.schedules add column if not exists post_cta_text text;

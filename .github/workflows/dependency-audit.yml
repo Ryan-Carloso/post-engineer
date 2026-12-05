@@ -1,15 +1,7 @@
 name: Dependency audit
 
-# Blocks dependency risk at the merge gate and re-checks the registry weekly,
-# because advisories are published against versions that were clean when they
-# landed. The accepted list (.github/audit/accepted-advisories.json) is checked
-# in both directions: a new advisory fails, and a stale entry fails too.
-#
-# `pnpm audit` reads pnpm-lock.yaml, so this needs no install step.
-
 on:
   schedule:
-    # Mondays 06:00 UTC: catch advisories published after the last merge.
     - cron: '0 6 * * 1'
   workflow_dispatch:
   pull_request:

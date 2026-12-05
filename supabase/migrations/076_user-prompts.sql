@@ -1,17 +1,3 @@
--- user_prompts: prompts written by users, private by default.
--- A private prompt is visible only to its owner; a public one is visible to
--- everybody, with no review while the product is in beta. Only the owner
--- writes to a prompt: anyone can create their own, nobody edits another
--- user's. When the beta ends, a review status is added in a later migration.
---
--- Public slugs are globally unique (first come, first served), so a slug
--- names one public prompt. Private slugs are unique per owner.
---
--- Only the service role touches the table, after the route proves ownership
--- (same pattern as user_tool_configs, migration 070). No foreign key to
--- auth.users: like every other user_id in this schema (migration 001), the
--- column is a bare uuid.
-
 create table if not exists public.user_prompts (
   id uuid primary key default gen_random_uuid(),
   owner_id uuid not null,
@@ -54,8 +40,4 @@ create trigger user_prompts_touch_updated_at
 
 alter table public.user_prompts enable row level security;
 
--- Defense in depth (migration 066 pattern for service-role-only tables):
--- RLS with no policies already denies every session query, and the revoke
--- below also takes the table grants away from anon/authenticated.
--- service_role is not revoked.
 revoke all on table public.user_prompts from anon, authenticated;
