@@ -1,35 +1,5 @@
 name: parity-exclusion-guard
 
-# Fails a PR that changes the MCP parity gate without fresh code-owner
-# approval.
-#
-# Why: apps/mcp/src/__tests__/web-api-parity.test.ts requires every web API
-# endpoint to have an MCP tool or a typed exclusion, and verifies both. A
-# PR could still weaken the gate itself (add an exclusion, edit the
-# verifier, the behavioural test, this workflow, its scripts or CODEOWNERS).
-# This guard makes any such change need an explicit, current approval.
-# Removing an exclusion (replacing it with a real tool) needs nothing.
-#
-# Security model:
-# - pull_request_target: the workflow file and the scripts always come from
-#   the base branch. The PR head is fetched as data only (git diff /
-#   git show); nothing from the PR is checked out, installed or executed.
-# - The token is read-only, no secrets are used, and checkout does not
-#   persist credentials.
-#
-# Approval (see .github/scripts/parity-exclusions/approval.mjs):
-#   1. A code owner (@Ryan-Carloso) reviews the PR and approves the
-#      current head commit.
-#   2. The code owner applies the `parity-exclusion-approved` label (this
-#      re-runs the check). If the label was applied first, re-run the job.
-#   The most recent `labeled` event must be the code owner's, and the
-#   approving review must be on the current head: any later push fails
-#   again until the code owner approves the new head.
-#
-# Mandatory repository settings (admin only), without which this guard is
-# advisory: make `parity-exclusion-guard / guard` a required status check
-# on main, and enable "Require review from Code Owners" (CODEOWNERS covers
-# .github/workflows/, so a PR cannot add a look-alike workflow unreviewed).
 on:
   pull_request_target:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled, ready_for_review]
@@ -49,13 +19,13 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Check out the base branch (trusted scripts)
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           fetch-depth: 0
           persist-credentials: false
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4 pinned 2026-09-25
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
 

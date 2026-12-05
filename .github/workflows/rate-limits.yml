@@ -1,15 +1,5 @@
 name: rate-limits
 
-# Every exported route handler under apps/web/app must reach applyRateLimit
-# (directly, through a same-file helper, or by passing a RATE_LIMITS profile
-# to a helper). A handler that intentionally has no limit needs a typed entry
-# in .github/scripts/rate-limits/allowlist.json: a known exemption kind and a
-# written reason. A stale entry (the handler is limited now) or an entry for
-# a handler that no longer exists also fails.
-#
-# The scanner uses the TypeScript compiler API from apps/web's node_modules,
-# so the job installs the workspace.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -23,7 +13,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -31,7 +21,7 @@ jobs:
         with:
           version: 10.22.0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4 pinned 2026-09-25
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: pnpm

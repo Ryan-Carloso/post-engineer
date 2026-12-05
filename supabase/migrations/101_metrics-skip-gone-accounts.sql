@@ -1,15 +1,3 @@
--- Metrics readers skip posts whose social accounts are all gone (issue #876).
---
--- find_post_metrics_due and find_post_metrics_daily_due list a post only when
--- at least one of its publish outcomes points at a social account the owner
--- still has connected. A post whose accounts were all deleted is no longer
--- listed every hour; once the owner reconnects the account, the next hourly
--- run lists it again (same day for the daily reader, since no attempt marker
--- was written). post_metrics_outcome_connected mirrors metricsTargets and
--- resolveYouTubeMetricsTarget: failed outcomes and outcomes without an
--- accountId are not targets, and a YouTube placeholder accountId ('' or
--- 'unknown') matches any real YouTube account of the owner. Idempotent.
-
 create or replace function public.post_metrics_outcome_connected(p_user_id uuid, p_outcome jsonb)
 returns boolean
 language sql

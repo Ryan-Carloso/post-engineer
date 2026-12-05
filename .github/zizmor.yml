@@ -7,4 +7,4 @@ rules:
     disable: true
   adhoc-packages:
     ignore:
-      - release-mcp.yml:296
+      - release-mcp.yml:226

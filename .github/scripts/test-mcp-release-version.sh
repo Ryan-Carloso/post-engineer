@@ -1,17 +1,4 @@
 #!/usr/bin/env bash
-# Tests .github/scripts/mcp-release-version.sh, mcp-release-stamp.sh and
-# mcp-release-not-older.sh against a throwaway git repo (offline):
-#   - the version is VERSION MAJOR.MINOR + the ordinal of the LAST commit
-#     touching apps/mcp/ in history, not its PR number and not HEAD
-#   - an apps/mcp/ PR with a low number merged LAST still yields a version
-#     above the previous merge, and every new apps/mcp/ commit increments it
-#   - a new release line changes MAJOR.MINOR and leaves the patch alone
-#   - a shallow checkout, an empty apps/mcp/ history and a malformed VERSION
-#     file fail loudly instead of inventing a version
-#   - mcp-release-not-older.sh refuses a version below npm's latest
-#   - the stamp writes the version into package.json and both server.json
-#     fields, and refuses a malformed version
-# Usage: bash .github/scripts/test-mcp-release-version.sh
 set -u
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 VERSION_SCRIPT="$ROOT/.github/scripts/mcp-release-version.sh"
@@ -24,9 +11,6 @@ PASS=0; FAIL=0
 pass() { echo "PASS: $1"; PASS=$((PASS+1)); }
 fail() { echo "FAIL: $1"; FAIL=$((FAIL+1)); }
 
-# --- throwaway repo: two apps/mcp/ commits around web-only commits ----------
-# The last apps/mcp/ commit carries the LOWEST PR number of the three, which
-# is exactly the merge order that used to produce a version below npm latest.
 REPO="$SIM/repo"
 mkdir -p "$REPO/apps/mcp" "$REPO/apps/web"
 git -C "$REPO" init -q -b main

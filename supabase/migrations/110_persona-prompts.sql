@@ -1,14 +1,3 @@
--- persona_prompts: which prompts a persona uses, many to many.
---
--- The link lives on the persona, not on the prompt: a prompt stays a
--- reusable recipe (it may be public, shared by everybody), and each owner
--- points it at their own personas. Nothing about a persona is stored on a
--- public prompt, so a community prompt never exposes who uses it.
---
--- Rows are written only by the service role, after the route proves the
--- prompt and every persona belong to the caller (same pattern as 076).
--- A deleted persona or prompt takes its links with it.
-
 create table if not exists public.persona_prompts (
   persona_id uuid not null,
   prompt_id uuid not null,
@@ -39,9 +28,6 @@ revoke all on table public.persona_prompts from anon, authenticated;
 
 drop function if exists public.set_prompt_personas(uuid, uuid, uuid[]);
 
--- Replaces the whole set of personas of one prompt in a single statement set:
--- an empty array unlinks every persona. A drifted or hostile caller cannot
--- link a prompt it does not own or a persona of another account.
 create or replace function public.set_prompt_personas(
   p_user_id uuid,
   p_prompt_id uuid,

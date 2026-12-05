@@ -5,14 +5,15 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { isVendoredCalendarCN } from '../file-size/vendored-calendarcn.mjs';
 import { isVendoredUiDiff } from '../file-size/vendored-uidiff.mjs';
-import { findComments, lineOf, pySameAst } from './scan.mjs';
+import { languageOf } from './languages.mjs';
+import { findComments, lineOf } from './scan.mjs';
 import { stripComments } from './strip.mjs';
-import { sameCode } from './code-tokens.mjs';
+import { unchangedByStripping } from './verify.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../..');
 
-const SOURCE = /\.(tsx?|jsx?|mjs|cjs|py)$/;
+export const isSource = (file) => languageOf(file) !== null;
 
 export function isExempt(p) {
   if (isVendoredCalendarCN(p)) return true;
@@ -26,7 +27,7 @@ function trackedFiles(root) {
   const listed = (args) => execFileSync('git', ['ls-files', '-z', ...args], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
   const files = [...new Set([...listed(['--cached']), ...listed(['--others', '--exclude-standard'])])];
   return files.filter((file) => {
-    if (!SOURCE.test(file) || isExempt(file)) return false;
+    if (!isSource(file) || isExempt(file)) return false;
     const stat = fs.lstatSync(path.join(root, file), { throwIfNoEntry: false });
     return stat !== undefined && !stat.isSymbolicLink();
   });
@@ -44,13 +45,12 @@ export function findings(text, file) {
 
 function fixFile(text, file) {
   const stripped = stripComments(text, findComments(text, file));
-  const unchanged = file.endsWith('.py') ? pySameAst(text, stripped) : sameCode(text, stripped, file);
-  return unchanged ? stripped : null;
+  return unchangedByStripping(text, stripped, file) ? stripped : null;
 }
 
 export function run(argv, root = REPO_ROOT, log = console.log) {
   const { fix, files } = parseArgs(argv);
-  const targets = files.length > 0 ? files.filter((f) => SOURCE.test(f) && !isExempt(f)) : trackedFiles(root);
+  const targets = files.length > 0 ? files.filter((f) => isSource(f) && !isExempt(f)) : trackedFiles(root);
   const report = (file, text, f) => {
     const line = lineOf(text, f.c.start);
     log(process.env.GITHUB_ACTIONS === 'true' ? `::error file=${file},line=${line}::${f.message}` : `${file}:${line}: ${f.message}`);

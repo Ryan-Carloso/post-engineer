@@ -1,12 +1,5 @@
 name: main-ci-alert
 
-# Opens, updates and closes one issue from the latest completed run of CI and
-# CodeQL on main. workflow_run is safe here: the job checks out the default
-# branch only, never a pull request ref, and reads run metadata through the API.
-# The decision comes from the current state of both workflows, not from which
-# one finished last, and runs are serialized so two finishes cannot open two
-# issues.
-
 on:
   workflow_run:
     workflows: [CI, CodeQL Advanced]

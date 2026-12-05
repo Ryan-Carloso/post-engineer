@@ -1,36 +1,3 @@
--- 094 — the publish-due scheduler runs inside the web app.
---
--- The Python engine used to poll scheduled_posts every 60 s, claim each slot
--- with a conditional PATCH and POST it back to /api/upload-content. The web
--- scheduler now does the same in-process, and this migration holds the three
--- database pieces it needs:
---
---   1. release_scheduler_lease: the holder gives its lease back when a job
---      ends, so a 60 s tick is not blocked by a lease that only lapses on its
---      TTL (and post-metrics stops drifting to a 2 h cadence).
---   2. claim_next_publish_slot: claims ONE slot per call, atomically, and
---      returns it with the schedule and persona it needs. Claiming one slot at
---      a time means a slot never waits claimed in a batch behind a long
---      upload: after a restart the only slot stuck under a lease is the one
---      that was being published.
---   3. expire_inactive_ready_slots: the due ready slots whose owner lost access
---      become expired in one statement and come back for media cleanup.
---
--- Candidate rules (the same ones the engine applied in Python):
---   * ready      and slot_at <= p_now and (publish_not_before is null or <= p_now)
---   * publishing and (publish_not_before is null or <= p_now)  -> resumed
---   * the owner's access_until is in the future (user_profiles); an owner with
---     no profile row is never a candidate
---   * awaiting_approval, pending, failed, published and expired are never
---     claimed: scheduled_posts has no status check constraint, so the status
---     filter here is the only thing keeping them out.
--- A claim sets status = 'publishing' and publish_not_before = p_now + p_lease,
--- so a crashed worker's slot is resumed once the lease lapses. A null lease on
--- a publishing slot counts as lapsed.
---
--- Service role only, like every scheduler RPC (027): revoked from public, anon
--- and authenticated, granted to service_role.
-
 create or replace function public.release_scheduler_lease(
   p_job text,
   p_holder text

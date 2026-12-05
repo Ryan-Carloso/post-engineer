@@ -1,8 +1,3 @@
--- Behaviour check for 098_video-scripts.sql and 104_video-script-sources.sql.
--- Run as a superuser after the migration chain, on a database whose
--- anon/authenticated/service_role roles exist. Rolls the fixture back. Exits
--- non-zero when an assertion fails.
-
 begin;
 
 create function pg_temp.expect_state(p_sql text, p_state text, p_label text)

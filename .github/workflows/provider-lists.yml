@@ -1,20 +1,5 @@
 name: provider-lists
 
-# One list of social networks, and no network left without its logic.
-#
-# shared/contracts/providers.ts (SOCIAL_PROVIDERS) is the one list and the
-# home of every named subset. The lint reads the production sources of the
-# web, the MCP, the shared contracts, the scripts and the Python files under
-# .github/scripts, and fails on:
-#   - a hand-typed provider list (array, union, tuple, set, Literal[...]);
-#   - a per-provider ternary/if/switch chain (use Record<SocialProvider, …>);
-#   - a per-provider map or select string that skips a network.
-# Rules: .github/scripts/provider-lists/rules.mjs. Findings become ::error
-# annotations and fail the job.
-#
-# The TypeScript scanner uses the compiler API from apps/web's
-# node_modules, so the job installs the workspace.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -31,7 +16,7 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -39,13 +24,13 @@ jobs:
         with:
           version: 10.22.0
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v4 pinned 2026-09-25
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
 
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0 pinned 2026-09-27.1.0
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.12'
 

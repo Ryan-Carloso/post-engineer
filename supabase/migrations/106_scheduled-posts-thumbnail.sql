@@ -1,21 +1,5 @@
--- YouTube custom thumbnails on scheduled and pipeline posts.
--- thumbnail_upload_id points at a ready JPEG or PNG row of video_uploads that
--- the publisher sends to YouTube (thumbnails.set) after the video is
--- inserted. NULL means the post has no custom thumbnail. It is not a foreign
--- key, like media_ref: the video-upload sweep deletes expired upload rows and
--- keeps the ones a live slot references. Idempotent.
-
 alter table public.scheduled_posts
   add column if not exists thumbnail_upload_id uuid;
-
--- A thumbnail follows the media rules of the video it dresses. It is single
--- use: one live slot per thumbnail upload (the route answers 409, this index
--- is the race-proof backstop). When a post ends failed or partly failed,
--- retain_slot_media reopens the thumbnail upload and aligns its expiry with
--- the kept video, so the retry sends the same thumbnail. retry_failed_slot
--- reopens it too; a thumbnail that is already gone never blocks the retry,
--- the video then goes out without it and the account carries a
--- THUMBNAIL_FAILED warning.
 
 create unique index if not exists scheduled_posts_thumbnail_upload_key
   on public.scheduled_posts (thumbnail_upload_id)
@@ -106,8 +90,6 @@ begin
     return 'media_expired';
   end if;
 
-  -- Images have no upload record to reopen: the slot row above is already
-  -- locked for this user, and media_ref lives under scheduled-media/{user_id}/.
   if v_kind = 'upload' then
     update public.video_uploads
     set status = 'ready', consumed_at = null
