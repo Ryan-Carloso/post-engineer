@@ -91,7 +91,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       exists: ${{ steps.npm.outputs.exists }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           # Always the tip of main, by full ref name so a tag called "main"
           # can never shadow the branch: a scheduled or re-run job publishes
@@ -308,7 +308,7 @@ jobs:
     permissions:
       contents: write # push the mcp-v<version> tag
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4
         with:
           ref: ${{ needs.build.outputs.tag_sha }}
           persist-credentials: true
