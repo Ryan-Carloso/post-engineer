@@ -7,6 +7,10 @@
 # models hang for whole runs at random, so one hung model costs nothing
 # while another answers.
 #
+# With REVIEW_FIRST_MODEL set, that model runs alone first. The others start
+# when it fails, or after REVIEW_HEAD_START_SECONDS (default 360) while it
+# keeps running.
+#
 # Writes <prefix>-<i>.md and <prefix>-<i>.stderr.txt per attempt and, on
 # success, <prefix>-winner.txt (the model id), <prefix>-winner.md and
 # <prefix>-winner.stderr.txt. Exits 1 when no attempt produced a review.
@@ -68,21 +72,36 @@ attempt_ok() {
   fi
 }
 
+first="${REVIEW_FIRST_MODEL:-}"
+head_start="${REVIEW_HEAD_START_SECONDS:-360}"
 attempts=()
+[ -n "$first" ] && attempts+=("$first")
 IFS=',' read -r -a requested <<< "$models_csv"
 for model in "${requested[@]}"; do
   model="${model// /}"
-  [ -n "$model" ] && attempts+=("$model")
+  [ -n "$model" ] && [ "$model" != "$first" ] && attempts+=("$model")
 done
 if [ "${#attempts[@]}" -eq 0 ]; then
   echo "No review model to run" >&2
   exit 1
 fi
 
-for i in "${!attempts[@]}"; do
-  echo "Starting $prefix with ${attempts[$i]} (timeout 12m) ..."
-  start_attempt "$i" "${attempts[$i]}"
-done
+holding=false
+[ -n "$first" ] && holding=true
+declare -A started=()
+launch_waiting() {
+  local i
+  for i in "${!attempts[@]}"; do
+    [ -n "${started[$i]:-}" ] && continue
+    [ "$holding" = true ] && [ "$i" -gt 0 ] && continue
+    echo "Starting $prefix with ${attempts[$i]} (timeout 12m) ..."
+    start_attempt "$i" "${attempts[$i]}"
+    started[$i]=1
+  done
+}
+
+begun=$SECONDS
+launch_waiting
 
 chosen=""
 chosen_index=""
@@ -102,6 +121,12 @@ while [ -z "$chosen" ] && [ "${#done_attempts[@]}" -lt "${#attempts[@]}" ]; do
     echo "$prefix with ${attempts[$i]} failed." >&2
     tail -c 2000 "$prefix-$i.stderr.txt" >&2 || true
   done
+  if [ "$holding" = true ] && [ -z "$chosen" ] &&
+    { [ -n "${done_attempts[0]:-}" ] || [ $((SECONDS - begun)) -ge "$head_start" ]; }; then
+    echo "No review from $first yet; starting the other models."
+    holding=false
+    launch_waiting
+  fi
 done
 
 for i in "${!attempts[@]}"; do

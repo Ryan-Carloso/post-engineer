@@ -24,10 +24,11 @@ name: opencode-review
 #   capped at 12 minutes; the first attempt that ends with a Verdict line
 #   wins and the others are stopped. Free models hang for whole runs at
 #   random (the same model answers one hour and hangs the next), so the
-#   default mixes providers: the owner's own Qwen4 35B served on Modal
-#   (modal/qwen4-35b, 64k context, skipped without its two secrets; a diff
-#   too large for that context fails there and another model wins), two
-#   OpenCode free models, which need no secret
+#   In pass 1 the owner's own Qwen4 35B on Modal (REVIEW_PRIMARY_MODEL, 96k
+#   context, skipped without its two secrets) runs alone; the REVIEW_MODELS
+#   race starts when it fails or after a 6-minute head start. Pass 2 races
+#   REVIEW_MODELS only, so Qwen never verifies. The default race
+#   mixes providers: two OpenCode free models, which need no secret
 #   (nemotron-3.5-lightning-free, about 2.5 minutes on a real review, and
 #   flint-40b-free, about 7), plus OpenRouter's
 #   nvidia/nemotron-3-ultra-550b-a55b:free, which completed a review in CI
@@ -72,14 +73,15 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'modal/qwen4-35b,opencode/nemotron-3.5-lightning-free,opencode/flint-40b-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
+  REVIEW_PRIMARY_MODEL: modal/qwen4-35b
+  REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/nemotron-3.5-lightning-free,opencode/flint-40b-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
   review:
     runs-on: ubuntu-latest
-    # Pass 1 (parallel attempts, 12m cap) and pass 2 (12m), plus install/post overhead.
-    # The validator recomputes this from REVIEW_MODELS.
-    timeout-minutes: 30
+    # Pass 1 (6m head start, then parallel attempts with a 12m cap) and pass 2 (12m),
+    # plus install/post overhead. The validator recomputes this.
+    timeout-minutes: 35
     permissions:
       contents: read
       pull-requests: write
@@ -207,7 +209,9 @@ jobs:
               groups[provider].add(model)
 
           groups = defaultdict(set)
-          for spec in os.environ["REVIEW_MODELS"].split(","):
+          specs = os.environ["REVIEW_MODELS"].split(",")
+          specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
+          for spec in specs:
               add(groups, spec.strip())
           providers = {}
           endpoints = {
@@ -227,7 +231,7 @@ jobs:
                   "MODAL_LLM_API_KEY",
               ),
           }
-          limits = {"modal": {"context": 65536, "output": 8192}}
+          limits = {"modal": {"context": 98304, "output": 8192}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")
@@ -416,6 +420,9 @@ jobs:
           is_free() {
             [[ "$1" == *-free || "$1" == *:free ]]
           }
+          if [ -n "${MODAL_LLM_API_KEY:-}" ]; then
+            export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
+          fi
           .github/scripts/review-race.sh .github/review/review-prompt.md \
             "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
             pr.diff pr-context.md .github/review/review-checklist.md

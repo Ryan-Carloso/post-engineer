@@ -64,7 +64,8 @@ def check_keys(tmp_path: Path, **values: str) -> tuple[subprocess.CompletedProce
 def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_path):
     providers = configure(
         tmp_path,
-        REVIEW_MODELS="modal/qwen4-35b",
+        REVIEW_MODELS="opencode/c",
+        REVIEW_PRIMARY_MODEL="modal/qwen4-35b",
         MODAL_LLM_URL=MODAL_URL,
         MODAL_LLM_API_KEY=MODAL_KEY,
     )
@@ -73,7 +74,7 @@ def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_p
         "apiKey": "{env:MODAL_LLM_API_KEY}",
     }
     assert providers["modal"]["models"]["qwen4-35b"]["limit"] == {
-        "context": 65536,
+        "context": 98304,
         "output": 8192,
     }
 
@@ -159,6 +160,28 @@ def test_modal_secrets_are_masked_when_configured():
     assert "::add-mask::${MODAL_LLM_API_KEY}" in mask["run"]
 
 
-def test_the_default_review_race_includes_the_modal_model():
-    chain = workflow()["env"]["REVIEW_MODELS"]
-    assert "'modal/qwen4-35b," in chain
+def test_the_modal_model_goes_first_and_is_not_part_of_the_fallback_race():
+    env = workflow()["env"]
+    assert env["REVIEW_PRIMARY_MODEL"] == "modal/qwen4-35b"
+    assert "modal/" not in env["REVIEW_MODELS"]
+
+
+@pytest.mark.parametrize(
+    ("values", "expected"),
+    [({"MODAL_LLM_API_KEY": MODAL_KEY}, "first=own/model"), ({}, "first=")],
+)
+def test_pass_one_gives_modal_the_head_start_only_when_configured(tmp_path, values, expected):
+    run = step("Run OpenCode review (parallel race)")["run"]
+    block = run[run.index('if [ -n "${MODAL_LLM_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail\n{block}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
+        env=clean_env(REVIEW_PRIMARY_MODEL="own/model", **values),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[-1] == expected
+
+
+def test_verification_never_hands_the_first_model_a_head_start():
+    assert "REVIEW_FIRST_MODEL" not in step("Adversarial verification pass")["run"]

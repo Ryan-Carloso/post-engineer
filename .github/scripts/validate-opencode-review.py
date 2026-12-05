@@ -102,10 +102,9 @@ def main() -> int:
     chain_match = re.search(r"^  REVIEW_MODELS: \$\{\{ vars\.REVIEW_MODELS \|\| '([^']+)' \}\}$", text, re.M)
     chain = chain_match.group(1).split(",") if chain_match else []
     check(
-        "REVIEW_MODELS default races the Modal model and the measured free models",
+        "REVIEW_MODELS default races the measured models across two providers",
         chain
         == [
-            "modal/qwen4-35b",
             "opencode/nemotron-3.5-lightning-free",
             "opencode/flint-40b-free",
             "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -173,9 +172,15 @@ def main() -> int:
         race.count("timeout 12m opencode run") == 1,
         "a working review finishes in under 10 minutes; a hung model must not hold the job longer",
     )
+    check(
+        "the primary model gets a bounded head start",
+        "REVIEW_PRIMARY_MODEL: modal/qwen4-35b" in text
+        and 'head_start="${REVIEW_HEAD_START_SECONDS:-360}"' in race,
+    )
     attempt_minutes = 12
+    head_start_minutes = 6
     overhead_minutes = 5
-    required_minutes = attempt_minutes + attempt_minutes + overhead_minutes
+    required_minutes = head_start_minutes + attempt_minutes + attempt_minutes + overhead_minutes
     timeout_match = re.search(r"^\s*timeout-minutes:\s*(\d+)\s*$", text, re.M)
     timeout_minutes = int(timeout_match.group(1)) if timeout_match else 0
     check(
