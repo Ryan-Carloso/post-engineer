@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { join, relative } from 'node:path';
+import { findRepoRoot } from '@/test/repo-root';
+
+const REPO_ROOT = findRepoRoot(import.meta.url);
+const WEB_ROOT = join(REPO_ROOT, 'apps', 'web');
 
 const SOURCE_ROOTS = ['app', 'lib', 'components'];
 const SKIP_DIRS = new Set(['node_modules', '.next', 'dist', '.nx', '__tests__']);
@@ -18,7 +22,7 @@ function collectSourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-const SOURCE_FILES = SOURCE_ROOTS.flatMap((root) => collectSourceFiles(root));
+const SOURCE_FILES = SOURCE_ROOTS.flatMap((root) => collectSourceFiles(join(WEB_ROOT, root)));
 
 describe('the persona face mix is fully removed', () => {
   it('finds the source files it is scanning (a wrong root would pass vacuously)', () => {
@@ -28,7 +32,7 @@ describe('the persona face mix is fully removed', () => {
   });
 
   for (const file of SOURCE_FILES) {
-    it(`${file} never mentions face_mix_percent / faceMixPercent`, () => {
+    it(`${relative(WEB_ROOT, file)} never mentions face_mix_percent / faceMixPercent`, () => {
       const source = readFileSync(file, 'utf8');
       expect(source).not.toContain('face_mix_percent');
       expect(source).not.toContain('faceMixPercent');
@@ -37,7 +41,7 @@ describe('the persona face mix is fully removed', () => {
 
   it('the migration drops the column and adds the per-post flag', () => {
     const sql = readFileSync(
-      join(process.cwd(), '..', '..', 'supabase', 'migrations', '007_personas-drop-face-mix.sql'),
+      join(REPO_ROOT, 'supabase', 'migrations', '007_personas-drop-face-mix.sql'),
       'utf8',
     );
     expect(sql).toContain('add column if not exists faceless boolean not null default false');
@@ -46,7 +50,7 @@ describe('the persona face mix is fully removed', () => {
 
   it('the canonical schema still declares the column the migration drops', () => {
     const schema = readFileSync(
-      join(process.cwd(), '..', '..', 'supabase', 'migrations', '001_schema.sql'),
+      join(REPO_ROOT, 'supabase', 'migrations', '001_schema.sql'),
       'utf8',
     );
     expect(schema).toContain('face_mix_percent integer');

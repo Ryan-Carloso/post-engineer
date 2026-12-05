@@ -7,8 +7,8 @@ Write the entire review in English.
 
 ## 1. Telemetry, logs and alerts (web, mcp)
 
-Trigger: any added/changed call to `track_event`, `track_ai_request`,
-`posthog.capture`, `logger.*`, Discord alert helpers, or `safe_reason`.
+Trigger: any added/changed call to `trackApiEvent`, `posthog.capture`,
+`logger.*`, or Discord alert helpers.
 
 - Every **free-text** property (bodies, error messages, exception text,
   upstream responses) sent to PostHog must go through `scrubErrorText()`
@@ -31,9 +31,9 @@ reductions, "all failed / all succeeded" logic.
 
 - What happens when the input/result list is **empty**? `not any([])` is
   `True`, `all([])` is `True`. Is the empty case reachable (defensive
-  `continue`, empty `video_paths`, orphan/restart paths, filtered inputs)?
+  `continue`, orphan/restart paths, filtered inputs)?
 - Is the success/failure decision persisted consistently on every branch
-  (e.g. `publish_results` written on success but not on all-failed)?
+  (e.g. a result written on success but not on all-failed)?
 - Partial success: is the outcome visible to the user, and do retries /
   idempotency checks still let the failed part be retried?
 

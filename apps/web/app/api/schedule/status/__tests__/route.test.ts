@@ -930,7 +930,7 @@ describe('GET range mode', () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
     const response = await GET(new Request(url));
     expect(response.status).toBe(500);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith('[api/schedule/status] range query failed', { message: 'boom' });
   });
 
   it('restricts a persona-scoped key to its schedules in range mode', async () => {

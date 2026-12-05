@@ -345,3 +345,5 @@ describe('Accounts — UI', () => {
     cy.get('[data-testid=instagram-disconnect-button]').should('be.visible');
   });
 });
+
+export {};

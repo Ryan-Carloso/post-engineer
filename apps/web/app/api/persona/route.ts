@@ -4,7 +4,7 @@ import { NextResponse, after } from 'next/server';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed, isScopedApiKey } from '@/lib/api-keys';
+import { isPersonaAllowed } from '@/lib/api-keys';
 import { parsePersonaForm } from '@/lib/persona-schema';
 import { PERSONA_PHOTO_BUCKET, rollbackStoragePath } from '@/lib/persona-photo';
 import { logger } from '@/lib/logger';
@@ -13,6 +13,7 @@ import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
+import { grantCreatorKey } from './grant-creator-key';
 import { uploadFile } from './upload-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
@@ -27,9 +28,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.personaWrite, auth.userId);
   if (limited) return limited;
-  if (isScopedApiKey(auth)) {
-    return routeErrorResponse(403, 'This API key is restricted to specific personas and cannot create new ones.', 'POST /api/persona');
-  }
   const user = { id: auth.userId };
   const supabase = auth.isApiKey === true || auth.isOAuth === true
     ? createSupabaseServiceClient()
@@ -83,6 +81,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
   );
   if (!binding.ok) {
     return routeErrorResponse(binding.status, binding.error, 'POST /api/persona', { code: binding.code });
+  }
+
+  const granted = await grantCreatorKey(supabase, auth, { userId: user.id, personaId: persona.id, photoPath });
+  if (!granted) {
+    return routeErrorResponse(500, 'Failed to give the API key access to the new persona.', 'POST /api/persona');
   }
 
   return NextResponse.json({ success: true, personaId: persona.id });

@@ -135,3 +135,5 @@ describe('Post details page', () => {
     cy.url().should('match', /\/posts$/);
   });
 });
+
+export {};

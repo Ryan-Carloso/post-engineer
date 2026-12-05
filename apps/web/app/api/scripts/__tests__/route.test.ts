@@ -227,7 +227,7 @@ describe('POST /api/scripts', () => {
     useSupabase({ results: { personas: [{ data: { id: PERSONA }, error: null }], video_scripts: [{ data: null, error: failure }] } });
     const response = await POST(request('/api/scripts', 'POST', NEW_SCRIPT));
     expect(response.status).toBe(500);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('500 Failed to process the script.'), failure, expect.any(Object));
   });
 });
 
@@ -446,6 +446,6 @@ describe('POST /api/scripts/claim', () => {
     useSupabase({ rpc: { claim_next_video_script: { data: null, error: { message: 'down' } } } });
     const response = await CLAIM(request('/api/scripts/claim', 'POST', { personaId: PERSONA }));
     expect(response.status).toBe(500);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('500 Failed to process the script.'), { message: 'down' }, expect.any(Object));
   });
 });

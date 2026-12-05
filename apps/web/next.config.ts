@@ -32,6 +32,7 @@ function readBuiltAt(): string {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  agentRules: false,
   env: {
     VERSION: readPlatformVersion(),
     PR_NUMBER: process.env.PR_NUMBER?.trim() ?? '',

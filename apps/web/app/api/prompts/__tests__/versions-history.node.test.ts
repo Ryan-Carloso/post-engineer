@@ -250,7 +250,7 @@ describe('GET /api/prompts/[slug]/versions', () => {
     db.failNext('XX000');
     const response = await listCall('mine');
     expect(response.status).toBe(500);
-    expect(loggerError).toHaveBeenCalled();
+    expect(loggerError).toHaveBeenCalledWith('[user-prompts] store failed', expect.objectContaining({ cause: expect.objectContaining({ code: 'XX000' }) }), expect.any(Object));
   });
 });
 
@@ -461,7 +461,7 @@ describe('POST /api/prompts/[slug]/versions/[version]/restore', () => {
     authenticatedAs(ALICE);
     db.failNext('XX000');
     expect((await restoreCall('mine', '1', { expectedCurrentVersion: 1 })).status).toBe(500);
-    expect(loggerError).toHaveBeenCalled();
+    expect(loggerError).toHaveBeenCalledWith('[user-prompts] store failed', expect.objectContaining({ cause: expect.objectContaining({ code: 'XX000' }) }), expect.any(Object));
   });
 });
 

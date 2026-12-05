@@ -1,12 +1,11 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { ERROR_CODES } from '@/lib/error-codes';
-import { rollbackStoragePath } from '@/lib/persona-photo';
-import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   setPersonaDefaultAccounts,
   type PersonaDefaultAccounts,
 } from '@/lib/persona-publishing-accounts';
+import { rollbackCreatedPersona } from './rollback-created';
 
 export async function savePersonaBinding(
   supabase: SupabaseClient,
@@ -23,15 +22,11 @@ export async function savePersonaBinding(
     return { ok: true };
   } catch (error) {
     logger.error('[api/persona] persona binding save failed; rolling back creation', error, { personaId });
-    const { error: rollbackError } = await createSupabaseServiceClient()
-      .from('personas')
-      .delete()
-      .eq('id', personaId)
-      .eq('user_id', userId);
-    if (rollbackError) {
-      logger.error('[api/persona] creation rollback failed after binding save', rollbackError);
-    }
-    await rollbackStoragePath(supabase, photoPathToRollback);
+    await rollbackCreatedPersona(
+      supabase,
+      { userId, personaId, photoPath: photoPathToRollback },
+      '[api/persona] creation rollback failed after binding save',
+    );
     const code = (error as { code?: string } | null)?.code;
     if (code === ERROR_CODES.PERSONA_NOT_FOUND) {
       return { ok: false, status: 404, code, error: error instanceof Error ? error.message : 'Persona not found.' };

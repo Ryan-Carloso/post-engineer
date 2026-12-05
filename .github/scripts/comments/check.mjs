@@ -23,16 +23,13 @@ export function isExempt(p) {
 }
 
 function trackedFiles(root) {
-  const out = execFileSync('git', ['ls-files', '-s', '-z'], { cwd: root, encoding: 'utf8' });
-  return out
-    .split('\0')
-    .filter(Boolean)
-    .map((entry) => {
-      const [meta, file] = entry.split('\t');
-      return { mode: meta.split(' ')[0], file };
-    })
-    .filter(({ mode, file }) => mode !== '120000' && SOURCE.test(file) && !isExempt(file))
-    .map(({ file }) => file);
+  const listed = (args) => execFileSync('git', ['ls-files', '-z', ...args], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
+  const files = [...new Set([...listed(['--cached']), ...listed(['--others', '--exclude-standard'])])];
+  return files.filter((file) => {
+    if (!SOURCE.test(file) || isExempt(file)) return false;
+    const stat = fs.lstatSync(path.join(root, file), { throwIfNoEntry: false });
+    return stat !== undefined && !stat.isSymbolicLink();
+  });
 }
 
 function parseArgs(argv) {

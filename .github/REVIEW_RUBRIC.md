@@ -26,7 +26,7 @@ Use the cheapest check that can still be wrong in an interesting way.
 | --- | --- | --- |
 | Repro | A bugfix | The new test failed on the parent commit and passes on the head. Paste both outputs, or say why the parent run was impossible and grade `needs-human`. |
 | End to end | A user-visible flow (publish, schedule, login, billing screen) | The whole flow works. A unit test that mocks the flow does not satisfy this row. Web UI: drive the screen (preview-ui skill). Do not schedule a real post and do not spend tokens to take a screenshot. |
-| Property | A pure function: money, scrubbing, parsing, normalization, idempotent writes | A statement that should be unbreakable, plus generated inputs in the existing runner (pytest or vitest). Do not add Hypothesis or fast-check for a single test. Examples: refund amount never exceeds the stored charge; scrub then scrub is stable; encode then decode returns the input. |
+| Property | A pure function: scrubbing, parsing, normalization, idempotent writes | A statement that should be unbreakable, plus generated inputs in the existing runner (vitest). Do not add Hypothesis or fast-check for a single test. Examples: scrub then scrub is stable; encode then decode returns the input. |
 | Differential | A rewrite that should keep behavior | Same inputs through the old and new code. List approved differences in the test. Random or fixture inputs, not one hand-picked happy path. |
 
 Flaky or slow checks train the next agent to rerun or skip them. Fix the cause. Deleting a test, adding an unconditional skip, or swapping a value assertion for a truthiness check is a `must-fix` fail (the workflow flags the same edits).
@@ -51,7 +51,7 @@ Trigger: a test file, `codecov.yml`, a vitest config, or any file under `.github
 
 Trigger: `apps/web/lib/publisher/**`, `apps/web/lib/scheduler*.ts`, or `apps/web/lib/upload/publish-content.ts`.
 
-- Pass: every publish goes through the SQL slot claim and the shared publish core (the route and the scheduler both call it). A retry cannot double-post (the ledger replays a published account) and cannot skip a failure forever (attempt cap + backoff). Failure text is scrubbed (`scrub_error_text`) before it reaches logs, PostHog, Discord, the stored reason or email. Cleanup runs once the slot is terminal.
+- Pass: every publish goes through the SQL slot claim and the shared publish core (the route and the scheduler both call it). A retry cannot double-post (the ledger replays a published account) and cannot skip a failure forever (attempt cap + backoff). Failure text is scrubbed (`scrubErrorText`) before it reaches logs, PostHog, Discord, the stored reason or email. Cleanup runs once the slot is terminal.
 - Fail: a publish path bypasses the claim or the ledger, a raw path or secret reaches a raised message, or an unscrubbed provider body reaches telemetry.
 
 Verification: a claim/lost-claim test, a resumed-slot test that asserts the published account is not reposted, and the scrubbing unit test.
@@ -74,15 +74,6 @@ Trigger: `apps/web/lib/upload/**`, provider clients, or publish routes.
 
 Verification: repro with a fake 401 / code 190 / `invalid_credentials`. Do not call a live provider.
 
-### BILL-1 Payments and tokens
-
-Trigger: `apps/web/lib/billing/**`, `charged_tokens`, `refund_batch_tokens`, batch discount, or a migration that touches those functions.
-
-- Pass: the refund uses the stored `charged_tokens` for that slot. A slot charged 0 does not call the refund RPC. Voiceover counts only when the flag is literal `true`. The batch discount is a credit after the charge (every 6th face video), and a cancel of a batch slot runs the clawback in the same transaction. `tokens_refunded=true` is written only after the refund lands. Whoever charged owns the refund.
-- Fail: the refund recomputes a price, a failed slot is given away as the free one, or the discount is applied by charging less up front.
-
-Verification: property. Generate amounts and slot counts and assert the balance never goes negative and a second identical refund does not pay twice. Name the test file in the verdict.
-
 ### DB-1 Migrations
 
 Trigger: `supabase/migrations/**` or `supabase/schema.snapshot.json`.
@@ -103,9 +94,9 @@ Verification: quote the redaction call. For a URL fetch, a property that private
 
 ### PH-1 PostHog
 
-Trigger: `track_event`, `track_ai_request`, `posthog.capture`, or a new event property.
+Trigger: `trackApiEvent`, `posthog.capture`, or a new event property.
 
-- Pass: properties are ids, counts, and enums. Free text (`response_body`, `error`, `message`, `detail`) goes through `scrub_error_text` or `scrub_secret_values` before it is sent. Key-name redaction is not enough. `distinct_id` is the owner. Telemetry cannot raise into the request path. A new exception to the "no raw body" rule is written down next to the existing ones.
+- Pass: properties are ids, counts, and enums. Free text (`response_body`, `error`, `message`, `detail`) goes through `scrubErrorText` before it is sent. Key-name redaction is not enough. `distinct_id` is the owner. Telemetry cannot raise into the request path. A new exception to the "no raw body" rule is written down next to the existing ones.
 - Fail: an upstream body or a filesystem path is a property, or a capture sits outside a guard and can fail the user-facing call.
 
 Verification: a test that a planted secret in the message is absent from the captured properties. Quote the assertion.

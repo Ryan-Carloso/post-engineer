@@ -18,7 +18,7 @@ alone is not enough:
 2. For every function whose behaviour or return shape changed, grep for its
    callers and for consumers of any data it writes (state keys, DB columns,
    API fields, events) — including in other apps (`apps/web`, `apps/mcp`).
-3. For every helper the change calls (e.g. `track_event`, `persist_state_update`),
+3. For every helper the change calls (e.g. `trackApiEvent`, `scrubErrorText`),
    read its definition and docstring and check the change respects its
    stated contract.
 4. Read the module-level docstrings of touched modules — this repo writes its

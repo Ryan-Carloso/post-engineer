@@ -126,3 +126,9 @@ describe('next.config server-only packages', () => {
     expect(stub).not.toHaveProperty('PostHog');
   });
 });
+
+describe('next.config agent rules', () => {
+  it('keeps next dev from writing apps/web/AGENTS.md', () => {
+    expect(nextConfig.agentRules).toBe(false);
+  });
+});

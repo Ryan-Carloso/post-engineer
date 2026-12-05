@@ -12,3 +12,4 @@ describe('Login (UI)', () => {
     cy.contains('button', 'Continuar com GitHub').should('be.visible');
   });
 });
+export {};

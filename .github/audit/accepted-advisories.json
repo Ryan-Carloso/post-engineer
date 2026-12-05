@@ -30,13 +30,6 @@
       "reason": "Same unmaintained package and same Cypress-only, developer-machine path as GHSA-jmr9-qjv8-65gv; no fixed release exists. Unblocks with Cypress 16, which no longer depends on extract-zip."
     },
     {
-      "ghsa": "GHSA-3g3m-2fjr-6pw4",
-      "package": "glob",
-      "severity": "moderate",
-      "scope": "dev",
-      "reason": "test-exclude 7 (babel-plugin-istanbul, used by Cypress coverage) declares glob ^10 and the fix is glob 14, a major that test-exclude has not adopted. Build-time only, over repository file names."
-    },
-    {
       "ghsa": "GHSA-g3hv-75wg-m249",
       "package": "minimatch",
       "severity": "moderate",
