@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { defineEndpoint } from './endpoint.js';
 
 export const PIPELINE_NODE_TYPES = ['ideas', 'script', 'generate', 'edit', 'human_approval', 'schedule'] as const;
 export const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
@@ -315,3 +316,85 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
   if (!parsed.ok) throw new Error(parsed.error);
   return parsed.value;
 }
+
+export const PipelineItemSchema = z.object({
+  id: z.string().uuid(),
+  personaId: z.string().uuid(),
+  pipelineVersion: z.number().int(),
+  nodeId: z.string(),
+  status: z.enum(PIPELINE_ITEM_STATUSES),
+  claimExpiresAt: z.string().nullable(),
+  loopCount: z.number().int(),
+  rejectComments: z.array(z.unknown()),
+  output: z.unknown().nullable(),
+  createdAt: z.string(),
+});
+
+export type PipelineItemView = z.infer<typeof PipelineItemSchema>;
+
+const nodeCounts = z.object({ ready: z.number().int().nonnegative(), claimed: z.number().int().nonnegative() });
+
+export const GetPersonaPipelineResponseSchema = z.object({
+  success: z.literal(true),
+  version: z.number().int().nullable(),
+  nodes: z.array(PipelineNodeSchema),
+  edges: z.array(PipelineEdgeSchema),
+  counts: z.record(z.string(), nodeCounts),
+});
+
+export const SavePersonaPipelineResponseSchema = z.object({
+  success: z.literal(true),
+  version: z.number().int(),
+  nodes: z.array(PipelineNodeSchema),
+  edges: z.array(PipelineEdgeSchema),
+});
+
+export const PipelineItemResponseSchema = z.object({
+  success: z.literal(true),
+  item: PipelineItemSchema.nullable(),
+});
+
+export const getPersonaPipeline = defineEndpoint({
+  method: 'GET',
+  path: '/api/persona/pipeline',
+  response: GetPersonaPipelineResponseSchema,
+});
+
+export const savePersonaPipeline = defineEndpoint({
+  method: 'PUT',
+  path: '/api/persona/pipeline',
+  body: z.strictObject({
+    personaId: z.string().uuid(),
+    nodes: z.array(PipelineNodeSchema),
+    edges: z.array(PipelineEdgeSchema),
+  }),
+  response: SavePersonaPipelineResponseSchema,
+});
+
+export const enqueuePipelineItem = defineEndpoint({
+  method: 'POST',
+  path: '/api/pipeline/items',
+  body: z.strictObject({ personaId: z.string().uuid(), text: plainText(1, PIPELINE_OUTPUT_MAX).optional() }),
+  response: PipelineItemResponseSchema,
+});
+
+export const claimPipelineItem = defineEndpoint({
+  method: 'POST',
+  path: '/api/pipeline/claim',
+  body: z.strictObject({ personaId: z.string().uuid(), nodeId: nodeId }),
+  response: PipelineItemResponseSchema,
+});
+
+export const submitPipelineItem = defineEndpoint({
+  method: 'POST',
+  path: '/api/pipeline/submit',
+  body: z.strictObject({ itemId: z.string().uuid(), text: plainText(1, PIPELINE_OUTPUT_MAX) }),
+  response: PipelineItemResponseSchema,
+});
+
+export const rejectPipelineItem = defineEndpoint({
+  method: 'POST',
+  path: '/api/pipeline/reject',
+  body: z.strictObject({ itemId: z.string().uuid(), comment: PipelineRejectCommentSchema }),
+  response: PipelineItemResponseSchema,
+});

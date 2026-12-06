@@ -12,6 +12,8 @@ import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
 import { DESTRUCTIVE, READ_ONLY } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
+import { PipelineEdgeSchema, PipelineNodeSchema } from './contracts/persona-pipeline.js';
+import { readPersonaPipeline, writePersonaPipeline } from './client-persona-pipeline.js';
 import { CreatePersonaSchema, CreatePersonaShape, handleCreatePersona, handleLibraryCall, handleListPersonas } from './tools.js';
 import type { McpToolResponse } from './tools-call.js';
 
@@ -26,6 +28,12 @@ const PERSONAS_SPECS = {
   create: CreatePersonaShape,
   update: personaRefShape(UpdatePersonaShape),
   delete: DeleteFields,
+  get_pipeline: { persona: PERSONA_REF },
+  set_pipeline: {
+    persona: PERSONA_REF,
+    nodes: z.array(PipelineNodeSchema).min(1),
+    edges: z.array(PipelineEdgeSchema),
+  },
 };
 
 function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_SPECS> {
@@ -35,7 +43,7 @@ function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_SPECS> 
 function personasDescription(remote: boolean): string {
   const photo = remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, uploaded directly)';
   return actionDescription(
-    `Manage your personas (a named group of publishing accounts with an optional photo and identity card). list: names and ids. get: one persona with its bound publishing accounts. create: at least one publishing account (accounts) is REQUIRED; ${photo}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media get_card and render_prompt). delete: preview first, then confirm with the token. ${POINTER_PERSONA_ACCOUNTS}`,
+    `Manage your personas (a named group of publishing accounts with an optional photo and identity card). list: names and ids. get: one persona with its bound publishing accounts. create: at least one publishing account (accounts) is REQUIRED; ${photo}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media get_card and render_prompt). delete: preview first, then confirm with the token. get_pipeline: the persona's pipeline graph (the default template when none is saved) and how many items are ready or claimed at each node. set_pipeline: replace the graph; a new version is stored and items already in flight keep the version they started on. ${POINTER_PERSONA_ACCOUNTS}`,
     offeredSpecs(PERSONAS_SPECS, personasOptions(remote)),
   );
 }
@@ -69,6 +77,11 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
         create: withRecipeNudge(session, 'personas_create', async (args) => handleCreatePersona(client, remote ? CreatePersonaRemoteSchema.parse(args) : CreatePersonaSchema.parse(args))),
         update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
         delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
+        get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(() => readPersonaPipeline(client, resolved.personaId), 'reading persona pipeline')),
+        set_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
+          () => writePersonaPipeline(client, resolved.personaId, { nodes: resolved.nodes, edges: resolved.edges }),
+          'saving persona pipeline',
+        )),
       },
       PERSONAS_SPECS,
       'personas',
