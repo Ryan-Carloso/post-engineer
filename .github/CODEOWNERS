@@ -11,6 +11,5 @@
 /apps/mcp/tsconfig.spec.json @Ryan-Carloso
 /apps/mcp/vitest.config.* @Ryan-Carloso
 /apps/mcp/vite.config.* @Ryan-Carloso
-/.github/scripts/parity-exclusions/ @Ryan-Carloso
 /.github/workflows/ @Ryan-Carloso
 /.github/CODEOWNERS @Ryan-Carloso

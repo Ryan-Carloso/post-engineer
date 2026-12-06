@@ -60,7 +60,7 @@ When a reproducible flaky test must be temporarily skipped, add its test name, f
 
 `workflow-quality` runs actionlint and zizmor when workflow files, `.github/ci/` or `.github/zizmor.yml` change, on pushes to `main` and weekly. It is advisory under the current ruleset; promote it to a required context only with the owner's ruleset change. `.github/zizmor.yml` holds the only exceptions:
 
-- `dangerous-triggers` for `main-ci-alert.yml` (`workflow_run`: checks out the default branch, never a pull request ref, reads run metadata through the API) and `parity-exclusion-guard.yml` (`pull_request_target`: documented in that file; base-branch scripts only, the pull request head is fetched as data).
+- `dangerous-triggers` for `main-ci-alert.yml` (`workflow_run`: checks out the default branch, never a pull request ref, reads run metadata through the API).
 - `adhoc-packages` for `release-mcp.yml:226`: the pinned `npm@11.6.2` upgrade that OIDC trusted publishing needs.
 - `self-repository` is disabled: it asks for `uses: $/...`, which actionlint rejects as an invalid action reference.
 
