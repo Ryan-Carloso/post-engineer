@@ -12,7 +12,7 @@ export function readBaseline(file = BASELINE_PATH) {
 }
 
 export function escapeGlob(file) {
-  return file.replace(/[[\]{}()*?!+@]/g, '\\$&');
+  return file.replace(/[\\[\]{}()*?!+@]/g, '\\$&');
 }
 
 export function complexityConfig({ plugin, app, files, ignores = [], baseline = readBaseline(), env = process.env }) {
