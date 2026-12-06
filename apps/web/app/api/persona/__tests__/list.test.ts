@@ -259,11 +259,16 @@ describe('GET /api/persona/list', () => {
   });
 
   it('returns 500 when the binding query fails', async () => {
+    const errorSpy = vi.spyOn(logger, 'error');
     mockSupabase({ bindingsError: { message: 'bindings down' } });
 
     const res = await GET(new Request('http://localhost:3434/api/persona/list'));
 
     expect(res.status).toBe(500);
+    const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('persona_default_accounts query failed'));
+    expect(call).toBeDefined();
+    expect(call?.[1]).toBeInstanceOf(Error);
+    expect((call?.[1] as Error).message).toContain('bindings down');
   });
 
   it('does not let a scoped key see another persona binding', async () => {
@@ -285,11 +290,16 @@ describe('GET /api/persona/list', () => {
   });
 
   it('retorna 500 quando a query falha', async () => {
+    const errorSpy = vi.spyOn(logger, 'error');
     mockSupabase({ error: { message: 'db down' } });
 
     const res = await GET(new Request('http://localhost:3434/api/persona/list'));
 
     expect(res.status).toBe(500);
+    const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('query failed'));
+    expect(call).toBeDefined();
+    expect(typeof call?.[1]).not.toBe('string');
+    expect(call?.[1]).toMatchObject({ message: 'db down' });
   });
 
   it('omits photoUrl when createSignedUrl returns error even if data.signedUrl is set', async () => {
@@ -302,6 +312,21 @@ describe('GET /api/persona/list', () => {
     expect(res.status).toBe(200);
     expect(body.personas[0].photoUrl).toBeUndefined();
     expect(errorSpy.mock.calls.some((call) => String(call[0]).includes('photo sign failed'))).toBe(true);
+    const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('photo sign failed'));
+    expect(typeof call?.[1]).not.toBe('string');
+    expect(call?.[1]).toMatchObject({ message: 'sign failed' });
+  });
+
+  it('logs an Error cause when createSignedUrl returns no signedUrl and no error', async () => {
+    const errorSpy = vi.spyOn(logger, 'error');
+    mockSupabase({ signEmptyUrlPaths: [`${USER_ID}/foto.png`] });
+
+    const res = await GET(new Request('http://localhost:3434/api/persona/list'));
+
+    expect(res.status).toBe(200);
+    const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('photo sign failed'));
+    expect(call?.[1]).toBeInstanceOf(Error);
+    expect((call?.[1] as Error).message).toBe('missing signedUrl');
   });
 
 });
