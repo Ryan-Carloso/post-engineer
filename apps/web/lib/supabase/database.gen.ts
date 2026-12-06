@@ -211,6 +211,8 @@ export interface Database {
         created_at: string;
         identity_card: Json | null;
         ai_label: boolean;
+        bible: Json | null;
+        bible_updated_at: string | null;
         };
         Insert: {
         id?: string;
@@ -221,6 +223,8 @@ export interface Database {
         created_at?: string;
         identity_card?: Json | null;
         ai_label?: boolean;
+        bible?: Json | null;
+        bible_updated_at?: string | null;
         };
         Update: {
         id?: string;
@@ -231,6 +235,8 @@ export interface Database {
         created_at?: string;
         identity_card?: Json | null;
         ai_label?: boolean;
+        bible?: Json | null;
+        bible_updated_at?: string | null;
         };
         Relationships: [];
       };

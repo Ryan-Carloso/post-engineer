@@ -1,5 +1,6 @@
 export const mcpToolDescPt = {
   toolDescPersonas: 'Liste, crie, atualize e apague personas',
+  toolDescPersonaBible: 'Quem a persona é: resumo, história, público, tom de voz, bordões, o que evitar e pilares de conteúdo',
   toolDescPersonaMedia: 'O cartão de identidade de uma persona e os prompts de imagem gerados a partir dele',
   toolDescAccounts: 'Conecte contas e escolha onde a persona publica',
   toolDescToolConfig: 'Configuração salva de pesquisa e stock — chaves criptografadas, nunca exibidas',

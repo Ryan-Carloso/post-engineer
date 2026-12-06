@@ -1,0 +1,137 @@
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+const PATH = `/persona?edit=${PERSONA_ID}`;
+const EMPTY_ACCOUNTS = {
+  youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
+  pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [],
+};
+
+interface StoredBible {
+  version: number;
+  [field: string]: unknown;
+}
+
+interface BibleState {
+  stored: StoredBible | null;
+  puts: Array<{ personaId: string; bible: StoredBible | null }>;
+  failNextPut: boolean;
+}
+
+function mockEditPage(state: BibleState): void {
+  cy.intercept('GET', '/api/persona/list', {
+    statusCode: 200,
+    body: {
+      authenticated: true,
+      personas: [{ id: PERSONA_ID, name: 'Ana Bible', createdAt: new Date().toISOString(), avatarUrl: '/caracter-samples/file-3.png' }],
+    },
+  });
+  cy.intercept('GET', '/api/account', {
+    statusCode: 200,
+    body: { authenticated: true, accounts: [{ provider: 'youtube', recordId: 'r1', channelId: 'UC1', channelName: 'Canal Um' }], message: 'ok' },
+  });
+  cy.intercept('GET', '/api/persona/publishing-accounts*', { statusCode: 200, body: { success: true, defaults: { ...EMPTY_ACCOUNTS, youtube: ['UC1'] } } });
+  cy.intercept('GET', '/api/persona/identity-card*', { statusCode: 200, body: { success: true, identityCard: null } });
+  cy.intercept('GET', '/api/persona/bible*', (request) => {
+    request.reply({ statusCode: 200, body: { success: true, bible: state.stored, bibleUpdatedAt: state.stored === null ? null : '2026-12-01T10:00:00.000Z' } });
+  }).as('getBible');
+  cy.intercept('PUT', '/api/persona/bible', (request) => {
+    const body = request.body as { personaId: string; bible: StoredBible | null };
+    state.puts.push(body);
+    if (state.failNextPut) {
+      state.failNextPut = false;
+      request.reply({ statusCode: 500, body: { success: false, error: 'boom' } });
+      return;
+    }
+    state.stored = body.bible;
+    request.reply({ statusCode: 200, body: { success: true, bible: body.bible, bibleUpdatedAt: body.bible === null ? null : new Date().toISOString() } });
+  }).as('putBible');
+}
+
+function visitEdit(): void {
+  cy.visit(PATH);
+  cy.location('pathname', { timeout: 15_000 }).then((pathname) => {
+    if (pathname === '/landing') {
+      cy.loginE2EUser();
+      cy.visit(PATH);
+    }
+  });
+  cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Ana Bible');
+}
+
+function field(name: string): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {
+  return cy.get(`[data-testid="persona-bible-${name}"]`);
+}
+
+describe('Persona — bible', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+  });
+
+  it('writes a bible, saves it on its own and shows it again after a reload', () => {
+    const state: BibleState = { stored: null, puts: [], failNextPut: false };
+    mockEditPage(state);
+
+    visitEdit();
+    cy.wait('@getBible');
+    cy.get('[data-testid="persona-bible"]').scrollIntoView();
+    field('summary').should('be.enabled').and('have.value', '');
+
+    field('summary').type('Ana, 29, ex-bancária que explica dinheiro sem jargão.');
+    field('tone').type('Calorosa e direta.');
+    field('catchphrases').type('dinheiro parado é dinheiro triste{enter}pague-se primeiro');
+    cy.get('[data-testid="persona-bible-save"]').click();
+    cy.wait('@putBible');
+    cy.get('[data-testid="persona-bible-saved"]').should('contain.text', 'Bíblia salva.');
+    cy.then(() => {
+      expect(state.puts).to.deep.equal([
+        {
+          personaId: PERSONA_ID,
+          bible: {
+            version: 1,
+            summary: 'Ana, 29, ex-bancária que explica dinheiro sem jargão.',
+            tone: 'Calorosa e direta.',
+            catchphrases: ['dinheiro parado é dinheiro triste', 'pague-se primeiro'],
+          },
+        },
+      ]);
+    });
+
+    visitEdit();
+    cy.wait('@getBible');
+    field('summary').should('have.value', 'Ana, 29, ex-bancária que explica dinheiro sem jargão.');
+    field('catchphrases').should('have.value', 'dinheiro parado é dinheiro triste\npague-se primeiro');
+    cy.contains('Salva em').should('be.visible');
+  });
+
+  it('clears the bible when every field is emptied', () => {
+    const state: BibleState = { stored: { version: 1, tone: 'Calma.' }, puts: [], failNextPut: false };
+    mockEditPage(state);
+
+    visitEdit();
+    cy.wait('@getBible');
+    field('tone').should('have.value', 'Calma.').clear();
+    cy.get('[data-testid="persona-bible-save"]').click();
+    cy.wait('@putBible').then(() => {
+      expect(state.puts.at(-1)).to.deep.equal({ personaId: PERSONA_ID, bible: null });
+    });
+  });
+
+  it('blocks a too-long list item and shows a server failure', () => {
+    const state: BibleState = { stored: null, puts: [], failNextPut: true };
+    mockEditPage(state);
+
+    visitEdit();
+    cy.wait('@getBible');
+    field('avoid').invoke('val', 'x'.repeat(201)).trigger('input');
+    field('avoid').type(' ');
+    cy.get('[data-testid="persona-bible-save"]').click();
+    cy.contains('A bíblia não é válida').should('be.visible');
+    cy.then(() => expect(state.puts).to.have.length(0));
+
+    field('avoid').clear().type('promessas de rendimento');
+    cy.get('[data-testid="persona-bible-save"]').click();
+    cy.wait('@putBible');
+    cy.contains('Não conseguimos salvar a bíblia. Tente de novo.').should('be.visible');
+  });
+});
+
+export {};
