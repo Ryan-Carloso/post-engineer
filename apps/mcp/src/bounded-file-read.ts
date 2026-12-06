@@ -2,7 +2,7 @@ import { constants } from 'node:fs';
 import { open } from 'node:fs/promises';
 
 export type BoundedFileRead =
-  | { status: 'ok'; buffer: Buffer }
+  | { status: 'ok'; buffer: Buffer<ArrayBuffer> }
   | { status: 'not-file' }
   | { status: 'too-large'; sizeBytes: number };
 
