@@ -79,7 +79,7 @@ describe('readMedia', () => {
     const downloadError = { message: 'pool exhausted', status: 503 };
     const thrown = await readMedia('uploads', 'x/a.jpg', legacy({ downloadError }).client).catch((error: unknown) => error);
     expect(thrown).toBeInstanceOf(Error);
-    expect((thrown as Error).cause).toEqual(downloadError);
+    expect((thrown as { cause?: unknown }).cause).toEqual(downloadError);
   });
 });
 
