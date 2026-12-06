@@ -29,7 +29,7 @@ export function PipelineCanvas({ nodes, edges, disabled, rejectLabel, onSelect, 
   );
   return (
     <div
-      className="h-160 min-w-0 flex-1 rounded-2xl border border-line bg-surface"
+      className="h-160 w-full shrink-0 rounded-2xl border border-line bg-surface lg:w-auto lg:min-w-0 lg:flex-1"
       data-testid="pipeline-canvas"
       onDragOver={(event) => {
         if (disabled) return;

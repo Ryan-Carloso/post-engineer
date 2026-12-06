@@ -58,9 +58,9 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
   }
   return (
     <PipelineForm
-      key={`${personaId}:${query.data.value.version ?? 'new'}`}
+      key={personaId}
       initial={query.data.value.graph}
-      initialVersion={query.data.value.version}
+      version={query.data.value.version}
       counts={query.data.value.counts}
       pending={mutation.isPending}
       onSave={(next, report) => {
@@ -75,20 +75,19 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
 
 function PipelineForm({
   initial,
-  initialVersion,
+  version,
   counts,
   pending,
   onSave,
 }: {
   initial: PersonaPipelineGraph;
-  initialVersion: number | null;
+  version: number | null;
   counts: Record<string, { ready: number; claimed: number }>;
   pending: boolean;
   onSave: (graph: PersonaPipelineGraph, report: (ok: boolean) => void) => void;
 }) {
   const { t } = useI18n();
   const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
-  const [version] = useState(initialVersion);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
 

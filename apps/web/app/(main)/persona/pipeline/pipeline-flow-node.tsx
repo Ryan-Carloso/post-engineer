@@ -24,9 +24,9 @@ export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
   schedule: 'bg-event-green',
 };
 
-function PipelineFlowCard({ data, selected }: NodeProps<PipelineFlowNode>) {
+function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
   return (
-    <div className={cn('w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
+    <div data-testid={`pipeline-node-${id}`} className={cn('w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
       <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
       <Handle type="target" position={Position.Left} />
       <div className="space-y-2 px-3 py-2.5">

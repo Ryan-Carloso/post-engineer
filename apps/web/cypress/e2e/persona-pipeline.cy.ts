@@ -98,7 +98,8 @@ describe('Persona — pipeline', () => {
       cy.contains('Gerar').should('be.visible');
       cy.contains('Edição').should('be.visible');
       cy.contains('Agendar').should('be.visible');
-      cy.contains('Ideador').click();
+      cy.get('[data-testid="pipeline-canvas"]').scrollIntoView();
+      cy.get('[data-testid="pipeline-node-ideas"]').should('contain.text', 'Ideator').click();
       cy.get('[data-testid="pipeline-bot-role"]').then(($input) => {
         const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
         setter?.call($input[0], 'Pesquisadora');
