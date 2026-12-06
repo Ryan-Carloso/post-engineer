@@ -38,6 +38,8 @@ import type {
 const UPLOAD_ID = '11111111-1111-4111-8111-111111111111';
 const USER = 'user-uuid-1';
 const MP4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4]);
+const MEDIA = new Blob([new Uint8Array(MP4)]);
+const release = vi.fn(async () => undefined);
 
 const HANDLER_BY_PROVIDER = {
   youtube: handleYoutubeUpload,
@@ -75,8 +77,9 @@ function readyFixture(options?: { removeRejects?: boolean }): { store: VideoUplo
     listLiveSlotTimes: vi.fn(async () => new Map<string, string>()),
   };
   const storage: VideoUploadStorage = {
-    createSignedUploadUrl: vi.fn(async () => ({ data: null, error: { message: 'unused' } })),
-    download: vi.fn(async () => ({ data: new Blob([new Uint8Array(MP4)]), error: null })),
+    createSignedUploadUrl: vi.fn(async () => ({ signedUrl: 'https://unused.test', token: 'unused' })),
+    inspect: vi.fn(async () => ({ sizeBytes: MP4.length, header: MP4 })),
+    open: vi.fn(async () => ({ blob: MEDIA, release })),
     remove: vi.fn(async () => {
       if (options?.removeRejects) throw new Error('cleanup failed');
       return { error: null };
@@ -86,6 +89,7 @@ function readyFixture(options?: { removeRejects?: boolean }): { store: VideoUplo
 }
 
 beforeEach(() => {
+  release.mockClear();
   for (const handler of Object.values(HANDLER_BY_PROVIDER)) {
     vi.mocked(handler).mockReset();
   }
@@ -300,7 +304,7 @@ describe('buildPublishForm', () => {
   it('uses the instagram file field and ig account field', () => {
     const form = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hello' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(form.get('provider')).toBe('instagram');
@@ -320,7 +324,7 @@ describe('buildPublishForm', () => {
         tags: ['a', 'b'],
         privacyStatus: 'unlisted',
       },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(form.get('tags')).toBe('a,b');
@@ -331,7 +335,7 @@ describe('buildPublishForm', () => {
   it('fills the remaining provider fields and the mov extension', () => {
     const bareYoutube = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'youtube', accountIds: ['c1', 'c2'] },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(bareYoutube.get('title')).toBe('');
@@ -342,7 +346,7 @@ describe('buildPublishForm', () => {
 
     const instagram = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: [] },
-      MP4,
+      MEDIA,
       'video/quicktime',
     );
     expect(instagram.get('caption')).toBe('');
@@ -356,7 +360,7 @@ describe('buildPublishForm', () => {
         title: '  Title  ',
         description: '  Desc  ',
       },
-      MP4,
+      MEDIA,
       'video/quicktime',
     );
     expect(rumble.get('title')).toBe('Title');
@@ -364,7 +368,7 @@ describe('buildPublishForm', () => {
     expect(rumble.getAll('rumbleAccountIds')).toEqual(['r1', 'r2']);
     expect((rumble.get('video') as File).name).toBe('upload.mov');
 
-    const fanvue = buildPublishForm({ uploadId: UPLOAD_ID, provider: 'fanvue', accountIds: ['f1'] }, MP4, 'video/mp4');
+    const fanvue = buildPublishForm({ uploadId: UPLOAD_ID, provider: 'fanvue', accountIds: ['f1'] }, MEDIA, 'video/mp4');
     expect(fanvue.get('title')).toBe('');
     expect(fanvue.get('description')).toBe('');
     expect(fanvue.getAll('fanvueAccountIds')).toEqual(['f1']);
@@ -379,7 +383,7 @@ describe('buildPublishForm', () => {
         caption: 'cap',
         boardId: '  board  ',
       },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(pinterest.get('title')).toBe('Pin');
@@ -397,7 +401,7 @@ describe('buildPublishForm', () => {
         caption: '  from caption  ',
         boardId: 'b',
       },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(pinterestCaption.get('description')).toBe('from caption');
@@ -405,7 +409,7 @@ describe('buildPublishForm', () => {
 
     const bluesky = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'bluesky', accountIds: ['did:plc:1'], caption: '  hello  ' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(bluesky.get('caption')).toBe('hello');
@@ -413,25 +417,25 @@ describe('buildPublishForm', () => {
 
     const linkedin = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'linkedin', accountIds: ['li-1'], caption: 'c' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(linkedin.getAll('linkedinAccountIds')).toEqual(['li-1']);
     const threads = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'threads', accountIds: ['th-1'], caption: 'c' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(threads.getAll('threadsAccountIds')).toEqual(['th-1']);
     const facebook = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'facebook', accountIds: ['fb-1'], caption: 'c' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(facebook.getAll('facebookAccountIds')).toEqual(['fb-1']);
     const threespeak = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: '3speak', accountIds: ['sp-1'] },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(threespeak.get('caption')).toBe('');
@@ -440,7 +444,7 @@ describe('buildPublishForm', () => {
 
   it("appends every network's ids under its own account field only", () => {
     for (const provider of SOCIAL_PROVIDERS) {
-      const form = buildPublishForm({ uploadId: UPLOAD_ID, provider, accountIds: ['a1'] }, MP4, 'video/mp4');
+      const form = buildPublishForm({ uploadId: UPLOAD_ID, provider, accountIds: ['a1'] }, MEDIA, 'video/mp4');
       expect(form.get('provider')).toBe(provider);
       expect(form.getAll(PUBLISH_ACCOUNT_FIELDS[provider])).toEqual(['a1']);
       for (const other of SOCIAL_PROVIDERS) {
@@ -455,7 +459,7 @@ describe('buildPublishForm first comment', () => {
   it.each(['youtube', 'instagram', 'threads'] as const)('adds the first comment for %s', (provider) => {
     const form = buildPublishForm(
       { uploadId: UPLOAD_ID, provider, accountIds: ['a'], title: 'T', description: 'D', tags: ['t'], privacyStatus: 'public', caption: 'c', firstComment: 'Link in bio' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(form.get('firstComment')).toBe('Link in bio');
@@ -464,11 +468,11 @@ describe('buildPublishForm first comment', () => {
   it('leaves it out for a network without a comment API and when absent', () => {
     const pinterest = buildPublishForm(
       { uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['a'], caption: 'c', boardId: 'b', firstComment: 'Link in bio' },
-      MP4,
+      MEDIA,
       'video/mp4',
     );
     expect(pinterest.has('firstComment')).toBe(false);
-    const plain = buildPublishForm({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['a'], caption: 'c' }, MP4, 'video/mp4');
+    const plain = buildPublishForm({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['a'], caption: 'c' }, MEDIA, 'video/mp4');
     expect(plain.has('firstComment')).toBe(false);
   });
 });
@@ -505,8 +509,9 @@ describe('publishUploadedVideo', () => {
       listLiveSlotTimes: vi.fn(async () => new Map<string, string>()),
     };
     const storage: VideoUploadStorage = {
-      createSignedUploadUrl: vi.fn(async () => ({ data: null, error: { message: 'unused' } })),
-      download: vi.fn(async () => ({ data: new Blob([new Uint8Array(MP4)]), error: null })),
+      createSignedUploadUrl: vi.fn(async () => ({ signedUrl: 'https://unused.test', token: 'unused' })),
+      inspect: vi.fn(async () => ({ sizeBytes: MP4.length, header: MP4 })),
+      open: vi.fn(async () => ({ blob: MEDIA, release })),
       remove: vi.fn(async () => ({ error: null })),
     };
     const result = await publishUploadedVideo(
@@ -521,6 +526,7 @@ describe('publishUploadedVideo', () => {
     expect(claimStatuses).toEqual(['ready']);
     expect(result).toBeDefined();
     expect(storage.remove).toHaveBeenCalledWith([`${USER}/direct-uploads/x.mp4`]);
+    expect(release).toHaveBeenCalled();
   });
 
   it('copies handler ids and still returns when storage cleanup fails', async () => {

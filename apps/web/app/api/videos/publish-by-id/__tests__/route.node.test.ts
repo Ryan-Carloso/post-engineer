@@ -34,7 +34,6 @@ vi.mock('@/lib/videos/signed-upload', () => {
   return {
     VideoUploadError,
     createSupabaseVideoUploadStore: vi.fn(() => ({})),
-    createSupabaseVideoUploadStorage: vi.fn(() => ({})),
   };
 });
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({})) }));
@@ -61,6 +60,8 @@ vi.mock('@/lib/videos/publish-uploaded', async () => {
     }),
   };
 });
+
+vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn(() => ({})) }));
 
 import { POST } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';

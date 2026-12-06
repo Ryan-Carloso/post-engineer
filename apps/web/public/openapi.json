@@ -2026,7 +2026,7 @@
             }
           },
           "413": {
-            "description": "The finished video is over the 2GB limit.",
+            "description": "The finished video is over the 200 MB limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4477,6 +4477,16 @@
               }
             }
           },
+          "413": {
+            "description": "VIDEO_UPLOAD_TOO_LARGE: a video over the 200 MB limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
           "429": {
             "description": "Rate limited.",
             "content": {
@@ -4618,7 +4628,7 @@
             }
           },
           "413": {
-            "description": "Declared size over the 2GB video or 8 MB image limit.",
+            "description": "VIDEO_UPLOAD_TOO_LARGE: declared size over the 200 MB video or 8 MB image limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4639,6 +4649,16 @@
           },
           "502": {
             "description": "The signed upload URL could not be created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORAGE_NOT_CONFIGURED: media storage is not configured on this server.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4667,7 +4687,7 @@
                   "sizeBytes": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 2147483648
+                    "maximum": 209715200
                   }
                 },
                 "required": [
@@ -4678,7 +4698,7 @@
             }
           }
         },
-        "description": "Mint a signed upload: returns the uploadId, the signedUrl to PUT the bytes to directly, and the expiry. The upload is bound to the caller and carries a video (capped at 2GB) or a JPEG/PNG image (capped at 8 MB) for the image networks."
+        "description": "Mint a signed upload: returns the uploadId, the signedUrl to PUT the bytes to directly, and the expiry. The PUT must send a Content-Type header equal to the declared contentType. The upload is bound to the caller and carries a video (capped at 200 MB) or a JPEG/PNG image (capped at 8 MB) for the image networks."
       }
     },
     "/api/videos/uploads/{uploadId}/complete": {
@@ -4787,7 +4807,7 @@
             }
           },
           "413": {
-            "description": "The stored video is over the 2GB limit.",
+            "description": "VIDEO_UPLOAD_TOO_LARGE: the stored video is over the 200 MB limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4798,6 +4818,26 @@
           },
           "429": {
             "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "VIDEO_UPLOAD_STORAGE_FAILED: media storage is unavailable. Retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORAGE_NOT_CONFIGURED: media storage is not configured on this server.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4955,7 +4995,7 @@
             }
           },
           "413": {
-            "description": "The stored video is over the 2GB limit.",
+            "description": "VIDEO_UPLOAD_TOO_LARGE: the stored video is over the 200 MB limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4966,6 +5006,26 @@
           },
           "429": {
             "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "VIDEO_UPLOAD_STORAGE_FAILED: media storage is unavailable. Retry.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORAGE_NOT_CONFIGURED: media storage is not configured on this server.",
             "content": {
               "application/json": {
                 "schema": {

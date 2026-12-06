@@ -7,7 +7,6 @@ const untouchableExports = [
   ...VENDORED_CALENDARCN_FILES,
   '**/*.gen.ts',
   'apps/mcp/src/__tests__/parity/**',
-  '.github/scripts/parity-exclusions/**',
 ];
 
 const ignoreIssues = Object.fromEntries(untouchableExports.map((pattern) => [pattern, EXPORT_ISSUES]));

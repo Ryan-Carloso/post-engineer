@@ -19,7 +19,7 @@ the order — you never need to guess or read docs to know what comes next:
 | 011 | `migrations/011_schedules-drop-persona-owner-unique.sql` | Drop `schedules_persona_owner` (the legacy one-schedule-per-persona unique constraint). Only databases bootstrapped from the old `apps/web/supabase/` chain carry it; it makes every batch after a persona's first one fail. The canonical `001_schema.sql` never declared it |
 | 012 | `migrations/012_schedules-optional-persona-snapshot.sql` | Let a post exist without a persona: `schedules.persona_id` becomes nullable, and the editorial definition the persona used to supply (voice, language, niche, video aspect, paragraph count) is snapshotted on the schedule row so the engine can generate voiceover posts reproducibly |
 | 013 | `migrations/013_schedules-voice-audio-url-snapshot.sql` | Snapshot the persona-less audio voice URL (`post_voice_audio_url`) on the schedule, so audio-voice posts keep their voice at tick time instead of re-resolving (and rejecting) it |
-| 014 | `migrations/014_videos-storage-bucket.sql` | Create the private `videos` storage bucket (plus RLS policies) so the engine can archive final videos at `{user_id}/{persona_id\|voiceover}/{task_id}/final-1.mp4` |
+| 014 | `migrations/014_videos-storage-bucket.sql` | Create the private `videos` storage bucket (plus RLS policies). It held the engine's final-video archive at `{user_id}/{persona_id\|voiceover}/{task_id}/final-1.mp4`; the engine was removed (#819), so nothing writes there any more. Media now lives in Cloudflare R2. Direct uploads still read this bucket as a fallback (`apps/web/lib/videos/legacy-upload-storage.ts`) when R2 has no object at the path, which covers the objects `apps/web/scripts/migrate-storage-to-r2.mjs` has not moved yet. Delete the bucket once it is empty |
 | 015 | `migrations/015_schedules-publish-mode.sql` | `schedules.publish_mode` (`scheduled` default, CHECK-pinned to `scheduled`/`asap`): records whether a post publishes at its slot times or ASAP (the moment generation finishes, no scheduled time) |
 | 016 | `migrations/016_scheduled-posts-publish-attempts.sql` | `scheduled_posts.publish_attempts` (NOT NULL DEFAULT 0): counts publish attempts per slot so the engine auto-cancels (failed) with a token refund after 3 failures instead of retrying forever |
 | 017 | `migrations/017_refund-batch-tokens.sql` | Create the missing `public.refund_batch_tokens` RPC: per-slot refund of a batch prepaid under `batch:<scheduleId>`. Idempotent per refund key (`token_transactions.reference_id`), total refunds capped at the batch charge, restores the free/paid split, answers `{refunded}` like `refund_generation_tokens`. Both the engine's fill_schedule store and the web's generate-and-schedule route already call it — every call 404'd until this migration |
@@ -65,7 +65,7 @@ the order — you never need to guess or read docs to know what comes next:
 | 057 | `migrations/057_fanvue-provider.sql` | Fanvue as a publishing provider (issue #551): `schedules.fanvue_account_ids` (default empty) and `fanvue` in both the `post_metrics.provider` and `social_accounts.provider` checks (each dropped and re-created with the full list, so a live constraint the chain no longer defines cannot survive); nullable `oauth_states.code_verifier` stores the PKCE verifier for the MCP connect-url flow |
 | 058 | `migrations/058_slot-delete-ready.sql` | Ready slots are deletable (issue #555): the atomic delete guard `delete_slot_if_not_last` allows `ready` alongside `pending`/`failed` (a ready slot is generated but not yet dispatched, so deleting it prevents the later publish); last-slot guard and no-refund behaviour unchanged; the standalone `supabase/slot-delete-guard.sql` mirrors the live body, now from 065 |
 | 059 | `migrations/059_owner-alert-notices.sql` | `owner_alert_notices` plus `claim_owner_alert` / `release_owner_alert` (issue #558): one row per user and dedup key so a broken account emails at most once per 7 days, and a failed generation or publish emails once per slot. RLS on, no policies, service_role only. A failed Resend send deletes the row so the next attempt can retry |
-| 060 | `migrations/060_video-uploads.sql` | Signed video uploads for publish-by-id (issue #561): `video_uploads` (owner-bound row per upload, `pending`/`ready`/`consumed` single-use status, declared+detected video content types, size, expiry) pointing at `{user_id}/direct-uploads/{id}.{ext}` in the private `videos` bucket; owner-read RLS, writes via service role |
+| 060 | `migrations/060_video-uploads.sql` | Signed video uploads for publish-by-id (issue #561): `video_uploads` (owner-bound row per upload, `pending`/`ready`/`consumed` single-use status, declared+detected video content types, size, expiry) pointing at `{user_id}/direct-uploads/{id}.{ext}` in the R2 `videos` bucket (rows written before the R2 move are still read from the Supabase `videos` bucket); owner-read RLS, writes via service role |
 | 061 | `migrations/061_publish-ledger.sql` | Publish ledger (`publish_ledger` + `claim_publish_ledger` / `record_publish_ledger` RPCs, service-role only): one recorded publish per (scope key, provider, account) so a retry after the engine's 600s upload timeout replays the recorded post or waits for the in-flight attempt instead of posting a second identical video |
 | 062 | `migrations/062_publish-ledger-unknown.sql` | Publish ledger gains `'unknown'`: a post whose record is lost after retries parks its claim as unknown (`mark_publish_unknown`, service-role only) so no retry can ever claim a fresh publish over it — the retry answers `publish_unknown` and the account waits for a human to verify the post on the provider; `claim_publish_ledger` returns the `unknown` outcome for such rows |
 | 063 | `migrations/063_scheduled-posts-existing-media.sql` | Existing-media columns on `scheduled_posts` (issue #384): `media_kind` (`'upload'`/`'image'`, NULL on generation-born slots), `media_ref` (upload id or storage path), `media_content_type` — a scheduled post can publish media that already exists without an engine task id |
@@ -164,7 +164,21 @@ details (some dashboard-only steps like RLS policies, FK checks and the
 All statements are idempotent, so re-running the whole sequence is always
 safe.
 
-## `personas` storage bucket (private) — object layout
+## Media storage: Cloudflare R2
+
+New media is written to the R2 `videos` bucket, never to Supabase Storage. One bucket holds three areas; the key is derived in code, so the paths stored in the database (`personas.photo_path`, `persona_images.image_path`, `scheduled_posts.media_ref`, `video_uploads.storage_path`) did not change:
+
+| Area | R2 key | Database value |
+| --- | --- | --- |
+| signed direct uploads | `{userId}/direct-uploads/{id}.{ext}` | `video_uploads.storage_path` |
+| persona photos | `personas/{userId}/{personaId}/photo.{ext}` | `personas.photo_path` (without the `personas/` prefix) |
+| scheduled images | `uploads/scheduled-media/{userId}/{uuid}.{ext}` | `scheduled_posts.media_ref` (without the `uploads/` prefix) |
+
+Reads try R2 first and fall back to the Supabase bucket of the same name, so objects that have not been migrated keep working. To move them, run `node apps/web/scripts/migrate-storage-to-r2.mjs` (dry run by default; `--apply` copies and deletes the legacy engine archives; `--delete-source` also removes each Supabase object after its R2 copy is verified by size). It reports `uploads` objects that no slot references so you can decide about them. Once every bucket is empty, drop the fallback in `lib/storage/media-store.ts` and `lib/videos/upload-storage.ts`.
+
+## `personas` storage bucket (legacy, private) — object layout
+
+The layout below is the one the migration script copies to R2 (under the `personas/` prefix).
 
 Objects live under the user's folder, then the persona's:
 

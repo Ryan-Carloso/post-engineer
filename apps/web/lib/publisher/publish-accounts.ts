@@ -29,7 +29,7 @@ type PersistOutcomes = (outcomes: AccountOutcome[], fields: Record<string, unkno
 
 export interface SlotMedia {
   name: string;
-  bytes: Uint8Array<ArrayBuffer>;
+  bytes: Uint8Array<ArrayBuffer> | Blob;
   contentType: string;
 }
 

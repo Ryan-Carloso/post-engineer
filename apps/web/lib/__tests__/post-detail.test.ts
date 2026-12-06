@@ -4,6 +4,13 @@ import { getSlotPost, personaScopeOf } from '../post-detail';
 import { createSupabaseServiceClient } from '../supabase/service';
 import { logger } from '../logger';
 
+vi.mock('@/lib/storage/r2-objects', () => ({
+  deleteR2Object: vi.fn(),
+  getR2Object: vi.fn(),
+  headR2Object: vi.fn(async () => null),
+  presignR2Put: vi.fn(),
+  readR2ObjectStart: vi.fn(),
+}));
 vi.mock('../supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 
 vi.mock('../publish-links', () => ({

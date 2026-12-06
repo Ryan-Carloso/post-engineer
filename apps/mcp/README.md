@@ -34,7 +34,9 @@ never reads files from the host it runs on: `publish_video (action: from_file)` 
 the persona photo). Local paths stay available on the default stdio
 server, where the disk is the agent's own machine. Signed upload
 replaces them on the remote surface: `publish_video (action: create_upload)` mints a
-short-lived signed URL, the caller PUTs the video bytes to it directly,
+short-lived signed URL, the caller PUTs the video bytes (at most 200 MB)
+to it directly with a `Content-Type` header equal to the declared
+`contentType`,
 `publish_video (action: complete_upload)` verifies the stored bytes, and
 `publish_video (action: publish_upload)` publishes by id (single-use).
 
@@ -242,7 +244,7 @@ Content rules:
 
 ### Measuring the size of `tools/list`
 
-See "Measuring the `tools/list` payload" above. Run it to see the current size of the 12 tools.
+See "Measuring the `tools/list` payload" above. Run it to see the current size of the 14 tools.
 
 ### Breaking change: video generation and tokens are gone
 

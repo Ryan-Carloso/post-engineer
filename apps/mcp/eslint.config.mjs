@@ -1,4 +1,6 @@
+import sonarjs from 'eslint-plugin-sonarjs';
 import tseslint from 'typescript-eslint';
+import { complexityConfig } from '../../.github/scripts/complexity/eslint-complexity.mjs';
 import { commentsPlugin, GENERATED_FILES } from '../../.github/scripts/comments/eslint-no-comments.mjs';
 
 export default [
@@ -19,4 +21,5 @@ export default [
       '@typescript-eslint/ban-ts-comment': ['error', { 'ts-expect-error': true }],
     },
   },
+  ...complexityConfig({ plugin: sonarjs, app: 'mcp', files: ['src/**/*.ts'], ignores: [...GENERATED_FILES, 'src/contracts/**'] }),
 ];

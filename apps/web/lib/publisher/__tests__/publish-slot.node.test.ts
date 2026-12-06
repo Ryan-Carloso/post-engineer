@@ -9,7 +9,7 @@ import type { PublishFn } from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
-import { NOW, PERSONA_ID, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, readyUpload } from './helpers';
+import { MP4_BYTES, NOW, PERSONA_ID, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
 function completed(results: Array<Record<string, unknown>>): PublishContentResult {
   return { ok: true, response: { success: results.some((r) => r.success === true), results: results as never } };
@@ -349,13 +349,13 @@ describe('publishSlot', () => {
     const { deps, store } = build(vi.fn<PublishFn>());
     await publishSlot(deps, makeSlot({ mediaKind: null }));
     expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'slot has no uploaded media' });
-    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
   it('stops without publishing when the media cannot be resolved, leaving the lease in place', async () => {
     const publish = vi.fn<PublishFn>();
     const { deps, store } = build(publish, {
-      downloadStorageObject: vi.fn(async () => {
+      openVideoUpload: vi.fn(async () => {
         throw new Error('storage 503');
       }),
     });
@@ -363,6 +363,23 @@ describe('publishSlot', () => {
     expect(publish).not.toHaveBeenCalled();
     expect(store.updates).toEqual([]);
     expect(store.claimVideoUpload).not.toHaveBeenCalled();
+  });
+
+  it('releases the downloaded upload once the publish is over, even when it throws', async () => {
+    const file = mediaFile();
+    const { deps } = build(publishedOk(), { openVideoUpload: vi.fn(async () => file) });
+    await publishSlot(deps, makeSlot());
+    expect(file.release).toHaveBeenCalledTimes(1);
+
+    const failing = mediaFile();
+    const broken = build(publishedOk(), {
+      openVideoUpload: vi.fn(async () => failing),
+      updateSlot: vi.fn(async (_id: string, fields: Record<string, unknown>) => {
+        if ('publish_outcomes' in fields) throw new Error('db down');
+      }),
+    });
+    await expect(publishSlot(broken.deps, makeSlot())).rejects.toThrow('db down');
+    expect(failing.release).toHaveBeenCalledTimes(1);
   });
 
   it('fails the slot once when the upload was already used', async () => {
@@ -396,9 +413,9 @@ describe('publishSlot', () => {
           ? readyUpload({ id, storage_path: `${USER_ID}/thumb-1.jpg`, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })
           : readyUpload(),
       ),
-      downloadStorageObject: vi.fn(async (_bucket: string, path: string) => {
+      openVideoUpload: vi.fn(async (path: string) => {
         downloads.push(path);
-        return path.endsWith('.jpg') ? jpeg : new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]);
+        return mediaFile(path.endsWith('.jpg') ? jpeg : MP4_BYTES);
       }),
     });
     await publishSlot(deps, makeSlot({ thumbnailUploadId: 'thumb-1' }));
@@ -431,7 +448,7 @@ describe('publishSlot', () => {
             ? readyUpload({ id, storage_path: THUMBNAIL_PATH, declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' })
             : readyUpload(),
         ),
-        downloadStorageObject: vi.fn(async (_bucket: string, path: string) => (path === THUMBNAIL_PATH ? JPEG : new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112]))),
+        openVideoUpload: vi.fn(async (path: string) => mediaFile(path === THUMBNAIL_PATH ? JPEG : MP4_BYTES)),
       };
     }
 

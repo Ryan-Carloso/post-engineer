@@ -1,4 +1,5 @@
 import type { PublishSlot } from '@/lib/publisher/types';
+import type { MediaFile } from '@/lib/storage/spooled-media';
 
 export interface VideoUploadRecord {
   id: string;
@@ -33,6 +34,7 @@ export interface PublisherStore {
   getVideoUpload(uploadId: string): Promise<VideoUploadRecord | null>;
   claimVideoUpload(uploadId: string, now: Date): Promise<VideoUploadRecord | null>;
   downloadStorageObject(bucket: string, path: string): Promise<Uint8Array<ArrayBuffer>>;
+  openVideoUpload(path: string, maxBytes: number): Promise<MediaFile>;
   removeStorageObject(bucket: string, path: string): Promise<boolean>;
   retainSlotMedia(slotId: string, now: Date): Promise<void>;
   markScriptUsed(scriptId: string, userId: string): Promise<void>;

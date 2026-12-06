@@ -61,6 +61,12 @@ export function readyUpload(overrides: Partial<VideoUploadRecord> = {}): VideoUp
   };
 }
 
+export const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109]);
+
+export function mediaFile(bytes: Uint8Array<ArrayBuffer> = MP4_BYTES) {
+  return { blob: new Blob([bytes]), release: vi.fn(async () => undefined) };
+}
+
 export function makeStore(overrides: Partial<PublisherStore> = {}): PublisherStore & {
   updates: Array<Record<string, unknown>>;
 } {
@@ -75,7 +81,8 @@ export function makeStore(overrides: Partial<PublisherStore> = {}): PublisherSto
     getSlotMediaClaimedAt: vi.fn(async () => null),
     getVideoUpload: vi.fn(async () => readyUpload()),
     claimVideoUpload: vi.fn(async (_id: string, now: Date) => readyUpload({ status: 'consumed', consumed_at: now.toISOString() })),
-    downloadStorageObject: vi.fn(async () => new Uint8Array([0, 0, 0, 24, 102, 116, 121, 112])),
+    downloadStorageObject: vi.fn(async () => MP4_BYTES),
+    openVideoUpload: vi.fn(async () => mediaFile()),
     removeStorageObject: vi.fn(async () => true),
     retainSlotMedia: vi.fn(async () => undefined),
     markScriptUsed: vi.fn(async () => undefined),

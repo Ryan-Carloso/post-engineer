@@ -15,7 +15,7 @@ import {
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
-import { publishSlotAccounts, type PublishFn } from '@/lib/publisher/publish-accounts';
+import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
@@ -156,11 +156,26 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   );
   if (resolved === null) return false;
   mediaCleanup = resolved.cleanup ?? mediaCleanup;
+  try {
+    return await publishResolvedSlot(deps, slot, resolved.media, mediaCleanup, { title, description, personaName });
+  } finally {
+    await resolved.release?.();
+  }
+}
+
+async function publishResolvedSlot(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  media: SlotMedia,
+  mediaCleanup: MediaCleanup,
+  { title, description, personaName }: { title: string; description: string; personaName: string },
+): Promise<boolean> {
+  const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
 
   const result = await publishSlotAccounts({
     slot,
-    media: resolved.media,
+    media,
     thumbnail,
     title,
     description,

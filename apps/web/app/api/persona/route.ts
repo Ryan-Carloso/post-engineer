@@ -6,7 +6,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { isPersonaAllowed } from '@/lib/api-keys';
 import { parsePersonaForm } from '@/lib/persona-schema';
-import { PERSONA_PHOTO_BUCKET, rollbackStoragePath } from '@/lib/persona-photo';
+import { rollbackStoragePath } from '@/lib/persona-photo';
+import { removeMedia } from '@/lib/storage/media-store';
 import { logger } from '@/lib/logger';
 import { parsePatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
@@ -48,7 +49,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const personaId = randomUUID();
   const photoPath =
     body.photo && body.photoExtension
-      ? await uploadFile(supabase, user.id, personaId, body.photo, body.photoExtension)
+      ? await uploadFile(user.id, personaId, body.photo, body.photoExtension)
       : null;
   if (body.photo && !photoPath) {
     return routeErrorResponse(500, 'Failed to upload photo.', 'POST /api/persona');
@@ -131,7 +132,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona');
 
   if (patch.photo && patch.photoExtension) {
-    const photoPath = await uploadFile(supabase, user.id, personaId, patch.photo, patch.photoExtension);
+    const photoPath = await uploadFile(user.id, personaId, patch.photo, patch.photoExtension);
     if (!photoPath) return routeErrorResponse(500, 'Failed to upload photo.', 'PATCH /api/persona');
     updates.photo_path = photoPath;
     updates.avatar_url = null;
@@ -159,7 +160,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
 
   if (stalePaths.length > 0) {
-    const { error: storageError } = await supabase.storage.from(PERSONA_PHOTO_BUCKET).remove(stalePaths);
+    const { error: storageError } = await removeMedia('personas', stalePaths, supabase);
     if (storageError) {
       logger.error('[api/persona] storage cleanup failed', storageError);
     }
@@ -261,7 +262,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
   if (paths.length > 0) {
     after(() => {
       void (async () => {
-        const { error: storageError } = await supabase.storage.from(PERSONA_PHOTO_BUCKET).remove(paths);
+        const { error: storageError } = await removeMedia('personas', paths, supabase);
         if (storageError) {
           logger.error('[api/persona] storage cleanup failed after delete', storageError, { paths });
         }

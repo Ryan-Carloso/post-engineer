@@ -116,7 +116,7 @@ describe('uploadPublishMedia', () => {
 
     await expect(
       uploadPublishMedia(Buffer.from('v'), 'facebook/1794650460355_3c764afd.mp4', 'video/mp4', deps),
-    ).rejects.toThrow('R2 publish media storage is not configured; missing R2_ACCOUNT_ID, R2_SECRET_ACCESS_KEY');
+    ).rejects.toThrow('R2 storage is not configured; missing R2_ACCOUNT_ID, R2_SECRET_ACCESS_KEY');
     expect(calls).toHaveLength(0);
   });
 });
@@ -145,7 +145,7 @@ describe('presignPublishMedia', () => {
   it('names every missing R2 variable', async () => {
     vi.stubEnv('R2_ACCESS_KEY_ID', undefined);
     await expect(presignPublishMedia('user-1/voiceover/task-7/final-1.mp4')).rejects.toThrow(
-      'R2 publish media storage is not configured; missing R2_ACCESS_KEY_ID',
+      'R2 storage is not configured; missing R2_ACCESS_KEY_ID',
     );
   });
 });
@@ -223,7 +223,7 @@ describe('cleanupPublishMedia', () => {
     expect(await cleanupPublishMedia('threads', deps)).toBe(0);
     expect(calls).toHaveLength(0);
     expect(logger.warn).toHaveBeenCalledWith('Publish media cleanup: unexpected error', {
-      metadata: { provider: 'threads', error: 'R2 publish media storage is not configured; missing R2_ACCESS_KEY_ID' },
+      metadata: { provider: 'threads', error: 'R2 storage is not configured; missing R2_ACCESS_KEY_ID' },
     });
   });
 
