@@ -16,7 +16,7 @@ interface RpcError {
   message?: string;
 }
 
-export interface PipelineItemView {
+interface PipelineItemView {
   id: string;
   personaId: string;
   pipelineVersion: number;
@@ -29,7 +29,7 @@ export interface PipelineItemView {
   createdAt: string;
 }
 
-export interface NodeQueueCounts {
+interface NodeQueueCounts {
   ready: number;
   claimed: number;
 }
@@ -42,7 +42,7 @@ function isStatus(value: string): value is PipelineItemStatus {
   return (PIPELINE_ITEM_STATUSES as readonly string[]).includes(value);
 }
 
-export function presentPipelineItem(value: unknown): PipelineItemView | null {
+function presentPipelineItem(value: unknown): PipelineItemView | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== 'string' || typeof value.persona_id !== 'string' || typeof value.node_id !== 'string') return null;
   if (typeof value.pipeline_version !== 'number' || typeof value.status !== 'string' || !isStatus(value.status)) return null;
@@ -104,7 +104,7 @@ async function ownedPersona(caller: PipelineCaller, personaId: string, route: st
   return true;
 }
 
-export function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
+function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
   const counts: Record<string, NodeQueueCounts> = {};
   if (!Array.isArray(rows)) return counts;
   for (const row of rows) {
@@ -192,7 +192,7 @@ async function itemPersona(caller: PipelineCaller, itemId: string, route: string
   return data.persona_id;
 }
 
-export async function assertItemPersona(caller: PipelineCaller, itemId: string, route: string): Promise<NextResponse | null> {
+async function assertItemPersona(caller: PipelineCaller, itemId: string, route: string): Promise<NextResponse | null> {
   const personaId = await itemPersona(caller, itemId, route);
   if (personaId instanceof NextResponse) return personaId;
   if (caller.personaIds !== null && !caller.personaIds.includes(personaId)) {

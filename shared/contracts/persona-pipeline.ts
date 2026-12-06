@@ -2,20 +2,20 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 
 export const PIPELINE_NODE_TYPES = ['ideas', 'script', 'generate', 'edit', 'human_approval', 'schedule'] as const;
-export const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
+const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
 export const PIPELINE_DEFAULT_MAX_LOOPS = 3;
 export const PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES = 15;
-export const PIPELINE_CLAIM_LEASE_MAX_MINUTES = 1440;
-export const PIPELINE_MAX_NODES = 24;
-export const PIPELINE_MAX_EDGES = 48;
-export const PIPELINE_BOT_ROLE_MAX = 40;
-export const PIPELINE_TOOL_MAX = 40;
+const PIPELINE_CLAIM_LEASE_MAX_MINUTES = 1440;
+const PIPELINE_MAX_NODES = 24;
+const PIPELINE_MAX_EDGES = 48;
+const PIPELINE_BOT_ROLE_MAX = 40;
+const PIPELINE_TOOL_MAX = 40;
 export const PIPELINE_OUTPUT_MAX = 20000;
 export const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
 
-export const PIPELINE_GRAPH_ISSUES = [
+const PIPELINE_GRAPH_ISSUES = [
   'invalid',
   'start_count',
   'schedule_missing',
@@ -28,7 +28,6 @@ export const PIPELINE_GRAPH_ISSUES = [
 ] as const;
 
 export type PipelineNodeType = (typeof PIPELINE_NODE_TYPES)[number];
-export type PipelineEdgeKind = (typeof PIPELINE_EDGE_KINDS)[number];
 export type PipelineItemStatus = (typeof PIPELINE_ITEM_STATUSES)[number];
 export type PipelineGraphIssue = (typeof PIPELINE_GRAPH_ISSUES)[number];
 
@@ -53,7 +52,7 @@ const nodeId = z.string().regex(NODE_ID, 'must be a short id');
 
 const finiteCoordinate = z.number().finite().min(-20000).max(20000);
 
-export const PipelineNodeConfigSchema = z.strictObject({
+const PipelineNodeConfigSchema = z.strictObject({
   botRole: plainText(1, PIPELINE_BOT_ROLE_MAX),
   tool: plainText(0, PIPELINE_TOOL_MAX),
   claimLeaseMinutes: z.number().int().min(1).max(PIPELINE_CLAIM_LEASE_MAX_MINUTES),
@@ -76,7 +75,7 @@ export const PipelineEdgeSchema = z.strictObject({
   kind: z.enum(PIPELINE_EDGE_KINDS),
 });
 
-export const PersonaPipelineGraphSchema = z.strictObject({
+const PersonaPipelineGraphSchema = z.strictObject({
   nodes: z.array(PipelineNodeSchema).min(1).max(PIPELINE_MAX_NODES),
   edges: z.array(PipelineEdgeSchema).max(PIPELINE_MAX_EDGES),
 });
@@ -87,13 +86,11 @@ export const PipelineOutputSchema = z.strictObject({
 
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
 
-export type PipelineNodeConfig = z.infer<typeof PipelineNodeConfigSchema>;
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
-export type PipelineEdge = z.infer<typeof PipelineEdgeSchema>;
+type PipelineEdge = z.infer<typeof PipelineEdgeSchema>;
 export type PersonaPipelineGraph = z.infer<typeof PersonaPipelineGraphSchema>;
-export type PipelineOutput = z.infer<typeof PipelineOutputSchema>;
 
-export type ParsedPipelineGraph =
+type ParsedPipelineGraph =
   | { ok: true; value: PersonaPipelineGraph }
   | { ok: false; issue: PipelineGraphIssue; error: string };
 
@@ -154,7 +151,7 @@ function walkForward(startId: string, forwardOut: Map<string, string[]>): { orde
     if (seen.has(current)) return { issue: 'forward_cycle' };
     seen.add(current);
     order.push(current);
-    const next = forwardOut.get(current) ?? [];
+    const next: string[] = forwardOut.get(current) ?? [];
     current = next[0];
   }
   return { order };
@@ -317,7 +314,7 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
   return parsed.value;
 }
 
-export const PipelineItemSchema = z.object({
+const PipelineItemSchema = z.object({
   id: z.string().uuid(),
   personaId: z.string().uuid(),
   pipelineVersion: z.number().int(),
@@ -329,8 +326,6 @@ export const PipelineItemSchema = z.object({
   output: z.unknown().nullable(),
   createdAt: z.string(),
 });
-
-export type PipelineItemView = z.infer<typeof PipelineItemSchema>;
 
 const nodeCounts = z.object({ ready: z.number().int().nonnegative(), claimed: z.number().int().nonnegative() });
 

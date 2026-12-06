@@ -24,6 +24,7 @@ import { onboardingStrings } from './onboarding-i18n';
 import { userPromptsStrings } from './user-prompts-i18n';
 import { personaIdentityCardStrings } from './persona-identity-card-i18n';
 import { personaBibleStrings } from './persona-bible-i18n';
+import { personaPipelineStrings } from './persona-pipeline-i18n';
 import { notFoundStrings } from './not-found-i18n';
 import { accessStrings } from './access-i18n';
 import { videoScriptsStrings } from './video-scripts-i18n';
@@ -48,6 +49,7 @@ export const ptDictionary = {
   userPrompts: userPromptsStrings.pt.userPrompts,
   identityCard: personaIdentityCardStrings.pt.identityCard,
   personaBible: personaBibleStrings.pt.personaBible,
+  personaPipeline: personaPipelineStrings.pt.personaPipeline,
   notFound: notFoundStrings.pt.notFound,
   access: accessStrings.pt.access,
   scripts: videoScriptsStrings.pt.scripts,
@@ -71,6 +73,7 @@ export const enDictionary = {
   userPrompts: userPromptsStrings.en.userPrompts,
   identityCard: personaIdentityCardStrings.en.identityCard,
   personaBible: personaBibleStrings.en.personaBible,
+  personaPipeline: personaPipelineStrings.en.personaPipeline,
   notFound: notFoundStrings.en.notFound,
   access: accessStrings.en.access,
   scripts: videoScriptsStrings.en.scripts,
@@ -95,6 +98,7 @@ type OnboardingKeys = typeof onboardingStrings.en;
 type UserPromptsKeys = typeof userPromptsStrings.en;
 type IdentityCardKeys = typeof personaIdentityCardStrings.en;
 type PersonaBibleKeys = typeof personaBibleStrings.en;
+type PersonaPipelineKeys = typeof personaPipelineStrings.en;
 type NotFoundKeys = typeof notFoundStrings.en;
 type AccessKeys = typeof accessStrings.en;
 type VideoScriptsKeys = typeof videoScriptsStrings.en;
@@ -170,6 +174,10 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof PersonaBibleKeys]: {
     [Key in keyof PersonaBibleKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof PersonaPipelineKeys]: {
+    [Key in keyof PersonaPipelineKeys[Section]]: string;
   };
 } & {
   [Section in keyof NotFoundKeys]: {

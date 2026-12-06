@@ -57,7 +57,7 @@ export type PersonaBible = z.infer<typeof PersonaBibleSchema>;
 export type PersonaBibleTextField = (typeof PERSONA_BIBLE_TEXT_FIELDS)[number];
 export type PersonaBibleListField = (typeof PERSONA_BIBLE_LIST_FIELDS)[number];
 
-export type ParsedBibleInput = { ok: true; value: PersonaBible } | { ok: false; error: string };
+type ParsedBibleInput = { ok: true; value: PersonaBible } | { ok: false; error: string };
 
 function issuePath(root: string, path: ReadonlyArray<PropertyKey>): string {
   return [root, ...path.map(String)].join('.');
