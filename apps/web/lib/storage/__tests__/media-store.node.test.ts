@@ -93,6 +93,23 @@ describe('removeMedia', () => {
     });
   });
 
+  it('still deletes from the legacy bucket when an R2 delete fails, and joins both errors', async () => {
+    vi.mocked(deleteR2Object).mockRejectedValueOnce(new Error('R2 delete failed: HTTP 500'));
+    const { client, bucket } = legacy({ removeError: { message: 'busy' } });
+    await expect(removeMedia('personas', ['a/b.png', 'a/c.png'], client)).resolves.toEqual({
+      error: { message: 'R2 delete failed: HTTP 500; busy' },
+    });
+    expect(deleteR2Object).toHaveBeenCalledWith('personas/a/c.png');
+    expect(bucket.remove).toHaveBeenCalledWith(['a/b.png', 'a/c.png']);
+  });
+
+  it('reports a legacy delete that throws', async () => {
+    const { client, bucket } = legacy();
+    bucket.remove.mockRejectedValueOnce(new Error('socket hang up'));
+    await expect(removeMedia('uploads', ['a/b.jpg'], client)).resolves.toEqual({ error: { message: 'socket hang up' } });
+    expect(deleteR2Object).toHaveBeenCalledWith('uploads/a/b.jpg');
+  });
+
   it('uses the service client when none is given', async () => {
     const { bucket } = legacy();
     await removeMedia('uploads', ['a/b.jpg']);

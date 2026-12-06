@@ -545,8 +545,8 @@ describe('publishHeldSlot', () => {
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 
-  it('answers 400 when the held image download fails', async () => {
-    const { client } = mockServiceClient({ download: { data: null, error: { message: 'gone' } } });
+  it('answers 400 when the held image is missing from storage', async () => {
+    const { client } = mockServiceClient({ download: { data: null, error: { message: 'Object not found', status: 404 } } });
     const imageSlot: HeldSlot = { ...awaitingSlot, media_kind: 'image', media_ref: 'scheduled-media/user-1/img.jpg', media_content_type: 'image/jpeg' };
 
     const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: imageSlot, route: ROUTE });
@@ -554,6 +554,18 @@ describe('publishHeldSlot', () => {
     expect(response.status).toBe(400);
     const body = (await response.json()) as { code?: string };
     expect(body.code).toBe('VIDEO_UPLOAD_FILE_MISSING');
+    expect(mockPublishHeldMedia).not.toHaveBeenCalled();
+  });
+
+  it('answers 500 and logs when the held image download fails for another reason', async () => {
+    const { client } = mockServiceClient({ download: { data: null, error: { message: 'pool exhausted', status: 503 } } });
+    const imageSlot: HeldSlot = { ...awaitingSlot, media_kind: 'image', media_ref: 'scheduled-media/user-1/img.jpg', media_content_type: 'image/jpeg' };
+
+    const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: imageSlot, route: ROUTE });
+
+    expect(response.status).toBe(500);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('INTERNAL_ERROR');
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 

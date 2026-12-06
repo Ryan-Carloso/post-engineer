@@ -147,7 +147,7 @@ async function resolveHeldMedia(
     if (contentType !== 'image/jpeg' && contentType !== 'image/png') {
       throw new ExistingMediaError(formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), 500, 'MEDIA_CONTENT_TYPE_UNKNOWN');
     }
-    const bytes = await readMedia('uploads', slot.media_ref, supabase).catch(() => null);
+    const bytes = await readMedia('uploads', slot.media_ref, supabase);
     if (bytes === null) {
       throw new VideoUploadError('No uploaded file was found for this upload. Upload the video first.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
     }

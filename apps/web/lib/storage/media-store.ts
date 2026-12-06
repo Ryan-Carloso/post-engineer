@@ -40,13 +40,17 @@ export async function removeMedia(
   paths: string[],
   client?: SupabaseClient,
 ): Promise<{ error: { message: string } | null }> {
+  const r2Results = await Promise.allSettled(paths.map(async (path) => deleteR2Object(mediaKey(area, path))));
+  const messages = r2Results.flatMap((result) =>
+    result.status === 'rejected' ? [result.reason instanceof Error ? result.reason.message : String(result.reason)] : [],
+  );
   try {
-    await Promise.all(paths.map((path) => deleteR2Object(mediaKey(area, path))));
     const { error } = await legacyClient(client).storage.from(area).remove(paths);
-    return { error: error === null ? null : { message: error.message } };
+    if (error !== null) messages.push(error.message);
   } catch (error) {
-    return { error: { message: error instanceof Error ? error.message : String(error) } };
+    messages.push(error instanceof Error ? error.message : String(error));
   }
+  return { error: messages.length === 0 ? null : { message: messages.join('; ') } };
 }
 
 export async function signMediaReadUrl(
