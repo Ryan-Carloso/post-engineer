@@ -4,7 +4,7 @@ import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
 import nextTypescript from 'eslint-config-next/typescript'
 import sonarjs from 'eslint-plugin-sonarjs'
 import tailwind from 'eslint-plugin-tailwindcss'
-import { complexityConfig } from '../../.github/scripts/complexity/eslint-complexity.mjs'
+import { sonarjsConfig } from '../../.github/scripts/sonarjs/eslint-sonarjs.mjs'
 import { commentsPlugin, GENERATED_FILES } from '../../.github/scripts/comments/eslint-no-comments.mjs'
 import { VENDORED_CALENDARCN_FILES } from '../../.github/scripts/file-size/vendored-calendarcn.mjs'
 
@@ -83,7 +83,13 @@ const eslintConfig = [
       ],
     },
   },
-  ...complexityConfig({ plugin: sonarjs, app: 'web', files: ['**/*.ts', '**/*.tsx'], ignores: NOT_OURS }),
+  ...sonarjsConfig({
+    plugin: sonarjs,
+    app: 'web',
+    files: ['**/*.ts', '**/*.tsx'],
+    testFiles: ['**/__tests__/**', '**/*.test.ts', '**/*.test.tsx'],
+    ignores: NOT_OURS,
+  }),
   {
     files: NOT_OURS,
     rules: { 'local/no-comments': 'off', eqeqeq: 'off' },
