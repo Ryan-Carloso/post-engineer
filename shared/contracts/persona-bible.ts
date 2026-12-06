@@ -14,7 +14,7 @@ import {
 
 export * from './persona-bible-limits.js';
 
-function hasControlCharacter(value: string, allowNewline: boolean): boolean {
+export function hasControlCharacter(value: string, allowNewline: boolean): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (allowNewline && code === 10) continue;
@@ -57,7 +57,7 @@ export type PersonaBible = z.infer<typeof PersonaBibleSchema>;
 export type PersonaBibleTextField = (typeof PERSONA_BIBLE_TEXT_FIELDS)[number];
 export type PersonaBibleListField = (typeof PERSONA_BIBLE_LIST_FIELDS)[number];
 
-export type ParsedBibleInput = { ok: true; value: PersonaBible } | { ok: false; error: string };
+type ParsedBibleInput = { ok: true; value: PersonaBible } | { ok: false; error: string };
 
 function issuePath(root: string, path: ReadonlyArray<PropertyKey>): string {
   return [root, ...path.map(String)].join('.');

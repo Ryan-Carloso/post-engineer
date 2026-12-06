@@ -340,5 +340,35 @@
       "tool": "persona_bible",
       "action": "set"
     }
+  ],
+  "GET /api/persona/context": [
+    {
+      "tool": "persona_memory",
+      "action": "context"
+    }
+  ],
+  "GET /api/persona/memory": [
+    {
+      "tool": "persona_memory",
+      "action": "list"
+    }
+  ],
+  "POST /api/persona/memory": [
+    {
+      "tool": "persona_memory",
+      "action": "add"
+    }
+  ],
+  "PATCH /api/persona/memory/[id]": [
+    {
+      "tool": "persona_memory",
+      "action": "update"
+    }
+  ],
+  "DELETE /api/persona/memory/[id]": [
+    {
+      "tool": "persona_memory",
+      "action": "delete"
+    }
   ]
 }

@@ -1,6 +1,7 @@
 export const mcpToolDescEn = {
   toolDescPersonas: 'List, create, update and delete personas',
   toolDescPersonaBible: 'Who the persona is: summary, backstory, audience, tone of voice, catchphrases, what to avoid and content pillars',
+  toolDescPersonaMemory: 'Shared memory of a persona: learnings and decisions every agent reads and writes, plus recent posts with metrics',
   toolDescPersonaMedia: "A persona's identity card and the image prompts rendered from it",
   toolDescAccounts: 'Connect accounts and choose where a persona publishes',
   toolDescToolConfig: 'Saved search and stock tool setup — keys stored encrypted, never shown back',

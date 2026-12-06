@@ -79,6 +79,11 @@ DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it)
+GET    /api/persona/context                                   read a persona's context pack (bible, memories, recent posts with metrics)
+GET    /api/persona/memory                                    list a persona's shared memories (pinned first)
+POST   /api/persona/memory                                    add one memory (learning, decision or note)
+PATCH  /api/persona/memory/{id}                               change a memory (kind, content, pinned)
+DELETE /api/persona/memory/{id}                               delete a memory
 GET    /api/persona/identity-card                             read a persona's identity card
 POST   /api/persona/identity-card                             render the image prompt for a scene from the card
 GET    /api/persona/publishing-accounts                       get persona publishing accounts

@@ -183,6 +183,42 @@ export interface Database {
         };
         Relationships: [];
       };
+      persona_memories: {
+        Row: {
+        id: string;
+        persona_id: string;
+        user_id: string;
+        kind: 'learning' | 'decision' | 'note';
+        content: string;
+        source: string;
+        pinned: boolean;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        persona_id: string;
+        user_id: string;
+        kind: 'learning' | 'decision' | 'note';
+        content: string;
+        source: string;
+        pinned?: boolean;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        persona_id?: string;
+        user_id?: string;
+        kind?: 'learning' | 'decision' | 'note';
+        content?: string;
+        source?: string;
+        pinned?: boolean;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       persona_prompts: {
         Row: {
         persona_id: string;

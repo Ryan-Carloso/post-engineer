@@ -32,6 +32,7 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'personas', actions: ['list', 'get', 'create', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
   { id: 'persona_media', actions: ['get_card', 'render_prompt'], descKey: 'apiKeys.toolDescPersonaMedia', Icon: ImageIcon },
   { id: 'persona_bible', actions: ['get', 'set'], descKey: 'apiKeys.toolDescPersonaBible', Icon: SparklesIcon },
+  { id: 'persona_memory', actions: ['context', 'list', 'add', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonaMemory', Icon: SparklesIcon },
   { id: 'accounts', actions: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'], descKey: 'apiKeys.toolDescAccounts', Icon: AccountsIcon },
   { id: 'tool_config', actions: ['get', 'save'], descKey: 'apiKeys.toolDescToolConfig', Icon: KeyIcon },
   { id: 'schedules', actions: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot', 'retry_slot'], descKey: 'apiKeys.toolDescSchedules', Icon: CalendarIcon },

@@ -1409,6 +1409,74 @@
                 "engine_heartbeat_id_check": "CHECK ((id = 1))"
             }
         },
+        "persona_memories": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "kind",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "content",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "source",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "pinned",
+                    "type": "boolean",
+                    "default": "false",
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "persona_memories_pkey": "PRIMARY KEY (id)",
+                "persona_memories_kind_check": "CHECK ((kind = ANY (ARRAY['learning'::text, 'decision'::text, 'note'::text])))",
+                "persona_memories_source_check": "CHECK (((char_length(source) >= 1) AND (char_length(source) <= 60)))",
+                "persona_memories_content_check": "CHECK (((char_length(content) >= 1) AND (char_length(content) <= 1000)))",
+                "persona_memories_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
+            }
+        },
         "scheduler_leases": {
             "rls": true,
             "columns": [

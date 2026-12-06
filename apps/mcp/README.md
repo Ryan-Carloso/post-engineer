@@ -47,7 +47,7 @@ a remote MCP client — including ChatGPT, which requires a public HTTPS
 endpoint, OAuth, and tool annotations — at that URL and sign in; no
 local install or API key is needed. Every tool carries MCP annotations
 (`readOnlyHint` for `posts`/`experiments`/`persona_media`, `destructiveHint` for
-`personas`/`persona_bible`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
+`personas`/`persona_bible`/`persona_memory`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
 throughout) so annotation-aware clients can auto-approve reads and confirm
 writes. Annotations are per tool, so a tool with a destructive action is
 destructive for all its actions. The stdio package above
@@ -183,6 +183,7 @@ The server offers **12 intent tools**, not one tool per API endpoint. A tool is 
 | `personas` | `list`, `get`, `create`, `update`, `delete` | Personas: a name, the publishing accounts they group, an optional photo and an identity card. `delete` previews first and needs the `confirmToken` of that preview to delete. |
 | `persona_media` | `get_card`, `render_prompt` | The identity card and the image prompts rendered from it (see "Identity card"). |
 | `persona_bible` | `get`, `set` | Who the persona is: summary, backstory, audience, tone, values, catchphrases, what to avoid, content pillars and example hooks (see "Persona bible"). |
+| `persona_memory` | `context`, `list`, `add`, `update`, `delete` | Shared memory of a persona: learnings, decisions and notes every agent reads and writes, plus a context pack (bible, memories, recent posts with metrics) to read before writing (see "Persona memory"). |
 | `accounts` | `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards` | Social accounts and the accounts each persona publishes to. |
 | `tool_config` | `get`, `save` | The saved research/stock tool configuration: which search tool (Tavily/Exa/own) and stock sources (Pexels/Pixabay/Coverr) the account has keys for. `save` replaces the whole set; keys are stored encrypted and are never returned in full — `get` shows presence and last 4 characters only. |
 | `schedules` | `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot` | Future slots; `retry_slot` publishes a failed post again to the accounts that failed. |
@@ -211,6 +212,16 @@ A persona can hold one **bible**: who the persona is, so every agent writes in t
 2. `persona_bible` `set` with `bible` **replaces** the whole bible. Read it first, change only what the user asked for and send every field you want to keep. `null` (or a bible with only `version`) clears it.
 
 A person edits the same bible, so an agent never drops a field it did not mean to change.
+
+### Persona memory
+
+Every agent that writes for a persona (and the person, in the web app) shares one memory per persona. A memory is one fact: `{ id, kind, content, source, pinned, createdAt, updatedAt }`, where `kind` is `learning` (what the results taught), `decision` (a choice the user made) or `note`, `content` is at most 1000 characters and `source` says who wrote it (for example `claude-code` or `sonnet-bot`; `agent` by default). A persona keeps at most 200 memories.
+
+1. `persona_memory` `context` before you write a script, caption or prompt. It returns the persona name, its bible, the 30 newest memories (pinned first) and the 10 most recent posts with their views, likes and comments, so you follow what worked and do not repeat a topic. The posts and metrics are read live; nobody has to copy them into memory.
+2. After a run, `persona_memory` `add` one memory per new thing you learned or the user decided. `list` first so you do not add a duplicate, and `update` the old memory instead.
+3. `pinned: true` keeps a memory at the top of every context. `delete` removes stale ones.
+
+The voice itself (tone, values, what to avoid) belongs in `persona_bible`, not in memory.
 
 ### Identity card
 
