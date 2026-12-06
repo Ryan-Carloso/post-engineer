@@ -1477,6 +1477,68 @@
                 "mcp_oauth_clients_pkey": "PRIMARY KEY (client_id)"
             }
         },
+        "persona_pipelines": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "nodes",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "edges",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "persona_pipelines_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "persona_pipelines_pkey": "PRIMARY KEY (id)",
+                "persona_pipelines_version_check": "CHECK ((version >= 1))",
+                "persona_pipelines_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_pipelines_edges_array_check": "CHECK ((jsonb_typeof(edges) = 'array'::text))",
+                "persona_pipelines_nodes_array_check": "CHECK ((jsonb_typeof(nodes) = 'array'::text))",
+                "persona_pipelines_persona_version_key": "UNIQUE (persona_id, version)"
+            }
+        },
         "post_metrics_done": {
             "rls": true,
             "columns": [
@@ -1722,6 +1784,101 @@
             },
             "constraints": {
                 "test_deploy_supabase_pkey": "PRIMARY KEY (id)"
+            }
+        },
+        "persona_pipeline_items": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "persona_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "pipeline_version",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "node_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "status",
+                    "type": "text",
+                    "default": "'ready'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "claim_expires_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "loop_count",
+                    "type": "integer",
+                    "default": "0",
+                    "notNull": true
+                },
+                {
+                    "name": "reject_comments",
+                    "type": "jsonb",
+                    "default": "'[]'::jsonb",
+                    "notNull": true
+                },
+                {
+                    "name": "output",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "created_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                },
+                {
+                    "name": "updated_at",
+                    "type": "timestamp with time zone",
+                    "default": "now()",
+                    "notNull": true
+                }
+            ],
+            "policies": {
+                "persona_pipeline_items_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "persona_pipeline_items_pkey": "PRIMARY KEY (id)",
+                "persona_pipeline_items_status_check": "CHECK ((status = ANY (ARRAY['ready'::text, 'claimed'::text, 'done'::text, 'failed'::text])))",
+                "persona_pipeline_items_node_id_check": "CHECK (((char_length(node_id) >= 1) AND (char_length(node_id) <= 64)))",
+                "persona_pipeline_items_pipeline_fkey": "FOREIGN KEY (persona_id, pipeline_version) REFERENCES persona_pipelines(persona_id, version) ON DELETE CASCADE",
+                "persona_pipeline_items_version_check": "CHECK ((pipeline_version >= 1))",
+                "persona_pipeline_items_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
+                "persona_pipeline_items_loop_count_check": "CHECK ((loop_count >= 0))",
+                "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
+                "persona_pipeline_items_comments_array_check": "CHECK ((jsonb_typeof(reject_comments) = 'array'::text))"
             }
         },
         "mcp_oauth_refresh_tokens": {

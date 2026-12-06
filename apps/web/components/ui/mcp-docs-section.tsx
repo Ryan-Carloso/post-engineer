@@ -29,7 +29,7 @@ interface McpToolCard {
 
 const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'publish_video', actions: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'], descKey: 'apiKeys.toolDescPublishVideo', Icon: UploadIcon },
-  { id: 'personas', actions: ['list', 'get', 'create', 'update', 'delete'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
+  { id: 'personas', actions: ['list', 'get', 'create', 'update', 'delete', 'get_pipeline', 'set_pipeline'], descKey: 'apiKeys.toolDescPersonas', Icon: SparklesIcon },
   { id: 'persona_media', actions: ['get_card', 'render_prompt'], descKey: 'apiKeys.toolDescPersonaMedia', Icon: ImageIcon },
   { id: 'persona_bible', actions: ['get', 'set'], descKey: 'apiKeys.toolDescPersonaBible', Icon: SparklesIcon },
   { id: 'accounts', actions: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'], descKey: 'apiKeys.toolDescAccounts', Icon: AccountsIcon },
@@ -40,7 +40,7 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'scripts', actions: ['create', 'list', 'get', 'review', 'next', 'release'], descKey: 'apiKeys.toolDescScripts', Icon: ComposeIcon },
   { id: 'experiments', actions: ['results'], descKey: 'apiKeys.toolDescExperiments', Icon: ComposeIcon },
   { id: 'prompts', actions: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'], descKey: 'apiKeys.toolDescPrompts', Icon: GlobeIcon },
-  { id: 'pipeline_posts', actions: ['create', 'list', 'update_status'], descKey: 'apiKeys.toolDescPipelinePosts', Icon: ComposeIcon },
+  { id: 'pipeline_posts', actions: ['create', 'list', 'update_status', 'enqueue', 'claim', 'submit', 'reject'], descKey: 'apiKeys.toolDescPipelinePosts', Icon: ComposeIcon },
 ];
 
 export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: () => void }): ReactNode {

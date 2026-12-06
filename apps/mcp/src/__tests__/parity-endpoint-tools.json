@@ -340,5 +340,41 @@
       "tool": "persona_bible",
       "action": "set"
     }
+  ],
+  "GET /api/persona/pipeline": [
+    {
+      "tool": "personas",
+      "action": "get_pipeline"
+    }
+  ],
+  "PUT /api/persona/pipeline": [
+    {
+      "tool": "personas",
+      "action": "set_pipeline"
+    }
+  ],
+  "POST /api/pipeline/items": [
+    {
+      "tool": "pipeline_posts",
+      "action": "enqueue"
+    }
+  ],
+  "POST /api/pipeline/claim": [
+    {
+      "tool": "pipeline_posts",
+      "action": "claim"
+    }
+  ],
+  "POST /api/pipeline/submit": [
+    {
+      "tool": "pipeline_posts",
+      "action": "submit"
+    }
+  ],
+  "POST /api/pipeline/reject": [
+    {
+      "tool": "pipeline_posts",
+      "action": "reject"
+    }
   ]
 }

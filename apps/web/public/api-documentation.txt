@@ -79,6 +79,8 @@ DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
 PUT    /api/persona/bible                                     replace a persona's bible (null clears it)
+GET    /api/persona/pipeline                                  read a persona's pipeline graph
+PUT    /api/persona/pipeline                                  replace a persona's pipeline graph
 GET    /api/persona/identity-card                             read a persona's identity card
 POST   /api/persona/identity-card                             render the image prompt for a scene from the card
 GET    /api/persona/publishing-accounts                       get persona publishing accounts
@@ -113,6 +115,10 @@ POST   /api/scripts/claim                                     take the next appr
 GET    /api/pipeline/posts                                    list pipeline posts
 POST   /api/pipeline/posts                                    create a pipeline post
 PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
+POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
+POST   /api/pipeline/claim                                    claim the next pipeline item at a node
+POST   /api/pipeline/submit                                   submit a claimed pipeline item
+POST   /api/pipeline/reject                                   reject a claimed pipeline item with a comment
 GET    /api/experiments                                       compare prompts per account
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
