@@ -79,9 +79,9 @@ export const ListPersonaMemoriesResponseSchema = z.object({
   total: z.number().int(),
 });
 
-export const DeletePersonaMemoryResponseSchema = z.object({ success: z.literal(true), id: z.string() });
+const DeletePersonaMemoryResponseSchema = z.object({ success: z.literal(true), id: z.string() });
 
-export const PersonaContextPostSchema = z.object({
+const PersonaContextPostSchema = z.object({
   id: z.string(),
   title: z.string().nullable(),
   status: z.string(),

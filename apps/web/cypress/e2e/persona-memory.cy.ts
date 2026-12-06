@@ -152,7 +152,7 @@ describe('Persona — shared memory', () => {
     cy.get('[data-testid="persona-memory-pin-pinned-1"]').should('contain.text', 'Fixar');
     cy.get('[data-testid="persona-memory-delete-pinned-1"]').click();
     cy.wait('@deleteMemory').then(() => expect(state.deletes).to.deep.equal(['pinned-1']));
-    cy.get('[data-testid="persona-memory-empty"]').should('be.visible');
+    cy.get('[data-testid="persona-memory-empty"]').scrollIntoView().should('be.visible');
   });
 
   it('explains that a full persona cannot take more memories', () => {
