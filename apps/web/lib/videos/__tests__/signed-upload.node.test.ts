@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi, type Mock } from 'vitest';
 
 import {
   MAX_VIDEO_UPLOAD_BYTES,
@@ -60,17 +60,26 @@ function makeStore(
   };
 }
 
-function makeStorage(bytes: Buffer | null = MP4): VideoUploadStorage & { removed: string[][] } {
+function facts(bytes: Buffer) {
+  return { sizeBytes: bytes.length, header: Buffer.from(bytes.subarray(0, 16)) };
+}
+
+function makeStorage(
+  bytes: Buffer | null = MP4,
+): VideoUploadStorage & { removed: string[][]; release: Mock<() => Promise<void>> } {
   const removed: string[][] = [];
+  const release = vi.fn(async () => undefined);
   return {
     removed,
+    release,
     async createSignedUploadUrl(path) {
-      return { data: { signedUrl: `https://storage.test/upload/${path}?token=t`, token: 'tok', path }, error: null };
+      return { signedUrl: `https://storage.test/upload/${path}?token=t`, token: 'tok' };
     },
-    async download() {
-      return bytes === null
-        ? { data: null, error: { message: 'Object not found' } }
-        : { data: new Blob([new Uint8Array(bytes)]), error: null };
+    async inspect() {
+      return bytes === null ? null : facts(bytes);
+    },
+    async open() {
+      return bytes === null ? null : { blob: new Blob([new Uint8Array(bytes)]), release };
     },
     async remove(paths) {
       removed.push(paths);
@@ -120,9 +129,11 @@ describe('parseMintBody', () => {
     );
   });
 
-  it('rejects a size over the 2GB limit', () => {
+  it('accepts exactly 200 MB and rejects one byte more with a clear code', () => {
+    expect(MAX_VIDEO_UPLOAD_BYTES).toBe(200 * 1024 * 1024);
+    expect(parseMintBody({ contentType: 'video/mp4', sizeBytes: MAX_VIDEO_UPLOAD_BYTES }).sizeBytes).toBe(MAX_VIDEO_UPLOAD_BYTES);
     expect(() => parseMintBody({ contentType: 'video/mp4', sizeBytes: MAX_VIDEO_UPLOAD_BYTES + 1 })).toThrow(
-      /2GB|too large/i,
+      expect.objectContaining({ status: 413, code: 'VIDEO_UPLOAD_TOO_LARGE', message: 'Video is too large. Maximum is 200 MB.' }),
     );
   });
 
@@ -153,21 +164,32 @@ describe('mintVideoUpload', () => {
   it('deletes the row when signing fails', async () => {
     const store = makeStore();
     const storage = makeStorage();
-    storage.createSignedUploadUrl = async () => ({ data: null, error: { message: 'no bucket' } });
+    storage.createSignedUploadUrl = async () => {
+      throw new Error('no bucket');
+    };
     await expect(
       mintVideoUpload(store, storage, USER, { contentType: 'video/mp4', sizeBytes: 1 }, NOW),
-    ).rejects.toMatchObject({ status: 502 });
+    ).rejects.toMatchObject({ status: 502, code: 'VIDEO_UPLOAD_SIGN_FAILED' });
     expect(store.rows.size).toBe(0);
   });
 
-  it('deletes the row when signing returns no url and no error', async () => {
+  it('keeps the storage error code when signing reports one', async () => {
     const store = makeStore();
     const storage = makeStorage();
-    storage.createSignedUploadUrl = async () => ({ data: null, error: null });
+    storage.createSignedUploadUrl = async () => {
+      throw new VideoUploadError('Media storage is not configured on this server.', 503, 'STORAGE_NOT_CONFIGURED');
+    };
     await expect(
       mintVideoUpload(store, storage, USER, { contentType: 'video/mp4', sizeBytes: 1 }, NOW),
-    ).rejects.toMatchObject({ status: 502 });
+    ).rejects.toMatchObject({ status: 503, code: 'STORAGE_NOT_CONFIGURED' });
     expect(store.rows.size).toBe(0);
+  });
+
+  it('signs the upload for the declared content type under the owner key layout', async () => {
+    const storage = makeStorage();
+    const sign = vi.spyOn(storage, 'createSignedUploadUrl');
+    const result = await mintVideoUpload(makeStore(), storage, USER, { contentType: 'video/mp4', sizeBytes: 1 }, NOW);
+    expect(sign).toHaveBeenCalledWith(`${USER}/direct-uploads/${result.uploadId}.mp4`, 'video/mp4');
   });
 
   it('still mints when the expiry sweep cannot list rows', async () => {
@@ -355,25 +377,21 @@ describe('completeVideoUpload', () => {
     expect(storage.removed).toEqual([[`${USER}/direct-uploads/upload-1.mp4`]]);
   });
 
-  it('rejects an upload over 2GB and deletes the object', async () => {
-    const storage = makeStorage(Buffer.from([0xab]));
-    const realFrom = Buffer.from.bind(Buffer);
-    const fromSpy = vi.spyOn(Buffer, 'from').mockImplementation(((input: unknown) => {
-      const buf = realFrom(input as ArrayBuffer);
-      if (buf.length === 1 && buf[0] === 0xab) {
-        Object.defineProperty(buf, 'length', { value: MAX_VIDEO_UPLOAD_BYTES + 1 });
-      }
-      return buf;
-    }) as typeof Buffer.from);
-    try {
-      await expect(completeVideoUpload(makeStore([row()]), storage, USER, 'upload-1', NOW)).rejects.toMatchObject({
-        status: 413,
-        code: 'VIDEO_UPLOAD_TOO_LARGE',
-      });
-      expect(storage.removed).toEqual([[`${USER}/direct-uploads/upload-1.mp4`]]);
-    } finally {
-      fromSpy.mockRestore();
-    }
+  it('rejects an upload over 200 MB by its stored size and deletes the object', async () => {
+    const storage = makeStorage();
+    storage.inspect = async () => ({ sizeBytes: MAX_VIDEO_UPLOAD_BYTES + 1, header: MP4 });
+    await expect(completeVideoUpload(makeStore([row()]), storage, USER, 'upload-1', NOW)).rejects.toMatchObject({
+      status: 413,
+      code: 'VIDEO_UPLOAD_TOO_LARGE',
+    });
+    expect(storage.removed).toEqual([[`${USER}/direct-uploads/upload-1.mp4`]]);
+  });
+
+  it('verifies the upload without opening the whole object', async () => {
+    const storage = makeStorage();
+    const open = vi.spyOn(storage, 'open');
+    await completeVideoUpload(makeStore([row()]), storage, USER, 'upload-1', NOW);
+    expect(open).not.toHaveBeenCalled();
   });
 
   it('rejects a complete that lost the pending-to-ready race', async () => {
@@ -434,7 +452,7 @@ describe('claimUploadForPublish', () => {
   it('claims a ready upload exactly once and returns its bytes', async () => {
     const store = makeStore([row({ status: 'ready', detected_content_type: 'video/mp4', size_bytes: MP4.length })]);
     const first = await claimUploadForPublish(store, makeStorage(MP4), USER, 'upload-1', NOW, ['instagram']);
-    expect(first.buffer.equals(MP4)).toBe(true);
+    expect(Buffer.from(await first.media.arrayBuffer()).equals(MP4)).toBe(true);
     expect(first.contentType).toBe('video/mp4');
     expect(store.rows.get('upload-1')?.status).toBe('consumed');
     await expect(claimUploadForPublish(store, makeStorage(MP4), USER, 'upload-1', NOW, ['instagram'])).rejects.toMatchObject({
@@ -459,13 +477,47 @@ describe('claimUploadForPublish', () => {
     await expect(claimUploadForPublish(ready, makeStorage(), OTHER, 'upload-1', NOW, ['instagram'])).rejects.toMatchObject({ status: 404 });
   });
 
+  it('hands the opened file to the caller and releases it only when asked', async () => {
+    const storage = makeStorage();
+    const store = makeStore([row({ status: 'ready', detected_content_type: 'video/mp4' })]);
+    const claimed = await claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram']);
+    expect(storage.release).not.toHaveBeenCalled();
+    await claimed.release();
+    expect(storage.release).toHaveBeenCalledTimes(1);
+  });
+
+  it('re-verifies the bytes it opened, so a file swapped after inspection is refused and released', async () => {
+    const storage = makeStorage();
+    storage.open = async () => ({ blob: new Blob(['not a video at all......']), release: storage.release });
+    const store = makeStore([row({ status: 'ready', detected_content_type: 'video/mp4' })]);
+    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram'])).rejects.toMatchObject({
+      status: 400,
+      code: 'VIDEO_UPLOAD_CONTENT_UNRECOGNIZED',
+    });
+    expect(storage.release).toHaveBeenCalledTimes(1);
+    expect(storage.removed).toEqual([[`${USER}/direct-uploads/upload-1.mp4`]]);
+    expect(store.rows.get('upload-1')?.status).toBe('ready');
+  });
+
+  it('reports a missing file when the object vanishes between inspection and download', async () => {
+    const storage = makeStorage();
+    storage.open = async () => null;
+    const store = makeStore([row({ status: 'ready', detected_content_type: 'video/mp4' })]);
+    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram'])).rejects.toMatchObject({
+      code: 'VIDEO_UPLOAD_FILE_MISSING',
+    });
+    expect(store.rows.get('upload-1')?.status).toBe('ready');
+  });
+
   it('rejects a claim that lost the ready-to-consumed race', async () => {
     const store = makeStore([row({ status: 'ready', detected_content_type: 'video/mp4', size_bytes: MP4.length })]);
     store.updateUpload = async () => false;
-    await expect(claimUploadForPublish(store, makeStorage(MP4), USER, 'upload-1', NOW, ['instagram'])).rejects.toMatchObject({
+    const storage = makeStorage(MP4);
+    await expect(claimUploadForPublish(store, storage, USER, 'upload-1', NOW, ['instagram'])).rejects.toMatchObject({
       status: 409,
       code: 'VIDEO_UPLOAD_CONSUMED',
     });
+    expect(storage.release).toHaveBeenCalledTimes(1);
     expect(store.rows.get('upload-1')?.status).toBe('ready');
   });
 });

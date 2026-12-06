@@ -23,9 +23,9 @@ import { dispatchPublish } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
   claimUploadForPublish,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { Provider } from './providers-validation';
 import { fieldsFor, type PublishExistingContext } from './context';
@@ -140,7 +140,7 @@ export function asapReplayResponse(
 
 async function publishToProvider(
   provider: Provider,
-  media: { buffer: Buffer; contentType: string },
+  media: { content: Blob | Buffer; contentType: string },
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
 ): Promise<ProviderPublish> {
@@ -151,7 +151,7 @@ async function publishToProvider(
   }
   const stopHeartbeat = ledger !== null && partition !== null ? startLedgerHeartbeat(ledger.client, partition) : null;
   try {
-    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.buffer, media.contentType, ctx.thumbnail);
+    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.content, media.contentType, ctx.thumbnail);
     let response;
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
@@ -190,7 +190,7 @@ export async function publishHeldMedia(
 
   if (ctx.uploadRow !== null) {
     const store = createSupabaseVideoUploadStore();
-    const storage = createSupabaseVideoUploadStorage();
+    const storage = createVideoUploadStorage();
     let claimed;
     try {
       claimed = await claimUploadForPublish(store, storage, userId, ctx.uploadRow.id, new Date(), providers);
@@ -201,7 +201,7 @@ export async function publishHeldMedia(
     let completed = false;
     try {
       for (const provider of providers) {
-        publishes.push(await publishToProvider(provider, { buffer: claimed.buffer, contentType: claimed.contentType }, ctx, ledger));
+        publishes.push(await publishToProvider(provider, { content: claimed.media, contentType: claimed.contentType }, ctx, ledger));
       }
       completed = true;
     } catch (error) {
@@ -215,14 +215,15 @@ export async function publishHeldMedia(
         }
         if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
       }
+      await claimed.release();
     }
     return publishes;
   }
 
-  let media: { buffer: Buffer; contentType: string };
+  let media: { content: Buffer; contentType: string };
   try {
     if (ctx.image !== null) {
-      media = ctx.image;
+      media = { content: ctx.image.buffer, contentType: ctx.image.contentType };
     } else {
       throw new Error('publish-existing reached the ASAP branch without verified media');
     }

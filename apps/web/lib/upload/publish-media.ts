@@ -1,9 +1,9 @@
 import 'server-only';
 
-import { AwsClient } from 'aws4fetch';
 import { logger } from '@/lib/logger';
+import { R2_MEDIA_BUCKET, presignR2Get, r2Config, r2ObjectUrl } from '@/lib/storage/r2';
 
-export const PUBLISH_MEDIA_BUCKET = 'videos';
+export const PUBLISH_MEDIA_BUCKET = R2_MEDIA_BUCKET;
 const PUBLISH_MEDIA_PREFIX = 'publish-media';
 export const PUBLISH_MEDIA_URL_TTL_SECONDS = 3600;
 export const PUBLISH_MEDIA_MAX_AGE_MS = 24 * 60 * 60 * 1000;
@@ -25,37 +25,6 @@ export interface PublishMediaDeps {
 
 const defaultDeps: PublishMediaDeps = { fetch: (input, init) => fetch(input, init), now: () => Date.now() };
 
-interface R2Config {
-  client: AwsClient;
-  bucketUrl: string;
-}
-
-const R2_ENV = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const;
-
-function r2Config(): R2Config {
-  const values = new Map<string, string>();
-  const missing: string[] = [];
-  for (const name of R2_ENV) {
-    const value = process.env[name]?.trim();
-    if (value === undefined || value === '') missing.push(name);
-    else values.set(name, value);
-  }
-  const accountId = values.get('R2_ACCOUNT_ID');
-  const accessKeyId = values.get('R2_ACCESS_KEY_ID');
-  const secretAccessKey = values.get('R2_SECRET_ACCESS_KEY');
-  if (accountId === undefined || accessKeyId === undefined || secretAccessKey === undefined) {
-    throw new Error(`R2 publish media storage is not configured; missing ${missing.join(', ')}`);
-  }
-  return {
-    client: new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: 'auto', retries: 0 }),
-    bucketUrl: `https://${accountId}.r2.cloudflarestorage.com/${PUBLISH_MEDIA_BUCKET}`,
-  };
-}
-
-function objectUrl(bucketUrl: string, key: string): string {
-  return `${bucketUrl}/${key.split('/').map(encodeURIComponent).join('/')}`;
-}
-
 export async function uploadPublishMedia(
   buffer: Buffer,
   path: string,
@@ -66,7 +35,7 @@ export async function uploadPublishMedia(
     throw new Error(`Invalid publish media path: ${path}`);
   }
   const { client, bucketUrl } = r2Config();
-  const url = objectUrl(bucketUrl, `${PUBLISH_MEDIA_PREFIX}/${path}`);
+  const url = r2ObjectUrl(bucketUrl, `${PUBLISH_MEDIA_PREFIX}/${path}`);
 
   const put = await client.sign(url, {
     method: 'PUT',
@@ -78,24 +47,14 @@ export async function uploadPublishMedia(
     throw new Error(`Failed to upload media to R2: HTTP ${response.status}`);
   }
 
-  const get = await client.sign(`${url}?X-Amz-Expires=${PUBLISH_MEDIA_URL_TTL_SECONDS}`, {
-    method: 'GET',
-    aws: { signQuery: true },
-  });
-  return get.url;
+  return presignR2Get(`${PUBLISH_MEDIA_PREFIX}/${path}`, PUBLISH_MEDIA_URL_TTL_SECONDS);
 }
 
 export async function presignPublishMedia(objectKey: string): Promise<string> {
   if (!ARCHIVE_PATH.test(objectKey)) {
     throw new Error(`Invalid video storage path: ${objectKey}`);
   }
-  const { client, bucketUrl } = r2Config();
-  const url = objectUrl(bucketUrl, objectKey);
-  const get = await client.sign(`${url}?X-Amz-Expires=${PUBLISH_MEDIA_URL_TTL_SECONDS}`, {
-    method: 'GET',
-    aws: { signQuery: true },
-  });
-  return get.url;
+  return presignR2Get(objectKey, PUBLISH_MEDIA_URL_TTL_SECONDS);
 }
 
 interface ListedObject {
@@ -144,7 +103,7 @@ export async function cleanupPublishMedia(provider: string, deps: PublishMediaDe
 
     let removed = 0;
     for (const object of stale) {
-      const del = await client.sign(objectUrl(bucketUrl, object.key), { method: 'DELETE' });
+      const del = await client.sign(r2ObjectUrl(bucketUrl, object.key), { method: 'DELETE' });
       const response = await deps.fetch(del, { signal: AbortSignal.timeout(LIST_DELETE_TIMEOUT_MS) });
       if (!response.ok) {
         logger.warn('Publish media cleanup: failed to delete object', {

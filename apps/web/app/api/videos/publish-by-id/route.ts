@@ -13,10 +13,10 @@ import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { parsePublishBody, publishUploadedVideo } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 
 const ROUTE = 'POST /api/videos/publish-by-id';
 
@@ -62,7 +62,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     await assertUploadNotScheduled(createSupabaseServiceClient(), auth.userId, input.uploadId);
     const response = await publishUploadedVideo(
       createSupabaseVideoUploadStore(),
-      createSupabaseVideoUploadStorage(),
+      createVideoUploadStorage(),
       auth.userId,
       input,
       logId,

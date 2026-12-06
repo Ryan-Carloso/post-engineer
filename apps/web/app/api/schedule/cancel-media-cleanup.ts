@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { logger } from '@/lib/logger';
+import { removeMedia } from '@/lib/storage/media-store';
 import type { ScheduleCancelSlot } from './cancel-slots';
 
 export async function removeCancelledMediaImages(
@@ -18,7 +19,7 @@ export async function removeCancelledMediaImages(
     paths.push(ref);
   }
   if (paths.length === 0) return;
-  const { error } = await serviceClient.storage.from('uploads').remove(paths);
+  const { error } = await removeMedia('uploads', paths, serviceClient);
   if (error) {
     logger.error('[api/schedule] cancel could not remove stored images', error, { paths });
   }

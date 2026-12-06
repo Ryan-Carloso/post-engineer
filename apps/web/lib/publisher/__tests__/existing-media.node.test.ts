@@ -12,9 +12,13 @@ import {
   resolveExistingMedia,
 } from '@/lib/publisher/existing-media';
 import { StorageNotFoundError } from '@/lib/publisher/store-types';
-import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, makeSlot, makeStore, readyUpload } from './helpers';
+import { VideoUploadError } from '@/lib/videos/signed-upload';
+import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
 const IMAGE_REF = `scheduled-media/${USER_ID}/photo.png`;
+const QUICKTIME_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20]);
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -128,9 +132,9 @@ describe('resolveExistingMedia', () => {
   it('downloads the upload before claiming it, then names the file after the upload id and its type', async () => {
     const order: string[] = [];
     const store = makeStore({
-      downloadStorageObject: vi.fn(async () => {
+      openVideoUpload: vi.fn(async () => {
         order.push('download');
-        return new Uint8Array([1]);
+        return mediaFile();
       }),
       claimVideoUpload: vi.fn(async (_id: string, now: Date) => {
         order.push('claim');
@@ -141,18 +145,20 @@ describe('resolveExistingMedia', () => {
     expect(order).toEqual(['download', 'claim']);
     expect(resolved?.media).toMatchObject({ name: `${UPLOAD_ID}.mp4`, contentType: 'video/mp4' });
     expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
-    expect(store.downloadStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.openVideoUpload).toHaveBeenCalledWith(`${USER_ID}/${UPLOAD_ID}.mp4`, 200 * 1024 * 1024);
     expect(store.updateSlot).toHaveBeenCalledWith(SLOT_ID, { media_claimed_at: NOW.toISOString() });
     expect(fail).not.toHaveBeenCalled();
   });
 
   it.each([
-    ['video/quicktime', 'mov'],
-    ['image/jpeg', 'jpg'],
-    ['image/png', 'png'],
-    ['application/octet-stream', 'mp4'],
-  ])('maps the %s upload to the .%s extension', async (type, extension) => {
-    const store = makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ declared_content_type: type })) });
+    ['video/quicktime', 'mov', QUICKTIME_BYTES],
+    ['image/jpeg', 'jpg', JPEG_BYTES],
+    ['image/png', 'png', PNG_BYTES],
+  ])('maps the %s upload to the .%s extension', async (type, extension, bytes) => {
+    const store = makeStore({
+      getVideoUpload: vi.fn(async () => readyUpload({ declared_content_type: type })),
+      openVideoUpload: vi.fn(async () => mediaFile(bytes)),
+    });
     const resolved = await resolveExistingMedia(store, fail, makeSlot(), NOW, false);
     expect(resolved?.media.name).toBe(`${UPLOAD_ID}.${extension}`);
   });
@@ -160,6 +166,7 @@ describe('resolveExistingMedia', () => {
   it('falls back to the detected type and then to video/mp4', async () => {
     const detected = makeStore({
       getVideoUpload: vi.fn(async () => readyUpload({ declared_content_type: null, detected_content_type: 'video/quicktime' })),
+      openVideoUpload: vi.fn(async () => mediaFile(QUICKTIME_BYTES)),
     });
     expect((await resolveExistingMedia(detected, fail, makeSlot(), NOW, false))?.media.contentType).toBe('video/quicktime');
     const none = makeStore({
@@ -192,7 +199,7 @@ describe('resolveExistingMedia', () => {
     expect(await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: '2026-11-27T10:00:00.000Z' }), NOW, true)).toBeNull();
     expect(fail).toHaveBeenLastCalledWith('scheduled video upload is no longer ready');
     expect(await resolveExistingMedia(store, fail, makeSlot({ mediaClaimedAt: null }), NOW, true)).toBeNull();
-    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
   it('trusts a consumed row on a resume when the claim is the slot own, without claiming again', async () => {
@@ -208,12 +215,12 @@ describe('resolveExistingMedia', () => {
     const store = makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ storage_path: null })) });
     expect(await resolveExistingMedia(store, fail, makeSlot(), NOW, false)).toBeNull();
     expect(fail).toHaveBeenCalledWith('scheduled video upload has no stored file');
-    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
   it('fails permanently when the object is gone and defers on any other download error, never claiming', async () => {
     const gone = makeStore({
-      downloadStorageObject: vi.fn(async () => {
+      openVideoUpload: vi.fn(async () => {
         throw new StorageNotFoundError('videos');
       }),
     });
@@ -223,7 +230,7 @@ describe('resolveExistingMedia', () => {
 
     fail.mockClear();
     const flaky = makeStore({
-      downloadStorageObject: vi.fn(async () => {
+      openVideoUpload: vi.fn(async () => {
         throw new Error('storage 503 token=abc');
       }),
     });
@@ -234,6 +241,37 @@ describe('resolveExistingMedia', () => {
       slotId: SLOT_ID,
       reason: 'storage 503 token=[redacted]',
     });
+  });
+
+  it('fails permanently when the stored file is not what was declared or is too large, never claiming', async () => {
+    const junk = mediaFile(new TextEncoder().encode('not a video at all......'));
+    const swapped = makeStore({ openVideoUpload: vi.fn(async () => junk) });
+    expect(await resolveExistingMedia(swapped, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(fail).toHaveBeenLastCalledWith(
+      'scheduled upload file is invalid: The uploaded file is not an MP4 or MOV video, or a JPEG or PNG image.',
+    );
+    expect(swapped.claimVideoUpload).not.toHaveBeenCalled();
+    expect(junk.release).toHaveBeenCalledTimes(1);
+
+    const huge = makeStore({
+      openVideoUpload: vi.fn(async () => {
+        throw new VideoUploadError('Video is too large. Maximum is 200 MB.', 413, 'VIDEO_UPLOAD_TOO_LARGE');
+      }),
+    });
+    expect(await resolveExistingMedia(huge, fail, makeSlot(), NOW, false)).toBeNull();
+    expect(fail).toHaveBeenLastCalledWith('scheduled upload file is invalid: Video is too large. Maximum is 200 MB.');
+  });
+
+  it('releases the downloaded file when the claim is lost and keeps it for the publish otherwise', async () => {
+    const lost = mediaFile();
+    await resolveExistingMedia(makeStore({ openVideoUpload: vi.fn(async () => lost), claimVideoUpload: vi.fn(async () => null) }), fail, makeSlot(), NOW, false);
+    expect(lost.release).toHaveBeenCalledTimes(1);
+
+    const kept = mediaFile();
+    const resolved = await resolveExistingMedia(makeStore({ openVideoUpload: vi.fn(async () => kept) }), fail, makeSlot(), NOW, false);
+    expect(kept.release).not.toHaveBeenCalled();
+    await resolved?.release?.();
+    expect(kept.release).toHaveBeenCalledTimes(1);
   });
 
   it('fails permanently when the claim is lost', async () => {

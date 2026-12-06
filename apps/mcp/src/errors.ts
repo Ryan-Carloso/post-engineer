@@ -31,7 +31,7 @@ export class ApiError extends Error {
   }
 }
 
-import { MAX_PERSONA_PHOTO_MB, MAX_UPLOAD_VIDEO_GB } from './limits.js';
+import { MAX_PERSONA_PHOTO_MB, MAX_UPLOAD_VIDEO_MB } from './limits.js';
 
 export class ImageTooLargeError extends Error {
   readonly path: string;
@@ -50,7 +50,7 @@ export class VideoTooLargeError extends Error {
   readonly sizeBytes: number;
 
   constructor(path: string, sizeBytes: number) {
-    super(`Video "${path}" is too large (${sizeBytes} bytes; max ${MAX_UPLOAD_VIDEO_GB}GB).`);
+    super(`Video "${path}" is too large (${sizeBytes} bytes; max ${MAX_UPLOAD_VIDEO_MB} MB).`);
     this.name = 'VideoTooLargeError';
     this.path = path;
     this.sizeBytes = sizeBytes;

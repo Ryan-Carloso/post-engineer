@@ -2,7 +2,6 @@ rules:
   dangerous-triggers:
     ignore:
       - main-ci-alert.yml
-      - parity-exclusion-guard.yml
   self-repository:
     disable: true
   adhoc-packages:

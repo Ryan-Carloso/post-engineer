@@ -19,7 +19,7 @@ export async function handleCreateVideoUpload(
   return handleLibraryCall(
     async () => createVideoUpload(client, CreateVideoUploadSchema.parse(args)),
     'creating video upload',
-    'Signed video upload created. PUT the video bytes to signedUrl before it expires, then call publish_video (action: complete_upload)',
+    'Signed video upload created. PUT the video bytes to signedUrl with the header Content-Type set to the declared contentType before it expires, then call publish_video (action: complete_upload)',
   );
 }
 
