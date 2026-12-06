@@ -74,6 +74,13 @@ describe('readMedia', () => {
     const down = legacy({ downloadError: { message: 'pool exhausted', status: 503 } });
     await expect(readMedia('uploads', 'x/a.jpg', down.client)).rejects.toThrow('legacy storage download failed: pool exhausted');
   });
+
+  it('keeps the legacy storage error as the cause', async () => {
+    const downloadError = { message: 'pool exhausted', status: 503 };
+    const thrown = await readMedia('uploads', 'x/a.jpg', legacy({ downloadError }).client).catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).cause).toEqual(downloadError);
+  });
 });
 
 describe('removeMedia', () => {

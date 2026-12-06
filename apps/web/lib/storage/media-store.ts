@@ -32,7 +32,7 @@ export async function readMedia(area: MediaArea, path: string, client?: Supabase
   const { data, error } = await legacyClient(client).storage.from(area).download(path);
   if (error === null) return new Uint8Array(await data.arrayBuffer());
   if (isStorageObjectMissing(error)) return null;
-  throw new Error(`legacy storage download failed: ${error.message}`);
+  throw new Error(`legacy storage download failed: ${error.message}`, { cause: error });
 }
 
 export async function removeMedia(
