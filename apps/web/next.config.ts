@@ -69,7 +69,6 @@ const nextConfig: NextConfig = {
         hostname: 'yt3.googleusercontent.com',
       },
       {
-        // Google sign-in profile photos (user_metadata.avatar_url).
         protocol: 'https',
         hostname: 'lh3.googleusercontent.com',
       },
