@@ -30,7 +30,8 @@ import {
   type ProviderPublish,
 } from '@/app/api/media/publish-existing/asap';
 import type { PublishExistingContext } from '@/app/api/media/publish-existing/context';
-import { ExistingMediaError, SCHEDULED_IMAGE_BUCKET } from '@/app/api/media/publish-existing/media-resolve';
+import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
+import { readMedia } from '@/lib/storage/media-store';
 import type { PublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
 
@@ -146,11 +147,11 @@ async function resolveHeldMedia(
     if (contentType !== 'image/jpeg' && contentType !== 'image/png') {
       throw new ExistingMediaError(formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), 500, 'MEDIA_CONTENT_TYPE_UNKNOWN');
     }
-    const { data, error } = await supabase.storage.from(SCHEDULED_IMAGE_BUCKET).download(slot.media_ref);
-    if (error !== null || data === null) {
+    const bytes = await readMedia('uploads', slot.media_ref, supabase).catch(() => null);
+    if (bytes === null) {
       throw new VideoUploadError('No uploaded file was found for this upload. Upload the video first.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
     }
-    return { uploadRow: null, image: { buffer: Buffer.from(await data.arrayBuffer()), contentType } };
+    return { uploadRow: null, image: { buffer: Buffer.from(bytes), contentType } };
   }
   throw new VideoUploadError('This slot has no uploaded media.', 400, 'VIDEO_UPLOAD_NOT_FOUND');
 }

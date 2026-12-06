@@ -4,12 +4,12 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { putMedia } from '@/lib/storage/media-store';
 import {
   type VideoUploadRow,
   type VideoUploadStore,
 } from '@/lib/videos/signed-upload';
 
-export const SCHEDULED_IMAGE_BUCKET = 'uploads';
 const SCHEDULED_IMAGE_PREFIX = 'scheduled-media';
 
 export class ExistingMediaError extends Error {
@@ -58,16 +58,15 @@ export async function storeScheduledImage(
 ): Promise<string> {
   const extension = contentType === 'image/png' ? 'png' : 'jpg';
   const path = `${SCHEDULED_IMAGE_PREFIX}/${userId}/${randomUUID()}.${extension}`;
-  const { data, error } = await supabase.storage
-    .from(SCHEDULED_IMAGE_BUCKET)
-    .upload(path, buffer, { contentType, upsert: false });
-  if (error !== null || data === null) {
-    logger.error('[publish-existing] scheduled image storage failed', error ?? undefined, { userId });
+  try {
+    await putMedia('uploads', path, buffer, contentType);
+  } catch (error) {
+    logger.error('[publish-existing] scheduled image storage failed', error, { userId });
     throw new ExistingMediaError(
       formatErrorMessage(ERROR_CODES.INTERNAL_ERROR),
       500,
       'MEDIA_STORE_FAILED',
     );
   }
-  return data.path;
+  return path;
 }

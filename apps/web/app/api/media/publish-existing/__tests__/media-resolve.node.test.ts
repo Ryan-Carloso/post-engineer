@@ -1,10 +1,13 @@
 import { describe, it, expect, vi } from 'vitest';
 
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
 import { logger } from '@/lib/logger';
+import { putR2Object } from '@/lib/storage/r2-objects';
 import {
   loadReadyVideoUpload,
   storeScheduledImage,
@@ -75,29 +78,25 @@ describe('loadReadyVideoUpload', () => {
 });
 
 describe('storeScheduledImage', () => {
-  it('stores the bytes under scheduled-media and returns the storage path', async () => {
-    const upload = vi.fn(async () => ({ data: { path: 'scheduled-media/user-uuid-1/abc.jpg' }, error: null }));
-    const supabase = { storage: { from: vi.fn(() => ({ upload })) } };
-    const path = await storeScheduledImage(
-      supabase as never,
-      USER_ID,
-      Buffer.from([0xff, 0xd8, 0xff]),
-      'image/jpeg',
-    );
-    expect(path).toBe('scheduled-media/user-uuid-1/abc.jpg');
-    expect(supabase.storage.from).toHaveBeenCalledWith('uploads');
-    const [storedPath, buffer, options] = upload.mock.calls[0] as unknown as [string, Buffer, { contentType: string }];
-    expect(storedPath.startsWith(`scheduled-media/${USER_ID}/`)).toBe(true);
-    expect(storedPath.endsWith('.jpg')).toBe(true);
-    expect(Buffer.isBuffer(buffer)).toBe(true);
-    expect(options.contentType).toBe('image/jpeg');
+  it('stores the bytes in R2 under uploads/scheduled-media and returns the storage path', async () => {
+    const path = await storeScheduledImage({} as never, USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg');
+    expect(path.startsWith(`scheduled-media/${USER_ID}/`)).toBe(true);
+    expect(path.endsWith('.jpg')).toBe(true);
+    const [key, body, contentType] = vi.mocked(putR2Object).mock.calls[0] as unknown as [string, Uint8Array, string];
+    expect(key).toBe(`uploads/${path}`);
+    expect([...body]).toEqual([0xff, 0xd8, 0xff]);
+    expect(contentType).toBe('image/jpeg');
+  });
+
+  it('uses a png extension for png images', async () => {
+    const path = await storeScheduledImage({} as never, USER_ID, Buffer.from([0x89]), 'image/png');
+    expect(path.endsWith('.png')).toBe(true);
   });
 
   it('throws a generic 500 when storage refuses the upload, and logs the upstream error server-side', async () => {
-    const upload = vi.fn(async () => ({ data: null, error: { message: 'bucket gone' } }));
-    const supabase = { storage: { from: vi.fn(() => ({ upload })) } };
+    vi.mocked(putR2Object).mockRejectedValueOnce(new Error('bucket gone'));
     await expect(
-      storeScheduledImage(supabase as never, USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'),
+      storeScheduledImage({} as never, USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'),
     ).rejects.toMatchObject({
       status: 500,
       code: 'MEDIA_STORE_FAILED',

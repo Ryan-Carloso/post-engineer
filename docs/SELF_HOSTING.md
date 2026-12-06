@@ -177,6 +177,12 @@ an R2 bucket named `videos`.
 4. Do not add a lifecycle rule that expires `{userId}/direct-uploads/`
    objects: a scheduled post keeps its upload until it publishes.
 
+The same bucket also holds persona photos (`personas/…`) and scheduled
+images (`uploads/…`); the app writes them with the same credentials, and
+they need no CORS rule. Objects created before the move are still in
+Supabase Storage until you run `node apps/web/scripts/migrate-storage-to-r2.mjs`
+(see [supabase/README.md](../supabase/README.md#media-storage-cloudflare-r2)).
+
 A video upload is capped at 200 MB and an image at 8 MB. The `PUT` must
 send a `Content-Type` header equal to the `contentType` declared at
 `create_upload`.
@@ -188,16 +194,17 @@ Back up regularly:
 - **Postgres** — Supabase hosted projects include point-in-time recovery;
   for self-hosted Postgres, schedule `pg_dump` (daily at minimum) and store
   dumps off-host.
-- **The `personas` storage bucket (private, Supabase)** — persona photos and
-  image libraries, under `personas/{userId}/{personaId}/…`. Back it up together
+- **Persona photos and image libraries** — in the R2 `videos` bucket under
+  `personas/{userId}/{personaId}/…` (older objects may still be in the Supabase
+  `personas` bucket). Back it up together
   with Postgres: the rows store the *path*, so a bucket restored under a
   different layout loses its files. The `personas_storage_own_all` policy only
   reads the FIRST path segment (`foldername(name)[1] = auth.uid()`) — keep it
   that way, or the objects written before the per-persona folders become
   unreachable for their owner. See `supabase/README.md` for the full layout.
-- **The R2 `videos` bucket and the `uploads` storage bucket (Supabase)** —
-  the media awaiting a scheduled publish. Rows point at the object path; back
-  up the buckets with Postgres.
+- **The R2 `videos` bucket** (and any Supabase `uploads` objects not migrated
+  yet) — the media awaiting a scheduled publish. Rows point at the object path;
+  back up the bucket with Postgres.
 - **Env file** (`apps/web/.env`) — keep an encrypted copy somewhere safe; it
   contains the key needed to decrypt OAuth tokens (`TOKEN_ENCRYPTION_KEY`).
 

@@ -9,7 +9,8 @@ import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import { violatedConstraint } from './constraint-violations';
 import type { PublishExistingContext } from './context';
-import { ExistingMediaError, SCHEDULED_IMAGE_BUCKET, storeScheduledImage } from './media-resolve';
+import { removeMedia } from '@/lib/storage/media-store';
+import { ExistingMediaError, storeScheduledImage } from './media-resolve';
 import { extendThumbnailExpiry } from './thumbnail-media';
 import type { ScheduledMediaKind } from './schema';
 
@@ -67,10 +68,8 @@ export async function stageSlotMedia(ctx: PublishExistingContext, slotAtISO: str
 
 export async function discardStagedImage(supabase: SupabaseClient, media: StagedSlotMedia, scheduleId: string, userId: string): Promise<void> {
   if (media.storedImagePath === null) return;
-  await supabase.storage
-    .from(SCHEDULED_IMAGE_BUCKET)
-    .remove([media.storedImagePath])
-    .catch((error: unknown) => logger.error('[publish-existing] stored image cleanup failed', error, { scheduleId, userId }));
+  const { error } = await removeMedia('uploads', [media.storedImagePath], supabase);
+  if (error !== null) logger.error('[publish-existing] stored image cleanup failed', new Error(error.message), { scheduleId, userId });
 }
 
 export async function rollbackSlotInsert(

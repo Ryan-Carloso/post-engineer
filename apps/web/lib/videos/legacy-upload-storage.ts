@@ -2,20 +2,11 @@ import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { isStorageObjectMissing } from '@/lib/storage/legacy-errors';
 import { MediaOverLimitError, type MediaFile } from '@/lib/storage/spooled-media';
 import { readUploadFacts, type StoredUploadFacts } from '@/lib/videos/signed-upload';
 
 const LEGACY_VIDEO_UPLOAD_BUCKET = 'videos';
-
-interface StorageFailure {
-  message: string;
-  status?: number;
-  statusCode?: string;
-}
-
-export function isStorageObjectMissing(error: StorageFailure): boolean {
-  return error.status === 404 || error.statusCode === '404' || /not found/i.test(error.message);
-}
 
 export interface LegacyVideoUploadStorage {
   inspect(path: string): Promise<StoredUploadFacts | null>;
@@ -45,7 +36,7 @@ export function createLegacyVideoUploadStorage(client: () => SupabaseClient): Le
     },
     async signReadUrl(path, ttlSeconds) {
       const { data, error } = await bucket().createSignedUrl(path, ttlSeconds);
-      if (error !== null || data === null) throw new Error(error?.message ?? 'no url');
+      if (error !== null || data === null || !data.signedUrl) throw new Error(error?.message ?? 'no url');
       return data.signedUrl;
     },
     async remove(paths) {

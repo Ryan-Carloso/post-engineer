@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
 import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
@@ -75,6 +77,7 @@ import {
 } from '@/lib/videos/signed-upload';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { putR2Object } from '@/lib/storage/r2-objects';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { deterministicUuid } from '@/lib/idempotency';
 import { assertAccessActive } from '@/lib/access';
@@ -136,9 +139,9 @@ function fakeSupabase(config: FakeConfig = {}) {
     }
     return { data: true, error: null };
   });
-  const storageUpload = vi.fn(async (path: string) => {
-    uploadedPaths.push(path);
-    return config.storageUpload ?? { data: { path }, error: null };
+  vi.mocked(putR2Object).mockImplementation(async (key: string) => {
+    if (config.storageUpload?.error) throw new Error(config.storageUpload.error.message);
+    uploadedPaths.push(key.replace(/^uploads\//, ''));
   });
   const storageRemove = vi.fn(async (paths: string[]) => {
     removedPaths.push(...paths);
@@ -266,7 +269,7 @@ function fakeSupabase(config: FakeConfig = {}) {
     from: vi.fn((table: string) => new Query(table)),
     rpc,
     __rpcCalls: rpcCalls,
-    storage: { from: vi.fn(() => ({ upload: storageUpload, remove: storageRemove })) },
+    storage: { from: vi.fn(() => ({ remove: storageRemove })) },
     __insertedSchedules: insertedSchedules,
     __insertedSlots: insertedSlots,
     __updatedUploads: updatedUploads,
