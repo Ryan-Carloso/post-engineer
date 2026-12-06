@@ -110,7 +110,7 @@ describe('Persona — pipeline', () => {
       cy.get('[data-testid="pipeline-palette-script"]').click();
       cy.contains('Roteirista').should('be.visible');
       cy.get('[data-testid="pipeline-save"]').should('be.disabled');
-      cy.contains('O pipeline precisa de exatamente um início.').should('be.visible');
+      cy.contains('O pipeline precisa de exatamente um início.').scrollIntoView().should('be.visible');
     });
   });
 
