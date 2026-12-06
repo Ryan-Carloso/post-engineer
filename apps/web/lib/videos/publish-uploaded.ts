@@ -122,11 +122,11 @@ function validatePublishFields(input: PublishUploadedInput): void {
 
 export function buildPublishForm(
   input: PublishUploadedInput,
-  buffer: Buffer,
+  media: Blob,
   contentType: string,
 ): FormData {
   const extension = contentType === 'video/quicktime' ? 'mov' : 'mp4';
-  const file = new File([new Uint8Array(buffer)], `upload.${extension}`, { type: contentType });
+  const file = new File([media], `upload.${extension}`, { type: contentType });
   const formData = new FormData();
   formData.append('provider', input.provider);
   appendFirstComment(formData, input.provider, input.firstComment);
@@ -223,11 +223,12 @@ export async function publishUploadedVideo(
   now: Date,
 ): Promise<PublishUploadedResult> {
   const claimed = await claimUploadForPublish(store, storage, userId, input.uploadId, now, [input.provider]);
-  const formData = buildPublishForm(input, claimed.buffer, claimed.contentType);
   try {
+    const formData = buildPublishForm(input, claimed.media, claimed.contentType);
     return await dispatchPublish(input.provider, formData, userId, logId, startTime);
   } finally {
     void storage.remove([claimed.row.storage_path]).catch(() => undefined);
+    await claimed.release();
     logger.info('[publish-by-id] upload consumed', {
       logId,
       metadata: { uploadId: input.uploadId, provider: input.provider },

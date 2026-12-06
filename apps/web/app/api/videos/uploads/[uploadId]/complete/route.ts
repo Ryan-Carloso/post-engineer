@@ -7,9 +7,9 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import {
   VideoUploadError,
   completeVideoUpload,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 
 const ROUTE = 'POST /api/videos/uploads/[uploadId]/complete';
 
@@ -27,7 +27,7 @@ async function postHandler(
   try {
     const completed = await completeVideoUpload(
       createSupabaseVideoUploadStore(),
-      createSupabaseVideoUploadStorage(),
+      createVideoUploadStorage(),
       auth.userId,
       uploadId,
       new Date(),

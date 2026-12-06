@@ -31,6 +31,7 @@ describe('app/login/page — server render', () => {
     expect(typeof window).toBe('undefined');
     const html = renderToString(<Login />);
     expect(html).toContain('login.githubButton');
+    expect(html).toContain('login.googleButton');
     expect(html).not.toContain('oauth-redirect-debug');
   });
 });

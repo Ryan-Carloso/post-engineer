@@ -32,9 +32,10 @@ vi.mock('@/lib/videos/signed-upload', () => {
       return { uploadId, status: 'ready' as const, contentType: 'video/mp4' as const, sizeBytes: 42 };
     }),
     createSupabaseVideoUploadStore: vi.fn(() => ({})),
-    createSupabaseVideoUploadStorage: vi.fn(() => ({})),
   };
 });
+
+vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn(() => ({})) }));
 
 import { POST } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';

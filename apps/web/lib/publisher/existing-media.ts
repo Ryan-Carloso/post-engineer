@@ -4,6 +4,9 @@ import type { SlotMedia } from '@/lib/publisher/publish-accounts';
 import { scrubErrorText, errorMessageOf } from '@/lib/publisher/scrub-error';
 import { StorageNotFoundError, type ExpiredSlot, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
 import type { MediaCleanup, PublishSlot } from '@/lib/publisher/types';
+import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
+import type { MediaFile } from '@/lib/storage/spooled-media';
+import { VideoUploadError, checkStoredUpload, readUploadFacts } from '@/lib/videos/signed-upload';
 
 const UPLOAD_EXTENSIONS: Record<string, string> = {
   'video/mp4': 'mp4',
@@ -17,6 +20,7 @@ export type FailPermanently = (reason: string) => Promise<void>;
 export interface ResolvedMedia {
   media: SlotMedia;
   cleanup: MediaCleanup;
+  release?: () => Promise<void>;
 }
 
 function firstNonEmpty(...values: Array<string | null>): string | null {
@@ -109,19 +113,21 @@ export async function resolveExistingMedia(
   return null;
 }
 
-async function downloadOrDefer(
-  store: PublisherStore,
+async function readOrDefer<T>(
   slot: PublishSlot,
-  bucket: string,
-  path: string,
   label: string,
   failPermanently: FailPermanently,
-): Promise<Uint8Array<ArrayBuffer> | null> {
+  read: () => Promise<T>,
+): Promise<T | null> {
   try {
-    return await store.downloadStorageObject(bucket, path);
+    return await read();
   } catch (error) {
     if (error instanceof StorageNotFoundError) {
       await failPermanently(`scheduled ${label} file is gone`);
+      return null;
+    }
+    if (error instanceof VideoUploadError && error.status === 413) {
+      await failPermanently(`scheduled ${label} file is invalid: ${error.message}`);
       return null;
     }
     logger.warn(`[publisher] scheduled ${label} download failed, retrying later`, {
@@ -204,11 +210,40 @@ async function resolveUpload(
     await failPermanently('scheduled video upload has no stored file');
     return null;
   }
-  const bytes = await downloadOrDefer(store, slot, VIDEOS_BUCKET, row.storage_path, 'upload', failPermanently);
-  if (bytes === null) return null;
+  const path = row.storage_path;
+  const file = await readOrDefer(slot, 'upload', failPermanently, () => store.openVideoUpload(path, MAX_VIDEO_UPLOAD_BYTES));
+  if (file === null) return null;
+  let resolved: ResolvedMedia | null = null;
+  try {
+    resolved = await claimOpenedUpload(store, failPermanently, slot, row, { path, file, alreadyClaimed, now });
+    return resolved;
+  } finally {
+    if (resolved === null) await file.release();
+  }
+}
+
+interface OpenedUpload {
+  path: string;
+  file: MediaFile;
+  alreadyClaimed: boolean;
+  now: Date;
+}
+
+async function claimOpenedUpload(
+  store: PublisherStore,
+  failPermanently: FailPermanently,
+  slot: PublishSlot,
+  row: VideoUploadRecord,
+  { path, file, alreadyClaimed, now }: OpenedUpload,
+): Promise<ResolvedMedia | null> {
+  const checked = checkStoredUpload(row.declared_content_type, await readUploadFacts(file.blob));
+  if (!checked.ok) {
+    await failPermanently(`scheduled upload file is invalid: ${checked.error.message}`);
+    return null;
+  }
   let claimed: VideoUploadRecord | null;
   try {
-    claimed = alreadyClaimed ? row : await store.claimVideoUpload(mediaRef, now);
+    claimed = alreadyClaimed ? row : await store.claimVideoUpload(row.id, now);
   } catch (error) {
     await removeConsumedUpload(store, slot, row, now.toISOString());
     throw error;
@@ -230,8 +265,9 @@ async function resolveUpload(
   const contentType = firstNonEmpty(row.declared_content_type, row.detected_content_type) ?? 'video/mp4';
   const extension = UPLOAD_EXTENSIONS[contentType] ?? 'mp4';
   return {
-    media: { name: `${mediaRef}.${extension}`, bytes, contentType },
-    cleanup: { bucket: VIDEOS_BUCKET, path: row.storage_path },
+    media: { name: `${row.id}.${extension}`, bytes: file.blob, contentType },
+    cleanup: { bucket: VIDEOS_BUCKET, path },
+    release: file.release,
   };
 }
 
@@ -246,7 +282,8 @@ async function resolveImage(
   }
   const contentType = slot.mediaContentType ?? 'image/jpeg';
   const extension = contentType === 'image/png' ? 'png' : 'jpg';
-  const bytes = await downloadOrDefer(store, slot, UPLOADS_BUCKET, slot.mediaRef, 'image', failPermanently);
+  const ref = slot.mediaRef;
+  const bytes = await readOrDefer(slot, 'image', failPermanently, () => store.downloadStorageObject(UPLOADS_BUCKET, ref));
   if (bytes === null) return null;
   return { media: { name: `image.${extension}`, bytes, contentType }, cleanup: null };
 }

@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
 }));
@@ -326,7 +328,7 @@ describe('GET /api/persona/list', () => {
     expect(res.status).toBe(200);
     const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('photo sign failed'));
     expect(call?.[1]).toBeInstanceOf(Error);
-    expect((call?.[1] as Error).message).toBe('missing signedUrl');
+    expect((call?.[1] as Error).message).toBe('no url');
   });
 
 });

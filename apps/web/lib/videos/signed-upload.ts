@@ -3,10 +3,12 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 
 import { detectMagicMimeType } from '@/lib/media/magic-bytes';
+import type { MediaFile } from '@/lib/storage/spooled-media';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   MAX_IMAGE_UPLOAD_BYTES,
   MAX_VIDEO_UPLOAD_BYTES,
+  VIDEO_TOO_LARGE_MESSAGE,
   UPLOAD_CONTENT_TYPE_MESSAGE,
   UPLOAD_CONTENT_TYPES,
   isImageUploadContentType,
@@ -19,9 +21,9 @@ import { listLiveUploadSlotTimes } from '@/lib/videos/scheduled-upload-slots';
 
 export { MAX_VIDEO_UPLOAD_BYTES, type UploadContentType, type VideoUploadContentType };
 
-export const VIDEO_UPLOAD_BUCKET = 'videos';
 export const VIDEO_UPLOAD_TTL_MS = 15 * 60 * 1000;
 const VIDEO_UPLOAD_SWEEP_LIMIT = 20;
+export const UPLOAD_HEADER_BYTES = 16;
 export const VIDEO_UPLOAD_STATUSES = ['pending', 'ready', 'consumed'] as const;
 
 export type VideoUploadStatus = (typeof VIDEO_UPLOAD_STATUSES)[number];
@@ -63,11 +65,15 @@ export interface VideoUploadStore {
   listLiveSlotTimes(uploadIds: readonly string[]): Promise<Map<string, string>>;
 }
 
+export interface StoredUploadFacts {
+  sizeBytes: number;
+  header: Buffer;
+}
+
 export interface VideoUploadStorage {
-  createSignedUploadUrl(
-    path: string,
-  ): Promise<{ data: { signedUrl: string; token: string; path: string } | null; error: { message: string } | null }>;
-  download(path: string): Promise<{ data: Blob | null; error: { message: string } | null }>;
+  createSignedUploadUrl(path: string, contentType: UploadContentType): Promise<{ signedUrl: string; token: string }>;
+  inspect(path: string): Promise<StoredUploadFacts | null>;
+  open(path: string, maxBytes: number): Promise<MediaFile | null>;
   remove(paths: string[]): Promise<{ error: { message: string } | null }>;
 }
 
@@ -86,10 +92,10 @@ function maxUploadBytes(contentType: UploadContentType): number {
   return isImageUploadContentType(contentType) ? MAX_IMAGE_UPLOAD_BYTES : MAX_VIDEO_UPLOAD_BYTES;
 }
 
-function tooLarge(contentType: UploadContentType): VideoUploadError {
+export function tooLarge(contentType: UploadContentType): VideoUploadError {
   return isImageUploadContentType(contentType)
     ? new VideoUploadError('Image is too large. Maximum is 8 MB.', 413, 'VIDEO_UPLOAD_TOO_LARGE')
-    : new VideoUploadError('Video is too large. Maximum is 2GB.', 413, 'VIDEO_UPLOAD_TOO_LARGE');
+    : new VideoUploadError(VIDEO_TOO_LARGE_MESSAGE, 413, 'VIDEO_UPLOAD_TOO_LARGE');
 }
 
 export function parseMintBody(body: unknown): { contentType: UploadContentType; sizeBytes: number } {
@@ -146,9 +152,12 @@ export async function mintVideoUpload(
     created_at: now.toISOString(),
     consumed_at: null,
   });
-  const { data, error } = await storage.createSignedUploadUrl(storagePath);
-  if (error !== null || data === null) {
+  let data: { signedUrl: string; token: string };
+  try {
+    data = await storage.createSignedUploadUrl(storagePath, input.contentType);
+  } catch (error) {
     await store.deleteUpload(id);
+    if (error instanceof VideoUploadError) throw error;
     throw new VideoUploadError('Could not create the signed upload URL.', 502, 'VIDEO_UPLOAD_SIGN_FAILED');
   }
   return {
@@ -215,38 +224,53 @@ async function rejectIfExpired(storage: VideoUploadStorage, row: VideoUploadRow,
   }
 }
 
-async function downloadVerifiedMedia(
-  storage: VideoUploadStorage,
-  row: VideoUploadRow,
-): Promise<{ buffer: Buffer; detectedType: UploadContentType }> {
-  const { data, error } = await storage.download(row.storage_path);
-  if (error !== null || data === null) {
-    throw new VideoUploadError('No uploaded file was found for this upload. Upload the video first.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
+export function checkStoredUpload(
+  declaredType: string | null,
+  stored: StoredUploadFacts,
+): { ok: true; detectedType: UploadContentType } | { ok: false; error: VideoUploadError } {
+  const refuse = (error: VideoUploadError) => ({ ok: false as const, error });
+  if (stored.sizeBytes === 0) {
+    return refuse(new VideoUploadError('The uploaded video is empty.', 400, 'VIDEO_UPLOAD_FILE_EMPTY'));
   }
-  const buffer = Buffer.from(await data.arrayBuffer());
-  const refuse = async (message: string, status: number, code: string): Promise<never> => {
-    await discardObject(storage, row.storage_path);
-    throw new VideoUploadError(message, status, code);
-  };
-  if (buffer.length === 0) {
-    return refuse('The uploaded video is empty.', 400, 'VIDEO_UPLOAD_FILE_EMPTY');
-  }
-  if (buffer.length > MAX_VIDEO_UPLOAD_BYTES) {
-    return refuse('Video is too large. Maximum is 2GB.', 413, 'VIDEO_UPLOAD_TOO_LARGE');
-  }
-  const magic = detectMagicMimeType(buffer);
+  if (stored.sizeBytes > MAX_VIDEO_UPLOAD_BYTES) return refuse(tooLarge('video/mp4'));
+  const magic = detectMagicMimeType(stored.header);
   const detected = (UPLOAD_CONTENT_TYPES as readonly (string | null)[]).includes(magic) ? (magic as UploadContentType) : null;
   if (detected === null) {
-    return refuse('The uploaded file is not an MP4 or MOV video, or a JPEG or PNG image.', 400, 'VIDEO_UPLOAD_CONTENT_UNRECOGNIZED');
+    return refuse(new VideoUploadError('The uploaded file is not an MP4 or MOV video, or a JPEG or PNG image.', 400, 'VIDEO_UPLOAD_CONTENT_UNRECOGNIZED'));
   }
-  if (buffer.length > maxUploadBytes(detected)) {
-    const error = tooLarge(detected);
-    return refuse(error.message, error.status, error.code);
+  if (stored.sizeBytes > maxUploadBytes(detected)) return refuse(tooLarge(detected));
+  if (declaredType !== null && declaredType !== detected) {
+    return refuse(new VideoUploadError('The uploaded video content does not match the declared content type.', 400, 'VIDEO_UPLOAD_TYPE_MISMATCH'));
   }
-  if (row.declared_content_type !== null && row.declared_content_type !== detected) {
-    return refuse('The uploaded video content does not match the declared content type.', 400, 'VIDEO_UPLOAD_TYPE_MISMATCH');
-  }
-  return { buffer, detectedType: detected };
+  return { ok: true, detectedType: detected };
+}
+
+export async function readUploadFacts(blob: Blob): Promise<StoredUploadFacts> {
+  return { sizeBytes: blob.size, header: Buffer.from(await blob.slice(0, UPLOAD_HEADER_BYTES).arrayBuffer()) };
+}
+
+function fileMissing(): VideoUploadError {
+  return new VideoUploadError('No uploaded file was found for this upload. Upload the video first.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
+}
+
+async function requireValidUpload(
+  storage: VideoUploadStorage,
+  row: VideoUploadRow,
+  stored: StoredUploadFacts,
+): Promise<UploadContentType> {
+  const checked = checkStoredUpload(row.declared_content_type, stored);
+  if (checked.ok) return checked.detectedType;
+  await discardObject(storage, row.storage_path);
+  throw checked.error;
+}
+
+async function verifyStoredUpload(
+  storage: VideoUploadStorage,
+  row: VideoUploadRow,
+): Promise<{ sizeBytes: number; detectedType: UploadContentType }> {
+  const stored = await storage.inspect(row.storage_path);
+  if (stored === null) throw fileMissing();
+  return { sizeBytes: stored.sizeBytes, detectedType: await requireValidUpload(storage, row, stored) };
 }
 
 export interface CompletedVideoUpload {
@@ -276,8 +300,7 @@ export async function completeVideoUpload(
       sizeBytes: row.size_bytes ?? 0,
     };
   }
-  const { buffer, detectedType } = await downloadVerifiedMedia(storage, row);
-  const sizeBytes = buffer.length;
+  const { sizeBytes, detectedType } = await verifyStoredUpload(storage, row);
   const updated = await store.updateUpload(row.id, 'pending', {
     status: 'ready',
     detected_content_type: detectedType,
@@ -291,8 +314,9 @@ export async function completeVideoUpload(
 
 export interface ClaimedVideoUpload {
   row: VideoUploadRow;
-  buffer: Buffer;
+  media: Blob;
   contentType: UploadContentType;
+  release(): Promise<void>;
 }
 
 export function assertUploadFitsProviders(row: VideoUploadRow, providers: readonly string[]): void {
@@ -323,15 +347,29 @@ export async function claimUploadForPublish(
     throw new VideoUploadError('This video upload is not completed yet. Complete it before publishing.', 409, 'VIDEO_UPLOAD_NOT_READY');
   }
   assertUploadFitsProviders(row, providers);
-  const { buffer, detectedType } = await downloadVerifiedMedia(storage, row);
-  const updated = await store.updateUpload(row.id, 'ready', {
-    status: 'consumed',
-    consumed_at: now.toISOString(),
-  });
-  if (!updated) {
-    throw new VideoUploadError('This video upload was already used to publish.', 409, 'VIDEO_UPLOAD_CONSUMED');
+  const verified = await verifyStoredUpload(storage, row);
+  const file = await storage.open(row.storage_path, maxUploadBytes(verified.detectedType));
+  if (file === null) throw fileMissing();
+  let claimed = false;
+  try {
+    const contentType = await requireValidUpload(storage, row, await readUploadFacts(file.blob));
+    const updated = await store.updateUpload(row.id, 'ready', {
+      status: 'consumed',
+      consumed_at: now.toISOString(),
+    });
+    if (!updated) {
+      throw new VideoUploadError('This video upload was already used to publish.', 409, 'VIDEO_UPLOAD_CONSUMED');
+    }
+    claimed = true;
+    return {
+      row: { ...row, status: 'consumed', consumed_at: now.toISOString() },
+      media: file.blob,
+      contentType,
+      release: file.release,
+    };
+  } finally {
+    if (!claimed) await file.release();
   }
-  return { row: { ...row, status: 'consumed', consumed_at: now.toISOString() }, buffer, contentType: detectedType };
 }
 
 interface QueryError {
@@ -403,28 +441,6 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
         .limit(limit);
       if (error !== null) throw new Error(`Failed to list expired video uploads: ${error.message}`);
       return data ?? [];
-    },
-  };
-}
-
-export function createSupabaseVideoUploadStorage(): VideoUploadStorage {
-  const supabase = createSupabaseServiceClient();
-  const bucket = () => supabase.storage.from(VIDEO_UPLOAD_BUCKET);
-  return {
-    async createSignedUploadUrl(path) {
-      const { data, error } = await bucket().createSignedUploadUrl(path);
-      return {
-        data: data === null ? null : { signedUrl: data.signedUrl, token: data.token, path: data.path },
-        error: error === null ? null : { message: error.message },
-      };
-    },
-    async download(path) {
-      const { data, error } = await bucket().download(path);
-      return { data, error: error === null ? null : { message: error.message } };
-    },
-    async remove(paths) {
-      const { error } = await bucket().remove(paths);
-      return { error: error === null ? null : { message: error.message } };
     },
   };
 }

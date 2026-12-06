@@ -102,6 +102,7 @@ export const ptDictionary = {
     title: 'Bem-vindo de volta',
     subtitle: 'Conecte suas contas e continue agendando e publicando seu conteúdo.',
     githubButton: 'Continuar com GitHub',
+    googleButton: 'Continuar com Google',
     redirecting: 'Redirecionando…',
     oauthRedirectDebug: 'Redirect do login',
     cancelled: 'Login cancelado. Tenta de novo quando quiser.',

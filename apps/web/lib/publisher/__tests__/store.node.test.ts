@@ -3,8 +3,17 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 
+vi.mock('@/lib/storage/r2-objects', () => ({
+  deleteR2Object: vi.fn(async () => undefined),
+  getR2Object: vi.fn(async () => null),
+  headR2Object: vi.fn(async () => null),
+  presignR2Put: vi.fn(),
+  readR2ObjectStart: vi.fn(),
+}));
+
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { PublisherStoreError, createPublisherStore } from '@/lib/publisher/store';
+import { deleteR2Object } from '@/lib/storage/r2-objects';
 import { StorageNotFoundError } from '@/lib/publisher/store-types';
 import { NOW } from './helpers';
 
@@ -186,8 +195,8 @@ describe('storage', () => {
   it('downloads an object as bytes from the named bucket', async () => {
     const blob = new Blob([new Uint8Array([1, 2, 3])]);
     const { client, from } = storageClient({ download: vi.fn(async () => ({ data: blob, error: null })) });
-    const bytes = await createPublisherStore(client).downloadStorageObject('videos', 'u/a.mp4');
-    expect(from).toHaveBeenCalledWith('videos');
+    const bytes = await createPublisherStore(client).downloadStorageObject('uploads', 'u/a.mp4');
+    expect(from).toHaveBeenCalledWith('uploads');
     expect([...bytes]).toEqual([1, 2, 3]);
   });
 
@@ -205,12 +214,34 @@ describe('storage', () => {
     await expect(createPublisherStore(client).downloadStorageObject('videos', 'p')).rejects.toThrow('storage download failed: service unavailable');
   });
 
-  it('reports whether the object was removed without throwing', async () => {
+  it('reports whether an image object was removed without throwing', async () => {
     const remove = vi.fn(async () => ({ error: null }));
     const { client } = storageClient({ remove });
-    expect(await createPublisherStore(client).removeStorageObject('videos', 'u/a.mp4')).toBe(true);
-    expect(remove).toHaveBeenCalledWith(['u/a.mp4']);
+    expect(await createPublisherStore(client).removeStorageObject('uploads', 'u/a.jpg')).toBe(true);
+    expect(remove).toHaveBeenCalledWith(['u/a.jpg']);
     const failing = storageClient({ remove: vi.fn(async () => ({ error: { message: 'gone' } })) });
-    expect(await createPublisherStore(failing.client).removeStorageObject('videos', 'p')).toBe(false);
+    expect(await createPublisherStore(failing.client).removeStorageObject('uploads', 'p')).toBe(false);
+  });
+
+  it('removes a video upload from R2 and from the legacy bucket', async () => {
+    const remove = vi.fn(async () => ({ error: null }));
+    const { client, from } = storageClient({ remove });
+    expect(await createPublisherStore(client).removeStorageObject('videos', 'u/a.mp4')).toBe(true);
+    expect(deleteR2Object).toHaveBeenCalledWith('u/a.mp4');
+    expect(from).toHaveBeenCalledWith('videos');
+    expect(remove).toHaveBeenCalledWith(['u/a.mp4']);
+
+    vi.mocked(deleteR2Object).mockRejectedValueOnce(new Error('r2 down'));
+    expect(await createPublisherStore(client).removeStorageObject('videos', 'u/a.mp4')).toBe(false);
+  });
+
+  it('opens a video upload still held by the legacy bucket and maps a missing one', async () => {
+    const blob = new Blob([new Uint8Array([1, 2, 3])]);
+    const { client } = storageClient({ download: vi.fn(async () => ({ data: blob, error: null })) });
+    const file = await createPublisherStore(client).openVideoUpload('u/a.mp4', 10);
+    expect(file.blob.size).toBe(3);
+
+    const gone = storageClient({ download: vi.fn(async () => ({ data: null, error: { message: 'Object not found' } })) });
+    await expect(createPublisherStore(gone.client).openVideoUpload('u/a.mp4', 10)).rejects.toThrow(StorageNotFoundError);
   });
 });

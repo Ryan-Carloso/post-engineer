@@ -89,6 +89,7 @@ describe('next.config images', () => {
     for (const host of [
       'yt3.ggpht.com',
       'yt3.googleusercontent.com',
+      'lh3.googleusercontent.com',
       '**.cdninstagram.com',
       '**.fbcdn.net',
       'cdn.bsky.app',

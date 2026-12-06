@@ -17,16 +17,33 @@ export function thumbnailRowIssue(row: Pick<VideoUploadRow, 'declared_content_ty
   return null;
 }
 
+async function readThumbnailBytes(storage: VideoUploadStorage, path: string): Promise<Buffer> {
+  let file;
+  try {
+    file = await storage.open(path, YOUTUBE_THUMBNAIL_MAX_BYTES);
+  } catch (error) {
+    if (error instanceof VideoUploadError && error.status === 413) {
+      throw new VideoUploadError(THUMBNAIL_REQUIREMENT_MESSAGE, 400, THUMBNAIL_INVALID_CODE);
+    }
+    throw error;
+  }
+  if (file === null) {
+    throw new VideoUploadError('No uploaded file was found for the thumbnail upload.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
+  }
+  try {
+    return Buffer.from(await file.blob.arrayBuffer());
+  } finally {
+    await file.release();
+  }
+}
+
 export async function readThumbnailUpload(
   storage: VideoUploadStorage,
   row: Pick<VideoUploadRow, 'storage_path' | 'declared_content_type' | 'detected_content_type'>,
 ): Promise<YoutubeThumbnail> {
-  const { data, error } = await storage.download(row.storage_path);
-  if (error !== null || data === null) {
-    throw new VideoUploadError('No uploaded file was found for the thumbnail upload.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
-  }
+  const bytes = await readThumbnailBytes(storage, row.storage_path);
   const contentType = row.detected_content_type ?? row.declared_content_type ?? '';
-  const checked = checkThumbnailBytes(Buffer.from(await data.arrayBuffer()), contentType);
+  const checked = checkThumbnailBytes(bytes, contentType);
   if (!checked.ok) throw new VideoUploadError(checked.error, 400, THUMBNAIL_INVALID_CODE);
   return checked.value;
 }
