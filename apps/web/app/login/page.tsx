@@ -289,6 +289,8 @@ const LoginButton = ({
   onLogin: (provider: OAuthProvider) => void;
 }) => {
   const { t } = useI18n();
+  const providerLabelKey = provider === 'google' ? 'login.googleButton' : 'login.githubButton';
+  const buttonLabel = redirecting ? t('login.redirecting') : t(providerLabelKey);
   return (
     <button
       type="button"
@@ -297,11 +299,7 @@ const LoginButton = ({
       className="mt-3 flex w-full items-center justify-center gap-3 rounded-2xl border border-hairline bg-card px-4 py-3.5 text-sm font-semibold text-ink shadow-[0_1px_3px_rgba(20,32,51,0.05)] transition-all first-of-type:mt-0 hover:-translate-y-px hover:border-line hover:shadow-[0_6px_16px_rgba(20,32,51,0.08)] disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:text-base"
     >
       {provider === 'google' ? <GoogleMark /> : <GithubMark />}
-      <span>
-        {redirecting
-          ? t('login.redirecting')
-          : t(provider === 'google' ? 'login.googleButton' : 'login.githubButton')}
-      </span>
+      <span>{buttonLabel}</span>
     </button>
   );
 };
