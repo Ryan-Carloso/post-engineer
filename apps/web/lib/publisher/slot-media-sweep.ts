@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
+import { removeMedia } from '@/lib/storage/media-store';
 import { imageCleanup } from '@/lib/publisher/existing-media';
 
 const SLOT_MEDIA_SWEEP_LIMIT = 50;
@@ -11,10 +12,10 @@ interface ExpiredImageRow {
   media_ref: string | null;
 }
 
-async function removeWithRetry(supabase: SupabaseClient, bucket: string, path: string): Promise<boolean> {
+async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
-    const { error } = await supabase.storage.from(bucket).remove([path]);
-    if (!error) return true;
+    const { error } = await removeMedia('uploads', [path], supabase);
+    if (error === null) return true;
   }
   return false;
 }
@@ -39,7 +40,7 @@ export async function sweepExpiredSlotImages(
   let removed = 0;
   for (const row of (data ?? []) as ExpiredImageRow[]) {
     const cleanup = imageCleanup({ mediaKind: row.media_kind, mediaRef: row.media_ref, userId: row.user_id });
-    if (cleanup !== null && !(await removeWithRetry(supabase, cleanup.bucket, cleanup.path))) {
+    if (cleanup !== null && !(await removeWithRetry(supabase, cleanup.path))) {
       logger.error('[scheduler/slot-media-sweep] expired slot image could not be removed', null, { slotId: row.id });
       continue;
     }

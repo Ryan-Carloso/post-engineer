@@ -1,13 +1,13 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { assertThumbnailNotScheduled } from '@/lib/videos/upload-slot-reference';
 import {
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
   type VideoUploadRow,
 } from '@/lib/videos/signed-upload';
 import { logger } from '@/lib/logger';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { THUMBNAIL_INVALID_CODE, readThumbnailUpload, thumbnailRowIssue } from '@/lib/videos/thumbnail-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { ExistingMediaError, loadReadyVideoUpload } from './media-resolve';
 
@@ -36,12 +36,12 @@ export async function verifyThumbnailUpload(
   const issue = thumbnailRowIssue(row);
   if (issue !== null) throw new ExistingMediaError(`thumbnailUploadId: ${issue}`, 400, THUMBNAIL_INVALID_CODE);
   if (!readBytes) return { row, media: null };
-  return { row, media: await readThumbnailUpload(createSupabaseVideoUploadStorage(), row) };
+  return { row, media: await readThumbnailUpload(createVideoUploadStorage(), row) };
 }
 
 export async function discardThumbnailUpload(row: Pick<VideoUploadRow, 'id' | 'storage_path'>, userId: string): Promise<void> {
   try {
-    const { error } = await createSupabaseVideoUploadStorage().remove([row.storage_path]);
+    const { error } = await createVideoUploadStorage().remove([row.storage_path]);
     if (error !== null) {
       logger.error('[publish-existing] thumbnail cleanup failed', new Error(error.message), { uploadId: row.id, userId });
       return;

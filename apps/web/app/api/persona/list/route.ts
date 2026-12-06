@@ -4,7 +4,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { toSameOriginAssetPath } from '@/lib/image-source';
-import { PERSONA_PHOTO_BUCKET } from '@/lib/persona-photo';
+import { signMediaReadUrl } from '@/lib/storage/media-store';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import {
   emptyPersonaDefaultAccounts,
@@ -86,14 +86,12 @@ async function signedPhotoUrl(
   path: string | null,
 ): Promise<string | undefined> {
   if (path === null || path === '') return undefined;
-  const { data, error } = await supabase.storage
-    .from(PERSONA_PHOTO_BUCKET)
-    .createSignedUrl(path, SIGNED_URL_EXPIRES_SECONDS);
-  if (error || data === null || data === undefined || !data.signedUrl) {
-    logger.error('[api/persona/list] photo sign failed', error?.message ?? 'missing signedUrl');
+  try {
+    return await signMediaReadUrl('personas', path, SIGNED_URL_EXPIRES_SECONDS, supabase);
+  } catch (error) {
+    logger.error('[api/persona/list] photo sign failed', error instanceof Error ? error.message : 'missing signedUrl');
     return undefined;
   }
-  return data.signedUrl;
 }
 
 export const GET = withApiErrorReporting('GET /api/persona/list', getHandler, { getUserId: resolveReportingUserId });

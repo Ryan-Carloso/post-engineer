@@ -16,10 +16,10 @@ import { announcePublishScheduler, runPublishDueTick } from '@/lib/publisher/job
 import { sweepExpiredSlotImages } from '@/lib/publisher/slot-media-sweep';
 import { createScheduler, type SchedulerHandle, type SchedulerJob } from '@/lib/scheduler';
 import {
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
   sweepExpiredVideoUploads,
 } from '@/lib/videos/signed-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { InstagramService } from '@/lib/instagram';
 import { refreshThreadsToken } from '@/lib/threads';
 import { isUnauthorizedError } from '@/lib/account-break';
@@ -70,7 +70,7 @@ async function runPostMetricsTick(): Promise<void> {
 async function runVideoUploadSweepTick(): Promise<void> {
   const removed = await sweepExpiredVideoUploads(
     createSupabaseVideoUploadStore(),
-    createSupabaseVideoUploadStorage(),
+    createVideoUploadStorage(),
     new Date(),
   );
   if (removed > 0) {

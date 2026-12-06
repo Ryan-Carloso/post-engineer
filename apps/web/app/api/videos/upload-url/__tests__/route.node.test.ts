@@ -42,12 +42,13 @@ vi.mock('@/lib/videos/signed-upload', () => {
       token: 'tok',
       storagePath: 'user-uuid-1/direct-uploads/x.mp4',
       expiresAt: '2026-11-12T00:15:00.000Z',
-      maxBytes: 2147483648,
+      maxBytes: 209715200,
     })),
     createSupabaseVideoUploadStore: vi.fn(() => ({})),
-    createSupabaseVideoUploadStorage: vi.fn(() => ({})),
   };
 });
+
+vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn(() => ({})) }));
 
 import { POST } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';

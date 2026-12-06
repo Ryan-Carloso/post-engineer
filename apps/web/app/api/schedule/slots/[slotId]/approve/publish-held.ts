@@ -13,10 +13,10 @@ import {
   VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
   type VideoUploadRow,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
 import { readThumbnailUpload } from '@/lib/videos/thumbnail-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import {
@@ -30,7 +30,8 @@ import {
   type ProviderPublish,
 } from '@/app/api/media/publish-existing/asap';
 import type { PublishExistingContext } from '@/app/api/media/publish-existing/context';
-import { ExistingMediaError, SCHEDULED_IMAGE_BUCKET } from '@/app/api/media/publish-existing/media-resolve';
+import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
+import { readMedia } from '@/lib/storage/media-store';
 import type { PublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
 
@@ -146,11 +147,11 @@ async function resolveHeldMedia(
     if (contentType !== 'image/jpeg' && contentType !== 'image/png') {
       throw new ExistingMediaError(formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), 500, 'MEDIA_CONTENT_TYPE_UNKNOWN');
     }
-    const { data, error } = await supabase.storage.from(SCHEDULED_IMAGE_BUCKET).download(slot.media_ref);
-    if (error !== null || data === null) {
-      throw new VideoUploadError('No uploaded file was found for this upload. Upload the video first.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
+    const bytes = await readMedia('uploads', slot.media_ref, supabase);
+    if (bytes === null) {
+      throw new VideoUploadError('The stored image for this post is missing. Schedule the post again with the image.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
     }
-    return { uploadRow: null, image: { buffer: Buffer.from(await data.arrayBuffer()), contentType } };
+    return { uploadRow: null, image: { buffer: Buffer.from(bytes), contentType } };
   }
   throw new VideoUploadError('This slot has no uploaded media.', 400, 'VIDEO_UPLOAD_NOT_FOUND');
 }
@@ -163,7 +164,7 @@ async function resolveHeldThumbnail(
   try {
     const row = await createSupabaseVideoUploadStore().getUpload(slot.thumbnail_upload_id);
     if (row === null || row.user_id !== userId) throw new VideoUploadError('Thumbnail upload not found.', 404, 'VIDEO_UPLOAD_NOT_FOUND');
-    return { row, media: await readThumbnailUpload(createSupabaseVideoUploadStorage(), row) };
+    return { row, media: await readThumbnailUpload(createVideoUploadStorage(), row) };
   } catch (error) {
     logger.warn('[api/schedule/slots] held slot thumbnail could not be read, publishing without it', {
       slotId: slot.id,

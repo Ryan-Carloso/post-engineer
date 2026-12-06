@@ -1,6 +1,8 @@
 export const VIDEO_UPLOAD_CONTENT_TYPES = ['video/mp4', 'video/quicktime'] as const;
 export type VideoUploadContentType = (typeof VIDEO_UPLOAD_CONTENT_TYPES)[number];
-export const MAX_VIDEO_UPLOAD_BYTES = 2 * 1024 * 1024 * 1024;
+export const MAX_VIDEO_UPLOAD_BYTES = 200 * 1024 * 1024;
+export const MAX_VIDEO_UPLOAD_MB = MAX_VIDEO_UPLOAD_BYTES / (1024 * 1024);
+export const VIDEO_TOO_LARGE_MESSAGE = `Video is too large. Maximum is ${MAX_VIDEO_UPLOAD_MB} MB.`;
 const IMAGE_UPLOAD_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
 type ImageUploadContentType = (typeof IMAGE_UPLOAD_CONTENT_TYPES)[number];
 export const MAX_IMAGE_UPLOAD_BYTES = 8 * 1024 * 1024;
