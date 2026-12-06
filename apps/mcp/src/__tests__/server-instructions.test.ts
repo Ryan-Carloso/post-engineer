@@ -8,6 +8,7 @@ import {
   POINTER_HISTORY,
   POINTER_IMAGES,
   POINTER_PERSONA_ACCOUNTS,
+  POINTER_PIPELINE,
   POINTER_POSTS_SCHEDULES,
   ROUTING_LIFECYCLE,
   SERVER_INSTRUCTIONS,
@@ -92,6 +93,13 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(POINTER_POSTS_SCHEDULES).toContain('use schedules');
   });
 
+  it('answers where pipeline posts live', () => {
+    expect(SERVER_INSTRUCTIONS).toContain(POINTER_PIPELINE);
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: create)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: update_status)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: list)');
+  });
+
   it('answers where to rebind persona accounts', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_PERSONA_ACCOUNTS);
     expect(POINTER_PERSONA_ACCOUNTS).toContain('accounts (action: set_persona_publishing)');
@@ -108,9 +116,9 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(SERVER_INSTRUCTIONS).toContain('posts (action: list)');
   });
 
-  it('says that generation is gone and that the free trial gates publishing', () => {
+  it('says that generation is gone and that the closed beta gates publishing', () => {
     expect(SERVER_INSTRUCTIONS).toContain('It does not generate video');
-    expect(SERVER_INSTRUCTIONS).toContain('TRIAL_EXPIRED');
+    expect(SERVER_INSTRUCTIONS).toContain('BETA_ACCESS_REQUIRED');
   });
 
   describe('prompt test flow', () => {

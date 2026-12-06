@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { filterPromptSummaries, searchOrClause, searchTerms } from '@/lib/prompt-search';
 
 const PROMPTS = [
-  { slug: 'daily-news', title: 'Daily News', description: 'Headlines of the day', source: 'own' as const },
-  { slug: 'my-report', title: 'Weekly Report', description: 'For the team', source: 'own' as const },
-  { slug: 'shared-report', title: 'Report', description: 'Shared by a user', source: 'community' as const },
+  { slug: 'daily-news', title: 'Daily News', source: 'own' as const },
+  { slug: 'my-report', title: 'Weekly Report', source: 'own' as const },
+  { slug: 'shared-report', title: 'Report', source: 'community' as const },
 ];
 
 describe('filterPromptSummaries', () => {
@@ -13,9 +13,9 @@ describe('filterPromptSummaries', () => {
     expect(filterPromptSummaries(PROMPTS, { q: '   ' })).toEqual(PROMPTS);
   });
 
-  it('requires every search word to appear in the slug, title or description, ignoring case', () => {
-    expect(filterPromptSummaries(PROMPTS, { q: 'REPORT team' }).map((prompt) => prompt.slug)).toEqual(['my-report']);
-    expect(filterPromptSummaries(PROMPTS, { q: 'headlines' }).map((prompt) => prompt.slug)).toEqual(['daily-news']);
+  it('requires every search word to appear in the slug or title, ignoring case', () => {
+    expect(filterPromptSummaries(PROMPTS, { q: 'weekly report' }).map((prompt) => prompt.slug)).toEqual(['my-report']);
+    expect(filterPromptSummaries(PROMPTS, { q: 'daily news' }).map((prompt) => prompt.slug)).toEqual(['daily-news']);
     expect(filterPromptSummaries(PROMPTS, { q: 'nothing-like-this' })).toEqual([]);
   });
 
@@ -34,7 +34,7 @@ describe('filterPromptSummaries', () => {
     expect(searchTerms(undefined)).toEqual([]);
   });
 
-  it('builds one case-insensitive match over the slug, title and description', () => {
-    expect(searchOrClause('news')).toBe('slug.ilike.%news%,title.ilike.%news%,description.ilike.%news%');
+  it('builds one case-insensitive match over the slug and title', () => {
+    expect(searchOrClause('news')).toBe('slug.ilike.%news%,title.ilike.%news%');
   });
 });

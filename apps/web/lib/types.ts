@@ -33,7 +33,12 @@ export interface InstagramAccountData {
   status?: AccountSyncStatus;
 }
 
-export type PrivacyStatus = 'public' | 'private' | 'unlisted';
+export const PRIVACY_STATUSES = ['public', 'private', 'unlisted'] as const;
+export type PrivacyStatus = (typeof PRIVACY_STATUSES)[number];
+
+export function isPrivacyStatus(value: unknown): value is PrivacyStatus {
+  return typeof value === 'string' && (PRIVACY_STATUSES as readonly string[]).includes(value);
+}
 
 export interface AccountResponse {
   authenticated: boolean;

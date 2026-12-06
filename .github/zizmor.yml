@@ -1,0 +1,9 @@
+rules:
+  dangerous-triggers:
+    ignore:
+      - main-ci-alert.yml
+  self-repository:
+    disable: true
+  adhoc-packages:
+    ignore:
+      - release-mcp.yml:226

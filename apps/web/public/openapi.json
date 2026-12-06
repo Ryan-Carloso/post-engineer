@@ -858,12 +858,19 @@
                           "type": "integer",
                           "enum": [
                             1,
-                            2
+                            2,
+                            3
                           ]
                         },
                         "identity": {
                           "type": "object",
                           "properties": {
+                            "description": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 800,
+                              "description": "Version 3 only: the free text the prompt uses verbatim as its Person line."
+                            },
                             "face": {
                               "type": "object",
                               "properties": {
@@ -1118,7 +1125,7 @@
                         "version",
                         "identity"
                       ],
-                      "description": "Versioned identity card (version 1 or 2; new cards are version 2; at most 4096 bytes once stored, every level strict, at least one identity trait). A version 1 card carries only the original leaves and no style; defaults must name a style or an outfit. It describes a real person's physical traits: fill it only with their consent. Advice for the agent's image tool, not enforcement.",
+                      "description": "Versioned identity card (version 1, 2 or 3; new cards are version 3; at most 4096 bytes once stored, every level strict, at least one identity trait). A version 3 card carries one free description of at most 800 characters and an optional style. A version 1 or 2 card carries the face and body trait leaves instead, one line of at most 80 characters each, and defaults that must name a style or an outfit. It describes a real person's physical traits: fill it only with their consent. Advice for the agent's image tool, not enforcement.",
                       "nullable": true
                     }
                   },
@@ -1190,7 +1197,7 @@
             }
           }
         ],
-        "description": "Reads the identity card of one persona. It is never part of the persona list or a share page."
+        "description": "Reads the identity card of one persona. It is never part of the persona list."
       },
       "post": {
         "operationId": "post_persona_media_render_prompt",
@@ -1230,7 +1237,8 @@
                       "type": "integer",
                       "enum": [
                         1,
-                        2
+                        2,
+                        3
                       ]
                     }
                   },
@@ -1940,6 +1948,14 @@
                     },
                     "logId": {
                       "type": "string"
+                    },
+                    "warnings": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      },
+                      "description": "Never blocks the publish. account_needs_reconnect: reconnect the named accounts before the slot publishes. NEAR_DUPLICATE_COPY: the title and description are close to a recent post of the same persona, named in similarPost (id, title, similarity)."
                     }
                   },
                   "required": [
@@ -1970,7 +1986,7 @@
             }
           },
           "402": {
-            "description": "TRIAL_EXPIRED: the free trial ended; publishing and scheduling are blocked.",
+            "description": "BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2168,6 +2184,16 @@
                   },
                   "caption": {
                     "type": "string"
+                  },
+                  "firstComment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
+                  },
+                  "thumbnailUploadId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "YouTube only, with media.kind upload: a completed JPEG or PNG upload (at most 2 MB) set as the custom thumbnail once the video is live. Rejected with 400 when youtube is not in publishing.providers. Single use like the video: 409 when another post already holds it, and it is removed after the post publishes (kept with the video while a failed post can be retried). YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the account result carries a THUMBNAIL_CHANNEL_UNVERIFIED or THUMBNAIL_FAILED warnings code."
                   },
                   "idempotencyKey": {
                     "type": "string",
@@ -2512,6 +2538,36 @@
                         }
                       }
                     },
+                    "drop": {
+                      "type": "object",
+                      "properties": {
+                        "atRatio": {
+                          "type": "number",
+                          "description": "Elapsed share of the video (0..1) where the steepest step starts."
+                        },
+                        "atSeconds": {
+                          "type": "number",
+                          "nullable": true,
+                          "description": "atRatio in seconds; null when YouTube reports no usable duration."
+                        },
+                        "fromWatch": {
+                          "type": "number"
+                        },
+                        "toWatch": {
+                          "type": "number"
+                        },
+                        "phase": {
+                          "type": "string",
+                          "enum": [
+                            "opening",
+                            "middle",
+                            "ending"
+                          ]
+                        }
+                      },
+                      "nullable": true,
+                      "description": "The steepest drop in the curve, or null when no step loses enough of the starting audience."
+                    },
                     "startDate": {
                       "type": "string"
                     },
@@ -2608,403 +2664,6 @@
             }
           }
         ]
-      }
-    },
-    "/api/share-links": {
-      "post": {
-        "operationId": "post_insights_share_link_create",
-        "summary": "insights share link create",
-        "tags": [
-          "share-links"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "id": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "personaIds": {
-                      "type": "array",
-                      "items": {
-                        "type": "string",
-                        "format": "uuid"
-                      },
-                      "nullable": true,
-                      "description": "null: the page shows every persona. A list limits it to those personas."
-                    },
-                    "createdAt": {
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "expiresAt": {
-                      "type": "string",
-                      "format": "date-time",
-                      "nullable": true,
-                      "description": "null: the link never expires."
-                    },
-                    "token": {
-                      "type": "string",
-                      "description": "Shown once, never again."
-                    },
-                    "path": {
-                      "type": "string"
-                    },
-                    "url": {
-                      "type": "string",
-                      "description": "The public link. Treat it as a secret: anyone who has it can read the page."
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key cannot manage share links.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "A persona in personaIds is unknown, or not yours.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "You already have 10 active share links (SHARE_LINK_LIMIT).",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "personaIds": {
-                    "type": "array",
-                    "items": {
-                      "type": "string",
-                      "format": "uuid"
-                    },
-                    "minItems": 1,
-                    "maxItems": 50,
-                    "description": "Limit the page to these personas. Omit for every persona."
-                  },
-                  "expiresInDays": {
-                    "type": "integer",
-                    "minimum": 1,
-                    "maximum": 365,
-                    "description": "Omit for a link that never expires."
-                  }
-                },
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "description": "Creates a public read-only link (no login) to the metrics summary of the first 7 days and this week's posts. The token is returned once; only its hash is stored. At most 10 links can be active at a time."
-      },
-      "get": {
-        "operationId": "get_insights_share_link_list",
-        "summary": "insights share link list",
-        "tags": [
-          "share-links"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "links": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "id": {
-                            "type": "string",
-                            "format": "uuid"
-                          },
-                          "personaIds": {
-                            "type": "array",
-                            "items": {
-                              "type": "string",
-                              "format": "uuid"
-                            },
-                            "nullable": true,
-                            "description": "null: the page shows every persona. A list limits it to those personas."
-                          },
-                          "createdAt": {
-                            "type": "string",
-                            "format": "date-time"
-                          },
-                          "expiresAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true,
-                            "description": "null: the link never expires."
-                          },
-                          "revokedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true
-                          },
-                          "lastViewedAt": {
-                            "type": "string",
-                            "format": "date-time",
-                            "nullable": true
-                          }
-                        },
-                        "required": [
-                          "id",
-                          "personaIds",
-                          "createdAt",
-                          "expiresAt",
-                          "revokedAt",
-                          "lastViewedAt"
-                        ]
-                      }
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key cannot manage share links.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "description": "Lists your share links, newest first, without the token."
-      }
-    },
-    "/api/share-links/{id}": {
-      "delete": {
-        "operationId": "delete_insights_share_link_revoke",
-        "summary": "insights share link revoke",
-        "tags": [
-          "share-links"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "alreadyRevoked": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "A persona-scoped API key cannot manage share links.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Unknown share link, or not yours.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Revokes a share link at once. Revoking a revoked link succeeds with alreadyRevoked true."
       }
     },
     "/api/pinterest/boards": {
@@ -3625,6 +3284,10 @@
                     },
                     "title": {
                       "type": "string"
+                    },
+                    "firstComment": {
+                      "type": "string",
+                      "nullable": true
                     }
                   },
                   "required": [
@@ -3685,11 +3348,13 @@
                   "title": {
                     "type": "string",
                     "minLength": 1
+                  },
+                  "firstComment": {
+                    "type": "string",
+                    "nullable": true,
+                    "maxLength": 1000
                   }
-                },
-                "required": [
-                  "title"
-                ]
+                }
               }
             }
           }
@@ -3703,7 +3368,8 @@
               "type": "string"
             }
           }
-        ]
+        ],
+        "description": "Send title, firstComment or both. firstComment is posted as a comment on the post right after it publishes (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; other networks skip it); null or an empty string removes it."
       },
       "delete": {
         "operationId": "delete_schedules_delete_slot",
@@ -3789,6 +3455,120 @@
             }
           }
         ]
+      }
+    },
+    "/api/schedule/slots/{slotId}/retry": {
+      "post": {
+        "operationId": "post_schedules_retry_slot",
+        "summary": "schedules retry slot",
+        "tags": [
+          "schedule"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SLOT_NOT_RETRYABLE: only a failed or partly failed post can be retried.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "MEDIA_EXPIRED: the media of this post expired. Schedule the post again.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Publishes a failed post, or a published one where some accounts failed, again to the accounts that failed. Accounts that already published are never posted twice. The media is kept 7 days after the failure."
       }
     },
     "/api/schedule/status": {
@@ -4678,7 +4458,7 @@
             }
           },
           "402": {
-            "description": "TRIAL_EXPIRED: the free trial ended; publishing is blocked.",
+            "description": "BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.",
             "content": {
               "application/json": {
                 "schema": {
@@ -4818,7 +4598,7 @@
             }
           },
           "402": {
-            "description": "TRIAL_EXPIRED: the free trial ended; uploading for publishing is blocked.",
+            "description": "BETA_ACCESS_REQUIRED: the account has not joined the closed beta; uploading for publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5135,7 +4915,7 @@
             }
           },
           "402": {
-            "description": "TRIAL_EXPIRED: the free trial ended; publishing is blocked.",
+            "description": "BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5253,6 +5033,11 @@
                   },
                   "boardId": {
                     "type": "string"
+                  },
+                  "firstComment": {
+                    "type": "string",
+                    "maxLength": 1000,
+                    "description": "Posted as a comment on the new post when the network has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); ignored otherwise. A failed comment never fails the post: the account result carries a warnings code."
                   }
                 },
                 "required": [
@@ -5304,9 +5089,6 @@
                           "title": {
                             "type": "string"
                           },
-                          "description": {
-                            "type": "string"
-                          },
                           "source": {
                             "type": "string",
                             "enum": [
@@ -5331,7 +5113,6 @@
                         "required": [
                           "slug",
                           "title",
-                          "description",
                           "source",
                           "visibility",
                           "verified"
@@ -5440,9 +5221,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -5484,7 +5262,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -5543,7 +5320,7 @@
             }
           },
           "409": {
-            "description": "The slug is already yours, or used by another public prompt (PROMPT_SLUG_TAKEN).",
+            "description": "Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5570,19 +5347,10 @@
               "schema": {
                 "type": "object",
                 "properties": {
-                  "slug": {
-                    "type": "string",
-                    "maxLength": 64,
-                    "pattern": "^[a-z0-9][a-z0-9-]{0,63}$"
-                  },
                   "title": {
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 500
                   },
                   "prompt": {
                     "type": "string",
@@ -5598,7 +5366,6 @@
                   }
                 },
                 "required": [
-                  "slug",
                   "title",
                   "prompt"
                 ],
@@ -5644,9 +5411,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -5688,7 +5452,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -5792,9 +5555,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -5836,7 +5596,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -5895,7 +5654,7 @@
             }
           },
           "409": {
-            "description": "The slug is already yours, or used by another public prompt (PROMPT_SLUG_TAKEN).",
+            "description": "Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).",
             "content": {
               "application/json": {
                 "schema": {
@@ -5926,10 +5685,6 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 120
-                  },
-                  "description": {
-                    "type": "string",
-                    "maxLength": 500
                   },
                   "prompt": {
                     "type": "string",
@@ -6414,9 +6169,6 @@
                         "title": {
                           "type": "string"
                         },
-                        "description": {
-                          "type": "string"
-                        },
                         "source": {
                           "type": "string",
                           "enum": [
@@ -6458,7 +6210,6 @@
                       "required": [
                         "slug",
                         "title",
-                        "description",
                         "source",
                         "visibility",
                         "verified",
@@ -6579,6 +6330,273 @@
         "description": "Owner-only. Makes an old version the current text by saving it as a new version; the title stays. Experiment results count the new version separately from the old one. restored is false, and nothing is written, when the text already is the current one."
       }
     },
+    "/api/prompts/{slug}/personas": {
+      "get": {
+        "operationId": "get_prompts_personas",
+        "summary": "prompts personas",
+        "tags": [
+          "prompts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "personas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "linked": {
+                            "type": "boolean",
+                            "description": "true when this persona uses the prompt."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "linked"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key cannot manage prompts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown prompt, or not yours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Owner-only. Lists every persona of the caller with linked: true when it uses this prompt. A public prompt never exposes this list."
+      },
+      "put": {
+        "operationId": "put_prompts_link_personas",
+        "summary": "prompts link personas",
+        "tags": [
+          "prompts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "personas": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "linked": {
+                            "type": "boolean",
+                            "description": "true when this persona uses the prompt."
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "linked"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "personaIds must reference your own personas (VALIDATION_FAILED).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "A persona-scoped API key cannot manage prompts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown prompt, or not yours.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaIds": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "maxItems": 50,
+                    "description": "The personas that use this prompt. Replaces the current set; an empty list unlinks every persona."
+                  }
+                },
+                "required": [
+                  "personaIds"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Owner-only. Replaces the whole set of personas that use this prompt in one call; an empty list unlinks every persona."
+      }
+    },
     "/api/experiments": {
       "get": {
         "operationId": "get_experiments_results",
@@ -6660,6 +6678,13 @@
                                 "videos": {
                                   "type": "integer"
                                 },
+                                "views": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "number"
+                                  },
+                                  "description": "Views of each compared video of this prompt, in the order they were measured."
+                                },
                                 "medianViews": {
                                   "type": "number",
                                   "nullable": true
@@ -6690,6 +6715,24 @@
                                     "below"
                                   ],
                                   "nullable": true
+                                },
+                                "publishFailures": {
+                                  "type": "object",
+                                  "description": "Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.",
+                                  "properties": {
+                                    "failed": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    },
+                                    "attempted": {
+                                      "type": "integer",
+                                      "minimum": 0
+                                    }
+                                  },
+                                  "required": [
+                                    "failed",
+                                    "attempted"
+                                  ]
                                 }
                               },
                               "required": [
@@ -6699,11 +6742,13 @@
                                 "version",
                                 "source",
                                 "videos",
+                                "views",
                                 "medianViews",
                                 "lift",
                                 "pValue",
                                 "label",
-                                "direction"
+                                "direction",
+                                "publishFailures"
                               ]
                             }
                           }
@@ -6785,6 +6830,2301 @@
             }
           }
         ]
+      }
+    },
+    "/api/scripts": {
+      "get": {
+        "operationId": "get_scripts_list",
+        "summary": "scripts list",
+        "tags": [
+          "scripts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "scripts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "personaId": {
+                            "type": "string",
+                            "format": "uuid"
+                          },
+                          "promptVersionId": {
+                            "type": "string",
+                            "format": "uuid",
+                            "nullable": true,
+                            "description": "The prompt version the script was written from, if given."
+                          },
+                          "title": {
+                            "type": "string"
+                          },
+                          "hook": {
+                            "type": "string"
+                          },
+                          "body": {
+                            "type": "string"
+                          },
+                          "scene": {
+                            "type": "object",
+                            "properties": {
+                              "style": {
+                                "type": "string",
+                                "enum": [
+                                  "casual",
+                                  "business",
+                                  "business_casual",
+                                  "formal",
+                                  "elegant",
+                                  "romantic",
+                                  "sensual",
+                                  "sporty",
+                                  "athleisure",
+                                  "streetwear",
+                                  "boho",
+                                  "minimalist",
+                                  "vintage",
+                                  "glamorous",
+                                  "edgy",
+                                  "cozy",
+                                  "beach",
+                                  "party",
+                                  "outdoor"
+                                ],
+                                "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                              },
+                              "outfit": {
+                                "type": "object",
+                                "properties": {
+                                  "top": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "bottom": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "one_piece": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "outerwear": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "footwear": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  },
+                                  "accessories": {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 80
+                                  }
+                                },
+                                "additionalProperties": false,
+                                "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                              },
+                              "pose": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80,
+                                "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                              },
+                              "setting": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 80,
+                                "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                              },
+                              "lighting": {
+                                "type": "string",
+                                "enum": [
+                                  "soft_daylight",
+                                  "golden_hour",
+                                  "overcast",
+                                  "studio",
+                                  "warm_indoor",
+                                  "night_city"
+                                ]
+                              },
+                              "framing": {
+                                "type": "string",
+                                "enum": [
+                                  "close_up",
+                                  "head_and_shoulders",
+                                  "waist_up",
+                                  "full_body"
+                                ]
+                              },
+                              "aspect": {
+                                "type": "string",
+                                "enum": [
+                                  "9:16",
+                                  "4:5",
+                                  "1:1",
+                                  "16:9"
+                                ]
+                              }
+                            },
+                            "additionalProperties": false,
+                            "required": [
+                              "lighting",
+                              "framing"
+                            ],
+                            "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                          },
+                          "status": {
+                            "type": "string",
+                            "enum": [
+                              "draft",
+                              "approved",
+                              "rejected",
+                              "in_production",
+                              "used"
+                            ]
+                          },
+                          "reviewNote": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "createdAt": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "reviewedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          },
+                          "claimedAt": {
+                            "type": "string",
+                            "format": "date-time",
+                            "nullable": true
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "personaId",
+                          "promptVersionId",
+                          "title",
+                          "hook",
+                          "body",
+                          "scene",
+                          "status",
+                          "reviewNote",
+                          "createdAt",
+                          "reviewedAt",
+                          "claimedAt"
+                        ]
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "personaId is outside the scope of the API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Lists your video scripts, newest first, at most 100 (truncated says when there are more). Optional query: status, personaId."
+      },
+      "post": {
+        "operationId": "post_scripts_create",
+        "summary": "scripts create",
+        "tags": [
+          "scripts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "script": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "personaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "promptVersionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true,
+                          "description": "The prompt version the script was written from, if given."
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "hook": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "scene": {
+                          "type": "object",
+                          "properties": {
+                            "style": {
+                              "type": "string",
+                              "enum": [
+                                "casual",
+                                "business",
+                                "business_casual",
+                                "formal",
+                                "elegant",
+                                "romantic",
+                                "sensual",
+                                "sporty",
+                                "athleisure",
+                                "streetwear",
+                                "boho",
+                                "minimalist",
+                                "vintage",
+                                "glamorous",
+                                "edgy",
+                                "cozy",
+                                "beach",
+                                "party",
+                                "outdoor"
+                              ],
+                              "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                            },
+                            "outfit": {
+                              "type": "object",
+                              "properties": {
+                                "top": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "bottom": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "one_piece": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "outerwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "footwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "accessories": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "additionalProperties": false,
+                              "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                            },
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "setting": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "lighting": {
+                              "type": "string",
+                              "enum": [
+                                "soft_daylight",
+                                "golden_hour",
+                                "overcast",
+                                "studio",
+                                "warm_indoor",
+                                "night_city"
+                              ]
+                            },
+                            "framing": {
+                              "type": "string",
+                              "enum": [
+                                "close_up",
+                                "head_and_shoulders",
+                                "waist_up",
+                                "full_body"
+                              ]
+                            },
+                            "aspect": {
+                              "type": "string",
+                              "enum": [
+                                "9:16",
+                                "4:5",
+                                "1:1",
+                                "16:9"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "lighting",
+                            "framing"
+                          ],
+                          "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "approved",
+                            "rejected",
+                            "in_production",
+                            "used"
+                          ]
+                        },
+                        "reviewNote": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reviewedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "claimedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "promptVersionId",
+                        "title",
+                        "hook",
+                        "body",
+                        "scene",
+                        "status",
+                        "reviewNote",
+                        "createdAt",
+                        "reviewedAt",
+                        "claimedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "personaId is outside the scope of the API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown persona or promptVersionId.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "promptVersionId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "The versionId of the prompt the script was written from."
+                  },
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 120
+                  },
+                  "hook": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 300
+                  },
+                  "body": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 20000
+                  },
+                  "scene": {
+                    "type": "object",
+                    "properties": {
+                      "style": {
+                        "type": "string",
+                        "enum": [
+                          "casual",
+                          "business",
+                          "business_casual",
+                          "formal",
+                          "elegant",
+                          "romantic",
+                          "sensual",
+                          "sporty",
+                          "athleisure",
+                          "streetwear",
+                          "boho",
+                          "minimalist",
+                          "vintage",
+                          "glamorous",
+                          "edgy",
+                          "cozy",
+                          "beach",
+                          "party",
+                          "outdoor"
+                        ],
+                        "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                      },
+                      "outfit": {
+                        "type": "object",
+                        "properties": {
+                          "top": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "bottom": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "one_piece": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "outerwear": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "footwear": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          },
+                          "accessories": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 80
+                          }
+                        },
+                        "additionalProperties": false,
+                        "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                      },
+                      "pose": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                      },
+                      "setting": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80,
+                        "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                      },
+                      "lighting": {
+                        "type": "string",
+                        "enum": [
+                          "soft_daylight",
+                          "golden_hour",
+                          "overcast",
+                          "studio",
+                          "warm_indoor",
+                          "night_city"
+                        ]
+                      },
+                      "framing": {
+                        "type": "string",
+                        "enum": [
+                          "close_up",
+                          "head_and_shoulders",
+                          "waist_up",
+                          "full_body"
+                        ]
+                      },
+                      "aspect": {
+                        "type": "string",
+                        "enum": [
+                          "9:16",
+                          "4:5",
+                          "1:1",
+                          "16:9"
+                        ]
+                      }
+                    },
+                    "additionalProperties": false,
+                    "required": [
+                      "lighting",
+                      "framing"
+                    ],
+                    "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                  }
+                },
+                "required": [
+                  "personaId",
+                  "title",
+                  "hook",
+                  "body",
+                  "scene"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Saves a video script as a draft for one persona. The owner approves or rejects it before an agent can take it."
+      }
+    },
+    "/api/scripts/{id}": {
+      "get": {
+        "operationId": "get_scripts_get",
+        "summary": "scripts get",
+        "tags": [
+          "scripts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "script": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "personaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "promptVersionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true,
+                          "description": "The prompt version the script was written from, if given."
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "hook": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "scene": {
+                          "type": "object",
+                          "properties": {
+                            "style": {
+                              "type": "string",
+                              "enum": [
+                                "casual",
+                                "business",
+                                "business_casual",
+                                "formal",
+                                "elegant",
+                                "romantic",
+                                "sensual",
+                                "sporty",
+                                "athleisure",
+                                "streetwear",
+                                "boho",
+                                "minimalist",
+                                "vintage",
+                                "glamorous",
+                                "edgy",
+                                "cozy",
+                                "beach",
+                                "party",
+                                "outdoor"
+                              ],
+                              "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                            },
+                            "outfit": {
+                              "type": "object",
+                              "properties": {
+                                "top": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "bottom": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "one_piece": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "outerwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "footwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "accessories": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "additionalProperties": false,
+                              "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                            },
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "setting": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "lighting": {
+                              "type": "string",
+                              "enum": [
+                                "soft_daylight",
+                                "golden_hour",
+                                "overcast",
+                                "studio",
+                                "warm_indoor",
+                                "night_city"
+                              ]
+                            },
+                            "framing": {
+                              "type": "string",
+                              "enum": [
+                                "close_up",
+                                "head_and_shoulders",
+                                "waist_up",
+                                "full_body"
+                              ]
+                            },
+                            "aspect": {
+                              "type": "string",
+                              "enum": [
+                                "9:16",
+                                "4:5",
+                                "1:1",
+                                "16:9"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "lighting",
+                            "framing"
+                          ],
+                          "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "approved",
+                            "rejected",
+                            "in_production",
+                            "used"
+                          ]
+                        },
+                        "reviewNote": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reviewedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "claimedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "imagePrompt": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The image prompt from the persona identity card copied at approval plus the scene. null before approval or when the persona has no card."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "promptVersionId",
+                        "title",
+                        "hook",
+                        "body",
+                        "scene",
+                        "status",
+                        "reviewNote",
+                        "createdAt",
+                        "reviewedAt",
+                        "claimedAt",
+                        "imagePrompt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Reads one script with its image prompt."
+      }
+    },
+    "/api/scripts/{id}/review": {
+      "post": {
+        "operationId": "post_scripts_review",
+        "summary": "scripts review",
+        "tags": [
+          "scripts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "script": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "personaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "promptVersionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true,
+                          "description": "The prompt version the script was written from, if given."
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "hook": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "scene": {
+                          "type": "object",
+                          "properties": {
+                            "style": {
+                              "type": "string",
+                              "enum": [
+                                "casual",
+                                "business",
+                                "business_casual",
+                                "formal",
+                                "elegant",
+                                "romantic",
+                                "sensual",
+                                "sporty",
+                                "athleisure",
+                                "streetwear",
+                                "boho",
+                                "minimalist",
+                                "vintage",
+                                "glamorous",
+                                "edgy",
+                                "cozy",
+                                "beach",
+                                "party",
+                                "outdoor"
+                              ],
+                              "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                            },
+                            "outfit": {
+                              "type": "object",
+                              "properties": {
+                                "top": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "bottom": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "one_piece": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "outerwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "footwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "accessories": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "additionalProperties": false,
+                              "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                            },
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "setting": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "lighting": {
+                              "type": "string",
+                              "enum": [
+                                "soft_daylight",
+                                "golden_hour",
+                                "overcast",
+                                "studio",
+                                "warm_indoor",
+                                "night_city"
+                              ]
+                            },
+                            "framing": {
+                              "type": "string",
+                              "enum": [
+                                "close_up",
+                                "head_and_shoulders",
+                                "waist_up",
+                                "full_body"
+                              ]
+                            },
+                            "aspect": {
+                              "type": "string",
+                              "enum": [
+                                "9:16",
+                                "4:5",
+                                "1:1",
+                                "16:9"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "lighting",
+                            "framing"
+                          ],
+                          "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "approved",
+                            "rejected",
+                            "in_production",
+                            "used"
+                          ]
+                        },
+                        "reviewNote": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reviewedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "claimedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "promptVersionId",
+                        "title",
+                        "hook",
+                        "body",
+                        "scene",
+                        "status",
+                        "reviewNote",
+                        "createdAt",
+                        "reviewedAt",
+                        "claimedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The script is not in a state that allows this change (SCRIPT_STATE_CONFLICT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "Optional reason."
+                  }
+                },
+                "required": [
+                  "decision"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "approve moves a draft or rejected script to approved and copies the persona identity card into it; reject moves a draft or approved script to rejected."
+      }
+    },
+    "/api/scripts/{id}/release": {
+      "post": {
+        "operationId": "post_scripts_release",
+        "summary": "scripts release",
+        "tags": [
+          "scripts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "script": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "personaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "promptVersionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true,
+                          "description": "The prompt version the script was written from, if given."
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "hook": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "scene": {
+                          "type": "object",
+                          "properties": {
+                            "style": {
+                              "type": "string",
+                              "enum": [
+                                "casual",
+                                "business",
+                                "business_casual",
+                                "formal",
+                                "elegant",
+                                "romantic",
+                                "sensual",
+                                "sporty",
+                                "athleisure",
+                                "streetwear",
+                                "boho",
+                                "minimalist",
+                                "vintage",
+                                "glamorous",
+                                "edgy",
+                                "cozy",
+                                "beach",
+                                "party",
+                                "outdoor"
+                              ],
+                              "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                            },
+                            "outfit": {
+                              "type": "object",
+                              "properties": {
+                                "top": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "bottom": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "one_piece": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "outerwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "footwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "accessories": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "additionalProperties": false,
+                              "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                            },
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "setting": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "lighting": {
+                              "type": "string",
+                              "enum": [
+                                "soft_daylight",
+                                "golden_hour",
+                                "overcast",
+                                "studio",
+                                "warm_indoor",
+                                "night_city"
+                              ]
+                            },
+                            "framing": {
+                              "type": "string",
+                              "enum": [
+                                "close_up",
+                                "head_and_shoulders",
+                                "waist_up",
+                                "full_body"
+                              ]
+                            },
+                            "aspect": {
+                              "type": "string",
+                              "enum": [
+                                "9:16",
+                                "4:5",
+                                "1:1",
+                                "16:9"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "lighting",
+                            "framing"
+                          ],
+                          "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "approved",
+                            "rejected",
+                            "in_production",
+                            "used"
+                          ]
+                        },
+                        "reviewNote": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reviewedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "claimedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "promptVersionId",
+                        "title",
+                        "hook",
+                        "body",
+                        "scene",
+                        "status",
+                        "reviewNote",
+                        "createdAt",
+                        "reviewedAt",
+                        "claimedAt"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Unknown script, or a persona outside the scope of the API key (SCRIPT_NOT_FOUND).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The script is not in a state that allows this change (SCRIPT_STATE_CONFLICT).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "note": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000,
+                    "description": "Optional reason."
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Gives an in-production script back: it is approved again and the next agent can take it."
+      }
+    },
+    "/api/scripts/claim": {
+      "post": {
+        "operationId": "post_scripts_next",
+        "summary": "scripts next",
+        "tags": [
+          "scripts"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "script": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "personaId": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "promptVersionId": {
+                          "type": "string",
+                          "format": "uuid",
+                          "nullable": true,
+                          "description": "The prompt version the script was written from, if given."
+                        },
+                        "title": {
+                          "type": "string"
+                        },
+                        "hook": {
+                          "type": "string"
+                        },
+                        "body": {
+                          "type": "string"
+                        },
+                        "scene": {
+                          "type": "object",
+                          "properties": {
+                            "style": {
+                              "type": "string",
+                              "enum": [
+                                "casual",
+                                "business",
+                                "business_casual",
+                                "formal",
+                                "elegant",
+                                "romantic",
+                                "sensual",
+                                "sporty",
+                                "athleisure",
+                                "streetwear",
+                                "boho",
+                                "minimalist",
+                                "vintage",
+                                "glamorous",
+                                "edgy",
+                                "cozy",
+                                "beach",
+                                "party",
+                                "outdoor"
+                              ],
+                              "description": "Clothing style for this photo only. It overrides defaults.style and, without outfit slots, replaces the default outfit."
+                            },
+                            "outfit": {
+                              "type": "object",
+                              "properties": {
+                                "top": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "bottom": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "one_piece": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "outerwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "footwear": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                },
+                                "accessories": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 80
+                                }
+                              },
+                              "additionalProperties": false,
+                              "description": "Clothing only, one line per slot. one_piece cannot be combined with top or bottom. Nudity, sexualised clothing and words about the person (hair, skin, body) are rejected."
+                            },
+                            "pose": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the pose. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "setting": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 80,
+                              "description": "Free text about the place. Words about the person (hair, skin, body) are rejected."
+                            },
+                            "lighting": {
+                              "type": "string",
+                              "enum": [
+                                "soft_daylight",
+                                "golden_hour",
+                                "overcast",
+                                "studio",
+                                "warm_indoor",
+                                "night_city"
+                              ]
+                            },
+                            "framing": {
+                              "type": "string",
+                              "enum": [
+                                "close_up",
+                                "head_and_shoulders",
+                                "waist_up",
+                                "full_body"
+                              ]
+                            },
+                            "aspect": {
+                              "type": "string",
+                              "enum": [
+                                "9:16",
+                                "4:5",
+                                "1:1",
+                                "16:9"
+                              ]
+                            }
+                          },
+                          "additionalProperties": false,
+                          "required": [
+                            "lighting",
+                            "framing"
+                          ],
+                          "description": "Only what changes per photo: style, outfit slots, pose, setting, lighting, framing, aspect (at most 2048 bytes). Identity, face, body and version keys are rejected."
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "draft",
+                            "approved",
+                            "rejected",
+                            "in_production",
+                            "used"
+                          ]
+                        },
+                        "reviewNote": {
+                          "type": "string",
+                          "nullable": true
+                        },
+                        "createdAt": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "reviewedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "claimedAt": {
+                          "type": "string",
+                          "format": "date-time",
+                          "nullable": true
+                        },
+                        "imagePrompt": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "The image prompt from the persona identity card copied at approval plus the scene. null before approval or when the persona has no card."
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "personaId",
+                        "promptVersionId",
+                        "title",
+                        "hook",
+                        "body",
+                        "scene",
+                        "status",
+                        "reviewNote",
+                        "createdAt",
+                        "reviewedAt",
+                        "claimedAt",
+                        "imagePrompt"
+                      ],
+                      "nullable": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "personaId is outside the scope of the API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "description": "Takes the oldest approved script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting."
+      }
+    },
+    "/api/pipeline/posts": {
+      "get": {
+        "operationId": "get_pipeline_posts_list",
+        "summary": "pipeline posts list",
+        "tags": [
+          "pipeline"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "posts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "truncated": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing scope for the persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "provider",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "youtube",
+                "instagram",
+                "bluesky",
+                "linkedin",
+                "threads",
+                "facebook",
+                "pinterest",
+                "3speak",
+                "rumble",
+                "fanvue",
+                "telegram"
+              ]
+            }
+          }
+        ],
+        "description": "Pipeline posts for the personas this key can access. The server stores them; it does not generate media."
+      },
+      "post": {
+        "operationId": "post_pipeline_posts_create",
+        "summary": "pipeline posts create",
+        "tags": [
+          "pipeline"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "post": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing scope scripts:create for the persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "personaId": {
+                    "type": "string"
+                  },
+                  "title": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "personaId",
+                  "title"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Create a pipeline post in the prompt stage. Requires scripts:create on the persona."
+      }
+    },
+    "/api/pipeline/posts/{id}": {
+      "patch": {
+        "operationId": "patch_pipeline_posts_update_status",
+        "summary": "pipeline posts update status",
+        "tags": [
+          "pipeline"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "post": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Missing scope for the persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "That status change is not allowed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "prompt",
+                      "prompt_failed",
+                      "script_awaiting_approval",
+                      "video_generating",
+                      "video_awaiting_approval",
+                      "scheduled",
+                      "rejected"
+                    ]
+                  },
+                  "script": {
+                    "type": "string"
+                  },
+                  "error": {
+                    "type": "string"
+                  },
+                  "reason": {
+                    "type": "string"
+                  },
+                  "uploadId": {
+                    "type": "string"
+                  },
+                  "thumbnailUploadId": {
+                    "type": "string",
+                    "format": "uuid",
+                    "description": "With video_awaiting_approval: an optional completed JPEG or PNG upload (at most 2 MB), shown as the poster of the video and sent to YouTube as its custom thumbnail when the post publishes."
+                  },
+                  "publishAt": {
+                    "type": "string"
+                  },
+                  "publishNow": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "status"
+                ]
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Move a pipeline post. A missing scope returns 403 and the post stays in its current stage."
       }
     }
   }

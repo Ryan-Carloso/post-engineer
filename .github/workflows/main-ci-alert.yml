@@ -1,0 +1,39 @@
+name: main-ci-alert
+
+on:
+  workflow_run:
+    workflows: [CI, CodeQL Advanced]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: main-ci-alert
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  sync-alert:
+    if: github.event.workflow_run.head_branch == 'main' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'schedule')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - name: Check out the default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Sync the main CI alert issue
+        env:
+          GITHUB_API_URL: ${{ github.api_url }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/scripts/ci-alert/alert.mjs

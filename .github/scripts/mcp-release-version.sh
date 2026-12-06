@@ -1,34 +1,4 @@
 #!/usr/bin/env bash
-# Prints the npm version of post-engineer-mcp for the checked-out commit:
-#
-#   MAJOR.MINOR  from the repo-root VERSION file — the same release line the
-#                web and engine deploy versions use, so a PR that touches
-#                apps/mcp/ ships web, engine and MCP as one number
-#   PATCH        the ordinal of the LAST commit touching apps/mcp/ in the
-#                history main has: 1 for the first such commit, 2 for the
-#                next, and so on (git rev-list --count <that sha> -- apps/mcp/)
-#
-# History order IS merge order, so the ordinal only grows along main. The PR
-# number of the same commit does not: PRs are numbered at creation, and a
-# long-lived apps/mcp/ PR merged after a newer one yields a LOWER patch than
-# the version npm already serves. The not-older guard must then refuse it,
-# which leaves the MCP code unpublished AND the deploy waiting for a version
-# npm never gets — #655, #661 and #662 all stalled that way on 2026-11-19.
-#
-# e.g. 1.53.219. Nothing is committed: release-mcp.yml stamps this version
-# into package.json/server.json only inside the build job (no OIDC token).
-#
-# The VPS deploy computes REQUIRED_MCP_VERSION for the web with the SAME rule
-# (deployment repo, deploy-version.sh resolve_required_mcp_version) and
-# deploys the web only once npm serves that version. If the two rules ever
-# disagree, the web waits for a version this workflow never publishes —
-# change both together.
-#
-# Needs a full-history checkout (git log/rev-list over apps/mcp/). Any failure
-# exits non-zero with a ::error:: line: an unidentified release is worse than
-# none.
-#
-# Usage: bash .github/scripts/mcp-release-version.sh [repo-root]
 set -euo pipefail
 
 cd "${1:-.}"

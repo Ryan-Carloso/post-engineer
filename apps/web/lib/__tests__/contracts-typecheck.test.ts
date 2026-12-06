@@ -42,12 +42,12 @@ type PublishByIdBody = BodyOf<typeof publishUploadedVideo>;
 
 describe('contracts typecheck', () => {
   it('pins BodyOf and ResponseOf field names', async () => {
-    const validBody: CreateBody = { slug: 'hook-test', title: 'Hook test', prompt: 'Write a hook.' };
+    const validBody: CreateBody = { title: 'Hook test', prompt: 'Write a hook.' };
     expect(validBody.title).toBe('Hook test');
 
     expectTypeOf<CreateBody>().not.toHaveProperty('nome');
 
-    const response = { success: true, prompt: { slug: 'hook-test', title: 'Hook test', description: '', source: 'own', visibility: 'private', prompt: 'Write a hook.', versionId: '11111111-2222-4333-8444-555555555555', version: 1 } } as CreateResponse;
+    const response = { success: true, prompt: { slug: 'hook-test', title: 'Hook test', source: 'own', visibility: 'private', prompt: 'Write a hook.', versionId: '11111111-2222-4333-8444-555555555555', version: 1 } } as CreateResponse;
     expect(response.prompt.versionId).toBe('11111111-2222-4333-8444-555555555555');
 
     expectTypeOf(response.prompt).not.toHaveProperty('name');
@@ -62,11 +62,11 @@ describe('contracts typecheck', () => {
   });
 
   it('pins the prompts response field names', () => {
-    const list: ListPromptsResponse = { success: true, prompts: [{ slug: 'daily-news', title: 'News', description: 'News', source: 'community', visibility: 'public', verified: true }] };
+    const list: ListPromptsResponse = { success: true, prompts: [{ slug: 'daily-news', title: 'News', source: 'community', visibility: 'public', verified: true }] };
     expect(list.prompts[0]?.title).toBe('News');
     expectTypeOf(list.prompts[0]).exclude<undefined>().not.toHaveProperty('name');
 
-    const detail: GetPromptResponse = { success: true, prompt: { slug: 'daily-news', title: 'News', description: 'News', source: 'community', visibility: 'public', verified: true, prompt: 'Write...', body: 'Write...', versionId: '11111111-2222-4333-8444-555555555555', version: 3 } };
+    const detail: GetPromptResponse = { success: true, prompt: { slug: 'daily-news', title: 'News', source: 'community', visibility: 'public', verified: true, prompt: 'Write...', body: 'Write...', versionId: '11111111-2222-4333-8444-555555555555', version: 3 } };
     expect(detail.prompt.prompt).toBe('Write...');
     expectTypeOf(detail.prompt).exclude<undefined>().not.toHaveProperty('text');
   });
@@ -76,7 +76,8 @@ describe('contracts typecheck', () => {
       success: true,
       slot: {
         id: 'slot-1', scheduleId: 'sched-1', slotAt: '2026-11-07T00:00:00Z', status: 'published', title: 'Gym',
-        error: null, publishedAt: '2026-11-07T00:01:00Z', publishLinks: [], userNotices: [], providerFailures: [], postUrl: null,
+        error: null, publishedAt: '2026-11-07T00:01:00Z', publishLinks: [], userNotices: [], providerFailures: [], firstComment: null, commentWarnings: [], postUrl: null,
+        retry: null,
       },
       schedule: {
         id: 'sched-1', personaId: null, providers: ['youtube'], youtubeAccountIds: ['UC-1'], instagramAccountIds: [],
@@ -85,6 +86,8 @@ describe('contracts typecheck', () => {
         timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
+      script: null,
+      metrics: [],
     };
     expect(detail.slot.title).toBe('Gym');
     expectTypeOf(detail.slot).exclude<undefined>().not.toHaveProperty('taskId');
@@ -119,6 +122,14 @@ describe('contracts typecheck', () => {
       ],
       truncated: false,
       coverage: [],
+      coverageByNetwork: [{
+        provider: 'youtube',
+        collected: 4,
+        waiting: 1,
+        missed: 0,
+        noTarget: 0,
+        publishFailed: 0,
+      }],
       coverageTruncated: false,
       asOf: '2026-11-14T10:00:00.000Z',
     };
@@ -127,12 +138,14 @@ describe('contracts typecheck', () => {
     const curve: RetentionCurveResponse = {
       success: true,
       points: [{ ratio: 0.01, audienceWatchRatio: 0.5, relativeRetentionPerformance: 1.2 }],
+      drop: { atRatio: 0.4, atSeconds: 21, fromWatch: 0.72, toWatch: 0.3, phase: 'middle' },
       startDate: '2026-11-01',
       endDate: '2026-11-14',
       provisional: false,
     };
     expect(curve.points[0]?.ratio).toBe(0.01);
     expectTypeOf(curve.points[0]).exclude<undefined>().not.toHaveProperty('watchRatio');
+    expectTypeOf(curve.drop).exclude<null>().toHaveProperty('atSeconds');
   });
 
   it('pins the media response field names', () => {
@@ -199,7 +212,7 @@ describe('contracts typecheck', () => {
       slot: {
         id: 'slot-1', scheduleId: 'sched-1', slotAt: '2026-10-10T20:00:00Z', status: 'ready',
         title: 'T', error: null, publishedAt: null,
-        postUrl: null, publishLinks: [], userNotices: [], providerFailures: [],
+        postUrl: null, publishLinks: [], userNotices: [], providerFailures: [], firstComment: null, commentWarnings: [], retry: 'available',
       },
       schedule: {
         id: 'sched-1', personaId: null, providers: [], youtubeAccountIds: [],
@@ -209,6 +222,8 @@ describe('contracts typecheck', () => {
         fanvueAccountIds: [], telegramAccountIds: [], timezone: 'UTC', publishMode: 'scheduled',
       },
       persona: null,
+      script: null,
+      metrics: [],
     };
     expect(slot.slot.title).toBe('T');
     expectTypeOf(slot).exclude<undefined>().not.toHaveProperty('generation');

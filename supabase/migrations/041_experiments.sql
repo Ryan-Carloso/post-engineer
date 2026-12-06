@@ -1,41 +1,3 @@
--- ============================================================================
--- Migration 041 — Content experiments (paired A/B tests on one variable)
--- ----------------------------------------------------------------------------
--- WHY: issue #476. A user tests one variable of the script (v1: the hook)
--- with two variants. One video against one video proves nothing, so an
--- experiment is a set of PAIRS: inside a pair both videos share topic,
--- body and CTA and differ only in the tested segment; across pairs the
--- content changes like any calendar. Results compare A with B inside each
--- pair, per provider.
---
--- No visible "A"/"B" label exists anywhere: variants are identified by a
--- slug (`variant_id`, e.g. `hook-aggressive`) plus a human name.
---
--- WHAT:
---   1. public.experiments — one row per experiment. It owns exactly one
---      schedule (`schedule_id`, unique): persona, accounts, quality and
---      voice live on the schedule, so every slot of an experiment shares
---      them by construction. Deleting the schedule deletes the experiment.
---   2. public.experiment_variants — exactly two per experiment
---      (`position` 0 or 1), keyed by (experiment_id, variant_id).
---   3. public.scheduled_posts — experiment_id, variant_id, experiment_pair.
---      A composite FK to experiment_variants; both ids are null or both
---      set, and a linked slot carries its pair number. One slot per
---      (experiment, pair, variant).
---   4. public.post_metrics — the same three columns as snapshot values,
---      filled by a BEFORE INSERT trigger from scheduled_posts (same
---      pattern as persona_id in migration 026). No FK: editing or deleting
---      an experiment later never rewrites collected metrics.
---   5. RLS: owners read their own experiments and variants. Writes happen
---      only from web API routes with the service role.
---
--- Limits mirrored in apps/web/lib/experiments/limits.ts (pinned by
--- apps/web/lib/__tests__/experiments-migration.test.ts).
---
--- Idempotent: safe to re-run (IF NOT EXISTS / guarded constraints,
--- policies and triggers / create or replace).
--- ============================================================================
-
 create table if not exists public.experiments (
   id uuid not null default gen_random_uuid() primary key,
   user_id uuid not null,
@@ -64,8 +26,6 @@ alter table public.post_metrics add column if not exists experiment_id uuid;
 alter table public.post_metrics add column if not exists variant_id text;
 alter table public.post_metrics add column if not exists experiment_pair integer;
 
--- Constraints in pg_constraint-guarded blocks: `create table if not
--- exists` never adds a constraint to a table that already exists.
 do $$
 begin
   if not exists (select 1 from pg_constraint where conname = 'experiments_schedule_id_fkey') then
@@ -120,16 +80,12 @@ begin
       check (char_length(description) between 1 and 500);
   end if;
 
-  -- Deleting an experiment (with its schedule) unlinks any slot that
-  -- survives: SET NULL clears both FK columns together.
   if not exists (select 1 from pg_constraint where conname = 'scheduled_posts_experiment_variant_fkey') then
     alter table public.scheduled_posts
       add constraint scheduled_posts_experiment_variant_fkey
       foreign key (experiment_id, variant_id)
       references public.experiment_variants(experiment_id, variant_id) on delete set null;
   end if;
-  -- Both ids or neither; a linked slot has a pair number >= 1. The pair
-  -- number may outlive an unlink (SET NULL does not clear it).
   if not exists (select 1 from pg_constraint where conname = 'scheduled_posts_experiment_link_check') then
     alter table public.scheduled_posts
       add constraint scheduled_posts_experiment_link_check
@@ -153,9 +109,6 @@ create index if not exists post_metrics_user_experiment_idx
   on public.post_metrics (user_id, experiment_id)
   where experiment_id is not null;
 
--- post_metrics_set_experiment — copies the slot's experiment link onto
--- each snapshot at insert (a trigger, not the collector, so every writer
--- gets it). Snapshot values: a later unlink never rewrites them.
 create or replace function public.post_metrics_set_experiment()
 returns trigger
 language plpgsql
@@ -186,7 +139,6 @@ begin
   end if;
 end $$;
 
--- RLS: owners read their own rows; the service role (web API) writes.
 alter table public.experiments enable row level security;
 alter table public.experiment_variants enable row level security;
 

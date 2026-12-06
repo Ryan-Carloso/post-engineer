@@ -3,11 +3,12 @@ import 'server-only';
 import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { apiErrorResponse } from '@/lib/api-error';
-import { isScopedApiKey } from '@/lib/api-keys';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { resolvePromptAccess, type PromptAccess } from '@/lib/prompt-key-access';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { UserPromptStoreError, type UserPromptRow } from '@/lib/user-prompts';
 import {
   ListPromptsQuerySchema,
@@ -21,7 +22,7 @@ import type { PromptVersionRef } from '@/lib/prompt-versions';
 
 export interface PromptCaller {
   userId: string | null;
-  scopedKey: boolean;
+  access: PromptAccess;
 }
 
 function carriesCredentials(request: Request): boolean {
@@ -41,22 +42,40 @@ export async function resolvePromptCaller(
     if (!anonymous) return session.error ?? apiErrorResponse(401, 'Unauthorized.', { route });
     const limited = await applyRateLimit(request, limit);
     if (limited) return limited;
-    return { userId: null, scopedKey: false };
+    return { userId: null, access: 'public' };
   }
   const limited = await applyRateLimit(request, limit, session.auth.userId);
   if (limited) return limited;
-  return { userId: session.auth.userId, scopedKey: isScopedApiKey(session.auth) };
+  const access = await resolvePromptAccess(createSupabaseServiceClient(), session.auth);
+  if (access === 'error') {
+    return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), { route, code: ERROR_CODES.INTERNAL_ERROR });
+  }
+  return { userId: session.auth.userId, access };
 }
 
-export function requireOwner(caller: PromptCaller, route: string): { userId: string } | NextResponse {
+function requireAccess(
+  caller: PromptCaller,
+  route: string,
+  allowed: readonly PromptAccess[],
+  denial: string,
+): { userId: string } | NextResponse {
   if (caller.userId === null) return apiErrorResponse(401, 'Unauthorized.', { route });
-  if (caller.scopedKey) {
-    return apiErrorResponse(403, 'A persona-scoped API key cannot manage prompts.', {
-      route,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-    });
+  if (!allowed.includes(caller.access)) {
+    return apiErrorResponse(403, denial, { route, code: ERROR_CODES.PERSONA_SCOPE_DENIED });
   }
   return { userId: caller.userId };
+}
+
+export function requireAuthor(caller: PromptCaller, route: string): { userId: string } | NextResponse {
+  return requireAccess(caller, route, ['manage', 'author'], 'This persona-scoped API key needs the scripts:create permission to write prompts.');
+}
+
+export function requireManager(
+  caller: PromptCaller,
+  route: string,
+  denial = 'A persona-scoped API key cannot delete prompts.',
+): { userId: string } | NextResponse {
+  return requireAccess(caller, route, ['manage'], denial);
 }
 
 export type BodyOutcome<Body> = { ok: true; body: Body } | { ok: false; response: NextResponse };
@@ -101,6 +120,18 @@ export async function readPromptSlug(params: Promise<{ slug: string }>, route: s
   }
 }
 
+async function resolveSlugFor(
+  owner: { userId: string } | NextResponse,
+  params: Promise<{ slug: string }>,
+  route: string,
+): Promise<{ userId: string; slug: string } | NextResponse> {
+  if (owner instanceof NextResponse) return owner;
+  const slug = await readPromptSlug(params, route);
+  if (slug instanceof NextResponse) return slug;
+  if (!USER_PROMPT_SLUG_PATTERN.test(slug)) return promptNotFound(route);
+  return { userId: owner.userId, slug };
+}
+
 export async function resolvePromptOwnerSlug(
   request: Request,
   params: Promise<{ slug: string }>,
@@ -109,12 +140,19 @@ export async function resolvePromptOwnerSlug(
 ): Promise<{ userId: string; slug: string } | NextResponse> {
   const caller = await resolvePromptCaller(request, route, limit, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  const owner = requireOwner(caller, route);
-  if (owner instanceof NextResponse) return owner;
-  const slug = await readPromptSlug(params, route);
-  if (slug instanceof NextResponse) return slug;
-  if (!USER_PROMPT_SLUG_PATTERN.test(slug)) return promptNotFound(route);
-  return { userId: owner.userId, slug };
+  return resolveSlugFor(requireAuthor(caller, route), params, route);
+}
+
+export async function resolvePromptManagerSlug(
+  request: Request,
+  params: Promise<{ slug: string }>,
+  route: string,
+  limit: RateLimitProfile,
+  denial: string,
+): Promise<{ userId: string; slug: string } | NextResponse> {
+  const caller = await resolvePromptCaller(request, route, limit, { allowAnonymous: false });
+  if (caller instanceof NextResponse) return caller;
+  return resolveSlugFor(requireManager(caller, route, denial), params, route);
 }
 
 export function promptNotFound(route: string): NextResponse {
@@ -148,7 +186,6 @@ export function storeFailure(route: string, error: unknown): NextResponse {
 export interface PromptSummaryBody {
   slug: string;
   title: string;
-  description: string;
   source: PromptSource;
   visibility: PromptVisibility;
   verified: boolean;
@@ -158,7 +195,6 @@ export function promptSummaryBody(row: UserPromptRow, source: PromptSource): Pro
   return {
     slug: row.slug,
     title: row.title,
-    description: row.description,
     source,
     visibility: PromptVisibilitySchema.parse(row.visibility),
     verified: row.verified,

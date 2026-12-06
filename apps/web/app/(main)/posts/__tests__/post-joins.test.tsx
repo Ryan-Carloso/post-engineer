@@ -94,10 +94,12 @@ function makeFilters(overrides: Partial<PostFilters> = {}): PostFilters {
   return {
     provider: 'all',
     persona: 'all',
+    status: 'all',
     personas,
     hasActiveFilter: false,
     setProvider: vi.fn(),
     setPersona: vi.fn(),
+    setStatus: vi.fn(),
     clear: vi.fn(),
     passes: () => true,
     ...overrides,
@@ -177,6 +179,78 @@ describe('usePostFilters passes', () => {
     expect(result.current.passes(makeSlot())).toBe(false);
   });
 
+  it('keeps only the selected calendar status', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    act(() => {
+      result.current.setStatus('failed');
+    });
+
+    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
+  });
+
+  it('keeps pending and ready on the scheduled filter and leaves awaiting approval out', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    act(() => {
+      result.current.setStatus('scheduled');
+    });
+
+    expect(result.current.passes(makeSlot({ status: 'pending' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+  });
+
+  it('keeps only awaiting-approval posts when that status is selected', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    act(() => {
+      result.current.setStatus('awaitingApproval');
+    });
+
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'publishing' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(false);
+  });
+
+  it('keeps awaiting approval out of the paused filter when the account is inactive', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins(), false));
+    act(() => {
+      result.current.setStatus('paused');
+    });
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(false);
+    act(() => {
+      result.current.setStatus('awaitingApproval');
+    });
+    expect(result.current.passes(makeSlot({ status: 'awaiting_approval' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(false);
+  });
+
+  it('filters by the status the card shows, so an inactive account reads as paused', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins(), false));
+    act(() => {
+      result.current.setStatus('paused');
+    });
+
+    expect(result.current.passes(makeSlot({ status: 'ready' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'publishing' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(false);
+  });
+
+  it('combines the status filter with the provider and persona predicates', () => {
+    const { result } = renderHook(() => usePostFilters(makeJoins()));
+    act(() => {
+      result.current.setStatus('published');
+      result.current.setPersona('p1');
+    });
+
+    expect(result.current.passes(makeSlot({ status: 'published' }))).toBe(true);
+    expect(result.current.passes(makeSlot({ scheduleId: 's2', status: 'published' }))).toBe(false);
+    expect(result.current.passes(makeSlot({ status: 'failed' }))).toBe(false);
+  });
+
   it('drops slots whose schedule no longer exists', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
 
@@ -194,11 +268,12 @@ describe('usePostFilters passes', () => {
     expect(result.current.passes(makeSlot({ scheduleId: 's3' }))).toBe(false);
   });
 
-  it('clears both filters and reports no active filter', () => {
+  it('clears every filter and reports no active filter', () => {
     const { result } = renderHook(() => usePostFilters(makeJoins()));
     act(() => {
       result.current.setPersona('p1');
       result.current.setProvider('youtube');
+      result.current.setStatus('failed');
     });
     expect(result.current.hasActiveFilter).toBe(true);
 
@@ -208,24 +283,26 @@ describe('usePostFilters passes', () => {
 
     expect(result.current.persona).toBe('all');
     expect(result.current.provider).toBe('all');
+    expect(result.current.status).toBe('all');
     expect(result.current.hasActiveFilter).toBe(false);
     expect(result.current.passes(makeSlot())).toBe(true);
   });
 });
 
 describe('PostFiltersBar', () => {
-  it('renders two shadcn comboboxes and no native select', () => {
+  it('renders three shadcn comboboxes and no native select', () => {
     render(<PostFiltersBar filters={makeFilters()} />);
 
-    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    expect(screen.getAllByRole('combobox')).toHaveLength(3);
     expect(document.querySelector('select')).toBeNull();
   });
 
-  it('shows the all-providers and all-personas labels when nothing is filtered', () => {
+  it('shows the all-providers, all-personas and all-statuses labels when nothing is filtered', () => {
     render(<PostFiltersBar filters={makeFilters()} />);
 
     expect(screen.getByRole('combobox', { name: 'posts.filterProvider' })).toHaveTextContent('posts.allProviders');
     expect(screen.getByRole('combobox', { name: 'posts.filterPersona' })).toHaveTextContent('posts.allPersonas');
+    expect(screen.getByRole('combobox', { name: 'posts.filterStatus' })).toHaveTextContent('posts.allStatuses');
   });
 
   it('calls setProvider with the picked provider', async () => {
@@ -260,6 +337,36 @@ describe('PostFiltersBar', () => {
     expect(options).toEqual(['posts.allPersonas', 'Viva Leve', 'Other Persona', 'posts.noPersona']);
   });
 
+  it('calls setStatus with the picked status group', async () => {
+    const filters = makeFilters();
+    render(<PostFiltersBar filters={filters} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('combobox', { name: 'posts.filterStatus' }));
+    await user.click(screen.getByRole('option', { name: 'posts.groupFailed' }));
+
+    expect(filters.setStatus).toHaveBeenCalledWith('failed');
+  });
+
+  it('lists every status group plus the all option', async () => {
+    render(<PostFiltersBar filters={makeFilters()} />);
+    const user = userEvent.setup();
+
+    await user.click(screen.getByRole('combobox', { name: 'posts.filterStatus' }));
+    const options = screen.getAllByRole('option').map((option) => option.textContent);
+
+    expect(options).toEqual([
+      'posts.allStatuses',
+      'posts.groupPublished',
+      'posts.groupScheduled',
+      'posts.groupAwaitingApproval',
+      'posts.groupFailed',
+      'posts.groupInProgress',
+      'posts.groupExpired',
+      'posts.groupPaused',
+    ]);
+  });
+
   it('highlights the provider trigger while a provider filter is active', () => {
     render(<PostFiltersBar filters={makeFilters({ provider: 'youtube', hasActiveFilter: true })} />);
 
@@ -276,7 +383,15 @@ describe('PostFiltersBar', () => {
     expect(trigger.className).toContain('bg-info-soft');
   });
 
-  it('disables both triggers when the bar is disabled', () => {
+  it('highlights the status trigger while a status filter is active', () => {
+    render(<PostFiltersBar filters={makeFilters({ status: 'failed', hasActiveFilter: true })} />);
+
+    const trigger = screen.getByRole('combobox', { name: 'posts.filterStatus' });
+    expect(trigger.className).toContain('border-primary');
+    expect(trigger.className).toContain('bg-info-soft');
+  });
+
+  it('disables every trigger when the bar is disabled', () => {
     render(<PostFiltersBar filters={makeFilters()} disabled />);
 
     for (const trigger of screen.getAllByRole('combobox')) {
@@ -284,7 +399,7 @@ describe('PostFiltersBar', () => {
     }
   });
 
-  it('hides the chevron on both triggers while the bar is disabled', () => {
+  it('hides the chevron on every trigger while the bar is disabled', () => {
     render(<PostFiltersBar filters={makeFilters()} disabled />);
 
     for (const trigger of screen.getAllByRole('combobox')) {

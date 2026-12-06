@@ -17,7 +17,7 @@ hosted platform.
 - Connect YouTube / Instagram / LinkedIn / Threads / Facebook Pages / Bluesky / 3Speak / Rumble / Fanvue / Pinterest / Telegram accounts.
 - Upload finished videos and images, publish them now or schedule them.
 - Measure the posts and compare prompts.
-- Start with a 7-day free trial; after it ends, scheduling and publishing stop (reading stays) until you contact the team.
+- Publishing is free during the closed beta: until your account is admitted (request access on Discord), scheduling and publishing are blocked (reading stays).
 - Generate and manage API keys at [https://post-engineer.com/recipes](https://post-engineer.com/recipes).
 
 ## Requirements
@@ -47,7 +47,7 @@ a remote MCP client — including ChatGPT, which requires a public HTTPS
 endpoint, OAuth, and tool annotations — at that URL and sign in; no
 local install or API key is needed. Every tool carries MCP annotations
 (`readOnlyHint` for `posts`/`experiments`/`persona_media`, `destructiveHint` for
-`personas`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`, `openWorldHint`
+`personas`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
 throughout) so annotation-aware clients can auto-approve reads and confirm
 writes. Annotations are per tool, so a tool with a destructive action is
 destructive for all its actions. The stdio package above
@@ -175,26 +175,28 @@ Run it before and after a change to tool schemas and put both outputs in the PR.
 
 ## Tools
 
-The server offers **10 intent tools**, not one tool per API endpoint. A tool is a complete abstraction of an intent: it takes what you would say ("the persona Maria", "my YouTube channel"), resolves the ids inside the call, and returns only what the agent needs for the next step. Most tools take an `action`; the schema is one flat object (a required `action` plus the fields of every action), and each tool's description lists the required fields per action. A field of another action, or a missing required field, is rejected before any request is sent, naming the tool, the action and the field.
+The server offers **12 intent tools**, not one tool per API endpoint. A tool is a complete abstraction of an intent: it takes what you would say ("the persona Maria", "my YouTube channel"), resolves the ids inside the call, and returns only what the agent needs for the next step. Most tools take an `action`; the schema is one flat object (a required `action` plus the fields of every action), and each tool's description lists the required fields per action. A field of another action, or a missing required field, is rejected before any request is sent, naming the tool, the action and the field.
 
 | Tool | Actions | What it is for |
 |---|---|---|
-| `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. `publish_existing` takes a completed upload (`uploadId`) or a local image (`imagePath`, stdio only; over HTTP an image goes through `create_upload` like a video, never as base64), sends it to every network of its `accounts` (names or ids, or the persona's bound accounts) in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead). A retry with the same `idempotencyKey` replays the original result in both modes. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest and Telegram; YouTube and the other networks take video only. |
+| `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. `publish_existing` takes a completed upload (`uploadId`) or a local image (`imagePath`, stdio only; over HTTP an image goes through `create_upload` like a video, never as base64), sends it to every network of its `accounts` (names or ids, or the persona's bound accounts) in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead). A retry with the same `idempotencyKey` replays the original result in both modes. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest and Telegram; YouTube and the other networks take video only. An optional `firstComment` (up to 1000 characters) is posted as a comment on the new post of YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; the other networks skip it, a failed comment never fails the post (the account result carries a `warnings` code) and it cannot be pinned. `schedules` `update_slot_title` also edits the `firstComment` of a ready slot. |
 | `personas` | `list`, `get`, `create`, `update`, `delete` | Personas: a name, the publishing accounts they group, an optional photo and an identity card. `delete` previews first and needs the `confirmToken` of that preview to delete. |
 | `persona_media` | `get_card`, `render_prompt` | The identity card and the image prompts rendered from it (see "Identity card"). |
 | `accounts` | `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards` | Social accounts and the accounts each persona publishes to. |
 | `tool_config` | `get`, `save` | The saved research/stock tool configuration: which search tool (Tavily/Exa/own) and stock sources (Pexels/Pixabay/Coverr) the account has keys for. `save` replaces the whole set; keys are stored encrypted and are never returned in full — `get` shows presence and last 4 characters only. |
-| `schedules` | `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot` | Future slots. |
+| `schedules` | `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot` | Future slots; `retry_slot` publishes a failed post again to the accounts that failed. |
 | `posts` | `list`, `get` | Published and scheduled posts. |
-| `insights` | `post_metrics`, `last_day`, `retention_curve`, `share_link_create`, `share_link_list`, `share_link_revoke` | How posts performed, and a public read-only link to the metrics summary and this week's posts. |
-| `experiments` | `results` | Compares your prompts inside each publishing account: every post scheduled with a `promptVersionId` records its prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. |
+| `insights` | `post_metrics`, `last_day`, `retention_curve` | How posts performed: per-video metrics, the last 24 hours, and a YouTube retention curve. |
+| `scripts` | `create`, `list`, `get`, `review`, `next`, `release` | Video scripts between a prompt and a video. A writer `create`s a draft for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the `promptVersionId` it followed; the server opens every source and refuses the draft when an excerpt is not on its page. The user approves or rejects it on the site; `review` can reject from any key but approves only with an API key in yolo mode (approving copies the persona's identity card into the script, so a later persona edit does not change what was approved); a video maker calls `next` to take the oldest approved script (optionally of one persona) with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |
+| `experiments` | `results` | Compares your prompts inside each publishing account: every post scheduled with a `promptVersionId` records its prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. Each result lists the views of its videos and publishFailures (failed/attempted) for that prompt version over the same period. |
 | `prompts` | `list`, `get`, `create`, `update`, `delete`, `versions`, `restore` | Read and write prompts. `list` (optional `query` words and `source` own or community) and `get` return the account's own prompts (private ones included) and other users' public ones; unverified community prompts carry a notice, verified ones do not. `create`, `update`, `delete` and `restore` write the account's own prompts, private by default; only the owner can change one. `versions` only reads the account's own history: it lists a prompt's saved texts newest first (a short preview each, plus `currentVersion`; pass `version` to read one in full) and is owner-only. `restore` makes an old version the current text by writing it as a new version (pass the `currentVersion` as `expectedCurrentVersion`; the title stays, and experiment results count the new version separately). `visibility` `public` makes a prompt readable by anyone (no review while the product is in beta), `private` keeps it to the account. |
+| `pipeline_posts` | `create`, `list`, `update_status` | Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. `create` starts a post for a persona (title). `list` reads the posts of one persona, or every persona the key can see. `update_status` moves a post to a new status, attaching the script, the error or the finished video upload, and schedules it with `publishAt`. A missing persona permission returns 403 and the post stays where it is. |
 
 Actions that read a file from the disk (`publish_video` `from_file`, a local `imagePath` and a persona `avatarPath`) exist only on the stdio server: a path served over HTTP would resolve on the server's host. Over HTTP a video or an image goes through the signed upload of `publish_video`.
 
-### Free trial
+### Closed beta access
 
-Every account starts with a 7-day free trial. While it runs, every action works. After it ends, the actions that publish or schedule (`publish_video`) fail with `TRIAL_EXPIRED`, and the error names the contact link; reading (posts, insights, experiments, personas, prompts) keeps working.
+An account admitted to the closed beta can use every action. Until it is admitted, the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
 
 ### Names instead of ids
 
@@ -202,10 +204,10 @@ Every account starts with a 7-day free trial. While it runs, every action works.
 
 ### Identity card
 
-A persona can hold one **identity card**: the face and body traits that never change, plus a default clothing style and outfit. Store it once, then render a deterministic image prompt for any scene, so your image tool stops inventing the traits the prompt leaves open.
+A persona can hold one **identity card**: the face and body traits that never change, plus a default clothing style. Store it once, then render a deterministic image prompt for any scene, so your image tool stops inventing the traits the prompt leaves open.
 
-1. `personas` `update` with `identityCard` (`null` removes it). Write cards as version 2: `{ "version": 2, "identity": { "face": { ... }, "body": { ... } }, "defaults": { "style": "business", "outfit": { ... } } }`. A stored version 1 card (no style, fewer leaves) still reads, renders and can be sent back. Fill the face and body once, from the base photo, with as many visible traits as you can and never an invented one: the face takes `shape`, `eyes`, `eye_color`, `eyebrows`, `nose`, `lips`, `teeth`, `smile`, `skin`, `jawline`, `cheekbones`, `chin`, `forehead`, `ears`, `hair` (`color`, `style`, `length`, `texture`, `parting`), `facial_hair`, `marks` and `tattoos`; the body takes `build`, `height`, `shoulders`, `arms`, `hands`, `waist`, `hips`, `legs`, `posture` and `proportions`. `defaults` must name a `style` or an `outfit`: the style is one of `casual`, `business`, `business_casual`, `formal`, `elegant`, `romantic`, `sensual`, `sporty`, `athleisure`, `streetwear`, `boho`, `minimalist`, `vintage`, `glamorous`, `edgy`, `cozy`, `beach`, `party`, `outdoor`. Every level is strict: an unknown key is a 400. Every trait is one line of at most 80 characters, at least one trait is required, and the whole card is at most 4096 bytes once stored (accented and non-Latin text takes more bytes). `personas` `create` takes the same field.
-2. `persona_media` `render_prompt` with a `scene` (`style`, `outfit`, `pose`, `setting`, `lighting`, `framing`, `aspect`). It returns `{ prompt, suggestedDescription, cardVersion }`, where `cardVersion` is the version of the stored card (1 or 2). The scene holds only what changes per photo: an `identity`, `face`, `body` or `version` key is rejected, and so are words about the person (hair, eyes, skin, build, height, beard, tattoo, smile, teeth, arms, legs, hips, waist, posture, jawline, cheekbones, chin, forehead, ears, ...) in `pose`, `setting` and the outfit slots; the harmless phrases `arms crossed`, `legs crossed`, `smiling`, `smile at the camera`, `high waist` and `high-waisted`, `hip bag`, `hip-length`, `hip-hop`, `arm warmers`, `leg warmers`, `ear muffs`, `hairpin`, `hair clip`, `hair tie`, `ear cuff`, `eye mask` (each in singular or plural), `-leg` trousers in one of the listed cuts (wide, straight, flared, tapered, bootcut, cropped, slim, skinny, relaxed, loose, carrot, barrel, balloon, peg, cigarette, baggy, boyfriend, mom, stovepipe), `hip-hugger`, `hip pocket`, `hip seam`, `hip-slung`, `hip yoke` and `hip belt` garments (each in singular or plural), `body of water`, `skintight`, `eyewear`, `eyeglasses` and `eyelet`, and, in `pose` and `setting`, `ginger tea`, `bald eagle`, `sheer curtains`, `transparent glass`, `hairpin turn`, `arm wrestling`, `leg day`, `sweet tooth`, `chair leg`, `leg room`, `table leg`, `bed leg`, `desk leg`, `sofa leg`, `arm day`, `leg press`, `leg curl` (with or without `machine`), `hair dryer`, `tooth fairy`, `eagle eye`, `eye candy`, `arm chair` and `arm rest` are allowed. `skinny` and `skinny-leg` are allowed in the outfit slots only: they are rejected in `pose` and `setting`. To change only the clothing, send a `style` and no outfit slots: the style replaces the card's default outfit for that photo and the prompt carries a safe description of it. A scene outfit without a style merges slot by slot over the default outfit (a one-piece replaces the default top and bottom, and the other way round); a scene outfit with a style stands alone and the style fills the unnamed garments. Never write a style word in `outfit`, `pose` or `setting`. `persona_media` `get_card` reads the stored card.
+1. `personas` `update` with `identityCard` (`null` removes it). Write cards as version 3: `{ "version": 3, "identity": { "description": "..." }, "defaults": { "style": "business" } }`. `description` is one free text of at most 800 characters (line breaks are allowed) and the server uses it verbatim as the `Person` line of the rendered prompt: write the face, hair, eyes, skin and body traits you can see in the base photo, and never invent one. `defaults` is optional and names only a `style`: one of `casual`, `business`, `business_casual`, `formal`, `elegant`, `romantic`, `sensual`, `sporty`, `athleisure`, `streetwear`, `boho`, `minimalist`, `vintage`, `glamorous`, `edgy`, `cozy`, `beach`, `party`, `outdoor`. Every level is strict: an unknown key is a 400, and the whole card is at most 4096 bytes once stored (accented and non-Latin text takes more bytes). A stored version 1 or 2 card is still accepted, rendered and can be sent back: it carries `identity` (`face` and `body` traits, one line of at most 80 characters each) and `defaults` (`style` and the outfit slots `top`, `bottom`, `one_piece`, `outerwear`, `footwear`, `accessories`), and both versions stay documented by the contract. `personas` `create` takes the same field.
+2. `persona_media` `render_prompt` with a `scene` (`style`, `outfit`, `pose`, `setting`, `lighting`, `framing`, `aspect`). It returns `{ prompt, suggestedDescription, cardVersion }`, where `cardVersion` is the version of the stored card (1, 2 or 3). The scene holds only what changes per photo: an `identity`, `face`, `body` or `version` key is rejected, and so are words about the person (hair, eyes, skin, build, height, beard, tattoo, smile, teeth, arms, legs, hips, waist, posture, jawline, cheekbones, chin, forehead, ears, ...) in `pose`, `setting` and the outfit slots; the harmless phrases `arms crossed`, `legs crossed`, `smiling`, `smile at the camera`, `high waist` and `high-waisted`, `hip bag`, `hip-length`, `hip-hop`, `arm warmers`, `leg warmers`, `ear muffs`, `hairpin`, `hair clip`, `hair tie`, `ear cuff`, `eye mask` (each in singular or plural), `-leg` trousers in one of the listed cuts (wide, straight, flared, tapered, bootcut, cropped, slim, skinny, relaxed, loose, carrot, barrel, balloon, peg, cigarette, baggy, boyfriend, mom, stovepipe), `hip-hugger`, `hip pocket`, `hip seam`, `hip-slung`, `hip yoke` and `hip belt` garments (each in singular or plural), `body of water`, `skintight`, `eyewear`, `eyeglasses` and `eyelet`, and, in `pose` and `setting`, `ginger tea`, `bald eagle`, `sheer curtains`, `transparent glass`, `hairpin turn`, `arm wrestling`, `leg day`, `sweet tooth`, `chair leg`, `leg room`, `table leg`, `bed leg`, `desk leg`, `sofa leg`, `arm day`, `leg press`, `leg curl` (with or without `machine`), `hair dryer`, `tooth fairy`, `eagle eye`, `eye candy`, `arm chair` and `arm rest` are allowed. `skinny` and `skinny-leg` are allowed in the outfit slots only: they are rejected in `pose` and `setting`. To change only the clothing, send a `style` and no outfit slots: the style replaces the card's default outfit for that photo and the prompt carries a safe description of it. A scene outfit without a style merges slot by slot over the default outfit (a one-piece replaces the default top and bottom, and the other way round); a scene outfit with a style stands alone and the style fills the unnamed garments. Never write a style word in `outfit`, `pose` or `setting`. `persona_media` `get_card` reads the stored card.
 3. Make the image with **your own** image tool, using the persona's base photo as the reference and the returned `prompt` as the instruction. Always edit from the original base photo, never from a previous edit.
 4. Use `suggestedDescription` as the caption or alt text of the photo when you publish it. It is built from the outfit, setting, lighting and framing only.
 
@@ -213,13 +215,13 @@ A persona can hold one **identity card**: the face and body traits that never ch
 
 Content rules:
 
-- The card describes a real person's physical traits. Fill it only with that person's consent. It is read only through `get_card`: it is never in `personas` `list` and never on a share page, and it is kept out of logs, telemetry and error messages.
+- The card describes a real person's physical traits. Fill it only with that person's consent. It is read only through `get_card`: it is never in `personas` `list`, and it is kept out of logs, telemetry and error messages.
 - Outfit slots (`top`, `bottom`, `one_piece`, `outerwear`, `footwear`, `accessories`) take clothing only. `one_piece` cannot be combined with `top` or `bottom`.
 - Nudity and sexualised or see-through clothing are not allowed in an outfit, and the server rejects the obvious words. It cannot police what your image tool makes from a prompt that passes: that is your responsibility, and more so when the face may belong to a real person.
 
 ### Measuring the size of `tools/list`
 
-See "Measuring the `tools/list` payload" above. Run it to see the current size of the 10 tools.
+See "Measuring the `tools/list` payload" above. Run it to see the current size of the 12 tools.
 
 ### Breaking change: video generation and tokens are gone
 
@@ -253,21 +255,21 @@ There is no alias for the old names. Saved prompts, recipes and agent configurat
 | `validate_script`, `score_draft` | removed |
 | `publish_video_direct`, `create_video_upload`, `complete_video_upload`, `publish_uploaded_video` | `publish_video` `from_file`, `create_upload`, `complete_upload`, `publish_upload` |
 
-## Prompts (slash commands)
+## Prompts
 
-The server serves the prompts stored on the Post Engineer web platform over
-the MCP [prompts capability](https://modelcontextprotocol.io/docs/concepts/prompts),
-so MCP clients (Cursor, Claude) list them as slash commands: the account's own
-prompts and every public prompt. Each prompt is zero-arg: the agent asks you for
-the persona, accounts, and timing when you run it. The list and the text are
-fetched from the web API on demand (`GET /api/prompts`, `GET /api/prompts/{slug}`),
+Prompts are served through MCP **tools** only: `prompts (action: list)` lists them
+(slug/title) and `prompts (action: get)` returns one prompt's full text by
+`slug`, with optional persona, account and topic run context. At startup the server
+reads `GET /api/prompts` once and appends the catalog (capped) to the `prompts` tool
+description; only trusted rows appear there (your own prompts and verified prompts —
+unverified community prompts stay available through `prompts (action: list | get)`,
+never as tool-description text). A failed fetch is logged and startup still succeeds. The list and the text are
+fetched from the web API (`GET /api/prompts`, `GET /api/prompts/{slug}`),
 so a prompt edit reaches every install without a package update. Prompts live
-only in the database (`user_prompts`); there is no prompt text in git.
-
-An agent that arrives without a human typing a slash command can still self-serve
-the same prompts through MCP **tools**: `prompts (action: list)` lists them
-(slug/title/description) and `prompts (action: get)` returns one prompt's full text by
-`slug`. The server's initialize instructions point agents there for
+only in the database (`user_prompts`); there is no prompt text in git. Writes that
+follow a prompt (`scripts (action: create)`, `publish_video (action: publish_existing)`)
+require an explicit prompt decision: `promptVersionId` or `noPrompt: true`.
+The server's initialize instructions point agents there for
 topic-shaped requests. Until the agent lists or fetches a prompt, the results
 of `personas (action: create)`, `personas (action: list)`, and `accounts (action: list)` end with a short next-step block pointing at
 `prompts (action: list)`.

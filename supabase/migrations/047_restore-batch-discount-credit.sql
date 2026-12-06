@@ -1,26 +1,3 @@
--- ============================================================================
--- Migration 047 — restore a clawed-back batch discount credit
--- ----------------------------------------------------------------------------
--- Applied automatically: the deploy workflow runs `supabase db push` (pending
--- only) on every merge to main. Never apply by hand in the dashboard.
--- Safe to re-run (idempotent): CREATE OR REPLACE, no DDL on tables.
---
--- WHY: the discount credit is one generation_refund row under a permanent
--- key (batch:<scheduleId>:slot:<slotId>:discount). Migration 046 shrinks
--- that row to amount 0 and re-charges the slot, and keeps the row so a
--- retry cannot insert a second credit. refund_batch_tokens then answers
--- already_refunded for that key even though the amount is 0. Treating that
--- as "the credit is still held" marks the slot free again (charged_tokens
--- 0) with no tokens moved, so a later refund of the slot pays nothing.
---
--- When the batch earns the free video again, restore_batch_discount_credit
--- tops that same row back up to the slot charge and returns the tokens,
--- inside the migration 044 cap (total charges, not the oldest spend row).
--- A row that already holds the full amount is left untouched, so the
--- crash-retry of a credit that did land does not pay twice. A top-up the
--- cap cannot cover in full changes nothing.
--- ============================================================================
-
 create or replace function public.restore_batch_discount_credit(
   p_user_id uuid,
   p_batch_generation_id text,
@@ -70,14 +47,10 @@ begin
     return jsonb_build_object('held', false, 'missing_credit', true);
   end if;
 
-  -- The credit from the first apply is still on the row. Do not add to it.
   if row_amount >= p_amount then
     return jsonb_build_object('held', true, 'restored', false);
   end if;
 
-  -- Same cap as refund_batch_tokens (migration 044): every spend row
-  -- under the generation id counts. A retried charge leaves two rows,
-  -- and the oldest row alone would refuse a top-up the cap can cover.
   select coalesce(sum(abs(amount)), 0), coalesce(sum(coalesce(free_amount, 0)), 0)
   into charge_amount, charge_free
   from public.token_transactions
@@ -96,8 +69,6 @@ begin
     and type = 'generation_refund';
 
   need := p_amount - row_amount;
-  -- All or nothing. A short top-up would move tokens and still leave the
-  -- slot looking unpaid, or get marked as a free video it did not pay for.
   if refunded_total + need > charge_amount then
     return jsonb_build_object('held', false, 'nothing_to_refund', true);
   end if;

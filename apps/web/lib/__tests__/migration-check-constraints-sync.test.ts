@@ -2,6 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
+import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
+import { PIPELINE_SCOPES, PIPELINE_STATUSES } from '@/lib/pipeline-contract';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import { APPROVAL_MODES } from '@/lib/api-keys';
 import { ScheduleRowSchema } from '@/lib/contracts/schedule';
@@ -13,6 +15,9 @@ import { SCHEDULED_MEDIA_KINDS } from '@/app/api/media/publish-existing/schema';
 import { PROMPT_VISIBILITIES } from '@/lib/contracts/prompts';
 import { PROMPT_VERSION_SOURCES } from '@/lib/contracts/experiments';
 import { TOOL_CONFIG_SEARCH_TOOLS, TOOL_CONFIG_STOCK_SOURCES } from '@/lib/tool-config';
+import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
+import { SUBSCRIPTION_STATUSES } from '@/lib/access-status';
+import { PRIVACY_STATUSES } from '@/lib/types';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -58,6 +63,7 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 }
 
 const EXPECTED: Record<string, readonly string[]> = {
+  video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   social_accounts_provider_check: SOCIAL_PROVIDERS,
   post_metrics_provider_check: SOCIAL_PROVIDERS,
   post_metrics_daily_provider_check: SOCIAL_PROVIDERS,
@@ -70,10 +76,15 @@ const EXPECTED: Record<string, readonly string[]> = {
   video_uploads_declared_content_type_check: UPLOAD_CONTENT_TYPES,
   video_uploads_detected_content_type_check: UPLOAD_CONTENT_TYPES,
   scheduled_posts_media_kind_check: SCHEDULED_MEDIA_KINDS,
+  scheduled_posts_status_check: SCHEDULED_POST_STATUSES,
+  scheduled_posts_pipeline_status_check: PIPELINE_STATUSES,
+  api_key_persona_permissions_scopes_check: PIPELINE_SCOPES,
+  scheduled_posts_youtube_privacy_check: PRIVACY_STATUSES,
   user_tool_configs_search_tool_check: TOOL_CONFIG_SEARCH_TOOLS,
   user_tool_configs_stock_sources_check: TOOL_CONFIG_STOCK_SOURCES,
   user_prompts_visibility_check: PROMPT_VISIBILITIES,
   prompt_versions_source_check: PROMPT_VERSION_SOURCES,
+  user_profiles_subscription_status_check: SUBSCRIPTION_STATUSES,
   user_api_keys_approval_mode_check: APPROVAL_MODES,
 };
 

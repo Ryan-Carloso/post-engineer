@@ -10,38 +10,37 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/s
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
-import { TrialNotice } from '@/components/trial-notice';
-import { APPROVAL_QUEUE_LIMIT, useApprovalQueue } from '@/lib/approval-queue';
+import { AccessNotice } from '@/components/access-notice';
+import { BetaUsage } from '@/components/beta-usage';
+import { PIPELINE_LIST_LIMIT } from '@/lib/pipeline-contract';
+import { usePipelinePostsQuery } from '@/lib/pipeline-client';
+import { useMounted } from '@/hooks/use-mounted';
+import { pipelineAttentionCount } from '@/app/(main)/posts/pipeline-board';
 import {
   AccountsIcon,
-  BoltIcon,
   CalendarIcon,
   ChartIcon,
-  HistoryIcon,
   KeyIcon,
   SparklesIcon,
 } from '@/lib/ui';
 
 interface NavItem {
   href: string;
-  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.history' | 'nav.metrics' | 'nav.experiments' | 'nav.prompts';
-  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.historyHint' | 'nav.metricsHint' | 'nav.experimentsHint' | 'nav.promptsHint';
+  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.metrics' | 'nav.prompts';
+  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.metricsHint' | 'nav.promptsHint';
   icon: () => React.JSX.Element;
 }
-
-const HISTORY_HREF = '/posts/history';
 
 function onRoute(route: string, pathname: string): boolean {
   return pathname === route || pathname.startsWith(`${route}/`);
 }
 
 function isNavActive(href: string, pathname: string): boolean {
-  if (href === '/posts' && onRoute(HISTORY_HREF, pathname)) return false;
   if (href === '/personas') return onRoute(href, pathname) || onRoute('/persona', pathname);
   return onRoute(href, pathname);
 }
 
-const MORE_ROUTES = [HISTORY_HREF, '/metrics', '/experiments'];
+const MORE_ROUTES = ['/personas', '/persona'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -50,7 +49,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main className="min-w-0 flex-1 overflow-y-auto bg-surface">
         <MobileHeader />
         <div className="w-full px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10">
-          <TrialNotice />
+          <AccessNotice />
           {children}
         </div>
       </main>
@@ -62,15 +61,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 const MainSidebar = () => {
   const pathname = usePathname();
   const { t } = useI18n();
-  const approval = useApprovalQueue();
+  const mounted = useMounted();
+  const pipeline = usePipelinePostsQuery();
+  const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
 
   const navItems: Array<NavItem> = [
     { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
-    { href: HISTORY_HREF, labelKey: 'nav.history', hintKey: 'nav.historyHint', icon: HistoryIcon },
     { href: '/accounts', labelKey: 'nav.accounts', hintKey: 'nav.accountsHint', icon: AccountsIcon },
     { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: SparklesIcon },
     { href: '/metrics', labelKey: 'nav.metrics', hintKey: 'nav.metricsHint', icon: ChartIcon },
-    { href: '/experiments', labelKey: 'nav.experiments', hintKey: 'nav.experimentsHint', icon: BoltIcon },
     { href: '/recipes', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: KeyIcon },
   ];
 
@@ -96,12 +95,13 @@ const MainSidebar = () => {
             key={item.href}
             item={item}
             isActive={isNavActive(item.href, pathname)}
-            badgeCount={item.href === '/posts' ? approval.count : 0}
+            badgeCount={item.href === '/posts' && mounted ? attention : 0}
           />
         ))}
       </nav>
 
       <div data-sidebar-footer className="max-h-[62%] min-h-0 shrink overflow-y-auto border-t border-hairline bg-card px-4 py-3 lg:px-5">
+        <div className="mb-3"><BetaUsage /></div>
         <AccountPanel hideSidebarApiKeysRow compact />
         <div className="mt-3"><SidebarLegalLinks /></div>
       </div>
@@ -112,12 +112,12 @@ const MainSidebar = () => {
 const SidebarTab = ({ item, isActive, badgeCount }: { item: NavItem; isActive: boolean; badgeCount: number }) => {
   const { t } = useI18n();
   const Icon = item.icon;
-  const badgeLabel = badgeCount >= APPROVAL_QUEUE_LIMIT ? `${APPROVAL_QUEUE_LIMIT}+` : String(badgeCount);
+  const badgeLabel = badgeCount >= PIPELINE_LIST_LIMIT ? `${PIPELINE_LIST_LIMIT}+` : String(badgeCount);
   return (
     <Link
       href={item.href}
       title={t(item.labelKey)}
-      aria-label={badgeCount > 0 ? t('posts.approvalNavBadge', { count: badgeCount }) : undefined}
+      aria-label={badgeCount > 0 ? t('posts.pipelineNavBadge', { count: badgeCount }) : undefined}
       className={`group relative flex items-center gap-3 rounded-[20px] px-4 transition-colors lg:gap-4 lg:rounded-[20px] lg:px-5 ${
         isActive
           ? 'bg-brand-soft text-ink'
@@ -159,7 +159,9 @@ const MOBILE_TAB_CLASS = 'flex min-w-0 flex-1 flex-col items-center gap-0.5 px-1
 const MobileNavigation = () => {
   const { t } = useI18n();
   const pathname = usePathname();
-  const approval = useApprovalQueue();
+  const mounted = useMounted();
+  const pipeline = usePipelinePostsQuery();
+  const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
   const [moreOpen, setMoreOpen] = useState(false);
   useEffect(() => setMoreOpen(false), [pathname]);
 
@@ -170,14 +172,12 @@ const MobileNavigation = () => {
     icon: () => React.JSX.Element;
   }> = [
     { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
-    { href: '/personas', labelKey: 'nav.persona', icon: SparklesIcon },
+    { href: '/metrics', labelKey: 'nav.metrics', icon: ChartIcon },
     { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
     { href: '/recipes', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: KeyIcon },
   ];
   const moreLinks: Array<{ href: string; labelKey: NavItem['labelKey']; icon: () => React.JSX.Element }> = [
-    { href: HISTORY_HREF, labelKey: 'nav.history', icon: HistoryIcon },
-    { href: '/metrics', labelKey: 'nav.metrics', icon: ChartIcon },
-    { href: '/experiments', labelKey: 'nav.experiments', icon: BoltIcon },
+    { href: '/personas', labelKey: 'nav.persona', icon: SparklesIcon },
   ];
   const moreActive = MORE_ROUTES.some((route) => onRoute(route, pathname));
 
@@ -186,15 +186,15 @@ const MobileNavigation = () => {
       {tabs.map((tab) => {
         const Icon = tab.icon;
         const isActive = isNavActive(tab.href, pathname) && !moreActive;
-        const tabBadgeCount = tab.href === '/posts' ? approval.count : 0;
+        const tabBadgeCount = tab.href === '/posts' && mounted ? attention : 0;
         const tabBadgeLabel =
-          tabBadgeCount >= APPROVAL_QUEUE_LIMIT ? `${APPROVAL_QUEUE_LIMIT}+` : String(tabBadgeCount);
+          tabBadgeCount >= PIPELINE_LIST_LIMIT ? `${PIPELINE_LIST_LIMIT}+` : String(tabBadgeCount);
         return (
           <Link
             key={tab.href}
             href={tab.href}
             aria-current={isActive ? 'page' : undefined}
-            aria-label={tabBadgeCount > 0 ? t('posts.approvalNavBadge', { count: tabBadgeCount }) : undefined}
+            aria-label={tabBadgeCount > 0 ? t('posts.pipelineNavBadge', { count: tabBadgeCount }) : undefined}
             className={`${MOBILE_TAB_CLASS} ${isActive ? 'font-semibold text-primary' : 'text-muted-text'}`}
           >
             <span className="relative [&>svg]:size-5">
@@ -222,7 +222,7 @@ const MobileNavigation = () => {
           <ul className="mt-4 grid grid-cols-2 gap-2">
             {moreLinks.map((link) => {
               const Icon = link.icon;
-              const isActive = onRoute(link.href, pathname);
+              const isActive = isNavActive(link.href, pathname);
               return (
                 <li key={link.href} className="min-w-0">
                   <Link
@@ -237,6 +237,7 @@ const MobileNavigation = () => {
               );
             })}
           </ul>
+          <div className="mt-4"><BetaUsage /></div>
           <div className="mt-4">
             <SidebarLegalLinks />
           </div>

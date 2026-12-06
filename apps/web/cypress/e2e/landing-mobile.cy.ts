@@ -40,8 +40,8 @@ describe('Landing — Mobile (390px)', () => {
   });
 
   it('hero e CTA principal continuam visíveis em 390px', () => {
-    cy.contains('h1', 'Suas redes sociais, sempre ativas.').should('be.visible');
-    cy.get('main a[href="/login"]').first().should('be.visible').and('contain', 'Começar agora');
+    cy.contains('h1', 'Várias personas. Um só painel.').should('be.visible');
+    cy.get('main a[href="/login"]').first().should('be.visible').and('contain', 'Entrar no beta grátis');
   });
 
   it('desktop mantém navegação completa e esconde o botão mobile', () => {
@@ -52,3 +52,5 @@ describe('Landing — Mobile (390px)', () => {
     cy.get('[data-testid="landing-mobile-menu-button"]').should('not.be.visible');
   });
 });
+
+export {};

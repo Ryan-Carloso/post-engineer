@@ -1,0 +1,149 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const REPOSITORY_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
+const WORKFLOWS_DIR = path.join(REPOSITORY_ROOT, '.github/workflows');
+const PINNED = /^[\w.-]+\/[\w./-]+@[0-9a-f]{40} # v\d/;
+const CREDENTIAL_PUSHING_CHECKOUTS = new Set(['release-mcp.yml']);
+
+const workflows = readdirSync(WORKFLOWS_DIR)
+  .filter((file) => file.endsWith('.yml'))
+  .map((file) => ({ file, text: readFileSync(path.join(WORKFLOWS_DIR, file), 'utf8') }));
+
+function indentOf(line) {
+  return line.length - line.trimStart().length;
+}
+
+function steps(text) {
+  const lines = text.split('\n');
+  const found = [];
+  for (let index = 0; index < lines.length; index += 1) {
+    const trimmed = lines[index].trimStart();
+    if (!trimmed.startsWith('- ')) continue;
+    const indent = indentOf(lines[index]);
+    const block = [lines[index]];
+    for (let next = index + 1; next < lines.length; next += 1) {
+      const line = lines[next];
+      if (line.trim().length > 0 && indentOf(line) <= indent) break;
+      block.push(line);
+    }
+    found.push(block.join('\n'));
+  }
+  return found;
+}
+
+function jobBlock(text, name) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line === `  ${name}:`);
+  assert.notEqual(start, -1, `job ${name} not found`);
+  const block = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (lines[index].length > 0 && indentOf(lines[index]) <= 2 && !lines[index].trimStart().startsWith('#')) break;
+    block.push(lines[index]);
+  }
+  return block.join('\n');
+}
+
+function jobNames(text) {
+  const lines = text.split('\n');
+  const jobsAt = lines.findIndex((line) => line === 'jobs:');
+  return lines.slice(jobsAt + 1).filter((line) => /^ {2}[\w-]+:$/.test(line)).map((line) => line.trim().slice(0, -1));
+}
+
+const ci = workflows.find((workflow) => workflow.file === 'ci.yml').text;
+
+describe('workflow hygiene', () => {
+  it('pins every third-party action to a full commit SHA with a version comment', () => {
+    const unpinned = [];
+    for (const { file, text } of workflows) {
+      for (const match of text.matchAll(/^\s*(?:- )?uses: (\S.*)$/gm)) {
+        const target = match[1];
+        if (target.startsWith('./') || target.startsWith('docker://')) continue;
+        if (!PINNED.test(target)) unpinned.push(`${file}: ${target}`);
+      }
+    }
+    assert.deepEqual(unpinned, []);
+  });
+
+  it('does not persist the checkout token except where the job pushes a tag', () => {
+    const persisting = [];
+    for (const { file, text } of workflows) {
+      for (const step of steps(text)) {
+        if (!/uses: actions\/checkout@/.test(step)) continue;
+        const keepsToken = !/persist-credentials: false/.test(step);
+        if (keepsToken && !CREDENTIAL_PUSHING_CHECKOUTS.has(file)) persisting.push(`${file}: ${step.split('\n')[0].trim()}`);
+      }
+    }
+    assert.deepEqual(persisting, []);
+  });
+
+  it('declares permissions at the workflow level or on every job', () => {
+    const missing = [];
+    for (const { file, text } of workflows) {
+      if (/^permissions:/m.test(text)) continue;
+      for (const name of jobNames(text)) {
+        if (!/^ {4}permissions:/m.test(jobBlock(text, name))) missing.push(`${file}: ${name}`);
+      }
+    }
+    assert.deepEqual(missing, []);
+  });
+
+  it('never expands github context values directly into a run script', () => {
+    const risky = [];
+    const untrusted = /\$\{\{\s*(?:github\.(?:head_ref|base_ref|event\.[\w.]*(?:title|body|ref|label|message|name|email))|inputs\.|steps\.[\w-]+\.outputs\.)/;
+    for (const { file, text } of workflows) {
+      for (const step of steps(text)) {
+        const run = step.split(/\n\s*run: /)[1];
+        if (run === undefined) continue;
+        const script = run.split(/\n\s{2,}(?:env|with|if|name|id|shell|working-directory):/)[0];
+        if (untrusted.test(script)) risky.push(`${file}: ${script.split('\n')[0].trim()}`);
+      }
+    }
+    assert.deepEqual(risky, []);
+  });
+});
+
+describe('path-based job gating in ci.yml', () => {
+  it('runs cypress and supabase-migrations unless detection says exactly false, so a failed detection fails open', () => {
+    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations']]) {
+      const block = jobBlock(ci, job);
+      assert.match(block, /needs: \[ci-change-detection\]/, job);
+      assert.ok(block.includes(`if: \${{ !cancelled() && needs.ci-change-detection.outputs.${output} != 'false' }}`), job);
+    }
+  });
+
+  it('runs both gated jobs on every push to main', () => {
+    const detection = jobBlock(ci, 'ci-change-detection');
+    assert.match(detection, /id: detect\n\s+if: github\.event_name == 'pull_request'/);
+    assert.match(detection, /id: branch\n\s+if: github\.event_name != 'pull_request'/);
+    assert.match(detection, /echo "cypress=true" >> "\$GITHUB_OUTPUT"/);
+    assert.match(detection, /echo "migrations=true" >> "\$GITHUB_OUTPUT"/);
+  });
+
+  it('keeps the unconditional required contexts out of path gating', () => {
+    for (const job of ['review-workflows', 'secrets-hygiene', 'mcp', 'web']) {
+      const block = jobBlock(ci, job);
+      assert.ok(!block.includes('ci-change-detection'), job);
+    }
+  });
+
+  it('fails the UI coverage gate when UI files changed but cypress was skipped', () => {
+    const block = jobBlock(ci, 'ui-coverage-gates');
+    assert.match(block, /needs: \[web, cypress\]/);
+    assert.ok(block.includes('NEEDS_CYPRESS_RESULT: ${{ needs.cypress.result }}'));
+    assert.match(block, /-n "\$\{STEPS_DETECT_OUTPUTS_FILES\}" && "\$\{NEEDS_CYPRESS_RESULT\}" == "skipped"/);
+    assert.ok(block.includes('UI files changed but the cypress job was skipped'));
+  });
+
+  it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {
+    const codecov = readFileSync(path.join(REPOSITORY_ROOT, 'codecov.yml'), 'utf8');
+    for (const job of ['cypress']) {
+      const flag = /flags: (\w+)/.exec(jobBlock(ci, job));
+      assert.notEqual(flag, null, job);
+      assert.ok(codecov.includes(`  ${flag[1]}:\n    carryforward: true`), flag[1]);
+    }
+  });
+});

@@ -21,7 +21,6 @@ import {
 const PROMPT = {
   slug: 'my-prompt',
   title: 'T',
-  description: '',
   source: 'own',
   visibility: 'private',
   verified: false,

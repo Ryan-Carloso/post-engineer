@@ -18,56 +18,59 @@ import { personaLayoutHintStrings } from './persona-layout-hint-i18n';
 import { pricingContactStrings } from './pricing-contact-i18n';
 import { themeStrings } from './theme-i18n';
 import { postsCalendarStrings } from './posts-calendar-i18n';
+import { approvalReviewStrings } from './approval-review-i18n';
+import { postComposerStrings } from './post-composer-i18n';
 import { onboardingStrings } from './onboarding-i18n';
 import { userPromptsStrings } from './user-prompts-i18n';
-import { shareLinksStrings } from './share-links-i18n';
 import { personaIdentityCardStrings } from './persona-identity-card-i18n';
 import { notFoundStrings } from './not-found-i18n';
-import { trialStrings } from './trial-i18n';
+import { accessStrings } from './access-i18n';
+import { videoScriptsStrings } from './video-scripts-i18n';
+import { pipelineStrings } from './pipeline-i18n';
 import type { Locale } from './types';
 
 export const ptDictionary = {
   ...basePtDictionary,
   apiKeys: basePtDictionary.apiKeys,
   persona: { ...basePtDictionary.persona, ...publishingAccountsStrings.pt.persona },
-  nav: { ...basePtDictionary.nav, ...metricsStrings.pt.nav, ...promptsStrings.pt.nav, ...experimentsStrings.pt.nav },
+  nav: { ...basePtDictionary.nav, ...metricsStrings.pt.nav, ...promptsStrings.pt.nav },
   metrics: { ...metricsStrings.pt.metrics, ...metricsCoverageStrings.pt.metrics, ...metricsFiltersStrings.pt.metrics, ...metricsChartsStrings.pt.metrics },
   experiments: experimentsStrings.pt.experiments,
   postPrompt: experimentsStrings.pt.postPrompt,
   accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
-  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts },
+  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts, ...pipelineStrings.pt.posts },
+  composer: postComposerStrings.pt.composer,
   personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
   landing: { ...basePtDictionary.landing, ...pricingContactStrings.pt.landing },
   theme: themeStrings.pt.theme,
   onboarding: onboardingStrings.pt.onboarding,
   userPrompts: userPromptsStrings.pt.userPrompts,
-  shareLinks: shareLinksStrings.pt.shareLinks,
-  sharedView: shareLinksStrings.pt.sharedView,
   identityCard: personaIdentityCardStrings.pt.identityCard,
   notFound: notFoundStrings.pt.notFound,
-  trial: trialStrings.pt.trial,
+  access: accessStrings.pt.access,
+  scripts: videoScriptsStrings.pt.scripts,
 };
 
 export const enDictionary = {
   ...baseEnDictionary,
   apiKeys: baseEnDictionary.apiKeys,
   persona: { ...baseEnDictionary.persona, ...publishingAccountsStrings.en.persona },
-  nav: { ...baseEnDictionary.nav, ...metricsStrings.en.nav, ...promptsStrings.en.nav, ...experimentsStrings.en.nav },
+  nav: { ...baseEnDictionary.nav, ...metricsStrings.en.nav, ...promptsStrings.en.nav },
   metrics: { ...metricsStrings.en.metrics, ...metricsCoverageStrings.en.metrics, ...metricsFiltersStrings.en.metrics, ...metricsChartsStrings.en.metrics },
   experiments: experimentsStrings.en.experiments,
   postPrompt: experimentsStrings.en.postPrompt,
   accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
-  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts },
+  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts, ...pipelineStrings.en.posts },
+  composer: postComposerStrings.en.composer,
   personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
   landing: { ...baseEnDictionary.landing, ...pricingContactStrings.en.landing },
   theme: themeStrings.en.theme,
   onboarding: onboardingStrings.en.onboarding,
   userPrompts: userPromptsStrings.en.userPrompts,
-  shareLinks: shareLinksStrings.en.shareLinks,
-  sharedView: shareLinksStrings.en.sharedView,
   identityCard: personaIdentityCardStrings.en.identityCard,
   notFound: notFoundStrings.en.notFound,
-  trial: trialStrings.en.trial,
+  access: accessStrings.en.access,
+  scripts: videoScriptsStrings.en.scripts,
 };
 
 type PublishingAccountsKeys = typeof publishingAccountsStrings.en;
@@ -83,12 +86,15 @@ type PersonaBoundAccountsKeys = typeof personaBoundAccountsStrings.en;
 type PricingContactKeys = typeof pricingContactStrings.en;
 type ThemeKeys = typeof themeStrings.en;
 type PostsCalendarKeys = typeof postsCalendarStrings.en;
+type ApprovalReviewKeys = typeof approvalReviewStrings.en;
+type PostComposerKeys = typeof postComposerStrings.en;
 type OnboardingKeys = typeof onboardingStrings.en;
 type UserPromptsKeys = typeof userPromptsStrings.en;
-type ShareLinksKeys = typeof shareLinksStrings.en;
 type IdentityCardKeys = typeof personaIdentityCardStrings.en;
 type NotFoundKeys = typeof notFoundStrings.en;
-type TrialKeys = typeof trialStrings.en;
+type AccessKeys = typeof accessStrings.en;
+type VideoScriptsKeys = typeof videoScriptsStrings.en;
+type PipelineKeys = typeof pipelineStrings.en;
 export type Dictionary = BaseDictionary & {
   [Section in keyof ThreadsKeys]: {
     [Key in keyof ThreadsKeys[Section]]: string;
@@ -138,16 +144,20 @@ export type Dictionary = BaseDictionary & {
     [Key in keyof PostsCalendarKeys[Section]]: string;
   };
 } & {
+  [Section in keyof ApprovalReviewKeys]: {
+    [Key in keyof ApprovalReviewKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof PostComposerKeys]: {
+    [Key in keyof PostComposerKeys[Section]]: string;
+  };
+} & {
   [Section in keyof OnboardingKeys]: {
     [Key in keyof OnboardingKeys[Section]]: string;
   };
 } & {
   [Section in keyof UserPromptsKeys]: {
     [Key in keyof UserPromptsKeys[Section]]: string;
-  };
-} & {
-  [Section in keyof ShareLinksKeys]: {
-    [Key in keyof ShareLinksKeys[Section]]: string;
   };
 } & {
   [Section in keyof IdentityCardKeys]: {
@@ -158,8 +168,16 @@ export type Dictionary = BaseDictionary & {
     [Key in keyof NotFoundKeys[Section]]: string;
   };
 } & {
-  [Section in keyof TrialKeys]: {
-    [Key in keyof TrialKeys[Section]]: string;
+  [Section in keyof AccessKeys]: {
+    [Key in keyof AccessKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof VideoScriptsKeys]: {
+    [Key in keyof VideoScriptsKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof PipelineKeys]: {
+    [Key in keyof PipelineKeys[Section]]: string;
   };
 } & {
   [Section in keyof ThemeKeys]: {

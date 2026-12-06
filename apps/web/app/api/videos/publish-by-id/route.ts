@@ -6,9 +6,10 @@ import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { assertTrialActive } from '@/lib/trial';
+import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
+import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { parsePublishBody, publishUploadedVideo } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
@@ -28,11 +29,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const limited = await applyRateLimit(request, RATE_LIMITS.publishById, auth.userId);
   if (limited) return limited;
-  if (auth.isApiKey === true && auth.approvalMode === 'approval') {
-    return apiErrorResponse(403, 'Approval-mode API keys cannot publish directly.', { route: ROUTE });
-  }
-  const trialBlocked = await assertTrialActive(auth.userId, { route: ROUTE });
-  if (trialBlocked) return trialBlocked;
+  const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
+  if (blocked) return blocked;
 
   let body: unknown;
   try {
@@ -47,6 +45,20 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   try {
     const input = parsePublishBody(body);
+    const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), auth, input.provider, input.accountIds);
+    if (!gate.ok) {
+      return apiErrorResponse(gate.failure.status, gate.failure.error, {
+        route: ROUTE,
+        code: gate.failure.code,
+        extra:
+          gate.failure.personaId !== undefined
+            ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
+            : undefined,
+      });
+    }
+    if (gate.approvalMode === 'approval') {
+      return apiErrorResponse(403, 'Approval-mode API keys cannot publish directly.', { route: ROUTE });
+    }
     await assertUploadNotScheduled(createSupabaseServiceClient(), auth.userId, input.uploadId);
     const response = await publishUploadedVideo(
       createSupabaseVideoUploadStore(),

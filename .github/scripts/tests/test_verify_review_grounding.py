@@ -310,18 +310,6 @@ def test_partial_drop_stays_green_and_lists_the_drop(
     )
 
 
-def test_clean_cited_path_strips_wrapping_and_line_suffixes(verifier):
-    clean = verifier.clean_cited_path
-    assert clean("`./apps/web/lib/thing.ts:12-34`,") == "apps/web/lib/thing.ts"
-    assert clean("'./apps/web/lib/thing.ts:12'.") == "apps/web/lib/thing.ts"
-    assert clean('"././apps/web/lib/thing.ts:2"') == "apps/web/lib/thing.ts"
-    assert clean("apps/web/lib/thing.ts#L12-L34") == "apps/web/lib/thing.ts"
-    assert clean("`apps/engine/app/services/task_publish.py:61-66`") == (
-        "apps/engine/app/services/task_publish.py"
-    )
-    assert clean("apps/web/lib/thing.ts:12 – 34") == "apps/web/lib/thing.ts"
-
-
 def test_fuzzy_wrapped_path_with_matching_quote_stays_in_the_main_list(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):
@@ -421,7 +409,6 @@ def test_review_prompts_require_english():
     required = "Write the entire review in English."
     for name in (
         "review-prompt.md",
-        "verify-prompt.md",
         "review-checklist.md",
         "review-instructions.md",
     ):
@@ -431,10 +418,9 @@ def test_review_prompts_require_english():
 
 def test_review_verdict_has_no_approve_with_nits():
     review_dir = SCRIPTS_DIR.parent / "review"
-    for name in ("review-prompt.md", "verify-prompt.md"):
-        text = (review_dir / name).read_text(encoding="utf-8")
-        assert "APPROVE_WITH_NITS" not in text, name
-        assert "Verdict: APPROVE | REQUEST_CHANGES" in text, name
+    text = (review_dir / "review-prompt.md").read_text(encoding="utf-8")
+    assert "APPROVE_WITH_NITS" not in text
+    assert "Verdict: APPROVE | REQUEST_CHANGES" in text
 
 
 def _git_show(sha: str, path: str) -> str | None:

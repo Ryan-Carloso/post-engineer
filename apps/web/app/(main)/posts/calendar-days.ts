@@ -30,7 +30,7 @@ export function dateFromKey(key: string): Date {
   return new Date(year, month - 1, day);
 }
 
-export function addDays(date: Date, days: number): Date {
+function addDays(date: Date, days: number): Date {
   return new Date(date.getFullYear(), date.getMonth(), date.getDate() + days);
 }
 
@@ -56,20 +56,6 @@ export function gridRange(grid: CalendarDay[][]): { from: string; to: string } {
   return { from: first.toISOString(), to: addDays(last, 1).toISOString() };
 }
 
-export function weekStart(date: Date, weekStartsOn: 0 | 1): Date {
-  const offset = (date.getDay() - weekStartsOn + 7) % 7;
-  return addDays(date, -offset);
-}
-
-export function weekRange(date: Date, weekStartsOn: 0 | 1): { from: string; to: string } {
-  const start = weekStart(date, weekStartsOn);
-  return { from: start.toISOString(), to: addDays(start, 7).toISOString() };
-}
-
-export function unionRange(a: { from: string; to: string }, b: { from: string; to: string }): { from: string; to: string } {
-  return { from: a.from < b.from ? a.from : b.from, to: a.to > b.to ? a.to : b.to };
-}
-
 export function bucketByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(slots: T[], timeZone?: string): Map<string, T[]> {
   const buckets = new Map<string, T[]>();
   for (const slot of slots) {
@@ -82,7 +68,15 @@ export function bucketByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(slots: T[],
 }
 
 export function calendarCounts(slots: Pick<ScheduledSlot, 'status'>[]): Record<CalendarGroup, number> {
-  const counts: Record<CalendarGroup, number> = { published: 0, failed: 0, inProgress: 0, scheduled: 0 };
+  const counts: Record<CalendarGroup, number> = {
+    published: 0,
+    failed: 0,
+    inProgress: 0,
+    awaitingApproval: 0,
+    scheduled: 0,
+    expired: 0,
+    paused: 0,
+  };
   for (const slot of slots) counts[calendarGroupOf(slot.status)] += 1;
   return counts;
 }

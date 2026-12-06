@@ -1,8 +1,10 @@
 import { z } from 'zod';
 
 import { detectMagicMimeType } from '@/lib/media/magic-bytes';
+import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
+import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
   validatePinterestBoard,
@@ -20,7 +22,7 @@ export const IMAGE_MAX_BYTES = MAX_IMAGE_UPLOAD_BYTES;
 export const SCHEDULED_MEDIA_KINDS = ['upload', 'image'] as const;
 export type ScheduledMediaKind = (typeof SCHEDULED_MEDIA_KINDS)[number];
 
-export const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
+const IMAGE_CONTENT_TYPES = ['image/jpeg', 'image/png'] as const;
 export type ImageContentType = (typeof IMAGE_CONTENT_TYPES)[number];
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -63,12 +65,15 @@ const BodySchema = z
     tags: z.array(z.string()).optional(),
     privacyStatus: z.string().optional(),
     caption: z.string().optional(),
+    firstComment: z.string().nullable().optional(),
     promptVersionId: z.string().regex(UUID_PATTERN, 'promptVersionId must be a UUID.').optional(),
+    thumbnailUploadId: z.string().regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID.').optional(),
+    scriptId: z.string().regex(UUID_PATTERN, 'scriptId must be a UUID.').optional(),
     idempotencyKey: z.string().optional(),
   })
   .strict();
 
-export type PublishExistingMediaInput = z.infer<typeof MediaSchema>;
+type PublishExistingMediaInput = z.infer<typeof MediaSchema>;
 
 export interface PublishExistingRequest {
   media: PublishExistingMediaInput;
@@ -85,7 +90,10 @@ export interface PublishExistingRequest {
   tags: string[] | undefined;
   privacyStatus: string | undefined;
   caption: string | undefined;
+  firstComment: string | null;
   promptVersionId: string | undefined;
+  thumbnailUploadId: string | undefined;
+  scriptId?: string | undefined;
   idempotencyKey: string | undefined;
 }
 
@@ -135,6 +143,9 @@ export function checkPublishExistingSemantics(
   const description = resolveDescription(input.description);
   if (!description.ok) issues.push(...description.issues);
 
+  const firstComment = checkFirstComment(input.firstComment);
+  if (!firstComment.ok) issues.push(invalid(firstComment.error, 'firstComment'));
+
   const providers = validateProviders(input.publishing.providers);
   if (!providers.ok) issues.push(...providers.issues);
   const board = validatePinterestBoard(input.publishing.providers, input.publishing.pinterestBoardId);
@@ -157,16 +168,24 @@ export function checkPublishExistingSemantics(
     issues.push(invalid('promptVersionId only applies to scheduled posts: an immediate publish leaves no slot to measure.', 'promptVersionId'));
   }
 
-  if (mode === 'asap' && providers.ok && providers.value.includes('youtube')) {
-    if (input.tags === undefined || input.tags.length === 0) {
-      issues.push(invalid('Video tags are required', 'tags'));
-    }
-    if (input.privacyStatus === undefined || !['public', 'private', 'unlisted'].includes(input.privacyStatus)) {
-      issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
-    }
+  if (input.thumbnailUploadId !== undefined) {
+    const issue = thumbnailIssue(input.media, input.thumbnailUploadId, input.publishing.providers);
+    if (issue !== null) issues.push(issue);
   }
 
-  if (issues.length > 0 || !title.ok || !description.ok || !providers.ok || !board.ok) {
+  if (input.scriptId !== undefined && input.media.kind !== 'upload') {
+    issues.push(invalid('scriptId needs a video: use media.kind upload.', 'scriptId'));
+  }
+
+  const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
+  if (youtubeAsap && (input.tags === undefined || input.tags.length === 0)) {
+    issues.push(invalid('Video tags are required', 'tags'));
+  }
+  if ((youtubeAsap || input.privacyStatus !== undefined) && !isPrivacyStatus(input.privacyStatus)) {
+    issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
+  }
+
+  if (issues.length > 0 || !title.ok || !description.ok || !providers.ok || !board.ok || !firstComment.ok) {
     return { ok: false, issues };
   }
   return {
@@ -186,7 +205,10 @@ export function checkPublishExistingSemantics(
       tags: input.tags,
       privacyStatus: input.privacyStatus,
       caption: input.caption,
+      firstComment: firstComment.value,
       promptVersionId: input.promptVersionId,
+      thumbnailUploadId: input.thumbnailUploadId,
+      scriptId: input.scriptId,
       idempotencyKey: input.idempotencyKey,
     },
   };
@@ -219,6 +241,23 @@ export function decodeImageMedia(media: {
     };
   }
   return { ok: true, value: { buffer, contentType } };
+}
+
+function thumbnailIssue(
+  media: PublishExistingMediaInput,
+  thumbnailUploadId: string,
+  providers: readonly string[],
+): ValidationIssue | null {
+  if (!providers.includes('youtube')) {
+    return invalid('thumbnailUploadId only applies to YouTube: add youtube to publishing.providers.', 'thumbnailUploadId');
+  }
+  if (media.kind !== 'upload') {
+    return invalid('thumbnailUploadId needs a video: use media.kind upload.', 'thumbnailUploadId');
+  }
+  if (media.uploadId.toLowerCase() === thumbnailUploadId.toLowerCase()) {
+    return invalid('thumbnailUploadId must be a different upload than the video.', 'thumbnailUploadId');
+  }
+  return null;
 }
 
 export function imageProvidersIssue(providers: readonly string[]): ValidationIssue | null {

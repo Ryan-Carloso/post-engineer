@@ -97,9 +97,12 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     title: 'Launch day',
     error: null,
     publishedAt: null,
+    retry: null,
     postUrl: 'https://post-engineer.com/posts/slot-1',
     publishLinks: [],
     userNotices: [],
+    firstComment: null,
+    commentWarnings: [],
     providerFailures: [],
   },
   schedule: {
@@ -122,6 +125,8 @@ const FULL_SLOT_DETAIL: ResponseOf<typeof getSlotContract> = {
     publishMode: 'scheduled',
   },
   persona: { id: 'persona-1', name: 'Ava' },
+  script: null,
+  metrics: [],
 };
 
 describe('MCP Tool Handlers', () => {
@@ -679,6 +684,7 @@ describe('slot tools', () => {
     getSlot: vi.fn(),
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
+    retrySlot: vi.fn(),
   } as unknown as PostEngineerClient;
 
   beforeEach(() => {
@@ -767,9 +773,43 @@ describe('slot tools', () => {
       slotId: 'slot-1',
       title: 'New title',
     });
-    expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', 'New title');
+    expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', 'New title', undefined);
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('New title');
+  });
+
+  it('handleUpdateSlotTitle sets a first comment alone and says so', async () => {
+    const { handleUpdateSlotTitle } = await import('../tools.js');
+    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, firstComment: 'Link in bio' });
+    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: 'Link in bio' });
+    expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', undefined, 'Link in bio');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('first comment set to "Link in bio"');
+    expect(textOf(response)).not.toContain('title updated');
+  });
+
+  it('handleUpdateSlotTitle removes the first comment with an empty string', async () => {
+    const { handleUpdateSlotTitle } = await import('../tools.js');
+    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, firstComment: null });
+    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: '' });
+    expect(textOf(response)).toContain('first comment removed');
+  });
+
+  it('handleUpdateSlotTitle updates the title and the first comment in one call', async () => {
+    const { handleUpdateSlotTitle } = await import('../tools.js');
+    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, title: 'T', firstComment: 'Hi' });
+    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', title: 'T', firstComment: 'Hi' });
+    expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', 'T', 'Hi');
+    expect(textOf(response)).toContain('title updated to "T", first comment set to "Hi"');
+  });
+
+  it('handleUpdateSlotTitle refuses a call with neither field, before any request', async () => {
+    const { handleUpdateSlotTitle } = await import('../tools.js');
+    vi.mocked(mockClient.updateSlotTitle).mockClear();
+    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1' });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('Provide title, firstComment or both');
+    expect(mockClient.updateSlotTitle).not.toHaveBeenCalled();
   });
 
   it('handleDeleteSlot confirms the deletion', async () => {
@@ -780,6 +820,31 @@ describe('slot tools', () => {
     expect(mockClient.deleteSlot).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('slot-1');
+  });
+
+  it('handleRetrySlot queues the failed slot for a retry', async () => {
+    const { handleRetrySlot } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlot).mockResolvedValue({ success: true, status: 'ready' });
+
+    const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
+    expect(mockClient.retrySlot).toHaveBeenCalledWith('slot-1');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('Slot slot-1 queued for a retry');
+  });
+
+  it('handleRetrySlot surfaces an expired-media refusal as a tool error', async () => {
+    const { handleRetrySlot } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlot).mockRejectedValue(new Error('The media of this post expired. Schedule the post again.'));
+
+    const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('media of this post expired');
+  });
+
+  it('RetrySlotSchema requires a non-empty slotId', async () => {
+    const { RetrySlotSchema } = await import('../tools.js');
+    expect(RetrySlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+    expect(RetrySlotSchema.safeParse({ slotId: '' }).success).toBe(false);
   });
 
   it('DeleteSlotSchema requires a non-empty slotId', async () => {

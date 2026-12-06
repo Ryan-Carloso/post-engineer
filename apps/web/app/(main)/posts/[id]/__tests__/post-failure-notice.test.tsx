@@ -1,52 +1,91 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
-  useI18n: () => ({ locale: 'en', t: (key: string) => key }),
+  useI18n: () => ({
+    locale: 'en',
+    t: (key: string, vars?: Record<string, string | number>) => (vars === undefined ? key : `${key}:${JSON.stringify(vars)}`),
+  }),
+}));
+
+const retryState = vi.hoisted(() => ({ isPending: false, isError: false, mutate: vi.fn() }));
+vi.mock('@/lib/api-approval', () => ({
+  useRetrySlotMutation: () => retryState,
 }));
 
 import { PostFailureNotice } from '../post-failure-notice';
 
 describe('PostFailureNotice', () => {
-  it('renders the translated headline, the collapsed raw error and the schedule-again link', () => {
-    render(<PostFailureNotice status="failed" error="LongCat job failed: torchrun exited 1" />);
+  beforeEach(() => {
+    retryState.isPending = false;
+    retryState.isError = false;
+    retryState.mutate.mockReset();
+  });
+
+  it('offers Try again as the action of a failed post whose media is kept, with the retention days', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error="publish failed: Video tags are required" retry="available" />);
+
+    expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
+    expect(screen.getByText('posts.retryKeptHint:{"days":7}')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
+    expect(retryState.mutate).toHaveBeenCalledWith('slot-1');
+    expect(screen.queryByRole('link', { name: /posts\.cardScheduleAgain/ })).toBeNull();
+  });
+
+  it('disables Try again while the retry runs and shows a localized error when it fails', () => {
+    retryState.isPending = true;
+    retryState.isError = true;
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
+
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('posts.retryError');
+  });
+
+  it('renders the translated headline, the collapsed raw error and the schedule-again link once the media expired', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error="LongCat job failed: torchrun exited 1" retry="media_expired" />);
 
     const block = document.querySelector('[data-post-failure]');
     expect(block).not.toBeNull();
     expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
-    expect(screen.getByText('posts.cardDetails')).toBeInTheDocument();
     const details = block?.querySelector('details');
-    expect(details).not.toBeNull();
     expect(details).toHaveTextContent('LongCat job failed: torchrun exited 1');
-    const link = screen.getByRole('link', { name: /posts\.cardScheduleAgain/ });
-    expect(link).toHaveAttribute('href', '/recipes');
+    expect(screen.getByText('posts.retryMediaExpired')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /posts\.cardScheduleAgain/ })).toHaveAttribute('href', '/posts/new');
+    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
   });
 
-  it('renders nothing about a failure while the post has not failed', () => {
-    render(<PostFailureNotice status="awaiting" error="stale engine text" />);
+  it('still tells the user a post failed when it has no error text, without an empty disclosure', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error="" retry="available" />);
+
+    expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
+    expect(document.querySelector('[data-post-failure] details')).toBeNull();
+  });
+
+  it('flags a published post where some accounts failed and offers the retry', () => {
+    render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry="available" />);
+
+    expect(screen.getByText('posts.retryPartial')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeInTheDocument();
+  });
+
+  it('renders nothing about a failure for a fully published post or one that has not failed', () => {
+    const { rerender } = render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry={null} />);
+    expect(document.querySelector('[data-post-failure]')).toBeNull();
+
+    rerender(<PostFailureNotice slotId="slot-1" status="awaiting" error="stale engine text" retry={null} />);
     expect(document.querySelector('[data-post-failure]')).toBeNull();
     expect(screen.queryByText('stale engine text')).toBeNull();
-  });
-
-  it('keeps the failed state without an error message free of empty disclosure', () => {
-    render(<PostFailureNotice status="failed" error={null} />);
-    expect(document.querySelector('[data-post-failure]')).toBeNull();
-  });
-
-  it('renders nothing for a failed post whose error is an empty string', () => {
-    render(<PostFailureNotice status="failed" error="" />);
-    expect(document.querySelector('[data-post-failure]')).toBeNull();
   });
 
   it('renders the provider notice below the failure block', () => {
     render(
       <PostFailureNotice
+        slotId="slot-1"
         status="failed"
         error="Upload failed"
-        userNotices={[
-          { provider: 'youtube', accountId: 'a1', code: 'token_expired', notice: 'raw', requiresUser: true },
-        ]}
+        retry="media_expired"
+        userNotices={[{ provider: 'youtube', accountId: 'a1', code: 'token_expired', notice: 'raw', requiresUser: true }]}
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('posts.userNoticeReconnect');

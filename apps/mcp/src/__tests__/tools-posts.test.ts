@@ -52,6 +52,9 @@ const SLOT_DETAIL = {
     publishLinks: [],
     userNotices: [],
     providerFailures: [],
+    firstComment: null,
+    commentWarnings: [],
+    retry: null,
     postUrl: null,
   },
   schedule: {
@@ -74,6 +77,8 @@ const SLOT_DETAIL = {
     publishMode: 'scheduled',
   },
   persona: null,
+  script: null,
+  metrics: [],
 };
 
 const METRICS_ROW = {
@@ -102,12 +107,14 @@ const METRICS_RESPONSE = {
   rows: [METRICS_ROW],
   truncated: false,
   coverage: [],
+  coverageByNetwork: [],
   coverageTruncated: false,
   asOf: '2026-11-14T10:00:00.000Z',
 };
 const RETENTION_RESPONSE = {
   success: true,
   points: [{ ratio: 0.01, audienceWatchRatio: 0.5, relativeRetentionPerformance: 1.2 }],
+  drop: { atRatio: 0.4, atSeconds: 21, fromWatch: 0.72, toWatch: 0.3, phase: 'middle' },
   startDate: '2026-11-01',
   endDate: '2026-11-14',
   provisional: false,
@@ -229,10 +236,22 @@ describe('get_youtube_retention_curve', () => {
     );
   });
 
+  it('rejects a 200 body without the drop field and accepts a null drop', async () => {
+    const { drop: _drop, ...withoutDrop } = RETENTION_RESPONSE;
+    await expect(
+      getYouTubeRetentionCurve(fakeClient(vi.fn().mockResolvedValue(withoutDrop)), { account: 'UC1', video: 'v1' }),
+    ).rejects.toThrow('Malformed response from GET /api/metrics/retention-curve');
+    await expect(
+      getYouTubeRetentionCurve(fakeClient(vi.fn().mockResolvedValue({ ...RETENTION_RESPONSE, drop: null })), { account: 'UC1', video: 'v1' }),
+    ).resolves.toMatchObject({ drop: null });
+  });
+
   it('handleGetYouTubeRetentionCurve returns the points and maps failures to an error response', async () => {
     const ok = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockResolvedValue(RETENTION_RESPONSE)), { account: 'UC1', video: 'v1' });
     expect(ok.isError).toBeFalsy();
     expect(textOf(ok)).toContain('"ratio": 0.01');
+    expect(textOf(ok)).toContain('"atSeconds": 21');
+    expect(textOf(ok)).toContain('"phase": "middle"');
     const failed = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockRejectedValue(new Error('403 YOUTUBE_ANALYTICS_SCOPE_MISSING'))), { account: 'UC1', video: 'v1' });
     expect(failed.isError).toBe(true);
     expect(textOf(failed)).toContain('getting YouTube retention curve');
@@ -242,6 +261,7 @@ describe('get_youtube_retention_curve', () => {
 describe('registered posts and insights tools', () => {
   async function callTool(name: string, args: Record<string, unknown>, request: ReturnType<typeof vi.fn>) {
     const server = createPostEngineerMcpServer(fakeClient(request));
+    request.mockClear();
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);

@@ -45,7 +45,7 @@ export interface DuePost {
   collectedKeys: Set<string>;
 }
 
-export interface MetricsRow extends MetricsCounters {
+interface MetricsRow extends MetricsCounters {
   postId: string;
   userId: string;
   provider: MeasuredProvider;
@@ -60,7 +60,7 @@ export interface MetricsTarget {
   externalId: string;
 }
 
-export interface PromptTag {
+interface PromptTag {
   promptVersionId: string | null;
 }
 
@@ -94,7 +94,7 @@ function retentionColumns(retention: RetentionSnapshot | undefined): Record<stri
   };
 }
 
-export function targetKey(target: Pick<MetricsTarget, 'provider' | 'externalId'>): string {
+function targetKey(target: Pick<MetricsTarget, 'provider' | 'externalId'>): string {
   return `${target.provider}:${target.externalId}`;
 }
 
@@ -222,7 +222,13 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
         const message = error instanceof Error ? error.message : String(error);
         const kind = classifySnapshotFailure(error);
         const { status, metaCode } = snapshotFailureDetails(error);
-        if (kind === 'token_dead') {
+        if (kind === 'account_gone') {
+          logger.info('[post-metrics] snapshot skipped: account gone', {
+            postId: post.id,
+            provider: target.provider,
+            accountId: target.accountId,
+          });
+        } else if (kind === 'token_dead') {
           logger.warn('[post-metrics] snapshot failed: token dead', {
             postId: post.id,
             provider: target.provider,

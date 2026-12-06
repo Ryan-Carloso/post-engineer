@@ -8,8 +8,8 @@ export const mcpGuide: DocPage = {
   description: {
     en: 'Connect Claude and other agents to Post Engineer with the MCP server, locally or remotely.',
   },
-  updatedAt: '2026-11-26',
-  contentHash: 'cb76be9869254a52758871e023cc7efd4dc3fa5d102f7b75dbc42c2192801bdd',
+  updatedAt: '2026-12-02',
+  contentHash: '24bb3a629fe700c7c627ff07b56142304b1915d8bc6ac45194b7fb3af7390465',
   blocks: [
     {
       kind: 'paragraph',
@@ -24,7 +24,7 @@ export const mcpGuide: DocPage = {
         en: 'Install the server with npx and point it at your API key. The snippet below is the same setup the app shows.',
       },
     },
-    { kind: 'code', language: 'text', code: buildInstallPrompt('en', null) },
+    { kind: 'code', language: 'text', code: buildInstallPrompt('en') },
     { kind: 'heading', level: 2, text: { en: 'Remote server' } },
     {
       kind: 'paragraph',

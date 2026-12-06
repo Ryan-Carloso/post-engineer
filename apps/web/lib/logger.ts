@@ -1,5 +1,6 @@
 import { getPostHogServer } from './posthog-server';
 import { scrubSecrets, redactCredentialFragments } from './scrub';
+import { scrubErrorText, scrubTextLeaves } from './scrub-error-text';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -24,21 +25,34 @@ export function toError(cause: unknown): Error {
 }
 
 const MAX_REPORT_BODY_CHARS = 200;
+const MAX_STACKTRACE_CHARS = 4000;
+
+function isRoutePath(value: string): boolean {
+  return value.startsWith('/api/') && !/\s/.test(value);
+}
 
 function sanitizeReportBody(value: unknown): unknown {
   if (typeof value === 'string') {
-    return redactCredentialFragments(value).slice(0, MAX_REPORT_BODY_CHARS);
+    if (isRoutePath(value)) return redactCredentialFragments(value).slice(0, MAX_REPORT_BODY_CHARS);
+    return scrubErrorText(value, MAX_REPORT_BODY_CHARS);
   }
   if (value !== null && typeof value === 'object') {
     try {
       const scrubbed = scrubSecrets(value as Record<string, unknown>);
       const json = JSON.stringify(scrubbed) ?? '[unserializable]';
-      return redactCredentialFragments(json).slice(0, MAX_REPORT_BODY_CHARS);
+      return scrubErrorText(json, MAX_REPORT_BODY_CHARS);
     } catch {
       return '[unserializable]';
     }
   }
   return value;
+}
+
+function nestedCauseOf(error: Error): unknown {
+  const nested = (error as { cause?: unknown }).cause;
+  if (nested === undefined || nested === null) return undefined;
+  if (nested instanceof Error) return nested.message;
+  return nested;
 }
 
 function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record<string, unknown>, logId?: string): void {
@@ -51,14 +65,18 @@ function reportErrorToPostHog(message: string, cause: unknown, metadata?: Record
       if (typeof v === 'string') safeMetadata[k] = sanitizeReportBody(v);
     }
     const properties: Record<string, unknown> = {
-      $exception_message: redactCredentialFragments(error.message),
+      $exception_message: scrubErrorText(error.message),
       $exception_type: error.name,
-      $exception_stacktrace: error.stack ? redactCredentialFragments(error.stack) : error.stack,
+      $exception_stacktrace: error.stack ? scrubErrorText(error.stack, MAX_STACKTRACE_CHARS) : error.stack,
       log_message: message,
       logId,
       ...safeMetadata,
     };
-    if (!(cause instanceof Error) && cause !== undefined) properties['cause'] = sanitizeReportBody(cause);
+    if (!(cause instanceof Error) && cause !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(cause, MAX_REPORT_BODY_CHARS));
+    if (cause instanceof Error) {
+      const nested = nestedCauseOf(cause);
+      if (nested !== undefined) properties['cause'] = sanitizeReportBody(scrubTextLeaves(nested, MAX_REPORT_BODY_CHARS));
+    }
     error.message = String(properties['$exception_message']);
     if (typeof properties['$exception_stacktrace'] === 'string') {
       error.stack = properties['$exception_stacktrace'];

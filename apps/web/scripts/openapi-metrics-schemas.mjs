@@ -1,3 +1,5 @@
+import { RETENTION_DROP_PHASES } from '../../../shared/contracts/retention-drop.ts';
+
 export function metricsOperationSchemas({ success, object, anyObject, str }) {
   return {
     'GET /api/metrics': {
@@ -40,6 +42,17 @@ export function metricsOperationSchemas({ success, object, anyObject, str }) {
             audienceWatchRatio: { type: 'number' },
             relativeRetentionPerformance: { type: 'number', nullable: true },
           }),
+        },
+        drop: {
+          ...object({
+            atRatio: { type: 'number', description: 'Elapsed share of the video (0..1) where the steepest step starts.' },
+            atSeconds: { type: 'number', nullable: true, description: 'atRatio in seconds; null when YouTube reports no usable duration.' },
+            fromWatch: { type: 'number' },
+            toWatch: { type: 'number' },
+            phase: { type: 'string', enum: [...RETENTION_DROP_PHASES] },
+          }),
+          nullable: true,
+          description: 'The steepest drop in the curve, or null when no step loses enough of the starting audience.',
         },
         startDate: str,
         endDate: str,

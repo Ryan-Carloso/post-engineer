@@ -1,14 +1,7 @@
-# Keep dependencies up to date. Review the PRs before merging —
-# major bumps (notably Pillow) need the test suite to pass.
 version: 2
 updates:
-  - package-ecosystem: "pnpm"
+  - package-ecosystem: "npm"
     directory: "/"
-    schedule:
-      interval: "weekly"
-    open-pull-requests-limit: 5
-  - package-ecosystem: "pip"
-    directory: "/apps/engine"
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 5

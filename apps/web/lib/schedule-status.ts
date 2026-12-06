@@ -2,11 +2,26 @@ import { HttpStatusError } from '@/lib/errors';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
 import { narrowSlotMedia, type SlotMedia } from '@/lib/slot-detail';
 
+export const SCHEDULED_POST_STATUSES = [
+  'pending',
+  'generating',
+  'ready',
+  'awaiting_approval',
+  'publishing',
+  'published',
+  'failed',
+  'expired',
+  'cancelled',
+] as const;
+
+type ScheduledPostStatus = (typeof SCHEDULED_POST_STATUSES)[number];
+
 export interface ScheduledSlot {
   id: string;
   scheduleId: string;
   slotAt: string;
-  status: 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'cancelled';
+  status: ScheduledPostStatus;
+  pipelineStatus?: string | null;
   title: string | null;
   description?: string | null;
   media?: SlotMedia | null;
@@ -20,7 +35,8 @@ export interface SlotRow {
   id: string;
   schedule_id: string;
   slot_at: string;
-  status: ScheduledSlot['status'];
+  status: ScheduledPostStatus;
+  pipeline_status?: string | null;
   title: string | null;
   description?: string | null;
   media?: SlotMedia | null;
@@ -44,6 +60,7 @@ export function mapSlot(row: SlotRow): ScheduledSlot {
     scheduleId: row.schedule_id,
     slotAt: row.slot_at,
     status: row.status,
+    pipelineStatus: row.pipeline_status ?? null,
     title: row.title,
     description: row.description ?? null,
     media: narrowSlotMedia(row.media),

@@ -29,12 +29,12 @@ function json(status: number, payload: unknown): Response {
 function apiResponse(url: string): Response {
   const path = new URL(url).pathname;
   if (path === '/api/prompts') {
-    return json(200, { success: true, prompts: [{ slug: 'place-spotlight', title: 'Place', description: 'A place.', source: 'own', visibility: 'public', verified: false }] });
+    return json(200, { success: true, prompts: [{ slug: 'place-spotlight', title: 'Place', source: 'own', visibility: 'public', verified: false }] });
   }
   if (path === '/api/prompts/place-spotlight') {
     return json(200, {
       success: true,
-      prompt: { slug: 'place-spotlight', title: 'Place', description: 'A place.', source: 'own', visibility: 'public', verified: false, prompt: 'Place recipe text.', body: 'Place recipe text.', versionId: '44444444-4444-4444-8444-444444444444', version: 1 },
+      prompt: { slug: 'place-spotlight', title: 'Place', source: 'own', visibility: 'public', verified: false, prompt: 'Place recipe text.', body: 'Place recipe text.', versionId: '44444444-4444-4444-8444-444444444444', version: 1 },
     });
   }
   if (path.startsWith('/api/prompts/')) {
@@ -116,10 +116,35 @@ describe('withRecipeNudge', () => {
 
 });
 
+describe('RECIPE_NUDGE_TEXT on every nudge surface', () => {
+  it('tells interactive sessions to ask for the niche, match by title and offer a routine, with no concrete slugs', () => {
+    expect(RECIPE_NUDGE_TEXT).toContain('Interactive sessions only');
+    expect(RECIPE_NUDGE_TEXT).toContain('ask the user for the persona\'s niche');
+    expect(RECIPE_NUDGE_TEXT).toContain('title fits that niche');
+    expect(RECIPE_NUDGE_TEXT).toContain('suggest 1-2 prompts');
+    expect(RECIPE_NUDGE_TEXT).toContain('Claude Code /schedule');
+    expect(RECIPE_NUDGE_TEXT).toContain('cron with claude -p');
+    expect(RECIPE_NUDGE_TEXT).toContain('An unattended bot never asks');
+    expect(RECIPE_NUDGE_TEXT).toContain('states its choice');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('github-prs');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('product-story');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('place-spotlight');
+    expect(RECIPE_NUDGE_TEXT).not.toContain('daily-news');
+  });
+
+  it.each(['personas_create', 'personas_list', 'accounts_list'] as const)('appends the nudge on %s', async (surface) => {
+    const session = new RecipeSession('stdio');
+    const wrapped = withRecipeNudge(session, surface, async () => ok('payload'));
+    expect(texts(await wrapped({}))).toEqual(['payload', RECIPE_NUDGE_TEXT]);
+    expect(session.telemetryHeaders(undefined)[MCP_NUDGED_BY_HEADER]).toBe(surface);
+  });
+});
+
 describe('recipe adoption through the registered server', () => {
   async function withServer(transport: 'stdio' | 'http', run: (mcp: Client) => Promise<void>): Promise<void> {
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE_URL });
     const server = createPostEngineerMcpServer(api, transport);
+    fetchMock.mockClear();
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const mcp = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
@@ -155,7 +180,8 @@ describe('recipe adoption through the registered server', () => {
     await withServer('stdio', async (mcp) => {
       const fetched = await mcp.callTool({ name: 'prompts', arguments: { action: 'get', slug: 'place-spotlight' } });
       expect(texts(fetched)[0]).toContain('pass promptVersionId: "44444444-4444-4444-8444-444444444444"');
-      expect(texts(fetched)[0]).toContain('publish_existing');
+      expect(texts(fetched)[0]).toContain('scripts (action: create)');
+      expect(texts(fetched)[0]).toContain('publish_video (action: publish_existing, mode scheduled)');
       expect(requestHeaders('/api/prompts/place-spotlight')[0]).toMatchObject({ [MCP_RECIPE_HEADER]: 'place-spotlight' });
       await mcp.callTool({ name: 'personas', arguments: { action: 'list' } });
       expect(requestHeaders('/api/persona/list')[0]).toMatchObject({ [MCP_RECIPE_FETCHED_HEADER]: 'place-spotlight' });

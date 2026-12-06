@@ -14,10 +14,15 @@ const { createSchedulerMock, schedulerHandle, createdDeps } = vi.hoisted(() => {
 });
 
 vi.mock('../scheduler', () => ({ createScheduler: createSchedulerMock }));
+vi.mock('../publisher/job', () => ({
+  runPublishDueTick: vi.fn().mockResolvedValue(undefined),
+  announcePublishScheduler: vi.fn(),
+}));
 vi.mock('../scheduler-lease', () => ({
   tryAcquireSchedulerLease: vi.fn().mockResolvedValue(true),
   getSchedulerLastSuccess: vi.fn().mockResolvedValue(null),
   recordSchedulerSuccess: vi.fn().mockResolvedValue(undefined),
+  releaseSchedulerLease: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock('../supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({})) }));
 vi.mock('../metrics/post-metrics', () => ({
@@ -32,11 +37,13 @@ vi.mock('../metrics/post-metrics-daily', () => ({
 }));
 vi.mock('../metrics/provider-counters', () => ({ fetchProviderCounters: vi.fn() }));
 vi.mock('../metrics/youtube-account-resolution', () => ({ resolveYouTubeMetricsTarget: vi.fn() }));
-vi.mock('../engine-tasks', () => ({ fetchEnginePostMetricsSource: vi.fn() }));
 vi.mock('../analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('../posthog-server', () => ({ flushPostHog: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../logger', () => ({
-  logger: { info: vi.fn(), error: vi.fn() },
+  logger: { debug: vi.fn(), info: vi.fn(), error: vi.fn() },
+}));
+vi.mock('../publisher/slot-media-sweep', () => ({
+  sweepExpiredSlotImages: vi.fn().mockResolvedValue(0),
 }));
 vi.mock('../videos/signed-upload', () => ({
   sweepExpiredVideoUploads: vi.fn().mockResolvedValue(0),
@@ -73,6 +80,9 @@ import { isUnauthorizedError } from '../account-break';
 import { collectPostMetrics, createPostMetricsStore } from '../metrics/post-metrics';
 import { collectPostMetricsDaily } from '../metrics/post-metrics-daily';
 import { logger } from '../logger';
+import { announcePublishScheduler, runPublishDueTick } from '../publisher/job';
+import { sweepExpiredSlotImages } from '../publisher/slot-media-sweep';
+import { getSchedulerLastSuccess, releaseSchedulerLease, tryAcquireSchedulerLease } from '../scheduler-lease';
 import {
   createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
@@ -102,6 +112,9 @@ beforeEach(() => {
   vi.mocked(flushPostHog).mockClear();
   vi.mocked(logger.error).mockClear();
   vi.mocked(logger.info).mockClear();
+  vi.mocked(getSchedulerLastSuccess).mockClear();
+  vi.mocked(tryAcquireSchedulerLease).mockClear();
+  vi.mocked(releaseSchedulerLease).mockClear();
   vi.mocked(sweepExpiredVideoUploads).mockReset();
   vi.mocked(sweepExpiredVideoUploads).mockResolvedValue(0);
   vi.mocked(createSupabaseVideoUploadStore).mockClear();
@@ -223,10 +236,28 @@ describe('startInternalScheduler', () => {
     expect(createSupabaseVideoUploadStore).toHaveBeenCalledTimes(1);
     expect(createSupabaseVideoUploadStorage).toHaveBeenCalledTimes(1);
     expect(sweepExpiredVideoUploads).toHaveBeenCalledWith({ store: true }, { storage: true }, expect.any(Date));
+    expect(sweepExpiredSlotImages).toHaveBeenCalledWith({}, expect.any(Date));
     expect(logger.info).not.toHaveBeenCalledWith(
       '[scheduler/video-upload-sweep] removed expired uploads',
       expect.anything(),
     );
+    expect(logger.info).not.toHaveBeenCalledWith(
+      '[scheduler/video-upload-sweep] removed expired failed-post images',
+      expect.anything(),
+    );
+  });
+
+  it('video-upload sweep tick logs when it removed expired failed-post images', async () => {
+    vi.mocked(sweepExpiredSlotImages).mockResolvedValueOnce(3);
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; run: () => Promise<void> }>;
+    };
+    await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
+    expect(logger.info).toHaveBeenCalledWith('[scheduler/video-upload-sweep] removed expired failed-post images', {
+      removed: 3,
+    });
   });
 
   it('video-upload sweep tick logs when it removed uploads', async () => {
@@ -242,14 +273,70 @@ describe('startInternalScheduler', () => {
     });
   });
 
-  it('acquireLease wiring acquires the lease and reads the persisted last success', async () => {
+  it('acquireLease wiring acquires the lease without reading last success', async () => {
     process.env.SCHEDULER_ENABLED = 'true';
     startInternalScheduler();
     const deps = createdDeps[0] as {
-      acquireLease: (job: string, ttl: number, holder: string) => Promise<{ acquired: boolean; lastSuccessAt: Date | null }>;
+      acquireLease: (job: string, ttl: number, holder: string) => Promise<{ acquired: boolean }>;
     };
     const result = await deps.acquireLease('post-metrics', 1800, 'h1');
-    expect(result).toEqual({ acquired: true, lastSuccessAt: null });
+    expect(tryAcquireSchedulerLease).toHaveBeenCalledWith('post-metrics', 1800, 'h1');
+    expect(getSchedulerLastSuccess).not.toHaveBeenCalled();
+    expect(result).toEqual({ acquired: true });
+  });
+
+  it('registers the publish-due job: due every tick, no success event, the publisher tick as its run', () => {
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      jobs: Array<{ name: string; dueAfterMs: number; leaseTtlSeconds: number; successEvent: string | null; run: unknown }>;
+    };
+    const job = deps.jobs.find((j) => j.name === 'publish-due');
+    expect(job).toMatchObject({ dueAfterMs: 0, leaseTtlSeconds: 120, successEvent: null });
+    expect(job?.run).toBe(runPublishDueTick);
+  });
+
+  it('announces the publish scheduler once when it starts', () => {
+    process.env.SCHEDULER_ENABLED = 'true';
+    vi.mocked(announcePublishScheduler).mockClear();
+    startInternalScheduler();
+    expect(announcePublishScheduler).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces nothing when the scheduler is disabled', () => {
+    process.env.SCHEDULER_ENABLED = 'false';
+    vi.mocked(announcePublishScheduler).mockClear();
+    expect(startInternalScheduler()).toBeNull();
+    expect(announcePublishScheduler).not.toHaveBeenCalled();
+  });
+
+  it('wires the lease release to the release RPC', async () => {
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as { releaseLease: unknown };
+    expect(deps.releaseLease).toBe(releaseSchedulerLease);
+  });
+
+  it('a busy lease returns without reading last success and releases nothing', async () => {
+    vi.mocked(tryAcquireSchedulerLease).mockResolvedValueOnce(false);
+    vi.mocked(getSchedulerLastSuccess).mockClear();
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as {
+      acquireLease: (job: string, ttl: number, holder: string) => Promise<unknown>;
+    };
+    await expect(deps.acquireLease('post-metrics', 1800, 'h1')).resolves.toEqual({
+      acquired: false,
+    });
+    expect(getSchedulerLastSuccess).not.toHaveBeenCalled();
+    expect(releaseSchedulerLease).not.toHaveBeenCalled();
+  });
+
+  it('ticks every 60 seconds', () => {
+    process.env.SCHEDULER_ENABLED = 'true';
+    startInternalScheduler();
+    const deps = createdDeps[0] as { tickMs: number };
+    expect(deps.tickMs).toBe(60_000);
   });
 
   it('the scheduler clock injects the real Date.now', () => {

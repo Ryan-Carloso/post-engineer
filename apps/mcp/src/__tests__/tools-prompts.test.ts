@@ -19,8 +19,8 @@ const BASE_URL = 'https://api.example.test';
 const SHAPE = { source: 'own', visibility: 'public', verified: false } as const;
 
 const CATALOG = [
-  { slug: 'daily-news', title: 'Daily news becomes a video', description: 'Turn one news story into a video.', ...SHAPE },
-  { slug: 'full-setup', title: 'Full setup becomes videos', description: 'Connect accounts and publish.', ...SHAPE },
+  { slug: 'daily-news', title: 'Daily news becomes a video', ...SHAPE },
+  { slug: 'full-setup', title: 'Full setup becomes videos', ...SHAPE },
 ];
 
 const VERSION_ID = '44444444-4444-4444-8444-444444444444';
@@ -38,6 +38,20 @@ function json(status: number, body: unknown): Response {
 
 function apiResponse(url: string): Response {
   const path = new URL(url).pathname;
+  if (path === '/api/persona/list') {
+    return json(200, {
+      authenticated: true,
+      personas: [
+        {
+          id: '11111111-1111-4111-8111-111111111111',
+          name: 'Maria',
+          createdAt: '2026-01-01T00:00:00Z',
+          aiLabel: false,
+          boundAccounts: { youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [], pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [] },
+        },
+      ],
+    });
+  }
   if (path === '/api/prompts') return json(200, { success: true, prompts: CATALOG });
   const slug = decodeURIComponent(path.replace('/api/prompts/', ''));
   const entry = CATALOG.find((candidate) => candidate.slug === slug);
@@ -80,6 +94,7 @@ function textOf(result: CallToolResult | { toolResult?: unknown }): string {
 
 async function withMcpClient(run: (mcp: Client) => Promise<void>): Promise<void> {
   const server = createPostEngineerMcpServer(client());
+  fetchMock.mockClear();
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: 'test-client', version: '0.0.0' });
   await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
@@ -100,7 +115,7 @@ afterEach(() => {
 });
 
 describe('handleListPrompts', () => {
-  it('returns the API catalog as slug + title + description', async () => {
+  it('returns the API catalog as slug + title', async () => {
     const result = await handleListPrompts(client());
     expect(result.isError).toBeFalsy();
     expect(JSON.parse(textOf(result))).toEqual(CATALOG);
@@ -142,7 +157,7 @@ describe('handleListPrompts', () => {
 
   it('takes an optional query and source for list and only a slug for get', () => {
     expect(Object.keys(ListPromptsShape)).toEqual(['query', 'source']);
-    expect(Object.keys(GetPromptShape)).toEqual(['slug']);
+    expect(Object.keys(GetPromptShape)).toEqual(['slug', 'persona', 'account', 'topic']);
   });
 });
 
@@ -199,6 +214,23 @@ describe('SERVER_INSTRUCTIONS', () => {
     expect(SERVER_INSTRUCTIONS).toContain('prompts (action: get)');
     expect(SERVER_INSTRUCTIONS).toContain('instead of assembling the copy yourself');
   });
+
+  it('describes the bot flow from prompts get to the write with promptVersionId', () => {
+    expect(SERVER_INSTRUCTIONS).toContain('prompts (action: get) with persona, account and topic');
+    expect(SERVER_INSTRUCTIONS).toContain('scripts (action: create)');
+    expect(SERVER_INSTRUCTIONS).toContain('publish_existing, mode scheduled');
+    expect(SERVER_INSTRUCTIONS).toContain('noPrompt: true');
+  });
+
+  it('tells interactive sessions to ask for the niche and match by title, with no concrete slugs', () => {
+    expect(SERVER_INSTRUCTIONS).toContain('ask the user for the persona\'s niche');
+    expect(SERVER_INSTRUCTIONS).toContain('matching their title text');
+    expect(SERVER_INSTRUCTIONS).toContain('Claude Code /schedule');
+    expect(SERVER_INSTRUCTIONS).toContain('cron with claude -p');
+    expect(SERVER_INSTRUCTIONS).toContain('An unattended bot never asks');
+    expect(SERVER_INSTRUCTIONS).not.toContain('github-prs');
+    expect(SERVER_INSTRUCTIONS).not.toContain('product-story');
+  });
 });
 
 describe('prompt tools over MCP', () => {
@@ -207,7 +239,7 @@ describe('prompt tools over MCP', () => {
       const { tools } = await mcp.listTools();
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
-        'action', 'before', 'description', 'expectedCurrentVersion', 'limit', 'prompt', 'query', 'slug', 'source', 'title', 'version', 'visibility',
+        'account', 'action', 'before', 'expectedCurrentVersion', 'limit', 'persona', 'personas', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
       ]);
       expect(prompts?.inputSchema.required).toEqual(['action']);
       expect(prompts?.description).toContain('get (slug)');
@@ -260,7 +292,7 @@ describe('prompt tools over MCP', () => {
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(prompts?.description).toContain('Call this BEFORE writing copy');
       expect(prompts?.description).toContain('prompts (action: get)');
-      expect(prompts?.description).toContain("pass its versionId as promptVersionId on publish_video");
+      expect(prompts?.description).toContain("pass its versionId as promptVersionId on scripts");
     });
   });
 
@@ -282,46 +314,35 @@ describe('prompt tools over MCP', () => {
   });
 });
 
-describe('slash commands over MCP', () => {
-  it('lists the API catalog as zero-arg prompts, fetched on demand', async () => {
+describe('startup catalog and run context over MCP', () => {
+  it('does not offer the MCP prompts capability', async () => {
     await withMcpClient(async (mcp) => {
-      expect(fetchMock).not.toHaveBeenCalled();
-      const { prompts } = await mcp.listPrompts();
-      expect(prompts).toEqual(
-        CATALOG.map((entry) => ({ name: entry.slug, title: entry.title, description: entry.description })),
-      );
-      expect(toolHeaders()).toEqual(['slash_list_prompts']);
+      await expect(mcp.listPrompts()).rejects.toThrow();
     });
   });
 
-  it('returns the prompt text plus the declare-the-recipe footer as one user message', async () => {
-    await withMcpClient(async (mcp) => {
-      const result = await mcp.getPrompt({ name: 'daily-news' });
-      expect(result.messages).toEqual([
-        { role: 'user', content: { type: 'text', text: recipeRunText({ slug: 'daily-news', prompt: PROMPT_TEXT['daily-news'] ?? '', source: 'own', visibility: 'public', verified: false, versionId: VERSION_ID }) } },
-      ]);
-      expect(toolHeaders()).toEqual(['slash_get_prompt']);
-    });
+  it('appends the topic as a Context for this run block', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', topic: 'sourdough basics' });
+    const expected = `${recipeRunText({ slug: 'daily-news', prompt: PROMPT_TEXT['daily-news'] ?? '', source: 'own', visibility: 'public', verified: false, versionId: VERSION_ID })}\n\nContext for this run:\n- Topic: sourdough basics`;
+    expect(result).toEqual({ content: [{ type: 'text', text: expected }] });
   });
 
-  it('answers an unknown slug with an invalid-params error naming the valid slugs', async () => {
-    await withMcpClient(async (mcp) => {
-      await expect(mcp.getPrompt({ name: 'nope' })).rejects.toThrow('daily-news, full-setup');
-    });
+  it('appends the resolved persona to the run context', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', persona: 'Maria' });
+    const expected = `${recipeRunText({ slug: 'daily-news', prompt: PROMPT_TEXT['daily-news'] ?? '', source: 'own', visibility: 'public', verified: false, versionId: VERSION_ID })}\n\nContext for this run:\n- Persona: Maria (11111111-1111-4111-8111-111111111111)`;
+    expect(result).toEqual({ content: [{ type: 'text', text: expected }] });
   });
 
-  it('surfaces an API failure as an MCP error, never an empty list', async () => {
-    fetchMock.mockResolvedValueOnce(json(503, { success: false, error: 'down' }));
-    await withMcpClient(async (mcp) => {
-      await expect(mcp.listPrompts()).rejects.toThrow('Failed to list prompts');
-    });
+  it('rejects an unknown persona with the refs error', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', persona: 'Nobody' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('No persona named "Nobody"');
   });
 
-  it('surfaces a non-404 failure on prompts/get as an MCP error', async () => {
-    fetchMock.mockResolvedValueOnce(json(503, { success: false, error: 'down' }));
-    await withMcpClient(async (mcp) => {
-      await expect(mcp.getPrompt({ name: 'daily-news' })).rejects.toThrow('Failed to get prompt');
-    });
+  it('rejects an over-length topic instead of truncating it', async () => {
+    const result = await handleGetPrompt(client(), { slug: 'daily-news', topic: 'x'.repeat(501) });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('topic must be at most 500 characters');
   });
 });
 
@@ -332,7 +353,6 @@ describe('prompts from users', () => {
       prompt: {
         slug: 'their-prompt',
         title: 'Their prompt',
-        description: 'About',
         source,
         visibility: source === 'own' ? 'private' : 'public',
         verified,
@@ -363,25 +383,11 @@ describe('prompts from users', () => {
     fetchMock.mockResolvedValueOnce(userPrompt('own'));
     const result = await handleGetPrompt(client(), { slug: 'their-prompt' });
     expect(textOf(result)).toBe(
-      `Follow these steps.\n\nWhen you schedule a post written from this prompt with publish_video (action: publish_existing), pass promptVersionId: "${VERSION_ID}", so experiments (action: results) can compare this prompt.`,
+      `Follow these steps.\n\nWhen you schedule a post written from this prompt with scripts (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${VERSION_ID}", so experiments (action: results) can compare this prompt.`,
     );
   });
 
-  it('labels a community prompt in the slash prompt list so it is not mistaken for one of the caller own', async () => {
-    const community = { slug: 'shared', title: 'Shared', description: 'By someone', source: 'community', visibility: 'public', verified: false };
-    fetchMock.mockResolvedValueOnce(json(200, { success: true, prompts: [...CATALOG, community] }));
-    const { listSlashPrompts } = await import('../prompts.js');
-    const listed = await listSlashPrompts(client());
-    expect(listed.prompts.map((prompt) => prompt.title)).toEqual([CATALOG[0]?.title, CATALOG[1]?.title, 'Shared (community)']);
-  });
 
-  it('does not label a verified community prompt as community in the slash prompt list', async () => {
-    const verified = { slug: 'checked', title: 'Checked', description: 'By Post Engineer', source: 'community', visibility: 'public', verified: true };
-    fetchMock.mockResolvedValueOnce(json(200, { success: true, prompts: [verified] }));
-    const { listSlashPrompts } = await import('../prompts.js');
-    const listed = await listSlashPrompts(client());
-    expect(listed.prompts.map((prompt) => prompt.title)).toEqual(['Checked']);
-  });
 
   it('does not record a private prompt as a fetched recipe, so its slug never reaches the request telemetry', async () => {
     const server = createPostEngineerMcpServer(client(), 'stdio');

@@ -5,6 +5,7 @@ import {
   GetPromptVersionResponseSchema,
   ListPromptVersionsResponseSchema,
   ListPromptsResponseSchema,
+  PromptPersonasResponseSchema,
   RestorePromptVersionResponseSchema,
   type PromptVisibility,
 } from '@/lib/contracts/prompts';
@@ -20,14 +21,12 @@ export interface PromptCallFailure {
 export type PromptCall<Body> = { success: true; body: Body } | PromptCallFailure;
 
 export interface PromptDraft {
-  slug: string;
   title: string;
-  description: string;
   prompt: string;
   visibility: PromptVisibility;
 }
 
-export type PromptChanges = Partial<Omit<PromptDraft, 'slug'>>;
+export type PromptChanges = Partial<PromptDraft>;
 
 const NETWORK_FAILURE: PromptCallFailure = { success: false, status: 0, code: null };
 
@@ -103,6 +102,17 @@ export const updatePrompt = (
 
 export const deletePrompt = (slug: string): Promise<PromptCall<z.output<typeof DeleteUserPromptResponseSchema>>> =>
   call(promptPath(slug), DeleteUserPromptResponseSchema, { method: 'DELETE' });
+
+export const fetchPromptPersonas = (
+  slug: string,
+): Promise<PromptCall<z.output<typeof PromptPersonasResponseSchema>>> =>
+  call(`${promptPath(slug)}/personas`, PromptPersonasResponseSchema);
+
+export const setPromptPersonas = (
+  slug: string,
+  personaIds: string[],
+): Promise<PromptCall<z.output<typeof PromptPersonasResponseSchema>>> =>
+  call(`${promptPath(slug)}/personas`, PromptPersonasResponseSchema, { method: 'PUT', body: { personaIds } });
 
 export function promptFailureKey(failure: PromptCallFailure): TranslationKey {
   switch (failure.code) {

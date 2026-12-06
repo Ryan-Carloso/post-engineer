@@ -1,13 +1,15 @@
-// @vitest-environment node
-
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import nextConfig, { emptyServerOnlyPackages } from '../../next.config';
 import {
   __resetPostHogServerForTests,
   getPostHogServer,
   isPostHogServerConfigured,
 } from '@/lib/posthog-server';
+import { findRepoRoot } from '@/test/repo-root';
+
+const WEB_ROOT = path.join(findRepoRoot(import.meta.url), 'apps', 'web');
 
 describe('getPostHogServer (node runtime)', () => {
   const originalEnv = { ...process.env };
@@ -41,21 +43,17 @@ describe('getPostHogServer (node runtime)', () => {
   });
 
   it('is built on posthog-node, never posthog-js', () => {
-    const source = readFileSync(path.resolve(process.cwd(), 'lib/posthog-server.ts'), 'utf8');
+    const source = readFileSync(path.resolve(WEB_ROOT, 'lib/posthog-server.ts'), 'utf8');
     expect(source).not.toContain("from 'posthog-js'");
     expect(source).not.toContain('from "posthog-js"');
     expect(source).not.toMatch(/^\s*import .* from ['"]posthog-node['"]/m);
   });
 
-  it('marks the posthog-node dynamic import with webpackIgnore: true', () => {
-    const source = readFileSync(path.resolve(process.cwd(), 'lib/posthog-server.ts'), 'utf8');
-    const dynamicImports = [...source.matchAll(/import\(([\s\S]*?)\)/g)];
-    const posthogImports = dynamicImports.filter((m) => m[1].includes('posthog-node'));
-    expect(posthogImports.length).toBeGreaterThan(0);
-    for (const m of posthogImports) {
-      expect(m[1]).toMatch(/webpackIgnore:\s*true/);
-    }
+  it('loads posthog-node from node_modules on the server and leaves it out of the client and edge bundles', () => {
+    expect(nextConfig.serverExternalPackages).toContain('posthog-node');
+    expect(emptyServerOnlyPackages(undefined)).toEqual({ 'posthog-node': false });
   });
+
 });
 
 describe('isPostHogServerConfigured', () => {
@@ -143,7 +141,7 @@ describe('capture delivery (posthog-node v5 has no automatic flush)', () => {
   });
 
   it('does not pass the stale flushAt option (ignored by posthog-node v5)', () => {
-    const source = readFileSync(path.resolve(process.cwd(), 'lib/posthog-server.ts'), 'utf8');
+    const source = readFileSync(path.resolve(WEB_ROOT, 'lib/posthog-server.ts'), 'utf8');
     expect(source).not.toMatch(/flushAt\s*:/);
   });
 });

@@ -1,30 +1,3 @@
--- ============================================================================
--- Migration 025 — Per-video performance metrics
--- ----------------------------------------------------------------------------
--- WHY: to tell which content works (A/B tests on hook angle, CTA, script
--- style) we need each published video's own numbers. Until now only
--- channel-level statistics were read.
---
--- WHAT:
---   1. public.post_metrics — one snapshot per (post, provider video, window).
---      Windows: '24h' (collected 24-48h after publish) and '7d' (168-192h).
---      Counters are nullable: a provider that does not report a metric
---      stores null, never a fake 0.
---   2. public.find_post_metrics_due() — the posts each cron run measures;
---      public.post_metrics_done marks the posts already finished per window.
---   3. public.schedule_post_metrics() — wires an hourly pg_cron job that
---      POSTs the web cron endpoint /api/cron/post-metrics. Same contract as
---      migration 004: runs only when pg_cron/pg_net are available AND
---      app.cron_base_url/app.cron_secret are set; otherwise a NOTICE.
---
--- One-time production setup (after app.cron_base_url/app.cron_secret from
--- migration 004 are set):
---   select public.schedule_post_metrics();
---
--- Idempotent: safe to re-run (IF NOT EXISTS / guarded policies / unschedule
--- before schedule).
--- ============================================================================
-
 create table if not exists public.post_metrics (
   id uuid not null default gen_random_uuid() primary key,
   post_id uuid not null references public.scheduled_posts(id) on delete cascade,
@@ -44,8 +17,6 @@ create table if not exists public.post_metrics (
 create index if not exists post_metrics_user_id_idx
   on public.post_metrics (user_id, collected_at desc);
 
--- RLS: owners read their own metrics. Writes happen only from the web cron
--- route with the service role (which bypasses RLS).
 alter table public.post_metrics enable row level security;
 
 do $$
@@ -60,10 +31,6 @@ begin
   end if;
 end $$;
 
--- post_metrics_done — a post whose every video was snapshotted for a
--- window (or that has none to measure). find_post_metrics_due skips it, so
--- a finished post costs no engine read on the following hourly runs.
--- Service role only: RLS on, no policy.
 create table if not exists public.post_metrics_done (
   post_id uuid not null references public.scheduled_posts(id) on delete cascade,
   metrics_window text not null check (metrics_window in ('24h', '7d')),
@@ -73,12 +40,6 @@ create table if not exists public.post_metrics_done (
 
 alter table public.post_metrics_done enable row level security;
 
--- find_post_metrics_due — published posts inside an open snapshot window
--- not yet marked done in post_metrics_done. The web re-checks per video
--- (collected_keys), so a post where one provider failed is retried until
--- its window closes, and marked done once every video is in.
--- Windows: '24h' = 24-48h after publish, '7d' = 168-192h after publish.
--- Called only by the web cron route with the service role.
 create or replace function public.find_post_metrics_due(p_now timestamptz, p_limit integer)
 returns table (
   post_id uuid,
@@ -125,8 +86,6 @@ as $$
     )
   from due d
   order by
-    -- Posts with no snapshot at all for the window go first, so a backlog
-    -- of partially collected posts can never starve fresh ones.
     exists (
       select 1 from public.post_metrics pm
       where pm.post_id = d.id and pm.metrics_window = d.metrics_window
@@ -135,10 +94,6 @@ as $$
   limit p_limit;
 $$;
 
--- Trust boundary: reads every user's posts, so it is cron/service-role
--- only. Supabase grants new functions to anon/authenticated through default
--- privileges, so revoking PUBLIC alone is not enough. Guarded: vanilla
--- Postgres in CI has none of these roles.
 do $$
 begin
   revoke execute on function public.find_post_metrics_due(timestamptz, integer) from public;
@@ -176,9 +131,6 @@ begin
   if not exists (select 1 from pg_extension where extname = 'pg_net') then
     create extension pg_net;
   end if;
-  -- pg_cron and pg_net live in their own schemas (cron, net); qualify
-  -- explicitly since the job runs with a default search_path.
-  -- cron.unschedule raises when the job does not exist yet (first run).
   if exists (select 1 from cron.job where jobname = 'post-metrics-hourly') then
     perform cron.unschedule('post-metrics-hourly');
   end if;
@@ -200,8 +152,6 @@ begin
 end;
 $$;
 
--- Best-effort wiring at migration time: no-ops with a NOTICE when the
--- extensions or settings are missing (vanilla Postgres in CI).
 do $$
 begin
   perform public.schedule_post_metrics();

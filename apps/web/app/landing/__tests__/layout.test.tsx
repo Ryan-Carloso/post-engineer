@@ -3,7 +3,13 @@ import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { ptDictionary } from '@/lib/i18n/pt';
 import { buildFaqJsonLd } from '@/lib/seo';
+import { LANDING_FAQ_ENTRIES } from '../faq-entries';
 import LandingLayout from '../layout';
+
+const LANDING_FAQ = LANDING_FAQ_ENTRIES.map((entry) => ({
+  question: ptDictionary.landing[entry.question],
+  answer: ptDictionary.landing[entry.answer],
+}));
 
 function scriptByType(type: string): unknown {
   const scripts = [...document.querySelectorAll('script[type="application/ld+json"]')];
@@ -25,7 +31,7 @@ describe('app/landing/layout — FAQ structured data', () => {
     expect(screen.getByTestId('child')).toBeInTheDocument();
   });
 
-  it('emits one FAQPage script whose questions match the visible PT FAQ verbatim', () => {
+  it('emits one FAQPage script whose questions match every entry in the PT dictionary', () => {
     render(
       <LandingLayout>
         <span>landing</span>
@@ -36,16 +42,12 @@ describe('app/landing/layout — FAQ structured data', () => {
       mainEntity: Array<{ name: string; acceptedAnswer: { text: string } }>;
     };
     expect(jsonLd['@type']).toBe('FAQPage');
-    expect(jsonLd.mainEntity.map((item) => item.name)).toEqual([
-      ptDictionary.landing.faq1Q,
-      ptDictionary.landing.faq2Q,
-      ptDictionary.landing.faq4Q,
-    ]);
-    expect(jsonLd.mainEntity.map((item) => item.acceptedAnswer.text)).toEqual([
-      ptDictionary.landing.faq1A,
-      ptDictionary.landing.faq2A,
-      ptDictionary.landing.faq4A,
-    ]);
+    expect(jsonLd.mainEntity.map((item) => item.name)).toEqual(
+      LANDING_FAQ.map((item) => item.question),
+    );
+    expect(jsonLd.mainEntity.map((item) => item.acceptedAnswer.text)).toEqual(
+      LANDING_FAQ.map((item) => item.answer),
+    );
   });
 
   it('emits FAQPage JSON-LD identical to buildFaqJsonLd of the landing FAQ', () => {
@@ -54,13 +56,7 @@ describe('app/landing/layout — FAQ structured data', () => {
         <span>landing</span>
       </LandingLayout>,
     );
-    expect(scriptByType('FAQPage')).toEqual(
-      buildFaqJsonLd([
-        { question: ptDictionary.landing.faq1Q, answer: ptDictionary.landing.faq1A },
-        { question: ptDictionary.landing.faq2Q, answer: ptDictionary.landing.faq2A },
-        { question: ptDictionary.landing.faq4Q, answer: ptDictionary.landing.faq4A },
-      ]),
-    );
+    expect(scriptByType('FAQPage')).toEqual(buildFaqJsonLd(LANDING_FAQ));
   });
 
   it('emits FAQPage, Organization, WebSite and SoftwareApplication, one script each', () => {

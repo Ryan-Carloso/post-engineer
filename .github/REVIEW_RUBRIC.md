@@ -26,7 +26,7 @@ Use the cheapest check that can still be wrong in an interesting way.
 | --- | --- | --- |
 | Repro | A bugfix | The new test failed on the parent commit and passes on the head. Paste both outputs, or say why the parent run was impossible and grade `needs-human`. |
 | End to end | A user-visible flow (publish, schedule, login, billing screen) | The whole flow works. A unit test that mocks the flow does not satisfy this row. Web UI: drive the screen (preview-ui skill). Do not schedule a real post and do not spend tokens to take a screenshot. |
-| Property | A pure function: money, scrubbing, parsing, normalization, idempotent writes | A statement that should be unbreakable, plus generated inputs in the existing runner (pytest or vitest). Do not add Hypothesis or fast-check for a single test. Examples: refund amount never exceeds the stored charge; scrub then scrub is stable; encode then decode returns the input. |
+| Property | A pure function: scrubbing, parsing, normalization, idempotent writes | A statement that should be unbreakable, plus generated inputs in the existing runner (vitest). Do not add Hypothesis or fast-check for a single test. Examples: scrub then scrub is stable; encode then decode returns the input. |
 | Differential | A rewrite that should keep behavior | Same inputs through the old and new code. List approved differences in the test. Random or fixture inputs, not one hand-picked happy path. |
 
 Flaky or slow checks train the next agent to rerun or skip them. Fix the cause. Deleting a test, adding an unconditional skip, or swapping a value assertion for a truthiness check is a `must-fix` fail (the workflow flags the same edits).
@@ -42,28 +42,19 @@ Trigger: every pull request.
 
 ### V-2 Verifier honesty
 
-Trigger: a test file, `codecov.yml`, `apps/engine/pyproject.toml` (`fail_under`), a vitest config, or any file under `.github/scripts/verification/`, `.github/workflows/verification.yml`, `.cursor/skills/review/`, or this rubric.
+Trigger: a test file, `codecov.yml`, a vitest config, or any file under `.github/scripts/verification/`, `.github/workflows/verification.yml`, `.cursor/skills/review/`, or this rubric.
 
 - Pass: tests that changed still assert the behavior; coverage floors did not move down; no new unconditional skip, `.only`, or coverage-ignore pragma. A deleted test file is acceptable only when its product module was deleted in the same diff.
 - Fail: a test, assertion, or floor was weakened so CI would go green. Conditional skips (`skipif`, missing ffmpeg, `MPT_RUN_INTEGRATION_TESTS`) must say why, and they are `should-fix` if the reason is "it was red".
 
-### ENG-1 Engine behavior
+### PUB-1 Publish scheduler
 
-Trigger: `apps/engine/app/**`.
+Trigger: `apps/web/lib/publisher/**`, `apps/web/lib/scheduler*.ts`, or `apps/web/lib/upload/publish-content.ts`.
 
-- Pass: the diff-scoped pytest command from the evidence table was run (or the engine CI job log is quoted). Responses stay `{status, message, body}`. Exception text uses the same scrubbed form as the log line next to it (basename, not a raw path; subprocess text through `scrub_error_text`). A persona field the engine reads is forwarded on every dispatch path that exists in the diff.
-- Fail: a new branch returns `data` instead of `body`, a raw path or secret reaches a raised message, or a field is set on one dispatch path and missing on another.
+- Pass: every publish goes through the SQL slot claim and the shared publish core (the route and the scheduler both call it). A retry cannot double-post (the ledger replays a published account) and cannot skip a failure forever (attempt cap + backoff). Failure text is scrubbed (`scrubErrorText`) before it reaches logs, PostHog, Discord, the stored reason or email. Cleanup runs once the slot is terminal.
+- Fail: a publish path bypasses the claim or the ledger, a raw path or secret reaches a raised message, or an unscrubbed provider body reaches telemetry.
 
-Verification: property for a pure helper; repro for a bugfix; differential for a rewrite of an existing helper.
-
-### ENG-2 Idempotency and retries
-
-Trigger: task state, publish results, orphan requeue, or any "already done" marker in `apps/engine`.
-
-- Pass: a retry cannot double-post and cannot skip a failure forever. Empty collections are handled (`all([])` and `not any([])` are true). Terminal task states are only `-1` and `1`.
-- Fail: a marker is written before the external accept, or an empty result is treated as success.
-
-Verification: property on the empty list and on a second identical call.
+Verification: a claim/lost-claim test, a resumed-slot test that asserts the published account is not reposted, and the scrubbing unit test.
 
 ### WEB-1 Frontend
 
@@ -82,15 +73,6 @@ Trigger: `apps/web/lib/upload/**`, provider clients, or publish routes.
 - Fail: a revoked token only lands in a string, a provider check list was updated in one table and not the others, or a test posts to a live network.
 
 Verification: repro with a fake 401 / code 190 / `invalid_credentials`. Do not call a live provider.
-
-### BILL-1 Payments and tokens
-
-Trigger: `apps/web/lib/billing/**`, `charged_tokens`, `refund_batch_tokens`, batch discount, or a migration that touches those functions.
-
-- Pass: the refund uses the stored `charged_tokens` for that slot. A slot charged 0 does not call the refund RPC. Voiceover counts only when the flag is literal `true`. The batch discount is a credit after the charge (every 6th face video), and a cancel of a batch slot runs the clawback in the same transaction. `tokens_refunded=true` is written only after the refund lands. Whoever charged owns the refund.
-- Fail: the refund recomputes a price, a failed slot is given away as the free one, or the discount is applied by charging less up front.
-
-Verification: property. Generate amounts and slot counts and assert the balance never goes negative and a second identical refund does not pay twice. Name the test file in the verdict.
 
 ### DB-1 Migrations
 
@@ -112,9 +94,9 @@ Verification: quote the redaction call. For a URL fetch, a property that private
 
 ### PH-1 PostHog
 
-Trigger: `track_event`, `track_ai_request`, `posthog.capture`, or a new event property.
+Trigger: `trackApiEvent`, `posthog.capture`, or a new event property.
 
-- Pass: properties are ids, counts, and enums. Free text (`response_body`, `error`, `message`, `detail`) goes through `scrub_error_text` or `scrub_secret_values` before it is sent. Key-name redaction is not enough. `distinct_id` is the owner. Telemetry cannot raise into the request path. A new exception to the "no raw body" rule is written down next to the existing ones.
+- Pass: properties are ids, counts, and enums. Free text (`response_body`, `error`, `message`, `detail`) goes through `scrubErrorText` before it is sent. Key-name redaction is not enough. `distinct_id` is the owner. Telemetry cannot raise into the request path. A new exception to the "no raw body" rule is written down next to the existing ones.
 - Fail: an upstream body or a filesystem path is a property, or a capture sits outside a guard and can fail the user-facing call.
 
 Verification: a test that a planted secret in the message is absent from the captured properties. Quote the assertion.
@@ -130,9 +112,9 @@ Verification: name the tool, the action, and the test that invokes it.
 
 ### X-1 Cross-app contracts
 
-Trigger: a field, event name, or column read by more than one of engine, web, and mcp.
+Trigger: a field, event name, or column read by more than one of web and mcp.
 
-- Pass: every reader in the diff and the ones found by search handle the new shape. Engine payloads are read from `body`. Shared literals (prices, limits, provider lists) still match their sync test.
+- Pass: every reader in the diff and the ones found by search handle the new shape. Shared literals (prices, limits, provider lists) still match their sync test.
 - Fail: one app learned a new key and another still assumes the old shape.
 
 Verification: differential when the change claims to preserve the old payload; otherwise quote each reader.

@@ -4,10 +4,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiErrorResponse } from '@/lib/api-error';
 import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
+import { allAccountsPublished } from '@/lib/publisher/media-retention';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { accountFailure } from '@/lib/upload/account-error';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import {
   createPublishLedgerClient,
   mergePartitionResults,
@@ -23,11 +26,14 @@ import {
   createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
+import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { Provider } from './providers-validation';
 import { fieldsFor, type PublishExistingContext } from './context';
 import { ExistingMediaError } from './media-resolve';
+import { discardThumbnailUpload } from './thumbnail-media';
 import { buildExistingMediaForm } from './publish-form';
 import type { PublishExistingRequest } from './schema';
+import { warningsField } from './warnings-field';
 
 export interface AsapLedger {
   client: SupabaseClient;
@@ -45,7 +51,12 @@ export class PartialPublishError extends Error {
   readonly cause: unknown;
 
   constructor(publishes: ProviderPublish[], cause: unknown) {
-    super(cause instanceof Error ? cause.message : 'publish-existing stopped part-way through its providers');
+    super(
+      scrubErrorText(
+        cause instanceof Error ? cause.message : 'publish-existing stopped part-way through its providers',
+        200,
+      ),
+    );
     this.name = 'PartialPublishError';
     this.publishes = publishes;
     this.cause = cause;
@@ -90,6 +101,7 @@ function asapResponse(
   logId: string,
   publishes: ProviderPublish[],
   replayed: boolean,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): NextResponse {
   const derived = publishes.map((publish) => ({ ...publish, success: publish.results.some((result) => result.success) }));
   const success = derived.every((publish) => publish.success);
@@ -100,7 +112,15 @@ function asapResponse(
     success,
     replayed,
   });
-  return NextResponse.json({ success, mode: 'asap', mediaKind: input.media.kind, replayed, publishes: derived, logId });
+  return NextResponse.json({
+    success,
+    mode: 'asap',
+    mediaKind: input.media.kind,
+    replayed,
+    publishes: derived,
+    logId,
+    ...warningsField(copyWarning),
+  });
 }
 
 export function asapReplayResponse(
@@ -108,13 +128,14 @@ export function asapReplayResponse(
   userId: string,
   logId: string,
   ledger: AsapLedger,
+  copyWarning: NearDuplicateCopyWarning | null = null,
 ): NextResponse {
   const publishes = [...ledger.partitions.entries()].map(([provider, partition]) => ({
     provider,
     success: false,
     results: mergePartitionResults(partition, []),
   }));
-  return asapResponse(input, userId, logId, publishes, true);
+  return asapResponse(input, userId, logId, publishes, true, copyWarning);
 }
 
 async function publishToProvider(
@@ -130,7 +151,7 @@ async function publishToProvider(
   }
   const stopHeartbeat = ledger !== null && partition !== null ? startLedgerHeartbeat(ledger.client, partition) : null;
   try {
-    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.buffer, media.contentType);
+    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.buffer, media.contentType, ctx.thumbnail);
     let response;
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
@@ -154,7 +175,15 @@ function mediaErrorResponse(error: unknown, ctx: PublishExistingContext): NextRe
   return buildUploadErrorResponse(error, ctx.logId, ctx.startTime);
 }
 
-export async function publishHeldMedia(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<ProviderPublish[]> {
+function publishStatuses(publishes: ProviderPublish[]): Array<{ status: string }> {
+  return publishes.flatMap((publish) => publish.results.map((result) => ({ status: result.success ? 'published' : 'failed' })));
+}
+
+export async function publishHeldMedia(
+  ctx: PublishExistingContext,
+  ledger: AsapLedger | null,
+  keepMediaOnFailure = false,
+): Promise<ProviderPublish[]> {
   const { userId, input } = ctx;
   const providers: Provider[] = input.publishing.providers;
   const publishes: ProviderPublish[] = [];
@@ -169,16 +198,22 @@ export async function publishHeldMedia(ctx: PublishExistingContext, ledger: Asap
       if (ledger !== null) await releaseAsapLedger(ledger, error);
       throw error;
     }
+    let completed = false;
     try {
       for (const provider of providers) {
         publishes.push(await publishToProvider(provider, { buffer: claimed.buffer, contentType: claimed.contentType }, ctx, ledger));
       }
+      completed = true;
     } catch (error) {
       throw new PartialPublishError(publishes, error);
     } finally {
-      const { error: removeError } = await storage.remove([claimed.row.storage_path]);
-      if (removeError) {
-        logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: ctx.uploadRow.id, userId });
+      const keep = keepMediaOnFailure && !(completed && allAccountsPublished(publishStatuses(publishes)));
+      if (!keep) {
+        const { error: removeError } = await storage.remove([claimed.row.storage_path]);
+        if (removeError) {
+          logger.error('[publish-existing] claimed upload cleanup failed', removeError, { uploadId: ctx.uploadRow.id, userId });
+        }
+        if (ctx.thumbnailRow !== null) await discardThumbnailUpload(ctx.thumbnailRow, userId);
       }
     }
     return publishes;
@@ -208,7 +243,11 @@ export async function publishHeldMedia(ctx: PublishExistingContext, ledger: Asap
 export async function publishExistingMediaAsap(ctx: PublishExistingContext, ledger: AsapLedger | null): Promise<NextResponse> {
   try {
     const publishes = await publishHeldMedia(ctx, ledger);
-    return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false);
+    const anyPublished = publishes.some((publish) => publish.results.some((result) => result.success));
+    if (anyPublished && ctx.input.scriptId !== undefined) {
+      await markVideoScriptUsed(ctx.supabase, ctx.userId, ctx.input.scriptId, 'publish-existing');
+    }
+    return asapResponse(ctx.input, ctx.userId, ctx.logId, publishes, false, ctx.copyWarning);
   } catch (error) {
     return mediaErrorResponse(error, ctx);
   }

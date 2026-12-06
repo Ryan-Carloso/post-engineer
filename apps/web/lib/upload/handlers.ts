@@ -2,10 +2,10 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata } from '@/lib/youtube';
+import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
-import { ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
+import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
 import { withUploadTimeout } from '@/lib/timeout';
 import {
   getSocialAccountTokens,
@@ -20,6 +20,11 @@ import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/
 import { httpStatusOf, rememberDeadCredential, reportAccountUnauthorized } from './account-unauthorized';
 import { TokenDecryptError } from '@/lib/token-crypto';
 import { classifyUploadAccountError } from '@/lib/upload/account-error';
+import { uploadErrorStatus } from '@/lib/upload/upload-error-status';
+import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
+import { postInstagramFirstComment } from '@/lib/first-comment/instagram';
+import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
+import { attemptThumbnail, readThumbnailField } from '@/lib/upload/youtube-thumbnail';
 import type { OAuth2Client } from 'google-auth-library';
 
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
@@ -46,6 +51,7 @@ export async function getAuthenticatedClient(
     tokens = result.tokens;
   } catch (error) {
     if (error instanceof TokenDecryptError) rememberDeadCredential('youtube', accountId, ownerUserId);
+    else if (!(error instanceof AccountNotFoundError)) throw error;
     throw new AuthError(
       `Account ${accountId} not found for the API key owner. Start the OAuth flow first`,
       'account_not_found',
@@ -131,6 +137,9 @@ export async function handleYoutubeUpload(
   if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
     throw new ValidationError('Invalid aiLabel. Use "true" or "false"', 'aiLabel');
   }
+  const firstComment = readFirstCommentField(formData);
+  if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
+  const thumbnail = await readThumbnailField(formData);
   const metadata = {
     title: title.trim(),
     description: description.trim(),
@@ -162,12 +171,23 @@ export async function handleYoutubeUpload(
         duration: Date.now() - accountStart,
       });
 
+      const thumbnailOutcome = await attemptThumbnail({ accountId, videoId: uploadResult.id, thumbnail }, (bytes) =>
+        setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes),
+      );
+      const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstComment.text }, async (text) => {
+        const { token } = await oauth2Client.getAccessToken();
+        if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the comment', 'invalid_token');
+        await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text });
+        return 'posted';
+      });
+      const warnings = [...(commentOutcome.warnings ?? []), ...(thumbnailOutcome.warnings ?? [])];
       results.push({
         accountId,
         success: true,
         videoId: uploadResult.id,
         videoUrl: uploadResult.url,
         uploadDuration: durationStr,
+        ...(warnings.length > 0 ? { warnings } : {}),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown upload error';
@@ -223,6 +243,8 @@ export async function handleInstagramUpload(
   if (typeof captionRaw !== 'string' || captionRaw.trim() === '') {
     throw new ValidationError('Caption is required', 'caption');
   }
+  const firstComment = readFirstCommentField(formData);
+  if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
 
   const storagePathRaw = formData.get('videoStoragePath');
   let publicUrl: string;
@@ -318,6 +340,12 @@ export async function handleInstagramUpload(
         postId: published.postId,
         mediaId: published.mediaId,
         permalink: published.permalink,
+        ...(await attemptFirstComment({ provider: 'instagram', accountId: igUserId, text: firstComment.text }, async (text) => {
+          const accessToken = tokens.access_token;
+          if (typeof accessToken !== 'string') throw new InstagramApiError('Instagram token not found', 401);
+          await postInstagramFirstComment({ accessToken, mediaId: published.postId, text });
+          return 'posted';
+        })),
       });
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown publishing error';
@@ -399,6 +427,6 @@ export function buildUploadErrorResponse(
       metadata: { duration },
       suggestions,
     },
-    { status: isValidationError ? 400 : isInstagramError ? (error.statusCode || 500) : isAuthError ? 401 : 500 },
+    { status: uploadErrorStatus(error) },
   );
 }

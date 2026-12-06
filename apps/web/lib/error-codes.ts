@@ -1,3 +1,5 @@
+import { DISCORD_INVITE_URL } from '@/lib/public-links';
+
 export const ERROR_CODES = {
   PERSONA_NOT_FOUND: 'PERSONA_NOT_FOUND',
   PERSONA_ACCESS_DENIED: 'PERSONA_ACCESS_DENIED',
@@ -9,9 +11,13 @@ export const ERROR_CODES = {
   PERSONA_NO_BOUND_ACCOUNTS: 'PERSONA_NO_BOUND_ACCOUNTS',
   SCHEDULE_OUT_OF_RANGE: 'SCHEDULE_OUT_OF_RANGE',
   VALIDATION_FAILED: 'VALIDATION_FAILED',
-  TRIAL_EXPIRED: 'TRIAL_EXPIRED',
+  BETA_ACCESS_REQUIRED: 'BETA_ACCESS_REQUIRED',
+  SUBSCRIPTION_INACTIVE: 'SUBSCRIPTION_INACTIVE',
+  MONTHLY_POST_LIMIT_REACHED: 'MONTHLY_POST_LIMIT_REACHED',
   SLOT_EXPIRED: 'SLOT_EXPIRED',
   SLOT_NOT_AWAITING_APPROVAL: 'SLOT_NOT_AWAITING_APPROVAL',
+  SLOT_NOT_RETRYABLE: 'SLOT_NOT_RETRYABLE',
+  MEDIA_EXPIRED: 'MEDIA_EXPIRED',
   BLUESKY_CREDENTIAL_REJECTED: 'BLUESKY_CREDENTIAL_REJECTED',
   THREESPEAK_CREDENTIAL_REJECTED: 'THREESPEAK_CREDENTIAL_REJECTED',
   TELEGRAM_TOKEN_REJECTED: 'TELEGRAM_TOKEN_REJECTED',
@@ -29,6 +35,11 @@ export const ERROR_CODES = {
   PROMPT_SLUG_TAKEN: 'PROMPT_SLUG_TAKEN',
   PROMPT_VERSION_NOT_FOUND: 'PROMPT_VERSION_NOT_FOUND',
   PROMPT_VERSION_CONFLICT: 'PROMPT_VERSION_CONFLICT',
+  SCRIPT_NOT_FOUND: 'SCRIPT_NOT_FOUND',
+  SCRIPT_STATE_CONFLICT: 'SCRIPT_STATE_CONFLICT',
+  SCRIPT_SOURCE_UNVERIFIED: 'SCRIPT_SOURCE_UNVERIFIED',
+  SCRIPT_SOURCES_MISSING: 'SCRIPT_SOURCES_MISSING',
+  SCRIPT_APPROVAL_OWNER_ONLY: 'SCRIPT_APPROVAL_OWNER_ONLY',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -44,9 +55,13 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_NO_BOUND_ACCOUNTS: 'This persona has no accounts bound. Bind at least one account before scheduling.',
   SCHEDULE_OUT_OF_RANGE: 'Publishing must be scheduled between {minHours} hours and {maxDays} days from now.',
   VALIDATION_FAILED: 'Request validation failed.',
-  TRIAL_EXPIRED: 'Your free trial has ended. Contact us to keep scheduling and publishing.',
+  BETA_ACCESS_REQUIRED: `Every free beta seat is taken, so this account cannot publish yet. Join the Discord for the next free seat: ${DISCORD_INVITE_URL}`,
+  SUBSCRIPTION_INACTIVE: 'Your subscription is not active. Contact us to keep scheduling and publishing.',
+  MONTHLY_POST_LIMIT_REACHED: 'This account published its {limit} beta posts for this month. Publishing reopens on the first day of next month (UTC).',
   SLOT_EXPIRED: 'The scheduled time for this post has passed. Move it to a new time, then approve it.',
   SLOT_NOT_AWAITING_APPROVAL: 'Only an awaiting-approval slot can be approved or rejected.',
+  SLOT_NOT_RETRYABLE: 'Only a failed or partly failed post can be retried.',
+  MEDIA_EXPIRED: 'The media of this post expired. Schedule the post again.',
   BLUESKY_CREDENTIAL_REJECTED: 'Invalid Bluesky handle or app password.',
   THREESPEAK_CREDENTIAL_REJECTED: 'Invalid Hive username or posting key.',
   TELEGRAM_TOKEN_REJECTED: 'Telegram rejected the bot token. Copy a fresh token from @BotFather and try again.',
@@ -64,9 +79,15 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
     'This video upload is already scheduled. An upload publishes once: schedule it to every network in one call, or upload it again.',
   MCP_VERSION_MISMATCH: 'This post-engineer-mcp version does not match the server. Restart the MCP with the version the server requires.',
   PROMPT_NOT_FOUND: 'Unknown prompt slug.',
-  PROMPT_SLUG_TAKEN: 'You already have a prompt with this slug, or another public prompt uses it.',
+  PROMPT_SLUG_TAKEN: 'Another public prompt already uses this prompt address.',
   PROMPT_VERSION_NOT_FOUND: 'Unknown prompt version.',
   PROMPT_VERSION_CONFLICT: 'The prompt changed since you loaded it. Reload and try again.',
+  SCRIPT_NOT_FOUND: 'Unknown script.',
+  SCRIPT_STATE_CONFLICT: 'The script is not in a state that allows this change.',
+  SCRIPT_SOURCE_UNVERIFIED: 'A source could not be checked: its page must be public, answer 200 and contain the excerpt word for word.',
+  SCRIPT_SOURCES_MISSING: 'This script has no verified sources, so it cannot be approved. Reject it and write it again with sources.',
+  SCRIPT_APPROVAL_OWNER_ONLY:
+    'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.',
 };
 
 export function errorMessage(code: ErrorCode): string {

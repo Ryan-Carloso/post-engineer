@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from './providers.js';
+import { RETENTION_DROP_PHASES } from './retention-drop.js';
 
 export const METRICS_WINDOWS = ['24h', '7d', '28d'] as const;
 export type MetricsWindow = (typeof METRICS_WINDOWS)[number];
@@ -8,7 +9,6 @@ export type MetricsWindow = (typeof METRICS_WINDOWS)[number];
 export const METRICS_NONE = '^@none';
 
 export const METRICS_FILTER_MAX_LENGTH = 200;
-
 
 export const YOUTUBE_VIDEO_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
@@ -19,7 +19,7 @@ export function isAnalyticsStatus(value: unknown): value is AnalyticsStatus {
   return typeof value === 'string' && (ANALYTICS_STATUSES as readonly string[]).includes(value);
 }
 
-export const COVERAGE_REASONS = ['pending', 'retrying', 'missed', 'no-target', 'publish-failed'] as const;
+const COVERAGE_REASONS = ['pending', 'retrying', 'missed', 'no-target', 'publish-failed'] as const;
 export type CoverageReason = (typeof COVERAGE_REASONS)[number];
 
 export function isCoverageReason(value: unknown): value is CoverageReason {
@@ -133,25 +133,25 @@ export function parseRetentionCurveQuery(
   return { account: account[0], video: video[0] };
 }
 
-export const MetricsQueryParamsSchema = z.strictObject({
+const MetricsQueryParamsSchema = z.strictObject({
   window: z.string().optional(),
   persona: z.string().optional(),
   account: z.string().optional(),
   provider: z.string().optional(),
 });
 
-export const Last24hQueryParamsSchema = z.strictObject({
+const Last24hQueryParamsSchema = z.strictObject({
   persona: z.string().optional(),
   account: z.string().optional(),
   provider: z.string().optional(),
 });
 
-export const RetentionCurveQuerySchema = z.strictObject({
+const RetentionCurveQuerySchema = z.strictObject({
   account: z.string(),
   video: z.string(),
 });
 
-export const MetricsRowSchema = z.object({
+const PostCountsShape = {
   postId: z.string(),
   personaId: z.string().nullable(),
   provider: z.enum(SOCIAL_PROVIDERS),
@@ -162,6 +162,10 @@ export const MetricsRowSchema = z.object({
   likes: z.number().nullable(),
   comments: z.number().nullable(),
   saves: z.number().nullable(),
+};
+
+export const MetricsRowSchema = z.object({
+  ...PostCountsShape,
   analyticsViews: z.number().nullable(),
   engagedViews: z.number().nullable(),
   stayedToWatchPct: z.number().nullable(),
@@ -174,7 +178,7 @@ export const MetricsRowSchema = z.object({
 });
 export type MetricsRowView = z.infer<typeof MetricsRowSchema>;
 
-export const CoverageItemSchema = z.object({
+const CoverageItemSchema = z.object({
   postId: z.string(),
   personaId: z.string().nullable(),
   provider: z.enum(SOCIAL_PROVIDERS),
@@ -187,29 +191,31 @@ export const CoverageItemSchema = z.object({
 });
 export type CoverageItem = z.infer<typeof CoverageItemSchema>;
 
+const CoverageNetworkTotalSchema = z.object({
+  provider: z.enum(SOCIAL_PROVIDERS),
+  collected: z.number().int().nonnegative(),
+  waiting: z.number().int().nonnegative(),
+  missed: z.number().int().nonnegative(),
+  noTarget: z.number().int().nonnegative(),
+  publishFailed: z.number().int().nonnegative(),
+});
+export type CoverageNetworkTotal = z.infer<typeof CoverageNetworkTotalSchema>;
+
 export const MetricsResponseSchema = z.object({
   success: z.literal(true),
   rows: z.array(MetricsRowSchema),
   truncated: z.boolean(),
   coverage: z.array(CoverageItemSchema),
+  coverageByNetwork: z.array(CoverageNetworkTotalSchema),
   coverageTruncated: z.boolean(),
   asOf: z.string().nullable(),
 });
 export type MetricsResponse = z.infer<typeof MetricsResponseSchema>;
 
-export const LAST_24H_BASELINES = ['reading', 'lifetime'] as const;
+const LAST_24H_BASELINES = ['reading', 'lifetime'] as const;
 
-export const Last24hRowSchema = z.object({
-  postId: z.string(),
-  personaId: z.string().nullable(),
-  provider: z.enum(SOCIAL_PROVIDERS),
-  accountId: z.string(),
-  externalId: z.string(),
-  publishedAt: z.string(),
-  views: z.number().nullable(),
-  likes: z.number().nullable(),
-  comments: z.number().nullable(),
-  saves: z.number().nullable(),
+const Last24hRowSchema = z.object({
+  ...PostCountsShape,
   baseline: z.enum(LAST_24H_BASELINES),
   collectedAt: z.string(),
   baselineCollectedAt: z.string().nullable(),
@@ -235,16 +241,26 @@ export const Last24hResponseSchema = z.object({
 });
 export type Last24hResponse = z.infer<typeof Last24hResponseSchema>;
 
-export const RetentionPointSchema = z.object({
+const RetentionPointSchema = z.object({
   ratio: z.number(),
   audienceWatchRatio: z.number(),
   relativeRetentionPerformance: z.number().nullable(),
 });
 export type RetentionPoint = z.infer<typeof RetentionPointSchema>;
 
+const RetentionDropSchema = z.object({
+  atRatio: z.number(),
+  atSeconds: z.number().nullable(),
+  fromWatch: z.number(),
+  toWatch: z.number(),
+  phase: z.enum(RETENTION_DROP_PHASES),
+});
+export type RetentionDrop = z.infer<typeof RetentionDropSchema>;
+
 export const RetentionCurveResponseSchema = z.object({
   success: z.literal(true),
   points: z.array(RetentionPointSchema),
+  drop: RetentionDropSchema.nullable(),
   startDate: z.string(),
   endDate: z.string(),
   provisional: z.boolean(),

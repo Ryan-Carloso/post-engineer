@@ -3,7 +3,6 @@ import { promptDetail } from '../support/prompt-mocks';
 const DAILY_NEWS = {
   slug: 'daily-news',
   title: 'Daily news becomes a video',
-  description: 'Turn one news story of the day into one persona video.',
   source: 'community',
   visibility: 'public',
   verified: true,
@@ -26,18 +25,17 @@ function stubPrompts() {
 }
 
 describe('Prompts hub', () => {
-  it('lists the public prompts from the API with links to their detail pages', () => {
-    stubPrompts();
+  it('tells the visitor the agent finds prompts on its own via MCP', () => {
     visitEnglish('/recipes');
-    cy.contains('h1', 'Get your prompts').should('be.visible');
-    cy.wait('@listPrompts');
-    cy.get('[data-testid="public-prompts-section"]')
-      .scrollIntoView()
-      .within(() => {
-        cy.contains('Daily news becomes a video').should('be.visible');
-        cy.contains('Verified').should('be.visible');
-        cy.get('a[href="/recipes/daily-news"]').should('be.visible');
-      });
+    cy.contains('h1', 'Prompts').should('be.visible');
+    cy.contains('Your agent finds the right prompt on its own via MCP').should('be.visible');
+    cy.get('[data-testid="public-prompts-section"]').should('not.exist');
+  });
+
+  it('tells a Portuguese visitor the agent finds prompts on its own via MCP', () => {
+    cy.visit('/recipes');
+    cy.contains('Seu agente encontra o prompt certo sozinho via MCP').should('be.visible');
+    cy.get('[data-testid="public-prompts-section"]').should('not.exist');
   });
 
   it('shows a signed-out visitor the sign-in step and the setup prompt', () => {
@@ -46,28 +44,10 @@ describe('Prompts hub', () => {
     cy.get('[data-testid="recipes-sign-in-cta"]')
       .should('be.visible')
       .and('have.attr', 'href', '/login?next=/recipes');
-    cy.get('[data-testid="generate-api-key-btn"]').should('not.exist');
+    cy.get('[data-testid="create-api-key-form"]').should('not.exist');
     cy.get('[data-testid="mcp-install-prompt"]')
       .scrollIntoView()
       .should('contain', '<MY_API_KEY>');
-  });
-
-  it('copies a public prompt straight from its card', () => {
-    stubPrompts();
-    cy.visit('/recipes', {
-      onBeforeLoad(win) {
-        win.localStorage.setItem('social-hub-locale', 'en');
-        cy.stub(win.navigator.clipboard, 'writeText').resolves();
-      },
-    });
-    cy.wait('@listPrompts');
-    cy.get('[data-testid="user-prompt-daily-news"]')
-      .scrollIntoView()
-      .within(() => {
-        cy.contains('button', 'Copy').click();
-        cy.wait('@getPrompt');
-        cy.contains('button', 'Copied!').should('be.visible');
-      });
   });
 
   it('redirects the old /api-keys page to the hub', () => {

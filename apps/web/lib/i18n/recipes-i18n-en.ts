@@ -1,5 +1,5 @@
 export const recipesI18nEn = {
-  title: 'Get your prompts',
+  title: 'Prompts',
   subtitle:
       'Persona videos, published by your agent. MCP-first: create your key, install the MCP, and send the post.',
   whyMcpTitle: 'Why MCP-first?',
@@ -20,10 +20,8 @@ export const recipesI18nEn = {
       'It connects your agent to your account. You can create several, one per agent.',
   stepSetupTitle: 'Send the setup prompt to your agent',
   stepSetupHint:
-      'Paste it into Claude, Cursor, OpenCode, or any agent: it installs the Post Engineer MCP server. If you just created a key, it is already filled in.',
-  stepRecipesTitle: 'Public prompts',
-  stepRecipesHint: 'Once set up, copy a prompt and paste it into your agent.',
-  noPublicPrompts: 'No public prompts yet.',
+      'Paste it into Claude, Cursor, OpenCode, or any agent: it installs the Post Engineer MCP server. The prompt never carries your key: put the key in your agent configuration yourself.',
+  agentFindsPrompts: 'Your agent finds the right prompt on its own via MCP — just ask for the copy you need.',
   signInCta: 'Sign in or create an account',
   signInHint: 'Sign in to create your API key. The setup prompt and the recipes below use it.',
 } as const;

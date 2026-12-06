@@ -1,21 +1,23 @@
 import { dirname } from 'path'
 import { fileURLToPath } from 'url'
-import { FlatCompat } from '@eslint/eslintrc'
+import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
+import nextTypescript from 'eslint-config-next/typescript'
 import tailwind from 'eslint-plugin-tailwindcss'
+import { commentsPlugin, GENERATED_FILES } from '../../.github/scripts/comments/eslint-no-comments.mjs'
+import { VENDORED_CALENDARCN_FILES } from '../../.github/scripts/file-size/vendored-calendarcn.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
 
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-})
-
 const eslintConfig = [
-  ...compat.extends('next/core-web-vitals', 'next/typescript'),
+  ...nextCoreWebVitals,
+  ...nextTypescript,
   {
     files: ['**/*.ts', '**/*.tsx', '**/*.js', '**/*.jsx', '**/*.svelte', '**/*.vue'],
+    linterOptions: { noInlineConfig: true },
     plugins: {
       tailwindcss: tailwind,
+      local: commentsPlugin,
     },
     settings: {
       tailwindcss: {
@@ -34,7 +36,8 @@ const eslintConfig = [
         },
       ],
       'no-unused-vars': 'off',
-      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-expect-error': false }],
+      '@typescript-eslint/ban-ts-comment': ['error', { 'ts-expect-error': true }],
+      '@typescript-eslint/no-namespace': ['error', { allowDeclarations: true }],
       'no-unused-expressions': [
         'error',
         {
@@ -53,6 +56,8 @@ const eslintConfig = [
       ],
       indent: ['error', 2, { SwitchCase: 1 }],
       '@typescript-eslint/no-explicit-any': 'error',
+      'local/no-comments': 'error',
+      eqeqeq: ['error', 'always'],
       '@typescript-eslint/no-non-null-assertion': 'warn',
       ...tailwind.configs.recommended.rules,
       'tailwindcss/no-custom-classname': [
@@ -69,6 +74,10 @@ const eslintConfig = [
         },
       ],
     },
+  },
+  {
+    files: [...GENERATED_FILES, 'lib/contracts/**', ...[...VENDORED_CALENDARCN_FILES].map((file) => file.replace(/^apps\/web\//, ''))],
+    rules: { 'local/no-comments': 'off', eqeqeq: 'off' },
   },
   {
     files: ['**/__tests__/**/*.tsx'],

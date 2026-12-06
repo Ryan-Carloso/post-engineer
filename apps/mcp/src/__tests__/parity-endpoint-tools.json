@@ -89,24 +89,6 @@
       "action": "retention_curve"
     }
   ],
-  "POST /api/share-links": [
-    {
-      "tool": "insights",
-      "action": "share_link_create"
-    }
-  ],
-  "GET /api/share-links": [
-    {
-      "tool": "insights",
-      "action": "share_link_list"
-    }
-  ],
-  "DELETE /api/share-links/[id]": [
-    {
-      "tool": "insights",
-      "action": "share_link_revoke"
-    }
-  ],
   "GET /api/pinterest/boards": [
     {
       "tool": "accounts",
@@ -147,6 +129,12 @@
     {
       "tool": "schedules",
       "action": "delete_slot"
+    }
+  ],
+  "POST /api/schedule/slots/[slotId]/retry": [
+    {
+      "tool": "schedules",
+      "action": "retry_slot"
     }
   ],
   "GET /api/schedule/status": [
@@ -269,10 +257,76 @@
       "action": "restore"
     }
   ],
+  "GET /api/prompts/[slug]/personas": [
+    {
+      "tool": "prompts",
+      "action": "personas"
+    }
+  ],
+  "PUT /api/prompts/[slug]/personas": [
+    {
+      "tool": "prompts",
+      "action": "link_personas"
+    }
+  ],
   "GET /api/experiments": [
     {
       "tool": "experiments",
       "action": "results"
+    }
+  ],
+  "GET /api/scripts": [
+    {
+      "tool": "scripts",
+      "action": "list"
+    }
+  ],
+  "POST /api/scripts": [
+    {
+      "tool": "scripts",
+      "action": "create"
+    }
+  ],
+  "GET /api/scripts/[id]": [
+    {
+      "tool": "scripts",
+      "action": "get"
+    }
+  ],
+  "POST /api/scripts/[id]/review": [
+    {
+      "tool": "scripts",
+      "action": "review"
+    }
+  ],
+  "POST /api/scripts/[id]/release": [
+    {
+      "tool": "scripts",
+      "action": "release"
+    }
+  ],
+  "POST /api/scripts/claim": [
+    {
+      "tool": "scripts",
+      "action": "next"
+    }
+  ],
+  "GET /api/pipeline/posts": [
+    {
+      "tool": "pipeline_posts",
+      "action": "list"
+    }
+  ],
+  "POST /api/pipeline/posts": [
+    {
+      "tool": "pipeline_posts",
+      "action": "create"
+    }
+  ],
+  "PATCH /api/pipeline/posts/[id]": [
+    {
+      "tool": "pipeline_posts",
+      "action": "update_status"
     }
   ]
 }

@@ -69,11 +69,14 @@ vi.mock('@/lib/i18n/provider', () => ({
         'onboarding.step3Step3': 'Say what to publish and when.',
         'onboarding.step3SetupLink': 'Open the setup prompt',
         'onboarding.step3Done': 'I connected my agent',
-        'onboarding.step4Title': 'Your tokens',
-        'onboarding.step4Body': 'Talk to us and get 3 free tokens. No automatic purchase yet.',
-        'onboarding.talkToUs': 'Talk to us',
+        'onboarding.step4Title': 'All set',
+        'onboarding.step4Body': 'Questions? Message us on WhatsApp or Discord. Enjoying Post Engineer? Leave a star on GitHub.',
         'onboarding.startPublishing': 'Start publishing',
-        'onboarding.step4Whatsapp': "Hi! I'd like my 3 free Post Engineer tokens.",
+        'pricing.whatsappHelp': 'Hi, I need help with Post Engineer.',
+        'access.communityQuestions': 'Questions? Talk to us',
+        'access.communityWhatsapp': 'WhatsApp',
+        'access.communityDiscord': 'Discord',
+        'access.communityStar': 'Star on GitHub',
       };
       let out = dict[key] ?? key;
       if (vars) {
@@ -115,8 +118,6 @@ import {
 import { ONBOARDING_WIZARD_SEEN_KEY, ONBOARDING_WIZARD_SEEN_METADATA_KEY } from '@/lib/onboarding-wizard-keys';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
-const WHATSAPP_ENV = 'NEXT_PUBLIC_WHATSAPP_NUMBER';
-const TEST_NUMBER = '15551234567';
 const PROVIDERS = ['YouTube', 'Instagram', 'Bluesky', 'LinkedIn', 'Threads', 'Facebook', 'Pinterest', 'Fanvue', '3Speak', 'Rumble'];
 
 function renderWizard() {
@@ -136,7 +137,6 @@ describe('OnboardingWizard first visit', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useOnboardingWizardStore.setState({ isOpen: false, step: 1 });
-    vi.stubEnv(WHATSAPP_ENV, TEST_NUMBER);
     mockGetUser.mockReset();
     mockUpdateUser.mockReset();
     accountMetadata({ name: 'A' });
@@ -204,8 +204,8 @@ describe('OnboardingWizard first visit', () => {
     expect(within(dialog).getByText('Say what to publish and when.')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'I connected my agent' }));
-    expect(within(dialog).getByText('Your tokens')).toBeInTheDocument();
-    expect(within(dialog).getByText('Talk to us and get 3 free tokens. No automatic purchase yet.')).toBeInTheDocument();
+    expect(within(dialog).getByText('All set')).toBeInTheDocument();
+    expect(within(dialog).getByText('Questions? Message us on WhatsApp or Discord. Enjoying Post Engineer? Leave a star on GitHub.')).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole('button', { name: 'Start publishing' }));
     await waitFor(() => {
@@ -333,7 +333,6 @@ describe('OnboardingWizard step 2', () => {
   beforeEach(() => {
     window.localStorage.clear();
     openAtStep(2);
-    vi.stubEnv(WHATSAPP_ENV, TEST_NUMBER);
     installStep2Mocks();
     vi.mocked(notifyIfSessionExpired).mockClear();
   });
@@ -620,7 +619,6 @@ describe('OnboardingWizard step 3', () => {
   beforeEach(() => {
     window.localStorage.clear();
     openAtStep(3);
-    vi.stubEnv(WHATSAPP_ENV, TEST_NUMBER);
   });
 
   afterEach(() => {
@@ -646,22 +644,29 @@ describe('OnboardingWizard step 4', () => {
     vi.unstubAllEnvs();
   });
 
-  it('links Talk to us to WhatsApp and email', async () => {
-    vi.stubEnv(WHATSAPP_ENV, TEST_NUMBER);
+  it('sends questions to WhatsApp or Discord and asks for a GitHub star', async () => {
     renderWizard();
     await screen.findByRole('dialog');
-    const wa = screen.getByTestId('onboarding-whatsapp-cta');
-    expect(wa).toHaveAttribute('href', expect.stringContaining(`https://wa.me/${TEST_NUMBER}`));
-    expect(wa.getAttribute('href')).toContain(encodeURIComponent("Hi! I'd like my 3 free Post Engineer tokens."));
-    expect(screen.getByTestId('onboarding-email-cta')).toHaveAttribute('href', 'mailto:madebyryandev@gmail.com');
+    expect(screen.getByRole('dialog')).toHaveTextContent('Leave a star on GitHub');
+    const wa = screen.getByTestId('community-whatsapp');
+    expect(wa).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
+    expect(wa.getAttribute('href')).toContain(encodeURIComponent('Hi, I need help with Post Engineer.'));
+    expect(screen.getByTestId('community-discord')).toHaveAttribute('href', 'https://discord.gg/ukmCXMCDJ');
+    expect(screen.getByTestId('community-github-star')).toHaveAttribute('href', 'https://github.com/Ryan-Carloso/post-engineer');
+    expect(screen.getByTestId('community-github-star')).toHaveTextContent('Star on GitHub');
+  });
+});
+
+describe('OnboardingWizard step 4 contact links', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    openAtStep(4);
   });
 
-  it('hides the WhatsApp button when the support number is not configured', async () => {
-    vi.stubEnv(WHATSAPP_ENV, undefined);
+  it('always renders the WhatsApp button with the built-in number', async () => {
     renderWizard();
     await screen.findByRole('dialog');
-    expect(screen.queryByTestId('onboarding-whatsapp-cta')).not.toBeInTheDocument();
-    expect(screen.getByTestId('onboarding-email-cta')).toHaveAttribute('href', 'mailto:madebyryandev@gmail.com');
+    expect(screen.getByTestId('community-whatsapp').getAttribute('href')).toMatch(/^https:\/\/wa\.me\/351962248268\?text=/);
   });
 });
 
@@ -669,7 +674,6 @@ describe('OnboardingWizardButton', () => {
   beforeEach(() => {
     window.localStorage.clear();
     useOnboardingWizardStore.setState({ isOpen: false, step: 1 });
-    vi.stubEnv(WHATSAPP_ENV, TEST_NUMBER);
   });
 
   afterEach(() => {

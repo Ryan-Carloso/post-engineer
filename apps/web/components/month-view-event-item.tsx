@@ -14,6 +14,10 @@ import {
   EVENT_FOCUS_RING_CLASS,
 } from "./calendar-event-item";
 import {
+  AWAITING_APPROVAL_TINT_CLASS,
+  eventStatusNote,
+} from "./event-status-mark";
+import {
   formatTime,
   getEventLabel,
   isDeclinedByViewer,
@@ -109,6 +113,7 @@ export function MonthViewEventItem({
   const startTimeLabel = formatTime(event.start, hourCycle, locale);
   /** Declined by the viewer: no color accent, struck-through text */
   const isDeclined = isDeclinedByViewer(event);
+  const showsApproval = eventStatusNote(event).length > 0 && !isDeclined;
 
   function handleClick(e: React.MouseEvent) {
     e.stopPropagation();
@@ -143,6 +148,7 @@ export function MonthViewEventItem({
       aria-pressed={isSelected}
       {...(!isGhost && !isDragging && detailsTriggerProps)}
       data-event-id={isGhost || isDragging ? undefined : event.id}
+      data-awaiting-approval={showsApproval ? "true" : undefined}
       onClick={handleClick}
       onContextMenu={handleContextMenu}
       onPointerDown={handlePointerDown}
@@ -156,7 +162,8 @@ export function MonthViewEventItem({
         "focus-visible:relative",
         EVENT_FOCUS_RING_CLASS,
         isSelected && "bg-accent z-20",
-        eventIsPast && "opacity-50",
+        showsApproval && !isSelected && AWAITING_APPROVAL_TINT_CLASS,
+        eventIsPast && "opacity-70",
         isGhost && "opacity-30 pointer-events-none",
         className,
       )}
@@ -164,7 +171,7 @@ export function MonthViewEventItem({
       {/* Colored left border, kept as a gap when declined */}
       <div
         className={cn(
-          "w-[3px] self-stretch shrink-0 rounded-l-sm",
+          "w-1 self-stretch shrink-0 rounded-l-sm",
           isDeclined ? "bg-transparent" : borderColor,
         )}
       />
@@ -182,9 +189,9 @@ export function MonthViewEventItem({
         timeLabel={startTimeLabel}
         className={MONTH_ITEM_SLOT_CLASS}
         fallback={
-          <span className="text-[0.6875rem] leading-tight truncate pl-1 pr-1">
+          <span className="truncate pl-1.5 pr-1 text-xs leading-tight">
             <span
-              className={cn(timeColor, isDeclined && DECLINED_EVENT_TEXT_CLASS)}
+              className={cn("font-semibold", timeColor, isDeclined && DECLINED_EVENT_TEXT_CLASS)}
             >
               {startTimeLabel}
             </span>{" "}

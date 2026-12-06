@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { COMPARISON_LABELS } from '../contracts/experiments.js';
+import { findRepoRoot } from './repo-root.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const comparison = readFileSync(join(here, '..', '..', '..', 'web', 'lib', 'experiments', 'prompt-comparison.ts'), 'utf8');
-const description = readFileSync(join(here, '..', 'intent-content.ts'), 'utf8');
-const instructions = readFileSync(join(here, '..', 'server-instructions.ts'), 'utf8');
-const readme = readFileSync(join(here, '..', '..', 'README.md'), 'utf8');
+const repoRoot = findRepoRoot(import.meta.url);
+const comparison = readFileSync(join(repoRoot, 'apps', 'web', 'lib', 'experiments', 'prompt-comparison.ts'), 'utf8');
+const description = readFileSync(join(repoRoot, 'apps', 'mcp', 'src', 'intent-content.ts'), 'utf8');
+const instructions = readFileSync(join(repoRoot, 'apps', 'mcp', 'src', 'server-instructions.ts'), 'utf8');
+const readme = readFileSync(join(repoRoot, 'apps', 'mcp', 'README.md'), 'utf8');
 
 function recommendedVideos(): number {
   const match = /export const RECOMMENDED_VIDEOS_PER_PROMPT = (\d+);/.exec(comparison);

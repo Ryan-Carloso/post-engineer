@@ -327,6 +327,9 @@ describe('PostEngineerClient', () => {
         publishLinks: [],
         userNotices: [],
         providerFailures: [],
+        firstComment: null,
+        commentWarnings: [],
+        retry: null,
       },
       schedule: {
         id: 'sched-1',
@@ -348,6 +351,8 @@ describe('PostEngineerClient', () => {
         publishMode: 'scheduled',
       },
       persona: null,
+      script: null,
+      metrics: [],
     };
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
@@ -376,6 +381,24 @@ describe('PostEngineerClient', () => {
     expect(JSON.parse(String(init.body))).toEqual({ title: 'New title' });
   });
 
+  it('PATCHes a trimmed first comment, and null when it is blank', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, firstComment: 'Link in bio' }),
+    });
+    await client.updateSlotTitle('slot-1', undefined, '  Link in bio ');
+    await client.updateSlotTitle('slot-1', 'T', '   ');
+    const bodies = vi.mocked(global.fetch).mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)) as unknown);
+    expect(bodies).toEqual([{ firstComment: 'Link in bio' }, { title: 'T', firstComment: null }]);
+  });
+
+  it('refuses to update a slot with neither a title nor a first comment', async () => {
+    global.fetch = vi.fn();
+    await expect(client.updateSlotTitle('slot-1', undefined)).rejects.toThrow('Provide title, firstComment or both');
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
   it('fails fast on an empty slot title without fetching', async () => {
     global.fetch = vi.fn();
     await expect(client.updateSlotTitle('slot-1', '   ')).rejects.toThrow(
@@ -396,6 +419,30 @@ describe('PostEngineerClient', () => {
       `${baseUrl}/api/schedule/slots/slot-1`,
       expect.objectContaining({ method: 'DELETE' })
     );
+  });
+
+  it('retries one failed slot by id with a POST', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, status: 'ready' }),
+    });
+
+    await expect(client.retrySlot('slot-1')).resolves.toEqual({ success: true, status: 'ready' });
+    expect(global.fetch).toHaveBeenCalledWith(
+      `${baseUrl}/api/schedule/slots/slot-1/retry`,
+      expect.objectContaining({ method: 'POST' })
+    );
+  });
+
+  it('throws a clear error when retrying a slot fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false, headers: new Headers(),
+      status: 500,
+      text: async () => 'Internal Server Error',
+    });
+
+    await expect(client.retrySlot('slot-1')).rejects.toThrow('Failed to retry slot: 500 Internal Server Error');
   });
 
   it('gets a persona delete preview by persona id', async () => {

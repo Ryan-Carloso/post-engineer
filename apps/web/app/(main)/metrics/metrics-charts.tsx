@@ -1,7 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
-import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts';
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts';
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useI18n } from '@/lib/i18n/provider';
@@ -14,7 +14,6 @@ import {
   bucketOverTime,
   countWithoutViews,
   dayKeyToDate,
-  shouldUseDonut,
   topVideosByViews,
   type BreakdownGroup,
   type ChartMetric,
@@ -22,7 +21,7 @@ import {
 
 export type MetricsView = 'chart' | 'list';
 
-export const METRICS_VIEW_STORAGE_KEY = 'metrics-view-mode';
+const METRICS_VIEW_STORAGE_KEY = 'metrics-view-mode';
 
 export function readMetricsView(): MetricsView {
   try {
@@ -74,7 +73,12 @@ export function MetricsViewToggle({ value, onChange }: { value: MetricsView; onC
 }
 
 const CARD_CLASS = 'rounded-2xl border border-hairline bg-card p-4 shadow-[0_8px_24px_rgba(20,32,51,0.04)] lg:p-5';
-const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-3)', 'var(--chart-4)', 'var(--chart-5)'];
+
+function formatBreakdownBarEnd(value: unknown, format: (amount: number) => string): string {
+  if (typeof value === 'number' && Number.isFinite(value)) return format(value);
+  if (typeof value === 'string' && value !== '' && Number.isFinite(Number(value))) return format(Number(value));
+  return '';
+}
 
 interface MetricsChartsProps {
   rows: MetricsRowView[];
@@ -185,50 +189,32 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
           </Tabs>
         </div>
         <ChartState isLoading={isLoading} isError={isError} isEmpty={breakdown.length === 0}>
-          {shouldUseDonut(breakdown.length) ? (
-            <>
-              <ChartContainer config={breakdownConfig} className="aspect-auto h-56 w-full">
-                <PieChart>
-                  <ChartTooltip content={<ChartTooltipContent
-                    formatter={(value, name) => `${String(breakdownConfig[String(name)]?.label ?? name)}: ${formatNumber(Number(value))}`}
-                  />} />
-                  <Pie
-                    data={breakdown.map((item) => ({ label: breakdownLabel(item.key), value: item.value }))}
-                    dataKey="value"
-                    nameKey="label"
-                    innerRadius={56}
-                    outerRadius={88}
-                    paddingAngle={2}
-                    isAnimationActive={false}
-                  >
-                    {breakdown.map((item, index) => (
-                      <Cell key={item.key} fill={CHART_COLORS[index % CHART_COLORS.length]} />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ChartContainer>
-              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1">
-                {breakdown.map((item, index) => (
-                  <li key={item.key} className="flex items-center gap-1.5 text-xs text-ink-soft tabular-nums">
-                    <span aria-hidden className="size-2.5 rounded-full" style={{ backgroundColor: CHART_COLORS[index % CHART_COLORS.length] }} />
-                    {breakdownLabel(item.key)} · {formatNumber(item.value)}
-                  </li>
-                ))}
-              </ul>
-            </>
-          ) : (
-            <ChartContainer config={breakdownConfig} className="aspect-auto h-64 w-full">
-              <BarChart data={breakdown.map((item) => ({ label: breakdownLabel(item.key), value: item.value }))} layout="vertical" margin={{ left: 0, right: 12, top: 4, bottom: 0 }}>
-                <CartesianGrid horizontal={false} />
-                <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(value: number) => formatCompact(value)} />
-                <YAxis type="category" dataKey="label" width={112} tickLine={false} axisLine={false} />
-                <ChartTooltip cursor={{ fill: 'var(--color-value)', fillOpacity: 0.12 }} content={<ChartTooltipContent
-                  formatter={(value, name) => `${String(breakdownConfig[String(name)]?.label ?? name)}: ${formatNumber(Number(value))}`}
-                />} />
-                <Bar dataKey="value" fill="var(--color-value)" radius={[0, 4, 4, 0]} isAnimationActive={false} />
-              </BarChart>
-            </ChartContainer>
-          )}
+          <ChartContainer config={breakdownConfig} className="aspect-auto h-64 w-full">
+            <BarChart
+              data={breakdown.map((item) => ({ label: breakdownLabel(item.key), value: item.value }))}
+              layout="vertical"
+              margin={{ left: 0, right: 64, top: 4, bottom: 0 }}
+            >
+              <CartesianGrid horizontal={false} />
+              <XAxis type="number" tickLine={false} axisLine={false} tickFormatter={(value: number) => formatCompact(value)} />
+              <YAxis type="category" dataKey="label" width={112} tickLine={false} axisLine={false} />
+              <ChartTooltip cursor={{ fill: 'var(--color-value)', fillOpacity: 0.12 }} content={<ChartTooltipContent
+                formatter={(value, name) => `${String(breakdownConfig[String(name)]?.label ?? name)}: ${formatNumber(Number(value))}`}
+              />} />
+              <Bar
+                dataKey="value"
+                fill="var(--color-value)"
+                radius={[0, 4, 4, 0]}
+                isAnimationActive={false}
+                label={{
+                  position: 'right',
+                  fill: 'var(--ink)',
+                  fontSize: 12,
+                  formatter: (value: unknown) => formatBreakdownBarEnd(value, formatNumber),
+                }}
+              />
+            </BarChart>
+          </ChartContainer>
         </ChartState>
         {footnotes(withoutViews > 0 ? [t(withoutViewsKey(withoutViews), { count: withoutViews })] : [])}
       </section>

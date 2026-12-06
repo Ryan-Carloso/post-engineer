@@ -1,44 +1,3 @@
--- ============================================================================
--- Migration 001 — Post Engineer base schema snapshot
--- ----------------------------------------------------------------------------
--- HOW TO APPLY: run the numbered migrations in order, lowest number first:
---   supabase/001_schema.sql
---   supabase/002_persona-images.sql
---   supabase/003_engine-task-state.sql
--- Paste each file into the Supabase Dashboard > SQL Editor > New query and
--- run it. All statements are idempotent, so re-running the whole sequence
--- is always safe (e.g. when picking up new migrations on an existing DB).
---
--- New migrations always APPEND a new numbered file (002, 003, ...) — never
--- edit an already-shipped number. Existing self-hosters then only need to
--- run the files newer than what they already applied.
---
--- SOURCE: generated from a read-only introspection of the production
--- PostgREST OpenAPI schema (2026-10-02). It captures tables, columns,
--- types, defaults and NOT NULL constraints.
---
--- WHAT THIS DOES NOT CAPTURE (PostgREST does not expose them read-only):
---   * Row Level Security policies — enable RLS and recreate the policies
---     from your Supabase dashboard (Table editor > Policies) if you need
---     anon-key access. The app's server paths use the service-role key
---     and re-check ownership in code.
---   * Foreign-key constraints, CHECK constraints, indexes and triggers,
---     except where noted. Probable relationships are listed in section 4
---     for you to verify in the dashboard before adding.
---   * RPC function bodies — section 5 lists the function names the app
---     calls; copy their definitions from the dashboard (Database >
---     Functions) or from the per-feature migration files below.
---   * Storage buckets — create a PRIVATE bucket named `personas`
---     (used for persona photos/voices; IMAGE_BUCKET in apps/web).
---
--- PER-FEATURE MIGRATIONS (authoritative for their tables — apply after
--- this file, in numeric order; they are idempotent and add the
--- constraints/indexes/RLS this snapshot cannot see):
---   * supabase/002_persona-images.sql    — persona_images constraints, trigger
---   * supabase/003_engine-task-state.sql — engine_task_state (engine task state)
--- ============================================================================
-
--- 1. Enum types
 do $$
 begin
   if not exists (select 1 from pg_type where typname = 'face_quality') then
@@ -47,7 +6,6 @@ begin
 end
 $$;
 
--- 2. Tables (alphabetical within dependency groups)
 create table if not exists public.user_profiles (
   id uuid not null primary key,
   stripe_customer_id text,
@@ -90,7 +48,6 @@ create table if not exists public.persona_images (
 create table if not exists public.schedules (
   id uuid not null default gen_random_uuid() primary key,
   user_id uuid not null,
-  -- Optional: NULL means a faceless post with no persona (migration 012).
   persona_id uuid,
   providers text[] not null,
   days_of_week integer[],
@@ -107,16 +64,7 @@ create table if not exists public.schedules (
   linkedin_account_ids text[] not null,
   scheduled_at timestamptz,
   bluesky_account_ids text[] not null,
-  -- Identity snapshot (migration 012). In faceless mode the persona is not
-  -- just a face: the engine reads voice_id, script_prompt, niche, language,
-  -- video_aspect and paragraph_number off it, and rejects a job with no
-  -- voice at all. These columns carry that definition for a post that has no
-  -- persona, and pin it for one that does - editing a persona afterwards
-  -- must not rewrite an already-scheduled video, the same reason the topic
-  -- lives on the slot.
   post_voice_id text,
-  -- Audio-voice URL (migration 013): the raw options.audioUrl for a
-  -- persona-less audio post. Never a signed URL - those expire.
   post_voice_audio_url text,
   post_script_prompt text,
   post_niche text,
@@ -221,34 +169,3 @@ create table if not exists public.oauth_states (
   created_at timestamptz not null default now(),
   expires_at timestamptz not null default (now() + '00:15:00'::interval)
 );
--- 4. Probable foreign-key relationships (NOT introspectable read-only).
--- Verify each one in the dashboard (Table editor) before adding, e.g.:
---
---   alter table public.personas
---     add constraint fk_personas_user foreign key (user_id)
---     references auth.users (id) on delete cascade;
---   alter table public.persona_images
---     add constraint fk_persona_images_persona foreign key (persona_id)
---     references public.personas (id) on delete cascade;
---   alter table public.schedules
---     add constraint fk_schedules_persona foreign key (persona_id)
---     references public.personas (id) on delete cascade;
---   alter table public.scheduled_posts
---     add constraint fk_scheduled_posts_schedule foreign key (schedule_id)
---     references public.schedules (id) on delete cascade;
---   alter table public.video_generations
---     add constraint fk_video_generations_persona foreign key (persona_id)
---     references public.personas (id) on delete set null;
---
--- (002_persona-images.sql declares the persona_images -> personas
--- foreign key as `fk_persona_images_persona`; do not add it twice.)
-
--- 5. RPC functions called by the app (bodies NOT introspectable read-only;
--- copy definitions from the dashboard under Database > Functions):
---   * public.spend_tokens
---   * public.refund_generation_tokens
---   * public.credit_tokens_for_payment
---   * public.grant_signup_bonus
---   * public.record_persona_image_use
---   * public.set_primary_persona_image
---   * public.rls_auto_enable

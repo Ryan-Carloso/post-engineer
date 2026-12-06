@@ -47,6 +47,27 @@ function interceptMetrics(body: unknown, statusCode = 200): void {
   cy.intercept('GET', '/api/metrics**', { statusCode, body }).as('getMetrics');
 }
 
+function rowOnDay(publishedAt: string, views: number, likes: number): Record<string, unknown> {
+  return {
+    ...ROWS[0],
+    postId: `post-${publishedAt}`,
+    externalId: `video-${publishedAt}`,
+    publishedAt,
+    views,
+    likes,
+    comments: 0,
+    saves: 0,
+    analyticsViews: null,
+    engagedViews: null,
+    stayedToWatchPct: null,
+    averageViewDurationSeconds: null,
+    averageViewPercentage: null,
+    contentType: null,
+    analyticsStatus: null,
+    provisional: false,
+  };
+}
+
 describe('metrics dashboard', () => {
   beforeEach(() => {
     cy.loginE2EUser();
@@ -129,7 +150,7 @@ describe('metrics dashboard', () => {
     cy.contains('64,1%').should('be.visible');
     cy.contains('Provisório').should('be.visible');
     cy.contains('Reconecte o YouTube para ativar as estatísticas de retenção').scrollIntoView().should('be.visible');
-    cy.contains('a', 'Ir para Contas').should('have.attr', 'href', '/accounts');
+    cy.contains('a', 'Ir para Redes').should('have.attr', 'href', '/accounts');
   });
 
   it('opens the retention curve of a long-form video on demand', () => {
@@ -148,6 +169,7 @@ describe('metrics dashboard', () => {
           { ratio: 0.5, audienceWatchRatio: 0.7, relativeRetentionPerformance: 0.9 },
           { ratio: 1, audienceWatchRatio: 0.4, relativeRetentionPerformance: null },
         ],
+        drop: { atRatio: 0, atSeconds: 0, fromWatch: 1, toWatch: 0.7, phase: 'opening' },
       },
     }).as('getCurve');
 
@@ -161,8 +183,42 @@ describe('metrics dashboard', () => {
     cy.get('.recharts-wrapper').should('have.length', 1);
     cy.get('.recharts-wrapper').last().trigger('mousemove', { clientX: 200, clientY: 90 });
     cy.contains('Público assistindo:').should('be.visible');
+    cy.get('.recharts-reference-line').should('have.length', 1);
+    cy.contains('Maior queda em 0:00 (abertura): de 100% para 70% do público assistindo.').should('be.visible');
     cy.contains('button', 'Esconder curva de retenção').click();
     cy.get('.recharts-wrapper').should('have.length', 0);
+  });
+
+  it('draws a sparkline and a trend hint when posts span three publish days', () => {
+    interceptMetrics({
+      success: true,
+      truncated: false,
+      rows: [
+        rowOnDay('2026-10-18T15:00:00Z', 10, 100),
+        rowOnDay('2026-10-19T15:00:00Z', 40, 20),
+        rowOnDay('2026-10-20T15:00:00Z', 200, 10),
+      ],
+    });
+    cy.visit('/metrics');
+    cy.wait('@getMetrics');
+
+    cy.contains('p', 'Medições').parent().within(() => {
+      cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
+      cy.contains('Estável entre os dias de publicação').should('be.visible');
+      cy.contains('Uma por vídeo por rede').should('not.exist');
+      cy.contains('p', '3').should('be.visible');
+    });
+    cy.contains('p', 'Total de views').parent().within(() => {
+      cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
+      cy.contains('Em alta entre os dias de publicação').should('be.visible');
+      cy.contains('p', '250').should('be.visible');
+    });
+    cy.contains('p', 'Total de engajamento').parent().within(() => {
+      cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
+      cy.contains('Em queda entre os dias de publicação').should('be.visible');
+      cy.contains('Curtidas + comentários + salvamentos').should('not.exist');
+      cy.contains('p', '130').should('be.visible');
+    });
   });
 
   it('shows the empty state when nothing was measured', () => {

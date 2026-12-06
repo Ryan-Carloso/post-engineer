@@ -1,48 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { assertTrialActive } from '@/lib/trial';
+import { assertAccessActive } from '@/lib/access';
 import type { ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { ValidationError } from '@/lib/errors';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { secretsMatch } from '@/lib/secrets';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
-import { PUBLISH_HANDLERS, type PublishHandlerResponse } from '@/lib/upload/publish-handlers';
+import { publishContent } from '@/lib/upload/publish-content';
 import { SOCIAL_PROVIDERS, isSocialProvider } from '@/lib/providers/registry';
+import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import {
-  createPublishLedgerClient,
-  isValidPublishScopeKey,
-  mergePartitionResults,
-  partitionPublishAccounts,
-  type PublishLedgerPartition,
-} from '@/lib/upload/publish-ledger';
-import { releaseGrantedClaims, settlePartition } from '@/lib/upload/publish-ledger-settle';
 import { boundedFormDataFailureResponse, readBoundedFormData } from '@/lib/upload/bounded-form-data';
 import { UPLOAD_CONTENT_MAX_BODY_BYTES } from '@/lib/upload/upload-content-limits';
-import { startLedgerHeartbeat } from '@/lib/upload/publish-ledger-heartbeat';
 
 type UploadAuth =
-  | { kind: 'session'; userId: string; isApiKey?: boolean; approvalMode?: ApprovalMode }
-  | { kind: 'service' }
+  | { kind: 'session'; userId: string; isApiKey?: boolean; keyId?: string; personaIds?: string[] | null; approvalMode?: ApprovalMode }
   | { kind: 'denied'; error: NextResponse };
 
 async function authenticateUpload(request: NextRequest): Promise<UploadAuth> {
   const session = await requireSupabaseSession(request);
-  if (session.auth)
+  if (session.auth) {
     return {
       kind: 'session',
       userId: session.auth.userId,
       isApiKey: session.auth.isApiKey,
+      keyId: session.auth.keyId,
+      personaIds: session.auth.personaIds,
       approvalMode: session.auth.approvalMode,
     };
-
-  const apiSecret = process.env.MONEYPRINT_API_SECRET;
-  const authorization = request.headers.get('authorization');
-  const bearer = authorization?.startsWith('Bearer ')
-    ? authorization.slice('Bearer '.length).trim()
-    : null;
-  if (apiSecret && bearer && secretsMatch(bearer, apiSecret)) return { kind: 'service' };
+  }
 
   return {
     kind: 'denied',
@@ -59,37 +47,41 @@ async function postHandler(request: NextRequest) {
   try {
     const upload = await authenticateUpload(request);
     if (upload.kind === 'denied') return upload.error;
-    if (upload.kind === 'session' && upload.isApiKey === true && upload.approvalMode === 'approval') {
-      return NextResponse.json(
-        { success: false, error: 'Approval-mode API keys cannot publish directly.' },
-        { status: 403 },
-      );
-    }
 
     const bounded = await readBoundedFormData(request, UPLOAD_CONTENT_MAX_BODY_BYTES);
     if (!bounded.ok) return boundedFormDataFailureResponse(bounded);
     const formData = bounded.formData;
 
-    const formUserId = formData.get('userId');
-    const userId =
-      upload.kind === 'session'
-        ? upload.userId
-        : typeof formUserId === 'string' && formUserId.length > 0
-          ? formUserId
-          : null;
-    if (userId === null) {
-      return NextResponse.json(
-        { success: false, error: 'Authentication required.' },
-        { status: 401 },
-      );
-    }
-
+    const userId = upload.userId;
     const provider = formData.get('provider');
 
     if (!isSocialProvider(provider)) {
       throw new ValidationError(
         `Invalid provider. Use one of: ${SOCIAL_PROVIDERS.join(', ')}`,
         'provider',
+      );
+    }
+
+    const accountIds = formData
+      .getAll(PUBLISH_ACCOUNT_FIELDS[provider])
+      .filter((accountId): accountId is string => typeof accountId === 'string');
+    const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), upload, provider, accountIds);
+    if (!gate.ok) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: gate.failure.error,
+          ...(gate.failure.code !== undefined
+            ? { code: gate.failure.code, personaId: gate.failure.personaId, scope: gate.failure.scope }
+            : {}),
+        },
+        { status: gate.failure.status },
+      );
+    }
+    if (gate.approvalMode === 'approval') {
+      return NextResponse.json(
+        { success: false, error: 'Approval-mode API keys cannot publish directly.' },
+        { status: 403 },
       );
     }
 
@@ -101,10 +93,8 @@ async function postHandler(request: NextRequest) {
           : RATE_LIMITS.instagramPost;
     const limited = await applyRateLimit(request, rateProfile, userId);
     if (limited) return limited;
-    if (upload.kind === 'session') {
-      const trialBlocked = await assertTrialActive(userId, { route: 'POST /api/upload-content' });
-      if (trialBlocked) return trialBlocked;
-    }
+    const blocked = await assertAccessActive(userId, { route: 'POST /api/upload-content' });
+    if (blocked) return blocked;
 
     logger.info('[upload-content] request recebido', {
       logId,
@@ -121,53 +111,19 @@ async function postHandler(request: NextRequest) {
       timestamp: new Date().toISOString(),
     });
 
-    const scopeKeyRaw = formData.get('publishScopeKey');
-    const scopeKey = isValidPublishScopeKey(scopeKeyRaw) ? scopeKeyRaw : null;
-    const ledgerClient = scopeKey !== null ? createPublishLedgerClient() : null;
-    let partition: PublishLedgerPartition | null = null;
-    if (scopeKey !== null && ledgerClient !== null) {
-      partition = await partitionPublishAccounts(ledgerClient, scopeKey, provider, userId, formData);
+    const result = await publishContent({
+      provider,
+      userId,
+      formData,
+      scopeKeyRaw: formData.get('publishScopeKey'),
+      logId,
+      startTime,
+    });
+    if (!result.ok) {
+      logger.error('[upload-content] ERRO', result.cause, { logId });
+      return buildUploadErrorResponse(result.cause, logId, startTime);
     }
-
-    type UploadDispatchResult = PublishHandlerResponse;
-    const stopHeartbeat =
-      partition !== null && partition.granted.length > 0 && ledgerClient !== null
-        ? startLedgerHeartbeat(ledgerClient, partition)
-        : null;
-    let response: UploadDispatchResult;
-    try {
-      if (partition !== null && partition.granted.length === 0) {
-        const results = mergePartitionResults(partition, []);
-        response = {
-          success: results.some((result) => result.success),
-          successCount: results.filter((result) => result.success).length,
-          results,
-        };
-      } else {
-        const handlerForm = partition !== null ? partition.formData : formData;
-        try {
-          response = await PUBLISH_HANDLERS[provider](handlerForm, userId, logId, startTime);
-        } catch (error) {
-          if (partition !== null && ledgerClient !== null) {
-            await releaseGrantedClaims(ledgerClient, partition, error);
-          }
-          throw error;
-        }
-        if (partition !== null && ledgerClient !== null) {
-          const merged = await settlePartition(ledgerClient, partition, response.results);
-          response = {
-            ...response,
-            success: merged.some((result) => result.success),
-            successCount: merged.filter((result) => result.success).length,
-            results: merged,
-          };
-        }
-      }
-    } finally {
-      stopHeartbeat?.();
-    }
-
-    logger.info('[upload-content] handler finalizado', { provider, success: response.success, logId });
+    const response = result.response;
     return NextResponse.json(response);
   } catch (error) {
     logger.error('[upload-content] ERRO', error, { logId });

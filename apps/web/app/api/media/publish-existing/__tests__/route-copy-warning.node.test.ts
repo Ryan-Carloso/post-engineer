@@ -1,0 +1,233 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextResponse } from 'next/server';
+
+vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
+vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
+vi.mock('@/lib/rate-limit', () => ({ applyRateLimit: vi.fn(async () => null), RATE_LIMITS: { publishExisting: {} } }));
+vi.mock('@/lib/logger', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), generateLogId: vi.fn(() => 'log-1') },
+}));
+vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
+vi.mock('@/lib/videos/signed-upload', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/videos/signed-upload')>()),
+  assertUploadFitsProviders: vi.fn(),
+  createSupabaseVideoUploadStore: vi.fn(() => ({})),
+}));
+vi.mock('@/lib/videos/upload-slot-reference', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/videos/upload-slot-reference')>()),
+  assertUploadNotScheduled: vi.fn(async () => undefined),
+}));
+vi.mock('../media-resolve', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../media-resolve')>()),
+  loadReadyVideoUpload: vi.fn(async () => ({ id: UPLOAD_ID })),
+}));
+vi.mock('../resolve-accounts', () => ({
+  resolvePublishAccounts: vi.fn(async () => ({ accountIds: { youtube: ['UC1'] }, reconnectWarning: null })),
+}));
+vi.mock('../replay', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../replay')>()),
+  replaySchedule: vi.fn(async () => null),
+}));
+vi.mock('../slot-media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../slot-media')>()),
+  stageSlotMedia: vi.fn(async () => ({ media: { kind: 'upload', ref: UPLOAD_ID, contentType: 'video/mp4', storedImagePath: null } })),
+}));
+vi.mock('../asap', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../asap')>()),
+  publishExistingMediaAsap: vi.fn(async () => NextResponse.json({ success: true, mode: 'asap' })),
+}));
+vi.mock('../asap-hold', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../asap-hold')>()),
+  replayAsapHold: vi.fn(async () => null),
+  scheduleAsapHold: vi.fn(async () => NextResponse.json({ success: true, mode: 'asap', approvalRequired: true })),
+}));
+vi.mock('../near-duplicate-copy', () => ({ nearDuplicateCopyWarning: vi.fn() }));
+
+import { POST } from '../route';
+import { publishExistingMediaAsap } from '../asap';
+import { scheduleAsapHold, replayAsapHold } from '../asap-hold';
+import { nearDuplicateCopyWarning } from '../near-duplicate-copy';
+import { replaySchedule } from '../replay';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+
+const USER_ID = 'user-1';
+const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
+const COPY_WARNING = {
+  code: 'NEAR_DUPLICATE_COPY' as const,
+  similarPost: { id: 'slot-old', title: 'Porto walk', similarity: 0.82 },
+};
+
+function fakeSupabase(events: string[], permissionRows: Record<string, unknown>[] = []) {
+  const insert = (table: string) =>
+    vi.fn(() => {
+      events.push(`insert:${table}`);
+      if (table === 'schedules') return Promise.resolve({ error: null });
+      return {
+        select: vi.fn(async () => ({
+          data: [{ id: 'slot-new', slot_at: '2026-12-02T10:00:00.000Z', title: 'Porto walk', status: 'ready' }],
+          error: null,
+        })),
+      };
+    });
+  const personaRead = {
+    select: vi.fn(() => personaRead),
+    eq: vi.fn(() => personaRead),
+    maybeSingle: vi.fn(async () => ({ data: { ai_label: false }, error: null })),
+  };
+  const permissionRead = {
+    select: vi.fn(() => permissionRead),
+    eq: vi.fn(() => permissionRead),
+    then: (resolve: (value: { data: unknown; error: unknown }) => void) =>
+      resolve({ data: permissionRows, error: null }),
+  };
+  return {
+    from: vi.fn((table: string) =>
+      table === 'api_key_persona_permissions'
+        ? permissionRead
+        : { insert: insert(table), select: personaRead.select },
+    ),
+  };
+}
+
+const SCHEDULE_ROWS = [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }];
+
+function body(mode: 'scheduled' | 'asap'): Record<string, unknown> {
+  const publishAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
+  publishAt.setUTCSeconds(0, 0);
+  return {
+    media: { kind: 'upload', uploadId: UPLOAD_ID },
+    title: 'Porto walk',
+    description: 'Walking the riverside at dawn.',
+    personaId: PERSONA_ID,
+    publishing: {
+      mode,
+      providers: ['youtube'],
+      accounts: { youtube: ['UC1'] },
+      ...(mode === 'scheduled' ? { schedule: { publishAt: publishAt.toISOString(), timezone: 'UTC' } } : {}),
+    },
+    tags: ['porto'],
+    privacyStatus: 'public',
+    ...(mode === 'scheduled' ? { idempotencyKey: 'key-scheduled' } : {}),
+  };
+}
+
+function post(payload: Record<string, unknown>): Promise<Response> {
+  return POST(
+    new Request('https://post-engineer.com/api/media/publish-existing', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(payload),
+    }),
+  );
+}
+
+function authAs(auth: Record<string, unknown>): void {
+  vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: USER_ID, accessToken: 't', ...auth }, error: null } as never);
+}
+
+let events: string[];
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  events = [];
+  authAs({});
+  vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
+  vi.mocked(nearDuplicateCopyWarning).mockImplementation(async () => {
+    events.push('copy-check');
+    return COPY_WARNING;
+  });
+});
+
+describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
+  it('still schedules the post and returns the warning, checked before the new slot exists', async () => {
+    const response = await post(body('scheduled'));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({
+      success: true,
+      mode: 'scheduled',
+      slots: [{ id: 'slot-new' }],
+      warnings: [COPY_WARNING],
+    });
+    expect(events).toEqual(['copy-check', 'insert:schedules', 'insert:scheduled_posts']);
+    expect(nearDuplicateCopyWarning).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ userId: USER_ID }),
+      {
+        userId: USER_ID,
+        personaId: PERSONA_ID,
+        title: 'Porto walk',
+        description: 'Walking the riverside at dawn.',
+        excludeScheduleId: expect.any(String),
+      },
+    );
+  });
+
+  it('returns no warnings when the copy is new', async () => {
+    vi.mocked(nearDuplicateCopyWarning).mockResolvedValue(null);
+
+    const response = await post(body('scheduled'));
+
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+
+  it('hands the caller auth to the check so a scoped API key stays within its personas', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: [PERSONA_ID] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events, SCHEDULE_ROWS) as never);
+
+    await post(body('scheduled'));
+
+    expect(nearDuplicateCopyWarning).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ isApiKey: true, personaIds: [PERSONA_ID] }),
+      expect.objectContaining({ personaId: PERSONA_ID }),
+    );
+  });
+
+  it('passes the warning to the publish-now path', async () => {
+    await post(body('asap'));
+
+    expect(publishExistingMediaAsap).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), null);
+  });
+
+  it('passes the warning to the approval hold path', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1', approvalMode: 'approval' });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events, SCHEDULE_ROWS) as never);
+
+    await post(body('asap'));
+
+    expect(scheduleAsapHold).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), expect.any(String));
+  });
+
+  it('passes the warning to the scheduled replay so a retry keeps it', async () => {
+    await post(body('scheduled'));
+
+    expect(replaySchedule).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      USER_ID,
+      'POST /api/media/publish-existing',
+      null,
+      COPY_WARNING,
+    );
+  });
+
+  it('passes the warning to the approval-hold replay so a retry keeps it', async () => {
+    authAs({ isApiKey: true, keyId: 'key-1', approvalMode: 'approval' });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events, SCHEDULE_ROWS) as never);
+
+    await post(body('asap'));
+
+    expect(replayAsapHold).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.any(String),
+      USER_ID,
+      'POST /api/media/publish-existing',
+      COPY_WARNING,
+    );
+  });
+});

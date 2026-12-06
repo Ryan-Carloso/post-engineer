@@ -7,20 +7,73 @@ import { PostEngineerClient } from './client.js';
 import { requireApiKey } from './require-api-key.js';
 import { registerAccountTools } from './intent-accounts.js';
 import { registerContentTools } from './intent-content.js';
+import { registerPipelineTools } from './intent-pipeline.js';
 import { registerLibraryTools } from './intent-library.js';
+import { registerScriptTools } from './intent-scripts.js';
 import { registerPersonaMediaTools, registerPersonaTools } from './intent-personas.js';
 import { registerToolConfigTools } from './intent-tool-config.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
 import { parseHttpAuthOptions } from './http-auth.js';
-import { SERVER_INSTRUCTIONS, registerPromptTools, type McpTransportKind } from './tools-prompts.js';
-import { registerRemotePrompts } from './prompts.js';
+import { SERVER_INSTRUCTIONS, formatPromptCatalog, registerPromptTools, type McpTransportKind } from './tools-prompts.js';
+import { listPrompts } from './client-prompts.js';
 
 const { default: pkg } = await import('../package.json', { with: { type: 'json' } });
 
 export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
-export function createPostEngineerMcpServer(client?: PostEngineerClient, transport: McpTransportKind = 'stdio'): McpServer {
+const PROMPT_CATALOG_CACHE_MAX_ENTRIES = 256;
+const catalogByCaller = new Map<string, Promise<string>>();
+const catalogByClient = new WeakMap<object, Promise<string>>();
+
+async function fetchPromptCatalog(client: PostEngineerClient): Promise<string> {
+  try {
+    return formatPromptCatalog(await listPrompts(client));
+  } catch (error) {
+    console.error('Failed to load prompt catalog:', error);
+    return '';
+  }
+}
+
+function loadPromptCatalog(client: PostEngineerClient, callerKey?: string): Promise<string> {
+  if (callerKey === undefined) {
+    const cached = catalogByClient.get(client);
+    if (cached !== undefined) return cached;
+    const pending = fetchPromptCatalog(client);
+    catalogByClient.set(client, pending);
+    return pending;
+  }
+  const cacheKey = `${client.baseUrl}|${callerKey}`;
+  const cached = catalogByCaller.get(cacheKey);
+  if (cached !== undefined) {
+    catalogByCaller.delete(cacheKey);
+    catalogByCaller.set(cacheKey, cached);
+    return cached;
+  }
+  const pending = fetchPromptCatalog(client);
+  catalogByCaller.set(cacheKey, pending);
+  if (catalogByCaller.size > PROMPT_CATALOG_CACHE_MAX_ENTRIES) {
+    const oldestCaller = catalogByCaller.keys().next().value;
+    if (oldestCaller !== undefined) catalogByCaller.delete(oldestCaller);
+  }
+  return pending;
+}
+
+export async function createPostEngineerMcpServerWithCatalog(
+  client?: PostEngineerClient,
+  transport: McpTransportKind = 'stdio',
+  callerKey?: string,
+): Promise<McpServer> {
+  const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
+  const catalogText = await loadPromptCatalog(apiClient, callerKey);
+  return createPostEngineerMcpServer(apiClient, transport, catalogText === '' ? undefined : catalogText);
+}
+
+export function createPostEngineerMcpServer(
+  client?: PostEngineerClient,
+  transport: McpTransportKind = 'stdio',
+  catalogText?: string,
+): McpServer {
   const apiClient = client ?? new PostEngineerClient({ apiKey: requireApiKey() });
   const server = new McpServer(
     {
@@ -30,15 +83,16 @@ export function createPostEngineerMcpServer(client?: PostEngineerClient, transpo
     { instructions: SERVER_INSTRUCTIONS },
   );
   const remote = transport === 'http';
-  registerRemotePrompts(server, apiClient);
-  const recipeSession = registerPromptTools(server, apiClient, transport);
+  const recipeSession = registerPromptTools(server, apiClient, transport, catalogText);
 
   registerPersonaTools(server, apiClient, recipeSession, remote);
   registerPersonaMediaTools(server, apiClient);
   registerAccountTools(server, apiClient, recipeSession);
   registerToolConfigTools(server, apiClient);
   registerLibraryTools(server, apiClient);
+  registerScriptTools(server, apiClient);
   registerContentTools(server, apiClient, remote);
+  registerPipelineTools(server, apiClient);
 
   return server;
 }
@@ -59,13 +113,18 @@ export async function main() {
     const authOptions = parseHttpAuthOptions(process.env);
     const apiKey = authOptions !== null ? process.env.POST_ENGINEER_API_KEY : requireApiKey();
     await serveHttpTransport(
-      (auth) => createPostEngineerMcpServer(new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }), 'http'),
+      (auth) =>
+        createPostEngineerMcpServerWithCatalog(
+          new PostEngineerClient({ apiKey: auth?.bearer ?? apiKey, suppressVersionHeader: true }),
+          'http',
+          auth?.sub ?? 'api-key',
+        ),
       httpOptions,
       authOptions,
     );
     return;
   }
-  const server = createPostEngineerMcpServer(new PostEngineerClient({ apiKey: requireApiKey() }));
+  const server = await createPostEngineerMcpServerWithCatalog(new PostEngineerClient({ apiKey: requireApiKey() }));
   const transport = new StdioServerTransport();
   await server.connect(transport);
 }

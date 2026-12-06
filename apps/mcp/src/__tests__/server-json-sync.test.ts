@@ -2,10 +2,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { findRepoRoot } from './repo-root.js';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const mcpRoot = join(here, '..', '..');
-const repoRoot = join(mcpRoot, '..', '..');
+const repoRoot = findRepoRoot(import.meta.url);
 
 type ServerJson = {
   name: string;
@@ -23,7 +24,7 @@ const pkg: { name: string; mcpName: string; version: string } = JSON.parse(
   readFileSync(join(mcpRoot, 'package.json'), 'utf8'),
 );
 const server: ServerJson = JSON.parse(readFileSync(join(mcpRoot, 'server.json'), 'utf8'));
-const requireApiKeyTs = readFileSync(join(here, '..', 'require-api-key.ts'), 'utf8');
+const requireApiKeyTs = readFileSync(join(repoRoot, 'apps', 'mcp', 'src', 'require-api-key.ts'), 'utf8');
 
 describe('server.json (MCP Registry metadata)', () => {
   it('uses the package mcpName as the registry name', () => {

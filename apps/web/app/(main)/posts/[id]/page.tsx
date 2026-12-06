@@ -3,6 +3,8 @@
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { useMemo, useState } from 'react';
+import { useIsMutating } from '@tanstack/react-query';
+import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
 import { ArrowLeft } from 'lucide-react';
 import {
   usePostDetailQuery,
@@ -15,6 +17,10 @@ import { Badge } from '@/components/ui/badge';
 import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
 import { SlotImagePreview } from './slot-image-preview';
+import { PublishedEmbed } from './published-embed';
+import { YoutubeThumbnail } from './youtube-thumbnail';
+import { ScriptSection } from './script-section';
+import { PostMetricsSection } from './post-metrics-section';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
@@ -25,8 +31,11 @@ import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
-import { STATUS_KEY, STATUS_STYLE } from '../status';
+import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
+import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
+import { FirstCommentSection } from './first-comment-section';
+import { ApprovalSection } from './approval-section';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -34,6 +43,8 @@ export default function PostDetailPage() {
   const id = typeof params.id === 'string' ? params.id : '';
 
   const postQuery = usePostDetailQuery(id);
+  const accessQuery = useAccessQuery();
+  const hasAccess = accessQuery.data?.active ?? true;
   const accountOptions = usePostAccountCards();
 
   const post: PostDetail | null = postQuery.data ?? null;
@@ -66,9 +77,19 @@ export default function PostDetailPage() {
     <div className="mx-auto max-w-3xl">
       <DetailHeader
         title={personaName}
-        statusLabel={t(STATUS_KEY[slot?.status ?? 'ready'] ?? 'posts.statusReady')}
-        statusStyle={STATUS_STYLE[slot?.status ?? 'ready'] ?? STATUS_STYLE.ready}
+        statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
+        statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
       />
+      {slot?.publishedAt && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          {t('posts.publishedAtLabel')}:{' '}
+          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}
+        </p>
+      )}
+      {slot && slotDetail && (
+        <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
+      )}
+      <PublishLinks links={slotDetail?.slot.publishLinks ?? []} />
       {slot && slotDetail && (
         <SlotDetail
           slot={slot}
@@ -78,6 +99,8 @@ export default function PostDetailPage() {
           publishMode={slotDetail.schedule.publishMode}
           publishLinks={slotDetail.slot.publishLinks ?? []}
           prompt={slotDetail.prompt}
+          script={slotDetail.script}
+          metrics={slotDetail.metrics}
         />
       )}
     </div>
@@ -172,6 +195,8 @@ export const SlotDetail = ({
   publishMode,
   publishLinks,
   prompt,
+  script,
+  metrics,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -180,6 +205,8 @@ export const SlotDetail = ({
   publishMode: SlotDetailPayload['schedule']['publishMode'];
   publishLinks: PublishLink[];
   prompt: PostPromptFacts | null;
+  script: SlotDetailPayload['script'];
+  metrics: SlotDetailPayload['metrics'];
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -188,10 +215,11 @@ export const SlotDetail = ({
   const [editing, setEditing] = useState(false);
   const [titleDraft, setTitleDraft] = useState(slot.title ?? '');
   const [armed, setArmed] = useState(false);
+  const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
 
   const canEdit = slot.status === 'ready';
   const canDelete =
-    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'awaiting_approval';
+    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
   const mutationError =
     (updateTitle.isError ? updateTitle.error?.message : null) ??
     (deleteSlot.isError ? deleteSlot.error?.message : null);
@@ -219,8 +247,17 @@ export const SlotDetail = ({
         <div className="mt-4 overflow-hidden rounded-2xl bg-black">
           <video src={slot.media.url} controls className="mx-auto h-auto max-h-[70vh] w-full" />
         </div>
-      ) : null}
-      <PostFailureNotice status={slot.status} error={slot.error} userNotices={slot.userNotices} />
+      ) : (
+        <PublishedEmbed links={publishLinks} />
+      )}
+      <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />
+      <PostFailureNotice
+        slotId={slot.id}
+        status={slot.status}
+        error={slot.error}
+        retry={slot.retry}
+        userNotices={slot.userNotices}
+      />
       <div className="mt-6">
         <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.captionLabel')}</p>
         {editing ? (
@@ -260,7 +297,16 @@ export const SlotDetail = ({
         )}
       </div>
 
-      <PostIdSection postId={slot.id} />
+      <FirstCommentSection
+        slotId={slot.id}
+        firstComment={slot.firstComment}
+        warnings={slot.commentWarnings}
+        canEdit={canEdit}
+      />
+
+      {slot.status === 'published' && <PostMetricsSection windows={metrics} accounts={accounts} />}
+
+      <ScriptSection script={script} />
 
       <PromptSection prompt={prompt} />
 
@@ -270,7 +316,12 @@ export const SlotDetail = ({
 
       <PostAccountsSection accounts={accounts} />
 
-      <PublishLinks links={publishLinks} />
+      <details className="mt-6">
+        <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+          {t('posts.technicalTitle')}
+        </summary>
+        <PostIdSection postId={slot.id} />
+      </details>
 
       {mutationError && (
         <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">
@@ -294,7 +345,7 @@ export const SlotDetail = ({
             <button
               type="button"
               onClick={handleDelete}
-              disabled={deleteSlot.isPending || updateTitle.isPending}
+              disabled={deleteSlot.isPending || updateTitle.isPending || retrying}
               className={`rounded-xl px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50 ${
                 armed ? 'bg-destructive-hover' : 'bg-destructive hover:bg-destructive-hover'
               }`}

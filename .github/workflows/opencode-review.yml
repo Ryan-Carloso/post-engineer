@@ -1,96 +1,27 @@
 name: opencode-review
 
-# Automatic PR review with OpenCode (replaces CodeRabbit).
-#
-# How it works:
-# - Runs on GitHub-hosted runners — no VPS needed.
-# - Installs a pinned OpenCode CLI release (version + sha256 checksum against
-#   the official sst/opencode artifacts), then runs `opencode run` directly —
-#   no third-party GitHub Action wrapper, no floating install script.
-#   (Verified against the installed CLI: there is no --standalone flag;
-#   `run` is already the non-interactive command for scripts/CI.)
-# - The review runs as the `reviewer` agent (`opencode run --agent reviewer`).
-#   That agent is `mode: primary`. A missing agent, or one whose mode is
-#   `subagent`, makes `opencode run` fall back to the default build agent
-#   ("Falling back to default agent"); that attempt is discarded.
-# - Project config and the root AGENTS.md are not loaded
-#   (OPENCODE_DISABLE_PROJECT_CONFIG=1). Providers and the short reviewer
-#   instructions live in a temp OPENCODE_CONFIG / OPENCODE_CONFIG_DIR so the
-#   committed opencode.json is not rewritten and the 190KB review-learnings
-#   file is not injected into the prompt.
-# - Review chain, first success wins. At runtime,
-#   select-review-models.py discovers free OpenCode and OpenRouter models,
-#   applies .github/review/model-preferences.json (ranked preferred free list,
-#   denylist, paid fallbacks), caps the chain (default 8), and logs why each
-#   model was included or skipped. Paid tiers run only when their key is set.
-#   Identical model ids are deduped.
-#   glm-4.5-flash was dropped from the chain — its review quality was too
-#   poor. The OpenRouter free tier uses the special router id (no hardcoded
-#   model list to rot — same convention as the engine's
-#   _PROVIDER_DEFAULT_MODELS); one OPENROUTER_API_KEY secret serves both
-#   tiers (free models cost $0 even on a paid key).
-#   Paid OpenRouter needs OPENROUTER_API_KEY; paid OpenCode Zen needs
-#   OPENCODE_ZEN_API_KEY. Free opencode/*-free models need no secret.
-# - A second pass (REVIEW_MODEL_VERIFY, a different OpenCode free model)
-#   confirms or refutes pass 1. OpenCode free verify runs with no paid key.
-#   It is skipped when the diff is docs/assets-only and pass 1 has no
-#   CRITICAL/MAJOR. If pass 2 drops every finding, the comment keeps pass 1.
-# - Findings are mechanically grounded: verify-review-grounding.py accepts a
-#   backticked Location, re-anchors line numbers from the verbatim quote, and
-#   exits 1 when every finding is unverified. Unmatched findings are still
-#   posted, in full, under "Unverified findings — location could not be
-#   matched". The posted file then starts with
-#   `<!-- review-grounding: not-reviewed -->` and the job fails after the
-#   comment is up. A fully unverified review must not look like a clean pass.
-# - review-mechanical-checks.py runs outside the LLM and appends a
-#   "Mechanical checks" section: FAIL on duplicate migration numbers or
-#   obvious secrets in the diff, WARN on production files changed without
-#   test files. review-heuristics.py adds non-failing WARN lines (unscrubbed
-#   telemetry, empty any/all, overridden mocks).
-# - Posts the review as a new PR comment on every push (the header carries
-#   the head SHA), so each review round stays visible instead of overwriting
-#   the previous one. A low-confidence banner is added only when the posted
-#   pass came from a free model (exact id match, not a substring).
-#
-# Setup:
-# 1. Optional: OPENROUTER_API_KEY (OpenRouter free/paid) and/or
-#    OPENCODE_ZEN_API_KEY (paid OpenCode Zen). Review still runs with no secrets.
-# 2. Optional repo variables: REVIEW_MODEL_PRIMARY, REVIEW_MODEL_VERIFY,
-#    and REVIEW_MODEL_CHAIN_OVERRIDE (comma-separated attempt list).
-
 on:
   pull_request:
     types: [opened, synchronize, reopened, ready_for_review]
 
-# Cancel a superseded review when new pushes arrive.
 concurrency:
   group: opencode-review-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 env:
-  # REVIEW_MODEL_PRIMARY is the first attempt. Empty repo variable falls
-  # through to OpenCode free. OPENCODE_MODEL is the same default and is
-  # deduped when it matches the primary. VERIFY is a different preferredFree id.
-  REVIEW_MODEL_PRIMARY: ${{ vars.REVIEW_MODEL_PRIMARY || 'opencode/glm-5.3-flash-free' }}
-  REVIEW_MODEL_VERIFY: ${{ vars.REVIEW_MODEL_VERIFY || 'opencode/deepseek-v4.1-flash-free' }}
-  OPENCODE_MODEL: opencode/glm-5.3-flash-free
-  # OpenRouter last-resort free router (needs OPENROUTER_API_KEY when used).
-  OPENROUTER_FREE_MODEL: openrouter/free
-  # Optional comma-separated override of the runtime attempt list.
-  REVIEW_MODEL_CHAIN_OVERRIDE: ${{ vars.REVIEW_MODEL_CHAIN_OVERRIDE || '' }}
+  REVIEW_PRIMARY_MODEL: modal/qwen4-35b
+  REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/nemotron-3.5-lightning-free,opencode/flint-40b-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
   review:
     runs-on: ubuntu-latest
-    # Sized for maxChainLength (8) in model-preferences.json: 30m + 7*20m pass 1,
-    # 20m pass 2, plus install/post overhead. The validator recomputes this.
-    timeout-minutes: 200
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
     steps:
       - name: Checkout PR head
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -100,12 +31,10 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
-          # has_key is the single gate for the whole job: the review runs if
-          # ANY provider key is configured or not at all (free OpenCode
-          # models need no secret). Per-tier outputs let the review step
-          # skip the tiers whose key is missing.
           if [ -z "${ZAI_API_KEY:-}" ]; then
             echo "has_zai_key=false" >> "$GITHUB_OUTPUT"
           else
@@ -121,36 +50,43 @@ jobs:
           else
             echo "has_opencode_key=true" >> "$GITHUB_OUTPUT"
           fi
+          if [ -n "${MODAL_LLM_URL:-}" ] && [ -n "${MODAL_LLM_API_KEY:-}" ]; then
+            echo "has_modal_key=true" >> "$GITHUB_OUTPUT"
+          elif [ -z "${MODAL_LLM_URL:-}" ] && [ -z "${MODAL_LLM_API_KEY:-}" ]; then
+            echo "has_modal_key=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Set both MODAL_LLM_URL and MODAL_LLM_API_KEY, or neither." >&2
+            exit 1
+          fi
           echo "has_key=true" >> "$GITHUB_OUTPUT"
-          if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ]; then
+          if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${MODAL_LLM_API_KEY:-}" ]; then
             echo "No paid provider key is set. Review will use free models only."
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true'
+        if: steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_modal_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
-          # Establish log masking before any step that can print LLM output
-          # (the grounding verifier echoes dropped finding headings). The
-          # Scrub step still scrubs the key VALUES from the posted files.
           echo "::add-mask::${ZAI_API_KEY}"
           echo "::add-mask::${OPENROUTER_API_KEY}"
           if [ -n "${OPENCODE_ZEN_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_ZEN_API_KEY}"
+          fi
+          if [ -n "${MODAL_LLM_API_KEY:-}" ]; then
+            echo "::add-mask::${MODAL_LLM_URL}"
+            echo "::add-mask::${MODAL_LLM_API_KEY}"
           fi
 
       - name: Install OpenCode (pinned release)
         if: steps.check.outputs.has_key == 'true'
         env:
           OPENCODE_VERSION: "1.19.5"
-          # sha256 of opencode-linux-x64.tar.gz for the release above, taken
-          # from the official sst/opencode GitHub release. Bump both together;
-          # never go back to a floating install script (an unpinned script's
-          # download source has pointed at third-party forks).
           OPENCODE_SHA256: "588310a336fa3b9df36b3f0225b26f679d453efaad0cf3d66c3651ef3ec1647a"
         run: |
           set -euo pipefail
@@ -167,39 +103,16 @@ jobs:
         if: steps.check.outputs.has_key == 'true'
         run: opencode --version
 
-      - name: Select review models
-        if: steps.check.outputs.has_key == 'true'
-        id: select_models
-        env:
-          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          HAS_ZAI_KEY: ${{ steps.check.outputs.has_zai_key }}
-          HAS_OPENROUTER_KEY: ${{ steps.check.outputs.has_openrouter_key }}
-          HAS_OPENCODE_KEY: ${{ steps.check.outputs.has_opencode_key }}
-          REVIEW_MODEL_CHAIN_OVERRIDE: ${{ env.REVIEW_MODEL_CHAIN_OVERRIDE }}
-          REVIEW_MODEL_PRIMARY: ${{ env.REVIEW_MODEL_PRIMARY }}
-          OPENCODE_MODEL: ${{ env.OPENCODE_MODEL }}
-          OPENROUTER_FREE_MODEL: ${{ env.OPENROUTER_FREE_MODEL }}
-        run: |
-          set -euo pipefail
-          python3 .github/scripts/select-review-models.py \
-            --output review-model-chain.json | tee review-model-chain-summary.json
-          echo "Selected chain:"
-          python3 -c "import json; c=json.load(open('review-model-chain.json')); print('\n'.join('  - '+m for m in c['attempts']))"
-
       - name: Configure review providers
         if: steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
-          # Temp config: OPENCODE_DISABLE_PROJECT_CONFIG skips the repo's
-          # opencode.json and the root AGENTS.md, but still loads
-          # OPENCODE_CONFIG and OPENCODE_CONFIG_DIR. The reviewer agent is
-          # copied into that dir so CI loads it and nothing else.
           cfg="${RUNNER_TEMP}/opencode-review"
           mkdir -p "$cfg/agent"
           cp .opencode/agent/reviewer.md "$cfg/agent/reviewer.md"
@@ -215,10 +128,10 @@ jobs:
               groups[provider].add(model)
 
           groups = defaultdict(set)
-          chain = json.load(open("review-model-chain.json", encoding="utf-8"))
-          for spec in chain.get("attempts") or []:
-              add(groups, spec)
-          add(groups, os.environ.get("REVIEW_MODEL_VERIFY", ""))
+          specs = os.environ["REVIEW_MODELS"].split(",")
+          specs.append(os.environ.get("REVIEW_PRIMARY_MODEL", ""))
+          for spec in specs:
+              add(groups, spec.strip())
           providers = {}
           endpoints = {
               "openrouter": (
@@ -231,7 +144,14 @@ jobs:
                   "https://opencode.ai/zen/v1",
                   "OPENCODE_ZEN_API_KEY",
               ),
+              "modal": (
+                  "Modal",
+                  "{env:MODAL_LLM_URL}/v1",
+                  "MODAL_LLM_API_KEY",
+              ),
           }
+          limits = {"modal": {"context": 262144, "output": 32768}}
+          model_options = {"modal": {"reasoningEffort": "low"}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")
@@ -239,7 +159,6 @@ jobs:
               name, base_url, key_var = endpoints[provider]
               if not os.environ.get(key_var):
                   continue
-              # "npm": "@ai-sdk/openai-compatible" — same package for OpenCode and OpenRouter.
               providers[provider] = {
                   "npm": "@ai-sdk/openai-compatible",
                   "name": name,
@@ -249,13 +168,16 @@ jobs:
                   },
                   "models": {model: {"name": model} for model in sorted(models)},
               }
-          # apiKey is built as "{env:<KEY_VAR>}" (the braced form OpenCode
-          # expects) from each provider's key variable; the workflow
-          # validator checks this construction directly.
+              if provider in limits:
+                  for entry in providers[provider]["models"].values():
+                      entry["limit"] = limits[provider]
+                      entry["options"] = model_options[provider]
           for provider in providers.values():
               base_url = provider["options"]["baseURL"]
               if base_url == "https://opencode.ai/zen/v1":
                   key_var = "OPENCODE_ZEN_API_KEY"
+              elif base_url == "{env:MODAL_LLM_URL}/v1":
+                  key_var = "MODAL_LLM_API_KEY"
               else:
                   key_var = "OPENROUTER_API_KEY"
               provider["options"]["apiKey"] = "{env:%s}" % key_var
@@ -269,10 +191,12 @@ jobs:
               json.dump(config, handle, indent=2)
           print("wrote", dest, "with providers:", ", ".join(providers))
           EOF
-          echo "OPENCODE_DISABLE_PROJECT_CONFIG=1" >> "$GITHUB_ENV"
-          echo "OPENCODE_DISABLE_AUTOUPDATE=1" >> "$GITHUB_ENV"
-          echo "OPENCODE_CONFIG=${cfg}/opencode.json" >> "$GITHUB_ENV"
-          echo "OPENCODE_CONFIG_DIR=${cfg}" >> "$GITHUB_ENV"
+          {
+            echo "OPENCODE_DISABLE_PROJECT_CONFIG=1"
+            echo "OPENCODE_DISABLE_AUTOUPDATE=1"
+            echo "OPENCODE_CONFIG=${cfg}/opencode.json"
+            echo "OPENCODE_CONFIG_DIR=${cfg}"
+          } >> "$GITHUB_ENV"
 
       - name: Assert reviewer agent loaded
         if: steps.check.outputs.has_key == 'true'
@@ -288,21 +212,40 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
           set -euo pipefail
-          # Real secrets are never committed (see AGENTS.md env policy).
-          # Scrub any .env / key material from the working tree before the
-          # agent runs, in case one was left behind accidentally.
           find . -path ./.git -prune -o -type f \( -name '.env*' -o -name '*.pem' -o -name '*.key' \) -exec rm -f {} +
           find . -path ./.git -prune -o -type d \( -name secrets -o -name private \) -prune -exec rm -rf {} +
-          # Build the diff from the local checkout, never via the GitHub
-          # patch-diff CDN: it can serve a stale diff in the minutes after
-          # a push, which once made the mechanical secret scan fail the job
-          # on a fixture line that was already fixed at HEAD. Two-dot diff
-          # against the base branch needs no history beyond the two trees,
-          # so it works with the default shallow checkout.
-          git fetch --quiet origin "${{ github.base_ref }}"
-          git diff --patch "origin/${{ github.base_ref }}" HEAD > pr.diff
-          git diff --name-only "origin/${{ github.base_ref }}" HEAD > pr-files.txt
-          # Keep the diff within a sane size for the model context.
+          git fetch --quiet origin "${GITHUB_BASE_REF}"
+          base="origin/${GITHUB_BASE_REF}"
+          git diff --patch "$base" HEAD > full.diff
+          git diff --name-only "$base" HEAD > pr-files.txt
+          omit=(
+            ':(exclude,glob)**/pnpm-lock.yaml'
+            ':(exclude,glob)**/package-lock.json'
+            ':(exclude,glob)**/*.lock'
+            ':(exclude,glob)**/*.snap'
+            ':(exclude)supabase/schema.snapshot.json'
+            ':(exclude,glob)**/*.gen.*'
+          )
+          git diff --name-only --diff-filter=D "$base" HEAD > omitted-deleted.txt
+          comm -23 \
+            <(git diff --name-only --diff-filter=d "$base" HEAD | sort) \
+            <(git diff --name-only --diff-filter=d "$base" HEAD -- . "${omit[@]}" | sort) > omitted-generated.txt
+          {
+            if [ -s omitted-deleted.txt ] || [ -s omitted-generated.txt ]; then
+              echo "# Content omitted from this diff (the files are still part of the PR):"
+              if [ -s omitted-deleted.txt ]; then
+                echo "# Deleted files:"
+                sed 's/^/#   /' omitted-deleted.txt
+              fi
+              if [ -s omitted-generated.txt ]; then
+                echo "# Lockfiles, snapshots and generated files (changed):"
+                sed 's/^/#   /' omitted-generated.txt
+              fi
+              echo
+            fi
+            git diff --patch --diff-filter=d "$base" HEAD -- . "${omit[@]}"
+          } > pr.diff
+          echo "full diff: $(wc -c < full.diff) bytes; model diff: $(wc -c < pr.diff) bytes"
           MAX_BYTES=200000
           SIZE=$(wc -c < pr.diff)
           if [ "$SIZE" -gt "$MAX_BYTES" ]; then
@@ -317,14 +260,9 @@ jobs:
         if: steps.check.outputs.has_key == 'true'
         run: |
           set -euo pipefail
-          # Mechanical checks run outside the LLM: duplicate migration
-          # numbers, test-coverage heuristic, obvious secrets in the diff.
-          # The step never fails here — the result is attached to the review
-          # comment and the job fails explicitly at the end, so the section
-          # is always posted even when a check fails.
           set +e
           python3 .github/scripts/review-mechanical-checks.py \
-            --diff pr.diff --files pr-files.txt \
+            --diff full.diff --files pr-files.txt \
             --migrations supabase/migrations > mechanical-checks.md
           echo "status=$?" >> "$GITHUB_OUTPUT"
           set -e
@@ -334,10 +272,8 @@ jobs:
         if: steps.check.outputs.has_key == 'true'
         run: |
           set -euo pipefail
-          # Heuristics never fail the job. A crash becomes a warning line so
-          # the rest of the review still posts.
           set +e
-          python3 .github/scripts/review-heuristics.py --diff pr.diff --root . > heuristics.md
+          python3 .github/scripts/review-heuristics.py --diff full.diff --root . > heuristics.md
           status=$?
           set -e
           if [ "$status" -ne 0 ]; then
@@ -358,268 +294,90 @@ jobs:
             --extra mechanical-checks.md heuristics.md \
             > pr-context.md
 
-      - name: Run OpenCode review with fallbacks
-        id: pass1
+      - name: Run OpenCode review (parallel race)
+        id: review
         if: steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
           set -euo pipefail
-          # PR title/number are attacker-controlled; they reach this script
-          # only as environment variables (never interpolated by GitHub) so
-          # they cannot break out of the shell. The prompt itself is the
-          # committed review-prompt.md, not an inline string.
-          mapfile -t FREE_MODELS < <(python3 -c "import json; print('\n'.join(json.load(open('review-model-chain.json'))['freeModels']))")
           is_free() {
-            local model="$1"
-            local entry
-            for entry in "${FREE_MODELS[@]}"; do
-              [ "$entry" = "$model" ] && return 0
-            done
-            return 1
+            [[ "$1" == *-free || "$1" == *:free ]]
           }
-          # One review attempt. Fails (so the loop tries the next model) when
-          # OpenCode falls back to the build agent or writes an empty file.
-          review_with_model() {
-            local model="$1"
-            local limit="$2"
-            local rc=0
-            set +e
-            timeout "$limit" opencode run \
-              --agent reviewer \
-              --model "$model" \
-              --file pr.diff \
-              --file pr-context.md \
-              --file .github/review/review-checklist.md \
-              --title "PR #$PR_NUMBER review" \
-              "$(cat .github/review/review-prompt.md)" < /dev/null > review-raw.md 2> review-stderr.txt
-            rc=$?
-            set -e
-            if grep -q 'Falling back to default agent' review-raw.md review-stderr.txt; then
-              echo "OpenCode fell back to the default agent for $model; discarding this attempt." >&2
-              return 1
-            fi
-            [ "$rc" -eq 0 ] && [ -s review-raw.md ]
-          }
-          mapfile -t attempts < <(python3 -c "import json; [print(x) for x in json.load(open('review-model-chain.json'))['attempts']]")
-          if [ "${#attempts[@]}" -eq 0 ]; then
-            echo "No review model can run with the configured keys" >&2
-            exit 1
+          if [ -n "${MODAL_LLM_API_KEY:-}" ]; then
+            export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
           fi
-          echo "Review attempt order:"
-          for attempt in "${attempts[@]}"; do
-            echo "  - $attempt"
-          done
-          success=false
-          chosen=""
-          first=true
-          for attempt in "${attempts[@]}"; do
-            limit=20m
-            if [ "$first" = true ]; then
-              limit=30m
-              first=false
-            fi
-            echo "Attempting review with $attempt (timeout $limit) ..."
-            if review_with_model "$attempt" "$limit"; then
-              echo "Review completed with $attempt."
-              success=true
-              chosen="$attempt"
-              break
-            fi
-            echo "Review with $attempt failed; trying the next fallback."
-          done
-          if [ "$success" != "true" ]; then
-            echo "OpenCode produced no output from any endpoint" >&2
-            exit 1
-          fi
+          .github/scripts/review-race.sh .github/review/review-prompt.md \
+            "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
+            pr.diff pr-context.md .github/review/review-checklist.md
+          chosen=$(cat attempt-winner.txt)
+          cp attempt-winner.md review-raw.md
+          cp attempt-winner.stderr.txt review-stderr.txt
           cp review-raw.md review.md
           free=false
           if is_free "$chosen"; then
             free=true
           fi
           cat > review-meta.env <<EOF
-          PASS1_MODEL=$chosen
-          PASS1_FREE=$free
-          POSTED_MODEL=$chosen
-          POSTED_FREE=$free
-          PASS2_MODEL=pending
+          REVIEW_MODEL=$chosen
+          REVIEW_FREE=$free
           EOF
           echo "model=$chosen" >> "$GITHUB_OUTPUT"
           wc -c review.md
 
       - name: Verify review grounding
         id: grounding
-        if: steps.check.outputs.has_key == 'true' && steps.pass1.outcome == 'success'
+        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         run: |
           set -euo pipefail
-          # Anti-hallucination gate. Exit 1 means no finding could be grounded
-          # or the format was unparseable; the output then starts with the
-          # not-reviewed marker and still contains the full unverified text.
-          # Do not fail this step — the comment is posted first, and the
-          # final step fails the job.
           set +e
           python3 .github/scripts/verify-review-grounding.py \
-            review.md pass1.md --context pr-context.md --files pr-files.txt
+            review.md review.verified.md --context pr-context.md --files pr-files.txt
           status=$?
           set -e
           echo "status=$status" >> "$GITHUB_OUTPUT"
-          cp pass1.md review.verified.md
-
-      - name: Adversarial verification pass
-        id: pass2
-        if: steps.check.outputs.has_key == 'true' && steps.pass1.outcome == 'success'
-        continue-on-error: true
-        env:
-          ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
-          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
-          OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          update_meta() {
-            local key="$1"
-            local value="$2"
-            if grep -q "^${key}=" review-meta.env; then
-              sed -i "s|^${key}=.*|${key}=${value}|" review-meta.env
-            else
-              echo "${key}=${value}" >> review-meta.env
-            fi
-          }
-          mapfile -t FREE_MODELS < <(python3 -c "import json; print('\n'.join(json.load(open('review-model-chain.json'))['freeModels']))")
-          is_free() {
-            local model="$1"
-            local entry
-            for entry in "${FREE_MODELS[@]}"; do
-              [ "$entry" = "$model" ] && return 0
-            done
-            return 1
-          }
-          # Docs, images, lockfiles, and docs/* are not code. Workflow YAML,
-          # apps/, supabase/, and .github/ still get pass 2.
-          code=false
-          while IFS= read -r file; do
-            [ -z "$file" ] && continue
-            case "$file" in
-              *.md|*.png|*.jpg|*.jpeg|*.gif|*.webp|*.svg|*.mp4|*.lock|*lock.yaml|docs/*)
-                ;;
-              *)
-                code=true
-                ;;
-            esac
-          done < pr-files.txt
-          has_major=false
-          if grep -qE '^### (CRITICAL|MAJOR):' pass1.md; then
-            has_major=true
-          fi
-          verify="$REVIEW_MODEL_VERIFY"
-          provider="${verify%%/*}"
-          key_ok=false
-          case "$provider" in
-            openrouter)
-              [ -n "${OPENROUTER_API_KEY:-}" ] && key_ok=true
-              ;;
-            opencode)
-              if [[ "$verify" == *-free ]] || python3 -c "import json,sys; sys.exit(0 if sys.argv[1] in json.load(open('.github/review/model-preferences.json')).get('preferredFree',[]) else 1)" "$verify"; then
-                key_ok=true
-              elif [ -n "${OPENCODE_ZEN_API_KEY:-}" ]; then
-                key_ok=true
-              fi
-              ;;
-          esac
-          if [ "$key_ok" != true ] || { [ "$code" != true ] && [ "$has_major" != true ]; }; then
-            echo "Skipping pass 2 (key_ok=$key_ok code=$code has_major=$has_major)."
-            cp pass1.md review.verified.md
-            update_meta PASS2_MODEL skipped
-            exit 0
-          fi
-          set +e
-          timeout 20m opencode run \
-            --agent reviewer \
-            --model "$verify" \
-            --file pr.diff \
-            --file pr-context.md \
-            --file .github/review/review-checklist.md \
-            --file pass1.md \
-            --title "PR #$PR_NUMBER verify" \
-            "$(cat .github/review/verify-prompt.md)" < /dev/null > pass2-raw.md 2> pass2-stderr.txt
-          rc=$?
-          set -e
-          if grep -q 'Falling back to default agent' pass2-raw.md pass2-stderr.txt; then
-            echo "Pass 2 fell back to the default agent." >&2
-            exit 1
-          fi
-          if [ "$rc" -ne 0 ] || [ ! -s pass2-raw.md ]; then
-            echo "Pass 2 produced no output." >&2
-            exit 1
-          fi
-          set +e
-          python3 .github/scripts/verify-review-grounding.py \
-            pass2-raw.md pass2.md --context pr-context.md --files pr-files.txt
-          ground_rc=$?
-          set -e
-          # An all-unverified pass 2 must not replace a grounded pass 1.
-          if [ "$ground_rc" -ne 0 ] || [ ! -s pass2.md ]; then
-            echo "Pass 2 grounding failed; keeping pass 1." >&2
-            exit 1
-          fi
-          cp pass2.md review.verified.md
-          update_meta PASS2_MODEL "$verify"
-          update_meta POSTED_MODEL "$verify"
-          if is_free "$verify"; then
-            update_meta POSTED_FREE true
-          else
-            update_meta POSTED_FREE false
-          fi
-
-      - name: Fall back to pass 1 when verification fails
-        if: steps.check.outputs.has_key == 'true' && steps.pass2.outcome == 'failure'
-        run: |
-          set -euo pipefail
-          cp pass1.md review.verified.md
-          pass1_model=$(sed -n 's/^PASS1_MODEL=//p' review-meta.env)
-          pass1_free=$(sed -n 's/^PASS1_FREE=//p' review-meta.env)
-          sed -i "s|^PASS2_MODEL=.*|PASS2_MODEL=fell-back-to-pass-1|" review-meta.env
-          sed -i "s|^POSTED_MODEL=.*|POSTED_MODEL=${pass1_model}|" review-meta.env
-          sed -i "s|^POSTED_FREE=.*|POSTED_FREE=${pass1_free}|" review-meta.env
 
       - name: Scrub secrets from review output
+        id: scrub
         if: always() && steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
+          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
+          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
         run: |
           set -euo pipefail
-          # Prompt-injection guard: the review is LLM output over
-          # attacker-controlled PR title/diff. Key values were already masked
-          # in the logs by the earlier "Mask provider secrets" step; here
-          # scrub any occurrence of either key value from the verified review
-          # and the mechanical checks output before they become a permanent
-          # public PR comment. Raw pass files are scrubbed too, before the
-          # artifact upload.
           python3 - <<'EOF'
+          import glob
           import os
+          modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")
           files = (
               "review.verified.md",
               "mechanical-checks.md",
               "heuristics.md",
               "review.md",
-              "pass1.md",
-              "pass2.md",
-              "pass2-raw.md",
               "review-raw.md",
-              "review-model-chain.json",
+              "review-stderr.txt",
+          )
+          files += tuple(
+              sorted(
+                  glob.glob("attempt-*.md")
+                  + glob.glob("attempt-*.stderr.txt")
+              )
           )
           for path in files:
               if not os.path.exists(path):
                   continue
               text = open(path, encoding="utf-8").read()
               scrubbed = False
-              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY"):
+              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY") + modal_vars:
                   key = os.environ.get(var, "")
                   if key and key in text:
                       text = text.replace(key, "***REDACTED***")
@@ -633,7 +391,7 @@ jobs:
 
       - name: Upload review artifacts
         if: always() && steps.check.outputs.has_key == 'true' && steps.scrub.outcome == 'success'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opencode-review-${{ github.event.pull_request.number }}-${{ github.run_id }}
           retention-days: 14
@@ -641,14 +399,14 @@ jobs:
           path: |
             pr-context.md
             review.md
-            pass1.md
-            pass2-raw.md
             review.verified.md
             heuristics.md
-            review-model-chain.json
+            review-stderr.txt
+            attempt-*.md
+            attempt-*.stderr.txt
 
       - name: Post review as a new PR comment
-        if: steps.check.outputs.has_key == 'true' && steps.pass1.outcome == 'success'
+        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -657,20 +415,14 @@ jobs:
           set -euo pipefail
           HEAD_SHORT="${HEAD_SHA:0:7}"
           MARKER="<!-- opencode-review -->"
-          pass1_model=$(sed -n 's/^PASS1_MODEL=//p' review-meta.env)
-          pass2_model=$(sed -n 's/^PASS2_MODEL=//p' review-meta.env)
-          posted_free=$(sed -n 's/^POSTED_FREE=//p' review-meta.env)
-          # A new comment per push (never updated in place): each review round
-          # stays visible as its own comment, with the head SHA in the header
-          # so it is clear which push the review covers. The low-confidence
-          # banner is exact-match on the free model ids, and only when that
-          # model is the one whose text was posted.
+          review_model=$(sed -n 's/^REVIEW_MODEL=//p' review-meta.env)
+          review_free=$(sed -n 's/^REVIEW_FREE=//p' review-meta.env)
           {
             echo "$MARKER"
             echo "## OpenCode review — ${HEAD_SHORT}"
             echo ""
-            echo "Pass 1 model: \`${pass1_model}\`. Pass 2 model: \`${pass2_model}\`."
-            if [ "$posted_free" = "true" ]; then
+            echo "Review model: \`${review_model}\`."
+            if [ "$review_free" = "true" ]; then
               echo ""
               echo "> Low-confidence review: the posted findings came from a free model."
             fi
@@ -691,11 +443,11 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          if [ "${{ steps.pass1.outcome }}" != "success" ]; then
-            echo "Pass 1 produced no review." >&2
+          if [ "${{ steps.review.outcome }}" != "success" ]; then
+            echo "No model produced a review." >&2
             fail=1
           fi
-          if [ "${{ steps.mechanical.outputs.status }}" != "0" ]; then
+          if [ "${STEPS_MECHANICAL_OUTPUTS_STATUS}" != "0" ]; then
             echo "Mechanical checks failed — see the posted review comment." >&2
             fail=1
           fi
@@ -703,8 +455,10 @@ jobs:
             echo "Review grounding could not match any finding — see the unverified section in the posted comment. Treat this PR as NOT reviewed." >&2
             fail=1
           fi
-          if [ ! -f review.verified.md ] && [ "${{ steps.pass1.outcome }}" = "success" ]; then
+          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
             echo "No verified review was produced." >&2
             fail=1
           fi
           exit "$fail"
+        env:
+          STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}

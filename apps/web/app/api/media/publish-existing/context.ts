@@ -2,9 +2,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AccountNeedsReconnectWarning } from '@/lib/account-needs-reconnect';
 import type { ApprovalMode } from '@/lib/api-keys';
+import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import type { VideoUploadRow } from '@/lib/videos/signed-upload';
 import type { Provider } from './providers-validation';
 import type { ExistingMediaFormFields } from './publish-form';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import type { ImageContentType, PublishExistingRequest } from './schema';
 
 export interface PublishExistingContext {
@@ -17,8 +19,11 @@ export interface PublishExistingContext {
   input: PublishExistingRequest;
   accountIds: Record<Provider, string[]>;
   reconnectWarning: AccountNeedsReconnectWarning | null;
+  copyWarning: NearDuplicateCopyWarning | null;
   uploadRow: VideoUploadRow | null;
   image: { buffer: Buffer; contentType: ImageContentType } | null;
+  thumbnailRow: VideoUploadRow | null;
+  thumbnail: YoutubeThumbnail | null;
   logId: string;
   startTime: number;
 }
@@ -39,5 +44,6 @@ export function fieldsFor(
     boardId: input.publishing.pinterestBoardId ?? '',
     aiLabel,
     accountIds,
+    firstComment: input.firstComment,
   };
 }

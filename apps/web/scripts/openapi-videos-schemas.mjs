@@ -22,7 +22,7 @@ export function videoOperationSchemas({ success, object, str }) {
         maxBytes: { type: 'integer' },
       }),
       extraResponses: {
-        402: 'TRIAL_EXPIRED: the free trial ended; uploading for publishing is blocked.',
+        402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; uploading for publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
         413: 'Declared size over the 2GB video or 8 MB image limit.',
         502: 'The signed upload URL could not be created.',
       },
@@ -56,6 +56,7 @@ export function videoOperationSchemas({ success, object, str }) {
           privacyStatus: { type: 'string', enum: ['public', 'private', 'unlisted'] },
           caption: str,
           boardId: str,
+          firstComment: { type: 'string', maxLength: 1000, description: 'Posted as a comment on the new post when the network has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); ignored otherwise. A failed comment never fails the post: the account result carries a warnings code.' },
         },
         ['uploadId', 'provider', 'accountIds'],
       ),
@@ -66,7 +67,7 @@ export function videoOperationSchemas({ success, object, str }) {
         logId: str,
       }),
       extraResponses: {
-        402: 'TRIAL_EXPIRED: the free trial ended; publishing is blocked.',
+        402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
         409: 'The upload is not completed yet, or was already used to publish.',
         410: 'The upload expired before publishing. Mint a new one.',
         413: 'The stored video is over the 2GB limit.',

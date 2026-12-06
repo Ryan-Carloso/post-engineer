@@ -16,7 +16,9 @@ const COMPARISON = {
           version: 2,
           source: 'user',
           videos: 6,
+          views: [400, 900, 1500, 1800, 2100, 2400],
           medianViews: 1500,
+          publishFailures: { failed: 1, attempted: 4 },
           lift: 1.5,
           pValue: 0.03,
           label: 'clear',
@@ -29,7 +31,9 @@ const COMPARISON = {
           version: 1,
           source: 'official',
           videos: 6,
+          views: [200, 400, 600, 700, 800, 900],
           medianViews: 600,
+          publishFailures: { failed: 0, attempted: 3 },
           lift: 0.7,
           pValue: 0.2,
           label: 'no_signal',
@@ -58,10 +62,11 @@ describe('experiments page (prompt comparison)', () => {
 
   it('shows each prompt of the account with its lift and label', () => {
     cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 200, body: COMPARISON }).as('getComparison');
-    cy.visit('/experiments');
+    cy.visit('/metrics?view=experiments');
     cy.wait('@getComparison');
 
-    cy.contains('h1', 'Experimentos').should('be.visible');
+    cy.contains('h1', 'Métricas').should('be.visible');
+    cy.contains('[role="tab"]', 'Experimentos').should('have.attr', 'data-state', 'active');
     cy.contains('Calm hook').should('be.visible');
     cy.contains('Story first').should('be.visible');
     cy.contains('Oficial').should('be.visible');
@@ -74,7 +79,7 @@ describe('experiments page (prompt comparison)', () => {
   it('switches the window to 28d', () => {
     cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 200, body: COMPARISON }).as('getComparison');
     cy.intercept('GET', '/api/experiments?window=28d', { statusCode: 200, body: { ...COMPARISON, window: '28d' } }).as('get28d');
-    cy.visit('/experiments');
+    cy.visit('/metrics?view=experiments');
     cy.wait('@getComparison');
 
     cy.contains('[role="tab"]', '28d').click();
@@ -84,7 +89,7 @@ describe('experiments page (prompt comparison)', () => {
 
   it('shows the empty state when no video names a prompt', () => {
     cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 200, body: { ...COMPARISON, accounts: [] } }).as('getComparison');
-    cy.visit('/experiments');
+    cy.visit('/metrics?view=experiments');
     cy.wait('@getComparison');
 
     cy.contains('Nenhum experimento ainda').should('be.visible');
@@ -92,7 +97,7 @@ describe('experiments page (prompt comparison)', () => {
 
   it('shows the error state with a retry when the read fails', () => {
     cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 500, body: { success: false, error: 'down' } }).as('getComparison');
-    cy.visit('/experiments');
+    cy.visit('/metrics?view=experiments');
     cy.wait('@getComparison');
 
     cy.contains('Não foi possível carregar os experimentos').should('be.visible');

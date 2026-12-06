@@ -1,5 +1,5 @@
 import posthog from 'posthog-js';
-import { getTelemetryEnvironment } from './posthog-server';
+import { getTelemetryEnvironment } from './posthog-config';
 
 export function logClientError(
   message: string,

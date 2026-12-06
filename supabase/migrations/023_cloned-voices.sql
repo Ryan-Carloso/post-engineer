@@ -1,17 +1,3 @@
--- ============================================================================
--- Migration 023 — Per-user Chatterbox cloned voices (TRUE cloning foundation)
--- ----------------------------------------------------------------------------
--- WHY: Users record or upload reference audio; the engine registers a dedicated
--- Chatterbox voice per owner and exposes it only in that user's voice catalog.
--- Personas store the provider-qualified id (chatterbox:<engine_voice_key>).
---
--- WHAT: cloned_voices tracks async registration (pending → ready | failed),
--- consent timestamp, private storage path, engine voice key, language, and a
--- stable error_code for UI/analytics (never raw provider errors).
---
--- Idempotent: safe to re-run (IF NOT EXISTS / guarded policies).
--- ============================================================================
-
 create table if not exists public.cloned_voices (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null,
@@ -30,7 +16,6 @@ create table if not exists public.cloned_voices (
 create index if not exists cloned_voices_user_id_status_idx
   on public.cloned_voices (user_id, status);
 
--- RLS: owner-only. Service-role engine routes filter by user_id explicitly.
 alter table public.cloned_voices enable row level security;
 
 do $$

@@ -1,13 +1,12 @@
 import { promptDetail } from '../support/prompt-mocks';
 
 function ownPrompt(slug: string, visibility: string) {
-  return { slug, title: `Title ${slug}`, description: `About ${slug}`, source: 'own', visibility, verified: false };
+  return { slug, title: `Title ${slug}`, source: 'own', visibility, verified: false };
 }
 
 const COMMUNITY = {
   slug: 'shared-by-someone',
   title: 'Shared by someone',
-  description: 'A community prompt.',
   source: 'community',
   visibility: 'public',
   verified: false,
@@ -27,7 +26,7 @@ describe('Your prompts on the hub', () => {
     cy.loginE2EUser();
   });
 
-  it('lists own prompts with their visibility and community prompts apart, then creates one', () => {
+  it('lists own prompts with their visibility, then creates one', () => {
     let prompts: unknown[] = [ownPrompt('mine', 'private'), COMMUNITY];
     cy.intercept('GET', '/api/prompts', (request) => {
       request.reply({ statusCode: 200, body: { success: true, prompts } });
@@ -43,20 +42,16 @@ describe('Your prompts on the hub', () => {
     visitEnglish('/recipes');
     cy.wait('@listPrompts');
     cy.get('[data-testid="user-prompt-visibility-mine"]').scrollIntoView().should('contain', 'Private');
-    cy.get('[data-testid="public-prompts-section"] [data-testid="user-prompt-shared-by-someone"]').should('contain', 'Community');
     cy.get('[data-testid="my-prompts-section"] [data-testid="user-prompt-shared-by-someone"]').should('not.exist');
 
     cy.get('[data-testid="new-user-prompt-btn"]').click();
     cy.get('[data-testid="user-prompt-form"]').within(() => {
-      cy.contains('label', 'Slug').find('input').type('fresh-one');
       cy.contains('label', 'Title').find('input').type('Fresh one');
       cy.contains('label', 'Prompt text').find('textarea').type('Write three beats.');
       cy.contains('button', 'Save').click();
     });
     cy.wait('@createPrompt').its('request.body').should('deep.equal', {
-      slug: 'fresh-one',
       title: 'Fresh one',
-      description: '',
       prompt: 'Write three beats.',
       visibility: 'private',
     });

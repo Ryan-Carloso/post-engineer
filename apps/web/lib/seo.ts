@@ -1,15 +1,20 @@
 import { DOC_PAGES, docLocales, docPath } from '@/lib/docs/registry';
-import { GITHUB_URL, OG_IMAGE_PATH, SITE_URL } from './site-urls';
+import { GITHUB_URL, SITE_URL } from './public-links';
 
-export { GITHUB_URL, OG_IMAGE_PATH, SITE_URL };
+export { GITHUB_URL, SITE_URL };
 
-export const LEGAL_UPDATED_AT = '2026-11-26';
+export const OG_IMAGE_PATH = '/og.png';
+
+export const OG_IMAGE_ALT =
+  'Post Engineer — personas de IA no YouTube, Instagram e Fanvue';
+
+export const LEGAL_UPDATED_AT = '2026-11-30';
 
 export const LANDING_TITLE =
-  'Post Engineer — Vídeos com IA publicados automaticamente no YouTube e Instagram';
+  'Post Engineer — publique personas de IA no YouTube, Instagram e Fanvue';
 
 export const LANDING_DESCRIPTION =
-  'Crie vídeos com IA usando personas e publique automaticamente no YouTube e Instagram, todos os dias, nos horários que escolher. Agendamento automático, com ou sem rosto.';
+  'Agende e publique o conteúdo de cada persona de IA no YouTube, Instagram, Fanvue e outras redes, pelo painel ou por um agente via MCP, com aprovação antes de publicar.';
 
 const STATIC_PAGES = ['/landing', '/recipes', '/privacy', '/terms'] as const;
 

@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import fs from "node:fs";
 import path from "node:path";
+import { EMBED_FRAME_ORIGINS } from "./lib/embed-frame-origins";
 
 function readPlatformVersion(): string {
   const injected = process.env.VERSION?.trim();
@@ -10,6 +11,13 @@ function readPlatformVersion(): string {
   } catch {
     return "dev";
   }
+}
+
+const SERVER_ONLY_PACKAGES = ['posthog-node'];
+const SERVER_ONLY_BROWSER_STUB = './lib/server-only-browser-stub.ts';
+
+export function emptyServerOnlyPackages(alias: Record<string, unknown> | undefined): Record<string, unknown> {
+  return { ...alias, ...Object.fromEntries(SERVER_ONLY_PACKAGES.map((name) => [name, false])) };
 }
 
 function readBuiltAt(): string {
@@ -24,6 +32,7 @@ function readBuiltAt(): string {
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  agentRules: false,
   env: {
     VERSION: readPlatformVersion(),
     PR_NUMBER: process.env.PR_NUMBER?.trim() ?? '',
@@ -31,7 +40,16 @@ const nextConfig: NextConfig = {
     COMMIT: process.env.COMMIT?.trim() ?? '',
     BUILT_AT: readBuiltAt(),
   },
-  serverExternalPackages: ['googleapis', 'google-auth-library'],
+  serverExternalPackages: ['googleapis', 'google-auth-library', ...SERVER_ONLY_PACKAGES],
+  webpack: (config, { nextRuntime }) => {
+    if (nextRuntime !== 'nodejs') config.resolve.alias = emptyServerOnlyPackages(config.resolve.alias);
+    return config;
+  },
+  turbopack: {
+    resolveAlias: Object.fromEntries(
+      SERVER_ONLY_PACKAGES.map((name) => [name, { browser: SERVER_ONLY_BROWSER_STUB }]),
+    ),
+  },
   images: {
     remotePatterns: [
       {
@@ -73,7 +91,11 @@ const nextConfig: NextConfig = {
     ],
   },
   async redirects() {
-    return [{ source: '/api-keys', destination: '/recipes', permanent: true }];
+    return [
+      { source: '/api-keys', destination: '/recipes', permanent: true },
+      { source: '/posts/history', destination: '/posts', permanent: true },
+      { source: '/experiments', destination: '/metrics?view=experiments', permanent: true },
+    ];
   },
   async headers() {
     const dev = process.env.NODE_ENV !== 'production';
@@ -88,7 +110,7 @@ const nextConfig: NextConfig = {
       "media-src 'self' data: blob: https:",
       "font-src 'self' data:",
       "connect-src 'self' https: wss:",
-      "frame-src 'self'",
+      `frame-src 'self' ${EMBED_FRAME_ORIGINS.join(' ')}`,
       "object-src 'none'",
       "base-uri 'self'",
       "form-action 'self'",
@@ -115,14 +137,6 @@ const nextConfig: NextConfig = {
                   value: 'max-age=63072000; includeSubDomains',
                 },
               ]),
-        ],
-      },
-      {
-        source: '/s/:token*',
-        headers: [
-          { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-          { key: 'Cache-Control', value: 'private, max-age=60' },
         ],
       },
       {

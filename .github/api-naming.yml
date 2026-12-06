@@ -1,29 +1,7 @@
-# API naming lint — versioned configuration.
-#
-# Only names ADDED in a PR diff are checked; existing names are grandfathered
-# (the lint never asks you to rename an existing field).
-#
-# There is deliberately NO exceptions mechanism: a vague name is either
-# renamed or it fails the lint. If a name seems clear enough to keep, it
-# does not belong on the denylist — remove it there instead of excepting it.
-#
-# The parser supports a restricted YAML subset: top-level scalar keys,
-# lists of scalars, lists of one-level maps, and one level of nested maps.
-# Keep values simple (no anchors, no multiline strings).
-# Unknown top-level keys are rejected: the config surface is closed.
-
-# Contract surface: files whose ADDED field/param names are linted.
-# Glob syntax: `*` matches within a path segment, `**` crosses segments.
 api_paths:
   - "apps/web/app/api/**/route.ts"
   - "apps/mcp/src/tools.ts"
-  - "apps/engine/app/models/**/*.py"
-  - "apps/engine/app/controllers/**/*.py"
 
-# Deterministic denylist.
-# Match rule: case-insensitive EXACT match on the full identifier.
-# No substring matching: `replay` fails, but `replayed`, `replayCount`
-# and `metadata` do not (ambiguous-but-valid names go to the LLM layer).
 denylist:
   replay:
     severity: error
@@ -53,18 +31,12 @@ denylist:
     severity: error
     reason: "Transport jargon, not domain language; name the content instead."
 
-# Names that are always allowed, even if they resemble a denylisted word.
 allowlist:
   - "id"
 
-# LLM review layer (second pass over names that clear the denylist).
 llm:
   enabled: true
-  # OpenAI-compatible chat-completions endpoint. Any provider that speaks
-  # this protocol works (OpenAI, Azure, z.ai, local gateways, ...).
   base_url: "https://api.openai.com/v1"
   model: "gpt-4o-mini"
-  # Max new names sent to the LLM per run (cost guard); extras are skipped
-  # with a warning, never failed.
   max_names: 20
   timeout_ms: 30000

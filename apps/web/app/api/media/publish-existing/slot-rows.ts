@@ -7,6 +7,11 @@ export interface SlotRowInput {
   scheduleId: string;
   userId: string;
   promptVersionId?: string;
+  firstComment: string | null;
+  youtubeTags: readonly string[] | undefined;
+  youtubePrivacy: string | undefined;
+  thumbnailUploadId: string | undefined;
+  scriptId?: string | undefined;
 }
 
 export function buildSlotRows(input: SlotRowInput) {
@@ -18,5 +23,10 @@ export function buildSlotRows(input: SlotRowInput) {
     title: input.title,
     description: input.description,
     prompt_version_id: input.promptVersionId ?? null,
+    first_comment: input.firstComment,
+    youtube_tags: input.youtubeTags !== undefined && input.youtubeTags.length > 0 ? [...input.youtubeTags] : null,
+    youtube_privacy: input.youtubePrivacy ?? null,
+    thumbnail_upload_id: input.thumbnailUploadId ?? null,
+    script_id: input.scriptId ?? null,
   }));
 }

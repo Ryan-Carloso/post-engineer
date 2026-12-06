@@ -54,6 +54,7 @@ describe('youtube generateGoogleAuthUrl', () => {
       'https://www.googleapis.com/auth/userinfo.profile',
       'https://www.googleapis.com/auth/youtube.upload',
       'https://www.googleapis.com/auth/youtube.readonly',
+      'https://www.googleapis.com/auth/youtube.force-ssl',
       'https://www.googleapis.com/auth/yt-analytics.readonly',
     ]);
   });
@@ -119,6 +120,14 @@ describe('youtube getYouTubeVideoInfo', () => {
     expect(result).toEqual({ id: 'v1', snippet: {} });
     expect(mockList).toHaveBeenCalledWith(
       expect.objectContaining({ id: ['v1'] }),
+    );
+  });
+
+  it('requests contentDetails so callers can read the video duration', async () => {
+    mockList.mockResolvedValue({ data: { items: [{ id: 'v1' }] } });
+    await getYouTubeVideoInfo(fakeAuth, 'v1');
+    expect(mockList).toHaveBeenCalledWith(
+      expect.objectContaining({ part: ['snippet', 'status', 'statistics', 'contentDetails'] }),
     );
   });
 

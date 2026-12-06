@@ -10,7 +10,7 @@ export const PromptVisibilitySchema = z.enum(PROMPT_VISIBILITIES);
 
 export const PROMPT_SOURCES = ['own', 'community'] as const;
 
-export const PromptSourceSchema = z.enum(PROMPT_SOURCES);
+const PromptSourceSchema = z.enum(PROMPT_SOURCES);
 
 export type PromptSource = (typeof PROMPT_SOURCES)[number];
 
@@ -19,25 +19,36 @@ export const USER_PROMPT_SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const USER_PROMPT_LIMITS = {
   slug: 64,
   title: 120,
-  description: 500,
   prompt: 20000,
 } as const;
 
-export const PromptSlugSchema = z
-  .string()
-  .max(USER_PROMPT_LIMITS.slug)
-  .regex(USER_PROMPT_SLUG_PATTERN, 'Use lowercase letters, digits and hyphens, starting with a letter or digit.');
+export function promptSlugFromTitle(title: string): string | null {
+  const base = title
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/gu, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, USER_PROMPT_LIMITS.slug)
+    .replace(/-+$/g, '');
+  return base.length === 0 ? null : base;
+}
+
+export function promptSlugCandidate(base: string, attempt: number): string {
+  if (attempt <= 1) return base;
+  const suffix = `-${attempt}`;
+  return `${base.slice(0, USER_PROMPT_LIMITS.slug - suffix.length).replace(/-+$/g, '')}${suffix}`;
+}
 
 export const PromptSummarySchema = z.object({
   slug: z.string(),
   title: z.string(),
-  description: z.string(),
   source: PromptSourceSchema,
   visibility: PromptVisibilitySchema,
   verified: z.boolean(),
 });
 
-export const PromptDetailSchema = PromptSummarySchema.extend({
+const PromptDetailSchema = PromptSummarySchema.extend({
   prompt: z.string(),
   body: z.string(),
   versionId: z.string().uuid(),
@@ -56,9 +67,7 @@ export const GetPromptResponseSchema = z.object({
 
 export const CreateUserPromptBodySchema = z
   .object({
-    slug: PromptSlugSchema,
     title: z.string().min(1).max(USER_PROMPT_LIMITS.title),
-    description: z.string().max(USER_PROMPT_LIMITS.description).optional(),
     prompt: z.string().min(1).max(USER_PROMPT_LIMITS.prompt),
     visibility: PromptVisibilitySchema.optional(),
   })
@@ -67,7 +76,6 @@ export const CreateUserPromptBodySchema = z
 export const UpdateUserPromptBodySchema = z
   .object({
     title: z.string().min(1).max(USER_PROMPT_LIMITS.title).optional(),
-    description: z.string().max(USER_PROMPT_LIMITS.description).optional(),
     prompt: z.string().min(1).max(USER_PROMPT_LIMITS.prompt).optional(),
     visibility: PromptVisibilitySchema.optional(),
   })
@@ -77,7 +85,30 @@ export const DeleteUserPromptResponseSchema = z.object({
   success: z.literal(true),
 });
 
+export const PROMPT_PERSONA_LINK_LIMIT = 50;
+
+export const PromptPersonaSchema = z.object({
+  id: z.string().uuid(),
+  name: z.string(),
+  linked: z.boolean(),
+});
+
+export type PromptPersona = z.output<typeof PromptPersonaSchema>;
+
+export const PromptPersonasResponseSchema = z.object({
+  success: z.literal(true),
+  personas: z.array(PromptPersonaSchema),
+});
+
+export const SetPromptPersonasBodySchema = z
+  .object({
+    personaIds: z.array(z.string().uuid()).max(PROMPT_PERSONA_LINK_LIMIT),
+  })
+  .strict();
+
 export const PROMPT_SEARCH_MAX_LENGTH = 100;
+
+export const PROMPT_RUN_TOPIC_MAX_LENGTH = 500;
 
 export const ListPromptsQuerySchema = z
   .object({
@@ -120,7 +151,7 @@ export const ListPromptVersionsResponseSchema = z.object({
   nextCursor: z.number().int().min(1).nullable(),
 });
 
-export const PromptVersionDetailSchema = z.object({
+const PromptVersionDetailSchema = z.object({
   versionId: z.string().uuid(),
   version: z.number().int().min(1),
   title: z.string(),
@@ -197,4 +228,17 @@ export const restorePromptVersion = defineEndpoint({
   path: '/api/prompts/:slug/versions/:version/restore',
   body: RestorePromptVersionBodySchema,
   response: RestorePromptVersionResponseSchema,
+});
+
+export const getPromptPersonas = defineEndpoint({
+  method: 'GET',
+  path: '/api/prompts/:slug/personas',
+  response: PromptPersonasResponseSchema,
+});
+
+export const setPromptPersonas = defineEndpoint({
+  method: 'PUT',
+  path: '/api/prompts/:slug/personas',
+  body: SetPromptPersonasBodySchema,
+  response: PromptPersonasResponseSchema,
 });

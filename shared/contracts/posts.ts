@@ -1,9 +1,11 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
+import { FirstCommentWarningSchema } from './first-comment.js';
+import { MetricsRowSchema, METRICS_WINDOWS } from './metrics.js';
 import { SOCIAL_PROVIDERS } from './providers.js';
 
-export const PublishLinkSchema = z.object({
+const PublishLinkSchema = z.object({
   provider: z.enum(SOCIAL_PROVIDERS),
   url: z.string(),
 });
@@ -30,7 +32,7 @@ export const SlotMediaSchema = z.object({
   contentType: z.string().nullable(),
 });
 
-export const SlotPostSchema = z.object({
+const SlotPostSchema = z.object({
   id: z.string(),
   scheduleId: z.string(),
   slotAt: z.string(),
@@ -41,11 +43,15 @@ export const SlotPostSchema = z.object({
   publishLinks: z.array(PublishLinkSchema),
   userNotices: z.array(PublishUserNoticeSchema),
   providerFailures: z.array(PublishProviderFailureSchema),
+  firstComment: z.string().nullable(),
+  commentWarnings: z.array(FirstCommentWarningSchema),
   postUrl: z.string().nullable(),
   media: SlotMediaSchema.nullable().optional(),
+  customThumbnailUrl: z.string().nullable().optional(),
+  retry: z.enum(['available', 'media_expired']).nullable(),
 });
 
-export const SlotScheduleSchema = z.object({
+const SlotScheduleSchema = z.object({
   id: z.string(),
   personaId: z.string().nullable(),
   providers: z.array(z.string()),
@@ -65,10 +71,30 @@ export const SlotScheduleSchema = z.object({
   publishMode: z.enum(['scheduled', 'asap']),
 });
 
+const PostScriptSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  hook: z.string(),
+  status: z.string(),
+});
+
+const PostMetricEntrySchema = MetricsRowSchema.extend({
+  collected: z.boolean(),
+});
+
+const PostMetricsWindowSchema = z.object({
+  window: z.enum(METRICS_WINDOWS),
+  entries: z.array(PostMetricEntrySchema),
+});
+
+const PostMetricsSchema = z.array(PostMetricsWindowSchema);
+
 export const SlotDetailSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+  script: PostScriptSchema.nullable(),
+  metrics: PostMetricsSchema,
 });
 
 export const GetPostResponseSchema = z.object({
@@ -76,6 +102,8 @@ export const GetPostResponseSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+  script: PostScriptSchema.nullable(),
+  metrics: PostMetricsSchema,
 });
 
 export const getPost = defineEndpoint({

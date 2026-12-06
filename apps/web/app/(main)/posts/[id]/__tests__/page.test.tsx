@@ -29,6 +29,25 @@ vi.mock('@/lib/api', () => ({
   useDeleteSlotMutation: vi.fn(),
 }));
 
+vi.mock('@/lib/api-first-comment', () => ({
+  useUpdateFirstCommentMutation: vi.fn(),
+}));
+
+const mockIsMutating = vi.hoisted(() => vi.fn(() => 0));
+vi.mock('@tanstack/react-query', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@tanstack/react-query')>();
+  return { ...actual, useIsMutating: mockIsMutating };
+});
+
+vi.mock('@/lib/api-approval', () => ({
+  useApproveSlotMutation: vi.fn(),
+  useRetrySlotMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+  RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
+}));
+
+vi.mock('@/lib/access-query', () => ({
+  useAccessQuery: vi.fn(() => ({ data: { active: true, endsAt: '2030-01-01T00:00:00.000Z', reason: 'beta' } })),
+}));
 vi.mock('@/lib/api-slot-reschedule', () => ({
   useRescheduleSlotMutation: vi.fn(),
 }));
@@ -46,6 +65,8 @@ vi.mock('@/lib/fanvue-accounts', () => ({
 }));
 
 vi.mock('@/lib/ui', () => ({
+  INPUT_CLASS: 'input-class',
+  SECTION_LABEL_CLASS: 'section-label-class',
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
   ExternalLinkIcon: () => <span data-testid="icon-external-link" />,
   GoogleIcon: () => <span data-testid="icon-google" />,
@@ -74,6 +95,8 @@ import {
 import { useParams } from 'next/navigation';
 import { useI18n } from '@/lib/i18n/provider';
 import { useRescheduleSlotMutation } from '@/lib/api-slot-reschedule';
+import { useUpdateFirstCommentMutation } from '@/lib/api-first-comment';
+import { useApproveSlotMutation } from '@/lib/api-approval';
 
 const SLOT_SCHEDULE = {
   id: 's1',
@@ -102,12 +125,17 @@ function slotPayload(
       publishLinks: [],
       userNotices: [],
       providerFailures: [],
+      firstComment: null,
+      commentWarnings: [],
       postUrl: null,
+      retry: null,
       ...overrides,
     },
     schedule: SLOT_SCHEDULE,
     persona: { id: 'p1', name: 'Viva Leve' },
     prompt: null,
+    script: null,
+    metrics: [],
     ...topOverrides,
   };
 }
@@ -125,6 +153,7 @@ const FAILED_PAYLOAD = slotPayload({
   title: 'Failed topic',
   error: 'Upload failed',
   publishedAt: null,
+  retry: 'available',
 });
 
 function mockQueries(overrides: {
@@ -185,6 +214,15 @@ function mockMutations() {
     isError: false,
     error: null,
   } as never);
+  vi.mocked(useUpdateFirstCommentMutation).mockReturnValue({
+    mutate: vi.fn((...args: unknown[]) => {
+      const options = args[args.length - 1] as { onSuccess?: () => void } | undefined;
+      options?.onSuccess?.();
+    }),
+    isPending: false,
+    isError: false,
+    error: null,
+  } as never);
   vi.mocked(useRescheduleSlotMutation).mockReturnValue({
     mutate: vi.fn((...args: unknown[]) => {
       const options = args[args.length - 1] as { onSuccess?: () => void } | undefined;
@@ -195,9 +233,17 @@ function mockMutations() {
     isError: false,
     error: null,
   } as never);
+  vi.mocked(useApproveSlotMutation).mockReturnValue({
+    mutate: vi.fn(),
+    mutateAsync: vi.fn().mockResolvedValue('ready'),
+    isPending: false,
+    isError: false,
+    error: null,
+  } as never);
 }
 
 beforeEach(() => {
+  mockIsMutating.mockReturnValue(0);
   vi.clearAllMocks();
   vi.mocked(useI18n).mockReturnValue({ t: mockT, locale: 'en', setLocale: vi.fn() });
   mockQueries();
@@ -336,6 +382,57 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('link', { name: /YouTube/ })).not.toBeInTheDocument();
   });
 
+  it('embeds the published image post when its file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        media: { kind: 'image', url: null, contentType: 'image/jpeg' },
+        publishLinks: [{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.instagram.com/p/Cabc123/embed/',
+    );
+  });
+
+  it('keeps the local upload player instead of the embed while the file still exists', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'u1',
+        status: 'awaiting_approval',
+        media: { kind: 'upload', url: 'https://signed.test/clip.mp4', contentType: 'video/mp4' },
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'u1' });
+    const { container } = render(<DetailPage />);
+
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('embeds the published post when the original file is gone', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
+      'src',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+    );
+  });
+
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
@@ -348,6 +445,16 @@ describe('PostDetailPage', () => {
 
     const mutate = vi.mocked(useDeleteSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
+  });
+
+  it('offers Try again on a failed slot and disables Delete while a retry runs', () => {
+    mockIsMutating.mockReturnValue(1);
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.delete' })).toBeDisabled();
   });
 
   it('redirects back to /posts after a successful deletion', async () => {
@@ -400,6 +507,53 @@ describe('PostDetailPage', () => {
 
     expect(screen.queryByRole('button', { name: 'posts.editCaption' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
+  it('approves an awaiting_approval slot from the detail page', async () => {
+    mockQueries({
+      slot: slotPayload({ id: 'a1', status: 'awaiting_approval' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    expect(screen.getByRole('region', { name: 'posts.approvalTitle' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.approvalApprove' }));
+
+    const mutate = vi.mocked(useApproveSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
+    expect(mutate).toHaveBeenCalledWith('a1');
+  });
+
+  it('shows no approve action on a slot that is not awaiting approval', () => {
+    render(<DetailPage />);
+
+    expect(screen.queryByRole('region', { name: 'posts.approvalTitle' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.approvalApprove' })).not.toBeInTheDocument();
+  });
+
+  it('disables approve and explains the expired time on a past awaiting_approval slot', () => {
+    mockQueries({
+      slot: slotPayload({ id: 'a1', status: 'awaiting_approval', slotAt: '2020-01-01T10:00:00.000Z' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
+    render(<DetailPage />);
+
+    expect(screen.getByTestId('detail-approval-expired')).toHaveTextContent('posts.approvalExpired');
+    expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeDisabled();
+  });
+
+  it('keeps a past ASAP hold approvable from the detail page', () => {
+    mockQueries({
+      slot: slotPayload(
+        { id: 'a1', status: 'awaiting_approval', slotAt: '2020-01-01T10:00:00.000Z' },
+        { schedule: { ...SLOT_SCHEDULE, publishMode: 'asap' } },
+      ),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'a1' });
+    render(<DetailPage />);
+
+    expect(screen.queryByTestId('detail-approval-expired')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeEnabled();
   });
 
   it('prefills the reschedule input with the slot time in the schedule timezone', async () => {
@@ -619,6 +773,7 @@ describe('PostDetailPage — status badge', () => {
     ['publishing', 'posts.statusPublishing', 'bg-info-soft'],
     ['published', 'posts.statusPublished', 'bg-success-soft'],
     ['failed', 'posts.statusFailed', 'bg-destructive-soft'],
+    ['expired', 'posts.statusExpired', 'bg-line'],
   ] as const)('labels a %s slot with %s', (status, label, style) => {
     mockQueries({ slot: slotPayload({ id: 'u1', status }) });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
@@ -628,4 +783,208 @@ describe('PostDetailPage — status badge', () => {
     expect(badge.className).toContain(style);
   });
 
+});
+
+describe('PostDetailPage — first comment', () => {
+  function updateMutate(): ReturnType<typeof vi.fn> {
+    return vi.mocked(useUpdateFirstCommentMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
+  }
+
+  it('offers the first comment next to the caption of a ready slot, with the networks that take it', async () => {
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    expect(screen.getByText('posts.firstCommentNone')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    expect(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' })).toHaveValue('');
+    expect(mockT).toHaveBeenCalledWith('posts.firstCommentHint', {
+      networks: 'YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram',
+      max: 1000,
+    });
+  });
+
+  it('saves the trimmed first comment through its own mutation', async () => {
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.type(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }), '  Link in bio ');
+    await user.click(screen.getAllByRole('button', { name: 'posts.save' })[0]);
+
+    expect(updateMutate()).toHaveBeenCalledWith({ slotId: 'u1', firstComment: 'Link in bio' }, expect.anything());
+  });
+
+  it('clears the first comment when the text is emptied', async () => {
+    const user = userEvent.setup();
+    mockQueries({ slot: slotPayload({ firstComment: 'Old comment' }) });
+    render(<DetailPage />);
+
+    expect(screen.getByText('Old comment')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.clear(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }));
+    await user.click(screen.getAllByRole('button', { name: 'posts.save' })[0]);
+
+    expect(updateMutate()).toHaveBeenCalledWith({ slotId: 'u1', firstComment: null }, expect.anything());
+  });
+
+  it('shows the save error and keeps the editor open when the mutation fails', async () => {
+    const user = userEvent.setup();
+    vi.mocked(useUpdateFirstCommentMutation).mockReturnValue({
+      mutate: vi.fn(),
+      isPending: false,
+      isError: true,
+      error: new Error('Failed to fetch'),
+    } as never);
+    render(<DetailPage />);
+
+    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('posts.firstCommentSaveError');
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+  });
+
+  it('shows the comment read-only, without an edit button, once the slot is published', () => {
+    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published', firstComment: 'Link in bio' }) });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByText('Link in bio')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
+  });
+
+  it('shows nothing for a published slot that had no first comment', () => {
+    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published' }) });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.queryByText('posts.firstCommentLabel')).not.toBeInTheDocument();
+  });
+
+  it('renders each comment warning amber with its own message and provider', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r1',
+        status: 'published',
+        firstComment: 'Link in bio',
+        commentWarnings: [
+          { provider: 'youtube', accountId: 'UC1', code: 'FIRST_COMMENT_RECONNECT_REQUIRED' },
+          { provider: 'telegram', accountId: 'c1', code: 'FIRST_COMMENT_UNSUPPORTED_CHAT' },
+          { provider: 'facebook', accountId: 'f1', code: 'FIRST_COMMENT_FAILED' },
+          { provider: 'threads', accountId: 't1', code: 'FIRST_COMMENT_TOO_LONG' },
+        ],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    const { container } = render(<DetailPage />);
+
+    const shown = [...container.querySelectorAll('[data-first-comment-warning]')];
+    expect(shown.map((node) => node.getAttribute('data-first-comment-warning'))).toEqual([
+      'FIRST_COMMENT_RECONNECT_REQUIRED',
+      'FIRST_COMMENT_UNSUPPORTED_CHAT',
+      'FIRST_COMMENT_FAILED',
+      'FIRST_COMMENT_TOO_LONG',
+    ]);
+    for (const node of shown) {
+      expect(node.className).toContain('bg-warning-soft');
+      expect(node.className).not.toContain('destructive');
+    }
+    expect(mockT).toHaveBeenCalledWith('posts.commentWarningReconnect', { provider: 'YouTube' });
+    expect(mockT).toHaveBeenCalledWith('posts.commentWarningUnsupportedChat', { provider: 'Telegram' });
+  });
+});
+
+describe('PostDetailPage — script and metrics', () => {
+  const METRIC_ENTRY = {
+    postId: 'u1',
+    personaId: 'p1',
+    provider: 'youtube',
+    accountId: 'ch1',
+    externalId: 'vid-1',
+    publishedAt: '2020-01-01T10:05:00.000Z',
+    views: 1200,
+    likes: 40,
+    comments: 5,
+    saves: 2,
+    analyticsViews: null,
+    engagedViews: null,
+    stayedToWatchPct: null,
+    averageViewDurationSeconds: null,
+    averageViewPercentage: null,
+    contentType: null,
+    analyticsStatus: null,
+    provisional: false,
+    collected: true,
+    collectedAt: '2020-01-02T10:00:00.000Z',
+  };
+
+  const publishedWithMetrics = (metrics: unknown) =>
+    slotPayload({ status: 'published', publishedAt: '2020-01-01T10:05:00.000Z' }, { metrics });
+
+  it('shows the linked script with a link to the scripts page', () => {
+    mockQueries({
+      slot: slotPayload({}, { script: { id: 'script-1', title: 'Script title', hook: 'Script hook', status: 'used' } }),
+    });
+    render(<DetailPage />);
+
+    const section = screen.getByLabelText('posts.scriptTitle');
+    expect(section).toHaveTextContent('Script title');
+    expect(section).toHaveTextContent('Script hook');
+    expect(screen.getByText('posts.scriptStatusUsed')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'posts.scriptView' })).toHaveAttribute('href', '/posts/scripts');
+  });
+
+  it('shows no script section for a post that was not made from a script', () => {
+    render(<DetailPage />);
+    expect(screen.queryByLabelText('posts.scriptTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the published moment in the header', () => {
+    mockQueries({ slot: PUBLISHED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    expect(screen.getByText(/posts.publishedAtLabel/)).toBeInTheDocument();
+  });
+
+  it('shows the not-collected state for a published post with no metrics', () => {
+    mockQueries({
+      slot: publishedWithMetrics([
+        { window: '24h', entries: [] },
+        { window: '7d', entries: [] },
+        { window: '28d', entries: [] },
+      ]),
+    });
+    render(<DetailPage />);
+
+    expect(screen.getByLabelText('posts.metricsTitle')).toHaveTextContent('posts.metricsNotCollected');
+  });
+
+  it('renders the collected metrics per account with the window tabs', () => {
+    mockQueries({
+      slot: publishedWithMetrics([
+        { window: '24h', entries: [METRIC_ENTRY] },
+        { window: '7d', entries: [] },
+        { window: '28d', entries: [] },
+      ]),
+    });
+    render(<DetailPage />);
+
+    const section = screen.getByLabelText('posts.metricsTitle');
+    expect(section).toHaveTextContent('Europa Na Estrada');
+    expect(section).toHaveTextContent('1.2K');
+    expect(screen.getByRole('tab', { name: 'metrics.window24h' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'metrics.window7d' })).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('explains a missing YouTube analytics scope instead of showing nothing', () => {
+    mockQueries({
+      slot: publishedWithMetrics([
+        { window: '24h', entries: [{ ...METRIC_ENTRY, analyticsStatus: 'scope_missing', collected: false }] },
+        { window: '7d', entries: [] },
+        { window: '28d', entries: [] },
+      ]),
+    });
+    render(<DetailPage />);
+
+    expect(screen.getByLabelText('posts.metricsTitle')).toHaveTextContent('posts.metricsScopeMissing');
+  });
 });

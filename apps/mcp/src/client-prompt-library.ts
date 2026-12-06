@@ -3,9 +3,11 @@ import { parseContractResponse } from './contract-response.js';
 import {
   createUserPrompt as createUserPromptContract,
   deleteUserPrompt as deleteUserPromptContract,
+  getPromptPersonas as getPromptPersonasContract,
   getPromptVersion as getPromptVersionContract,
   listPromptVersions as listPromptVersionsContract,
   restorePromptVersion as restorePromptVersionContract,
+  setPromptPersonas as setPromptPersonasContract,
   updateUserPrompt as updateUserPromptContract,
 } from './contracts/prompts.js';
 import type { BodyOf, ResponseOf } from './contracts/endpoint.js';
@@ -91,4 +93,30 @@ export async function restorePromptVersion(
     'restore prompt version',
   );
   return parseContractResponse(restorePromptVersionContract, raw);
+}
+
+export async function getPromptPersonas(
+  client: PostEngineerClient,
+  slug: string,
+): Promise<ResponseOf<typeof getPromptPersonasContract>> {
+  const raw = await client.request(
+    `/api/prompts/${encodeURIComponent(slug)}/personas`,
+    { method: 'GET', headers: client.getHeaders() },
+    'list prompt personas',
+  );
+  return parseContractResponse(getPromptPersonasContract, raw);
+}
+
+export async function setPromptPersonas(
+  client: PostEngineerClient,
+  slug: string,
+  personaIds: string[],
+): Promise<ResponseOf<typeof setPromptPersonasContract>> {
+  const body: BodyOf<typeof setPromptPersonasContract> = { personaIds };
+  const raw = await client.request(
+    `/api/prompts/${encodeURIComponent(slug)}/personas`,
+    { method: 'PUT', headers: client.getHeaders(), body: JSON.stringify(body) },
+    'set prompt personas',
+  );
+  return parseContractResponse(setPromptPersonasContract, raw);
 }

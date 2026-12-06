@@ -15,7 +15,7 @@ interface Outcome {
 
 type Operation = 'select' | 'insert' | 'update' | 'delete';
 
-export interface FakePromptVersion {
+interface FakePromptVersion {
   id: string;
   prompt_id: string | null;
   owner_id: string;
@@ -53,7 +53,6 @@ export function createFakeUserPromptsDb(seed: Partial<UserPromptRow>[] = []): Fa
       owner_id: '',
       slug: '',
       title: '',
-      description: '',
       body: '',
       visibility: 'private',
       verified: false,

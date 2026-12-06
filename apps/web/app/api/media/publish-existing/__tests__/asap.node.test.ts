@@ -1,0 +1,331 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+const mockBuildExistingMediaForm = vi.hoisted(() =>
+  vi.fn((provider: string) => {
+    if (provider === 'instagram') throw new Error('form failed');
+    return new FormData();
+  }),
+);
+vi.mock('@/app/api/media/publish-existing/publish-form', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/app/api/media/publish-existing/publish-form')>();
+  return { ...actual, buildExistingMediaForm: mockBuildExistingMediaForm };
+});
+
+const mockDispatchPublish = vi.hoisted(() =>
+  vi.fn(async (provider: string) => ({
+    provider,
+    success: true,
+    results: [{ accountId: provider === 'youtube' ? 'UC1' : 'ig-1', success: true, videoId: 'vid-1' }],
+  })),
+);
+vi.mock('@/lib/videos/publish-uploaded', () => ({
+  dispatchPublish: mockDispatchPublish,
+}));
+
+const mockRemove = vi.hoisted(() => vi.fn(async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })));
+const mockUpdateUpload = vi.hoisted(() => vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => true));
+vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
+  return {
+    ...actual,
+    createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }),
+    createSupabaseVideoUploadStorage: () => ({ remove: mockRemove }),
+    claimUploadForPublish: vi.fn(async () => ({
+      row: { id: 'upload-1', storage_path: 'user-1/upload-1.mp4' },
+      buffer: Buffer.from([1]),
+      contentType: 'video/mp4',
+    })),
+  };
+});
+
+vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() } }));
+const mockMarkVideoScriptUsed = vi.hoisted(() => vi.fn(async (_supabase: unknown, _userId: string, _scriptId: string, _source: string) => {}));
+vi.mock('@/lib/video-scripts/mark-used', () => ({ markVideoScriptUsed: mockMarkVideoScriptUsed }));
+
+import { logger } from '@/lib/logger';
+import { PartialPublishError, asapReplayResponse, publishExistingMediaAsap, publishHeldMedia } from '../asap';
+
+describe('PartialPublishError', () => {
+  it('scrubs the upstream error text in its message and keeps the raw cause', () => {
+    const error = new PartialPublishError([], new Error('provider failed: api_key=live_secret_value'));
+
+    expect(error.message).toBe('provider failed: api_key=[redacted]');
+    expect(error.cause).toBeInstanceOf(Error);
+    expect((error.cause as Error).message).toBe('provider failed: api_key=live_secret_value');
+  });
+
+  it('keeps a clean upstream message and the default message untouched', () => {
+    expect(new PartialPublishError([], new Error('form failed')).message).toBe('form failed');
+    expect(new PartialPublishError([], null).message).toBe(
+      'publish-existing stopped part-way through its providers',
+    );
+  });
+});
+import type { PublishExistingContext } from '../context';
+import type { Provider } from '../providers-validation';
+
+function imageCtx(): PublishExistingContext {
+  const accountIds = {
+    youtube: ['UC1'],
+    instagram: ['ig-1'],
+    bluesky: [],
+    linkedin: [],
+    threads: [],
+    facebook: [],
+    pinterest: [],
+    '3speak': [],
+    rumble: [],
+    fanvue: [],
+    telegram: [],
+  } satisfies Record<Provider, string[]>;
+  return {
+    aiLabel: false,
+    approvalMode: 'approval',
+    route: 'POST /api/media/publish-existing',
+    supabase: {} as never,
+    userId: 'user-1',
+    request: new Request('https://example.com/api/media/publish-existing', { method: 'POST' }),
+    input: {
+      media: { kind: 'image', imageData: '', contentType: 'image/jpeg' },
+      title: 'Held image',
+      description: 'Edited outside.',
+      personaId: null,
+      publishing: {
+        mode: 'asap',
+        providers: ['youtube', 'instagram'],
+        accounts: undefined,
+        schedule: undefined,
+        pinterestBoardId: null,
+      },
+      tags: undefined,
+      privacyStatus: undefined,
+      caption: undefined,
+      firstComment: null,
+      promptVersionId: undefined,
+      thumbnailUploadId: undefined,
+      idempotencyKey: undefined,
+    },
+    accountIds,
+    reconnectWarning: null,
+    copyWarning: null,
+    uploadRow: null,
+    image: { buffer: Buffer.from([9]), contentType: 'image/jpeg' },
+    thumbnailRow: null,
+    thumbnail: null,
+    logId: 'log-1',
+    startTime: Date.now(),
+  };
+}
+
+describe('publishHeldMedia', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('throws a PartialPublishError carrying the providers that already published', async () => {
+    const error = await publishHeldMedia(imageCtx(), null).then(
+      () => null,
+      (caught: unknown) => caught,
+    );
+
+    expect(error).toBeInstanceOf(PartialPublishError);
+    const partial = error as PartialPublishError;
+    expect(partial.publishes).toHaveLength(1);
+    expect(partial.publishes[0]?.provider).toBe('youtube');
+    expect(partial.publishes[0]?.results[0]).toMatchObject({ accountId: 'UC1', success: true });
+    expect(partial.message).toBe('form failed');
+    expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns every provider publish when none throws', async () => {
+    mockBuildExistingMediaForm.mockImplementation(() => new FormData());
+
+    const publishes = await publishHeldMedia(imageCtx(), null);
+
+    expect(publishes).toHaveLength(2);
+    expect(publishes.map((publish) => publish.provider)).toEqual(['youtube', 'instagram']);
+  });
+
+  describe('held upload retention', () => {
+    function uploadCtx(): PublishExistingContext {
+      const ctx = imageCtx();
+      return {
+        ...ctx,
+        input: { ...ctx.input, media: { kind: 'upload', uploadId: 'upload-1' }, publishing: { ...ctx.input.publishing, providers: ['youtube'] } },
+        uploadRow: { id: 'upload-1' } as never,
+        image: null,
+      };
+    }
+
+    it('keeps the upload of a held slot when an account failed', async () => {
+      mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+      await publishHeldMedia(uploadCtx(), null, true);
+
+      expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+      expect(mockRemove).not.toHaveBeenCalled();
+    });
+
+    it('removes the upload of a held slot once every account published', async () => {
+      await publishHeldMedia(uploadCtx(), null, true);
+
+      expect(mockRemove).toHaveBeenCalledWith(['user-1/upload-1.mp4']);
+    });
+
+    it('keeps the upload of a held slot when the publish stopped part-way after an account published', async () => {
+      mockBuildExistingMediaForm.mockImplementation((provider: string) => {
+        if (provider === 'instagram') throw new Error('form failed');
+        return new FormData();
+      });
+      const ctx = uploadCtx();
+      const twoProviders = { ...ctx, input: { ...ctx.input, publishing: { ...ctx.input.publishing, providers: ['youtube', 'instagram'] as Provider[] } } };
+
+      const error = await publishHeldMedia(twoProviders, null, true).then(
+        () => null,
+        (thrown: unknown) => thrown,
+      );
+
+      expect(error).toBeInstanceOf(PartialPublishError);
+      expect((error as PartialPublishError).publishes.map((publish) => publish.success)).toEqual([true]);
+      expect(mockRemove).not.toHaveBeenCalled();
+    });
+
+    describe('thumbnail', () => {
+      const THUMBNAIL_ROW = { id: 'thumb-1', storage_path: 'user-1/direct-uploads/thumb-1.jpg' };
+
+      function thumbnailCtx(): PublishExistingContext {
+        return { ...uploadCtx(), thumbnailRow: THUMBNAIL_ROW as never };
+      }
+
+      it('removes the thumbnail and marks its upload consumed with the video once every account published', async () => {
+        await publishHeldMedia(thumbnailCtx(), null, true);
+
+        expect(mockRemove).toHaveBeenCalledWith(['user-1/direct-uploads/thumb-1.jpg']);
+        expect(mockUpdateUpload).toHaveBeenCalledWith('thumb-1', 'ready', expect.objectContaining({ status: 'consumed' }));
+      });
+
+      it('keeps the thumbnail of a held slot when an account failed, like the video', async () => {
+        mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+        await publishHeldMedia(thumbnailCtx(), null, true);
+
+        expect(mockRemove).not.toHaveBeenCalled();
+        expect(mockUpdateUpload).not.toHaveBeenCalled();
+      });
+
+      it('always removes the thumbnail of a direct publish with its video', async () => {
+        mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+        await publishHeldMedia(thumbnailCtx(), null);
+
+        expect(mockRemove).toHaveBeenCalledWith(['user-1/direct-uploads/thumb-1.jpg']);
+        expect(mockUpdateUpload).toHaveBeenCalledWith('thumb-1', 'ready', expect.objectContaining({ status: 'consumed' }));
+      });
+
+      it('leaves the thumbnail upload ready for the sweep when its file could not be removed, and logs', async () => {
+        mockRemove.mockResolvedValueOnce({ error: null }).mockResolvedValueOnce({ error: { message: 'storage down' } });
+
+        await publishHeldMedia(thumbnailCtx(), null, true);
+
+        expect(mockUpdateUpload).not.toHaveBeenCalled();
+        expect(logger.error).toHaveBeenCalledWith('[publish-existing] thumbnail cleanup failed', expect.any(Error), {
+          uploadId: 'thumb-1',
+          userId: 'user-1',
+        });
+      });
+
+      it('touches no thumbnail when the post has none', async () => {
+        await publishHeldMedia(uploadCtx(), null, true);
+
+        expect(mockRemove).toHaveBeenCalledTimes(1);
+        expect(mockUpdateUpload).not.toHaveBeenCalled();
+      });
+    });
+
+    it('always removes the upload of a direct publish, which has no slot to retry', async () => {
+      mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);
+
+      await publishHeldMedia(uploadCtx(), null);
+
+      expect(mockRemove).toHaveBeenCalledWith(['user-1/upload-1.mp4']);
+    });
+  });
+});
+
+describe('publishExistingMediaAsap near-duplicate copy warning', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockBuildExistingMediaForm.mockImplementation(() => new FormData());
+  });
+
+  it('publishes and returns the warning naming the similar post', async () => {
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Held image', similarity: 0.75 },
+    };
+    const ctx = imageCtx();
+    ctx.copyWarning = copyWarning;
+
+    const response = await publishExistingMediaAsap(ctx, null);
+
+    expect(mockDispatchPublish).toHaveBeenCalledTimes(2);
+    await expect(response.json()).resolves.toMatchObject({ success: true, mode: 'asap', warnings: [copyWarning] });
+  });
+
+  it('omits warnings when the copy is new', async () => {
+    const response = await publishExistingMediaAsap(imageCtx(), null);
+
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+
+  it('marks the linked script used once a provider published', async () => {
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    await publishExistingMediaAsap(ctx, null);
+
+    expect(mockMarkVideoScriptUsed).toHaveBeenCalledWith(ctx.supabase, 'user-1', 'script-1', 'publish-existing');
+  });
+
+  it('leaves the linked script in production when every provider failed', async () => {
+    const failed = (provider: string) => ({ provider, success: false, results: [{ accountId: 'UC1', success: false }] });
+    mockDispatchPublish.mockResolvedValueOnce(failed('youtube') as never).mockResolvedValueOnce(failed('instagram') as never);
+    const ctx = imageCtx();
+    ctx.input = { ...ctx.input, scriptId: 'script-1' };
+
+    await publishExistingMediaAsap(ctx, null);
+
+    expect(mockMarkVideoScriptUsed).not.toHaveBeenCalled();
+  });
+});
+
+describe('asapReplayResponse', () => {
+  it('keeps the near-duplicate copy warning on a ledger replay', async () => {
+    const copyWarning = {
+      code: 'NEAR_DUPLICATE_COPY' as const,
+      similarPost: { id: 'slot-old', title: 'Held image', similarity: 0.75 },
+    };
+    const input = {
+      media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
+      publishing: { mode: 'asap', providers: ['youtube'] },
+    } as unknown as Parameters<typeof asapReplayResponse>[0];
+    const ledger = { client: {} as never, partitions: new Map() } as unknown as Parameters<typeof asapReplayResponse>[3];
+
+    const response = asapReplayResponse(input, 'user-1', 'log-1', ledger, copyWarning);
+
+    await expect(response.json()).resolves.toMatchObject({ replayed: true, warnings: [copyWarning] });
+  });
+
+  it('omits warnings when the copy is new', async () => {
+    const input = {
+      media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
+      publishing: { mode: 'asap', providers: ['youtube'] },
+    } as unknown as Parameters<typeof asapReplayResponse>[0];
+    const ledger = { client: {} as never, partitions: new Map() } as unknown as Parameters<typeof asapReplayResponse>[3];
+
+    const response = asapReplayResponse(input, 'user-1', 'log-1', ledger);
+
+    await expect(response.json()).resolves.not.toHaveProperty('warnings');
+  });
+});

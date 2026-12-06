@@ -3,12 +3,15 @@ import {
   isCoverageReason,
   metricsSearchParams,
   type CoverageItem,
+  type CoverageNetworkTotal,
   type MetricsQuery,
   type MetricsResponse,
   type MetricsRowView,
 } from './metrics-query';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
+import type { RetentionDrop } from '@/lib/contracts/metrics';
+import { RETENTION_DROP_PHASES } from '@/lib/contracts/retention-drop';
 
 export interface MetricsSummary {
   measurements: number;
@@ -17,7 +20,7 @@ export interface MetricsSummary {
 }
 
 export type MetricsFetchResult =
-  | { success: true; rows: MetricsRowView[]; truncated: boolean; coverage: CoverageItem[]; coverageTruncated: boolean; asOf: string | null }
+  | { success: true; rows: MetricsRowView[]; truncated: boolean; coverage: CoverageItem[]; coverageByNetwork: CoverageNetworkTotal[]; coverageTruncated: boolean; asOf: string | null }
   | { success: false; error: string };
 
 function isMetricsResponse(value: unknown): value is MetricsResponse {
@@ -59,8 +62,36 @@ function parseCoverageItem(value: unknown): CoverageItem | null {
   };
 }
 
+function isWholeCount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+}
+
+function parseCoverageNetwork(value: unknown): CoverageNetworkTotal | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const item = value as Record<string, unknown>;
+  if (
+    !isSocialProvider(item.provider)
+    || !isWholeCount(item.collected)
+    || !isWholeCount(item.waiting)
+    || !isWholeCount(item.missed)
+    || !isWholeCount(item.noTarget)
+    || !isWholeCount(item.publishFailed)
+  ) {
+    return null;
+  }
+  return {
+    provider: item.provider,
+    collected: item.collected,
+    waiting: item.waiting,
+    missed: item.missed,
+    noTarget: item.noTarget,
+    publishFailed: item.publishFailed,
+  };
+}
+
 function parseCoverage(body: unknown): {
   coverage: CoverageItem[];
+  coverageByNetwork: CoverageNetworkTotal[];
   coverageTruncated: boolean;
   asOf: string | null;
 } {
@@ -69,8 +100,13 @@ function parseCoverage(body: unknown): {
   const coverage = raw
     .map(parseCoverageItem)
     .filter((item): item is CoverageItem => item !== null);
+  const rawNetworks = Array.isArray(record.coverageByNetwork) ? record.coverageByNetwork : [];
+  const coverageByNetwork = rawNetworks
+    .map(parseCoverageNetwork)
+    .filter((item): item is CoverageNetworkTotal => item !== null);
   return {
     coverage,
+    coverageByNetwork,
     coverageTruncated: record.coverageTruncated === true,
     asOf: typeof record.asOf === 'string' ? record.asOf : null,
   };
@@ -91,11 +127,15 @@ export async function fetchMetrics(query: MetricsQuery): Promise<MetricsFetchRes
   }
 }
 
-export function useMetricsQuery(query: MetricsQuery): UseQueryResult<MetricsFetchResult, Error> {
+export function useMetricsQuery(
+  query: MetricsQuery,
+  options: { enabled?: boolean } = {},
+): UseQueryResult<MetricsFetchResult, Error> {
   return useQuery<MetricsFetchResult, Error>({
     queryKey: ['metrics', query.window, query.personaId, query.accountId, query.provider],
     queryFn: () => fetchMetrics(query),
     staleTime: 60_000,
+    enabled: options.enabled ?? true,
   });
 }
 
@@ -120,15 +160,20 @@ export function sortByViews(rows: MetricsRowView[]): MetricsRowView[] {
   });
 }
 
-export interface RetentionCurvePoint {
+interface RetentionCurvePoint {
   ratio: number;
   audienceWatchRatio: number;
   relativeRetentionPerformance: number | null;
 }
 
-export type RetentionCurveSuccess = { success: true; points: RetentionCurvePoint[]; provisional: boolean };
+export type RetentionCurveSuccess = {
+  success: true;
+  points: RetentionCurvePoint[];
+  drop: RetentionDrop | null;
+  provisional: boolean;
+};
 
-export type RetentionCurveFetchResult =
+type RetentionCurveFetchResult =
   | RetentionCurveSuccess
   | { success: false; reconnect: boolean; error: string };
 
@@ -142,7 +187,20 @@ function isCurvePoint(value: unknown): value is RetentionCurvePoint {
     && (point.relativeRetentionPerformance === null || typeof point.relativeRetentionPerformance === 'number');
 }
 
-export async function fetchRetentionCurve(accountId: string, videoId: string): Promise<RetentionCurveFetchResult> {
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function isRetentionDrop(drop: unknown): drop is RetentionDrop {
+  return isRecordValue(drop)
+    && typeof drop.atRatio === 'number'
+    && (drop.atSeconds === null || typeof drop.atSeconds === 'number')
+    && typeof drop.fromWatch === 'number'
+    && typeof drop.toWatch === 'number'
+    && RETENTION_DROP_PHASES.some((phase) => phase === drop.phase);
+}
+
+async function fetchRetentionCurve(accountId: string, videoId: string): Promise<RetentionCurveFetchResult> {
   try {
     const params = new URLSearchParams({ account: accountId, video: videoId });
     const response = await fetch(`/api/metrics/retention-curve?${params.toString()}`);
@@ -154,10 +212,17 @@ export async function fetchRetentionCurve(accountId: string, videoId: string): P
       return { success: false, reconnect: RECONNECT_CODES.has(code), error: `status ${response.status}` };
     }
     const points = record.points;
-    if (record.success !== true || !Array.isArray(points) || !points.every(isCurvePoint) || typeof record.provisional !== 'boolean') {
+    const drop = record.drop;
+    if (
+      record.success !== true
+      || !Array.isArray(points)
+      || !points.every(isCurvePoint)
+      || typeof record.provisional !== 'boolean'
+      || (drop !== null && !isRetentionDrop(drop))
+    ) {
       return { success: false, reconnect: false, error: 'unexpected response' };
     }
-    return { success: true, points, provisional: record.provisional };
+    return { success: true, points, drop, provisional: record.provisional };
   } catch (error) {
     return { success: false, reconnect: false, error: error instanceof Error ? error.message : String(error) };
   }

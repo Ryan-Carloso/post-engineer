@@ -15,7 +15,7 @@ import {
   updatePrompt,
 } from '@/lib/user-prompts-client';
 
-const DETAIL = { slug: 'my-prompt', title: 'T', description: 'D', source: 'own', visibility: 'private', verified: false, prompt: 'P', body: 'P', versionId: '44444444-4444-4444-8444-444444444444', version: 1 };
+const DETAIL = { slug: 'my-prompt', title: 'T', source: 'own', visibility: 'private', verified: false, prompt: 'P', body: 'P', versionId: '44444444-4444-4444-8444-444444444444', version: 1 };
 
 function stubFetch(response: Response | Error): ReturnType<typeof vi.fn<typeof fetch>> {
   const mock = vi.fn<typeof fetch>(async () => {
@@ -42,7 +42,7 @@ describe('prompt client', () => {
 
   it('returns a failure with the status and the server code instead of throwing on HTTP errors', async () => {
     stubFetch(Response.json({ success: false, error: 'raw english text', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 }));
-    const result = await createPrompt({ slug: 'a', title: 't', description: '', prompt: 'p', visibility: 'private' });
+    const result = await createPrompt({ title: 't', prompt: 'p', visibility: 'private' });
     expect(result).toEqual({ success: false, status: 409, code: 'PROMPT_SLUG_TAKEN' });
     expect(JSON.stringify(result)).not.toContain('raw english text');
   });
@@ -70,12 +70,12 @@ describe('prompt client', () => {
 
   it('sends each call with its method, encoded path and JSON body', async () => {
     const fetchMock = stubFetch(Response.json({ success: true, prompt: DETAIL }));
-    await createPrompt({ slug: 'my-prompt', title: 'T', description: 'D', prompt: 'P', visibility: 'public' });
+    await createPrompt({ title: 'T', prompt: 'P', visibility: 'public' });
     await updatePrompt('my-prompt', { title: 'New' });
     await updatePrompt('my prompt/x', { visibility: 'private' });
     const calls = fetchMock.mock.calls.map(([url, init]) => [String(url), init?.method, init?.body]);
     expect(calls).toEqual([
-      ['/api/prompts', 'POST', JSON.stringify({ slug: 'my-prompt', title: 'T', description: 'D', prompt: 'P', visibility: 'public' })],
+      ['/api/prompts', 'POST', JSON.stringify({ title: 'T', prompt: 'P', visibility: 'public' })],
       ['/api/prompts/my-prompt', 'PATCH', JSON.stringify({ title: 'New' })],
       ['/api/prompts/my%20prompt%2Fx', 'PATCH', JSON.stringify({ visibility: 'private' })],
     ]);

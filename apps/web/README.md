@@ -3,7 +3,7 @@
 Next.js 15 app (TypeScript, strict mode): the Post Engineer dashboard and all
 API routes (`app/**/route.ts`). Owns authentication (Supabase), personas,
 scheduling, OAuth for social accounts (YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky, 3Speak) and manual-token connect (Rumble, Telegram),
-token billing (Stripe), API keys, and the MCP OAuth server.
+publish access (closed beta + subscription), API keys, and the MCP OAuth server.
 
 ## Develop
 
@@ -34,6 +34,35 @@ pnpm build         # production build
 ```
 
 From the repo root these run via Nx: `pnpm test`, `pnpm lint`, `pnpm typecheck`.
+
+## Publish access
+
+Publishing needs an active account: `user_profiles.access_until` is the
+instant it stops, and `user_profiles.subscription_status` says whether the
+account is admitted to the closed beta (`beta`), awaiting a seat (`null`), on a paid subscription, or a lapsed one. The first 30 accounts are admitted automatically: a `before insert` trigger on `user_profiles` (`097_beta-auto-admit-monthly-limit.sql`) gives a new profile `subscription_status = 'beta'` and `access_until = 2099-01-01` while fewer than 30 beta seats are active. Past that, a new account starts with `access_until = now()` and waits until a seat frees up or an operator admits it:
+
+```sql
+update public.user_profiles set access_until = '2099-01-01T00:00:00Z', subscription_status = 'beta' where id = '<uuid>';
+update public.user_profiles set access_until = now() where id = '<uuid>';
+```
+
+The second statement revokes and frees the seat for the next new account. A blocked account gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite. A beta account shows its posts this UTC month in the sidebar as `{count}/x`. The monthly number is not decided (`betaMonthlyPostLimit()` in `lib/beta-limits.ts` returns null), so the access gate does not block on volume. When that function returns a number, `monthly_published_posts` counts `publish_ledger` rows that are published or in progress and the gate answers `402 MONTHLY_POST_LIMIT_REACHED` with `limit`, `published` and `resetsAt`. Discord, WhatsApp and the GitHub star stay on that card for a beta account and for an active paid subscription. The sidebar reads the window and count through the `readPublishUsage` server action (`lib/publish-usage-action.ts`), which creates a missing profile first so a new account takes a free seat on its first visit.
+Cancellations, refunds and exhausted dunning all move `access_until`, so one
+column covers every reason.
+
+Billing is manual while the Stripe account is not wired. From the repo root:
+
+```bash
+pnpm access grant --email user@example.com --until 2027-01-01T00:00:00Z
+pnpm access revoke --email user@example.com
+```
+
+Once `STRIPE_SECRET_KEY` is set, `pnpm access sync` pulls every subscription
+and applies its state through `apply_subscription_access` (the same function a
+webhook would call): `active`/`trialing` → the paid-through date, `past_due` →
+that date plus the 3-day grace, `canceled`/`unpaid`/`incomplete`/
+`incomplete_expired`/`paused` → now. A subscription with no billing link and
+no `metadata.userId` is skipped, never guessed.
 
 ### E2E against a local Supabase
 

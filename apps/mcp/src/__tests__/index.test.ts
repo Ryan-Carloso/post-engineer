@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createPostEngineerMcpServer, isMainModule } from '../index.js';
 import type { PostEngineerClient } from '../client.js';
 
@@ -21,12 +22,14 @@ const ACTIONS: Record<string, string[]> = {
   persona_media: ['get_card', 'render_prompt'],
   accounts: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'],
   tool_config: ['get', 'save'],
-  schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot'],
+  schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot', 'retry_slot'],
   posts: ['list', 'get'],
-  insights: ['post_metrics', 'last_day', 'retention_curve', 'share_link_create', 'share_link_list', 'share_link_revoke'],
+  insights: ['post_metrics', 'last_day', 'retention_curve'],
+  scripts: ['create', 'list', 'get', 'review', 'next', 'release'],
   experiments: ['results'],
-  prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore'],
+  prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore', 'personas', 'link_personas'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
+  pipeline_posts: ['create', 'list', 'update_status'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 
@@ -51,12 +54,13 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 10 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 12 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 
   it('does not require environment variables when a client is injected', () => {
-    expect(() => createPostEngineerMcpServer({} as unknown as PostEngineerClient)).not.toThrow();
+    const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient);
+    expect(server).toBeInstanceOf(McpServer);
   });
 
   it('exposes a description for every tool', async () => {

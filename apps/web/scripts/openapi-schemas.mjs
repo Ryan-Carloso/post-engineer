@@ -1,4 +1,4 @@
-import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { shareLinkOperationSchemas } from './openapi-share-links-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts';
+import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts';
 
 const object = (properties, required = []) => ({
   type: 'object',
@@ -99,10 +99,19 @@ export const operationSchemas = {
     response: success({}),
   },
   'PATCH /api/schedule/slots/[slotId]': {
-    request: object({ title: { type: 'string', minLength: 1 } }, ['title']),
-    response: success({ title: str }),
+    description: 'Send title, firstComment or both. firstComment is posted as a comment on the post right after it publishes (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; other networks skip it); null or an empty string removes it.',
+    request: object({ title: { type: 'string', minLength: 1 }, firstComment: { type: 'string', nullable: true, maxLength: 1000 } }),
+    response: success({ title: str, firstComment: { type: 'string', nullable: true } }),
   },
   'DELETE /api/schedule/slots/[slotId]': { response: ok },
+  'POST /api/schedule/slots/[slotId]/retry': {
+    description: 'Publishes a failed post, or a published one where some accounts failed, again to the accounts that failed. Accounts that already published are never posted twice. The media is kept 7 days after the failure.',
+    response: success({ status: { type: 'string', enum: ['ready'] } }),
+    extraResponses: {
+      409: 'SLOT_NOT_RETRYABLE: only a failed or partly failed post can be retried.',
+      410: 'MEDIA_EXPIRED: the media of this post expired. Schedule the post again.',
+    },
+  },
   'GET /api/account': {
     response: object({
       authenticated: { type: 'boolean' },
@@ -225,6 +234,16 @@ export const operationSchemas = {
         tags: strArray,
         privacyStatus: str,
         caption: str,
+        firstComment: {
+          type: 'string',
+          maxLength: 1000,
+          description: 'Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+        },
+        thumbnailUploadId: {
+          type: 'string',
+          format: 'uuid',
+          description: 'YouTube only, with media.kind upload: a completed JPEG or PNG upload (at most 2 MB) set as the custom thumbnail once the video is live. Rejected with 400 when youtube is not in publishing.providers. Single use like the video: 409 when another post already holds it, and it is removed after the post publishes (kept with the video while a failed post can be retried). YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the account result carries a THUMBNAIL_CHANNEL_UNVERIFIED or THUMBNAIL_FAILED warnings code.',
+        },
         idempotencyKey: {
           type: 'string',
           description: 'Retry with the same key: scheduled replays the schedule, asap replays the recorded posts per account.',
@@ -246,16 +265,17 @@ export const operationSchemas = {
         items: object({ provider: str, success: { type: 'boolean' }, results: { type: 'array', items: anyObject } }),
       },
       logId: str,
+      warnings: { type: 'array', items: anyObject, description: 'Never blocks the publish. account_needs_reconnect: reconnect the named accounts before the slot publishes. NEAR_DUPLICATE_COPY: the title and description are close to a recent post of the same persona, named in similarPost (id, title, similarity).' },
     }),
     extraResponses: {
       409: 'The video upload was already used to publish, is already scheduled, or is not completed yet.',
       410: 'The video upload expired before publishing. Mint a new one.',
       413: 'The finished video is over the 2GB limit.',
       502: 'The video service is unavailable.',
-      402: 'TRIAL_EXPIRED: the free trial ended; publishing and scheduling are blocked.',
+      402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing and scheduling are blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
     },
   },
-  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...shareLinkOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }),
+  ...metricsOperationSchemas({ success, object, anyObject, str }), ...videoOperationSchemas({ success, object, str }), ...promptOperationSchemas({ success, object, str }), ...personaCardOperationSchemas({ success, object, str }), ...videoScriptOperationSchemas({ success, object, str }),
   'GET /api/posts/[id]': {
     response: success({
       slot: anyObject,
@@ -293,11 +313,41 @@ export const operationSchemas = {
     }, ['accounts']),
     response: success({ defaults: anyObject }),
   },
+  'GET /api/pipeline/posts': {
+    description: 'Pipeline posts for the personas this key can access. The server stores them; it does not generate media.',
+    query: [{ name: 'personaId', required: false }, { name: 'provider', required: false, enum: providers }],
+    response: success({
+      posts: { type: 'array', items: anyObject },
+      truncated: { type: 'boolean' },
+    }),
+    extraResponses: { 403: 'Missing scope for the persona.' },
+  },
+  'POST /api/pipeline/posts': {
+    description: 'Create a pipeline post in the prompt stage. Requires scripts:create on the persona.',
+    request: object({ personaId: str, title: str }, ['personaId', 'title']),
+    response: success({ post: anyObject }),
+    extraResponses: { 403: 'Missing scope scripts:create for the persona.' },
+  },
+  'PATCH /api/pipeline/posts/[id]': {
+    description: 'Move a pipeline post. A missing scope returns 403 and the post stays in its current stage.',
+    request: object({
+      status: { type: 'string', enum: ['prompt', 'prompt_failed', 'script_awaiting_approval', 'video_generating', 'video_awaiting_approval', 'scheduled', 'rejected'] },
+      script: str,
+      error: str,
+      reason: str,
+      uploadId: str,
+      thumbnailUploadId: { type: 'string', format: 'uuid', description: 'With video_awaiting_approval: an optional completed JPEG or PNG upload (at most 2 MB), shown as the poster of the video and sent to YouTube as its custom thumbnail when the post publishes.' },
+      publishAt: str,
+      publishNow: { type: 'boolean' },
+    }, ['status']),
+    response: success({ post: anyObject }),
+    extraResponses: { 403: 'Missing scope for the persona.', 409: 'That status change is not allowed.' },
+  },
   'POST /api/upload-content': {
     contentType: multipart,
     description: 'Provider-specific form fields (video file, title, caption) are read by the provider handler; see the MCP publish_video (action: from_file) tool.',
     request: object({ provider: { type: 'string', enum: providers }, userId: str }, ['provider']),
     response: object({ success: { type: 'boolean' } }, ['success']),
-    extraResponses: { 402: 'TRIAL_EXPIRED: the free trial ended; publishing is blocked.' },
+    extraResponses: { 402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.' },
   },
 };

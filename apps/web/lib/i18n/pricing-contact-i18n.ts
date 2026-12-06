@@ -1,32 +1,35 @@
+import { BETA_SEATS } from '@/lib/beta-limits';
 export const pricingContactStrings = {
   en: {
     landing: {
-      pricingContactTitle: 'Talk to us after your trial',
+      pricingContactTitle: 'Talk to us',
       pricingContactText:
-        'Send a message on WhatsApp or by email and tell us what you need. We set up your access manually while we are in beta.',
+        `Questions or feedback? Find us on Discord, WhatsApp or by email. The first ${BETA_SEATS} accounts join the beta automatically.`,
       pricingWhatsappCta: 'Message us on WhatsApp',
+      pricingDiscordCta: 'Join the Discord',
       pricingEmailCta: 'Email us',
       pricingGithubTitle: 'Prefer to self-host?',
       pricingGithubText:
         'Post Engineer is open source. You can run it yourself from GitHub, free.',
       pricingGithubCta: 'View on GitHub',
       pricingWhatsappBeta:
-        'Hi! My Post Engineer free trial is ending and I would like to keep publishing. Can you help me?',
+        "Hi! I'd like to join the Post Engineer beta.",
     },
   },
   pt: {
     landing: {
-      pricingContactTitle: 'Fale com a gente depois do teste',
+      pricingContactTitle: 'Fale com a gente',
       pricingContactText:
-        'Manda mensagem no WhatsApp ou por e-mail e conta o que você precisa. A gente libera seu acesso manualmente enquanto estamos em beta.',
+        `Dúvidas ou feedback? Chama a gente no Discord, no WhatsApp ou por e-mail. As ${BETA_SEATS} primeiras contas entram no beta automaticamente.`,
       pricingWhatsappCta: 'Chamar no WhatsApp',
+      pricingDiscordCta: 'Entrar no Discord',
       pricingEmailCta: 'Enviar e-mail',
       pricingGithubTitle: 'Prefere rodar você mesmo?',
       pricingGithubText:
         'O Post Engineer é open source. Você pode rodar ele por conta própria no GitHub, de graça.',
       pricingGithubCta: 'Ver no GitHub',
       pricingWhatsappBeta:
-        'Olá! Meu teste grátis do Post Engineer está acabando e quero continuar publicando. Você pode me ajudar?',
+        'Olá! Quero entrar no beta do Post Engineer.',
     },
   },
 };

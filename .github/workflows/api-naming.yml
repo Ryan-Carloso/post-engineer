@@ -1,19 +1,5 @@
 name: api-naming
 
-# Blocks bad/ambiguous names in externally-exposed API contracts.
-#
-# Diff-based: only names ADDED in the PR diff under the contract surface
-# (.github/api-naming.yml `api_paths`) are linted — existing names are
-# grandfathered, so this never asks for renames of shipped fields.
-#
-# Two layers:
-#   1. Deterministic denylist (exact, case-insensitive match).
-#   2. LLM review of the remaining new names with code context
-#      (skipped gracefully when API_NAMING_LLM_API_KEY is not set).
-#
-# Findings become ::error/::warning annotations, fail the job on errors,
-# and are posted as an upserted PR comment.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -28,6 +14,10 @@ on:
         required: false
         default: 'HEAD'
 
+concurrency:
+  group: api-naming-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -36,11 +26,12 @@ jobs:
       contents: read
       pull-requests: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 pinned 2026-09-25
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -50,18 +41,17 @@ jobs:
       - name: Run API naming lint
         id: lint
         env:
-          # Optional: when unset, the LLM layer skips with a warning and the
-          # deterministic denylist layer still runs. Set in repo Settings >
-          # Secrets and variables > Actions.
           API_NAMING_LLM_API_KEY: ${{ secrets.API_NAMING_LLM_API_KEY }}
+          INPUTS_BASE: ${{ inputs.base }}
+          INPUTS_HEAD: ${{ inputs.head }}
         run: |
           set -euo pipefail
           if [[ "${{ github.event_name }}" == "pull_request" ]]; then
             base="${{ github.event.pull_request.base.sha }}"
             head="${{ github.sha }}"
           else
-            base="${{ inputs.base }}"
-            head="${{ inputs.head }}"
+            base="${INPUTS_BASE}"
+            head="${INPUTS_HEAD}"
           fi
           echo "head_sha=$head" >> "$GITHUB_OUTPUT"
           set +e
@@ -77,12 +67,13 @@ jobs:
         if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
+          STEPS_LINT_OUTPUTS_HEAD_SHA: ${{ steps.lint.outputs.head_sha }}
         run: |
           set -euo pipefail
           findings=/tmp/api-naming-findings.json
           pr="${{ github.event.pull_request.number }}"
           repo="${{ github.repository }}"
-          head_sha="${{ steps.lint.outputs.head_sha }}"
+          head_sha="${STEPS_LINT_OUTPUTS_HEAD_SHA}"
           if [[ ! -f "$findings" ]]; then
             echo "no findings file; skipping PR comment"
             exit 0
@@ -106,8 +97,10 @@ jobs:
       - name: Fail on naming errors
         if: always()
         run: |
-          if [[ "${{ steps.lint.outputs.lint_exit }}" != "0" ]]; then
+          if [[ "${STEPS_LINT_OUTPUTS_LINT_EXIT}" != "0" ]]; then
             echo "::error::API naming lint found error-severity findings (see annotations and the PR comment)."
             exit 1
           fi
           echo "API naming lint clean."
+        env:
+          STEPS_LINT_OUTPUTS_LINT_EXIT: ${{ steps.lint.outputs.lint_exit }}

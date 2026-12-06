@@ -92,6 +92,7 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',
+    noPrompt: true,
     ...overrides,
   };
 }
@@ -472,6 +473,11 @@ describe('publish_existing tool on both transports', () => {
     }
   });
 
+  it('offers thumbnailUploadId on both transports', async () => {
+    expect(await publishProperties('stdio')).toHaveProperty('thumbnailUploadId');
+    expect(await publishProperties('http')).toHaveProperty('thumbnailUploadId');
+  });
+
   it('describes the remote mediaKind with the signed upload, not a local path', async () => {
     const descriptionOf = (properties: Record<string, unknown>): string =>
       (properties.mediaKind as { description?: string } | undefined)?.description ?? '';
@@ -493,5 +499,122 @@ describe('publish_existing tool on both transports', () => {
     } finally {
       await mcp.close();
     }
+  });
+});
+
+describe('publish_existing first comment', () => {
+  it('accepts a first comment up to the limit and rejects one over it', () => {
+    expect(PublishExistingSchema.safeParse(args({ firstComment: 'x'.repeat(1000) })).success).toBe(true);
+    const over = PublishExistingSchema.safeParse(args({ firstComment: 'x'.repeat(1001) }));
+    expect(over.success).toBe(false);
+    expect(over.success === false && over.error.issues[0]?.message).toContain('at most 1000');
+  });
+
+  it('measures the trimmed comment like the server and sends it trimmed', () => {
+    const padded = PublishExistingSchema.safeParse(args({ firstComment: ` ${'x'.repeat(1000)} ` }));
+    expect(padded.success).toBe(true);
+    expect(padded.success === true && padded.data.firstComment).toBe('x'.repeat(1000));
+  });
+
+  const BASE: PublishExistingInput = {
+    media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
+    accounts: { youtube: ['UC1'], instagram: ['ig-1'] },
+    title: 'T',
+    description: 'D',
+    mode: 'scheduled',
+    publishAt: '2026-12-01T20:00:00',
+    timezone: 'UTC',
+    idempotencyKey: 'key-1',
+  };
+
+  it('sends the first comment in the request body, and omits it when unset', async () => {
+    const withComment = fakeClient(async () => SCHEDULED_REPLY);
+    await publishExisting(withComment.client, { ...BASE, firstComment: 'Link in bio' });
+    expect(publishBody(withComment.request).firstComment).toBe('Link in bio');
+    const without = fakeClient(async () => SCHEDULED_REPLY);
+    await publishExisting(without.client, BASE);
+    expect(publishBody(without.request)).not.toHaveProperty('firstComment');
+  });
+
+  it('passes the first comment from the tool arguments to the API', async () => {
+    const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
+    await handlePublishExisting(client, args({ firstComment: 'Link in bio' }));
+    expect(publishBody(request).firstComment).toBe('Link in bio');
+  });
+
+  it('says what happened to the first comment of each account in the summary and keeps the code in the JSON', async () => {
+    const { client } = fakeClient(async () => ({
+      ...ASAP_REPLY,
+      publishes: [
+        {
+          provider: 'youtube',
+          success: true,
+          results: [{ accountId: 'UC1', success: true, videoUrl: 'https://youtu.be/v1', warnings: ['FIRST_COMMENT_RECONNECT_REQUIRED', 'made_up'] }],
+        },
+        { provider: 'instagram', success: true, results: [{ accountId: 'ig-1', success: true, warnings: ['FIRST_COMMENT_FAILED'] }] },
+      ],
+    }));
+    const text = textOf(await handlePublishExisting(client, args({ mode: 'asap', publishAt: undefined, firstComment: 'Hi' })));
+    expect(text).toContain('- UC1: published (https://youtu.be/v1) — FIRST_COMMENT_RECONNECT_REQUIRED: the first comment needs a permission');
+    expect(text).toContain('reconnect the account');
+    expect(text).toContain('- ig-1: published — FIRST_COMMENT_FAILED: the first comment did not post; the post is still live');
+    expect(text).not.toContain('made_up');
+    const json = JSON.parse(text.slice(text.lastIndexOf('{"success"'))) as { publishes: Array<{ results: Array<{ warnings?: string[] }> }> };
+    expect(json.publishes[0].results[0].warnings).toEqual(['FIRST_COMMENT_RECONNECT_REQUIRED']);
+  });
+});
+
+describe('publish_existing thumbnail', () => {
+  const THUMBNAIL_ID = '44444444-4444-4444-8444-444444444444';
+  const BASE_INPUT: PublishExistingInput = {
+    media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
+    accounts: { youtube: ['UC1'] },
+    title: 'T',
+    description: 'D',
+    mode: 'scheduled',
+    publishAt: '2026-12-01T20:00:00',
+    timezone: 'UTC',
+    idempotencyKey: 'key-1',
+  };
+
+  it('accepts a thumbnail upload id and rejects one that is not a UUID', () => {
+    expect(PublishExistingSchema.safeParse(args({ thumbnailUploadId: THUMBNAIL_ID })).success).toBe(true);
+    const bad = PublishExistingSchema.safeParse(args({ thumbnailUploadId: 'cover.png' }));
+    expect(bad.success).toBe(false);
+    expect(JSON.stringify(bad.error?.issues)).toContain('thumbnailUploadId must be a UUID');
+  });
+
+  it('sends the thumbnail upload id in the request body and omits it when unset', async () => {
+    const withThumbnail = fakeClient(async () => SCHEDULED_REPLY);
+    await publishExisting(withThumbnail.client, { ...BASE_INPUT, thumbnailUploadId: THUMBNAIL_ID });
+    expect(publishBody(withThumbnail.request).thumbnailUploadId).toBe(THUMBNAIL_ID);
+    const without = fakeClient(async () => SCHEDULED_REPLY);
+    await publishExisting(without.client, BASE_INPUT);
+    expect(publishBody(without.request)).not.toHaveProperty('thumbnailUploadId');
+  });
+
+  it('passes the thumbnail upload id from the tool arguments to the API', async () => {
+    const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
+    const response = await handlePublishExisting(client, args({ thumbnailUploadId: THUMBNAIL_ID }));
+    expect(response.isError).toBeUndefined();
+    expect(publishBody(request).thumbnailUploadId).toBe(THUMBNAIL_ID);
+  });
+
+  it('names a thumbnail warning in the tool text and keeps it in the JSON result', async () => {
+    const { client } = fakeClient(async () => ({
+      ...ASAP_REPLY,
+      publishes: [
+        {
+          provider: 'youtube',
+          success: true,
+          results: [{ accountId: 'UC1', success: true, videoUrl: 'https://youtu.be/v1', warnings: ['THUMBNAIL_CHANNEL_UNVERIFIED', 'NOT_A_WARNING'] }],
+        },
+      ],
+    }));
+    const response = await handlePublishExisting(client, args({ mode: 'asap', publishAt: undefined, thumbnailUploadId: THUMBNAIL_ID }));
+    const text = textOf(response);
+    expect(text).toContain('THUMBNAIL_CHANNEL_UNVERIFIED: YouTube refused the custom thumbnail');
+    expect(text).toContain('"warnings":["THUMBNAIL_CHANNEL_UNVERIFIED"]');
+    expect(text).not.toContain('NOT_A_WARNING');
   });
 });

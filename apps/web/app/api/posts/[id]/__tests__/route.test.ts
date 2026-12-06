@@ -81,8 +81,12 @@ describe('GET /api/posts/[id]', () => {
         publishLinks: [],
         userNotices: [],
         providerFailures: [],
+        firstComment: null,
+        commentWarnings: [],
         postUrl: 'https://example.com/posts/slot-1',
         media: null,
+        customThumbnailUrl: null,
+        retry: null,
       },
       schedule: {
         id: 'sched-1',
@@ -105,6 +109,8 @@ describe('GET /api/posts/[id]', () => {
       },
       persona: { id: 'persona-1', name: 'Viva Leve' },
       prompt: null,
+      script: null,
+      metrics: [],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);
@@ -114,6 +120,61 @@ describe('GET /api/posts/[id]', () => {
     expect(body.slot.id).toBe('slot-1');
     expect(GetPostResponseSchema.safeParse(body).success).toBe(true);
     expect(getSlotPost).toHaveBeenCalledWith(expect.anything(), SLOT_ID, USER_ID, null);
+  });
+
+  it('keeps a signed custom thumbnail url in the validated response', async () => {
+    vi.mocked(getSlotPost).mockResolvedValue({
+      slot: {
+        id: 'slot-1',
+        scheduleId: 'sched-1',
+        slotAt: '2026-10-18T10:00:00.000Z',
+        status: 'ready',
+        title: 'myth busting',
+        description: 'Edited outside.',
+        error: null,
+        publishedAt: null,
+        publishLinks: [],
+        userNotices: [],
+        providerFailures: [],
+        firstComment: null,
+        commentWarnings: [],
+        postUrl: 'https://example.com/posts/slot-1',
+        media: null,
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+        retry: null,
+      },
+      schedule: {
+        id: 'sched-1',
+        personaId: 'persona-1',
+        providers: ['youtube'],
+        youtubeAccountIds: [],
+        instagramAccountIds: [],
+        linkedinAccountIds: [],
+        blueskyAccountIds: [],
+        threadsAccountIds: [],
+        facebookAccountIds: [],
+        pinterestAccountIds: [],
+        pinterestBoardId: null,
+        threespeakAccountIds: [],
+        rumbleAccountIds: [],
+        fanvueAccountIds: [],
+        telegramAccountIds: [],
+        timezone: 'UTC',
+        publishMode: 'scheduled',
+      },
+      persona: { id: 'persona-1', name: 'Viva Leve' },
+      prompt: null,
+      script: null,
+      metrics: [],
+    });
+    const response = await get(SLOT_ID);
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    const parsed = GetPostResponseSchema.safeParse(body);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
+    }
   });
 
   it('returns 404 when the slot lookup does not match (genuine miss)', async () => {

@@ -1,24 +1,3 @@
--- ============================================================================
--- 087 — Scheduling-only Post Engineer (issue #788).
--- Video generation and the token economy are gone: video is made outside and
--- uploaded, and a 7-day free trial replaces the free-token grant.
---
---   1. Generated slots that cannot publish any more are cancelled: pending,
---      generating and ready slots without uploaded media are deleted, a
---      generated slot still publishing is marked failed. Schedules left
---      without any slot are deleted.
---   2. user_profiles.trial_ends_at: existing users get created_at + 7 days,
---      new users now() + 7 days. Only the service role writes it.
---   3. find_post_metrics_due / find_post_metrics_daily_due read the slot's
---      publish_outcomes instead of an engine task id.
---   4. Billing, generation and voice tables, functions and columns are
---      dropped. Idempotent: every statement is guarded.
---   5. share_week_posts lists only the statuses a slot can still have
---      (ready, publishing, published, failed).
---
--- Storage objects of the dropped features are not touched here.
--- ============================================================================
-
 delete from public.scheduled_posts
 where media_kind is null
   and status in ('pending', 'generating', 'ready');

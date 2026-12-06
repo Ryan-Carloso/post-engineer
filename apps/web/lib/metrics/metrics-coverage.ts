@@ -9,9 +9,11 @@ import {
   METRICS_WINDOW_LOOKBACK_HOURS,
   metricsWindowRange,
   type CoverageItem,
+  type CoverageNetworkTotal,
   type CoverageReason,
   type MetricsQuery,
 } from './metrics-query';
+import { countCoverage, coverageNetworks, type CoverageNetworkCounts, type CoverageSegment } from './metrics-coverage-bars';
 import { metricsTargets } from './post-metrics';
 import { postInPersonaScope } from './post-scope';
 
@@ -36,6 +38,13 @@ function classifyReason(now: Date, opensAt: Date, closesAt: Date, done: boolean)
   return done ? 'no-target' : 'missed';
 }
 
+function gapSegment(reason: CoverageReason): CoverageSegment {
+  if (reason === 'pending' || reason === 'retrying') return 'waiting';
+  if (reason === 'no-target') return 'noTarget';
+  if (reason === 'publish-failed') return 'publishFailed';
+  return 'missed';
+}
+
 export function computeCoverage(input: {
   posts: CoveragePostInput[];
   rows: CoverageRowInput[];
@@ -43,7 +52,7 @@ export function computeCoverage(input: {
   query: MetricsQuery;
   now: Date;
   personaIds?: ReadonlyArray<string> | null;
-}): { items: CoverageItem[]; truncated: boolean; unknownProviders: string[] } {
+}): { items: CoverageItem[]; networks: CoverageNetworkTotal[]; truncated: boolean; unknownProviders: string[] } {
   const { posts, rows, donePostIds, query, now } = input;
   const scope = input.personaIds ?? null;
   const cutoff = now.getTime() - METRICS_WINDOW_LOOKBACK_HOURS * 60 * 60 * 1000;
@@ -54,6 +63,7 @@ export function computeCoverage(input: {
   }
 
   const items: CoverageItem[] = [];
+  const counts = new Map<SocialProvider, CoverageNetworkCounts>();
   const unknownProviders: string[] = [];
   for (const post of posts) {
     const published = Date.parse(post.publishedAt);
@@ -71,14 +81,19 @@ export function computeCoverage(input: {
     for (const target of found.targets) {
       if (query.provider !== null && target.provider !== query.provider) continue;
       if (query.accountId !== null && target.accountId !== query.accountId) continue;
-      if (collected.has(`${post.id}:${target.provider}:${target.externalId}`)) continue;
+      if (collected.has(`${post.id}:${target.provider}:${target.externalId}`)) {
+        countCoverage(counts, target.provider, 'collected');
+        continue;
+      }
+      const reason = classifyReason(now, opensAt, closesAt, donePostIds.has(post.id));
+      countCoverage(counts, target.provider, gapSegment(reason));
       items.push({
         postId: post.id,
         personaId: post.personaId,
         provider: target.provider,
         accountId: target.accountId,
         externalId: target.externalId,
-        reason: classifyReason(now, opensAt, closesAt, donePostIds.has(post.id)),
+        reason,
         publishedAt: post.publishedAt,
         windowOpensAt: opensAt.toISOString(),
         windowClosesAt: closesAt.toISOString(),
@@ -97,6 +112,7 @@ export function computeCoverage(input: {
       const dedupeKey = `${record.provider}:${accountId}`;
       if (failedSeen.has(dedupeKey)) continue;
       failedSeen.add(dedupeKey);
+      countCoverage(counts, record.provider, 'publishFailed');
       items.push({
         postId: post.id,
         personaId: post.personaId,
@@ -114,7 +130,7 @@ export function computeCoverage(input: {
     (a, b) => b.publishedAt.localeCompare(a.publishedAt) || a.postId.localeCompare(b.postId),
   );
   const truncated = items.length > METRICS_ROW_LIMIT;
-  return { items: items.slice(0, METRICS_ROW_LIMIT), truncated, unknownProviders };
+  return { items: items.slice(0, METRICS_ROW_LIMIT), networks: coverageNetworks(counts), truncated, unknownProviders };
 }
 
 export async function fetchCoverage(
@@ -123,7 +139,7 @@ export async function fetchCoverage(
   query: MetricsQuery,
   now: Date,
   options?: { personaIds?: ReadonlyArray<string> | null },
-): Promise<{ items: CoverageItem[]; truncated: boolean }> {
+): Promise<{ items: CoverageItem[]; networks: CoverageNetworkTotal[]; truncated: boolean }> {
   const cutoff = new Date(now.getTime() - METRICS_WINDOW_LOOKBACK_HOURS * 60 * 60 * 1000);
   const { data: postData, error: postError } = await supabase
     .from('scheduled_posts')
@@ -136,7 +152,7 @@ export async function fetchCoverage(
     .limit(METRICS_ROW_LIMIT + 1);
   if (postError) throw new Error(`coverage posts lookup failed: ${postError.message}`);
   const postRecords = Array.isArray(postData) ? postData : [];
-  if (postRecords.length === 0) return { items: [], truncated: false };
+  if (postRecords.length === 0) return { items: [], networks: [], truncated: false };
   const postsTruncated = postRecords.length > METRICS_ROW_LIMIT;
 
   const scheduleIds = [...new Set(postRecords
@@ -173,7 +189,7 @@ export async function fetchCoverage(
     });
     postIds.push(record.id);
   }
-  if (postIds.length === 0) return { items: [], truncated: postsTruncated };
+  if (postIds.length === 0) return { items: [], networks: [], truncated: postsTruncated };
 
   const { data: doneData, error: doneError } = await supabase
     .from('post_metrics_done')
@@ -219,7 +235,7 @@ export async function fetchCoverage(
     });
   }
 
-  const { items, truncated, unknownProviders } = computeCoverage({
+  const { items, networks, truncated, unknownProviders } = computeCoverage({
     posts,
     rows,
     donePostIds,
@@ -230,5 +246,5 @@ export async function fetchCoverage(
   for (const provider of unknownProviders) {
     logger.warn('[metrics-coverage] unknown provider in publish outcomes', { provider });
   }
-  return { items, truncated: postsTruncated || truncated };
+  return { items, networks, truncated: postsTruncated || truncated };
 }

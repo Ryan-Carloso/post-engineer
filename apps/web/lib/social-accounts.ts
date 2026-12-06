@@ -155,6 +155,7 @@ export async function listSocialAccounts(
   supabase: SupabaseClient<Database>,
   userId: string,
   provider?: SocialProvider,
+  signal?: AbortSignal,
 ): Promise<SocialAccountRecord[]> {
   let query = supabase
     .from('social_accounts')
@@ -165,7 +166,8 @@ export async function listSocialAccounts(
     query = query.eq('provider', provider);
   }
 
-  const { data, error } = await query.order('last_used_at', { ascending: false });
+  const ordered = query.order('last_used_at', { ascending: false });
+  const { data, error } = await (signal ? ordered.abortSignal(signal) : ordered);
 
   if (error) {
     throw new Error(`Failed to list social accounts: ${error.message}`);

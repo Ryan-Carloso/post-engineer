@@ -9,6 +9,24 @@ export type Json = unknown;
 export interface Database {
   public: {
     Tables: {
+      api_key_persona_permissions: {
+        Row: {
+        api_key_id: string;
+        persona_id: string;
+        scopes: string[];
+        };
+        Insert: {
+        api_key_id: string;
+        persona_id: string;
+        scopes: string[];
+        };
+        Update: {
+        api_key_id?: string;
+        persona_id?: string;
+        scopes?: string[];
+        };
+        Relationships: [];
+      };
       engine_heartbeat: {
         Row: {
         id: number;
@@ -161,6 +179,24 @@ export interface Database {
         persona_id?: string;
         provider?: string;
         provider_account_id?: string;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_prompts: {
+        Row: {
+        persona_id: string;
+        prompt_id: string;
+        created_at: string;
+        };
+        Insert: {
+        persona_id: string;
+        prompt_id: string;
+        created_at?: string;
+        };
+        Update: {
+        persona_id?: string;
+        prompt_id?: string;
         created_at?: string;
         };
         Relationships: [];
@@ -441,7 +477,7 @@ export interface Database {
         schedule_id: string;
         user_id: string;
         slot_at: string;
-        status: string;
+        status: 'pending' | 'generating' | 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
         error: string | null;
         published_at: string | null;
         created_at: string;
@@ -456,13 +492,25 @@ export interface Database {
         media_content_type: string | null;
         media_claimed_at: string | null;
         prompt_version_id: string | null;
+        first_comment: string | null;
+        youtube_tags: string[] | null;
+        youtube_privacy: 'public' | 'private' | 'unlisted' | null;
+        media_expires_at: string | null;
+        pipeline_status: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
+        pipeline_error: string | null;
+        script: string | null;
+        rejected_reason: string | null;
+        created_by_api_key_id: string | null;
+        updated_by_api_key_id: string | null;
+        thumbnail_upload_id: string | null;
+        script_id: string | null;
         };
         Insert: {
         id?: string;
         schedule_id: string;
         user_id: string;
         slot_at: string;
-        status?: string;
+        status?: 'pending' | 'generating' | 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
         error?: string | null;
         published_at?: string | null;
         created_at?: string;
@@ -477,13 +525,25 @@ export interface Database {
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
+        first_comment?: string | null;
+        youtube_tags?: string[] | null;
+        youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
+        media_expires_at?: string | null;
+        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
+        pipeline_error?: string | null;
+        script?: string | null;
+        rejected_reason?: string | null;
+        created_by_api_key_id?: string | null;
+        updated_by_api_key_id?: string | null;
+        thumbnail_upload_id?: string | null;
+        script_id?: string | null;
         };
         Update: {
         id?: string;
         schedule_id?: string;
         user_id?: string;
         slot_at?: string;
-        status?: string;
+        status?: 'pending' | 'generating' | 'ready' | 'awaiting_approval' | 'publishing' | 'published' | 'failed' | 'expired' | 'cancelled';
         error?: string | null;
         published_at?: string | null;
         created_at?: string;
@@ -498,6 +558,18 @@ export interface Database {
         media_content_type?: string | null;
         media_claimed_at?: string | null;
         prompt_version_id?: string | null;
+        first_comment?: string | null;
+        youtube_tags?: string[] | null;
+        youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
+        media_expires_at?: string | null;
+        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
+        pipeline_error?: string | null;
+        script?: string | null;
+        rejected_reason?: string | null;
+        created_by_api_key_id?: string | null;
+        updated_by_api_key_id?: string | null;
+        thumbnail_upload_id?: string | null;
+        script_id?: string | null;
         };
         Relationships: [];
       };
@@ -612,39 +684,6 @@ export interface Database {
         };
         Relationships: [];
       };
-      share_links: {
-        Row: {
-        id: string;
-        user_id: string;
-        token_hash: string;
-        persona_ids: string[] | null;
-        created_at: string;
-        expires_at: string | null;
-        revoked_at: string | null;
-        last_viewed_at: string | null;
-        };
-        Insert: {
-        id?: string;
-        user_id: string;
-        token_hash: string;
-        persona_ids?: string[] | null;
-        created_at?: string;
-        expires_at?: string | null;
-        revoked_at?: string | null;
-        last_viewed_at?: string | null;
-        };
-        Update: {
-        id?: string;
-        user_id?: string;
-        token_hash?: string;
-        persona_ids?: string[] | null;
-        created_at?: string;
-        expires_at?: string | null;
-        revoked_at?: string | null;
-        last_viewed_at?: string | null;
-        };
-        Relationships: [];
-      };
       social_accounts: {
         Row: {
         id: string;
@@ -747,24 +786,48 @@ export interface Database {
         };
         Relationships: [];
       };
+      user_billing_links: {
+        Row: {
+        user_id: string;
+        stripe_customer_id: string;
+        stripe_subscription_id: string | null;
+        updated_at: string;
+        };
+        Insert: {
+        user_id: string;
+        stripe_customer_id: string;
+        stripe_subscription_id?: string | null;
+        updated_at?: string;
+        };
+        Update: {
+        user_id?: string;
+        stripe_customer_id?: string;
+        stripe_subscription_id?: string | null;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
       user_profiles: {
         Row: {
         id: string;
         created_at: string;
         updated_at: string;
-        trial_ends_at: string;
+        access_until: string;
+        subscription_status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused' | 'beta' | null;
         };
         Insert: {
         id: string;
         created_at?: string;
         updated_at?: string;
-        trial_ends_at?: string;
+        access_until?: string;
+        subscription_status?: 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused' | 'beta' | null;
         };
         Update: {
         id?: string;
         created_at?: string;
         updated_at?: string;
-        trial_ends_at?: string;
+        access_until?: string;
+        subscription_status?: 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused' | 'beta' | null;
         };
         Relationships: [];
       };
@@ -774,7 +837,6 @@ export interface Database {
         owner_id: string;
         slug: string;
         title: string;
-        description: string;
         body: string;
         visibility: 'private' | 'public';
         created_at: string;
@@ -786,7 +848,6 @@ export interface Database {
         owner_id: string;
         slug: string;
         title: string;
-        description?: string;
         body: string;
         visibility?: 'private' | 'public';
         created_at?: string;
@@ -798,7 +859,6 @@ export interface Database {
         owner_id?: string;
         slug?: string;
         title?: string;
-        description?: string;
         body?: string;
         visibility?: 'private' | 'public';
         created_at?: string;
@@ -828,6 +888,66 @@ export interface Database {
         stock_sources?: string[];
         encrypted_keys?: string | null;
         updated_at?: string;
+        };
+        Relationships: [];
+      };
+      video_scripts: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        prompt_version_id: string | null;
+        title: string;
+        hook: string;
+        body: string;
+        scene: Json;
+        persona_card: Json | null;
+        status: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note: string | null;
+        reviewed_at: string | null;
+        claimed_at: string | null;
+        created_at: string;
+        updated_at: string;
+        sources: Json;
+        sources_verified_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        prompt_version_id?: string | null;
+        title: string;
+        hook: string;
+        body: string;
+        scene: Json;
+        persona_card?: Json | null;
+        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note?: string | null;
+        reviewed_at?: string | null;
+        claimed_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        sources?: Json;
+        sources_verified_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        prompt_version_id?: string | null;
+        title?: string;
+        hook?: string;
+        body?: string;
+        scene?: Json;
+        persona_card?: Json | null;
+        status?: 'draft' | 'approved' | 'rejected' | 'in_production' | 'used';
+        review_note?: string | null;
+        reviewed_at?: string | null;
+        claimed_at?: string | null;
+        created_at?: string;
+        updated_at?: string;
+        sources?: Json;
+        sources_verified_at?: string | null;
         };
         Relationships: [];
       };

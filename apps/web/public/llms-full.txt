@@ -4,7 +4,7 @@
 > they made elsewhere to YouTube, Instagram, LinkedIn, Threads, Facebook Pages,
 > Bluesky, Rumble and more. Personas group the publishing accounts of one
 > brand or character. Post Engineer does not generate media: bring the file
-> from your own tool. New accounts get a 7-day free trial for publishing.
+> from your own tool. Publishing is free during the closed beta; request access on Discord.
 > Post Engineer is open source under the Apache-2.0 license
 > (https://github.com/Ryan-Carloso/post-engineer): self-host it on your own
 > VPS or use the hosted platform.
@@ -88,8 +88,11 @@ RESPONSES AND ERRORS
 - JSON bodies. Failures carry success:false and an error message.
 - Routes return a flat { "success", ... } payload.
 - 400 invalid, over-length or conflicting input (nothing is truncated or
-  coerced silently). 401 bad key. 402 TRIAL_EXPIRED: the free trial ended,
-  publishing and scheduling are blocked (contact the owner to extend it).
+  coerced silently). 401 bad key. 402 BETA_ACCESS_REQUIRED: the account has
+  not joined the closed beta yet, publishing and scheduling are blocked
+  (request access on Discord: https://discord.gg/ukmCXMCDJ).
+  402 MONTHLY_POST_LIMIT_REACHED: a beta account published its 200 posts
+  this UTC month; the body carries limit, published and resetsAt.
   404 unknown id. 409 conflict. 410 gone: an expired upload. 429 rate
   limited: retry with backoff. 5xx transient: retry with backoff. Each
   operation's statuses are in the spec.
@@ -147,19 +150,28 @@ PUT    /api/tool-config                                       save tool configur
 GET    /api/schedule/slots/{slotId}                           get slot
 PATCH  /api/schedule/slots/{slotId}                           update slot title
 DELETE /api/schedule/slots/{slotId}                           delete slot
+POST   /api/schedule/slots/{slotId}/retry                     retry failed slot
 GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
-POST   /api/share-links                                       create public read-only share link
-GET    /api/share-links                                       list share links
-DELETE /api/share-links/{id}                                  revoke share link
+GET    /api/scripts                                           list video scripts
+POST   /api/scripts                                           create a draft video script
+GET    /api/scripts/{id}                                      read a video script with its image prompt
+POST   /api/scripts/{id}/review                               approve or reject a video script
+POST   /api/scripts/{id}/release                              give an in-production script back
+POST   /api/scripts/claim                                     take the next approved video script
+GET    /api/pipeline/posts                                    list pipeline posts
+POST   /api/pipeline/posts                                    create a pipeline post
+PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
 GET    /api/experiments                                       compare prompts per account
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt
 PATCH  /api/prompts/{slug}                                    update prompt
 DELETE /api/prompts/{slug}                                    delete prompt
+GET    /api/prompts/{slug}/personas                           list the personas that use your prompt
+PUT    /api/prompts/{slug}/personas                           set the personas that use your prompt
 GET    /api/prompts/{slug}/versions                           list old versions of your prompt
 GET    /api/prompts/{slug}/versions/{version}                 read one old version in full
 POST   /api/prompts/{slug}/versions/{version}/restore         restore an old version as a new one
@@ -203,18 +215,20 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 
 ## MCP tools
 
-10 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+12 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
 - `personas` — List, read, create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `list`, `get`, `create`, `update`, `delete`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
 - `accounts` — List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards`.
-- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title or delete a slot. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`.
+- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`.
 - `posts` — List published posts and read one. Actions: `list`, `get`.
-- `insights` — Post metrics, the last-24-hours metrics, the YouTube retention curve, and public share links for metrics (create, list, revoke). Actions: `post_metrics`, `last_day`, `retention_curve`, `share_link_create`, `share_link_list`, `share_link_revoke`.
+- `insights` — Post metrics, the last-24-hours metrics and the YouTube retention curve. Actions: `post_metrics`, `last_day`, `retention_curve`.
+- `scripts` — Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back. Actions: `create`, `list`, `get`, `review`, `next`, `release`.
 - `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Actions: `results`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
-- `prompts` — The prompt library: list and read prompts, and create, update, delete and restore your own, with version history. Actions: `list`, `get`, `create`, `update`, `delete`, `versions`, `restore`.
+- `prompts` — The prompt library: list and read prompts, and create, update, delete and restore your own, with version history. The owner links a prompt to personas that use it; a public prompt never shows who uses it. Actions: `list`, `get`, `create`, `update`, `delete`, `versions`, `restore`, `personas`, `link_personas`.
 - `tool_config` — Read and save the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`, `save`.
+- `pipeline_posts` — Pipeline posts: the site stores one post per persona and the agent moves it through prompt, script approval, video approval and scheduling. A missing persona permission returns 403 and the post stays where it is. Actions: `create`, `list`, `update_status`.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs` (GitHub PRs become posts), `/full-setup` (full setup becomes posts).
 
 ## More

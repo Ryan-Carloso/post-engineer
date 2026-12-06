@@ -1,0 +1,58 @@
+name: dead-code
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  workflow_dispatch:
+
+jobs:
+  typescript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10.22.0
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit tests (dead-code scripts)
+        run: node --test .github/scripts/dead-code/*.test.mjs
+
+      - name: No unused files, exports, types or dependencies (knip)
+        run: pnpm exec knip --no-progress
+
+      - name: No dead shared contract exports
+        run: node .github/scripts/dead-code/contracts.mjs
+
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install vulture
+        run: python3 -m pip install --quiet --break-system-packages vulture
+
+      - name: No dead CI script code (vulture)
+        run: vulture .github/scripts --exclude "*/tests/*" --min-confidence 0

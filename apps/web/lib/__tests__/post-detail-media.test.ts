@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveSlotMedia } from '../post-detail-media';
+import { resolveCustomThumbnailUrl, resolveSlotMedia, signUploadPreviewUrl } from '../post-detail-media';
+import { logger } from '../logger';
 
 vi.mock('../logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 
@@ -127,10 +128,72 @@ describe('resolveSlotMedia', () => {
     expect(foreign?.url).toBeNull();
   });
 
-  it('returns null for an engine-generated slot', async () => {
+  it('returns null for a slot without a published video', async () => {
     const { service } = fakeService({});
     await expect(resolveSlotMedia(service, 'slot-1', 'user-1', {
       media_kind: null, media_ref: null, media_content_type: null, status: 'ready',
     })).resolves.toBeNull();
+  });
+});
+
+describe('resolveCustomThumbnailUrl', () => {
+  const THUMB_ROW = { thumbnail_upload_id: 'thumb-1', status: 'ready' };
+  const OWNED_THUMB = { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' };
+
+  it('signs the custom thumbnail of a scheduled slot', async () => {
+    const { service } = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
+    await expect(resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', THUMB_ROW)).resolves.toBe('https://signed.test/thumb.jpg');
+    const awaiting = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
+    await expect(
+      resolveCustomThumbnailUrl(awaiting.service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'awaiting_approval' }),
+    ).resolves.toBe('https://signed.test/thumb.jpg');
+  });
+
+  it('returns null for a published slot, whose thumbnail upload was consumed', async () => {
+    const { service, from } = fakeService({ upload: { ...OWNED_THUMB, status: 'consumed' } });
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'published' }),
+    ).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the slot has no custom thumbnail', async () => {
+    const { service, from } = fakeService({});
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { thumbnail_upload_id: null, status: 'ready' }),
+    ).resolves.toBeNull();
+    expect(from).not.toHaveBeenCalled();
+  });
+});
+
+describe('signUploadPreviewUrl', () => {
+  const OWNED = { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' };
+
+  it('signs the stored file of an upload its owner can see', async () => {
+    const { service, storageFrom, createSignedUrl } = fakeService({ upload: OWNED, signedUrl: 'https://signed.test/thumb.jpg' });
+    expect(await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'thumb-1')).toBe('https://signed.test/thumb.jpg');
+    expect(storageFrom).toHaveBeenCalledWith('videos');
+    expect(createSignedUrl).toHaveBeenCalledWith('user-1/direct-uploads/thumb-1.jpg', 3600);
+  });
+
+  it("never signs another user's upload or one that was already consumed", async () => {
+    const foreign = fakeService({ upload: { ...OWNED, user_id: 'someone-else' } });
+    expect(await signUploadPreviewUrl(foreign.service, 'slot-1', 'user-1', 'thumb-1')).toBeNull();
+    expect(foreign.createSignedUrl).not.toHaveBeenCalled();
+    const consumed = fakeService({ upload: { ...OWNED, status: 'consumed' } });
+    expect(await signUploadPreviewUrl(consumed.service, 'slot-1', 'user-1', 'thumb-1')).toBeNull();
+    expect(consumed.createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('returns null and logs when the upload lookup fails', async () => {
+    const { service, createSignedUrl } = fakeService({ lookupError: { message: 'db down' } });
+    expect(await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'thumb-1')).toBeNull();
+    expect(createSignedUrl).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] media upload lookup failed', { slotId: 'slot-1', error: 'db down' });
+  });
+
+  it('returns null for an unknown upload', async () => {
+    const { service } = fakeService({});
+    expect(await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'missing')).toBeNull();
   });
 });

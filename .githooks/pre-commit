@@ -1,6 +1,4 @@
 #!/usr/bin/env bash
-# pre-commit — bloqueia commits diretos em branches protegidas. LOCAL.
-# Sem escapes por variavel de ambiente (agente pode setar). Fixo.
 set -u
 PROTECTED="main master prod"
 

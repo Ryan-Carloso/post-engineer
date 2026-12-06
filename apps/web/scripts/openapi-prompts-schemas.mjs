@@ -3,7 +3,6 @@ export function promptOperationSchemas({ success, object, str }) {
   const summaryFields = {
     slug: str,
     title: str,
-    description: str,
     source: {
       type: 'string',
       enum: ['own', 'community'],
@@ -29,13 +28,27 @@ export function promptOperationSchemas({ success, object, str }) {
       version: { type: 'integer', nullable: true },
       source: { type: 'string', enum: ['official', 'user'], nullable: true },
       videos: { type: 'integer' },
+      views: {
+        type: 'array',
+        items: { type: 'number' },
+        description: 'Views of each compared video of this prompt, in the order they were measured.',
+      },
       medianViews: { type: 'number', nullable: true },
       lift: { type: 'number', nullable: true, description: 'Median of each video views divided by the median views of the other videos of the same account.' },
       pValue: { type: 'number', nullable: true, description: 'Two-sided sign test of the lifts against 1.' },
       label: { type: 'string', enum: ['insufficient', 'no_signal', 'indicative', 'clear'] },
       direction: { type: 'string', enum: ['above', 'below'], nullable: true },
+      publishFailures: {
+        type: 'object',
+        description: 'Publishes of this prompt version over the same period as the comparison. The same counts appear on every account that used the version. A persona-scoped key counts only its personas. The group with a null versionId is always zero.',
+        properties: {
+          failed: { type: 'integer', minimum: 0 },
+          attempted: { type: 'integer', minimum: 0 },
+        },
+        required: ['failed', 'attempted'],
+      },
     },
-    ['versionId', 'slug', 'title', 'version', 'source', 'videos', 'medianViews', 'lift', 'pValue', 'label', 'direction'],
+    ['versionId', 'slug', 'title', 'version', 'source', 'videos', 'views', 'medianViews', 'lift', 'pValue', 'label', 'direction', 'publishFailures'],
   );
   const accountResult = object(
     {
@@ -47,9 +60,7 @@ export function promptOperationSchemas({ success, object, str }) {
     },
     ['provider', 'accountId', 'videos', 'baselineViews', 'prompts'],
   );
-  const slug = { type: 'string', maxLength: 64, pattern: '^[a-z0-9][a-z0-9-]{0,63}$' };
   const title = { type: 'string', minLength: 1, maxLength: 120 };
-  const description = { type: 'string', maxLength: 500 };
   const text = { type: 'string', minLength: 1, maxLength: 20000 };
   const owned = { 403: 'A persona-scoped API key cannot manage prompts.', 404: 'Unknown prompt, or not yours.' };
   const historyOwned = {
@@ -81,7 +92,22 @@ export function promptOperationSchemas({ success, object, str }) {
     },
     ['versionId', 'version', 'title', 'createdAt', 'body', 'current'],
   );
-  const taken = 'The slug is already yours, or used by another public prompt (PROMPT_SLUG_TAKEN).';
+  const taken = 'Another public prompt already uses the derived slug (PROMPT_SLUG_TAKEN).';
+  const persona = object(
+    {
+      id: { type: 'string', format: 'uuid' },
+      name: str,
+      linked: { type: 'boolean', description: 'true when this persona uses the prompt.' },
+    },
+    ['id', 'name', 'linked'],
+  );
+  const personas = success({ personas: { type: 'array', items: persona } });
+  const personaIds = {
+    type: 'array',
+    items: { type: 'string', format: 'uuid' },
+    maxItems: 50,
+    description: 'The personas that use this prompt. Replaces the current set; an empty list unlinks every persona.',
+  };
   return {
     'GET /api/prompts': {
       query: [{ name: 'q', required: false }, { name: 'source', required: false }],
@@ -89,12 +115,12 @@ export function promptOperationSchemas({ success, object, str }) {
     },
     'GET /api/prompts/[slug]': { response: success({ prompt: detail }) },
     'POST /api/prompts': {
-      request: { ...object({ slug, title, description, prompt: text, visibility }, ['slug', 'title', 'prompt']), additionalProperties: false },
+      request: { ...object({ title, prompt: text, visibility }, ['title', 'prompt']), additionalProperties: false },
       response: success({ prompt: detail }),
       extraResponses: { ...owned, 409: taken },
     },
     'PATCH /api/prompts/[slug]': {
-      request: { ...object({ title, description, prompt: text, visibility }), additionalProperties: false, minProperties: 1 },
+      request: { ...object({ title, prompt: text, visibility }), additionalProperties: false, minProperties: 1 },
       response: success({ prompt: detail }),
       extraResponses: { ...owned, 409: taken },
     },
@@ -125,6 +151,17 @@ export function promptOperationSchemas({ success, object, str }) {
       },
       response: success({ restored: { type: 'boolean' }, prompt: detail }),
       extraResponses: { ...historyOwned, 409: 'The prompt changed since expectedCurrentVersion (PROMPT_VERSION_CONFLICT). Read the list again.' },
+    },
+    'GET /api/prompts/[slug]/personas': {
+      description: 'Owner-only. Lists every persona of the caller with linked: true when it uses this prompt. A public prompt never exposes this list.',
+      response: personas,
+      extraResponses: owned,
+    },
+    'PUT /api/prompts/[slug]/personas': {
+      description: 'Owner-only. Replaces the whole set of personas that use this prompt in one call; an empty list unlinks every persona.',
+      request: { ...object({ personaIds }, ['personaIds']), additionalProperties: false },
+      response: personas,
+      extraResponses: { ...owned, 400: 'personaIds must reference your own personas (VALIDATION_FAILED).' },
     },
     'GET /api/experiments': {
       query: [{ name: 'window', required: false, enum: ['24h', '7d', '28d'] }],

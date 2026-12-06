@@ -9,7 +9,7 @@ interface SlotDecisionResponse {
   error?: string;
 }
 
-async function decideSlot(slotId: string, decision: 'approve' | 'reject'): Promise<string> {
+async function decideSlot(slotId: string, decision: 'approve' | 'reject' | 'retry'): Promise<string> {
   const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}/${decision}`, {
     method: 'POST',
   });
@@ -29,6 +29,12 @@ export async function rejectSlot(slotId: string): Promise<string> {
   return decideSlot(slotId, 'reject');
 }
 
+async function retrySlot(slotId: string): Promise<string> {
+  return decideSlot(slotId, 'retry');
+}
+
+export const RETRY_SLOT_MUTATION_KEY = ['retry-slot'] as const;
+
 function invalidateSlotQueries(queryClient: QueryClient, slotId: string): void {
   void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
   void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
@@ -39,6 +45,15 @@ export function useApproveSlotMutation() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: approveSlot,
+    onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
+  });
+}
+
+export function useRetrySlotMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: RETRY_SLOT_MUTATION_KEY,
+    mutationFn: retrySlot,
     onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
   });
 }

@@ -2,14 +2,15 @@ import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { isPersonaAllowed, isScopedApiKey } from '@/lib/api-keys';
+import { isPersonaAllowed } from '@/lib/api-keys';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
+import { resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { assertTrialActive } from '@/lib/trial';
+import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   VideoUploadError,
@@ -17,19 +18,16 @@ import {
   createSupabaseVideoUploadStore,
   type VideoUploadRow,
 } from '@/lib/videos/signed-upload';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
-import {
-  UPLOAD_SLOT_REFERENCE_INDEX,
-  assertUploadNotScheduled,
-  uploadAlreadyScheduledError,
-} from '@/lib/videos/upload-slot-reference';
+import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { scheduleAccountColumns } from './account-columns';
+import { discardStagedImage, rollbackSlotInsert, slotMediaColumns, stageSlotMedia } from './slot-media';
 import {
   SCHEDULE_PK_CONSTRAINT,
   violatedConstraint,
 } from './constraint-violations';
 import { rejectInvalidRequest } from './invalid-request';
-import { checkPromptVersion } from './prompt-version';
+import { checkPromptVersion } from '@/lib/prompt-version-check';
 import { buildSlotRows } from './slot-rows';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';
@@ -49,20 +47,22 @@ import {
   decodeImageMedia,
   parsePublishExistingBody,
   type ImageContentType,
-  type ScheduledMediaKind,
 } from './schema';
 import {
   ExistingMediaError,
   loadReadyVideoUpload,
-  storeScheduledImage,
 } from './media-resolve';
 import { replaySchedule, toSlotSummaries } from './replay';
 import { resolvePublishAtSlot } from './schedule-slot';
+import { verifyThumbnailUpload } from './thumbnail-media';
+import { validatePublishScript } from './script-validation';
+import { nearDuplicateCopyWarning } from './near-duplicate-copy';
+import { warningsField } from './warnings-field';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
 async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextResponse> {
-  const { supabase, userId, input, accountIds, reconnectWarning } = ctx;
+  const { supabase, userId, input, accountIds, reconnectWarning, copyWarning } = ctx;
   const schedule = input.publishing.schedule;
   if (schedule === undefined) {
     return apiErrorResponse(400, 'publishing.schedule is required when publishing.mode is \'scheduled\'.', {
@@ -78,38 +78,9 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   const idem = resolveIdempotency(userId, input.idempotencyKey, ctx.request, PUBLISH_EXISTING_NAMESPACE);
   const scheduleId = idem.scheduleId;
 
-  let mediaKindValue: ScheduledMediaKind | null = null;
-  let mediaRef: string | null = null;
-  let mediaContentType: string | null = null;
-  let storedImagePath: string | null = null;
-  const uploadStore = createSupabaseVideoUploadStore();
-  try {
-    if (ctx.uploadRow !== null) {
-      mediaKindValue = 'upload';
-      mediaRef = ctx.uploadRow.id;
-      mediaContentType = ctx.uploadRow.declared_content_type ?? ctx.uploadRow.detected_content_type ?? 'video/mp4';
-      const extended = await uploadStore.updateUpload(ctx.uploadRow.id, 'ready', {
-        expires_at: new Date(Date.parse(slotAt) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
-      });
-      if (!extended) {
-        return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
-          route: ROUTE,
-          code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
-          field: 'media.uploadId',
-        });
-      }
-    } else if (ctx.image !== null) {
-      mediaKindValue = 'image';
-      mediaContentType = ctx.image.contentType;
-      storedImagePath = await storeScheduledImage(supabase, userId, ctx.image.buffer, ctx.image.contentType);
-      mediaRef = storedImagePath;
-    }
-  } catch (error) {
-    if (error instanceof ExistingMediaError) {
-      return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code });
-    }
-    throw error;
-  }
+  const staged = await stageSlotMedia(ctx, slotAt);
+  if ('error' in staged) return staged.error;
+  const media = staged.media;
 
   const { error: scheduleError } = await supabase.from('schedules').insert({
     id: scheduleId,
@@ -129,14 +100,9 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     publish_mode: 'scheduled',
   });
   if (scheduleError) {
-    if (storedImagePath !== null) {
-      await supabase.storage
-        .from('uploads')
-        .remove([storedImagePath])
-        .catch((error: unknown) => logger.error('[publish-existing] stored image cleanup failed', error, { scheduleId, userId }));
-    }
+    await discardStagedImage(supabase, media, scheduleId, userId);
     if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning);
+      const replay = await replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
       if (replay !== null) return replay;
     }
     logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
@@ -153,35 +119,22 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     scheduleId,
     userId,
     promptVersionId: input.promptVersionId,
+    firstComment: input.firstComment,
+    youtubeTags: input.tags,
+    youtubePrivacy: input.privacyStatus,
+    thumbnailUploadId: input.thumbnailUploadId,
+    scriptId: input.scriptId,
   }).map((row) => ({
     ...row,
     status: ctx.approvalMode === 'approval' ? 'awaiting_approval' : 'ready',
-    media_kind: mediaKindValue,
-    media_ref: mediaRef,
-    media_content_type: mediaContentType,
+    ...slotMediaColumns(media),
   }));
   const { data: inserted, error: slotsError } = await supabase
     .from('scheduled_posts')
     .insert(rows)
     .select('id, slot_at, title, status');
   if (slotsError || inserted === null) {
-    const uploadTaken = violatedConstraint(slotsError) === UPLOAD_SLOT_REFERENCE_INDEX;
-    if (!uploadTaken) logger.error('[publish-existing] slot insert failed', slotsError, { scheduleId, userId });
-    await supabase.from('schedules').delete().eq('id', scheduleId).eq('user_id', userId);
-    if (storedImagePath !== null) {
-      await supabase.storage
-        .from('uploads')
-        .remove([storedImagePath])
-        .catch((error: unknown) => logger.error('[publish-existing] stored image cleanup failed', error, { scheduleId, userId }));
-    }
-    if (uploadTaken) {
-      const taken = uploadAlreadyScheduledError();
-      return apiErrorResponse(taken.status, taken.message, { route: ROUTE, code: taken.code, field: 'media.uploadId' });
-    }
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-      route: ROUTE,
-      code: ERROR_CODES.INTERNAL_ERROR,
-    });
+    return rollbackSlotInsert(ctx, slotsError, media, scheduleId);
   }
   trackApiEvent('publish_existing_scheduled', {
     userId,
@@ -195,7 +148,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     replayed: false,
     schedule: { id: scheduleId },
     slots: toSlotSummaries(inserted),
-    ...(reconnectWarning === null ? {} : { warnings: [reconnectWarning] }),
+    ...warningsField(reconnectWarning, copyWarning),
   });
 }
 
@@ -221,8 +174,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const limited = await applyRateLimit(request, RATE_LIMITS.publishExisting, userId);
   if (limited) return limited;
-  const trialBlocked = await assertTrialActive(userId, { route: ROUTE });
-  if (trialBlocked) return trialBlocked;
+  const blocked = await assertAccessActive(userId, { route: ROUTE });
+  if (blocked) return blocked;
 
   const supabase = createSupabaseServiceClient();
   const { personaId } = input;
@@ -234,11 +187,23 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
+  const gate = await resolvePublishExistingGate(supabase, auth, personaId, input.publishing.mode);
+  if (!gate.ok) {
+    return apiErrorResponse(gate.failure.status, gate.failure.error, {
+      route: ROUTE,
+      code: gate.failure.code,
+      extra:
+        gate.failure.personaId !== undefined
+          ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
+          : undefined,
+    });
+  }
+
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
       userId,
-      allowOwn: !isScopedApiKey(auth),
+      auth,
     });
     if (version === 'error') {
       return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
@@ -255,6 +220,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
   }
 
+  if (input.scriptId !== undefined) {
+    const scriptFailure = await validatePublishScript(supabase, userId, input.scriptId, personaId, ROUTE);
+    if (scriptFailure !== null) return scriptFailure;
+  }
+
   const resolved = await resolvePublishAccounts(
     supabase,
     userId,
@@ -265,19 +235,26 @@ async function postHandler(request: Request): Promise<NextResponse> {
   );
   const reconnectWarning = resolved instanceof NextResponse ? null : resolved.reconnectWarning;
   const idem = resolveIdempotency(userId, input.idempotencyKey, request, PUBLISH_EXISTING_NAMESPACE);
+  const copyWarning = await nearDuplicateCopyWarning(supabase, auth, {
+    userId,
+    personaId,
+    title: input.title,
+    description: input.description,
+    excludeScheduleId: idem.scheduleId,
+  });
   if (input.publishing.mode === 'scheduled') {
-    const replay = await replaySchedule(supabase, idem.scheduleId, userId, ROUTE, reconnectWarning);
+    const replay = await replaySchedule(supabase, idem.scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
     if (replay !== null) return replay;
   }
-  if (input.publishing.mode === 'asap' && auth.approvalMode === 'approval') {
-    const holdReplay = await replayAsapHold(supabase, idem.scheduleId, userId, ROUTE);
+  if (input.publishing.mode === 'asap' && gate.approvalMode === 'approval') {
+    const holdReplay = await replayAsapHold(supabase, idem.scheduleId, userId, ROUTE, copyWarning);
     if (holdReplay !== null) return holdReplay;
   }
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
 
   let ledger: AsapLedger | null = null;
-  if (input.publishing.mode === 'asap' && idem.clientSupplied && auth.approvalMode !== 'approval') {
+  if (input.publishing.mode === 'asap' && idem.clientSupplied && gate.approvalMode !== 'approval') {
     try {
       ledger = await claimAsapLedger(asapScopeKey(idem.scheduleId), userId, input.publishing.providers, accountIds);
     } catch (error) {
@@ -287,10 +264,10 @@ async function postHandler(request: Request): Promise<NextResponse> {
         code: ERROR_CODES.INTERNAL_ERROR,
       });
     }
-    if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger);
+    if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger, copyWarning);
   }
 
-  const verified = await verifyMedia(supabase, auth, input);
+  const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && gate.approvalMode !== 'approval');
   if (verified instanceof NextResponse) {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
@@ -315,7 +292,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, aiLabel, approvalMode: auth.approvalMode ?? 'yolo', ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, approvalMode: gate.approvalMode, ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }
@@ -328,16 +305,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
 interface VerifiedMedia {
   uploadRow: VideoUploadRow | null;
   image: { buffer: Buffer; contentType: ImageContentType } | null;
+  thumbnailRow: VideoUploadRow | null;
+  thumbnail: YoutubeThumbnail | null;
 }
 
 async function verifyMedia(
   supabase: PublishExistingContext['supabase'],
   auth: { userId: string },
   input: PublishExistingContext['input'],
+  readThumbnailBytes: boolean,
 ): Promise<VerifiedMedia | NextResponse> {
   const { userId } = auth;
   let uploadRow: VideoUploadRow | null = null;
   let image: { buffer: Buffer; contentType: ImageContentType } | null = null;
+  let thumbnailRow: VideoUploadRow | null = null;
+  let thumbnail: YoutubeThumbnail | null = null;
   try {
     if (input.media.kind === 'upload') {
       uploadRow = await loadReadyVideoUpload(createSupabaseVideoUploadStore(), userId, input.media.uploadId, new Date());
@@ -347,6 +329,11 @@ async function verifyMedia(
       const decoded = decodeImageMedia(input.media);
       if (!decoded.ok) return rejectInvalidRequest(decoded.issues);
       image = decoded.value;
+    }
+    if (input.thumbnailUploadId !== undefined) {
+      const verifiedThumbnail = await verifyThumbnailUpload(supabase, userId, input.thumbnailUploadId, readThumbnailBytes, new Date());
+      thumbnailRow = verifiedThumbnail.row;
+      thumbnail = verifiedThumbnail.media;
     }
   } catch (error) {
     if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
@@ -358,7 +345,7 @@ async function verifyMedia(
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
-  return { uploadRow, image };
+  return { uploadRow, image, thumbnailRow, thumbnail };
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

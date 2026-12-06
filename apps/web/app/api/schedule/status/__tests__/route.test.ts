@@ -7,7 +7,6 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
 }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
-  engineAuthHeaders: (userId: string) => ({ 'x-user-id': userId }),
 }));
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
@@ -447,7 +446,7 @@ describe('GET query contracts', () => {
     const inCalls = client.chain.in.mock.calls;
     expect(inCalls).toContainEqual(['status', ['ready']]);
     expect(inCalls).toContainEqual(['status', ['awaiting_approval']]);
-    expect(inCalls).toContainEqual(['status', ['published', 'failed']]);
+    expect(inCalls).toContainEqual(['status', ['published', 'failed', 'expired']]);
     expect(inCalls).toContainEqual(['status', ['publishing']]);
     expect(inCalls.filter(([column]: unknown[]) => column === 'status')).toHaveLength(5);
   });
@@ -458,7 +457,7 @@ describe('GET query contracts', () => {
       'id, slot_at, status, title, error, published_at, schedule_id',
     );
     expect(client.chain.select).toHaveBeenCalledWith(
-      'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes',
+      'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, pipeline_status',
     );
     expect(client.chain.select).toHaveBeenCalledWith('id');
   });
@@ -872,6 +871,8 @@ describe('GET range mode', () => {
     const rows = [
       { id: 'a', slot_at: '2026-11-02T10:00:00Z', status: 'ready', title: 'A', schedule_id: 's1', error: null, published_at: null},
       { id: 'b', slot_at: '2026-11-03T10:00:00Z', status: 'published', title: 'B', schedule_id: 's1', error: null, published_at: null},
+      { id: 'c', slot_at: '2026-11-04T10:00:00Z', status: 'expired', title: 'C', schedule_id: 's1', error: null, published_at: null},
+      { id: 'd', slot_at: '2026-11-05T10:00:00Z', status: 'pending', title: 'D', schedule_id: 's1', error: null, published_at: null, pipeline_status: 'script_awaiting_approval'},
     ];
     const client = mockRangeClient(rows);
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
@@ -885,7 +886,12 @@ describe('GET range mode', () => {
     expect(body.slots.map((s: { id: string; status: string }) => [s.id, s.status])).toEqual([
       ['a', 'ready'],
       ['b', 'published'],
+      ['c', 'expired'],
+      ['d', 'pending'],
     ]);
+    expect(body.slots[3].pipeline_status).toBe('script_awaiting_approval');
+    expect(RANGE_STATUSES).toContain('expired');
+    expect(RANGE_STATUSES).toContain('pending');
     expect(body.upcoming).toBeUndefined();
     expect(client.chain.eq).toHaveBeenCalledWith('user_id', USER_ID);
     expect(client.chain.gte).toHaveBeenCalledWith('slot_at', FROM);
@@ -924,7 +930,7 @@ describe('GET range mode', () => {
     vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
     const response = await GET(new Request(url));
     expect(response.status).toBe(500);
-    expect(logger.error).toHaveBeenCalled();
+    expect(logger.error).toHaveBeenCalledWith('[api/schedule/status] range query failed', { message: 'boom' });
   });
 
   it('restricts a persona-scoped key to its schedules in range mode', async () => {

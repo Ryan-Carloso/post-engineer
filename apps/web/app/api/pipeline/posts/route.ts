@@ -1,0 +1,66 @@
+import { NextResponse } from 'next/server';
+import { serializeCause } from '@/lib/api-error';
+import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { logger } from '@/lib/logger';
+import { pipelineCaller } from '@/lib/pipeline-caller';
+import { isPersonaUuid } from '@/lib/pipeline-permissions';
+import { pipelineFailureResponse } from '@/lib/pipeline-http';
+import { createPipelinePost, listPipelinePosts } from '@/lib/pipeline-posts';
+import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+
+async function getHandler(request: Request): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const limited = await applyRateLimit(request, RATE_LIMITS.pipelineList, auth.userId);
+  if (limited) return limited;
+  const supabase = createSupabaseServiceClient();
+  const caller = await pipelineCaller(supabase, auth);
+  if (!caller.ok) return pipelineFailureResponse(caller.failure);
+  const url = new URL(request.url);
+  const personaId = url.searchParams.get('personaId');
+  const provider = url.searchParams.get('provider');
+  if (personaId !== null && !isPersonaUuid(personaId)) {
+    return NextResponse.json({ success: false, error: 'personaId must be a persona id.' }, { status: 400 });
+  }
+  const listed = await listPipelinePosts(supabase, caller.value, {
+    personaId: personaId ?? undefined,
+    provider: provider ?? undefined,
+  });
+  if (!listed.ok) return pipelineFailureResponse(listed.failure);
+  return NextResponse.json({ success: true, posts: listed.value.posts, truncated: listed.value.truncated });
+}
+
+async function postHandler(request: Request): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const limited = await applyRateLimit(request, RATE_LIMITS.pipelineWrite, auth.userId);
+  if (limited) return limited;
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch (error) {
+    logger.warn('[pipeline] create body was not JSON', { cause: serializeCause(error) });
+    return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
+  }
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+  }
+  const input = body as Record<string, unknown>;
+  if (typeof input.personaId !== 'string' || !isPersonaUuid(input.personaId)) {
+    return NextResponse.json({ success: false, error: 'personaId must be a persona id.' }, { status: 400 });
+  }
+  if (typeof input.title !== 'string') {
+    return NextResponse.json({ success: false, error: 'title is required.' }, { status: 400 });
+  }
+  const supabase = createSupabaseServiceClient();
+  const caller = await pipelineCaller(supabase, auth);
+  if (!caller.ok) return pipelineFailureResponse(caller.failure);
+  const created = await createPipelinePost(supabase, caller.value, { personaId: input.personaId, title: input.title });
+  if (!created.ok) return pipelineFailureResponse(created.failure);
+  return NextResponse.json({ success: true, post: created.value }, { status: 201 });
+}
+
+export const GET = withApiErrorReporting('GET /api/pipeline/posts', getHandler, { getUserId: resolveReportingUserId });
+export const POST = withApiErrorReporting('POST /api/pipeline/posts', postHandler, { getUserId: resolveReportingUserId });

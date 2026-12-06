@@ -1,7 +1,7 @@
 const NEW_POST_SCHEDULE_ID = 'sched-e2e-new';
 
 function visitPosts() {
-  cy.visit('/posts', {
+  cy.visit('/posts?tab=calendario', {
     onBeforeLoad(win) {
       win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
     },
@@ -11,7 +11,11 @@ function visitPosts() {
 function day15FullDate(): string {
   const target = new Date();
   target.setDate(15);
-  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', month: 'long', day: 'numeric' }).format(target);
+  return fullDate(target);
+}
+
+function fullDate(date: Date): string {
+  return new Intl.DateTimeFormat('pt-BR', { weekday: 'long', month: 'long', day: 'numeric' }).format(date);
 }
 
 function day15ShortDate(): string {
@@ -102,45 +106,37 @@ describe('Posts calendar', () => {
     }).as('status');
   });
 
-  it('links New post to the recipes hub, with no onboard card or dialog', () => {
+  it('links New post to the web composer, with no onboard card or dialog', () => {
     visitPosts();
     cy.get('[data-testid=mcp-onboard-card]').should('not.exist');
     cy.get('[role=dialog]').should('not.exist');
-    cy.get('[data-testid=new-post-button]').should('have.attr', 'href', '/recipes');
+    cy.get('[data-testid=new-post-button]').should('have.attr', 'href', '/posts/new');
   });
 
-  it('drives the calendar: pick a day, change month, go to today, refresh', () => {
+  it('drives the calendar: pick a day, change month, go to today', () => {
     visitPosts();
     cy.get('[data-calendar-card]').find(`button[aria-label^="${day15FullDate()}"]`).click();
-    cy.contains(`Publicações de ${day15ShortDate()}`).scrollIntoView().should('be.visible');
+    cy.get('[role=dialog]').contains(`Publicações de ${day15ShortDate()}`).should('be.visible');
+    cy.get('button[aria-label="Fechar publicações do dia"]').click();
+    cy.get('[role=dialog]').should('not.exist');
     const nextMonth = new Date();
     nextMonth.setDate(1);
     nextMonth.setMonth(nextMonth.getMonth() + 1);
     cy.get('[data-calendar-card]').find('button[aria-label="Próximo mês"]').click();
-    cy.contains(`Publicações de ${monthLong(nextMonth)}`).scrollIntoView().should('be.visible');
+    cy.contains(`Nenhuma publicação em ${monthLong(nextMonth)}`).scrollIntoView().should('be.visible');
     cy.get('[data-calendar-card]').contains('Ir para hoje').click();
-    cy.contains(`Publicações de ${shortDate(new Date())}`).scrollIntoView().should('be.visible');
-    cy.get('button[aria-label="Atualizar"]').click();
-    cy.contains('E2E scheduled topic').scrollIntoView().should('be.visible');
+    cy.get('[role=dialog]').should('not.exist');
+    cy.get('[data-calendar-card]').find(`button[aria-label^="${fullDate(new Date())}"]`).click();
+    cy.get('[role=dialog]').contains(`Publicações de ${shortDate(new Date())}`).should('be.visible');
+    cy.get('[role=dialog]').contains('E2E scheduled topic').should('be.visible');
   });
 
   it('scrolls the day panel into view when picking a day on a narrow screen', () => {
     cy.viewport(390, 844);
     visitPosts();
-    cy.get('[data-calendar-card]').contains('button', 'Semana').click();
-    cy.get('[data-posts-calendar-week]').should('exist');
-    cy.get('[data-calendar-card]').find('button[aria-label="Próxima semana"]').click();
-    const nextSunday = new Date();
-    nextSunday.setDate(nextSunday.getDate() - nextSunday.getDay() + 7);
-    const label = new Intl.DateTimeFormat('pt-BR', { weekday: 'long', month: 'long', day: 'numeric' }).format(nextSunday);
-    cy.get('[data-posts-calendar-week]').find(`[role="group"][aria-label^="${label}"]`).click('top');
-    const mobileWeekHeading = new Intl.DateTimeFormat('pt-BR', {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'short',
-    }).format(nextSunday);
-    const heading = mobileWeekHeading.charAt(0).toUpperCase() + mobileWeekHeading.slice(1);
-    cy.contains(heading).should('be.visible');
+    cy.get('[data-calendar-card]').find(`button[aria-label^="${day15FullDate()}"]`).click();
+    cy.contains(`Publicações de ${day15ShortDate()}`).should('be.visible');
+    cy.get('[role=dialog]').should('not.exist');
   });
 });
 

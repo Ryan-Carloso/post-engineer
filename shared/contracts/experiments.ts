@@ -3,14 +3,14 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { METRICS_WINDOWS, type MetricsWindow } from './metrics.js';
 
-export const DEFAULT_COMPARISON_WINDOW: MetricsWindow = '7d';
+const DEFAULT_COMPARISON_WINDOW: MetricsWindow = '7d';
 
 export const COMPARISON_LABELS = ['insufficient', 'no_signal', 'indicative', 'clear'] as const;
 
 export const PROMPT_VERSION_SOURCES = ['official', 'user'] as const;
 export type PromptVersionSource = (typeof PROMPT_VERSION_SOURCES)[number];
 
-export const PromptComparisonQuerySchema = z.strictObject({
+const PromptComparisonQuerySchema = z.strictObject({
   window: z.enum(METRICS_WINDOWS).optional(),
 });
 
@@ -24,21 +24,28 @@ export function parseComparisonWindow(params: URLSearchParams): MetricsWindow | 
   return parsed.data.window ?? DEFAULT_COMPARISON_WINDOW;
 }
 
-export const PromptResultSchema = z.object({
+const PublishGuardrailSchema = z.object({
+  failed: z.number().int().nonnegative(),
+  attempted: z.number().int().nonnegative(),
+});
+
+const PromptResultSchema = z.object({
   versionId: z.string().nullable(),
   slug: z.string().nullable(),
   title: z.string().nullable(),
   version: z.number().nullable(),
   source: z.enum(PROMPT_VERSION_SOURCES).nullable(),
   videos: z.number(),
+  views: z.array(z.number()),
   medianViews: z.number().nullable(),
   lift: z.number().nullable(),
   pValue: z.number().nullable(),
   label: z.enum(COMPARISON_LABELS),
   direction: z.enum(['above', 'below']).nullable(),
+  publishFailures: PublishGuardrailSchema,
 });
 
-export const AccountResultSchema = z.object({
+const AccountResultSchema = z.object({
   provider: z.string(),
   accountId: z.string(),
   videos: z.number(),

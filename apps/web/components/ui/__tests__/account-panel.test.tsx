@@ -1,12 +1,21 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
+import { hydrateRoot } from 'react-dom/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-const { pushMock, signOutMock } = vi.hoisted(() => ({
+const { pushMock, signOutMock, resetMock } = vi.hoisted(() => ({
   pushMock: vi.fn(),
   signOutMock: vi.fn(),
+  resetMock: vi.fn(),
+}));
+
+vi.mock('posthog-js', () => ({
+  default: {
+    reset: (...args: unknown[]) => resetMock(...args),
+  },
 }));
 
 vi.mock('next/link', () => ({
@@ -152,6 +161,13 @@ describe('AccountPanel', () => {
     expect(screen.getByRole('button', { name: 'EN' })).toBeInTheDocument();
   });
 
+  it('keeps the locale buttons at their own height instead of the global 2.75rem button minimum', () => {
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    for (const name of ['PT', 'EN']) {
+      expect(screen.getByRole('button', { name }).className.split(' ')).toContain('min-h-0');
+    }
+  });
+
   it('renders the API key row linking to the prompts hub, named like the nav tab', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
     const link = screen.getByTestId('profile-api-keys-link');
@@ -173,7 +189,19 @@ describe('AccountPanel', () => {
       expect(signOutMock).toHaveBeenCalled();
     });
     expect(signOutMock).toHaveBeenCalledWith({ scope: 'local' });
+    expect(resetMock).toHaveBeenCalledTimes(1);
+    expect(signOutMock.mock.invocationCallOrder[0]).toBeLessThan(resetMock.mock.invocationCallOrder[0] ?? 0);
     expect(pushMock).toHaveBeenCalledWith('/login');
+  });
+
+  it('does not reset PostHog when local sign-out fails', async () => {
+    signOutMock.mockResolvedValueOnce({ error: { message: 'network down' } });
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTitle('nav.signOut'));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
+    expect(resetMock).not.toHaveBeenCalled();
   });
 
   it('signs out of all devices only after the confirmation dialog', async () => {
@@ -192,6 +220,8 @@ describe('AccountPanel', () => {
     await waitFor(() => {
       expect(signOutMock).toHaveBeenCalledWith({ scope: 'global' });
     });
+    expect(resetMock).toHaveBeenCalledTimes(1);
+    expect(signOutMock.mock.invocationCallOrder[0]).toBeLessThan(resetMock.mock.invocationCallOrder[0] ?? 0);
     expect(pushMock).toHaveBeenCalledWith('/login');
   });
 
@@ -208,6 +238,7 @@ describe('AccountPanel', () => {
     expect(screen.getByTestId('sign-out-all-confirm')).toBeDisabled();
     expect(screen.getByTestId('sign-out-all-cancel')).toBeDisabled();
     expect(pushMock).not.toHaveBeenCalled();
+    expect(resetMock).not.toHaveBeenCalled();
   });
 
   it('keeps the dialog open with a retryable error when the global sign-out fails', async () => {
@@ -222,6 +253,7 @@ describe('AccountPanel', () => {
     expect(screen.getByRole('alert')).toBeInTheDocument();
     expect(screen.getByTestId('sign-out-all-dialog')).toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();
+    expect(resetMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('sign-out-all-confirm')).toBeEnabled();
     expect(screen.getByTestId('sign-out-all-cancel')).toBeEnabled();
   });
@@ -243,6 +275,7 @@ describe('AccountPanel', () => {
     });
     expect(screen.queryByTestId('sign-out-all-dialog')).not.toBeInTheDocument();
     expect(screen.queryByTestId('sign-out-all-error')).not.toBeInTheDocument();
+    expect(resetMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps focus trapped in the dialog on Tab while the sign-out is pending', async () => {
@@ -324,5 +357,44 @@ describe('AccountPanel', () => {
     expect(screen.queryByTestId('profile-user-link')).not.toBeInTheDocument();
     expect(screen.queryByTitle('nav.signOut')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'PT' })).toBeInTheDocument();
+  });
+
+  it('hydrates without a mismatch when the session resolves after the server render', async () => {
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: null,
+      isLoading: true,
+    } as never);
+    const ServerWrapper = createWrapper();
+    const container = document.createElement('div');
+    container.innerHTML = renderToString(
+      <ServerWrapper>
+        <AccountPanel />
+      </ServerWrapper>,
+    );
+    document.body.appendChild(container);
+    vi.mocked(useSessionQuery).mockReturnValue({
+      data: SESSION_USER,
+      isLoading: false,
+    } as never);
+    const ClientWrapper = createWrapper();
+    const recoverableErrors: unknown[] = [];
+    let root: { unmount: () => void } | undefined;
+    try {
+      root = await act(async () =>
+        hydrateRoot(
+          container,
+          <ClientWrapper>
+            <AccountPanel />
+          </ClientWrapper>,
+          { onRecoverableError: (error) => recoverableErrors.push(error) },
+        ),
+      );
+      expect(recoverableErrors).toEqual([]);
+      expect(container.querySelector('[data-testid="profile-user-link"]')).not.toBeNull();
+    } finally {
+      const mounted = root;
+      if (mounted !== undefined) act(() => mounted.unmount());
+      container.remove();
+    }
   });
 });

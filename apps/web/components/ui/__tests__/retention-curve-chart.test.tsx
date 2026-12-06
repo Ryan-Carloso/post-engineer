@@ -28,13 +28,17 @@ const POINTS: RetentionCurveDatum[] = Array.from({ length: 100 }, (_, index) => 
   relativeRetentionPerformance: 0.5,
 }));
 
-function renderChart(points: RetentionCurveDatum[]): ReturnType<typeof render> {
+function renderChart(
+  points: RetentionCurveDatum[],
+  dropMarker: { atRatio: number; label: string } | null = null,
+): ReturnType<typeof render> {
   return render(
     <RetentionCurveChart
       points={points}
       watchingLabel="Audience watching"
       relativeLabel="vs. similar videos"
       axisLabel={(percent) => `${percent}% of the video`}
+      dropMarker={dropMarker}
     />,
   );
 }
@@ -47,6 +51,17 @@ describe('RetentionCurveChart', () => {
     expect(styles.some((css) => css.includes('--color-relative: #94a3b8;'))).toBe(true);
     expect(document.querySelectorAll('.recharts-line').length).toBe(2);
     expect(screen.getAllByText('50%').length).toBeGreaterThan(0);
+  });
+
+  it('marks the steepest drop with a labelled reference line', () => {
+    renderChart(POINTS, { atRatio: 0.4, label: 'Biggest drop' });
+    expect(document.querySelectorAll('.recharts-reference-line').length).toBe(1);
+    expect(screen.getByText('Biggest drop')).toBeInTheDocument();
+  });
+
+  it('draws no reference line without a drop', () => {
+    renderChart(POINTS);
+    expect(document.querySelectorAll('.recharts-reference-line').length).toBe(0);
   });
 
   it('omits the relative line when YouTube reports none', () => {

@@ -4,12 +4,10 @@ import { useId, useRef } from "react";
 import {
   isSameMonth,
   isSameDay,
-  format,
   differenceInCalendarDays,
   addDays,
   startOfDay,
 } from "date-fns";
-import type { Locale } from "date-fns";
 import { cn } from "@/lib/utils";
 import { useToday } from "@/hooks/use-now";
 import type { CalendarEvent, EventColor } from "./calendar-types";
@@ -63,11 +61,6 @@ export interface MonthViewDayCellProps {
   className?: string;
 }
 
-/** Returns the full month name for first-of-month labels */
-function getMonthName(date: Date, locale: Locale): string {
-  return format(date, "MMMM", { locale });
-}
-
 /** Border color for drag placeholder outline */
 const placeholderBorderStyles: Record<EventColor, string> = {
   red: "border-event-red-border",
@@ -113,7 +106,6 @@ export function MonthViewDayCell({
   const todayDate = today !== null && isSameDay(date, today);
   const isAdjacentMonth = !isSameMonth(date, currentMonth);
   const isWeekend = date.getDay() === 0 || date.getDay() === 6;
-  const isFirstOfMonth = dayNumber === 1;
 
   // Find the selected event in this cell's slots (for cell-level popover).
   // For multi-day bars that span across week rows, only show the popover
@@ -182,6 +174,15 @@ export function MonthViewDayCell({
   /** The cell's day in full ("Tuesday, October 31"), its accessible name */
   const fullDate = formatFullDate(date, locale);
 
+  if (isAdjacentMonth) {
+    return (
+      <div
+        aria-hidden
+        className={cn("min-w-0 border-r border-b border-border bg-background/40", className)}
+      />
+    );
+  }
+
   const cellContent = (
     <div
       ref={cellRef}
@@ -206,14 +207,10 @@ export function MonthViewDayCell({
             todayDate
               ? "bg-primary text-primary-foreground hover:bg-primary/80"
               : cn(
-                "hover:bg-accent",
-                isAdjacentMonth ? "text-muted-foreground" : "text-foreground",
+                "text-foreground hover:bg-accent",
               ),
           )}
         >
-          {isFirstOfMonth && (
-            <span className="font-semibold">{getMonthName(date, locale)}</span>
-          )}
           {dayNumber}
         </button>
       </div>

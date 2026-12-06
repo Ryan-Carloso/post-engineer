@@ -47,7 +47,7 @@ describe('persona scope enforcement for scoped api keys', () => {
     vi.restoreAllMocks();
   });
 
-  it('blocks persona creation with a scoped key', async () => {
+  it('validates a persona creation from a scoped key instead of refusing the key', async () => {
     mockScopedAuth();
     const formData = new FormData();
     formData.set('name', 'New');
@@ -56,9 +56,9 @@ describe('persona scope enforcement for scoped api keys', () => {
       body: formData,
     });
     const response = await createPersona(request);
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(400);
     const data = await response.json();
-    expect(data.success).toBe(false);
+    expect(data.error).toBe('Select at least one publishing account for this persona.');
   });
 
   it('blocks persona update for personas outside the scope', async () => {

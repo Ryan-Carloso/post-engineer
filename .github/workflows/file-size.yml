@@ -1,20 +1,5 @@
 name: file-size
 
-# Ratchet on source-file size: fails when a PR creates a file above the
-# line cap or grows an existing file past it.
-#
-# Diff-based: only files CHANGED in the PR diff are linted. Files already
-# above the cap are grandfathered and may only shrink — any growth past
-# the cap fails (true ratchet, no warning-only loophole).
-#
-# Scope: *.py / *.ts / *.tsx. Exempt: test files (*.test.*, *_test.*,
-# **/tests/**, **/test/**), supabase/migrations/**, lockfiles, *.md,
-# generated *.gen.<ext> and vendored CalendarCN files.
-#
-# The real cost of large files is slow mutation testing, not the line
-# count itself; this lint is the cheap static proxy of that incentive.
-# Findings become ::error annotations and fail the job.
-
 on:
   pull_request:
     types: [opened, synchronize, reopened]
@@ -29,6 +14,10 @@ on:
         required: false
         default: 'HEAD'
 
+concurrency:
+  group: file-size-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -36,11 +25,12 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4 pinned 2026-09-25
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4 pinned 2026-09-25
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: '22'
 
@@ -55,8 +45,8 @@ jobs:
             base="${{ github.event.pull_request.base.sha }}"
             head="${{ github.sha }}"
           else
-            base="${{ inputs.base }}"
-            head="${{ inputs.head }}"
+            base="${INPUTS_BASE}"
+            head="${INPUTS_HEAD}"
           fi
           set +e
           node .github/scripts/file-size/check.mjs --base "$base" --head "$head"
@@ -64,12 +54,17 @@ jobs:
           set -e
           echo "lint_exit=$code" >> "$GITHUB_OUTPUT"
           echo "file-size lint exited $code (reported as a job failure below)"
+        env:
+          INPUTS_BASE: ${{ inputs.base }}
+          INPUTS_HEAD: ${{ inputs.head }}
 
       - name: Fail on file-size violations
         if: always()
         run: |
-          if [[ "${{ steps.lint.outputs.lint_exit }}" != "0" ]]; then
+          if [[ "${STEPS_LINT_OUTPUTS_LINT_EXIT}" != "0" ]]; then
             echo "::error::File-size ratchet found violations (see annotations)."
             exit 1
           fi
           echo "File-size ratchet clean."
+        env:
+          STEPS_LINT_OUTPUTS_LINT_EXIT: ${{ steps.lint.outputs.lint_exit }}

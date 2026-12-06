@@ -56,6 +56,7 @@ const CASES: RateLimitCase[] = [
   { route: 'DELETE /api/account', profile: RATE_LIMITS.accountDisconnect, bucket: 'user', method: 'DELETE', url: `/api/account?id=${UUID}`, load: async () => handler((await import('@/app/api/account/route')).DELETE) },
   { route: 'GET /api/api-keys', profile: RATE_LIMITS.apiKeyList, bucket: 'user', method: 'GET', url: '/api/api-keys', load: async () => handler((await import('@/app/api/api-keys/route')).GET) },
   { route: 'DELETE /api/api-keys/[id]', profile: RATE_LIMITS.apiKeyManage, bucket: 'user', method: 'DELETE', url: `/api/api-keys/${UUID}`, params: { id: UUID }, load: async () => handler((await import('@/app/api/api-keys/[id]/route')).DELETE) },
+  { route: 'PATCH /api/api-keys/[id]', profile: RATE_LIMITS.apiKeyManage, bucket: 'user', method: 'PATCH', url: `/api/api-keys/${UUID}`, params: { id: UUID }, body: '{"approvalMode":"yolo"}', load: async () => handler((await import('@/app/api/api-keys/[id]/route')).PATCH) },
   { route: 'GET /api/health', profile: RATE_LIMITS.healthProbe, bucket: 'user', method: 'GET', url: '/api/health', load: async () => handler((await import('@/app/api/health/route')).GET) },
   { route: 'GET /api/version', profile: RATE_LIMITS.versionProbe, bucket: 'ip', method: 'GET', url: '/api/version', load: async () => handler((await import('@/app/api/version/route')).GET) },
   { route: 'GET /api/persona/list', profile: CALLER_RATE_LIMITS.personaList.machine, browser: CALLER_RATE_LIMITS.personaList.browser, bucket: 'user', method: 'GET', url: '/api/persona/list', load: async () => handler((await import('@/app/api/persona/list/route')).GET) },
@@ -68,7 +69,8 @@ const CASES: RateLimitCase[] = [
   { route: 'PATCH /api/schedule/slots/[slotId]', profile: RATE_LIMITS.slotWrite, bucket: 'user', method: 'PATCH', url: `/api/schedule/slots/${UUID}`, params: { slotId: UUID }, body: '{"title":"x"}', load: async () => handler((await import('@/app/api/schedule/slots/[slotId]/route')).PATCH) },
   { route: 'POST /api/schedule/slots/[slotId]/approve', profile: RATE_LIMITS.slotApprove, bucket: 'user', method: 'POST', url: `/api/schedule/slots/${UUID}/approve`, params: { slotId: UUID }, load: async () => handler((await import('@/app/api/schedule/slots/[slotId]/approve/route')).POST) },
   { route: 'POST /api/schedule/slots/[slotId]/reject', profile: RATE_LIMITS.slotApprove, bucket: 'user', method: 'POST', url: `/api/schedule/slots/${UUID}/reject`, params: { slotId: UUID }, load: async () => handler((await import('@/app/api/schedule/slots/[slotId]/reject/route')).POST) },
-  { route: 'GET /api/share-links', profile: RATE_LIMITS.shareLinkList, bucket: 'user', method: 'GET', url: '/api/share-links', load: async () => handler((await import('@/app/api/share-links/route')).GET) },
+  { route: 'GET /api/scripts', profile: RATE_LIMITS.scriptRead, bucket: 'user', method: 'GET', url: '/api/scripts', load: async () => handler((await import('@/app/api/scripts/route')).GET) },
+  { route: 'GET /api/scripts/[id]', profile: RATE_LIMITS.scriptRead, bucket: 'user', method: 'GET', url: `/api/scripts/${UUID}`, params: { id: UUID }, load: async () => handler((await import('@/app/api/scripts/[id]/route')).GET) },
   { route: 'GET /oauth/authorize', profile: RATE_LIMITS.oauthAuthorize, bucket: 'ip', method: 'GET', url: '/oauth/authorize?client_id=c', load: async () => handler((await import('@/app/oauth/authorize/route')).GET) },
   { route: 'POST /oauth/approve', profile: RATE_LIMITS.oauthApprove, bucket: 'ip', method: 'POST', url: '/oauth/approve', body: 'request=r&decision=approve', load: async () => handler((await import('@/app/oauth/approve/route')).POST) },
 ];
@@ -96,8 +98,6 @@ beforeEach(() => {
   Reflect.deleteProperty(globalThis, '__rateLimitStore');
   vi.clearAllMocks();
   vi.stubGlobal('fetch', fetchMock);
-  vi.stubEnv('MONEYPRINT_API_URL', 'http://engine.test');
-  vi.stubEnv('MONEYPRINT_API_SECRET', 'engine-secret');
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: USER_ID, accessToken: 'k', isApiKey: true }, error: null } as never);
   vi.mocked(createSupabaseServerClient).mockResolvedValue({
     auth: { getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } }, error: null })) },

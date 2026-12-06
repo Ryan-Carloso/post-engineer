@@ -94,6 +94,7 @@ export const GOOGLE_OAUTH_SCOPES = [
   'https://www.googleapis.com/auth/userinfo.profile',
   'https://www.googleapis.com/auth/youtube.upload',
   'https://www.googleapis.com/auth/youtube.readonly',
+  'https://www.googleapis.com/auth/youtube.force-ssl',
   'https://www.googleapis.com/auth/yt-analytics.readonly',
 ] as const;
 
@@ -171,6 +172,18 @@ export async function uploadYouTubeVideo(
   };
 }
 
+export async function setYouTubeThumbnail(
+  authClient: OAuth2Client,
+  videoId: string,
+  thumbnail: { buffer: Buffer; contentType: string },
+): Promise<void> {
+  const youtube = getYouTubeClient(authClient);
+  await youtube.thumbnails.set({
+    videoId,
+    media: { mimeType: thumbnail.contentType, body: Readable.from(thumbnail.buffer) },
+  });
+}
+
 export async function getYouTubeVideoInfo(
   authClient: OAuth2Client,
   videoId: string
@@ -178,7 +191,7 @@ export async function getYouTubeVideoInfo(
   const youtube = getYouTubeClient(authClient);
 
   const response = await youtube.videos.list({
-    part: ['snippet', 'status', 'statistics'],
+    part: ['snippet', 'status', 'statistics', 'contentDetails'],
     id: [videoId]
   });
 

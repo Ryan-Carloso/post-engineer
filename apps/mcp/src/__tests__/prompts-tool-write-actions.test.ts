@@ -16,7 +16,6 @@ interface Seen {
 const OWN = {
   slug: 'my-prompt',
   title: 'My prompt',
-  description: 'About',
   source: 'own',
   visibility: 'private',
   verified: false,
@@ -48,7 +47,10 @@ function setup(routes: Record<string, unknown>): {
     seen,
     headers,
     async call(args) {
+      const seenStart = seen.length;
+      const headersStart = headers.length;
       const server = createPostEngineerMcpServer(api, 'stdio');
+      seen.splice(seenStart); headers.splice(headersStart);
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -70,16 +72,16 @@ afterEach(() => {
 describe('prompts write actions', () => {
   it('create posts the prompt text as `prompt` and leaves visibility to the server default', async () => {
     const { call, seen } = setup({ 'POST /api/prompts': { success: true, prompt: OWN } });
-    const result = await call({ action: 'create', slug: 'my-prompt', title: 'My prompt', description: 'About', prompt: 'Write it in three beats.' });
+    const result = await call({ action: 'create', title: 'My prompt', prompt: 'Write it in three beats.' });
     expect(result.isError).toBe(false);
-    expect(seen).toEqual([{ method: 'POST', path: '/api/prompts', body: { slug: 'my-prompt', title: 'My prompt', description: 'About', prompt: 'Write it in three beats.' } }]);
+    expect(seen).toEqual([{ method: 'POST', path: '/api/prompts', body: { title: 'My prompt', prompt: 'Write it in three beats.' } }]);
     expect(result.text).toContain('Prompt created');
   });
 
   it('create sends visibility public when asked', async () => {
     const { call, seen } = setup({ 'POST /api/prompts': { success: true, prompt: { ...OWN, visibility: 'public' } } });
-    await call({ action: 'create', slug: 'my-prompt', title: 'T', prompt: 'P', visibility: 'public' });
-    expect(seen[0]?.body).toEqual({ slug: 'my-prompt', title: 'T', prompt: 'P', visibility: 'public' });
+    await call({ action: 'create', title: 'T', prompt: 'P', visibility: 'public' });
+    expect(seen[0]?.body).toEqual({ title: 'T', prompt: 'P', visibility: 'public' });
   });
 
   it('update sends only the fields given and never the slug in the body', async () => {
@@ -100,7 +102,7 @@ describe('prompts write actions', () => {
     const { call, seen } = setup({});
     const result = await call({ action: 'update', slug: 'my-prompt' });
     expect(result.isError).toBe(true);
-    expect(result.text).toContain('at least one of title, description, prompt or visibility');
+    expect(result.text).toContain('at least one of title, prompt or visibility');
     expect(seen).toEqual([]);
   });
 
@@ -112,7 +114,7 @@ describe('prompts write actions', () => {
   });
 
   it.each([
-    ['a slug with capitals', { action: 'create', slug: 'My Prompt', title: 'T', prompt: 'P' }],
+    ['a slug with capitals', { action: 'update', slug: 'My Prompt', title: 'T' }],
     ['an unknown visibility', { action: 'update', slug: 'my-prompt', visibility: 'approved' }],
     ['a field of another action', { action: 'delete', slug: 'my-prompt', title: 'T' }],
     ['a removed review action', { action: 'review', slug: 'my-prompt' }],
@@ -125,7 +127,7 @@ describe('prompts write actions', () => {
   });
 
   it('surfaces a conflict from the server as a tool error', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, error: 'You already have a prompt with this slug, or another public prompt uses it.', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 })));
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false, error: 'Another public prompt already uses this prompt address.', code: 'PROMPT_SLUG_TAKEN' }, { status: 409 })));
     const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
     const server = createPostEngineerMcpServer(api, 'stdio');
     const [a, b] = InMemoryTransport.createLinkedPair();
@@ -134,7 +136,7 @@ describe('prompts write actions', () => {
     try {
       const result = await client.callTool({ name: 'prompts', arguments: { action: 'update', slug: 'my-prompt', visibility: 'public' } });
       expect(result.isError).toBe(true);
-      expect(JSON.stringify(result.content)).toContain('another public prompt uses it');
+      expect(JSON.stringify(result.content)).toContain('Another public prompt already uses this prompt address.');
     } finally {
       await client.close();
     }
@@ -176,6 +178,7 @@ describe('prompts write actions', () => {
       );
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
       const server = createPostEngineerMcpServer(api, 'stdio');
+      search.length = 0;
       const [a, b] = InMemoryTransport.createLinkedPair();
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
@@ -357,14 +360,14 @@ describe('prompts write actions', () => {
     it('describes the write actions and no longer names prompt_library', async () => {
       const { description } = await listPromptsTool();
       expect(description).toContain('list and get read prompts; create, update, delete and restore write your own; versions only reads your own history');
-      expect(description).toContain('create (slug, title, prompt)');
+      expect(description).toContain('create (title, prompt)');
       expect(description).toContain('restore (slug, version, expectedCurrentVersion)');
       expect(description).not.toContain('prompt_library');
     });
 
     it('sends no session or recipe headers on a write but does on a list', async () => {
       const { call, headers } = setup({ 'POST /api/prompts': { success: true, prompt: OWN }, 'GET /api/prompts': { success: true, prompts: [] } });
-      await call({ action: 'create', slug: 'my-prompt', title: 'T', prompt: 'P' });
+      await call({ action: 'create', title: 'T', prompt: 'P' });
       await call({ action: 'list' });
       const [writeHeaders, listHeaders] = headers;
       expect(writeHeaders).toBeDefined();
@@ -379,6 +382,98 @@ describe('prompts write actions', () => {
       expect(result.isError).toBe(true);
       expect(result.text.startsWith('Error in prompts · update:')).toBe(true);
       expect(seen).toEqual([]);
+    });
+  });
+
+  describe('personas', () => {
+    const ANA = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+    const PERSONAS = { success: true, personas: [{ id: ANA, name: 'Ana', linked: true }] };
+    const PERSONA_LISTING = {
+      authenticated: true,
+      personas: [
+        {
+          id: ANA,
+          name: 'Ana',
+          createdAt: '2026-11-24T10:00:00Z',
+          aiLabel: false,
+          boundAccounts: {
+            youtube: [],
+            instagram: [],
+            bluesky: [],
+            linkedin: [],
+            threads: [],
+            facebook: [],
+            pinterest: [],
+            '3speak': [],
+            rumble: [],
+            fanvue: [],
+            telegram: [],
+          },
+        },
+      ],
+    };
+
+    it('reads the personas of a prompt with GET on its personas endpoint', async () => {
+      const { call, seen } = setup({ 'GET /api/prompts/my-prompt/personas': PERSONAS });
+      const result = await call({ action: 'personas', slug: 'my-prompt' });
+      expect(result.isError).toBe(false);
+      expect(seen).toEqual([{ method: 'GET', path: '/api/prompts/my-prompt/personas', body: undefined }]);
+      expect(result.text).toContain('"name": "Ana"');
+      expect(result.text).toContain('"linked": true');
+    });
+
+    it('replaces the set with the ids it was given', async () => {
+      const { call, seen } = setup({ 'PUT /api/prompts/my-prompt/personas': PERSONAS });
+      const result = await call({ action: 'link_personas', slug: 'my-prompt', personas: [ANA] });
+      expect(result.isError).toBe(false);
+      expect(seen).toEqual([{ method: 'PUT', path: '/api/prompts/my-prompt/personas', body: { personaIds: [ANA] } }]);
+      expect(result.text).toContain('Prompt personas updated');
+    });
+
+    it('resolves a persona name to its id before the write, once per repeated name', async () => {
+      const { call, seen } = setup({
+        'GET /api/persona/list': PERSONA_LISTING,
+        'PUT /api/prompts/my-prompt/personas': PERSONAS,
+      });
+      const result = await call({ action: 'link_personas', slug: 'my-prompt', personas: ['ana', 'Ana'] });
+      expect(result.isError).toBe(false);
+      expect(seen.map((request) => `${request.method} ${request.path}`)).toEqual([
+        'GET /api/persona/list',
+        'PUT /api/prompts/my-prompt/personas',
+      ]);
+      expect(seen[1]?.body).toEqual({ personaIds: [ANA] });
+    });
+
+    it('unlinks every persona when the list is empty', async () => {
+      const { call, seen } = setup({ 'PUT /api/prompts/my-prompt/personas': { success: true, personas: [] } });
+      await call({ action: 'link_personas', slug: 'my-prompt', personas: [] });
+      expect(seen).toEqual([{ method: 'PUT', path: '/api/prompts/my-prompt/personas', body: { personaIds: [] } }]);
+    });
+
+    it('refuses an unknown persona name before the write', async () => {
+      const { call, seen } = setup({ 'GET /api/persona/list': PERSONA_LISTING });
+      const result = await call({ action: 'link_personas', slug: 'my-prompt', personas: ['Beto'] });
+      expect(result.isError).toBe(true);
+      expect(result.text).toContain('No persona named');
+      expect(seen.map((request) => request.path)).toEqual(['/api/persona/list']);
+    });
+
+    it('refuses more personas than the shared limit before any request', async () => {
+      const { call, seen } = setup({});
+      const result = await call({
+        action: 'link_personas',
+        slug: 'my-prompt',
+        personas: Array.from({ length: 51 }, (_value, index) => `persona-${index}`),
+      });
+      expect(result.isError).toBe(true);
+      expect(seen).toEqual([]);
+    });
+
+    it('surfaces the web refusal when the prompt is not the caller own', async () => {
+      const { call } = setup({ 'GET /api/prompts/my-prompt/personas': { success: false, code: 'PROMPT_NOT_FOUND' } });
+      const result = await call({ action: 'personas', slug: 'my-prompt' });
+      expect(result.isError).toBe(true);
+      expect(result.text.startsWith('Error listing prompt personas:')).toBe(true);
     });
   });
 });

@@ -1,11 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import { readdirSync, readFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { API_TELEMETRY_NAMES } from '@/lib/api-telemetry-names';
+import { findRepoRoot } from '../../test/repo-root';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const apiDir = join(here, '..', '..', 'app', 'api');
+const apiDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'app', 'api');
 
 function collectRouteFiles(dir: string): string[] {
   const out: string[] = [];

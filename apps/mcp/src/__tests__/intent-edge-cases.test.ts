@@ -38,7 +38,7 @@ describe('actionShape and defaults', () => {
 describe('reference resolution on malformed listings', () => {
   it('skips persona entries that are not records or lack an id or a name', async () => {
     const resolvers = createRefResolvers(client({ listPersonas: { personas: [null, 'x', { id: MARIA }, { name: 'Maria' }, { id: MARIA, name: 'Maria' }] } }));
-    expect(await resolvers.persona('Maria')).toEqual({ kind: 'ok', value: { id: MARIA, name: 'Maria' } });
+    expect(await resolvers.persona('Maria')).toEqual({ kind: 'ok', value: { id: MARIA, name: 'Maria', niche: null } });
   });
 
   it('skips account entries without a provider or an id and reads the provider-specific id', async () => {

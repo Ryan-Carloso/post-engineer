@@ -1,8 +1,7 @@
 import { z } from 'zod';
+import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 
 export const ListSchedulesShape = {};
-
-export const ListSchedulesSchema = z.object(ListSchedulesShape);
 
 const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2})$/;
 const isoInstant = (what: string) =>
@@ -45,11 +44,21 @@ export const UpdateSlotTitleShape = {
     .describe('The slot ID (the slotId field from posts (action: list) or publish_video (action: publish_existing)).'),
   title: z
     .string()
-    .min(1, 'title is required')
+    .min(1, 'title must not be empty')
+    .optional()
     .describe('The new title text for the slot. Only a slot that is still ready (not yet publishing) can be edited; published or mid-flight slots are rejected.'),
+  firstComment: z
+    .string()
+    .trim()
+    .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
+    .optional()
+    .describe('The new first comment of a ready slot, posted on the post right after it publishes. An empty string removes it. Pass title, firstComment or both.'),
 };
 
-export const UpdateSlotTitleSchema = z.object(UpdateSlotTitleShape);
+export const UpdateSlotTitleSchema = z.object(UpdateSlotTitleShape).refine(
+  (value) => value.title !== undefined || value.firstComment !== undefined,
+  { message: 'Provide title, firstComment or both.' },
+);
 
 export const DeleteSlotShape = {
   slotId: z
@@ -61,3 +70,14 @@ export const DeleteSlotShape = {
 };
 
 export const DeleteSlotSchema = z.object(DeleteSlotShape);
+
+export const RetrySlotShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The slot ID to retry. Only a failed post, or a published one where some accounts failed, can be retried, and only while its media is kept (7 days after the failure). Accounts that already published are never posted again. Expired media fails with MEDIA_EXPIRED: schedule the post again.',
+    ),
+};
+
+export const RetrySlotSchema = z.object(RetrySlotShape);

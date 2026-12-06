@@ -343,7 +343,7 @@ describe('PromptVersionHistory restore', () => {
       Response.json({
         success: true,
         restored: true,
-        prompt: { slug: 'my-prompt', title: 'Current title', description: '', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(4), version: 4 },
+        prompt: { slug: 'my-prompt', title: 'Current title', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(4), version: 4 },
       }),
     );
     renderHistory();
@@ -363,7 +363,7 @@ describe('PromptVersionHistory restore', () => {
       Response.json({
         success: true,
         restored: true,
-        prompt: { slug: 'my-prompt', title: 'Current title', description: '', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(4), version: 4 },
+        prompt: { slug: 'my-prompt', title: 'Current title', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(4), version: 4 },
       }),
     );
     renderHistory();
@@ -379,7 +379,7 @@ describe('PromptVersionHistory restore', () => {
       Response.json({
         success: true,
         restored: true,
-        prompt: { slug: 'my-prompt', title: 'Current title', description: '', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(4), version: 4 },
+        prompt: { slug: 'my-prompt', title: 'Current title', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(4), version: 4 },
       }),
     );
     renderHistory();
@@ -393,7 +393,7 @@ describe('PromptVersionHistory restore', () => {
       Response.json({
         success: true,
         restored: false,
-        prompt: { slug: 'my-prompt', title: 'Current title', description: '', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(3), version: 3 },
+        prompt: { slug: 'my-prompt', title: 'Current title', source: 'own', visibility: 'private', verified: false, prompt: 'x', body: 'x', versionId: ID(3), version: 3 },
       }),
     );
     renderHistory();

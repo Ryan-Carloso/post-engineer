@@ -35,8 +35,11 @@ RESPONSES AND ERRORS
 - JSON bodies. Failures carry success:false and an error message.
 - Routes return a flat { "success", ... } payload.
 - 400 invalid, over-length or conflicting input (nothing is truncated or
-  coerced silently). 401 bad key. 402 TRIAL_EXPIRED: the free trial ended,
-  publishing and scheduling are blocked (contact the owner to extend it).
+  coerced silently). 401 bad key. 402 BETA_ACCESS_REQUIRED: the account has
+  not joined the closed beta yet, publishing and scheduling are blocked
+  (request access on Discord: https://discord.gg/ukmCXMCDJ).
+  402 MONTHLY_POST_LIMIT_REACHED: a beta account published its 200 posts
+  this UTC month; the body carries limit, published and resetsAt.
   404 unknown id. 409 conflict. 410 gone: an expired upload. 429 rate
   limited: retry with backoff. 5xx transient: retry with backoff. Each
   operation's statuses are in the spec.
@@ -94,19 +97,28 @@ PUT    /api/tool-config                                       save tool configur
 GET    /api/schedule/slots/{slotId}                           get slot
 PATCH  /api/schedule/slots/{slotId}                           update slot title
 DELETE /api/schedule/slots/{slotId}                           delete slot
+POST   /api/schedule/slots/{slotId}/retry                     retry failed slot
 GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
 GET    /api/metrics/retention-curve                           get YouTube retention curve
-POST   /api/share-links                                       create public read-only share link
-GET    /api/share-links                                       list share links
-DELETE /api/share-links/{id}                                  revoke share link
+GET    /api/scripts                                           list video scripts
+POST   /api/scripts                                           create a draft video script
+GET    /api/scripts/{id}                                      read a video script with its image prompt
+POST   /api/scripts/{id}/review                               approve or reject a video script
+POST   /api/scripts/{id}/release                              give an in-production script back
+POST   /api/scripts/claim                                     take the next approved video script
+GET    /api/pipeline/posts                                    list pipeline posts
+POST   /api/pipeline/posts                                    create a pipeline post
+PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
 GET    /api/experiments                                       compare prompts per account
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt
 PATCH  /api/prompts/{slug}                                    update prompt
 DELETE /api/prompts/{slug}                                    delete prompt
+GET    /api/prompts/{slug}/personas                           list the personas that use your prompt
+PUT    /api/prompts/{slug}/personas                           set the personas that use your prompt
 GET    /api/prompts/{slug}/versions                           list old versions of your prompt
 GET    /api/prompts/{slug}/versions/{version}                 read one old version in full
 POST   /api/prompts/{slug}/versions/{version}/restore         restore an old version as a new one

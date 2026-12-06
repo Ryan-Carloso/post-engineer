@@ -1,28 +1,3 @@
--- ============================================================================
--- 039 — YouTube retention columns on post_metrics + a '28d' snapshot window.
---
--- Since 2026-08-24 YouTube counts a view the moment playback starts, so the
--- Data API view count no longer says whether the hook held. The web reads
--- the YouTube Analytics API (yt-analytics.readonly) for the user's own
--- videos and stores, per snapshot:
---   analytics_views / engaged_views   views and engaged views over
---                                     [analytics_start_date, analytics_end_date]
---   average_view_duration_seconds / average_view_percentage
---   content_type                      raw creatorContentType (SHORTS,
---                                     VIDEO_ON_DEMAND, LIVE_STREAM, ...)
---   analytics_status                  ok | scope_missing (token predates the
---                                     scope: reconnect) | not_owned (video is
---                                     not on the account's channel: never
---                                     queried) | no_data (Analytics returned
---                                     no rows)
--- All nullable: null = not YouTube, or not collected.
---
--- Analytics data stays provisional for ~48-72h, so a '28d' window (672-696h
--- after publish) joins '24h' and '7d' on the same hourly job; the web queries
--- it up to collection date - 3 days, so its values are final.
--- Idempotent.
--- ============================================================================
-
 alter table public.post_metrics
   add column if not exists analytics_views bigint,
   add column if not exists engaged_views bigint,
@@ -40,9 +15,6 @@ alter table public.post_metrics
   add constraint post_metrics_analytics_status_check
   check (analytics_status in ('ok', 'scope_missing', 'not_owned', 'no_data'));
 
--- The 025 window checks were declared inline (auto-named), so drop every
--- check on either table that mentions metrics_window, then add one named
--- check with the three windows.
 do $$
 declare
   c record;
@@ -69,8 +41,6 @@ alter table public.post_metrics_done
   add constraint post_metrics_done_metrics_window_check
   check (metrics_window in ('24h', '7d', '28d'));
 
--- find_post_metrics_due — unchanged from 025 except the '28d' window.
--- Windows: '24h' = 24-48h, '7d' = 168-192h, '28d' = 672-696h after publish.
 create or replace function public.find_post_metrics_due(p_now timestamptz, p_limit integer)
 returns table (
   post_id uuid,
@@ -113,10 +83,6 @@ as $$
         from public.post_metrics pm
         where pm.post_id = d.id
           and pm.metrics_window = d.metrics_window
-          -- A YouTube snapshot collected without the Analytics scope (or
-          -- before these columns existed) is not "collected": the hourly
-          -- run retries it until the token is reconnected or the window
-          -- closes, so retention is not lost for the whole video.
           and not (
             pm.provider = 'youtube'
             and (pm.analytics_status is null or pm.analytics_status = 'scope_missing')
@@ -134,12 +100,6 @@ as $$
   limit p_limit;
 $$;
 
--- reset_post_metrics_windows — clears the done marks of a YouTube channel
--- whose snapshots have no Analytics scope (or predate the Analytics
--- columns), so reconnecting the channel re-collects every window that is
--- still inside its age range. A closed window can never be back-filled, so
--- its stale scope_missing row stops asking for a reconnect and becomes
--- no_data ("Retention n/a"). Scoped to the account's own snapshots.
 create or replace function public.reset_post_metrics_windows(p_user_id uuid, p_account_id text)
 returns void
 language plpgsql
@@ -174,7 +134,6 @@ begin
 end;
 $$;
 
--- create or replace keeps grants, but re-assert them: cron/service-role only.
 do $$
 begin
   revoke execute on function public.find_post_metrics_due(timestamptz, integer) from public;
@@ -189,8 +148,6 @@ begin
   end if;
 end $$;
 
--- Reconnecting a channel is a service-role action: the web OAuth callback
--- calls this with the service client (post_metrics_done has no RLS policy).
 do $$
 begin
   revoke execute on function public.reset_post_metrics_windows(uuid, text) from public;

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
+import { renderToString } from 'react-dom/server';
 
 import { ptDictionary, enDictionary, dictionaries, LOCALES } from '@/lib/i18n';
 import { STORAGE_KEY, DEFAULT_LOCALE } from '@/lib/i18n/types';
@@ -50,9 +51,29 @@ describe('i18n dictionaries', () => {
     expect(enDictionary).not.toHaveProperty('fillSchedule');
   });
 
+  it('sends metrics readers to the networks destination by its nav name in both locales', () => {
+    for (const dictionary of [ptDictionary, enDictionary]) {
+      const destination = dictionary.nav.accounts;
+      for (const copy of [
+        dictionary.metrics.reconnectBody,
+        dictionary.metrics.reconnectAction,
+        dictionary.metrics.coverageYoutubeHint,
+      ]) {
+        expect(copy).toContain(destination);
+        expect(copy).not.toMatch(/\b(Accounts|Contas)\b/);
+      }
+    }
+  });
+
+  it('names the prompts destination the same on the page as in the nav in both locales', () => {
+    for (const dictionary of [ptDictionary, enDictionary]) {
+      expect(dictionary.recipes.title).toBe(dictionary.nav.prompts);
+    }
+  });
+
   it('carries the prompts tab copy in both locales', () => {
-    expect(ptDictionary.nav.prompts).toBe('Chave de API e MCP');
-    expect(enDictionary.nav.prompts).toBe('API key and MCP');
+    expect(ptDictionary.nav.prompts).toBe('Prompts');
+    expect(enDictionary.nav.prompts).toBe('Prompts');
     expect(ptDictionary.nav.posts).toBe('Publicações');
     expect(enDictionary.nav.posts).toBe('Posts');
     expect(ptDictionary.posts.title).toBe('Publicações');
@@ -76,8 +97,8 @@ describe('i18n dictionaries', () => {
   it('carries the onboarding wizard copy in both locales', () => {
     expect(ptDictionary.onboarding.step1Body).toMatch(/MCP/);
     expect(enDictionary.onboarding.step1Body).toMatch(/MCP/);
-    expect(ptDictionary.onboarding.step4Body).toMatch(/3 tokens grátis/);
-    expect(enDictionary.onboarding.step4Body).toMatch(/3 free tokens/);
+    expect(ptDictionary.onboarding.step4Body).toMatch(/estrela no GitHub/);
+    expect(enDictionary.onboarding.step4Body).toMatch(/star on GitHub/);
     expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 4');
     expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 4');
     expect(ptDictionary.onboarding.skip).toBe('Pular por agora');
@@ -128,6 +149,19 @@ describe('I18nProvider', () => {
     );
     expect(screen.getByTestId('locale').textContent).toBe('en');
     expect(screen.getByTestId('brand').textContent).toBe('Post Engineer');
+  });
+
+  it('server render uses the default locale even when a locale is stored', () => {
+    window.localStorage.setItem(STORAGE_KEY, 'en');
+    const Subtitle = () => <span>{useI18n().t('nav.brandSubtitle')}</span>;
+    const html = renderToString(
+      <I18nProvider>
+        <Subtitle />
+      </I18nProvider>,
+    );
+    expect(html).toContain(ptDictionary.nav.brandSubtitle);
+    expect(html).not.toContain(enDictionary.nav.brandSubtitle);
+    window.localStorage.removeItem(STORAGE_KEY);
   });
 
   it('setLocale switches translations and persists to localStorage', () => {

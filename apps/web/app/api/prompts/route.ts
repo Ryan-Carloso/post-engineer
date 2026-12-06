@@ -1,17 +1,19 @@
 import { NextResponse } from 'next/server';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { CreateUserPromptBodySchema } from '@/lib/contracts/prompts';
+import { CreateUserPromptBodySchema, promptSlugCandidate, promptSlugFromTitle } from '@/lib/contracts/prompts';
 import { filterPromptSummaries, searchTerms } from '@/lib/prompt-search';
 import { RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createUserPrompt, listOwnPromptSlugs, listOwnUserPrompts, listPublicUserPrompts } from '@/lib/user-prompts';
+import { apiErrorResponse } from '@/lib/api-error';
+import { ERROR_CODES } from '@/lib/error-codes';
 import { currentUserPromptVersion } from '@/lib/prompt-versions';
 import {
   promptDetailBody,
   promptSummaryBody,
   readJsonBody,
   readListFilter,
-  requireOwner,
+  requireAuthor,
   resolvePromptCaller,
   slugTaken,
   storeFailure,
@@ -31,15 +33,15 @@ async function getHandler(request: Request): Promise<NextResponse> {
     const terms = searchTerms(filter.filter.q);
     const wantsOwn = source === undefined || source === 'own';
     const wantsCommunity = source === undefined || source === 'community';
-    const own =
-      !wantsOwn || caller.userId === null || caller.scopedKey ? [] : await listOwnUserPrompts(db, caller.userId, terms);
+    const reader = caller.access === 'public' ? null : caller.userId;
+    const own = !wantsOwn || reader === null ? [] : await listOwnUserPrompts(db, reader, terms);
     const publicPrompts = wantsCommunity ? await listPublicUserPrompts(db, terms) : [];
-    const slugOwner = wantsCommunity && !caller.scopedKey ? caller.userId : null;
+    const slugOwner = wantsCommunity ? reader : null;
     const ownSlugs =
       slugOwner === null ? [] : wantsOwn && terms.length === 0 ? own.map((row) => row.slug) : await listOwnPromptSlugs(db, slugOwner);
     const taken = new Set(ownSlugs);
     const community = publicPrompts
-      .filter((row) => (caller.scopedKey || row.owner_id !== caller.userId) && !taken.has(row.slug))
+      .filter((row) => (reader === null || row.owner_id !== reader) && !taken.has(row.slug))
       .map((row) => promptSummaryBody(row, 'community'));
     return NextResponse.json({
       success: true,
@@ -56,23 +58,36 @@ async function getHandler(request: Request): Promise<NextResponse> {
 async function postHandler(request: Request): Promise<NextResponse> {
   const caller = await resolvePromptCaller(request, POST_ROUTE, RATE_LIMITS.promptsWrite, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  const owner = requireOwner(caller, POST_ROUTE);
+  const owner = requireAuthor(caller, POST_ROUTE);
   if (owner instanceof NextResponse) return owner;
   const parsed = await readJsonBody(request, CreateUserPromptBodySchema, POST_ROUTE);
   if (!parsed.ok) return parsed.response;
-  const { slug, title, description, prompt, visibility } = parsed.body;
+  const { title, prompt, visibility } = parsed.body;
+  const base = promptSlugFromTitle(title);
+  if (base === null) {
+    return apiErrorResponse(400, 'title: The title must carry at least one letter or digit to name the prompt.', {
+      route: POST_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'title',
+    });
+  }
   try {
     const db = createSupabaseServiceClient();
-    const outcome = await createUserPrompt(db, owner.userId, {
-      slug,
-      title,
-      description: description ?? '',
-      prompt,
-      visibility: visibility ?? 'private',
-    });
-    if (outcome.kind !== 'saved') return slugTaken(POST_ROUTE);
-    const version = await currentUserPromptVersion(db, outcome.row.id);
-    return NextResponse.json({ success: true, prompt: promptDetailBody(outcome.row, 'own', version) }, { status: 201 });
+    const wantedVisibility = visibility ?? 'private';
+    for (let attempt = 1; attempt <= 100; attempt += 1) {
+      const slug = promptSlugCandidate(base, attempt);
+      const outcome = await createUserPrompt(db, owner.userId, {
+        slug,
+        title,
+        prompt,
+        visibility: wantedVisibility,
+      });
+      if (outcome.kind === 'saved') {
+        const version = await currentUserPromptVersion(db, outcome.row.id);
+        return NextResponse.json({ success: true, prompt: promptDetailBody(outcome.row, 'own', version) }, { status: 201 });
+      }
+    }
+    return slugTaken(POST_ROUTE);
   } catch (error) {
     return storeFailure(POST_ROUTE, error);
   }

@@ -7,9 +7,6 @@ import {
   dayKey,
   defaultDayForMonth,
   gridRange,
-  unionRange,
-  weekRange,
-  weekStart,
 } from '../calendar-days';
 import {
   CALENDAR_GROUP_ICON,
@@ -77,38 +74,11 @@ describe('buildMonthGrid', () => {
   });
 });
 
-describe('week helpers', () => {
-  it('starts the week on the locale first weekday', () => {
-    expect(dayKey(weekStart(new Date(2030, 5, 1), 0))).toBe('2030-05-26');
-    expect(dayKey(weekStart(new Date(2030, 5, 1), 1))).toBe('2030-05-27');
-  });
-
-  it('keeps a week-start day on itself', () => {
-    expect(dayKey(weekStart(new Date(2030, 4, 26), 0))).toBe('2030-05-26');
-    expect(dayKey(weekStart(new Date(2030, 4, 27), 1))).toBe('2030-05-27');
-  });
-
-  it('covers exactly seven days, [from, to)', () => {
-    const { from, to } = weekRange(new Date(2030, 5, 1), 0);
-    expect(dayKey(new Date(from))).toBe('2030-05-26');
-    expect(dayKey(new Date(to))).toBe('2030-06-02');
-    expect(new Date(to).getTime() - new Date(from).getTime()).toBe(7 * 86_400_000);
-  });
-
-  it('takes the widest bounds of two ranges', () => {
-    const month = gridRange(buildMonthGrid(2030, 5, 0));
-    const week = weekRange(new Date(2030, 6, 7), 0);
-    const union = unionRange(month, week);
-    expect(union.from).toBe(month.from);
-    expect(union.to).toBe(week.to);
-    expect(unionRange(month, month)).toEqual(month);
-  });
-});
-
 describe('calendar groups and day counts', () => {
   it('maps every real slot status to a group', () => {
     expect(calendarGroupOf('publishing')).toBe('inProgress');
     expect(calendarGroupOf('ready')).toBe('scheduled');
+    expect(calendarGroupOf('awaiting_approval')).toBe('awaitingApproval');
     expect(calendarGroupOf('published')).toBe('published');
     expect(calendarGroupOf('failed')).toBe('failed');
   });
@@ -126,13 +96,21 @@ describe('calendar groups and day counts', () => {
         { status: 'published' as const },
         { status: 'failed' as const },
       ]),
-    ).toEqual({ published: 1, failed: 1, inProgress: 1, scheduled: 2 });
+    ).toEqual({ published: 1, failed: 1, inProgress: 1, awaitingApproval: 0, scheduled: 2, expired: 0, paused: 0 });
   });
 });
 
 describe('calendar vocabulary', () => {
   it('lists a failure first everywhere the calendar orders its groups', () => {
-    expect(CALENDAR_GROUP_ORDER).toEqual(['failed', 'published', 'inProgress', 'scheduled']);
+    expect(CALENDAR_GROUP_ORDER).toEqual([
+      'failed',
+      'expired',
+      'published',
+      'inProgress',
+      'paused',
+      'awaitingApproval',
+      'scheduled',
+    ]);
   });
 
   it('gives every group a word, an icon and a card pill', () => {

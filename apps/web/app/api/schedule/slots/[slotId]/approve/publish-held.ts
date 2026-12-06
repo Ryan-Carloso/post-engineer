@@ -6,11 +6,19 @@ import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
+import { allAccountsPublished, retainSlotMedia } from '@/lib/publisher/media-retention';
+import { scrubErrorText } from '@/lib/publisher/scrub-error';
+import { youtubePublishOptions } from '@/lib/publisher/text';
 import {
   VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
+  type VideoUploadRow,
+  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
+import { readThumbnailUpload } from '@/lib/videos/thumbnail-upload';
+import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import {
   asapScopeKey,
   claimAsapLedger,
@@ -38,6 +46,11 @@ export interface HeldSlot {
   media_ref: string | null;
   media_kind: string | null;
   media_content_type: string | null;
+  first_comment: string | null;
+  youtube_tags: string[] | null;
+  youtube_privacy: string | null;
+  thumbnail_upload_id: string | null;
+  script_id: string | null;
 }
 
 interface PublishScheduleRow {
@@ -73,6 +86,20 @@ function toSlotOutcomes(publishes: ProviderPublish[]): SlotOutcome[] {
     }
   }
   return outcomes;
+}
+
+async function keepHeldMedia(client: SupabaseClient, slotId: string, userId: string): Promise<void> {
+  try {
+    await retainSlotMedia(client, slotId, new Date());
+  } catch (error) {
+    logger.error('[api/schedule/slots] held slot media could not be kept for a retry', error, { slotId, userId });
+  }
+}
+
+function heldFailureReason(outcomes: SlotOutcome[]): string {
+  const failed = outcomes.find((outcome) => outcome.status === 'failed');
+  const reason = typeof failed?.error === 'string' && failed.error !== '' ? failed.error : 'publish reported account failure';
+  return scrubErrorText(`publish failed: ${reason}`, 200);
 }
 
 async function loadPublishSchedule(
@@ -128,6 +155,25 @@ async function resolveHeldMedia(
   throw new VideoUploadError('This slot has no uploaded media.', 400, 'VIDEO_UPLOAD_NOT_FOUND');
 }
 
+async function resolveHeldThumbnail(
+  slot: HeldSlot,
+  userId: string,
+): Promise<{ row: VideoUploadRow | null; media: YoutubeThumbnail | null }> {
+  if (slot.thumbnail_upload_id === null) return { row: null, media: null };
+  try {
+    const row = await createSupabaseVideoUploadStore().getUpload(slot.thumbnail_upload_id);
+    if (row === null || row.user_id !== userId) throw new VideoUploadError('Thumbnail upload not found.', 404, 'VIDEO_UPLOAD_NOT_FOUND');
+    return { row, media: await readThumbnailUpload(createSupabaseVideoUploadStorage(), row) };
+  } catch (error) {
+    logger.warn('[api/schedule/slots] held slot thumbnail could not be read, publishing without it', {
+      slotId: slot.id,
+      userId,
+      reason: scrubErrorText(error instanceof Error ? error.message : String(error), 200),
+    });
+    return { row: null, media: null };
+  }
+}
+
 function mediaErrorResponse(error: unknown, route: string): NextResponse {
   if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
     return apiErrorResponse(error.status, error.message, { route, code: error.code });
@@ -136,6 +182,10 @@ function mediaErrorResponse(error: unknown, route: string): NextResponse {
     route,
     code: ERROR_CODES.INTERNAL_ERROR,
   });
+}
+
+function heldYoutubeOptions(slot: HeldSlot): { tags: string[]; privacyStatus: string } {
+  return youtubePublishOptions(slot.title ?? '', slot.youtube_tags, slot.youtube_privacy);
 }
 
 export async function publishHeldSlot(options: {
@@ -201,6 +251,7 @@ export async function publishHeldSlot(options: {
     });
   }
 
+  const heldThumbnail = await resolveHeldThumbnail(slot, userId);
   const input: PublishExistingRequest = {
     media:
       slot.media_kind === 'upload' && slot.media_ref !== null
@@ -216,10 +267,12 @@ export async function publishHeldSlot(options: {
       schedule: undefined,
       pinterestBoardId: schedule.pinterest_board_id,
     },
-    tags: undefined,
-    privacyStatus: undefined,
+    ...heldYoutubeOptions(slot),
     caption: undefined,
+    firstComment: slot.first_comment ?? null,
     promptVersionId: undefined,
+    thumbnailUploadId: slot.thumbnail_upload_id ?? undefined,
+    scriptId: slot.script_id ?? undefined,
     idempotencyKey: undefined,
   };
   const ctx: PublishExistingContext = {
@@ -232,8 +285,11 @@ export async function publishHeldSlot(options: {
     input,
     accountIds,
     reconnectWarning: null,
+    copyWarning: null,
     uploadRow: media.uploadRow,
     image: media.image,
+    thumbnailRow: heldThumbnail.row,
+    thumbnail: heldThumbnail.media,
     logId: logger.generateLogId(),
     startTime: Date.now(),
   };
@@ -284,7 +340,7 @@ export async function publishHeldSlot(options: {
 
   let publishes: ProviderPublish[];
   try {
-    publishes = await publishHeldMedia(ctx, ledger);
+    publishes = await publishHeldMedia(ctx, ledger, true);
   } catch (error) {
     const partial = error instanceof PartialPublishError ? error.publishes : [];
     const partialOutcomes = toSlotOutcomes(partial);
@@ -310,6 +366,8 @@ export async function publishHeldSlot(options: {
         });
       }
       logger.error('[api/schedule/slots] held publish stopped part-way after publishing', error, { slotId: slot.id, userId });
+      if (slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
+      await keepHeldMedia(serviceClient, slot.id, userId);
       await releaseAsapLedger(ledger, error);
       return NextResponse.json({ success: true, status: 'published', publishes: partial });
     }
@@ -319,6 +377,7 @@ export async function publishHeldSlot(options: {
       .eq('id', slot.id)
       .eq('user_id', userId)
       .in('status', ['publishing']);
+    await keepHeldMedia(serviceClient, slot.id, userId);
     await releaseAsapLedger(ledger, error);
     return mediaErrorResponse(error, route);
   }
@@ -331,7 +390,7 @@ export async function publishHeldSlot(options: {
     .update({
       status: finalStatus,
       publish_outcomes: outcomes,
-      ...(anyPublished ? { published_at: new Date().toISOString() } : {}),
+      ...(anyPublished ? { published_at: new Date().toISOString() } : { error: heldFailureReason(outcomes) }),
     })
     .eq('id', slot.id)
     .eq('user_id', userId)
@@ -345,5 +404,7 @@ export async function publishHeldSlot(options: {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
+  if (anyPublished && slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
+  if (!allAccountsPublished(outcomes)) await keepHeldMedia(serviceClient, slot.id, userId);
   return NextResponse.json({ success: true, status: finalStatus, publishes });
 }

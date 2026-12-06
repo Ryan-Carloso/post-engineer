@@ -210,6 +210,36 @@ describe('syncAccountProfile', () => {
     );
   });
 
+  it('writes nothing when the profile fetch resolves after the signal aborts', async () => {
+    const controller = new AbortController();
+    sources.instagram.fetch.mockImplementation(async () => {
+      controller.abort();
+      return {
+        accountName: 'new_handle',
+        pictureUrl: 'https://x.test/new.jpg',
+        metadata: { username: 'new_handle', profilePictureUrl: 'https://x.test/new.jpg' },
+      };
+    });
+    const rec = record({}, { profileSyncedAt: STALE });
+    const result = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: controller.signal });
+    expect(result).toBe(rec);
+    expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
+  });
+
+  it('writes no failure marker when the profile fetch fails after the signal aborts', async () => {
+    const controller = new AbortController();
+    const failure = new Error('token revoked');
+    sources.instagram.fetch.mockImplementation(async () => {
+      controller.abort();
+      throw failure;
+    });
+    const rec = record({}, { profileSyncedAt: STALE });
+    await expect(
+      syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: controller.signal }),
+    ).rejects.toBe(failure);
+    expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
+  });
+
   it('keeps the stored name when the provider returns none', async () => {
     sources.instagram.fetch.mockResolvedValue({ accountName: null, pictureUrl: null, metadata: {} });
     const result = await syncAccountProfile(supabase, 'u1', record({}, { profileSyncedAt: undefined }), { now: () => NOW });

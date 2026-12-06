@@ -2,7 +2,11 @@ import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyPy, classifyTs } from './directives.mjs';
+import { languageOf } from './languages.mjs';
+import { cssComments, dockerComments, inlineLineComments, jsoncComments, lineComments, markdownComments, markupComments } from './scan-plain.mjs';
+import { shellComments } from './scan-shell.mjs';
+import { sqlComments } from './scan-sql.mjs';
+import { yamlComments } from './scan-yaml.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, '../../..');
@@ -16,11 +20,6 @@ export function loadTypeScript() {
   return tsModule;
 }
 
-function withVerdict(comment, found) {
-  if (found === null) return { ...comment, directive: false, bare: null, problem: null, detail: null };
-  return { ...comment, directive: true, ...found };
-}
-
 export function scriptKind(ts, file) {
   if (file.endsWith('.tsx')) return ts.ScriptKind.TSX;
   if (file.endsWith('.jsx')) return ts.ScriptKind.JSX;
@@ -28,7 +27,7 @@ export function scriptKind(ts, file) {
   return ts.ScriptKind.TS;
 }
 
-export function tsComments(text, file) {
+function tsComments(text, file) {
   const ts = loadTypeScript();
   const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, scriptKind(ts, file));
   const jsxTextSpans = [];
@@ -62,17 +61,17 @@ export function tsComments(text, file) {
     .map((c) => {
       const body = text.slice(c.start, c.end);
       const wrapper = emptyJsxExpressions.find(([s, e]) => s < c.start && c.end <= e);
-      return withVerdict({ ...c, text: body, jsxWrapper: wrapper ?? null }, classifyTs(body, file));
+      return { ...c, text: body, jsxWrapper: wrapper ?? null };
     });
 }
 
-export function pyComments(text) {
+function pyComments(text) {
   const out = execFileSync('python3', ['-I', path.join(HERE, 'py_comments.py')], {
     input: text,
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
-  return JSON.parse(out).map((c) => withVerdict({ ...c, jsxWrapper: null }, classifyPy(c.text, c.start)));
+  return JSON.parse(out).map((c) => ({ ...c, jsxWrapper: null }));
 }
 
 export function pySameAst(before, after) {
@@ -88,7 +87,24 @@ export function lineOf(text, pos) {
   return text.slice(0, pos).split('\n').length;
 }
 
+const shell = (text) => shellComments(text, pyComments);
+
+const SCANNERS = {
+  script: tsComments,
+  python: pyComments,
+  shell,
+  yaml: (text) => yamlComments(text, shell),
+  sql: sqlComments,
+  css: cssComments,
+  jsonc: jsoncComments,
+  docker: dockerComments,
+  lines: lineComments,
+  'inline-lines': inlineLineComments,
+  markup: markupComments,
+  markdown: markdownComments,
+};
+
 export function findComments(text, file) {
-  if (file.endsWith('.py')) return pyComments(text);
-  return tsComments(text, file);
+  const language = languageOf(file);
+  return language === null ? [] : SCANNERS[language](text, file);
 }

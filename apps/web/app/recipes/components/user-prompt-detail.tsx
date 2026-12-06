@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils';
 import { fetchPrompt, promptFailureKey } from '@/lib/user-prompts-client';
 import { userPromptDetailKey } from '@/lib/use-user-prompts';
 import CopyPromptBlock from '../copy-prompt-block';
+import PromptPersonasSection from './prompt-personas-section';
 import PromptVersionHistory from './prompt-version-history';
 
 export default function UserPromptDetail({ slug }: { slug: string }): React.ReactElement {
@@ -79,13 +80,11 @@ export default function UserPromptDetail({ slug }: { slug: string }): React.Reac
       </div>
       <h1 className="mt-3 text-4xl font-black tracking-tight wrap-break-word text-ink sm:text-5xl">{prompt.title}</h1>
       <p className="mt-2 font-mono text-sm text-muted-text">{prompt.slug}</p>
-      {prompt.description.length > 0 ? (
-        <p className="mt-3 max-w-2xl text-base leading-relaxed text-ink-soft">{prompt.description}</p>
-      ) : null}
       {prompt.source === 'community' && !prompt.verified ? (
         <p className="mt-4 max-w-2xl text-sm text-muted-text">{t('userPrompts.communityHint')}</p>
       ) : null}
       <CopyPromptBlock prompt={prompt.prompt} />
+      {prompt.source === 'own' ? <PromptPersonasSection slug={prompt.slug} /> : null}
       {prompt.source === 'own' ? (
         <PromptVersionHistory
           slug={prompt.slug}

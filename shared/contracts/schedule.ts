@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
+import { FIRST_COMMENT_MAX_LENGTH } from './first-comment.js';
 import {
   PublishProviderFailureSchema,
   PublishUserNoticeSchema,
@@ -54,8 +55,8 @@ export const CancelScheduleResponseSchema = z.object({
   cancelledSlotIds: z.array(z.string()),
 });
 
-export const STATUS_LIMIT_DEFAULT = 10;
-export const STATUS_LIMIT_MAX = 500;
+const STATUS_LIMIT_DEFAULT = 10;
+const STATUS_LIMIT_MAX = 500;
 
 export function parseStatusLimit(value: string | null): number {
   if (value === null || !/^\d+$/.test(value)) return STATUS_LIMIT_DEFAULT;
@@ -67,15 +68,17 @@ export function parseStatusLimit(value: string | null): number {
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
 export const RANGE_STATUSES = [
+  'pending',
   'ready',
   'awaiting_approval',
   'publishing',
   'published',
   'failed',
+  'expired',
   'cancelled',
 ] as const;
 
-export type RangeParseResult =
+type RangeParseResult =
   | { kind: 'none' }
   | { kind: 'range'; from: string; to: string }
   | { kind: 'error'; message: string };
@@ -120,17 +123,20 @@ export function hasExplicitOffset(value: string): boolean {
   return /(?:Z|[+-]\d{2}:?\d{2})$/.test(value.trim());
 }
 
-export const StatusSlotSchema = z.object({
+const StatusSlotSchema = z.object({
   id: z.string(),
   slot_at: z.string(),
   status: z.enum([
+    'pending',
     'ready',
     'awaiting_approval',
     'publishing',
     'published',
     'failed',
+    'expired',
     'cancelled',
   ]),
+  pipeline_status: z.string().nullable().optional(),
   title: z.string().nullable(),
   description: z.string().nullable().optional(),
   error: z.string().nullable(),
@@ -173,19 +179,30 @@ export const UpdateSlotBodySchema = z
         message: 'slotAt must carry an explicit timezone offset (Z or ±hh:mm).',
       })
       .optional(),
+    firstComment: z
+      .string()
+      .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters.`)
+      .nullable()
+      .optional(),
   })
-  .refine((value) => value.title !== undefined || value.slotAt !== undefined, {
-    message: 'Provide title or slotAt to update.',
+  .refine((value) => value.title !== undefined || value.slotAt !== undefined || value.firstComment !== undefined, {
+    message: 'Provide title, slotAt or firstComment to update.',
   });
 
 export const UpdateSlotResponseSchema = z.object({
   success: z.literal(true),
   title: z.string().optional(),
   slotAt: z.string().optional(),
+  firstComment: z.string().nullable().optional(),
 });
 
 export const DeleteSlotResponseSchema = z.object({
   success: z.literal(true),
+});
+
+export const RetrySlotResponseSchema = z.object({
+  success: z.literal(true),
+  status: z.literal('ready'),
 });
 
 export const listSchedules = defineEndpoint({
@@ -229,4 +246,10 @@ export const deleteSlot = defineEndpoint({
   method: 'DELETE',
   path: '/api/schedule/slots/:slotId',
   response: DeleteSlotResponseSchema,
+});
+
+export const retrySlot = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/retry',
+  response: RetrySlotResponseSchema,
 });

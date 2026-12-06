@@ -1,33 +1,3 @@
--- ============================================================================
--- 079 — Daily cumulative metric readings (issue #618, slice a).
--- post_metrics holds one snapshot per life window of a video (24-48h, 7d,
--- 28d after publish), so "what happened in the last 24 hours" cannot be
--- answered from it. Provider counters are lifetime totals; the last 24h of
--- a video is the difference of two cumulative readings about a day apart.
---
--- post_metrics_daily: one reading per (post, provider, external video,
--- UTC snapshot_date). Counters are nullable like post_metrics (a provider
--- that does not report a metric stores null, never 0). The collector
--- upserts on the unique key, so a same-day re-run overwrites its own row.
--- Owners read their rows (policy matching post_metrics); writes come from
--- the service role only. The (post_id, provider, external_id, snapshot_date
--- desc) index serves "latest reading minus the reading 20-28h earlier".
---
--- post_metrics_daily_attempts: one row per (post, UTC date) once every
--- video of the post reached a terminal outcome that day (reading saved,
--- video gone, account unresolved, unknown provider, dead token). A post
--- whose videos were all skipped has no reading to show for the day, so
--- without this marker it would stay due on every run and fill the cap.
--- A transient failure (5xx, 429, timeout) leaves no marker and is retried.
---
--- find_post_metrics_daily_due: published posts from the last 28 days with
--- no attempt marker for the UTC date of p_now, plus the provider:external
--- keys already read today so a retry reads only the videos that are still
--- missing. Posts never read come first, then the post whose newest reading
--- is oldest, then oldest publish. Service role only (65 convention).
--- Idempotent.
--- ============================================================================
-
 create table if not exists public.post_metrics_daily (
   id uuid not null default gen_random_uuid() primary key,
   post_id uuid not null,

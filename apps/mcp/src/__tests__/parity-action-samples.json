@@ -165,29 +165,6 @@
       }
     }
   ],
-  "insights.share_link_create": [
-    {
-      "args": {
-        "action": "share_link_create",
-        "expiresInDays": 30
-      }
-    }
-  ],
-  "insights.share_link_list": [
-    {
-      "args": {
-        "action": "share_link_list"
-      }
-    }
-  ],
-  "insights.share_link_revoke": [
-    {
-      "args": {
-        "action": "share_link_revoke",
-        "id": "11111111-1111-4111-8111-111111111111"
-      }
-    }
-  ],
   "persona_media.get_card": [
     {
       "args": {
@@ -312,9 +289,7 @@
     {
       "args": {
         "action": "create",
-        "slug": "my-prompt",
         "title": "My prompt",
-        "description": "What it is for",
         "prompt": "Write the script in three beats.",
         "visibility": "public"
       }
@@ -361,6 +336,49 @@
         "slug": "my-prompt",
         "version": 1,
         "expectedCurrentVersion": 3
+      }
+    }
+  ],
+  "prompts.personas": [
+    {
+      "args": {
+        "action": "personas",
+        "slug": "my-prompt"
+      },
+      "responses": {
+        "GET /api/prompts/my-prompt/personas": {
+          "success": true,
+          "personas": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "name": "Ana",
+              "linked": true
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "prompts.link_personas": [
+    {
+      "args": {
+        "action": "link_personas",
+        "slug": "my-prompt",
+        "personas": [
+          "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+        ]
+      },
+      "responses": {
+        "PUT /api/prompts/my-prompt/personas": {
+          "success": true,
+          "personas": [
+            {
+              "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+              "name": "Ana",
+              "linked": true
+            }
+          ]
+        }
       }
     }
   ],
@@ -427,7 +445,8 @@
         "mode": "scheduled",
         "publishAt": "2026-11-15T20:00:00",
         "timezone": "UTC",
-        "uploadId": "22222222-2222-4222-8222-222222222222"
+        "uploadId": "22222222-2222-4222-8222-222222222222",
+        "noPrompt": true
       },
       "responses": {
         "GET /api/account": {
@@ -512,6 +531,14 @@
       }
     }
   ],
+  "schedules.retry_slot": [
+    {
+      "args": {
+        "action": "retry_slot",
+        "slotId": "sl1"
+      }
+    }
+  ],
   "schedules.update_slot_title": [
     {
       "args": {
@@ -540,6 +567,100 @@
           "tavily": "tvly-fake-key-1234",
           "pexels": "pxls-fake-key-5678"
         }
+      }
+    }
+  ],
+  "scripts.create": [
+    {
+      "args": {
+        "action": "create",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "title": "Morning routine",
+        "hook": "Nobody tells you this about mornings",
+        "body": "Scene 1: kitchen, coffee.",
+        "scene": {
+          "outfit": {
+            "top": "white linen shirt"
+          },
+          "lighting": "soft_daylight",
+          "framing": "waist_up"
+        },
+        "sources": [
+          {
+            "url": "https://example.com/study",
+            "title": "Sleep study",
+            "excerpt": "adults who slept seven hours reported"
+          }
+        ],
+        "noPrompt": true
+      }
+    }
+  ],
+  "scripts.list": [
+    {
+      "args": {
+        "action": "list",
+        "status": "draft"
+      }
+    }
+  ],
+  "scripts.get": [
+    {
+      "args": {
+        "action": "get",
+        "id": "33333333-3333-4333-8333-333333333333"
+      }
+    }
+  ],
+  "scripts.review": [
+    {
+      "args": {
+        "action": "review",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "decision": "approve"
+      }
+    }
+  ],
+  "scripts.next": [
+    {
+      "args": {
+        "action": "next"
+      }
+    }
+  ],
+  "scripts.release": [
+    {
+      "args": {
+        "action": "release",
+        "id": "33333333-3333-4333-8333-333333333333",
+        "note": "wrong persona"
+      }
+    }
+  ],
+  "pipeline_posts.create": [
+    {
+      "args": {
+        "action": "create",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "title": "Morning routine"
+      }
+    }
+  ],
+  "pipeline_posts.list": [
+    {
+      "args": {
+        "action": "list",
+        "persona": "11111111-1111-4111-8111-111111111111"
+      }
+    }
+  ],
+  "pipeline_posts.update_status": [
+    {
+      "args": {
+        "action": "update_status",
+        "postId": "33333333-3333-4333-8333-333333333333",
+        "status": "scheduled",
+        "publishAt": "2030-06-01T10:00:00.000Z"
       }
     }
   ]

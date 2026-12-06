@@ -1,5 +1,5 @@
 export const recipesI18nPt = {
-  title: 'Pegue seus prompts',
+  title: 'Prompts',
   subtitle:
       'Vídeos de persona, publicados pelo teu agente. MCP first: cria a chave, instala o MCP e manda o post.',
   whyMcpTitle: 'Por que MCP first?',
@@ -20,10 +20,8 @@ export const recipesI18nPt = {
       'Ela conecta seu agente à sua conta. Você pode criar várias, uma por agente.',
   stepSetupTitle: 'Mande o prompt de setup ao seu agente',
   stepSetupHint:
-      'Cole no Claude, Cursor, OpenCode ou outro agente: ele instala o servidor MCP do Post Engineer. Se você acabou de criar uma key, ela já vem preenchida.',
-  stepRecipesTitle: 'Prompts públicos',
-  stepRecipesHint: 'Com o setup feito, copie um prompt e cole no seu agente.',
-  noPublicPrompts: 'Ainda não há prompts públicos.',
+      'Cole no Claude, Cursor, OpenCode ou outro agente: ele instala o servidor MCP do Post Engineer. O prompt nunca leva a sua chave: coloque a chave você mesmo na configuração do agente.',
+  agentFindsPrompts: 'Seu agente encontra o prompt certo sozinho via MCP — é só pedir o texto que você precisa.',
   signInCta: 'Entrar ou criar conta',
   signInHint: 'Entre para criar sua API key. O prompt de setup e as receitas abaixo dependem dela.',
 } as const;

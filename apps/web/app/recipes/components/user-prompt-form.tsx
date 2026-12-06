@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
-import { USER_PROMPT_LIMITS, USER_PROMPT_SLUG_PATTERN } from '@/lib/contracts/prompts';
+import { USER_PROMPT_LIMITS } from '@/lib/contracts/prompts';
 import type { PromptDraft } from '@/lib/user-prompts-client';
 
 export interface UserPromptFormProps {
@@ -30,9 +30,7 @@ export default function UserPromptForm({
   useEffect(() => {
     firstField.current?.focus();
   }, []);
-  const slugValid = USER_PROMPT_SLUG_PATTERN.test(draft.slug);
-  const canSubmit =
-    !pending && slugValid && draft.title.trim().length > 0 && draft.prompt.trim().length > 0;
+  const canSubmit = !pending && draft.title.trim().length > 0 && draft.prompt.trim().length > 0;
 
   const field =
     (name: keyof PromptDraft) =>
@@ -55,36 +53,13 @@ export default function UserPromptForm({
         {t(mode === 'new' ? 'userPrompts.formTitleNew' : 'userPrompts.formTitleEdit')}
       </h3>
       <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.slugLabel')}</span>
-        <input
-          ref={mode === 'new' ? firstField : undefined}
-          value={draft.slug}
-          onChange={field('slug')}
-          disabled={mode === 'edit' || pending}
-          maxLength={USER_PROMPT_LIMITS.slug}
-          aria-invalid={draft.slug.length > 0 && !slugValid}
-          className={INPUT_CLASS}
-        />
-        <span className="mt-1 block text-xs text-muted-text">{t('userPrompts.slugHint')}</span>
-      </label>
-      <label className="block">
         <span className={SECTION_LABEL_CLASS}>{t('userPrompts.titleLabel')}</span>
         <input
-          ref={mode === 'edit' ? firstField : undefined}
+          ref={firstField}
           value={draft.title}
           onChange={field('title')}
           disabled={pending}
           maxLength={USER_PROMPT_LIMITS.title}
-          className={INPUT_CLASS}
-        />
-      </label>
-      <label className="block">
-        <span className={SECTION_LABEL_CLASS}>{t('userPrompts.descriptionLabel')}</span>
-        <input
-          value={draft.description}
-          onChange={field('description')}
-          disabled={pending}
-          maxLength={USER_PROMPT_LIMITS.description}
           className={INPUT_CLASS}
         />
       </label>

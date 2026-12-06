@@ -1,12 +1,3 @@
--- Privilege check for 066_core-tables-rls.sql.
--- Run as a superuser after the migration chain, on a database whose
--- anon/authenticated/service_role roles exist and whose auth.uid() reads
--- current_setting('request.jwt.claim.sub', true). Supabase-like default
--- GRANT ALL must already have been in force when the tables were created,
--- so a forgotten revoke is visible.
---
--- Rolls the fixture back. Exits non-zero when an assertion fails.
-
 begin;
 
 create function pg_temp.expect_state(p_sql text, p_state text, p_label text)
@@ -43,7 +34,7 @@ begin
 end;
 $$;
 
-insert into public.user_profiles (id, trial_ends_at)
+insert into public.user_profiles (id, access_until)
 values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '2099-01-01T00:00:00Z'),
   ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2099-01-02T00:00:00Z');
@@ -107,7 +98,6 @@ values
     'cipher-b'
   );
 
--- No policy may be FOR ALL, and every core-table policy is TO authenticated.
 do $$
 declare
   v_count integer;
@@ -133,7 +123,6 @@ end $$;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', true);
 
--- Cross-user reads return no rows.
 select pg_temp.expect_count(
   $$select count(*) from public.user_profiles where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
   0, 'user B profile hidden');
@@ -150,13 +139,12 @@ select pg_temp.expect_count(
   $$select count(*) from public.social_accounts where user_id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
   0, 'user B accounts hidden');
 
--- Own reads the session client performs.
 select pg_temp.expect_count(
   $$select count(*) from public.user_profiles where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
   1, 'own profile readable');
 select pg_temp.expect_count(
-  $$select count(*) from public.user_profiles where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and trial_ends_at = '2099-01-01T00:00:00Z'$$,
-  1, 'own trial end readable');
+  $$select count(*) from public.user_profiles where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa' and access_until = '2099-01-01T00:00:00Z'$$,
+  1, 'own access end readable');
 select pg_temp.expect_count(
   $$select count(*) from public.personas where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa01'$$,
   1, 'own persona readable');
@@ -173,10 +161,9 @@ select pg_temp.expect_count(
   $$select count(*) from public.social_accounts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04' and needs_reconnect = false$$,
   1, 'own account needs_reconnect readable');
 
--- The trial end is not writable with the user JWT.
 select pg_temp.expect_state(
-  $$update public.user_profiles set trial_ends_at = '2100-01-01T00:00:00Z' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
-  '42501', 'trial_ends_at update denied');
+  $$update public.user_profiles set access_until = '2100-01-01T00:00:00Z' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  '42501', 'access_until update denied');
 select pg_temp.expect_state(
   $$insert into public.user_profiles (id) values ('cccccccc-cccc-cccc-cccc-cccccccccccc')$$,
   '42501', 'user_profiles insert denied');
@@ -202,13 +189,6 @@ select pg_temp.expect_state(
   $$select encrypted_tokens from public.social_accounts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04'$$,
   '42501', 'encrypted_tokens select denied');
 
--- Deletes and writes a cookie JWT must not be able to perform. A session
--- delete of scheduled_posts drops a post the user scheduled. A direct slot_at
--- write publishes a ready slot as soon as it is due, skipping the route's
--- window. A direct encrypted_tokens write stores ciphertext the refresh
--- path cannot decrypt. Persona columns (photo_path, identity_card) are
--- coerced in the route, so PostgREST must not write them either. The routes do these on the
--- service client after their own checks.
 select pg_temp.expect_state(
   $$delete from public.scheduled_posts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa03'$$,
   '42501', 'slot delete denied');
@@ -257,7 +237,6 @@ select pg_temp.expect_state(
   $$select encrypted_tokens from public.social_accounts where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa04'$$,
   '42501', 'encrypted_tokens still unreadable');
 
--- anon has no table privilege.
 reset role;
 set local role anon;
 select pg_temp.expect_state(
@@ -267,12 +246,11 @@ select pg_temp.expect_state(
 select pg_temp.expect_state(
   $$select id from public.social_accounts$$, '42501', 'anon account read denied');
 
--- service_role still writes the trial end (it bypasses RLS and keeps its grants).
 reset role;
 set local role service_role;
 select pg_temp.expect_state(
-  $$update public.user_profiles set trial_ends_at = '2099-06-01T00:00:00Z' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
-  'ok', 'service_role can write trial_ends_at');
+  $$update public.user_profiles set access_until = '2099-06-01T00:00:00Z' where id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'$$,
+  'ok', 'service_role can write access_until');
 select pg_temp.expect_count(
   $$select count(*) from public.social_accounts where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbb04' and encrypted_tokens = 'cipher-b'$$,
   1, 'service_role can read encrypted_tokens');

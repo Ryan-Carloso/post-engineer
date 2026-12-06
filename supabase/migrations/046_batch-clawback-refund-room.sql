@@ -1,42 +1,3 @@
--- ============================================================================
--- Migration 046 — batch clawback restores refund room
--- ----------------------------------------------------------------------------
--- Applied automatically: the deploy workflow runs `supabase db push` (pending
--- only) on every merge to main. Never apply by hand in the dashboard.
--- Safe to re-run (idempotent): CREATE OR REPLACE, no DDL on tables.
---
--- WHY: the batch discount credits the free video by refunding its whole
--- schedule charge (refund_batch_tokens under batch:<scheduleId>, key
--- ...:discount). That credit uses up the charge cap. The cancel clawback
--- then writes the discount back into scheduled_posts.charged_tokens and
--- withholds it from the cancelled sibling, but the ledger cap stays full.
--- A later refund of the re-charged video (generation failure, or cancelling
--- that video itself) answers nothing_to_refund, and the user loses the
--- tokens the clawback just treated as paid.
---
--- The cap refund_batch_tokens enforces is migration 044: the sum of every
--- spend row under the generation id. Shrinking this discount row lowers
--- that sum, which is what reopens the room.
---
--- settle_batch_clawback does the money movement in one transaction:
---   1. Lock the balance row.
---   2. Refund each cancelled slot in full (the existing cap and idempotency
---      key). This is what funds the pull-back, so a user who already spent
---      the discount is not driven negative.
---   3. For each free slot the caller planned, re-check charged_tokens and
---      discount_tokens (and skip failed slots) and move `take` back onto
---      charged_tokens.
---   4. Shrink that slot's discount refund row by the same `take` and pull
---      the tokens off the balance. The cap is "sum of generation_refund
---      under the charge", so shrinking the discount row opens room for a
---      later refund of exactly the re-charged amount.
---
--- Net tokens equal the old withhold. The discount row is kept even at
--- amount 0 so a retry of the discount credit still sees the refund key.
--- A missing discount row after a successful slot update raises, which rolls
--- the refunds back: refunding blind would leave the free video in place.
--- ============================================================================
-
 create or replace function public.settle_batch_clawback(
   p_user_id uuid,
   p_refunds jsonb,
@@ -76,7 +37,6 @@ begin
     raise exception 'clawback payloads must be arrays';
   end if;
 
-  -- Serialize against spends and other refunds of this user.
   perform 1
   from public.user_profiles
   where id = p_user_id
@@ -130,8 +90,6 @@ begin
       and discount_tokens >= take::integer
     returning id into updated_id;
     if not found then
-      -- Concurrent cancel already moved this discount, or the slot failed
-      -- after the plan was made. The sibling refund above stands.
       continue;
     end if;
 

@@ -1,6 +1,7 @@
 import { httpStatusOf, isUnauthorizedError } from '../account-break';
+import { AccountNotFoundError, AuthError } from '../errors';
 
-export type SnapshotFailureKind = 'token_dead' | 'media_gone' | 'transient';
+export type SnapshotFailureKind = 'account_gone' | 'token_dead' | 'media_gone' | 'transient';
 
 function numericField(error: unknown, key: string): number | undefined {
   if (typeof error !== 'object' || error === null) return undefined;
@@ -8,7 +9,13 @@ function numericField(error: unknown, key: string): number | undefined {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
 }
 
+function isAccountGone(error: unknown): boolean {
+  if (error instanceof AccountNotFoundError) return true;
+  return error instanceof AuthError && error.authType === 'account_not_found';
+}
+
 export function classifySnapshotFailure(error: unknown): SnapshotFailureKind {
+  if (isAccountGone(error)) return 'account_gone';
   if (isUnauthorizedError(error)) return 'token_dead';
   if (httpStatusOf(error) === 404) return 'media_gone';
   if (numericField(error, 'providerCode') === 100 && numericField(error, 'providerSubcode') === 33) {

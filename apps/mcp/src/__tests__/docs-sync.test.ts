@@ -1,10 +1,10 @@
 import { readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { findRepoRoot } from './repo-root.js';
 
-const here = dirname(fileURLToPath(import.meta.url));
-const srcDir = join(here, '..');
+const srcDir = join(findRepoRoot(import.meta.url), 'apps', 'mcp', 'src');
+const repoRoot = findRepoRoot(import.meta.url);
 
 function collectFiles(dir: string): string[] {
   const out: string[] = [];
@@ -24,21 +24,22 @@ const toolNames = collectFiles(srcDir)
   .flat();
 
 const docFiles: Array<{ path: string; label: string }> = [
-  { path: 'README.md', label: 'apps/mcp/README.md' },
+  { path: join(repoRoot, 'apps', 'mcp', 'README.md'), label: 'apps/mcp/README.md' },
   {
-    path: join('..', 'web', 'components', 'ui', 'mcp-docs-section.tsx'),
+    path: join(repoRoot, 'apps', 'web', 'components', 'ui', 'mcp-docs-section.tsx'),
     label: 'apps/web/components/ui/mcp-docs-section.tsx',
   },
 ];
 
 const docs = docFiles.map(({ path, label }) => ({
   label,
-  content: readFileSync(join(here, '..', '..', path), 'utf8'),
+  content: readFileSync(path, 'utf8'),
 }));
 
 describe('MCP tool docs sync', () => {
   it('registers at least one tool', () => {
     expect(toolNames.length).toBeGreaterThan(0);
+    expect(toolNames).toEqual(expect.arrayContaining(['schedules', 'posts', 'insights']));
   });
 
   const srcFiles = collectFiles(srcDir);
@@ -60,11 +61,11 @@ describe('MCP tool docs sync', () => {
 
 describe('MCP schedule window copy sync', () => {
   const windowSurfaces = [
-    { label: 'apps/mcp/src/publish-existing-shape.ts', rel: '../publish-existing-shape.ts' },
-    { label: 'apps/mcp/README.md', rel: '../../README.md' },
-  ].map(({ label, rel }) => ({
+    { label: 'apps/mcp/src/publish-existing-shape.ts', path: join(repoRoot, 'apps', 'mcp', 'src', 'publish-existing-shape.ts') },
+    { label: 'apps/mcp/README.md', path: join(repoRoot, 'apps', 'mcp', 'README.md') },
+  ].map(({ label, path }) => ({
     label,
-    content: readFileSync(join(here, rel), 'utf8'),
+    content: readFileSync(path, 'utf8'),
   }));
 
   for (const { label, content } of windowSurfaces) {
@@ -80,16 +81,16 @@ describe('MCP schedule window copy sync', () => {
 
 describe('MCP npx install command sync', () => {
   const npxSurfaces = [
-    { label: 'apps/mcp/README.md', rel: ['..', '..', 'README.md'] },
+    { label: 'apps/mcp/README.md', path: join(repoRoot, 'apps', 'mcp', 'README.md') },
     {
       label: 'apps/web/lib/mcp-install-prompt.ts',
-      rel: ['..', '..', '..', 'web', 'lib', 'mcp-install-prompt.ts'],
+      path: join(repoRoot, 'apps', 'web', 'lib', 'mcp-install-prompt.ts'),
     },
-    { label: 'README.md', rel: ['..', '..', '..', '..', 'README.md'] },
-    { label: 'README.pt-BR.md', rel: ['..', '..', '..', '..', 'README.pt-BR.md'] },
-  ].map(({ label, rel }) => ({
+    { label: 'README.md', path: join(repoRoot, 'README.md') },
+    { label: 'README.pt-BR.md', path: join(repoRoot, 'README.pt-BR.md') },
+  ].map(({ label, path }) => ({
     label,
-    content: readFileSync(join(here, ...rel), 'utf8'),
+    content: readFileSync(path, 'utf8'),
   }));
 
   for (const { label, content } of npxSurfaces) {

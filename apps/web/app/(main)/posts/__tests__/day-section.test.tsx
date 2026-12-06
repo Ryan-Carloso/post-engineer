@@ -14,83 +14,7 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n, I18nProvider };
 });
 
-import { AccountEmptyState, DayEmptyState, DayListRow, EmptyState } from '../day-section';
-import type { PostJoins } from '../post-joins';
-import type { ScheduledSlot } from '@/lib/api';
-import type { ScheduleConfig } from '@/lib/api';
-
-const rowJoins: PostJoins = {
-  scheduleById: new Map([['s1', { id: 's1', personaId: 'p1' } as ScheduleConfig]]),
-  personaNameById: new Map([['p1', 'Viva Leve']]),
-  personaPhotoById: new Map(),
-  accountOptions: [],
-  isLoading: false,
-  isError: false,
-  refetch: () => {},
-};
-
-const rowSlot: ScheduledSlot = {
-  id: 'u1',
-  scheduleId: 's1',
-  slotAt: '2030-06-01T10:00:00.000Z',
-  status: 'ready',
-  title: 'Upcoming topic',
-};
-
-describe('DayListRow', () => {
-  it('renders one summarized line: time, persona, title and the group chip', () => {
-    render(<DayListRow slot={rowSlot} joins={rowJoins} />);
-
-    expect(screen.getByText('10:00 AM')).toBeInTheDocument();
-    const persona = screen.getByText('Viva Leve');
-    expect(persona.className).toContain('uppercase');
-    expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
-    expect(screen.getByText('posts.groupScheduled')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'posts.cardOpenDetail' })).toHaveAttribute('href', '/posts/u1');
-  });
-
-  it('shows the unknown-title fallback on a slot with no title', () => {
-    render(<DayListRow slot={{ ...rowSlot, title: null }} joins={rowJoins} />);
-
-    expect(screen.getByText('posts.unknownTitle')).toBeInTheDocument();
-  });
-
-  it('labels a cancelled slot Cancelled instead of Scheduled', () => {
-    render(<DayListRow slot={{ ...rowSlot, status: 'cancelled' }} joins={rowJoins} />);
-
-    expect(screen.getByText('posts.statusCancelled')).toBeInTheDocument();
-    expect(screen.queryByText('posts.groupScheduled')).not.toBeInTheDocument();
-  });
-
-  it('shows the no-persona fallback when the schedule has no persona', () => {
-    const voiceoverJoins: PostJoins = {
-      ...rowJoins,
-      scheduleById: new Map([['s1', { id: 's1', personaId: null } as ScheduleConfig]]),
-    };
-    render(<DayListRow slot={rowSlot} joins={voiceoverJoins} />);
-
-    expect(screen.getByText('posts.noPersona')).toBeInTheDocument();
-  });
-
-  it('shows the removed-persona fallback when the schedule names a persona that is gone', () => {
-    const removedJoins: PostJoins = {
-      ...rowJoins,
-      personaNameById: new Map(),
-    };
-    render(<DayListRow slot={rowSlot} joins={removedJoins} />);
-
-    expect(screen.getByText('posts.personaFallback')).toBeInTheDocument();
-  });
-
-  it('renders no thumbnail video: a summarized row, not a card', () => {
-    const { container } = render(
-      <DayListRow slot={{ ...rowSlot, status: 'published', publishedAt: '2030-06-01T10:05:00.000Z' }} joins={rowJoins} />,
-    );
-
-    expect(container.querySelector('video')).toBeNull();
-    expect(screen.getByText('posts.groupPublished')).toBeInTheDocument();
-  });
-});
+import { AccountEmptyState, DayEmptyState, EmptyState } from '../day-section';
 
 describe('EmptyState', () => {
   it('renders the roomy layout without an action by default', () => {
@@ -125,12 +49,12 @@ describe('EmptyState', () => {
 });
 
 describe('AccountEmptyState', () => {
-  it('links New post to the recipes hub', () => {
+  it('links New post to the web composer', () => {
     render(<AccountEmptyState />);
     expect(screen.getByText('posts.accountEmptyTitle')).toBeInTheDocument();
     expect(screen.getByText('posts.accountEmptyHint')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'posts.newPostAction' });
-    expect(link).toHaveAttribute('href', '/recipes');
+    expect(link).toHaveAttribute('href', '/posts/new');
     expect(link.className).toContain('h-9');
     expect(link.className).toContain('shrink-0');
     expect(link.className).toContain('whitespace-nowrap');
@@ -155,7 +79,7 @@ describe('DayEmptyState', () => {
     expect(screen.getByText('posts.calendarMonthEmptyTitle')).toBeInTheDocument();
     expect(screen.getByText('posts.calendarMonthEmptyHint')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'posts.newPostAction' });
-    expect(link).toHaveAttribute('href', '/recipes');
+    expect(link).toHaveAttribute('href', '/posts/new');
     expect(link.className).toContain('h-8');
     expect(link.className).toContain('min-w-0');
     expect(link.className).toContain('px-2');
@@ -167,7 +91,7 @@ describe('DayEmptyState', () => {
     expect(screen.getByText('posts.calendarDayNone')).toBeInTheDocument();
     expect(screen.getByText('posts.calendarDayNoneHint')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: 'posts.newPostAction' });
-    expect(link).toHaveAttribute('href', '/recipes');
+    expect(link).toHaveAttribute('href', '/posts/new');
     expect(link.className).toContain('h-9');
   });
 });

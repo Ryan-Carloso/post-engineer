@@ -17,7 +17,8 @@ import {
   promptNotFound,
   readJsonBody,
   readPromptSlug,
-  requireOwner,
+  requireAuthor,
+  requireManager,
   resolvePromptCaller,
   slugTaken,
   storeFailure,
@@ -39,7 +40,7 @@ async function getHandler(request: Request, context: RouteContext): Promise<Next
 
   try {
     const db = createSupabaseServiceClient();
-    const own = caller.userId === null || caller.scopedKey ? null : await findOwnUserPrompt(db, caller.userId, slug);
+    const own = caller.userId === null || caller.access === 'public' ? null : await findOwnUserPrompt(db, caller.userId, slug);
     if (own !== null) {
       return NextResponse.json({ success: true, prompt: promptDetailBody(own, 'own', await currentUserPromptVersion(db, own.id)) });
     }
@@ -57,14 +58,14 @@ async function getHandler(request: Request, context: RouteContext): Promise<Next
 async function patchHandler(request: Request, context: RouteContext): Promise<NextResponse> {
   const caller = await resolvePromptCaller(request, PATCH_ROUTE, RATE_LIMITS.promptsWrite, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  const owner = requireOwner(caller, PATCH_ROUTE);
+  const owner = requireAuthor(caller, PATCH_ROUTE);
   if (owner instanceof NextResponse) return owner;
   const slug = await readPromptSlug(context.params, PATCH_ROUTE);
   if (slug instanceof NextResponse) return slug;
   const parsed = await readJsonBody(request, UpdateUserPromptBodySchema, PATCH_ROUTE);
   if (!parsed.ok) return parsed.response;
   if (Object.keys(parsed.body).length === 0) {
-    return apiErrorResponse(400, 'Send at least one of title, description, prompt or visibility.', {
+    return apiErrorResponse(400, 'Send at least one of title, prompt or visibility.', {
       route: PATCH_ROUTE,
       code: ERROR_CODES.VALIDATION_FAILED,
     });
@@ -85,7 +86,7 @@ async function patchHandler(request: Request, context: RouteContext): Promise<Ne
 async function deleteHandler(request: Request, context: RouteContext): Promise<NextResponse> {
   const caller = await resolvePromptCaller(request, DELETE_ROUTE, RATE_LIMITS.promptsWrite, { allowAnonymous: false });
   if (caller instanceof NextResponse) return caller;
-  const owner = requireOwner(caller, DELETE_ROUTE);
+  const owner = requireManager(caller, DELETE_ROUTE);
   if (owner instanceof NextResponse) return owner;
   const slug = await readPromptSlug(context.params, DELETE_ROUTE);
   if (slug instanceof NextResponse) return slug;

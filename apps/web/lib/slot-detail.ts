@@ -1,6 +1,10 @@
+import { isFirstCommentWarningCode } from '@/lib/contracts/first-comment';
+import { isAnalyticsStatus, isMetricsWindow, type MetricsRowView, type MetricsWindow } from '@/lib/contracts/metrics';
+import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
+import { isSocialProvider } from '@/lib/providers/registry';
 import { isPublishProvider, type PublishLink } from '@/lib/publish-links';
 
-export function narrowPublishLinks(value: unknown): PublishLink[] {
+function narrowPublishLinks(value: unknown): PublishLink[] {
   if (!Array.isArray(value)) return [];
   const links: PublishLink[] = [];
   for (const entry of value) {
@@ -49,17 +53,117 @@ export function narrowSlotMedia(value: unknown): SlotMedia | null {
   };
 }
 
+export function narrowCommentWarnings(value: unknown): FirstCommentOutcomeWarning[] {
+  if (!Array.isArray(value)) return [];
+  const warnings: FirstCommentOutcomeWarning[] = [];
+  for (const entry of value) {
+    if (typeof entry !== 'object' || entry === null) continue;
+    const record = entry as Record<string, unknown>;
+    if (typeof record.provider !== 'string' || typeof record.accountId !== 'string') continue;
+    if (!isFirstCommentWarningCode(record.code)) continue;
+    warnings.push({ provider: record.provider, accountId: record.accountId, code: record.code });
+  }
+  return warnings;
+}
+
 export interface NarrowedSlotFields {
   publishLinks: PublishLink[];
+  firstComment: string | null;
+  commentWarnings: FirstCommentOutcomeWarning[];
   media: SlotMedia | null;
+  customThumbnailUrl: string | null;
 }
 
 export function narrowSlotFields(slot: object): NarrowedSlotFields {
   const record = slot as Record<string, unknown>;
   return {
     publishLinks: narrowPublishLinks(record.publishLinks),
+    firstComment: typeof record.firstComment === 'string' ? record.firstComment : null,
+    commentWarnings: narrowCommentWarnings(record.commentWarnings),
     media: narrowSlotMedia(record.media),
+    customThumbnailUrl:
+      typeof record.customThumbnailUrl === 'string' && record.customThumbnailUrl.length > 0
+        ? record.customThumbnailUrl
+        : null,
   };
+}
+
+export interface PostScriptFacts {
+  id: string;
+  title: string;
+  hook: string;
+  status: string;
+}
+
+export function narrowPostScript(value: unknown): PostScriptFacts | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const record = value as Record<string, unknown>;
+  const { id, title, hook, status } = record;
+  if (typeof id !== 'string' || typeof title !== 'string' || typeof hook !== 'string' || typeof status !== 'string') return null;
+  return { id, title, hook, status };
+}
+
+export type PostMetricEntry = MetricsRowView & { collected: boolean };
+
+export interface PostMetricsWindow {
+  window: MetricsWindow;
+  entries: PostMetricEntry[];
+}
+
+function narrowMetricNumber(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? value : null;
+}
+
+function narrowMetricString(value: unknown): string | null {
+  return typeof value === 'string' ? value : null;
+}
+
+function narrowMetricEntry(value: unknown): PostMetricEntry | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const entry = value as Record<string, unknown>;
+  const { postId, accountId, externalId, publishedAt, collectedAt } = entry;
+  if (!isSocialProvider(entry.provider)) return null;
+  if (typeof postId !== 'string' || typeof accountId !== 'string' || typeof externalId !== 'string') return null;
+  if (typeof publishedAt !== 'string' || typeof collectedAt !== 'string') return null;
+  return {
+    postId,
+    personaId: narrowMetricString(entry.personaId),
+    provider: entry.provider,
+    accountId,
+    externalId,
+    publishedAt,
+    views: narrowMetricNumber(entry.views),
+    likes: narrowMetricNumber(entry.likes),
+    comments: narrowMetricNumber(entry.comments),
+    saves: narrowMetricNumber(entry.saves),
+    analyticsViews: narrowMetricNumber(entry.analyticsViews),
+    engagedViews: narrowMetricNumber(entry.engagedViews),
+    stayedToWatchPct: narrowMetricNumber(entry.stayedToWatchPct),
+    averageViewDurationSeconds: narrowMetricNumber(entry.averageViewDurationSeconds),
+    averageViewPercentage: narrowMetricNumber(entry.averageViewPercentage),
+    contentType: narrowMetricString(entry.contentType),
+    analyticsStatus: isAnalyticsStatus(entry.analyticsStatus) ? entry.analyticsStatus : null,
+    provisional: entry.provisional === true,
+    collected: entry.collected === true,
+    collectedAt,
+  };
+}
+
+export function narrowPostMetrics(value: unknown): PostMetricsWindow[] {
+  if (!Array.isArray(value)) return [];
+  const windows: PostMetricsWindow[] = [];
+  for (const rawWindow of value) {
+    if (typeof rawWindow !== 'object' || rawWindow === null) continue;
+    const windowRecord = rawWindow as Record<string, unknown>;
+    if (!isMetricsWindow(windowRecord.window) || !Array.isArray(windowRecord.entries)) continue;
+    const entries: PostMetricEntry[] = [];
+    for (const rawEntry of windowRecord.entries) {
+      const entry = narrowMetricEntry(rawEntry);
+      if (entry !== null) entries.push(entry);
+    }
+    windows.push({ window: windowRecord.window, entries });
+  }
+  return windows;
 }
 
 export function narrowPostPrompt(value: unknown): PostPromptFacts | null {

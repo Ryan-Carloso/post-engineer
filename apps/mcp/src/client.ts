@@ -1,8 +1,5 @@
 import { apiErrorFromResponse } from './errors.js';
 import { redactSecretFromError } from './secret-redaction.js';
-import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_GB } from './limits.js';
-
-export { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_GB };
 
 import type {
   CreatePersonaInput,
@@ -28,6 +25,7 @@ import {
 import {
   cancelSchedule as cancelScheduleContract,
   deleteSlot as deleteSlotContract,
+  retrySlot as retrySlotContract,
   getSlot as getSlotContract,
   listPosts as listPostsContract,
   listSchedules as listSchedulesContract,
@@ -44,7 +42,6 @@ import {
 
 export type {
   CreatePersonaInput,
-  DirectPublishAccountResult,
   DirectPublishResult,
   PostEngineerClientOptions,
   PublishVideoDirectInput,
@@ -61,12 +58,10 @@ import { appendPersonaAvatar } from './persona-avatar.js';
 export class PostEngineerClient {
   readonly baseUrl: string;
   private readonly apiKey?: string;
-  private readonly now: () => Date;
   private readonly suppressVersionHeader: boolean;
   constructor(options: PostEngineerClientOptions = {}) {
     this.baseUrl = resolveBaseUrl(options.baseUrl ?? process.env.POST_ENGINEER_API_URL);
     this.apiKey = options.apiKey; this.suppressVersionHeader = options.suppressVersionHeader ?? false;
-    this.now = options.now ?? (() => new Date());
   }
 
   getHeaders(includeContentType = true): Record<string, string> {
@@ -224,14 +219,23 @@ export class PostEngineerClient {
     return parseContractResponse(getSlotContract, raw);
   }
 
-  async updateSlotTitle(slotId: string, title: string): Promise<ResponseOf<typeof updateSlotTitleContract>> {
-    const trimmed = requireTitle(title);
+  async updateSlotTitle(
+    slotId: string,
+    title: string | undefined,
+    firstComment?: string,
+  ): Promise<ResponseOf<typeof updateSlotTitleContract>> {
+    if (title === undefined && firstComment === undefined) {
+      throw new Error('Provide title, firstComment or both.');
+    }
     const raw = await this.request(
       `/api/schedule/slots/${encodeURIComponent(slotId)}`,
       {
         method: 'PATCH',
         headers: this.getHeaders(),
-        body: JSON.stringify({ title: trimmed }),
+        body: JSON.stringify({
+          ...(title === undefined ? {} : { title: requireTitle(title) }),
+          ...(firstComment === undefined ? {} : { firstComment: firstComment.trim() === '' ? null : firstComment.trim() }),
+        }),
       },
       'update slot title'
     );
@@ -245,6 +249,15 @@ export class PostEngineerClient {
       'delete slot'
     );
     return parseContractResponse(deleteSlotContract, raw);
+  }
+
+  async retrySlot(slotId: string): Promise<ResponseOf<typeof retrySlotContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/retry`,
+      { method: 'POST', headers: this.getHeaders() },
+      'retry slot'
+    );
+    return parseContractResponse(retrySlotContract, raw);
   }
 
   async getPersonaDeletePreview(personaId: string): Promise<ResponseOf<typeof getPersonaDeletePreviewContract>> {
@@ -286,5 +299,30 @@ export class PostEngineerClient {
 
   async publishVideoDirect(input: PublishVideoDirectInput): Promise<DirectPublishResult> {
     return publishVideoDirect(this, input);
+  }
+
+  async listPipelinePosts(personaId?: string): Promise<unknown> {
+    const query = personaId === undefined ? '' : `?personaId=${encodeURIComponent(personaId)}`;
+    return this.request(
+      `/api/pipeline/posts${query}`,
+      { method: 'GET', headers: this.getHeaders() },
+      'list pipeline posts',
+    );
+  }
+
+  async createPipelinePost(body: { personaId: string; title: string }): Promise<unknown> {
+    return this.request(
+      '/api/pipeline/posts',
+      { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(body) },
+      'create pipeline post',
+    );
+  }
+
+  async updatePipelineStatus(postId: string, body: Record<string, unknown>): Promise<unknown> {
+    return this.request(
+      `/api/pipeline/posts/${postId}`,
+      { method: 'PATCH', headers: this.getHeaders(), body: JSON.stringify(body) },
+      'update pipeline status',
+    );
   }
 }

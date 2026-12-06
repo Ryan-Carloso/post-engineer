@@ -6,10 +6,21 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useSessionQuery } from '@/lib/api';
+import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
 import { LOCALES } from '@/lib/i18n';
 import VersionBadge from '@/components/ui/version-badge';
 import { KeyIcon, ProfileIcon } from '@/lib/ui';
+import posthog from 'posthog-js';
+
+function resetBrowserIdentity(): void {
+  try {
+    posthog.reset();
+  } catch (error: unknown) {
+    const detail = error instanceof Error ? error.name : 'unknown error';
+    console.warn(`[posthog] failed to reset the browser identity (${detail})`);
+  }
+}
 
 interface UserDisplay {
   avatarUrl?: string;
@@ -64,7 +75,7 @@ function AvatarCircle({
   );
 }
 
-export function LocaleSwitcher() {
+function LocaleSwitcher() {
   const { locale, setLocale } = useI18n();
   return (
     <div className="flex items-center justify-center gap-1 rounded-xl border border-hairline bg-surface p-1 md:justify-start">
@@ -76,7 +87,7 @@ export function LocaleSwitcher() {
             type="button"
             onClick={() => setLocale(option.value)}
             aria-pressed={isActive}
-            className={`flex-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition-colors md:flex-none md:px-3 ${
+            className={`flex-1 rounded-lg px-2 py-1 text-[11px] leading-4 font-semibold transition-colors md:flex-none md:px-3 min-h-0 ${
               isActive
                 ? 'bg-card text-ink shadow-sm'
                 : 'text-muted-text hover:bg-card hover:text-ink'
@@ -90,14 +101,15 @@ export function LocaleSwitcher() {
   );
 }
 
-export function SignOutButton({ compact = false }: { compact?: boolean }) {
+function SignOutButton({ compact = false }: { compact?: boolean }) {
   const router = useRouter();
   const { t } = useI18n();
 
   const handleSignOut = async () => {
     const { createSupabaseClient } = await import('@/lib/supabase/client');
     const supabase = createSupabaseClient();
-    await supabase.auth.signOut({ scope: 'local' });
+    const { error } = await supabase.auth.signOut({ scope: 'local' });
+    if (error === null || error === undefined) resetBrowserIdentity();
     router.push('/login');
   };
 
@@ -118,7 +130,7 @@ export function SignOutButton({ compact = false }: { compact?: boolean }) {
   );
 }
 
-export function SignOutAllButton() {
+function SignOutAllButton() {
   const router = useRouter();
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
@@ -174,6 +186,7 @@ export function SignOutAllButton() {
         setFailed(true);
         return;
       }
+      resetBrowserIdentity();
       setConfirming(false);
       router.push('/login');
     } catch {
@@ -294,6 +307,7 @@ export function AccountPanel({
 }) {
   const { t } = useI18n();
   const sessionQuery = useSessionQuery();
+  const mounted = useMounted();
   const user = sessionQuery.data;
   const { avatarUrl, userName } = getUserDisplay(user?.user_metadata);
 
@@ -309,7 +323,7 @@ export function AccountPanel({
           <VersionBadge />
         </div>
       )}
-      {user && (
+      {user && mounted && (
         <div className={compact ? 'space-y-1.5 pb-0.5' : 'space-y-3 pb-0.5'}>
           <Link
             href="/account"
@@ -338,7 +352,7 @@ export function AccountPanel({
   );
 }
 
-export function ApiKeysRow({ compact = false }: { compact?: boolean }) {
+function ApiKeysRow({ compact = false }: { compact?: boolean }) {
   const { t } = useI18n();
   return (
     <Link

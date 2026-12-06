@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_PUBLISH_IMAGE_MB } from './limits.js';
+import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PublishVideoDirectShape } from './publish-direct-shape.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,11 +57,26 @@ export const PublishExistingShape = {
   tags: PublishVideoDirectShape.tags.describe('YouTube only: required with mode asap (scheduled derives them from the title).'),
   privacyStatus: PublishVideoDirectShape.privacyStatus.describe('YouTube only: required with mode asap.'),
   boardId: PublishVideoDirectShape.boardId,
+  firstComment: PublishVideoDirectShape.firstComment,
   promptVersionId: z
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts.'),
+    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+  thumbnailUploadId: z
+    .string()
+    .regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID')
+    .optional()
+    .describe(`YouTube only, with mediaKind upload: a completed JPEG or PNG upload (create_upload + complete_upload, max ${YOUTUBE_THUMBNAIL_MAX_MB} MB, 16:9, 1280x720 recommended) set as the video's custom thumbnail once it is live. Single use, like the video upload: upload one per post. The call is rejected without a YouTube account. YouTube needs a verified channel for custom thumbnails: when it refuses, the video stays live and the result carries a THUMBNAIL_ warning.`),
+  scriptId: z
+    .string()
+    .regex(UUID_PATTERN, 'scriptId must be a UUID')
+    .optional()
+    .describe('With mediaKind upload: the script id returned by scripts (action: next) when you claimed the script for this video. The post is linked to that script and the script moves to used once the post publishes. Omit for a video that was not made from a claimed script: the server never guesses a script.'),
+  noPrompt: z
+    .boolean()
+    .optional()
+    .describe('Pass true instead of promptVersionId when this post was written without a prompt. Mode scheduled requires exactly one of promptVersionId or noPrompt: true; mode asap requires noPrompt: true.'),
   idempotencyKey: z
     .string()
     .min(1)
@@ -76,8 +92,6 @@ export const PublishExistingRemoteShape = {
   ),
   ...remoteFields,
 };
-
-export const PublishExistingLocalShape = PublishExistingShape;
 
 export const PublishExistingSchema = z.object(PublishExistingShape).strict().superRefine((value, ctx) => {
   if (value.mediaKind === 'upload' && value.uploadId === undefined) {

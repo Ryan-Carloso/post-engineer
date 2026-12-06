@@ -2,8 +2,11 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import Landing from '@/app/landing/page';
+import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
 import { enDictionary } from '@/lib/i18n/en';
 import { ptDictionary } from '@/lib/i18n/pt';
+import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 
 vi.mock('next/link', () => ({
   default: ({ href, children, ...rest }: React.ComponentProps<'a'> & { href: string }) => (
@@ -20,11 +23,6 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n: () => ({ t, locale: 'pt', setLocale: vi.fn() }) };
 });
 
-vi.mock('@/lib/ui', () => ({
-  FacebookIcon: () => <span />,
-  InstagramIcon: () => <span />,
-}));
-
 vi.mock('@/components/ui/pricing-contact', () => ({
   PricingContactCard: () => <div data-testid="pricing-contact" />,
 }));
@@ -33,8 +31,10 @@ vi.mock('@/components/site-footer', () => ({
   default: () => <div />,
 }));
 
+const COMPETITORS = ['Postiz', 'Post Bridge', 'Buffer', 'Blotato'];
+
 describe('app/landing/page — Landing', () => {
-  it('renders the brand logo in the header and footer (not the legacy bolt mark)', () => {
+  it('renders the brand logo in the header and hero mockup (not the legacy bolt mark)', () => {
     render(<Landing />);
     expect(screen.getAllByTestId('app-logo')).toHaveLength(2);
   });
@@ -45,6 +45,69 @@ describe('app/landing/page — Landing', () => {
     expect(screen.getByText('landing.pricingTitle')).toBeInTheDocument();
   });
 
+  it('uses the persona hero and its call to action', () => {
+    render(<Landing />);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('landing.title');
+    expect(screen.getByText('landing.badge')).toBeInTheDocument();
+    expect(screen.getAllByText('landing.heroCta').length).toBeGreaterThan(0);
+  });
+
+  it('renders every supported provider in the platform strip', () => {
+    render(<Landing />);
+    for (const provider of SOCIAL_PROVIDERS) {
+      expect(screen.getByText(PROVIDER_BRANDS[provider].labelKey)).toBeInTheDocument();
+    }
+  });
+
+  it('renders the three differentiators with their titles, hints and icon background', () => {
+    render(<Landing />);
+    const keys = ['featurePersonas', 'featureApproval', 'featureMetrics'] as const;
+    for (const key of keys) {
+      expect(screen.getByText(`landing.${key}`)).toBeInTheDocument();
+      expect(screen.getByText(`landing.${key}Hint`)).toBeInTheDocument();
+    }
+    const title = screen.getByText('landing.featurePersonas');
+    const card = title.closest('div')?.parentElement;
+    expect(card?.querySelector('span')).toHaveClass('bg-[#eef2ff]');
+  });
+
+  it('renders the comparison table for Post Engineer and every competitor', () => {
+    render(<Landing />);
+    expect(screen.getByRole('columnheader', { name: 'Post Engineer' })).toBeInTheDocument();
+    for (const competitor of COMPETITORS) {
+      expect(screen.getByRole('columnheader', { name: competitor })).toBeInTheDocument();
+    }
+    expect(screen.getByText('landing.comparisonNetworks')).toBeInTheDocument();
+  });
+
+  it('admits in the comparison that TikTok and X are not supported yet', () => {
+    render(<Landing />);
+    const row = screen.getByText('landing.comparisonTikTokX').closest('tr');
+    const cells = [...(row?.querySelectorAll('td') ?? [])];
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      'landing.comparisonNo',
+      'landing.comparisonYes',
+      'landing.comparisonYes',
+      'landing.comparisonYes',
+      'landing.comparisonYes',
+    ]);
+  });
+
+  it('renders every FAQ entry from the shared list', () => {
+    render(<Landing />);
+    expect(document.querySelectorAll('details')).toHaveLength(LANDING_FAQ_ENTRIES.length);
+    for (const entry of LANDING_FAQ_ENTRIES) {
+      expect(screen.getByText(`landing.${entry.question}`)).toBeInTheDocument();
+      expect(screen.getByText(`landing.${entry.answer}`)).toBeInTheDocument();
+    }
+  });
+
+  it('shows no fabricated reach, follower or rating proof', () => {
+    const { container } = render(<Landing />);
+    expect(container.textContent).not.toMatch(/\+68%|125\.4K|12\.6K|\+32%|\+40%|↑/);
+    expect(container.querySelector('svg path[d^="M10 1.5"]')).toBeNull();
+  });
+
   it('does not render the removed +500 creators claim anywhere', () => {
     render(<Landing />);
     expect(screen.queryByText('landing.socialProof')).toBeNull();
@@ -52,18 +115,8 @@ describe('app/landing/page — Landing', () => {
   });
 
   it('states no creator count in either locale dictionary', () => {
-    expect(ptDictionary.landing.ctaFinalSubtitle.includes('centenas')).toBe(false);
-    expect(ptDictionary.landing.ctaFinalSubtitle.includes('500')).toBe(false);
-    expect(enDictionary.landing.ctaFinalSubtitle.includes('hundreds')).toBe(false);
-    expect(enDictionary.landing.ctaFinalSubtitle.includes('500')).toBe(false);
-  });
-
-  it('renders the publish feature card with its title, hint and icon background', () => {
-    render(<Landing />);
-    expect(screen.getByText('landing.featurePublish')).toBeInTheDocument();
-    expect(screen.getByText('landing.featurePublishHint')).toBeInTheDocument();
-    const title = screen.getByText('landing.featurePublish');
-    const card = title.closest('div')?.parentElement;
-    expect(card?.querySelector('span')).toHaveClass('bg-[#eef2ff]');
+    for (const dictionary of [ptDictionary, enDictionary]) {
+      expect(dictionary.landing.ctaFinalSubtitle).not.toMatch(/centenas|hundreds|500|já agendam|already scheduling/);
+    }
   });
 });

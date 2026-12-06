@@ -19,7 +19,7 @@ function fallbackErrorId(): string {
   return `fallback_${Date.now().toString(36)}_${Math.random().toString(36).substring(2, 8)}`;
 }
 
-function serializeCause(cause: unknown): string {
+export function serializeCause(cause: unknown): string {
   if (cause instanceof Error) return redactCredentialFragments(cause.message).slice(0, 300);
   try {
     const text = JSON.stringify(cause) ?? '[unserializable]';
@@ -74,4 +74,13 @@ export function apiErrorResponse(
     attachApiErrorProperties(response, metadata);
   } else if (status >= 400 && status !== 401 && status !== 403) markApiErrorReported(response);
   return response;
+}
+
+export function routeErrorResponse(
+  status: number,
+  error: string,
+  route: string,
+  options?: Omit<ApiErrorOptions, 'route'>,
+): NextResponse {
+  return apiErrorResponse(status, error, { route, ...options });
 }

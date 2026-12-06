@@ -2,37 +2,25 @@ import type { PostEngineerClient } from './client.js';
 import type {
   DirectPublishAccountResult,
   PublishExistingInput,
-  PublishExistingReconnectWarning,
   PublishExistingResult,
+  PublishExistingWarning,
 } from './client-types.js';
 import { isRecord, narrowDirectPublishAccountResult } from './direct-publish-narrowing.js';
-import { isSocialProvider } from './contracts/providers.js';
+import { AccountNeedsReconnectWarningSchema, NearDuplicateCopyWarningSchema } from './contracts/schedule-warnings.js';
 
 const PUBLISH_EXISTING_TIMEOUT_MS = 120_000;
 
-function narrowReconnectWarnings(value: unknown): PublishExistingReconnectWarning[] | undefined {
-  if (!Array.isArray(value)) return undefined;
-  const warnings: PublishExistingReconnectWarning[] = [];
-  for (const item of value) {
-    if (!isRecord(item) || item.code !== 'account_needs_reconnect' || !Array.isArray(item.accounts)) continue;
-    const accounts: PublishExistingReconnectWarning['accounts'] = [];
-    let valid = true;
-    for (const account of item.accounts) {
-      if (
-        !isRecord(account) ||
-        typeof account.provider !== 'string' ||
-        !isSocialProvider(account.provider) ||
-        typeof account.accountId !== 'string' ||
-        account.accountId.length === 0
-      ) {
-        valid = false;
-        break;
-      }
-      accounts.push({ provider: account.provider, accountId: account.accountId });
-    }
-    if (valid && accounts.length > 0) warnings.push({ code: 'account_needs_reconnect', accounts });
-  }
-  return warnings.length > 0 ? warnings : undefined;
+function narrowWarning(item: unknown): PublishExistingWarning[] {
+  const reconnect = AccountNeedsReconnectWarningSchema.safeParse(item);
+  if (reconnect.success) return [reconnect.data];
+  const nearDuplicate = NearDuplicateCopyWarningSchema.safeParse(item);
+  return nearDuplicate.success ? [nearDuplicate.data] : [];
+}
+
+function warningsField(value: unknown): { warnings?: PublishExistingWarning[] } {
+  if (!Array.isArray(value)) return {};
+  const warnings = value.flatMap(narrowWarning);
+  return warnings.length > 0 ? { warnings } : {};
 }
 
 function narrowScheduledSlot(value: unknown): { id: string; slot_at: string; title: string; status: string } | null {
@@ -55,14 +43,13 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
     ) {
       throw new Error('Malformed publish-existing response from the API.');
     }
-    const warnings = narrowReconnectWarnings(value.warnings);
     return {
       mode: 'scheduled',
       success: true,
       replayed: value.replayed === true,
       scheduleId: value.schedule.id,
       slots: value.slots.map((slot) => narrowScheduledSlot(slot) as { id: string; slot_at: string; title: string; status: string }),
-      ...(warnings === undefined ? {} : { warnings }),
+      ...warningsField(value.warnings),
     };
   }
   if (value.mode === 'asap' && value.approvalRequired === true) {
@@ -81,6 +68,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
       held: true,
       approvalRequired: true,
       slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
+      ...warningsField(value.warnings),
     };
   }
   if (value.mode === 'asap' && value.approvalRequired === false) {
@@ -99,6 +87,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
       held: false,
       approvalRequired: false,
       slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
+      ...warningsField(value.warnings),
     };
   }
   if (
@@ -128,6 +117,7 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
     mediaKind: value.mediaKind as 'upload' | 'image',
     publishes,
     logId: value.logId,
+    ...warningsField(value.warnings),
   };
 }
 
@@ -152,7 +142,10 @@ export async function publishExisting(
   if (input.tags !== undefined) body.tags = input.tags;
   if (input.privacyStatus !== undefined) body.privacyStatus = input.privacyStatus;
   if (input.caption !== undefined) body.caption = input.caption;
+  if (input.firstComment !== undefined) body.firstComment = input.firstComment;
   if (input.promptVersionId !== undefined) body.promptVersionId = input.promptVersionId;
+  if (input.thumbnailUploadId !== undefined) body.thumbnailUploadId = input.thumbnailUploadId;
+  if (input.scriptId !== undefined) body.scriptId = input.scriptId;
 
   const result: unknown = await client.request(
     '/api/media/publish-existing',

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import nextConfig from '../next.config';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import nextConfig, { emptyServerOnlyPackages } from '../next.config';
+import { EMBED_FRAME_ORIGINS } from '@/lib/embed-frame-origins';
+import { findRepoRoot } from '../test/repo-root';
 
 const headersFor = async (env: Record<string, string | undefined>): Promise<Array<{ key: string; value: string }>> => {
   const saved: Record<string, string | undefined> = {};
@@ -37,6 +41,21 @@ describe('next.config headers', () => {
     expect(headers).toContainEqual({ key: 'X-Frame-Options', value: 'DENY' });
   });
 
+  it('frames only the published-post embed origins', async () => {
+    const headers = await headersFor({ NODE_ENV: 'production', CYPRESS_COVERAGE: undefined });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    const frameSrc = /frame-src ([^;]+);/.exec(csp)?.[1]?.split(' ') ?? [];
+    expect(frameSrc).toEqual(["'self'", ...EMBED_FRAME_ORIGINS]);
+  });
+
+  it('builds frame-src from the shared embed origins instead of a second list', () => {
+    const source = readFileSync(join(findRepoRoot(import.meta.url), 'apps/web/next.config.ts'), 'utf8');
+    expect(source).toContain('from "./lib/embed-frame-origins"');
+    for (const origin of EMBED_FRAME_ORIGINS) {
+      expect(source).not.toContain(`'${origin}'`);
+    }
+  });
+
   it('allows unsafe-eval only in dev and in the coverage-instrumented build', async () => {
     for (const env of [
       { NODE_ENV: 'development' as const, CYPRESS_COVERAGE: undefined },
@@ -49,26 +68,15 @@ describe('next.config headers', () => {
   });
 });
 
-describe('next.config share page headers', () => {
-  it('keeps the public share page out of search engines, referrer-free and privately cached', async () => {
-    const { headers: loadHeaders } = nextConfig;
-    if (loadHeaders === undefined) throw new Error('next.config has no headers()');
-    const group = (await loadHeaders()).find((entry) => entry.source === '/s/:token*');
-    expect(group?.headers).toEqual([
-      { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
-      { key: 'Referrer-Policy', value: 'no-referrer' },
-      { key: 'Cache-Control', value: 'private, max-age=60' },
-    ]);
-  });
-});
-
 describe('next.config redirects', () => {
-  it('permanently redirects the old /api-keys page to the prompts hub', async () => {
+  it('permanently redirects retired routes to their replacements', async () => {
     const { redirects: loadRedirects } = nextConfig;
     if (loadRedirects === undefined) throw new Error('next.config has no redirects()');
     const redirects = await loadRedirects();
     expect(redirects).toEqual([
       { source: '/api-keys', destination: '/recipes', permanent: true },
+      { source: '/posts/history', destination: '/posts', permanent: true },
+      { source: '/experiments', destination: '/metrics?view=experiments', permanent: true },
     ]);
   });
 });
@@ -88,5 +96,39 @@ describe('next.config images', () => {
     ]) {
       expect(hosts).toContain(host);
     }
+  });
+});
+
+describe('next.config server-only packages', () => {
+  it('resolves posthog-node to an empty module in the client bundle and keeps the other aliases', () => {
+    expect(emptyServerOnlyPackages({ '@': '/app' })).toEqual({ '@': '/app', 'posthog-node': false });
+  });
+
+  it('aliases posthog-node away in the client and edge builds, never in the node server build', () => {
+    const { webpack } = nextConfig;
+    if (typeof webpack !== 'function') throw new Error('next.config has no webpack()');
+    const build = (nextRuntime: 'nodejs' | 'edge' | undefined): unknown => {
+      const config = { resolve: { alias: { '@': '/app' } } };
+      return Reflect.apply(webpack, undefined, [config, { nextRuntime }]);
+    };
+    const emptied = { resolve: { alias: { '@': '/app', 'posthog-node': false } } };
+    expect(build(undefined)).toEqual(emptied);
+    expect(build('edge')).toEqual(emptied);
+    expect(build('nodejs')).toEqual({ resolve: { alias: { '@': '/app' } } });
+  });
+
+  it('aliases posthog-node to an empty stub in Turbopack browser bundles, so next dev never externalizes node:fs into a client chunk', async () => {
+    expect(nextConfig.turbopack?.resolveAlias).toEqual({
+      'posthog-node': { browser: './lib/server-only-browser-stub.ts' },
+    });
+    const stub: Record<string, unknown> = await import('../lib/server-only-browser-stub');
+    expect(stub.default).toBeNull();
+    expect(stub).not.toHaveProperty('PostHog');
+  });
+});
+
+describe('next.config agent rules', () => {
+  it('keeps next dev from writing apps/web/AGENTS.md', () => {
+    expect(nextConfig.agentRules).toBe(false);
   });
 });

@@ -1,0 +1,80 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+
+import { listVideoScripts, reviewVideoScript, type VideoScript } from '@/lib/contracts/video-scripts';
+import { HttpStatusError } from '@/lib/errors';
+import { logger } from '@/lib/logger';
+import { parseJsonBody } from './api-response';
+
+const DRAFT_SCRIPTS_QUERY_KEY = ['video-scripts', 'draft'] as const;
+
+export interface DraftScripts {
+  scripts: VideoScript[];
+  truncated: boolean;
+}
+
+export type ScriptDecision = 'approve' | 'reject';
+
+export type ReviewScriptResult =
+  | { success: true; script: VideoScript }
+  | { success: false; status: number; code: string | null };
+
+export async function fetchDraftScripts(): Promise<DraftScripts> {
+  const response = await fetch('/api/scripts?status=draft');
+  if (!response.ok) throw new HttpStatusError('Failed to load scripts', response.status);
+  const parsed = listVideoScripts.response.safeParse(await parseJsonBody<unknown>(response));
+  if (!parsed.success) throw new HttpStatusError('Malformed scripts response', response.status);
+  return { scripts: parsed.data.scripts, truncated: parsed.data.truncated };
+}
+
+function codeOf(body: unknown): string | null {
+  if (typeof body !== 'object' || body === null || !('code' in body)) return null;
+  return typeof body.code === 'string' ? body.code : null;
+}
+
+export async function reviewScript(id: string, decision: ScriptDecision, note: string | null): Promise<ReviewScriptResult> {
+  let response: Response;
+  try {
+    response = await fetch(`/api/scripts/${encodeURIComponent(id)}/review`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(note === null ? { decision } : { decision, note }),
+    });
+  } catch (error) {
+    logger.error('[api/scripts] review request failed', error);
+    return { success: false, status: 0, code: null };
+  }
+  const body = await parseJsonBody<unknown>(response);
+  if (!response.ok) {
+    logger.error('[api/scripts] review failed', new Error(`status ${response.status}`));
+    return { success: false, status: response.status, code: codeOf(body) };
+  }
+  const parsed = reviewVideoScript.response.safeParse(body);
+  if (!parsed.success) {
+    logger.error('[api/scripts] review returned an unreadable body', parsed.error);
+    return { success: false, status: response.status, code: null };
+  }
+  return { success: true, script: parsed.data.script };
+}
+
+export function useDraftScriptsQuery() {
+  return useQuery<DraftScripts>({
+    queryKey: DRAFT_SCRIPTS_QUERY_KEY,
+    queryFn: fetchDraftScripts,
+    staleTime: 15_000,
+  });
+}
+
+export function useReviewScriptMutation() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, decision, note }: { id: string; decision: ScriptDecision; note: string | null }) =>
+      reviewScript(id, decision, note),
+    onSuccess: (result) => {
+      if (result.success || result.code === 'SCRIPT_STATE_CONFLICT') {
+        void queryClient.invalidateQueries({ queryKey: DRAFT_SCRIPTS_QUERY_KEY });
+      }
+    },
+  });
+}

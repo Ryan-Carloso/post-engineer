@@ -6,7 +6,7 @@ import { CircleHelp } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
+import { CommunityLinks } from '@/components/ui/community-links';
 import { logClientError } from '@/lib/client-logger';
 import { useI18n } from '@/lib/i18n/provider';
 import {
@@ -16,7 +16,7 @@ import {
   useOnboardingWizardStore,
 } from '@/lib/onboarding-wizard';
 import { createSupabaseClient } from '@/lib/supabase/client';
-import { whatsappUrl } from '@/lib/whatsapp';
+import { DISCORD_INVITE_URL, GITHUB_URL, whatsappUrl } from '@/lib/public-links';
 import { CREATE_POSTS_HREF } from './day-section';
 import { WizardStepTwo } from './onboarding-step2';
 
@@ -143,27 +143,13 @@ function WizardStepThree() {
 function WizardStepFour() {
   const { t } = useI18n();
   const close = useOnboardingWizardStore((s) => s.close);
-  const whatsappHref = whatsappUrl(t('onboarding.step4Whatsapp'));
   return (
     <>
       <DialogHeader>
         <DialogTitle>{t('onboarding.step4Title')}</DialogTitle>
         <DialogDescription>{t('onboarding.step4Body')}</DialogDescription>
       </DialogHeader>
-      <div className="flex flex-wrap gap-2">
-        {whatsappHref && (
-          <Button asChild size="sm">
-            <a href={whatsappHref} target="_blank" rel="noreferrer" data-testid="onboarding-whatsapp-cta">
-              {t('onboarding.talkToUs')} ↗
-            </a>
-          </Button>
-        )}
-        <Button asChild size="sm" variant="outline">
-          <a href={`mailto:${SUPPORT_EMAIL}`} data-testid="onboarding-email-cta">
-            {t('onboarding.talkToUs')} · {SUPPORT_EMAIL}
-          </a>
-        </Button>
-      </div>
+      <CommunityLinks whatsappUrl={whatsappUrl(t('pricing.whatsappHelp'))} discordUrl={DISCORD_INVITE_URL} githubUrl={GITHUB_URL} />
       <div className="flex justify-end">
         <Button type="button" size="sm" onClick={close}>
           {t('onboarding.startPublishing')}

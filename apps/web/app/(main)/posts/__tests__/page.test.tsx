@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach, onTestFinished } from 'vitest';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -9,6 +9,9 @@ window.HTMLElement.prototype.hasPointerCapture = () => false;
 window.HTMLElement.prototype.setPointerCapture = () => {};
 window.HTMLElement.prototype.releasePointerCapture = () => {};
 
+vi.mock('@/lib/video-scripts-client', () => ({
+  useDraftScriptsQuery: () => ({ data: { scripts: [], truncated: false }, isLoading: false, isError: false }),
+}));
 vi.mock('@/lib/api', () => ({
   useSchedulesQuery: vi.fn(),
   usePersonaListQuery: vi.fn(),
@@ -18,6 +21,9 @@ vi.mock('@/lib/social-accounts-queries', () => ({
   useSocialAccountsQuery: vi.fn(),
 }));
 
+vi.mock('@/lib/access-query', () => ({
+  useAccessQuery: vi.fn(() => ({ data: { active: true, endsAt: '2030-01-01T00:00:00.000Z', reason: 'beta' } })),
+}));
 vi.mock('@/lib/schedule-range', () => ({
   RANGE_MAX_SLOTS: 1000,
   useScheduleRangeQuery: vi.fn(),
@@ -36,7 +42,12 @@ vi.mock('next/image', () => ({
 const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
-  useRouter: vi.fn(() => ({ push: pushMock })),
+  useRouter: vi.fn(() => ({ push: pushMock, replace: vi.fn() })),
+  usePathname: vi.fn(() => '/posts'),
+  useSearchParams: () => new URLSearchParams('tab=calendario'),
+}));
+vi.mock('@/lib/pipeline-client', () => ({
+  usePipelinePostsQuery: () => ({ data: { posts: [], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -59,7 +70,6 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import PostsPage from '../page';
-import { buildMonthGrid, gridRange } from '../calendar-days';
 import { postsCalendarStrings } from '@/lib/i18n/posts-calendar-i18n';
 import { useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
 import {
@@ -67,6 +77,7 @@ import {
   usePersonaListQuery,
 } from '@/lib/api';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
+import { useAccessQuery } from '@/lib/access-query';
 
 const SCHEDULE = {
   id: 's1',
@@ -159,6 +170,16 @@ beforeEach(() => {
 const dayPanelCardText = (text: string) =>
   screen.getAllByText(text).find((element) => element.closest('a') !== null);
 
+const openDay = async (name: string) => {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await screen.findByRole('dialog');
+};
+
+const closeDayPanel = async () => {
+  fireEvent.click(screen.getByRole('button', { name: 'posts.calendarDayPanelClose' }));
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+};
+
 const calendarCard = () => document.querySelector('[data-calendar-card]') as HTMLElement;
 
 afterEach(() => {
@@ -173,9 +194,10 @@ describe('posts calendar load failure copy', () => {
 });
 
 describe('PostsPage', () => {
-  it("opens on the calendar with today's posts below it: title, persona, status and network glyphs", async () => {
+  it("opens today's posts in the side panel on a day click: title, persona, status and network glyphs", async () => {
     const user = userEvent.setup();
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(dayPanelCardText('Viva Leve')).toBeInTheDocument();
@@ -185,12 +207,12 @@ describe('PostsPage', () => {
     expect(row.querySelectorAll('[role="img"]')).toHaveLength(2);
     expect(row.querySelector('[aria-label="youtube"]')).not.toBeNull();
     expect(row.querySelector('[aria-label="instagram"]')).not.toBeNull();
+    await closeDayPanel();
     await user.click(screen.getByLabelText('posts.filterPersona'));
     expect(screen.getByRole('option', { name: 'Viva Leve' })).toBeInTheDocument();
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
   });
 
-  it('shows the account notice on a publishing card before the slot is finished', () => {
+  it('shows the account notice on a publishing card before the slot is finished', async () => {
     mockQueries({
       upcoming: [
         {
@@ -210,14 +232,16 @@ describe('PostsPage', () => {
       ],
     });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(screen.getByRole('alert')).toHaveTextContent('posts.userNoticeEmail');
     expect(screen.queryByText('raw upstream must not render')).not.toBeInTheDocument();
   });
 
-  it('labels a slot from a persona-less schedule as "no persona", not a removed persona', () => {
+  it('labels a slot from a persona-less schedule as "no persona", not a removed persona', async () => {
     mockQueries({ schedules: [{ ...SCHEDULE, personaId: null }] });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(dayPanelCardText('posts.noPersona')).toBeInTheDocument();
@@ -233,7 +257,7 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.sidebarCalendars')).not.toBeInTheDocument();
   });
 
-  it('keeps every persona’s posts on the one calendar, with no persona toggles to switch off', () => {
+  it('keeps every persona’s posts on the one calendar, with no persona toggles to switch off', async () => {
     mockQueries({
       range: [
         UPCOMING_SLOT,
@@ -246,6 +270,7 @@ describe('PostsPage', () => {
       ],
     });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(dayPanelCardText('Second topic')).toBeInTheDocument();
@@ -254,8 +279,9 @@ describe('PostsPage', () => {
     expect(screen.queryAllByRole('switch')).toHaveLength(0);
   });
 
-  it('reads title first, then persona, time and networks, with the status chip last', () => {
+  it('reads title first, then persona, time and networks, with the status chip last', async () => {
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     const row = dayPanelCardText('Upcoming topic')?.closest('a');
     expect(row).not.toBeNull();
@@ -283,8 +309,60 @@ describe('PostsPage', () => {
     await user.click(screen.getByRole('option', { name: 'LinkedIn' }));
 
     expect(screen.getByText('posts.filterMonthEmptyTitle')).toBeInTheDocument();
-    expect(screen.getByText('posts.calendarMonthHeading')).toBeInTheDocument();
+    expect(document.querySelector('section[aria-live="polite"]')).toBeNull();
     expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
+  });
+
+  it('filters the calendar to posts awaiting approval', async () => {
+    mockQueries({
+      range: [
+        { ...UPCOMING_SLOT, id: 'u1', slotAt: '2030-06-01T10:00:00.000Z', title: 'Upcoming topic', status: 'ready' },
+        { ...UPCOMING_SLOT, id: 'a1', slotAt: '2030-06-01T09:00:00.000Z', title: 'Held topic', status: 'awaiting_approval' },
+        { ...PUBLISHED_SLOT, id: 'r1', slotAt: '2030-06-01T11:00:00.000Z', title: 'Published topic' },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<PostsPage />);
+
+    const held = screen.getByRole('button', { name: /Held topic/ });
+    expect(held).toHaveAttribute('data-awaiting-approval', 'true');
+    expect(held.className).toContain('bg-event-yellow-bg');
+    expect(held.querySelector('.bg-event-yellow-border')).not.toBeNull();
+    expect(held.querySelector('[data-awaiting-approval-icon]')).not.toBeNull();
+    expect(held).toHaveAccessibleName(expect.stringContaining('posts.statusAwaitingApproval'));
+    const ready = screen.getByRole('button', { name: /Upcoming topic/ });
+    expect(ready).not.toHaveAttribute('data-awaiting-approval');
+    expect(ready.className).not.toContain('bg-event-yellow-bg');
+
+    await user.click(screen.getByLabelText('posts.filterStatus'));
+    await user.click(screen.getByRole('option', { name: 'posts.groupAwaitingApproval' }));
+
+    expect(screen.getByRole('button', { name: /Held topic/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Upcoming topic/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Published topic/ })).not.toBeInTheDocument();
+    await openDay('Saturday, June 1');
+    expect(dayPanelCardText('Held topic')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
+  });
+
+  it('filters slots by status', async () => {
+    mockQueries({
+      range: [
+        { ...UPCOMING_SLOT, id: 'u1', slotAt: '2030-06-01T10:00:00.000Z', title: 'Upcoming topic' },
+        { ...PUBLISHED_SLOT, id: 'r1', slotAt: '2030-06-01T11:00:00.000Z', title: 'Published topic' },
+        { ...FAILED_SLOT, id: 'r2', slotAt: '2030-06-01T12:00:00.000Z', title: 'Failed topic' },
+      ],
+    });
+    const user = userEvent.setup();
+    render(<PostsPage />);
+
+    await user.click(screen.getByLabelText('posts.filterStatus'));
+    await user.click(screen.getByRole('option', { name: 'posts.groupFailed' }));
+
+    await openDay('Saturday, June 1');
+    expect(dayPanelCardText('Failed topic')).toBeInTheDocument();
+    expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
+    expect(screen.queryByText('Published topic')).not.toBeInTheDocument();
   });
 
   it('shows the filter empty state, not the day empty state, when a filter empties the selected day', async () => {
@@ -300,16 +378,19 @@ describe('PostsPage', () => {
       ],
     });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
+    await closeDayPanel();
 
     const selects = screen.getAllByRole('combobox');
     await user.click(selects[0]);
     await user.click(screen.getByRole('option', { name: 'Instagram' }));
 
+    await openDay('Saturday, June 1');
     expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
     expect(screen.getByText('posts.filterMonthEmptyTitle')).toBeInTheDocument();
-    const daySection = screen.getByText('posts.filterMonthEmptyTitle').closest('section');
-    expect(within(daySection as HTMLElement).getByRole('button', { name: 'posts.clearFilters' })).toBeInTheDocument();
+    const dayPanel = screen.getByText('posts.filterMonthEmptyTitle').closest('[role="dialog"]');
+    expect(within(dayPanel as HTMLElement).getByRole('button', { name: 'posts.clearFilters' })).toBeInTheDocument();
     expect(screen.queryByText('posts.calendarDayNone')).not.toBeInTheDocument();
   });
 
@@ -326,6 +407,7 @@ describe('PostsPage', () => {
     expect(screen.getAllByRole('button', { name: 'posts.clearFilters' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'posts.clearFilters' }));
     expect(selects[0]).toHaveTextContent('posts.allProviders');
+    await openDay('Saturday, June 1');
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'posts.clearFilters' })).not.toBeInTheDocument();
   });
@@ -338,6 +420,7 @@ describe('PostsPage', () => {
     await user.click(selects[1]);
     await user.click(screen.getByRole('option', { name: 'Viva Leve' }));
 
+    await openDay('Saturday, June 1');
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
   });
 
@@ -381,7 +464,9 @@ describe('PostsPage', () => {
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
   });
 
-  it('shows the month empty state with a next step when the shown month has no posts', () => {
+  it('shows the month empty state with a next step on a phone when the shown month has no posts', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined })));
+    onTestFinished(() => { vi.unstubAllGlobals(); });
     mockQueries({ range: [] });
     render(<PostsPage />);
 
@@ -443,6 +528,8 @@ describe('PostsPage', () => {
     await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
     expect(screen.getByText('posts.calendarMonthEmptyTitle')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await openDay('Saturday, June 1');
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('posts.calendarDayHeading');
   });
@@ -471,11 +558,49 @@ describe('PostsPage', () => {
     expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(42);
   });
 
-  it('puts the day panel beside the calendar on wide screens', () => {
+  it('shows only the calendar until a day is clicked on a wide screen', () => {
     render(<PostsPage />);
-    const layout = document.querySelector('[data-calendar-card]')?.closest('.xl\\:grid');
-    expect(layout).not.toBeNull();
-    expect(layout?.querySelector('section')).toHaveTextContent('Upcoming topic');
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(document.querySelector('section[aria-live="polite"]')).toBeNull();
+    expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
+  });
+
+  it('opens the clicked day in a dialog named by its date, and closes it on Escape', async () => {
+    const user = userEvent.setup();
+    render(<PostsPage />);
+
+    await openDay('Saturday, June 1');
+    const panel = await screen.findByRole('dialog', { name: 'posts.calendarDayHeading' });
+    expect(within(panel).getByText('Upcoming topic')).toBeInTheDocument();
+    expect(within(panel).getByText('posts.calendarDayPostCountOne')).toBeInTheDocument();
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('stays on the shown month when the clicked day number belongs to a week starting in the previous month', async () => {
+    render(<PostsPage />);
+
+    await openDay('Saturday, June 1');
+
+    expect(vi.mocked(useScheduleRangeQuery).mock.calls.at(-1)?.[0]).toBe('2030-06');
+  });
+
+  it('says an empty month in one line on a wide screen, without a card pushing the calendar down', async () => {
+    const user = userEvent.setup();
+    render(<PostsPage />);
+
+    await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
+
+    expect(screen.getByText('posts.calendarMonthEmptyTitle').tagName).toBe('P');
+    expect(document.querySelector('section[aria-live="polite"]')).toBeNull();
+    expect(screen.queryByText('posts.calendarMonthEmptyHint')).not.toBeInTheDocument();
+  });
+
+  it('does not cap the page width, so the calendar uses the whole window', () => {
+    const { container } = render(<PostsPage />);
+    expect(container.innerHTML).not.toContain('max-w-6xl');
   });
 
   it('shows the error state when the personas query fails', () => {
@@ -489,9 +614,7 @@ describe('PostsPage', () => {
     render(<PostsPage />);
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('posts.loadErrorSupporting');
-    const sideNote = document.querySelector('[data-day-unavailable-note]');
-    expect(sideNote).not.toBeNull();
-    expect(within(sideNote as HTMLElement).getByText('posts.loadErrorSideQuiet')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('shows the error state when an account query fails', () => {
@@ -521,6 +644,57 @@ describe('PostsPage', () => {
     expect(accountsRefetch).toHaveBeenCalledTimes(1);
   });
 
+  it('refetches the schedule joins when the calendar returns a slot of a schedule it does not know yet', () => {
+    const schedulesRefetch = vi.fn();
+    const personasRefetch = vi.fn();
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [UPCOMING_SLOT, { ...UPCOMING_SLOT, id: 'u2', scheduleId: 's-new', title: 'New schedule topic' }], truncated: false },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: [SCHEDULE], isLoading: false, isError: false, refetch: schedulesRefetch } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({
+      data: [{ id: 'p1', name: 'Viva Leve' }],
+      isLoading: false,
+      isError: false,
+      refetch: personasRefetch,
+    } as never);
+
+    render(<PostsPage />);
+
+    expect(schedulesRefetch).toHaveBeenCalledTimes(1);
+    expect(personasRefetch).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not refetch the schedule joins while every calendar slot belongs to a known schedule', async () => {
+    const schedulesRefetch = vi.fn();
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: [SCHEDULE], isLoading: false, isError: false, refetch: schedulesRefetch } as never);
+
+    render(<PostsPage />);
+    await openDay('Saturday, June 1');
+
+    expect(dayPanelCardText('Upcoming topic')).toBeDefined();
+    expect(schedulesRefetch).not.toHaveBeenCalled();
+  });
+
+  it('does not refetch the schedule joins for an unknown schedule while the joins are still loading', () => {
+    const schedulesRefetch = vi.fn();
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [{ ...UPCOMING_SLOT, scheduleId: 's-new' }], truncated: false },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: schedulesRefetch } as never);
+
+    render(<PostsPage />);
+
+    expect(schedulesRefetch).not.toHaveBeenCalled();
+  });
+
   it('moves "today" past midnight without a reload', async () => {
     const user = userEvent.setup();
     const { rerender } = render(<PostsPage />);
@@ -537,6 +711,7 @@ describe('PostsPage', () => {
     expect(nextTodayButton()?.className.split(/\s+/)).toContain('bg-primary');
     expect(todayButton()?.className.split(/\s+/)).not.toContain('bg-primary');
     await user.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
+    await openDay('Sunday, June 2');
     expect(screen.getByText('posts.calendarDayNone')).toBeInTheDocument();
     expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
   });
@@ -586,8 +761,9 @@ describe('PostsPage', () => {
 });
 
 describe('PostsPage card links', () => {
-  it("links today's calendar cards to their detail page", () => {
+  it("links today's calendar cards to their detail page", async () => {
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     const detailLink = screen.getAllByRole('link', { name: 'posts.cardOpenDetail' }).find((link) => link.getAttribute('href') === '/posts/u1');
     expect(detailLink).toBeDefined();
@@ -596,21 +772,23 @@ describe('PostsPage card links', () => {
 });
 
 describe('PostsPage card progress', () => {
-  it('shows no progress bar on a ready card', () => {
+  it('shows no progress bar on a ready card', async () => {
     mockQueries({
       upcoming: [{ ...UPCOMING_SLOT, id: 'a1', status: 'ready', title: 'Ready topic' }],
     });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('Ready topic')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
-  it('shows no progress bar on a publishing card', () => {
+  it('shows no progress bar on a publishing card', async () => {
     mockQueries({
       upcoming: [{ ...UPCOMING_SLOT, id: 'p1', status: 'publishing', title: 'Publishing topic' }],
     });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('Publishing topic')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
@@ -618,17 +796,18 @@ describe('PostsPage card progress', () => {
 });
 
 describe('PostsPage fallbacks', () => {
-  it('renders the pending badge style for an unknown slot status', () => {
+  it('renders the pending badge style for an unknown slot status', async () => {
     mockQueries({
       upcoming: [{ ...UPCOMING_SLOT, id: 'u9', status: 'weird_status', topic: 'Weird topic' }],
     });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     const badge = within(dayPanelCardText('Upcoming topic')?.closest('a') as HTMLElement).getByText('posts.groupScheduled');
     expect(badge.className).toContain('bg-line');
   });
 
-  it('shows no progress bar on a publishing or a ready card', () => {
+  it('shows no progress bar on a publishing or a ready card', async () => {
     const readySlot = {
       ...UPCOMING_SLOT,
       id: 'u7',
@@ -643,20 +822,22 @@ describe('PostsPage fallbacks', () => {
     };
     mockQueries({ upcoming: [readySlot, publishingSlot] });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('Ready topic')).toBeInTheDocument();
     expect(dayPanelCardText('Publishing topic')).toBeInTheDocument();
     expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
   });
 
-  it('falls back to the persona placeholder for slots whose persona is gone', () => {
+  it('falls back to the persona placeholder for slots whose persona is gone', async () => {
     mockQueries({ schedules: [{ ...SCHEDULE, personaId: 'p-gone' }] });
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     expect(dayPanelCardText('posts.personaFallback')).toBeInTheDocument();
   });
 
-  it('draws at most three network glyphs per row, whatever the schedule targets', () => {
+  it('draws at most three network glyphs per row, whatever the schedule targets', async () => {
     mockQueries();
     const accounts = ['Alpha One', 'Beta Two', 'Gamma Three', 'Delta Four', 'Epsilon Five'].map(
       (name, i) => ({ provider: 'youtube', channelId: `ch${i}`, channelName: name }),
@@ -671,6 +852,7 @@ describe('PostsPage fallbacks', () => {
       refetch: vi.fn(),
     } as never);
     render(<PostsPage />);
+    await openDay('Saturday, June 1');
 
     const row = dayPanelCardText('Upcoming topic')?.closest('a') as HTMLElement;
     expect(row.querySelectorAll('[role="img"]')).toHaveLength(3);
@@ -723,7 +905,7 @@ describe('PostsPage calendar view', () => {
     expect(pushMock).toHaveBeenCalledWith('/posts/c5');
   });
 
-  it('selects today and lists its posts when go-to-today is clicked in the open month', async () => {
+  it('returns the selection to today on go-to-today without opening the panel', async () => {
     mockQueries({ range: rangeSlots });
     const user = userEvent.setup();
     render(<PostsPage />);
@@ -733,8 +915,10 @@ describe('PostsPage calendar view', () => {
     expect(dayPanelCardText('Calendar upcoming')).toBeInTheDocument();
     expect(dayPanelCardText('Today slot')).toBeUndefined();
 
+    await closeDayPanel();
     await user.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
-    expect(dayPanelCardText('Today slot')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.calendarGoToToday' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('reads the visible 6-week grid as one range', () => {
@@ -749,12 +933,11 @@ describe('PostsPage calendar view', () => {
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
   });
 
-  it('lists the selected day posts below the calendar, past and future together', async () => {
+  it('lists the selected day posts in the panel, past and future together', async () => {
     mockQueries({ range: rangeSlots });
     const user = userEvent.setup();
     render(<PostsPage />);
 
-    expect(dayPanelCardText('Today slot')).toBeInTheDocument();
     const day5 = screen.getByRole('button', { name: 'Wednesday, June 5' });
     await user.click(day5);
 
@@ -816,25 +999,34 @@ describe('PostsPage calendar view', () => {
 
     const alert = screen.getByRole('alert');
     expect(alert).toHaveTextContent('posts.loadErrorCalendar');
-    expect(within(alert).queryByText('posts.loadErrorSideQuiet')).not.toBeInTheDocument();
-    expect(document.querySelector('[data-day-unavailable-note]')).toBeNull();
     expect(document.querySelector('[data-calendar-unavailable-side-note]')).toBeNull();
     expect(screen.getByText('posts.subtitleLoadError')).toBeInTheDocument();
     expect(screen.queryByText('posts.subtitle')).not.toBeInTheDocument();
     expect(screen.queryByTestId('load-error-side-panel')).not.toBeInTheDocument();
   });
 
-  it('clicking an outside day selects it and moves the shown month to it', async () => {
+  it('draws only the days of the shown month, with no month name inside a cell', () => {
+    mockQueries({ range: [...rangeSlots, { ...UPCOMING_SLOT, id: 'out', slotAt: '2030-07-01T12:00:00.000Z', title: 'Next month post' }] });
+    render(<PostsPage />);
+
+    const dates = [...document.querySelectorAll<HTMLElement>('[data-date]')].map((cell) => cell.dataset.date);
+    expect(dates).toHaveLength(30);
+    expect(dates.every((date) => date?.startsWith('2030-06-'))).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Monday, July 1' })).not.toBeInTheDocument();
+    expect(within(calendarCard()).queryByText('Next month post')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Saturday, June 1' }).textContent).toBe('1');
+    expect(document.querySelectorAll('[data-month-week]')).toHaveLength(6);
+  });
+
+  it('draws as many week rows as the next month needs after navigating', async () => {
     mockQueries({ range: rangeSlots });
     const user = userEvent.setup();
     render(<PostsPage />);
 
-    const july1 = screen.getByRole('button', { name: 'Monday, July 1' });
-    expect(july1.className.split(/\s+/)).toContain('text-muted-foreground');
-    await user.click(july1);
+    await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
 
-    expect(within(calendarCard()).getByText(/July 2030/)).toBeInTheDocument();
-    expect(vi.mocked(useScheduleRangeQuery).mock.calls.at(-1)?.[0]).toBe('2030-07');
+    expect(document.querySelectorAll('[data-date]')).toHaveLength(31);
+    expect(document.querySelectorAll('[data-month-week]')).toHaveLength(5);
   });
 
   it('month navigation leaves no day selected in a month without posts', async () => {
@@ -844,13 +1036,13 @@ describe('PostsPage calendar view', () => {
 
     await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
     expect(within(calendarCard()).getByText(/July 2030/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent('posts.calendarMonthHeading');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(screen.queryByText('posts.calendarDayHeading')).not.toBeInTheDocument();
     expect(screen.getByText('posts.calendarMonthEmptyTitle')).toBeInTheDocument();
     expect(vi.mocked(useScheduleRangeQuery).mock.calls.at(-1)?.[0]).toBe('2030-07');
   });
 
-  it("month navigation selects the month's first day with posts, and today back in today's month", async () => {
+  it('month navigation keeps the panel closed and the next day click lists that day', async () => {
     const julySlots = [
       { ...UPCOMING_SLOT, id: 'j2', slotAt: '2030-07-20T12:00:00.000Z', title: 'July later' },
       { ...UPCOMING_SLOT, id: 'j1', slotAt: '2030-07-09T12:00:00.000Z', title: 'July first' },
@@ -860,10 +1052,11 @@ describe('PostsPage calendar view', () => {
     render(<PostsPage />);
 
     await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
-    expect(dayPanelCardText('July first')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.calendarPrevMonth' }));
-    expect(dayPanelCardText('Today slot')).toBeInTheDocument();
+    await openDay('Tuesday, July 9');
+    expect(dayPanelCardText('July first')).toBeInTheDocument();
+    expect(dayPanelCardText('July later')).toBeUndefined();
   });
 
   it('shows the generic failure label on a failed card, never the raw error text', async () => {
@@ -900,33 +1093,6 @@ describe('PostsPage calendar view', () => {
     expect(card?.querySelector('[data-thumb]')).toBeNull();
   });
 
-  it('disables the refresh button while a refetch is in flight', () => {
-    vi.mocked(useScheduleRangeQuery).mockReturnValue({
-      data: { slots: [UPCOMING_SLOT], truncated: false },
-      isLoading: false,
-      isFetching: true,
-      isError: false,
-      refetch: vi.fn(),
-    } as never);
-    render(<PostsPage />);
-
-    for (const button of screen.getAllByRole('button', { name: 'posts.refresh' })) {
-      expect(button).toBeDisabled();
-    }
-  });
-
-  it('refetches the has-any-post read too when the month is empty', async () => {
-    mockQueries({ range: [] });
-    const hasAnyRefetch = vi.fn();
-    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: false, isLoading: false, isError: false, refetch: hasAnyRefetch } as never);
-    const user = userEvent.setup();
-    render(<PostsPage />);
-
-    const refresh = screen.getAllByRole('button', { name: 'posts.refresh' })[0];
-    await user.click(refresh as HTMLElement);
-    expect(hasAnyRefetch).toHaveBeenCalledTimes(1);
-  });
-
   it('shows a bare recovery frame on a load error with a single in-card retry and no day-selection copy', async () => {
     mockQueries();
     const refetch = vi.fn();
@@ -937,10 +1103,8 @@ describe('PostsPage calendar view', () => {
     const alert = screen.getByRole('alert');
     expect(within(alert).getByText('posts.loadErrorCalendar')).toBeInTheDocument();
     expect(within(alert).queryByText('posts.loadErrorRetryHint')).not.toBeInTheDocument();
-    expect(within(alert).queryByText('posts.loadErrorSideQuiet')).not.toBeInTheDocument();
     expect(alert.closest('[data-calendar-card]')).not.toBeNull();
     expect(screen.getByText('posts.subtitleLoadError')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'posts.refresh' })).not.toBeInTheDocument();
     const retry = within(alert).getByRole('button', { name: 'posts.loadErrorRetry' });
     await user.click(retry);
     expect(refetch).toHaveBeenCalledTimes(1);
@@ -950,7 +1114,6 @@ describe('PostsPage calendar view', () => {
     expect(document.querySelector('[data-calendar-grid-outline]')).not.toBeInTheDocument();
     expect(screen.queryByText('posts.calendarDayHeading')).not.toBeInTheDocument();
     expect(screen.queryByText('posts.calendarMonthHeading')).not.toBeInTheDocument();
-    expect(document.querySelector('[data-day-unavailable-note]')).toBeNull();
     expect(screen.queryAllByRole('button', { name: 'posts.loadErrorRetry' })).toHaveLength(1);
     expect(document.querySelector('[data-calendar-unavailable-frame]')).not.toBeNull();
     expect(document.querySelector('[data-calendar-load-error-empty]')).not.toBeNull();
@@ -962,7 +1125,6 @@ describe('PostsPage calendar view', () => {
     expect(loadError?.className).not.toMatch(/bg-warning\/12/);
     expect(loadError?.closest('[data-calendar-card]')?.className).toMatch(/border-line/);
     expect(document.querySelector('[data-load-error-banner="true"]')).toBeNull();
-    expect(alert.closest('.xl\\:col-span-2')).not.toBeNull();
     expect(retry.className).toMatch(/bg-brand/);
     expect(retry.className).toMatch(/text-white/);
     expect(retry.className).toMatch(/min-h-10/);
@@ -977,7 +1139,11 @@ describe('PostsPage calendar view', () => {
       refetch: vi.fn(),
     } as never);
     render(<PostsPage />);
-    for (const select of [screen.getByLabelText('posts.filterProvider'), screen.getByLabelText('posts.filterPersona')]) {
+    for (const select of [
+      screen.getByLabelText('posts.filterProvider'),
+      screen.getByLabelText('posts.filterPersona'),
+      screen.getByLabelText('posts.filterStatus'),
+    ]) {
       expect(select).toBeDisabled();
       expect(select.className.split(/\s+/)).toContain('saturate-50');
       expect(select.className.split(/\s+/)).toContain('[&>svg]:hidden');
@@ -985,16 +1151,6 @@ describe('PostsPage calendar view', () => {
     }
   });
 
-  it('hides the header refresh on a load error so only the in-card retry remains', () => {
-    const { unmount } = render(<PostsPage />);
-    expect(screen.getAllByRole('button', { name: 'posts.refresh' }).length).toBeGreaterThanOrEqual(1);
-    unmount();
-    vi.mocked(useScheduleRangeQuery).mockReturnValue({ data: undefined, isLoading: false, isFetching: false, isError: true, refetch: vi.fn() } as never);
-    render(<PostsPage />);
-    expect(screen.queryByRole('button', { name: 'posts.refresh' })).not.toBeInTheDocument();
-    expect(screen.getByTestId('new-post-button')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.loadErrorRetry' })).toBeInTheDocument();
-  });
 });
 
 describe('PostsPage day pick on a phone', () => {
@@ -1027,7 +1183,7 @@ describe('PostsPage day pick on a phone', () => {
   });
 });
 
-describe('PostsPage week view', () => {
+describe('PostsPage on a phone', () => {
   const mobileMatchMedia = (query: string) => ({
     matches: query === '(max-width: 767px)',
     media: query,
@@ -1049,26 +1205,6 @@ describe('PostsPage week view', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
-  });
-
-  it('opens the month view on a wide screen, with the view switcher', () => {
-    render(<PostsPage />);
-
-    expect(screen.getByRole('button', { name: 'posts.calendarPrevMonth' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'posts.calendarPrevWeek' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.calendarViewMonth' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.calendarViewWeek' })).toBeInTheDocument();
-  });
-
-  it('opens the month view on a narrow screen, with the view switcher', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevMonth' })).toBeInTheDocument(),
-    );
-    expect(screen.getByRole('button', { name: 'posts.calendarViewMonth' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.calendarViewWeek' })).toBeInTheDocument();
   });
 
   it('lists the selected day below the month grid on a narrow screen', async () => {
@@ -1098,243 +1234,15 @@ describe('PostsPage week view', () => {
     expect(within(accountEmpty as HTMLElement).getByRole('link', { name: 'posts.newPostAction' })).toBeInTheDocument();
   });
 
-  it('puts the day panel below the week grid on a narrow screen, once a day is tapped', async () => {
+  it('scrolls the day panel into view after a day pick', async () => {
     vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
     render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    expect(columns).toHaveLength(7);
-    fireEvent.click(columns[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-    const panel = document.querySelector('section[aria-live="polite"]') as HTMLElement;
-    const card = document.querySelector('[data-calendar-card]') as HTMLElement;
-    const calendarWrap = card.parentElement as HTMLElement;
-    expect(panel.className).toContain('order-2');
-    expect(calendarWrap.nextElementSibling).toBe(panel);
-    expect(screen.getByText('posts.dayPanelSwitchHint')).toBeInTheDocument();
-  });
+    fireEvent.click(screen.getByRole('button', { name: 'Sunday, June 2' }));
 
-  it('collapses the day panel when the same day is tapped again', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const columnsOf = () => {
-      const grid = document.querySelector('[data-posts-calendar-week]');
-      if (grid === null) throw new Error('week grid not rendered');
-      return grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    };
-    fireEvent.click(columnsOf()[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-    fireEvent.click(columnsOf()[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
-    expect(document.querySelector('section[aria-live="polite"]')).not.toBeInTheDocument();
-  });
-
-  it('keeps today\'s day panel open from the Hoje button on a narrow screen, never toggling it shut', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    fireEvent.click(columns[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarGoToToday' }));
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-  });
-
-  it('switches the day panel to another day on tap', async () => {
-    const maySlot = { ...UPCOMING_SLOT, id: 'u2', slotAt: '2030-05-28T10:00:00.000Z', title: 'May topic' };
-    mockQueries({ range: [UPCOMING_SLOT, maySlot] });
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const columnsOf = () => {
-      const grid = document.querySelector('[data-posts-calendar-week]');
-      if (grid === null) throw new Error('week grid not rendered');
-      return grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    };
-    fireEvent.click(columnsOf()[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-    fireEvent.click(columnsOf()[2]);
-    expect(dayPanelCardText('May topic')).toBeInTheDocument();
-    expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
-  });
-
-  it('shows the tapped day as a summarized card: one line per video, no thumbnails', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    fireEvent.click(columns[6]);
-    const panel = document.querySelector('section[aria-live="polite"]') as HTMLElement;
-    expect(panel.querySelector('video')).toBeNull();
-    expect(within(panel).getByText('Upcoming topic')).toBeInTheDocument();
-    expect(within(panel).getByText('Viva Leve')).toBeInTheDocument();
-    expect(within(panel).getByText('posts.groupScheduled')).toBeInTheDocument();
-    const heading = panel.querySelector('h2') as HTMLElement;
-    expect(heading.textContent).toBe('Saturday, Jun 1 · posts.calendarDayPostCountOne');
-  });
-
-  it('switches to the week view from the desktop switcher', async () => {
-    render(<PostsPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-  });
-
-  it('moves the month cursor with the shown week so the range read stays within the API span', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarNextWeek' })).toBeInTheDocument(),
-    );
-    for (let i = 0; i < 6; i++) {
-      fireEvent.click(screen.getByRole('button', { name: 'posts.calendarNextWeek' }));
-    }
-    const calls = vi.mocked(useScheduleRangeQuery).mock.calls;
-    const last = calls[calls.length - 1];
-    const expected = gridRange(buildMonthGrid(2030, 6, 0));
-    expect(last).toEqual(['2030-07', expected.from, expected.to, true]);
-  });
-
-  it('keeps the range read within the API span when browsing many weeks ahead', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarNextWeek' })).toBeInTheDocument(),
-    );
-    for (let i = 0; i < 10; i++) {
-      fireEvent.click(screen.getByRole('button', { name: 'posts.calendarNextWeek' }));
-    }
-    const calls = vi.mocked(useScheduleRangeQuery).mock.calls;
-    const last = calls[calls.length - 1];
-    const spanDays = (Date.parse(last[2] as string) - Date.parse(last[1] as string)) / 86400000;
-    expect(spanDays).toBeLessThanOrEqual(62);
-  });
-
-  it('clears the pick when the shown week moves on, so the panel never names an abandoned day', async () => {
-    const julySlot = { ...UPCOMING_SLOT, id: 'u2', slotAt: '2030-07-08T10:00:00.000Z', title: 'July topic' };
-    mockQueries({ range: [UPCOMING_SLOT, julySlot] });
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    expect(columns).toHaveLength(7);
-    fireEvent.click(columns[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-    for (let i = 0; i < 6; i++) {
-      fireEvent.click(screen.getByRole('button', { name: 'posts.calendarNextWeek' }));
-    }
-    expect(dayPanelCardText('July topic')).toBeInTheDocument();
-  });
-
-  it('keeps the range read within the API span when switching to week from an empty month', async () => {
-    render(<PostsPage />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-    const calls = vi.mocked(useScheduleRangeQuery).mock.calls;
-    const last = calls[calls.length - 1];
-    const spanDays = (Date.parse(last[2] as string) - Date.parse(last[1] as string)) / 86400000;
-    expect(spanDays).toBeLessThanOrEqual(62);
-  });
-
-  it('shows a picked day in another month even when the cursor month has no posts', async () => {
-    const maySlot = { ...UPCOMING_SLOT, id: 'u2', slotAt: '2030-05-28T10:00:00.000Z', title: 'May topic' };
-    mockQueries({ range: [maySlot] });
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    expect(columns).toHaveLength(7);
-    fireEvent.click(columns[2]);
-    expect(dayPanelCardText('May topic')).toBeInTheDocument();
-  });
-
-  it('scrolls the day panel into view after a column pick on a narrow screen', async () => {
-    vi.stubGlobal('matchMedia', vi.fn((query: string) => ({
-      ...mobileMatchMedia(query),
-      matches: query === '(max-width: 767px)' || query === '(max-width: 639px)',
-    })));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    expect(columns).toHaveLength(7);
-    const user = userEvent.setup();
-    await user.click(columns[0]);
     expect(screen.getByText('posts.calendarDayNone')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    });
-  });
-
-  it('scrolls the day panel into view after a column pick at 700px, where only the mobile query matches', async () => {
-    vi.stubGlobal('matchMedia', vi.fn(mobileMatchMedia));
-    render(<PostsPage />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.calendarViewWeek' }));
-
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'posts.calendarPrevWeek' })).toBeInTheDocument(),
-    );
-    const grid = document.querySelector('[data-posts-calendar-week]');
-    if (grid === null) throw new Error('week grid not rendered');
-    const columns = grid.querySelectorAll('[role="group"][aria-label]:not([inert])');
-    expect(columns).toHaveLength(7);
-    const user = userEvent.setup();
-    await user.click(columns[6]);
-    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
-    await waitFor(() => {
-      expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' });
-    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(scrollIntoView).toHaveBeenCalledWith({ behavior: 'smooth', block: 'start' }));
   });
 });
 
@@ -1358,5 +1266,76 @@ describe('PostsPage calendar date hints', () => {
     render(<PostsPage />);
     const card = document.querySelector('[data-calendar-card]') as HTMLElement;
     expect(within(card).getByText('posts.unknownTitle')).toBeInTheDocument();
+  });
+});
+
+describe('PostsPage access pause', () => {
+  const access = (active: boolean, reason: 'beta' | 'subscription' | 'none' = 'beta') => ({
+    data: { active, endsAt: '2030-01-01T00:00:00.000Z', reason },
+    isPending: false,
+    isError: false,
+    refetch: vi.fn(),
+  });
+
+  it('labels a ready slot as paused when the account has no active access', async () => {
+    vi.mocked(useAccessQuery).mockReturnValue(access(false) as never);
+    render(<PostsPage />);
+    await openDay('Saturday, June 1');
+    const badge = document.querySelector('[data-status="paused"]');
+    expect(badge).not.toBeNull();
+    expect(badge).toHaveTextContent('posts.groupPaused');
+  });
+
+  it('keeps a ready slot scheduled while access is active', async () => {
+    vi.mocked(useAccessQuery).mockReturnValue(access(true) as never);
+    render(<PostsPage />);
+    await openDay('Saturday, June 1');
+    expect(document.querySelector('[data-status="paused"]')).toBeNull();
+    expect(document.querySelector('[data-status="ready"]')).not.toBeNull();
+  });
+
+  it('does nothing while the access window is still loading', async () => {
+    const refetch = vi.fn();
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [UPCOMING_SLOT], truncated: false },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch,
+    } as never);
+    vi.mocked(useAccessQuery).mockReturnValue({
+      data: undefined,
+      isPending: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    render(<PostsPage />);
+    await openDay('Saturday, June 1');
+    expect(refetch).not.toHaveBeenCalled();
+    expect(document.querySelector('[data-status="paused"]')).toBeNull();
+  });
+
+  it('paints the calendar event gray once access is gone', () => {
+    vi.mocked(useAccessQuery).mockReturnValue(access(false, 'none') as never);
+    render(<PostsPage />);
+    const card = calendarCard();
+    expect(card.querySelector('[class*="event-gray"]')).not.toBeNull();
+  });
+
+  it('refetches the range when access flips from active to inactive', () => {
+    const refetch = vi.fn();
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [UPCOMING_SLOT], truncated: false },
+      isLoading: false,
+      isFetching: false,
+      isError: false,
+      refetch,
+    } as never);
+    vi.mocked(useAccessQuery).mockReturnValue(access(true) as never);
+    const view = render(<PostsPage />);
+    expect(refetch).not.toHaveBeenCalled();
+    vi.mocked(useAccessQuery).mockReturnValue(access(false) as never);
+    view.rerender(<PostsPage />);
+    expect(refetch).toHaveBeenCalledTimes(1);
   });
 });
