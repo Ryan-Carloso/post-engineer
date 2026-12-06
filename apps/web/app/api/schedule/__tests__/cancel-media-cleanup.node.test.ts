@@ -88,7 +88,7 @@ describe('removeCancelledMediaImages', () => {
     ).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith(
       '[api/schedule] cancel could not remove stored images',
-      expect.objectContaining({ message: 'bucket gone' }),
+      expect.objectContaining({ message: 'legacy bucket: bucket gone' }),
       expect.objectContaining({ paths: ['scheduled-media/user-1/a.jpg'] }),
     );
   });
