@@ -1,0 +1,204 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
+vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
+vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+vi.mock('@/lib/rate-limit', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
+  return { ...actual, applyRateLimit: vi.fn(async () => null) };
+});
+vi.mock('@/lib/logger', () => ({
+  logger: { error: vi.fn(() => 'log-id'), warn: vi.fn(() => 'log-id'), info: vi.fn(), debug: vi.fn() },
+}));
+const posthogMock = vi.hoisted(() => ({
+  capture: vi.fn(),
+  captureAs: vi.fn(),
+  captureException: vi.fn(),
+  captureExceptionAs: vi.fn(),
+}));
+vi.mock('@/lib/posthog-server', () => ({ getPostHogServer: vi.fn(() => posthogMock) }));
+
+import { GET, PUT } from '../route';
+import { POST as enqueue } from '@/app/api/pipeline/items/route';
+import { POST as claim } from '@/app/api/pipeline/claim/route';
+import { POST as submit } from '@/app/api/pipeline/submit/route';
+import { POST as reject } from '@/app/api/pipeline/reject/route';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS } from '@/lib/rate-limit';
+import { logger } from '@/lib/logger';
+import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
+
+const USER_ID = 'user-uuid-1';
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
+const ITEM_ID = '33333333-3333-4333-8333-333333333333';
+
+const ITEM_ROW = {
+  id: ITEM_ID,
+  user_id: USER_ID,
+  persona_id: PERSONA_ID,
+  pipeline_version: 1,
+  node_id: 'ideas',
+  status: 'claimed',
+  claim_expires_at: '2026-06-01T12:15:00.000Z',
+  loop_count: 0,
+  reject_comments: [],
+  output: null,
+  created_at: '2026-06-01T12:00:00.000Z',
+  updated_at: '2026-06-01T12:00:00.000Z',
+};
+
+interface RpcResult {
+  data: unknown;
+  error: { code?: string; message?: string } | null;
+}
+
+function setup(options: {
+  auth?: { isApiKey?: boolean; personaIds?: string[] | null };
+  persona?: { data: unknown; error: unknown };
+  pipeline?: { data: unknown; error: unknown };
+  item?: { data: unknown; error: unknown };
+  rpc?: (name: string, args: Record<string, unknown>) => RpcResult;
+} = {}) {
+  const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => options.rpc?.(name, args) ?? { data: [], error: null });
+  const from = vi.fn((table: string) => {
+    const result = table === 'personas' ? options.persona : table === 'persona_pipelines' ? options.pipeline : options.item;
+    const resolved = result ?? { data: table === 'personas' ? { id: PERSONA_ID } : null, error: null };
+    const builder = {
+      select: () => builder,
+      eq: () => builder,
+      order: () => builder,
+      limit: () => builder,
+      maybeSingle: async () => resolved,
+    };
+    return builder;
+  });
+  vi.mocked(createSupabaseServiceClient).mockReturnValue({ from, rpc } as never);
+  vi.mocked(requireSupabaseSession).mockResolvedValue({
+    auth: { userId: USER_ID, accessToken: 'token', ...options.auth },
+    error: null,
+  } as never);
+  return { from, rpc };
+}
+
+function jsonRequest(url: string, body: unknown): Request {
+  return new Request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+}
+
+describe('persona pipeline routes', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(applyRateLimit).mockResolvedValue(null);
+  });
+
+  it('returns the default graph when the persona has not saved one', async () => {
+    setup({ pipeline: { data: null, error: null }, rpc: () => ({ data: [], error: null }) });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.version).toBeNull();
+    expect(body.nodes).toEqual(defaultPersonaPipelineGraph().nodes);
+    expect(body.counts).toEqual({});
+    expect(applyRateLimit).toHaveBeenCalledWith(
+      expect.any(Request),
+      CALLER_RATE_LIMITS.personaPipeline.browser,
+      USER_ID,
+    );
+  });
+
+  it('refuses a persona outside a scoped API key before reading the graph', async () => {
+    const { from } = setup({ auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] } });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PERSONA_SCOPE_DENIED' });
+    expect(from).not.toHaveBeenCalled();
+  });
+
+  it('logs a persona lookup failure and answers 500', async () => {
+    setup({ persona: { data: null, error: { code: 'XX000', message: 'db down' } } });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(500);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[GET /api/persona/pipeline] 500 Failed to load the persona.',
+      { code: 'XX000', message: 'db down' },
+      expect.objectContaining({ route: 'GET /api/persona/pipeline' }),
+    );
+  });
+
+  it('rejects a forward cycle before saving', async () => {
+    const { rpc } = setup();
+    const graph = defaultPersonaPipelineGraph();
+    graph.edges = [
+      { id: 'out', source: 'ideas', target: 'edit', kind: 'forward' },
+      { id: 'back', source: 'edit', target: 'ideas', kind: 'forward' },
+    ];
+    const response = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, ...graph }));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ error: 'graph: forward_cycle' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('saves a reject cycle that omitted the loop cap with the default of 3', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const approval = graph.nodes.find((node) => node.id === 'approve-cut');
+    if (approval === undefined) throw new Error('missing approval');
+    delete approval.config.maxLoops;
+    const { rpc } = setup({
+      rpc: () => ({ data: [{ version: 4 }], error: null }),
+    });
+    const response = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, nodes: graph.nodes, edges: graph.edges }));
+    expect(response.status).toBe(200);
+    expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.pipelineWrite, USER_ID);
+    const args = rpc.mock.calls[0]?.[1] as { p_nodes: Array<{ id: string; config: { maxLoops?: number } }> };
+    expect(args.p_nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBe(3);
+    await expect(response.json()).resolves.toMatchObject({ success: true, version: 4 });
+  });
+
+  it('claims the next item and returns nothing when the node is empty', async () => {
+    const { rpc } = setup({ rpc: () => ({ data: [ITEM_ROW], error: null }) });
+    const claimed = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    expect(claimed.status).toBe(200);
+    await expect(claimed.json()).resolves.toMatchObject({ item: { id: ITEM_ID, nodeId: 'ideas', status: 'claimed' } });
+    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'ideas', p_persona_id: PERSONA_ID }));
+
+    rpc.mockResolvedValueOnce({ data: [], error: null });
+    const empty = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    await expect(empty.json()).resolves.toEqual({ success: true, item: null });
+  });
+
+  it('answers 409 when the claim update matches no row', async () => {
+    setup({ rpc: () => ({ data: null, error: { code: 'PT409', message: 'pipeline item claim conflict' } }) });
+    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    expect(response.status).toBe(409);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_ITEM_CONFLICT' });
+    expect(logger.warn).toHaveBeenCalledWith(
+      '[POST /api/pipeline/claim] 409 The pipeline item is no longer claimed.',
+      expect.objectContaining({ code: 'PIPELINE_ITEM_CONFLICT' }),
+    );
+  });
+
+  it('does not submit an item whose persona is outside the key', async () => {
+    const { rpc } = setup({
+      auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] },
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+    });
+    const response = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, text: 'the cut' }));
+    expect(response.status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('rejects with the comment and enqueues only after the persona check', async () => {
+    const { rpc } = setup({
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: (name) => ({ data: name === 'reject_pipeline_item' ? [{ ...ITEM_ROW, status: 'ready', node_id: 'edit', loop_count: 1 }] : [ITEM_ROW], error: null }),
+    });
+    const rejected = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, comment: 'cut the intro' }));
+    expect(rejected.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('reject_pipeline_item', expect.objectContaining({ p_comment: 'cut the intro', p_item_id: ITEM_ID }));
+
+    const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, text: 'a morning idea' }));
+    expect(queued.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' } }));
+  });
+});

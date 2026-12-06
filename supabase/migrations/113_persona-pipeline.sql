@@ -462,3 +462,29 @@ revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timesta
 revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) from anon;
 revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) from authenticated;
 grant execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) to service_role;
+
+drop function if exists public.pipeline_item_counts(uuid, uuid);
+
+create or replace function public.pipeline_item_counts(
+  p_user_id uuid,
+  p_persona_id uuid
+)
+returns table (node_id text, status text, total integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select item.node_id, item.status, count(*)::integer
+  from public.persona_pipeline_items as item
+  where item.user_id = p_user_id
+    and item.persona_id = p_persona_id
+    and item.status in ('ready', 'claimed')
+  group by item.node_id, item.status
+  order by item.node_id, item.status;
+$$;
+
+revoke execute on function public.pipeline_item_counts(uuid, uuid) from public;
+revoke execute on function public.pipeline_item_counts(uuid, uuid) from anon;
+revoke execute on function public.pipeline_item_counts(uuid, uuid) from authenticated;
+grant execute on function public.pipeline_item_counts(uuid, uuid) to service_role;
