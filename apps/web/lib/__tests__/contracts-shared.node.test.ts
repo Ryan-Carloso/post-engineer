@@ -119,7 +119,7 @@ describe('contracts shared source', () => {
     const upload = readFileSync(join(root, 'apps', 'web', 'lib', 'videos', 'signed-upload.ts'), 'utf8');
     expect(upload).toContain("from '@/lib/contracts/videos'");
     expect(upload).toContain('MAX_VIDEO_UPLOAD_BYTES,');
-    expect(MAX_VIDEO_UPLOAD_BYTES).toBe(2 * 1024 * 1024 * 1024);
+    expect(MAX_VIDEO_UPLOAD_BYTES).toBe(200 * 1024 * 1024);
     expect(VIDEO_UPLOAD_CONTENT_TYPES).toEqual(['video/mp4', 'video/quicktime']);
     const issues = readFileSync(join(root, 'apps', 'web', 'app', 'api', 'media', 'publish-existing', 'validation-issues.ts'), 'utf8');
     expect(issues).toContain("export { MAX_REPORTED_ISSUES } from '@/lib/contracts/videos';");

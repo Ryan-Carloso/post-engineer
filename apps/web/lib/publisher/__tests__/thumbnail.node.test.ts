@@ -6,7 +6,7 @@ vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 import { logger } from '@/lib/logger';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
-import { SLOT_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, readyUpload } from './helpers';
+import { SLOT_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
 const THUMBNAIL_ID = 'thumb-1';
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
@@ -45,11 +45,11 @@ describe('resolveSlotThumbnail', () => {
   it('downloads the thumbnail upload and names it after its type', async () => {
     const store = makeStore({
       getVideoUpload: vi.fn(async () => thumbnailRow()),
-      downloadStorageObject: vi.fn(async () => JPEG),
+      openVideoUpload: vi.fn(async () => mediaFile(JPEG)),
     });
     const result = await resolveSlotThumbnail(store, slotWithThumbnail());
     expect(store.getVideoUpload).toHaveBeenCalledWith(THUMBNAIL_ID);
-    expect(store.downloadStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/direct-uploads/${THUMBNAIL_ID}.jpg`);
+    expect(store.openVideoUpload).toHaveBeenCalledWith(`${USER_ID}/direct-uploads/${THUMBNAIL_ID}.jpg`, 2 * 1024 * 1024);
     expect(result).toEqual({
       media: { name: 'thumbnail.jpg', bytes: JPEG, contentType: 'image/jpeg' },
       unavailable: false,
@@ -61,7 +61,7 @@ describe('resolveSlotThumbnail', () => {
   it('names a PNG thumbnail with a png extension', async () => {
     const store = makeStore({
       getVideoUpload: vi.fn(async () => thumbnailRow({ declared_content_type: 'image/png', detected_content_type: 'image/png' })),
-      downloadStorageObject: vi.fn(async () => PNG),
+      openVideoUpload: vi.fn(async () => mediaFile(PNG)),
     });
     const result = await resolveSlotThumbnail(store, slotWithThumbnail());
     expect(result.media).toMatchObject({ name: 'thumbnail.png', contentType: 'image/png' });
@@ -76,7 +76,7 @@ describe('resolveSlotThumbnail', () => {
     });
     expect(await resolveSlotThumbnail(store, noYoutube)).toEqual({ media: null, unavailable: false, uploadId: null, cleanup: null });
     expect(store.getVideoUpload).not.toHaveBeenCalled();
-    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
   });
 
   it('marks the thumbnail unavailable when the upload row is gone or belongs to another user', async () => {
@@ -100,7 +100,7 @@ describe('resolveSlotThumbnail', () => {
     const swept = await resolveSlotThumbnail(
       makeStore({
         getVideoUpload: vi.fn(async () => thumbnailRow()),
-        downloadStorageObject: vi.fn(async () => {
+        openVideoUpload: vi.fn(async () => {
           throw new Error('storage object not found in videos');
         }),
       }),
@@ -111,7 +111,7 @@ describe('resolveSlotThumbnail', () => {
 
   it('marks the thumbnail unavailable when the bytes are not the declared image', async () => {
     const result = await resolveSlotThumbnail(
-      makeStore({ getVideoUpload: vi.fn(async () => thumbnailRow()), downloadStorageObject: vi.fn(async () => PNG) }),
+      makeStore({ getVideoUpload: vi.fn(async () => thumbnailRow()), openVideoUpload: vi.fn(async () => mediaFile(PNG)) }),
       slotWithThumbnail(),
     );
     expectUnavailable(result, 'The thumbnail content does not match its content type.', { uploadId: THUMBNAIL_ID, cleanup: THUMBNAIL_CLEANUP });

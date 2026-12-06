@@ -99,7 +99,7 @@ cp apps/web/.env.example apps/web/.env
 
 | Arquivo | Finalidade | Variáveis principais |
 |---|---|---|
-| `apps/web/.env` | App web, rotas de API e agendador | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (somente servidor), `R2_ACCOUNT_ID` + `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` (Instagram/Threads/Facebook baixam o vídeo de uma URL assinada do R2), `TOKEN_ENCRYPTION_KEY` (gere com: `openssl rand -base64 32`), client ids/secrets de OAuth + redirect URIs, chaves do Stripe, `MCP_OAUTH_PRIVATE_KEY_PEM`, `DISCORD_WEBHOOK_URL` opcional, `RESEND_API_KEY` + `ACCOUNT_BREAK_FROM` opcionais, `POSTHOG_API_KEY` opcional |
+| `apps/web/.env` | App web, rotas de API e agendador | `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` (somente servidor), `R2_ACCOUNT_ID` + `R2_ACCESS_KEY_ID` + `R2_SECRET_ACCESS_KEY` (os uploads diretos assinados ficam no bucket `videos` do R2, e Instagram/Threads/Facebook baixam a mídia de uma URL assinada do R2; veja [Cloudflare R2](docs/SELF_HOSTING.md#cloudflare-r2)), `TOKEN_ENCRYPTION_KEY` (gere com: `openssl rand -base64 32`), client ids/secrets de OAuth + redirect URIs, chaves do Stripe, `MCP_OAUTH_PRIVATE_KEY_PEM`, `DISCORD_WEBHOOK_URL` opcional, `RESEND_API_KEY` + `ACCOUNT_BREAK_FROM` opcionais, `POSTHOG_API_KEY` opcional |
 
 O app falha rapidamente em caso de variáveis ausentes (sem fallbacks silenciosos)
 — veja `apps/web/.env.example` para a lista completa documentada.

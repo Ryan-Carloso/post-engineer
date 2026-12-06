@@ -2,8 +2,16 @@ import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { resolveCustomThumbnailUrl, resolveSlotMedia, signUploadPreviewUrl } from '../post-detail-media';
 import { logger } from '../logger';
+import { headR2Object } from '@/lib/storage/r2-objects';
 
 vi.mock('../logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/storage/r2-objects', () => ({
+  deleteR2Object: vi.fn(),
+  getR2Object: vi.fn(),
+  headR2Object: vi.fn(async () => null),
+  presignR2Put: vi.fn(),
+  readR2ObjectStart: vi.fn(),
+}));
 
 function fakeService(options: { upload?: unknown; signedUrl?: string | null; lookupError?: { message: string } | null }) {
   const createSignedUrl = vi.fn(async () =>
@@ -168,6 +176,29 @@ describe('resolveCustomThumbnailUrl', () => {
 
 describe('signUploadPreviewUrl', () => {
   const OWNED = { storage_path: 'user-1/direct-uploads/thumb-1.jpg', user_id: 'user-1', status: 'ready' };
+
+  it('presigns an upload held by R2 without touching Supabase Storage', async () => {
+    vi.stubEnv('R2_ACCOUNT_ID', 'acct123');
+    vi.stubEnv('R2_ACCESS_KEY_ID', 'AKIDEXAMPLE');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret-example');
+    vi.mocked(headR2Object).mockResolvedValueOnce({ sizeBytes: 3 });
+    const { service, storageFrom } = fakeService({ upload: OWNED });
+    const url = await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'thumb-1');
+    expect(url).toContain('https://acct123.r2.cloudflarestorage.com/videos/user-1/direct-uploads/thumb-1.jpg?');
+    expect(storageFrom).not.toHaveBeenCalled();
+    vi.unstubAllEnvs();
+  });
+
+  it('returns no url, without throwing, when R2 cannot be reached', async () => {
+    vi.mocked(headR2Object).mockRejectedValueOnce(new Error('R2 head failed: HTTP 500'));
+    const { service } = fakeService({ upload: OWNED });
+    expect(await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'thumb-1')).toBeNull();
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] media preview signing failed', {
+      slotId: 'slot-1',
+      bucket: 'videos',
+      error: 'R2 head failed: HTTP 500',
+    });
+  });
 
   it('signs the stored file of an upload its owner can see', async () => {
     const { service, storageFrom, createSignedUrl } = fakeService({ upload: OWNED, signedUrl: 'https://signed.test/thumb.jpg' });

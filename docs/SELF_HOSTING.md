@@ -149,6 +149,38 @@ Security notes:
 - Restrict SSH, keep the host patched, and put the database behind a firewall
   or private network.
 
+## Cloudflare R2
+
+Signed direct uploads (`publish_video` `create_upload`, and the web
+composer) and the media that Instagram, Threads and Facebook fetch live in
+an R2 bucket named `videos`.
+
+1. Create the bucket `videos` and an R2 API token with object read and
+   write access to it.
+2. Set `R2_ACCOUNT_ID`, `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY` in
+   `apps/web/.env`. Without them the upload endpoints answer
+   `503 STORAGE_NOT_CONFIGURED`.
+3. Add this CORS policy to the bucket, so the browser composer can `PUT`
+   to the presigned URL:
+
+   ```json
+   [
+     {
+       "AllowedOrigins": ["*"],
+       "AllowedMethods": ["PUT"],
+       "AllowedHeaders": ["content-type"],
+       "MaxAgeSeconds": 3600
+     }
+   ]
+   ```
+
+4. Do not add a lifecycle rule that expires `{userId}/direct-uploads/`
+   objects: a scheduled post keeps its upload until it publishes.
+
+A video upload is capped at 200 MB and an image at 8 MB. The `PUT` must
+send a `Content-Type` header equal to the `contentType` declared at
+`create_upload`.
+
 ## 4. Backups
 
 Back up regularly:
@@ -163,9 +195,9 @@ Back up regularly:
   reads the FIRST path segment (`foldername(name)[1] = auth.uid()`) — keep it
   that way, or the objects written before the per-persona folders become
   unreachable for their owner. See `supabase/README.md` for the full layout.
-- **The `videos` and `uploads` storage buckets** — the media awaiting a
-  scheduled publish. Rows point at the object path; back up the buckets with
-  Postgres.
+- **The R2 `videos` bucket and the `uploads` storage bucket (Supabase)** —
+  the media awaiting a scheduled publish. Rows point at the object path; back
+  up the buckets with Postgres.
 - **Env file** (`apps/web/.env`) — keep an encrypted copy somewhere safe; it
   contains the key needed to decrypt OAuth tokens (`TOKEN_ENCRYPTION_KEY`).
 
