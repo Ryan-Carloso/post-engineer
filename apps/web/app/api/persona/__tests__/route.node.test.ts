@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest';
+
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
 import { NextResponse } from 'next/server';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
+import { putR2Object } from '@/lib/storage/r2-objects';
 
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
@@ -67,11 +70,12 @@ function mockSupabase(overrides: {
   const inserted: Array<Record<string, unknown>> = [];
   const bindingRows: Array<Record<string, unknown>> = [];
 
+  vi.mocked(putR2Object).mockImplementation(async (key: string, _body: Uint8Array, contentType: string) => {
+    if (overrides.uploadError) throw new Error(overrides.uploadError.message);
+    uploaded.push({ path: key.replace(/^personas\//, ''), options: { contentType } });
+  });
+
   const storageFrom = {
-    upload: vi.fn(async (path: string, _body: unknown, options: { contentType: string }) => {
-      uploaded.push({ path, options });
-      return { data: { path }, error: overrides.uploadError ?? null };
-    }),
     remove: vi.fn(async () => ({ error: null })),
   };
 
@@ -487,11 +491,12 @@ function mockSupabaseForPatch(overrides: PatchOverrides = {}) {
       }
       : overrides.existing;
 
+  vi.mocked(putR2Object).mockImplementation(async (key: string, _body: Uint8Array, contentType: string) => {
+    if (overrides.uploadError) throw new Error(overrides.uploadError.message);
+    uploaded.push({ path: key.replace(/^personas\//, ''), options: { contentType } });
+  });
+
   const storageFrom = {
-    upload: vi.fn(async (path: string, _body: unknown, options: { contentType: string }) => {
-      uploaded.push({ path, options });
-      return { data: { path }, error: overrides.uploadError ?? null };
-    }),
     remove: vi.fn(async (paths: string[]) => {
       removed.push(...paths);
       return { error: null };
