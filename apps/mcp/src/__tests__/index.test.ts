@@ -20,6 +20,7 @@ vi.mock('../analytics.js', async (importOriginal) => {
 const ACTIONS: Record<string, string[]> = {
   personas: ['list', 'get', 'create', 'update', 'delete'],
   persona_media: ['get_card', 'render_prompt'],
+  persona_bible: ['get', 'set'],
   accounts: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'],
   tool_config: ['get', 'save'],
   schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot', 'retry_slot'],

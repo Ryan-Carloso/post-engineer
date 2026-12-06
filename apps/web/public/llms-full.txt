@@ -130,6 +130,8 @@ POST   /api/persona                                           create persona
 PATCH  /api/persona                                           update persona
 DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
+GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)
+PUT    /api/persona/bible                                     replace a persona's bible (null clears it)
 GET    /api/persona/identity-card                             read a persona's identity card
 POST   /api/persona/identity-card                             render the image prompt for a scene from the card
 GET    /api/persona/publishing-accounts                       get persona publishing accounts
@@ -215,10 +217,11 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 
 ## MCP tools
 
-12 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+13 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
 - `personas` — List, read, create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `list`, `get`, `create`, `update`, `delete`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
+- `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `set`.
 - `accounts` — List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards`.
 - `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`.
 - `posts` — List published posts and read one. Actions: `list`, `get`.

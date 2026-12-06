@@ -52,6 +52,18 @@
                     "type": "boolean",
                     "default": "false",
                     "notNull": true
+                },
+                {
+                    "name": "bible",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "bible_updated_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -63,6 +75,7 @@
             },
             "constraints": {
                 "personas_pkey": "PRIMARY KEY (id)",
+                "personas_bible_object_check": "CHECK (((bible IS NULL) OR (jsonb_typeof(bible) = 'object'::text)))",
                 "personas_visual_identity_check": "CHECK (((photo_path IS NULL) OR (avatar_url IS NULL))) NOT VALID",
                 "personas_identity_card_object_check": "CHECK (((identity_card IS NULL) OR (jsonb_typeof(identity_card) = 'object'::text)))"
             }

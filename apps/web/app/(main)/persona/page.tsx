@@ -10,6 +10,7 @@ import { usePersonaStore } from '@/lib/store';
 import { personaFormSchema } from '@/lib/persona-schema';
 import { useI18n } from '@/lib/i18n/provider';
 import { PersonaIdentityCardSection } from './persona-identity-card-section';
+import { PersonaBibleSection } from './persona-bible-section';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
 import { PersonaPageSkeleton } from './persona-page-skeleton';
@@ -90,6 +91,7 @@ const PersonaPageContent = () => {
             <PersonaAvatarSection />
           </section>
           <PersonaIdentityCardSection personaId={editingPersonaId} />
+          <PersonaBibleSection key={editingPersonaId ?? 'new'} personaId={editingPersonaId} />
           <PersonaPreferencesSection />
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
