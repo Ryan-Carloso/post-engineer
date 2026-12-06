@@ -92,10 +92,12 @@ describe('createSupabaseVideoUploadStore', () => {
   });
 
   it('surfaces an insert database error', async () => {
-    installClient({ insertError: { message: 'dup' } });
+    const client = installClient({ insertError: { message: 'dup' } });
     await expect(createSupabaseVideoUploadStore().insertUpload(ROW)).rejects.toThrow(
       'Failed to record the video upload: dup',
     );
+    expect(client.from).toHaveBeenCalledWith('video_uploads');
+    expect(client.insert).toHaveBeenCalledWith(ROW);
   });
 
   it('loads a row and an empty result', async () => {
@@ -103,16 +105,18 @@ describe('createSupabaseVideoUploadStore', () => {
     await expect(createSupabaseVideoUploadStore().getUpload(ROW.id)).resolves.toEqual(ROW);
     expect(found.eqGet).toHaveBeenCalledWith('id', ROW.id);
 
-    installClient({ get: { data: null, error: null } });
+    const empty = installClient({ get: { data: null, error: null } });
     await expect(createSupabaseVideoUploadStore().getUpload(ROW.id)).resolves.toBeNull();
+    expect(empty.eqGet).toHaveBeenCalledWith('id', ROW.id);
 
   });
 
   it('surfaces a load database error', async () => {
-    installClient({ get: { data: null, error: { message: 'down' } } });
+    const client = installClient({ get: { data: null, error: { message: 'down' } } });
     await expect(createSupabaseVideoUploadStore().getUpload(ROW.id)).rejects.toThrow(
       'Failed to load the video upload: down',
     );
+    expect(client.eqGet).toHaveBeenCalledWith('id', ROW.id);
   });
 
   it('reports whether the conditional update changed a row', async () => {
@@ -135,10 +139,12 @@ describe('createSupabaseVideoUploadStore', () => {
   });
 
   it('surfaces an update database error', async () => {
-    installClient({ update: { data: null, error: { message: 'locked' } } });
+    const client = installClient({ update: { data: null, error: { message: 'locked' } } });
     await expect(createSupabaseVideoUploadStore().updateUpload(ROW.id, 'ready', { status: 'consumed' })).rejects.toThrow(
       'Failed to update the video upload: locked',
     );
+    expect(client.eqId).toHaveBeenCalledWith('id', ROW.id);
+    expect(client.eqStatus).toHaveBeenCalledWith('status', 'ready');
   });
 
   it('lists expired pending and ready rows and an empty result', async () => {
@@ -154,23 +160,27 @@ describe('createSupabaseVideoUploadStore', () => {
     expect(listed.orderList).toHaveBeenCalledWith('expires_at', { ascending: true });
     expect(listed.limitList).toHaveBeenCalledWith(20);
 
-    installClient({ list: { data: null, error: null } });
+    const empty = installClient({ list: { data: null, error: null } });
     await expect(createSupabaseVideoUploadStore().listExpired(now, 5)).resolves.toEqual([]);
+    expect(empty.limitList).toHaveBeenCalledWith(5);
 
   });
 
   it('surfaces a list database error', async () => {
     const now = new Date('2026-11-12T01:00:00.000Z');
-    installClient({ list: { data: null, error: { message: 'scan failed' } } });
+    const client = installClient({ list: { data: null, error: { message: 'scan failed' } } });
     await expect(createSupabaseVideoUploadStore().listExpired(now, 5)).rejects.toThrow(
       'Failed to list expired video uploads: scan failed',
     );
+    expect(client.lteList).toHaveBeenCalledWith('expires_at', now.toISOString());
+    expect(client.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
   });
 
   it('answers an empty live-slot lookup without querying', async () => {
-    installClient({});
+    const client = installClient({});
     const times = await createSupabaseVideoUploadStore().listLiveSlotTimes([]);
     expect(times.size).toBe(0);
+    expect(client.from).not.toHaveBeenCalled();
   });
 
   it('deletes a row', async () => {
@@ -181,9 +191,11 @@ describe('createSupabaseVideoUploadStore', () => {
   });
 
   it('surfaces a delete database error', async () => {
-    installClient({ deleteError: { message: 'gone' } });
+    const client = installClient({ deleteError: { message: 'gone' } });
     await expect(createSupabaseVideoUploadStore().deleteUpload(ROW.id)).rejects.toThrow(
       'Failed to remove the video upload: gone',
     );
+    expect(client.from).toHaveBeenCalledWith('video_uploads');
+    expect(client.eqDelete).toHaveBeenCalledWith('id', ROW.id);
   });
 });
