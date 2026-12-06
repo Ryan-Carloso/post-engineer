@@ -15,19 +15,19 @@ interface PipelineFlowData extends Record<string, unknown> {
 
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
-const STRIPE: Record<PipelineNodeType, string> = {
-  ideas: 'bg-violet-500',
-  script: 'bg-sky-500',
-  human_approval: 'bg-amber-400',
-  generate: 'bg-rose-500',
-  edit: 'bg-blue-600',
-  schedule: 'bg-emerald-500',
+export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
+  ideas: 'bg-event-purple',
+  script: 'bg-event-blue',
+  human_approval: 'bg-event-yellow',
+  generate: 'bg-event-red',
+  edit: 'bg-event-orange',
+  schedule: 'bg-event-green',
 };
 
 function PipelineFlowCard({ data, selected }: NodeProps<PipelineFlowNode>) {
   return (
     <div className={cn('w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
-      <div className={cn('h-1.5 rounded-t-xl', STRIPE[data.nodeType])} />
+      <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
       <Handle type="target" position={Position.Left} />
       <div className="space-y-2 px-3 py-2.5">
         <div>
@@ -37,7 +37,7 @@ function PipelineFlowCard({ data, selected }: NodeProps<PipelineFlowNode>) {
         <div className="flex flex-wrap gap-1.5 text-[11px]">
           <span className="rounded-full bg-muted px-2 py-0.5 text-muted-text">{data.readyLabel}</span>
           {data.claimed > 0 ? (
-            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-amber-800">{data.claimedLabel}</span>
+            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
           ) : null}
         </div>
       </div>

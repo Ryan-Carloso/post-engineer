@@ -1,5 +1,6 @@
 'use client';
 
+import { SelectField } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
@@ -49,21 +50,22 @@ export function PipelineConfigPanel({ graph, selectedId, counts, disabled, onCha
             />
           </label>
           {selected.type === 'human_approval' ? (
-            <label className="block text-xs font-medium text-muted-text">
-              {t('personaPipeline.rejectTarget')}
-              <select
-                className={INPUT_CLASS}
+            <div className="space-y-1.5">
+              <span className="text-xs font-medium text-muted-text">{t('personaPipeline.rejectTarget')}</span>
+              <SelectField
+                value={selected.config.rejectTargetId ?? ''}
                 disabled={disabled}
                 data-testid="pipeline-reject-target"
-                value={selected.config.rejectTargetId ?? ''}
-                onChange={(event) => onRejectTarget(selected.id, event.target.value === '' ? null : event.target.value)}
-              >
-                <option value="">{t('personaPipeline.rejectNone')}</option>
-                {graph.nodes.filter((node) => node.id !== selected.id).map((node) => (
-                  <option key={node.id} value={node.id}>{t(PIPELINE_NODE_LABEL[node.type])}</option>
-                ))}
-              </select>
-            </label>
+                aria-label={t('personaPipeline.rejectTarget')}
+                options={[
+                  { value: '', label: t('personaPipeline.rejectNone') },
+                  ...graph.nodes
+                    .filter((node) => node.id !== selected.id)
+                    .map((node) => ({ value: node.id, label: t(PIPELINE_NODE_LABEL[node.type]) })),
+                ]}
+                onValueChange={(value) => onRejectTarget(selected.id, value === '' ? null : value)}
+              />
+            </div>
           ) : null}
           <div className="flex items-center justify-between gap-3">
             <span className="text-xs font-medium text-muted-text">{t('personaPipeline.captions')}</span>
@@ -95,7 +97,7 @@ export function PipelineConfigPanel({ graph, selectedId, counts, disabled, onCha
           </label>
           <p className="text-xs leading-5 text-muted-text">{t('personaPipeline.claimLeaseHint')}</p>
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-muted-text">{t('personaPipeline.inThisNode')}</p>
+            <p className="text-[11px] font-semibold tracking-[0.16em] text-muted-text uppercase">{t('personaPipeline.inThisNode')}</p>
             <p className="mt-1 text-xs text-muted-text">{t('personaPipeline.ready', { count: String(queue.ready) })} · {t('personaPipeline.claimed', { count: String(queue.claimed) })}</p>
           </div>
           <button

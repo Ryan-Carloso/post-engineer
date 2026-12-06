@@ -4,6 +4,7 @@ import { PIPELINE_NODE_TYPES, type PipelineNodeType } from '@/lib/contracts/pers
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { DRAG_TYPE } from './pipeline-canvas';
+import { PIPELINE_NODE_STRIPE } from './pipeline-flow-node';
 
 const LABEL: Record<PipelineNodeType, TranslationKey> = {
   ideas: 'personaPipeline.nodeIdeas',
@@ -14,21 +15,12 @@ const LABEL: Record<PipelineNodeType, TranslationKey> = {
   schedule: 'personaPipeline.nodeSchedule',
 };
 
-const STRIPE: Record<PipelineNodeType, string> = {
-  ideas: 'bg-violet-500',
-  script: 'bg-sky-500',
-  human_approval: 'bg-amber-400',
-  generate: 'bg-rose-500',
-  edit: 'bg-blue-600',
-  schedule: 'bg-emerald-500',
-};
-
 export function PipelinePalette({ disabled, onAdd }: { disabled: boolean; onAdd: (type: PipelineNodeType) => void }) {
   const { t } = useI18n();
   return (
     <aside className="w-52 shrink-0 space-y-3" data-testid="pipeline-palette">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-[0.16em] text-muted-text">{t('personaPipeline.paletteTitle')}</p>
+        <p className="text-xs font-semibold tracking-[0.16em] text-muted-text uppercase">{t('personaPipeline.paletteTitle')}</p>
         <p className="text-xs text-muted-text">{t('personaPipeline.paletteHint')}</p>
       </div>
       <div className="space-y-2">
@@ -46,7 +38,7 @@ export function PipelinePalette({ disabled, onAdd }: { disabled: boolean; onAdd:
             onClick={() => onAdd(type)}
             className="flex w-full items-center gap-2 rounded-xl border border-line bg-card px-3 py-2 text-left text-sm text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
-            <span className={`size-2.5 rounded-full ${STRIPE[type]}`} />
+            <span className={`size-2.5 rounded-full ${PIPELINE_NODE_STRIPE[type]}`} />
             {t(LABEL[type])}
           </button>
         ))}

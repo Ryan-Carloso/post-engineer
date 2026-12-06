@@ -126,7 +126,7 @@ function PipelineForm({
           {version === null ? t('personaPipeline.unsaved') : t('personaPipeline.version', { version: String(version) })}
         </p>
         <div className="flex items-center gap-3">
-          <p role="status" data-testid="pipeline-validation" className={parsed.ok ? 'text-sm text-emerald-700' : 'text-sm text-destructive'}>
+          <p role="status" data-testid="pipeline-validation" className={parsed.ok ? 'text-sm text-success' : 'text-sm text-destructive'}>
             {parsed.ok ? t('personaPipeline.valid') : t(ISSUE_KEY[parsed.issue])}
           </p>
           <button
@@ -134,13 +134,13 @@ function PipelineForm({
             data-testid="pipeline-save"
             disabled={!parsed.ok || pending}
             onClick={save}
-            className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60"
+            className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-on-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             {pending ? t('personaPipeline.saving') : t('personaPipeline.save')}
           </button>
         </div>
       </div>
-      {status === 'saved' ? <p role="status" data-testid="pipeline-saved" className="text-sm text-emerald-700">{t('personaPipeline.saved')}</p> : null}
+      {status === 'saved' ? <p role="status" data-testid="pipeline-saved" className="text-sm text-success">{t('personaPipeline.saved')}</p> : null}
       {status === 'error' ? <p role="alert" className="text-sm text-destructive">{t('personaPipeline.saveError')}</p> : null}
       <div className="flex flex-col gap-4 lg:flex-row">
         <PipelinePalette

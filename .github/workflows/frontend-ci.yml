@@ -165,6 +165,7 @@ jobs:
           set +e
           pnpm exec vitest run \
             --coverage \
+            --coverage.allowExternal \
             --coverage.reporter=text \
             --coverage.reporter=cobertura \
             --reporter=default \

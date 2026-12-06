@@ -217,6 +217,13 @@ describe('app/(main)/persona/page — create', () => {
     await user.click(screen.getByRole('button', { name: 'persona.tryAgain' }));
     expect(refetch).toHaveBeenCalled();
   });
+
+  it('shows the pipeline placeholder until the persona exists', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('tab', { name: 'personaPipeline.tabPipeline' }));
+    expect(screen.getByTestId('pipeline-save-first')).toHaveTextContent('personaPipeline.saveFirst');
+  });
 });
 
 describe('app/(main)/persona/page — edit', () => {
@@ -252,5 +259,26 @@ describe('app/(main)/persona/page — edit', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ personaId: 'p-1' });
     expect(createPersona).not.toHaveBeenCalled();
+  });
+
+  it('opens the pipeline tab and the bible tab with the selected style', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const overview = screen.getByRole('tab', { name: 'personaPipeline.tabOverview' });
+    const bible = screen.getByRole('tab', { name: 'personaPipeline.tabBible' });
+    const pipeline = screen.getByRole('tab', { name: 'personaPipeline.tabPipeline' });
+    expect(overview).toHaveAttribute('aria-selected', 'true');
+    expect(overview.className).toContain('border-rose-500');
+    expect(pipeline).toHaveAttribute('aria-selected', 'false');
+    expect(pipeline.className).toContain('text-muted-text');
+    await user.click(pipeline);
+    expect(pipeline).toHaveAttribute('aria-selected', 'true');
+    expect(await screen.findByRole('alert')).toHaveTextContent('personaPipeline.loadError');
+    expect(screen.queryByLabelText('persona.name')).toBeNull();
+    await user.click(bible);
+    expect(bible).toHaveAttribute('aria-selected', 'true');
+    expect(screen.queryByTestId('pipeline-save-first')).toBeNull();
+    await user.click(overview);
+    expect(screen.getByLabelText('persona.name')).toBeInTheDocument();
   });
 });

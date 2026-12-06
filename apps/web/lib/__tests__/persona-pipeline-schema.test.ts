@@ -1,6 +1,10 @@
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { findRepoRoot } from '@/test/repo-root';
 import {
   PIPELINE_DEFAULT_MAX_LOOPS,
+  PIPELINE_GRAPH_MAX_BYTES,
   PIPELINE_NODE_TYPES,
   defaultPersonaPipelineGraph,
   parsePersonaPipelineGraph,
@@ -8,19 +12,37 @@ import {
   type PipelineGraphIssue,
 } from '@/lib/contracts/persona-pipeline';
 
+const shared = await import(
+  pathToFileURL(join(findRepoRoot(import.meta.url), 'shared/contracts/persona-pipeline.ts')).href,
+) as typeof import('@/lib/contracts/persona-pipeline');
+
 function graph(): PersonaPipelineGraph {
-  return structuredClone(defaultPersonaPipelineGraph());
+  const fromShared = shared.defaultPersonaPipelineGraph();
+  expect(defaultPersonaPipelineGraph()).toEqual(fromShared);
+  return structuredClone(fromShared);
+}
+
+function parseBoth(value: unknown) {
+  const fromShared = shared.parsePersonaPipelineGraph(value);
+  const fromCopy = parsePersonaPipelineGraph(value);
+  expect(fromCopy).toEqual(fromShared);
+  return fromShared;
 }
 
 function issueOf(value: unknown): PipelineGraphIssue {
-  const parsed = parsePersonaPipelineGraph(value);
+  const parsed = parseBoth(value);
   if (parsed.ok) throw new Error('expected the graph to be rejected');
   return parsed.issue;
 }
 
 describe('parsePersonaPipelineGraph', () => {
+  it('runs the shared contract as its own module', () => {
+    expect(shared.parsePersonaPipelineGraph).not.toBe(parsePersonaPipelineGraph);
+    expect(parseBoth(graph()).ok).toBe(true);
+  });
+
   it('accepts the default template: one start, one schedule, and a capped reject back to edit', () => {
-    const parsed = parsePersonaPipelineGraph(defaultPersonaPipelineGraph());
+    const parsed = parseBoth(graph());
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.value.nodes.map((node) => node.type)).toEqual([
@@ -49,7 +71,7 @@ describe('parsePersonaPipelineGraph', () => {
     const reject = value.edges.find((edge) => edge.kind === 'reject');
     if (reject === undefined) throw new Error('missing reject');
     reject.target = 'ideas';
-    const parsed = parsePersonaPipelineGraph(value);
+    const parsed = parseBoth(value);
     expect(parsed.ok).toBe(true);
   });
 
@@ -58,7 +80,7 @@ describe('parsePersonaPipelineGraph', () => {
     const approval = value.nodes.find((node) => node.id === 'approve-cut');
     if (approval === undefined) throw new Error('missing approval');
     delete approval.config.maxLoops;
-    const parsed = parsePersonaPipelineGraph(value);
+    const parsed = parseBoth(value);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.value.nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBe(3);
@@ -101,6 +123,28 @@ describe('parsePersonaPipelineGraph', () => {
     expect(issueOf(value)).toBe('parallel_branch');
   });
 
+  it('rejects an oversized body as invalid before naming a field', () => {
+    const parsed = parseBoth({ pad: 'x'.repeat(PIPELINE_GRAPH_MAX_BYTES) });
+    expect(parsed).toEqual({ ok: false, issue: 'invalid', error: 'graph: invalid' });
+  });
+
+  it('names the field when the graph shape is wrong', () => {
+    const parsed = parseBoth({ nodes: 'nope', edges: [] });
+    expect(parsed.ok).toBe(false);
+    if (parsed.ok) return;
+    expect(parsed.issue).toBe('invalid');
+    expect(parsed.error.startsWith('graph.nodes')).toBe(true);
+  });
+
+  it('rejects two nodes that share an id', () => {
+    const value = graph();
+    const first = value.nodes[0];
+    const second = value.nodes[1];
+    if (first === undefined || second === undefined) throw new Error('missing nodes');
+    second.id = first.id;
+    expect(issueOf(value)).toBe('invalid');
+  });
+
   it('rejects a reject cycle whose target is not earlier on the forward path', () => {
     const value = graph();
     const approval = value.nodes.find((node) => node.id === 'approve-idea');
@@ -109,5 +153,32 @@ describe('parsePersonaPipelineGraph', () => {
     approval.config.maxLoops = 3;
     value.edges.push({ id: 'forward-reject', source: 'approve-idea', target: 'schedule', kind: 'reject' });
     expect(issueOf(value)).toBe('reject_target');
+  });
+
+  it('rejects a repeated edge id, a self-edge, and a schedule with a forward exit', () => {
+    const repeated = graph();
+    const first = repeated.edges[0];
+    const second = repeated.edges[1];
+    if (first === undefined || second === undefined) throw new Error('missing edges');
+    second.id = first.id;
+    expect(issueOf(repeated)).toBe('invalid');
+
+    const loop = graph();
+    loop.edges.push({ id: 'self', source: 'edit', target: 'edit', kind: 'forward' });
+    expect(issueOf(loop)).toBe('dangling_edge');
+
+    const node = (id: string, type: 'ideas' | 'schedule' | 'edit') => ({
+      id,
+      type,
+      position: { x: 0, y: 0 },
+      config: { botRole: id, tool: '', claimLeaseMinutes: 15, captions: type === 'edit' },
+    });
+    expect(issueOf({
+      nodes: [node('ideas', 'ideas'), node('schedule', 'schedule'), node('edit', 'edit')],
+      edges: [
+        { id: 'a', source: 'ideas', target: 'schedule', kind: 'forward' },
+        { id: 'b', source: 'schedule', target: 'edit', kind: 'forward' },
+      ],
+    })).toBe('schedule_missing');
   });
 });

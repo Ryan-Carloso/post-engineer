@@ -24,12 +24,12 @@ interface PipelineCanvasProps {
 export function PipelineCanvas({ nodes, edges, disabled, rejectLabel, onSelect, onConnect, onAdd }: PipelineCanvasProps) {
   const styled = edges.map((edge) =>
     edge.data?.kind === 'reject'
-      ? { ...edge, label: rejectLabel, style: { stroke: '#e11d48', strokeDasharray: '6 4' }, labelStyle: { fill: '#e11d48', fontSize: 11 } }
-      : { ...edge, style: { stroke: '#94a3b8' } },
+      ? { ...edge, label: rejectLabel, style: { stroke: 'var(--destructive)', strokeDasharray: '6 4' }, labelStyle: { fill: 'var(--destructive)', fontSize: 11 } }
+      : { ...edge, style: { stroke: 'var(--muted-text)' } },
   );
   return (
     <div
-      className="h-[640px] min-w-0 flex-1 rounded-2xl border border-line bg-slate-50"
+      className="h-160 min-w-0 flex-1 rounded-2xl border border-line bg-surface"
       data-testid="pipeline-canvas"
       onDragOver={(event) => {
         if (disabled) return;

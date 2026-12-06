@@ -1,0 +1,65 @@
+import '@testing-library/jest-dom/vitest';
+import { describe, expect, it, vi } from 'vitest';
+import { render, screen } from '@testing-library/react';
+import type { NodeProps } from '@xyflow/react';
+import { PIPELINE_NODE_STRIPE, pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
+
+vi.mock('@xyflow/react', () => ({
+  Handle: ({ type, position }: { type: string; position: string }) => <span data-testid={`handle-${type}`} data-position={position} />,
+  Position: { Left: 'left', Right: 'right' },
+}));
+
+function cardProps(overrides: Partial<PipelineFlowNode['data']> & { selected?: boolean }): NodeProps<PipelineFlowNode> {
+  const data: PipelineFlowNode['data'] = {
+    nodeType: 'ideas',
+    title: 'Ideas',
+    botRole: 'Ideator',
+    readyLabel: '1 ready',
+    claimedLabel: '2 claimed',
+    claimed: 0,
+    ...overrides,
+  };
+  return {
+    id: data.nodeType,
+    data,
+    selected: overrides.selected === true,
+    type: 'pipeline',
+    dragging: false,
+    zIndex: 0,
+    selectable: true,
+    deletable: false,
+    draggable: true,
+    isConnectable: true,
+    positionAbsoluteX: 0,
+    positionAbsoluteY: 0,
+  };
+}
+
+describe('PipelineFlowCard', () => {
+  it('shows the stripe, the role and a claimed chip only while work is claimed', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    const { rerender } = render(<Card {...cardProps({ selected: true })} />);
+    expect(screen.getByText('Ideas').parentElement?.parentElement?.parentElement?.className).toContain('ring-accent');
+    expect(screen.getByText('Ideator')).toBeInTheDocument();
+    expect(screen.getByText('1 ready')).toBeInTheDocument();
+    expect(screen.queryByText('2 claimed')).toBeNull();
+    expect(screen.getByTestId('handle-target')).toHaveAttribute('data-position', 'left');
+    expect(screen.getByTestId('handle-source')).toHaveAttribute('data-position', 'right');
+    expect(document.querySelector(`.${PIPELINE_NODE_STRIPE.ideas}`)).not.toBeNull();
+
+    rerender(<Card {...cardProps({ claimed: 2, selected: false })} />);
+    expect(screen.getByText('2 claimed')).toHaveClass('bg-warning-soft', 'text-warning');
+    expect(screen.getByText('Ideas').closest('.ring-accent')).toBeNull();
+  });
+
+  it('uses one event stripe per node type', () => {
+    expect(PIPELINE_NODE_STRIPE).toEqual({
+      ideas: 'bg-event-purple',
+      script: 'bg-event-blue',
+      human_approval: 'bg-event-yellow',
+      generate: 'bg-event-red',
+      edit: 'bg-event-orange',
+      schedule: 'bg-event-green',
+    });
+  });
+});

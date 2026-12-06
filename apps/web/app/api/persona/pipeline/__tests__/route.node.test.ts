@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
@@ -27,7 +28,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
-import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
+import { PIPELINE_GRAPH_MAX_BYTES, defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
 
 const USER_ID = 'user-uuid-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -200,5 +201,74 @@ describe('persona pipeline routes', () => {
     const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, text: 'a morning idea' }));
     expect(queued.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' } }));
+  });
+
+  it('returns the caller, rate limit and body errors before touching the database', async () => {
+    setup();
+    vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: null, error: null } as never);
+    const routes = [
+      () => GET(new Request('http://localhost/api/persona/pipeline')),
+      () => PUT(jsonRequest('http://localhost/api/persona/pipeline', {})),
+      () => claim(jsonRequest('http://localhost/api/pipeline/claim', {})),
+      () => submit(jsonRequest('http://localhost/api/pipeline/submit', {})),
+      () => reject(jsonRequest('http://localhost/api/pipeline/reject', {})),
+      () => enqueue(jsonRequest('http://localhost/api/pipeline/items', {})),
+    ];
+    for (const call of routes) {
+      const response = await call();
+      expect(response.status).toBe(401);
+      await expect(response.json()).resolves.toMatchObject({ error: 'Authentication required.' });
+    }
+
+    setup();
+    vi.mocked(applyRateLimit).mockImplementation(async () => NextResponse.json({ success: false, error: 'slow down' }, { status: 429 }));
+    for (const call of routes) {
+      const response = await call();
+      expect(response.status).toBe(429);
+      await expect(response.json()).resolves.toMatchObject({ error: 'slow down' });
+    }
+
+    setup({ auth: { isApiKey: true, personaIds: [PERSONA_ID] } });
+    await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), CALLER_RATE_LIMITS.personaPipeline.machine, USER_ID);
+
+    vi.mocked(applyRateLimit).mockResolvedValue(null);
+    setup();
+    const missing = await GET(new Request('http://localhost/api/persona/pipeline'));
+    expect(missing.status).toBe(400);
+    await expect(missing.json()).resolves.toMatchObject({ field: 'personaId', code: 'VALIDATION_FAILED' });
+
+    const broken = await PUT(new Request('http://localhost/api/persona/pipeline', { method: 'PUT', body: 'nope' }));
+    expect(broken.status).toBe(400);
+    await expect(broken.json()).resolves.toMatchObject({ error: 'Request body must be valid JSON.', field: 'body' });
+
+    const unknown = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas', pad: 1 }));
+    await expect(unknown.json()).resolves.toMatchObject({ error: 'body: unknown field', field: 'pad' });
+
+    const persona = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: 'not-a-uuid', text: 'hi' }));
+    await expect(persona.json()).resolves.toMatchObject({ error: 'personaId must be a UUID.', field: 'personaId' });
+
+    const node = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'has space' }));
+    await expect(node.json()).resolves.toMatchObject({ error: 'nodeId must be a short id.', field: 'nodeId' });
+
+    const item = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: 'nope', text: 'hi' }));
+    await expect(item.json()).resolves.toMatchObject({ error: 'itemId must be a UUID.', field: 'itemId' });
+
+    const text = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, text: '' }));
+    await expect(text.json()).resolves.toMatchObject({ error: 'text is required and must be plain text.', field: 'text' });
+
+    const comment = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, comment: '' }));
+    await expect(comment.json()).resolves.toMatchObject({ error: 'comment is required and must be plain text.', field: 'comment' });
+
+    const { rpc } = setup({ rpc: () => ({ data: [ITEM_ROW], error: null }) });
+    const bare = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID }));
+    expect(bare.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: null }));
+
+    const graph = defaultPersonaPipelineGraph();
+    const base = { personaId: PERSONA_ID, nodes: graph.nodes, edges: graph.edges, pad: '' };
+    const pad = 'x'.repeat(PIPELINE_GRAPH_MAX_BYTES - Buffer.byteLength(JSON.stringify(base)));
+    const oversized = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { ...base, pad }));
+    await expect(oversized.json()).resolves.toMatchObject({ error: 'body: unknown field', field: 'pad' });
   });
 });

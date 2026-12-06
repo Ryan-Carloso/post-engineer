@@ -15,21 +15,18 @@ export const PIPELINE_OUTPUT_MAX = 20000;
 export const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
 
-const PIPELINE_GRAPH_ISSUES = [
-  'invalid',
-  'start_count',
-  'schedule_missing',
-  'dangling_edge',
-  'forward_cycle',
-  'unbounded_cycle',
-  'parallel_branch',
-  'reject_target',
-  'unreachable',
-] as const;
-
 export type PipelineNodeType = (typeof PIPELINE_NODE_TYPES)[number];
 export type PipelineItemStatus = (typeof PIPELINE_ITEM_STATUSES)[number];
-export type PipelineGraphIssue = (typeof PIPELINE_GRAPH_ISSUES)[number];
+export type PipelineGraphIssue =
+  | 'invalid'
+  | 'start_count'
+  | 'schedule_missing'
+  | 'dangling_edge'
+  | 'forward_cycle'
+  | 'unbounded_cycle'
+  | 'parallel_branch'
+  | 'reject_target'
+  | 'unreachable';
 
 const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
