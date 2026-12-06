@@ -90,7 +90,7 @@
     "@testing-library/user-event": "^14.6.10",
     "@types/node": "^20.19.43",
     "@types/react": "19.3.3",
-    "@types/react-dom": "19.2.7",
+    "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react-swc": "^3.11.0",
     "@vitest/coverage-v8": "^4.1.12",
     "babel-plugin-istanbul": "^8.0.0",
