@@ -89,7 +89,7 @@ describe('removeMedia', () => {
     vi.mocked(deleteR2Object).mockRejectedValueOnce(new Error('R2 delete failed: HTTP 500'));
     await expect(removeMedia('personas', ['a/b.png'], legacy().client)).resolves.toEqual({ error: { message: 'R2 delete failed: HTTP 500' } });
     await expect(removeMedia('personas', ['a/b.png'], legacy({ removeError: { message: 'busy' } }).client)).resolves.toEqual({
-      error: { message: 'busy' },
+      error: { message: 'legacy bucket: busy' },
     });
   });
 
@@ -97,7 +97,7 @@ describe('removeMedia', () => {
     vi.mocked(deleteR2Object).mockRejectedValueOnce(new Error('R2 delete failed: HTTP 500'));
     const { client, bucket } = legacy({ removeError: { message: 'busy' } });
     await expect(removeMedia('personas', ['a/b.png', 'a/c.png'], client)).resolves.toEqual({
-      error: { message: 'R2 delete failed: HTTP 500; busy' },
+      error: { message: 'R2 delete failed: HTTP 500; legacy bucket: busy' },
     });
     expect(deleteR2Object).toHaveBeenCalledWith('personas/a/c.png');
     expect(bucket.remove).toHaveBeenCalledWith(['a/b.png', 'a/c.png']);
@@ -106,7 +106,7 @@ describe('removeMedia', () => {
   it('reports a legacy delete that throws', async () => {
     const { client, bucket } = legacy();
     bucket.remove.mockRejectedValueOnce(new Error('socket hang up'));
-    await expect(removeMedia('uploads', ['a/b.jpg'], client)).resolves.toEqual({ error: { message: 'socket hang up' } });
+    await expect(removeMedia('uploads', ['a/b.jpg'], client)).resolves.toEqual({ error: { message: 'legacy bucket: socket hang up' } });
     expect(deleteR2Object).toHaveBeenCalledWith('uploads/a/b.jpg');
   });
 

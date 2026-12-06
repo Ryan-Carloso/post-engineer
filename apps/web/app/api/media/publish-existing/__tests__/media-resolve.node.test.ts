@@ -79,7 +79,7 @@ describe('loadReadyVideoUpload', () => {
 
 describe('storeScheduledImage', () => {
   it('stores the bytes in R2 under uploads/scheduled-media and returns the storage path', async () => {
-    const path = await storeScheduledImage({} as never, USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg');
+    const path = await storeScheduledImage(USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg');
     expect(path.startsWith(`scheduled-media/${USER_ID}/`)).toBe(true);
     expect(path.endsWith('.jpg')).toBe(true);
     const [key, body, contentType] = vi.mocked(putR2Object).mock.calls[0] as unknown as [string, Uint8Array, string];
@@ -89,14 +89,14 @@ describe('storeScheduledImage', () => {
   });
 
   it('uses a png extension for png images', async () => {
-    const path = await storeScheduledImage({} as never, USER_ID, Buffer.from([0x89]), 'image/png');
+    const path = await storeScheduledImage(USER_ID, Buffer.from([0x89]), 'image/png');
     expect(path.endsWith('.png')).toBe(true);
   });
 
   it('throws a generic 500 when storage refuses the upload, and logs the upstream error server-side', async () => {
     vi.mocked(putR2Object).mockRejectedValueOnce(new Error('bucket gone'));
     await expect(
-      storeScheduledImage({} as never, USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'),
+      storeScheduledImage(USER_ID, Buffer.from([0xff, 0xd8, 0xff]), 'image/jpeg'),
     ).rejects.toMatchObject({
       status: 500,
       code: 'MEDIA_STORE_FAILED',

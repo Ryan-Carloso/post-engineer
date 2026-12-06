@@ -149,7 +149,7 @@ async function resolveHeldMedia(
     }
     const bytes = await readMedia('uploads', slot.media_ref, supabase);
     if (bytes === null) {
-      throw new VideoUploadError('No uploaded file was found for this upload. Upload the video first.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
+      throw new VideoUploadError('The stored image for this post is missing. Schedule the post again with the image.', 400, 'VIDEO_UPLOAD_FILE_MISSING');
     }
     return { uploadRow: null, image: { buffer: Buffer.from(bytes), contentType } };
   }

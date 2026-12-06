@@ -46,9 +46,9 @@ export async function removeMedia(
   );
   try {
     const { error } = await legacyClient(client).storage.from(area).remove(paths);
-    if (error !== null) messages.push(error.message);
+    if (error !== null) messages.push(`legacy bucket: ${error.message}`);
   } catch (error) {
-    messages.push(error instanceof Error ? error.message : String(error));
+    messages.push(`legacy bucket: ${error instanceof Error ? error.message : String(error)}`);
   }
   return { error: messages.length === 0 ? null : { message: messages.join('; ') } };
 }

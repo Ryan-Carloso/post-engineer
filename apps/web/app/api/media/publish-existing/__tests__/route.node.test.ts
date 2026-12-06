@@ -112,7 +112,6 @@ interface FakeConfig {
   raceWinner?: boolean;
   slotInsertError?: unknown;
   slotInsertRows?: Record<string, unknown>[];
-  storageUpload?: { data: { path: string } | null; error: { message: string } | null };
   uploadRow?: Record<string, unknown> | null;
   liveUploadSlots?: Record<string, unknown>[];
   thumbnailSlots?: Record<string, unknown>[];
@@ -140,7 +139,6 @@ function fakeSupabase(config: FakeConfig = {}) {
     return { data: true, error: null };
   });
   vi.mocked(putR2Object).mockImplementation(async (key: string) => {
-    if (config.storageUpload?.error) throw new Error(config.storageUpload.error.message);
     uploadedPaths.push(key.replace(/^uploads\//, ''));
   });
   const storageRemove = vi.fn(async (paths: string[]) => {

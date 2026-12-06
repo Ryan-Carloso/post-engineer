@@ -552,8 +552,9 @@ describe('publishHeldSlot', () => {
     const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: imageSlot, route: ROUTE });
 
     expect(response.status).toBe(400);
-    const body = (await response.json()) as { code?: string };
+    const body = (await response.json()) as { code?: string; error?: string };
     expect(body.code).toBe('VIDEO_UPLOAD_FILE_MISSING');
+    expect(body.error).toContain('stored image for this post is missing');
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 

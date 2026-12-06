@@ -54,7 +54,7 @@ export async function stageSlotMedia(ctx: PublishExistingContext, slotAtISO: str
       return { media: { kind: 'upload', ref: ctx.uploadRow.id, contentType, storedImagePath: null } };
     }
     if (ctx.image !== null) {
-      const storedImagePath = await storeScheduledImage(ctx.supabase, ctx.userId, ctx.image.buffer, ctx.image.contentType);
+      const storedImagePath = await storeScheduledImage(ctx.userId, ctx.image.buffer, ctx.image.contentType);
       return { media: { kind: 'image', ref: storedImagePath, contentType: ctx.image.contentType, storedImagePath } };
     }
     return { media: { kind: null, ref: null, contentType: null, storedImagePath: null } };

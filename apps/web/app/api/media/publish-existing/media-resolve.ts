@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
@@ -51,7 +50,6 @@ export async function loadReadyVideoUpload(
 }
 
 export async function storeScheduledImage(
-  supabase: SupabaseClient,
   userId: string,
   buffer: Buffer,
   contentType: 'image/jpeg' | 'image/png',
