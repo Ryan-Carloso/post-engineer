@@ -87,7 +87,11 @@ vi.mock('@/lib/upload/linkedin-handler', () => ({
   handleLinkedinUpload: (...args: unknown[]) => mockHandleLinkedinUpload(...args),
 }));
 
-vi.mock('@/lib/upload/upload-content-limits', () => ({ UPLOAD_CONTENT_MAX_BODY_BYTES: 8192 }));
+const { mockHasOversizeMedia } = vi.hoisted(() => ({ mockHasOversizeMedia: vi.fn(() => false) }));
+vi.mock('@/lib/upload/upload-content-limits', () => ({
+  UPLOAD_CONTENT_MAX_BODY_BYTES: 8192,
+  hasOversizeMedia: mockHasOversizeMedia,
+}));
 
 import { logger } from '@/lib/logger';
 import { RATE_LIMITS } from '@/lib/rate-limit';
@@ -402,6 +406,31 @@ describe('POST /api/upload-content', () => {
       expect(mockHandleYoutubeUpload).not.toHaveBeenCalled();
       expect(mockApplyRateLimit).not.toHaveBeenCalled();
       formData.mockRestore();
+    });
+
+    it('answers 413 VIDEO_UPLOAD_TOO_LARGE when a media part is over the video limit', async () => {
+      mockHasOversizeMedia.mockReturnValueOnce(true);
+      const form = new FormData();
+      form.append('provider', 'youtube');
+      const encoded = new Request(URL_, { method: 'POST', body: form });
+      const body = await encoded.arrayBuffer();
+      const request = new NextRequest(
+        new Request(URL_, {
+          method: 'POST',
+          headers: { 'content-type': encoded.headers.get('content-type') ?? '', 'content-length': String(body.byteLength) },
+          body,
+        }),
+      );
+
+      const res = await POST(request);
+
+      expect(res.status).toBe(413);
+      expect(await res.json()).toMatchObject({
+        success: false,
+        code: 'VIDEO_UPLOAD_TOO_LARGE',
+        error: 'Video is too large. Maximum is 200 MB.',
+      });
+      expect(mockHandleYoutubeUpload).not.toHaveBeenCalled();
     });
 
     it('aborts a body larger than its declared Content-Length', async () => {

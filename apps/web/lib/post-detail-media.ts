@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 import type { SlotMedia, SlotMediaKind } from './slot-detail';
+import { R2_MEDIA_BUCKET } from './storage/r2';
+import { signVideoUploadReadUrl } from './videos/upload-storage';
 import { displayMediaKind } from './slot-detail';
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
@@ -39,6 +41,19 @@ async function signMediaUrl(
   return data.signedUrl;
 }
 
+async function signUploadObjectUrl(service: SupabaseClient, path: string, slotId: string): Promise<string | null> {
+  try {
+    return await signVideoUploadReadUrl(path, SIGNED_URL_TTL_SECONDS, service);
+  } catch (error) {
+    logger.warn('[post-detail] media preview signing failed', {
+      slotId,
+      bucket: R2_MEDIA_BUCKET,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return null;
+  }
+}
+
 export async function signUploadPreviewUrl(
   service: SupabaseClient,
   slotId: string,
@@ -55,7 +70,7 @@ export async function signUploadPreviewUrl(
     return null;
   }
   if (!isUploadRow(data) || data.user_id !== userId || data.status === 'consumed') return null;
-  return signMediaUrl(service, 'videos', data.storage_path, slotId);
+  return signUploadObjectUrl(service, data.storage_path, slotId);
 }
 
 export async function resolveCustomThumbnailUrl(

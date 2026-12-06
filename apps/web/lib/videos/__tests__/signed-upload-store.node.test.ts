@@ -6,8 +6,6 @@ vi.mock('@/lib/supabase/service', () => ({
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
-  VIDEO_UPLOAD_BUCKET,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
   type VideoUploadRow,
 } from '../signed-upload';
@@ -34,9 +32,6 @@ function installClient(options: {
   get?: { data: VideoUploadRow | null; error: QueryError | null };
   update?: { data: unknown[] | null; error: QueryError | null };
   deleteError?: QueryError | null;
-  signed?: { data: { signedUrl: string; token: string; path: string } | null; error: QueryError | null };
-  download?: { data: Blob | null; error: QueryError | null };
-  removeError?: QueryError | null;
   list?: { data: Array<Pick<VideoUploadRow, 'id' | 'storage_path'>> | null; error: QueryError | null };
 }) {
   const insert = vi.fn(async () => ({ error: options.insertError ?? null }));
@@ -64,14 +59,8 @@ function installClient(options: {
   const removeRow = vi.fn(() => ({ eq: eqDelete }));
   const from = vi.fn(() => ({ insert, select: selectGet, update, delete: removeRow }));
 
-  const createSignedUploadUrl = vi.fn(async () => options.signed ?? { data: null, error: null });
-  const download = vi.fn(async () => options.download ?? { data: null, error: null });
-  const remove = vi.fn(async () => ({ error: options.removeError ?? null }));
-  const storageFrom = vi.fn(() => ({ createSignedUploadUrl, download, remove }));
-
   vi.mocked(createSupabaseServiceClient).mockReturnValue({
     from,
-    storage: { from: storageFrom },
   } as never);
 
   return {
@@ -81,10 +70,6 @@ function installClient(options: {
     eqId,
     eqStatus,
     eqDelete,
-    storageFrom,
-    createSignedUploadUrl,
-    download,
-    remove,
     lteList,
     inList,
     orderList,
@@ -184,46 +169,5 @@ describe('createSupabaseVideoUploadStore', () => {
     await expect(createSupabaseVideoUploadStore().deleteUpload(ROW.id)).rejects.toThrow(
       'Failed to remove the video upload: gone',
     );
-  });
-});
-
-describe('createSupabaseVideoUploadStorage', () => {
-  it('maps signed upload urls, including a null payload and a storage error', async () => {
-    const signed = { signedUrl: 'https://storage.test/u', token: 'tok', path: 'user-1/file.mp4' };
-    const client = installClient({ signed: { data: signed, error: null } });
-    const storage = createSupabaseVideoUploadStorage();
-    await expect(storage.createSignedUploadUrl(signed.path)).resolves.toEqual({ data: signed, error: null });
-    expect(client.storageFrom).toHaveBeenCalledWith(VIDEO_UPLOAD_BUCKET);
-    expect(client.createSignedUploadUrl).toHaveBeenCalledWith(signed.path);
-
-    installClient({ signed: { data: null, error: { message: 'no bucket' } } });
-    await expect(createSupabaseVideoUploadStorage().createSignedUploadUrl('p')).resolves.toEqual({
-      data: null,
-      error: { message: 'no bucket' },
-    });
-  });
-
-  it('passes a download through and maps a storage error', async () => {
-    const blob = new Blob([new Uint8Array([1, 2, 3])]);
-    const client = installClient({ download: { data: blob, error: null } });
-    const storage = createSupabaseVideoUploadStorage();
-    await expect(storage.download('p')).resolves.toEqual({ data: blob, error: null });
-    expect(client.download).toHaveBeenCalledWith('p');
-
-    installClient({ download: { data: null, error: { message: 'missing' } } });
-    await expect(createSupabaseVideoUploadStorage().download('p')).resolves.toEqual({
-      data: null,
-      error: { message: 'missing' },
-    });
-  });
-
-  it('maps object removal, including a storage error', async () => {
-    const client = installClient({});
-    const storage = createSupabaseVideoUploadStorage();
-    await expect(storage.remove(['a', 'b'])).resolves.toEqual({ error: null });
-    expect(client.remove).toHaveBeenCalledWith(['a', 'b']);
-
-    installClient({ removeError: { message: 'busy' } });
-    await expect(createSupabaseVideoUploadStorage().remove(['a'])).resolves.toEqual({ error: { message: 'busy' } });
   });
 });

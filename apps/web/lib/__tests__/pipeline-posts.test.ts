@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+
+vi.mock('@/lib/storage/r2-objects', () => ({
+  deleteR2Object: vi.fn(),
+  getR2Object: vi.fn(),
+  headR2Object: vi.fn(async () => null),
+  presignR2Put: vi.fn(),
+  readR2ObjectStart: vi.fn(),
+}));
 
 import {
   createPipelinePost,

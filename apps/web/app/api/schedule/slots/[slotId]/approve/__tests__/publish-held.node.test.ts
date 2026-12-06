@@ -57,13 +57,13 @@ const mockGetUpload = vi.hoisted(() =>
 const mockUpdateUpload = vi.hoisted(() =>
   vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => true),
 );
-const mockThumbnailDownload = vi.hoisted(() => vi.fn(async (_path: string): Promise<{ data: Blob | null; error: { message: string } | null }> => ({ data: null, error: { message: 'unset' } })));
+const mockThumbnailOpen = vi.hoisted(() => vi.fn(async (_path: string, _maxBytes: number): Promise<{ blob: Blob; release: () => Promise<void> } | null> => null));
+vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: () => ({ open: mockThumbnailOpen }) }));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
   return {
     ...actual,
     createSupabaseVideoUploadStore: () => ({ getUpload: mockGetUpload, updateUpload: mockUpdateUpload }),
-    createSupabaseVideoUploadStorage: () => ({ download: mockThumbnailDownload }),
   };
 });
 
@@ -617,7 +617,7 @@ describe('publishHeldSlot', () => {
     }
 
     beforeEach(() => {
-      mockThumbnailDownload.mockReset();
+      mockThumbnailOpen.mockReset();
     });
 
     afterEach(() => {
@@ -626,13 +626,13 @@ describe('publishHeldSlot', () => {
 
     it('hands the stored thumbnail bytes to the publish', async () => {
       lookUp(thumbnailRow);
-      mockThumbnailDownload.mockResolvedValue({ data: new Blob([JPEG]), error: null });
+      mockThumbnailOpen.mockResolvedValue({ blob: new Blob([JPEG]), release: async () => undefined });
       const { client } = mockServiceClient();
 
       const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: { ...awaitingSlot, thumbnail_upload_id: THUMBNAIL_ID }, route: ROUTE });
 
       expect(response.status).toBe(200);
-      expect(mockThumbnailDownload).toHaveBeenCalledWith(thumbnailRow.storage_path);
+      expect(mockThumbnailOpen).toHaveBeenCalledWith(thumbnailRow.storage_path, 2 * 1024 * 1024);
       const ctx = publishedContext();
       expect(ctx.input.thumbnailUploadId).toBe(THUMBNAIL_ID);
       expect(ctx.thumbnail).toMatchObject({ contentType: 'image/jpeg' });
@@ -644,7 +644,7 @@ describe('publishHeldSlot', () => {
 
       await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
 
-      expect(mockThumbnailDownload).not.toHaveBeenCalled();
+      expect(mockThumbnailOpen).not.toHaveBeenCalled();
       expect(publishedContext().thumbnail).toBeNull();
       expect(publishedContext().input.thumbnailUploadId).toBeUndefined();
     });
@@ -666,7 +666,7 @@ describe('publishHeldSlot', () => {
 
     it('still publishes the video and logs when the thumbnail file is not the declared image', async () => {
       lookUp(thumbnailRow);
-      mockThumbnailDownload.mockResolvedValue({ data: new Blob([new Uint8Array([1, 2, 3])]), error: null });
+      mockThumbnailOpen.mockResolvedValue({ blob: new Blob([new Uint8Array([1, 2, 3])]), release: async () => undefined });
       const { client } = mockServiceClient();
 
       const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: { ...awaitingSlot, thumbnail_upload_id: THUMBNAIL_ID }, route: ROUTE });

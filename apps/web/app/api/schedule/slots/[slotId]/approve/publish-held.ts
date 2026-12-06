@@ -13,10 +13,10 @@ import {
   VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
   type VideoUploadRow,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
 import { readThumbnailUpload } from '@/lib/videos/thumbnail-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import {
@@ -163,7 +163,7 @@ async function resolveHeldThumbnail(
   try {
     const row = await createSupabaseVideoUploadStore().getUpload(slot.thumbnail_upload_id);
     if (row === null || row.user_id !== userId) throw new VideoUploadError('Thumbnail upload not found.', 404, 'VIDEO_UPLOAD_NOT_FOUND');
-    return { row, media: await readThumbnailUpload(createSupabaseVideoUploadStorage(), row) };
+    return { row, media: await readThumbnailUpload(createVideoUploadStorage(), row) };
   } catch (error) {
     logger.warn('[api/schedule/slots] held slot thumbnail could not be read, publishing without it', {
       slotId: slot.id,

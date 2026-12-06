@@ -71,7 +71,7 @@ describe('signed-upload client calls', () => {
       token: 'tok',
       storagePath: 'user-1/direct-uploads/up-1.mp4',
       expiresAt: '2026-11-12T00:15:00.000Z',
-      maxBytes: 2147483648,
+      maxBytes: 209715200,
     }));
     const minted = await createVideoUpload(fakeClient(request), { contentType: 'video/mp4', sizeBytes: 42 });
     expect(minted.uploadId).toBe('up-1');

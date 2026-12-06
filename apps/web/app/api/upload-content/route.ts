@@ -13,7 +13,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { boundedFormDataFailureResponse, readBoundedFormData } from '@/lib/upload/bounded-form-data';
-import { UPLOAD_CONTENT_MAX_BODY_BYTES } from '@/lib/upload/upload-content-limits';
+import { UPLOAD_CONTENT_MAX_BODY_BYTES, hasOversizeMedia } from '@/lib/upload/upload-content-limits';
+import { VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts/upload-types';
 
 type UploadAuth =
   | { kind: 'session'; userId: string; isApiKey?: boolean; keyId?: string; personaIds?: string[] | null; approvalMode?: ApprovalMode }
@@ -51,6 +52,12 @@ async function postHandler(request: NextRequest) {
     const bounded = await readBoundedFormData(request, UPLOAD_CONTENT_MAX_BODY_BYTES);
     if (!bounded.ok) return boundedFormDataFailureResponse(bounded);
     const formData = bounded.formData;
+    if (hasOversizeMedia(formData)) {
+      return NextResponse.json(
+        { success: false, error: VIDEO_TOO_LARGE_MESSAGE, code: 'VIDEO_UPLOAD_TOO_LARGE' },
+        { status: 413 },
+      );
+    }
 
     const userId = upload.userId;
     const provider = formData.get('provider');

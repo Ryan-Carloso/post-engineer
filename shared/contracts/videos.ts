@@ -4,7 +4,7 @@ import { defineEndpoint } from './endpoint.js';
 import { UploadContentResponseSchema } from './media.js';
 import { UUID } from './metrics.js';
 import { SOCIAL_PROVIDERS } from './providers.js';
-import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, UPLOAD_CONTENT_TYPE_MESSAGE, isImageUploadContentType } from './upload-types.js';
+import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, VIDEO_TOO_LARGE_MESSAGE, UPLOAD_CONTENT_TYPE_MESSAGE, isImageUploadContentType } from './upload-types.js';
 
 export const MAX_REPORTED_ISSUES = 20;
 
@@ -14,7 +14,7 @@ export const MintVideoUploadBodySchema = z.object({
   contentType: z.enum(UPLOAD_CONTENT_TYPES, {
     error: () => UPLOAD_CONTENT_TYPE_MESSAGE,
   }),
-  sizeBytes: z.number({ error: (issue) => (issue.code === 'invalid_type' ? 'sizeBytes must be a positive integer.' : undefined) }).int('sizeBytes must be a positive integer.').positive('sizeBytes must be a positive integer.').max(MAX_VIDEO_UPLOAD_BYTES, 'Video is too large. Maximum is 2GB.'),
+  sizeBytes: z.number({ error: (issue) => (issue.code === 'invalid_type' ? 'sizeBytes must be a positive integer.' : undefined) }).int('sizeBytes must be a positive integer.').positive('sizeBytes must be a positive integer.').max(MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE),
 }).refine((body) => !isImageUploadContentType(body.contentType) || body.sizeBytes <= MAX_IMAGE_UPLOAD_BYTES, {
   message: 'Image is too large. Maximum is 8 MB.',
   path: ['sizeBytes'],

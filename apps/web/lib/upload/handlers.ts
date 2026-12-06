@@ -14,6 +14,7 @@ import {
   type SocialTokenPayload,
 } from '@/lib/social-accounts';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts/upload-types';
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
 import { InstagramService } from '@/lib/instagram';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
@@ -116,8 +117,8 @@ export async function handleYoutubeUpload(
   if (typeof tags !== 'string' || tags.trim() === '') {
     throw new ValidationError('Video tags are required', 'tags');
   }
-  if (video.size > 2 * 1024 * 1024 * 1024) {
-    throw new ValidationError('File too large. Maximum is 2GB', 'video');
+  if (video.size > MAX_VIDEO_UPLOAD_BYTES) {
+    throw new ValidationError(VIDEO_TOO_LARGE_MESSAGE, 'video');
   }
   if (!video.type.startsWith('video/')) {
     throw new ValidationError('Invalid file. Must be a video', 'video');
@@ -148,8 +149,6 @@ export async function handleYoutubeUpload(
     aiLabel: aiLabelRaw === 'true',
   };
 
-  const arrayBuffer = await video.arrayBuffer();
-  const videoBuffer = Buffer.from(arrayBuffer);
   const videoMetadata = createVideoMetadata(metadata);
 
   const results: ContentUploadAccountResult[] = [];
@@ -160,7 +159,7 @@ export async function handleYoutubeUpload(
       const oauth2Client = await getAuthenticatedClient(ownerUserId, accountId);
 
       const uploadResult = await withUploadTimeout(
-        uploadYouTubeVideo(oauth2Client, videoBuffer, videoMetadata),
+        uploadYouTubeVideo(oauth2Client, video, videoMetadata),
       );
 
       const durationStr = `${((Date.now() - accountStart) / 1000).toFixed(2)}s`;

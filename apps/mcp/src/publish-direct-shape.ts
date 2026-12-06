@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_UPLOAD_VIDEO_GB } from './limits.js';
+import { MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS } from './contracts/providers.js';
 
@@ -13,7 +13,7 @@ export const PublishVideoDirectShape = {
     .string()
     .min(1, 'videoPath is required')
     .describe(
-      `Local path to the video file (.mp4 or .mov, max ${MAX_UPLOAD_VIDEO_GB}GB). The video is published as-is: no generation, no schedule.`,
+      `Local path to the video file (.mp4 or .mov, max ${MAX_UPLOAD_VIDEO_MB} MB). The video is published as-is: no generation, no schedule.`,
     ),
   accountIds: z
     .array(z.string().min(1))

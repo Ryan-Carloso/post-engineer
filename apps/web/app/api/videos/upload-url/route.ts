@@ -7,11 +7,11 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import {
   VideoUploadError,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
   mintVideoUpload,
   parseMintBody,
 } from '@/lib/videos/signed-upload';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 
 const ROUTE = 'POST /api/videos/upload-url';
 
@@ -39,7 +39,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const input = parseMintBody(body);
     const minted = await mintVideoUpload(
       createSupabaseVideoUploadStore(),
-      createSupabaseVideoUploadStorage(),
+      createVideoUploadStorage(),
       auth.userId,
       input,
       new Date(),

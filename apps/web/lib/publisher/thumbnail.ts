@@ -1,4 +1,4 @@
-import { isThumbnailWarningCode } from '@/lib/contracts/thumbnail';
+import { YOUTUBE_THUMBNAIL_MAX_BYTES, isThumbnailWarningCode } from '@/lib/contracts/thumbnail';
 import { logger } from '@/lib/logger';
 import { VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import type { SlotMedia } from '@/lib/publisher/publish-accounts';
@@ -35,6 +35,15 @@ export function thumbnailNotices(outcomes: AccountOutcome[]): ThumbnailNotice[] 
   return notices;
 }
 
+async function readUploadBytes(store: PublisherStore, path: string): Promise<Uint8Array<ArrayBuffer>> {
+  const file = await store.openVideoUpload(path, YOUTUBE_THUMBNAIL_MAX_BYTES);
+  try {
+    return new Uint8Array(await file.blob.arrayBuffer());
+  } finally {
+    await file.release();
+  }
+}
+
 export async function resolveSlotThumbnail(store: PublisherStore, slot: PublishSlot): Promise<SlotThumbnail> {
   const uploadId = slot.thumbnailUploadId;
   if (uploadId === undefined || !slot.schedule.providers.includes('youtube')) return NO_THUMBNAIL;
@@ -44,7 +53,7 @@ export async function resolveSlotThumbnail(store: PublisherStore, slot: PublishS
     if (row.status === 'pending') return unavailable(slot, 'thumbnail upload is not completed');
     if (row.storage_path === null || row.storage_path === '') return unavailable(slot, 'thumbnail upload has no stored file');
     const found = { uploadId, cleanup: { bucket: VIDEOS_BUCKET, path: row.storage_path } };
-    const bytes = await store.downloadStorageObject(VIDEOS_BUCKET, row.storage_path);
+    const bytes = await readUploadBytes(store, row.storage_path);
     const contentType = row.detected_content_type ?? row.declared_content_type ?? '';
     const checked = checkThumbnailBytes(Buffer.from(bytes), contentType);
     if (!checked.ok) return unavailable(slot, checked.error, found);

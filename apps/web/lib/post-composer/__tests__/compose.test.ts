@@ -170,7 +170,7 @@ describe('post-composer compose', () => {
     expect(mediaKindOf('image/png')).toBe('image');
     expect(mediaKindOf('video/quicktime')).toBe('video');
     expect(mediaMaxBytes('image/png')).toBe(8 * 1024 * 1024);
-    expect(mediaMaxBytes('video/mp4')).toBe(2 * 1024 * 1024 * 1024);
+    expect(mediaMaxBytes('video/mp4')).toBe(200 * 1024 * 1024);
   });
 
   it('limits image posts to the image providers', () => {
