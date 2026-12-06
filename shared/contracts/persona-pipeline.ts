@@ -86,6 +86,7 @@ export const PipelineOutputSchema = z.strictObject({
 
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
 
+type PipelineNodeConfig = z.infer<typeof PipelineNodeConfigSchema>;
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
 type PipelineEdge = z.infer<typeof PipelineEdgeSchema>;
 export type PersonaPipelineGraph = z.infer<typeof PersonaPipelineGraphSchema>;
