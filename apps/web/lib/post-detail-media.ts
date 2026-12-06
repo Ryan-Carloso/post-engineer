@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from './logger';
 import type { SlotMedia, SlotMediaKind } from './slot-detail';
+import { signMediaReadUrl } from './storage/media-store';
 import { R2_MEDIA_BUCKET } from './storage/r2';
 import { signVideoUploadReadUrl } from './videos/upload-storage';
 import { displayMediaKind } from './slot-detail';
@@ -27,18 +28,17 @@ function isUploadRow(value: unknown): value is UploadRow {
   return typeof record.storage_path === 'string' && typeof record.user_id === 'string' && typeof record.status === 'string';
 }
 
-async function signMediaUrl(
-  service: SupabaseClient,
-  bucket: string,
-  path: string,
-  slotId: string,
-): Promise<string | null> {
-  const { data, error } = await service.storage.from(bucket).createSignedUrl(path, SIGNED_URL_TTL_SECONDS);
-  if (error !== null || data === null) {
-    logger.warn('[post-detail] media preview signing failed', { slotId, bucket, error: error?.message ?? 'no url' });
+async function signScheduledImageUrl(service: SupabaseClient, path: string, slotId: string): Promise<string | null> {
+  try {
+    return await signMediaReadUrl('uploads', path, SIGNED_URL_TTL_SECONDS, service);
+  } catch (error) {
+    logger.warn('[post-detail] media preview signing failed', {
+      slotId,
+      bucket: 'uploads',
+      error: error instanceof Error ? error.message : String(error),
+    });
     return null;
   }
-  return data.signedUrl;
 }
 
 async function signUploadObjectUrl(service: SupabaseClient, path: string, slotId: string): Promise<string | null> {
@@ -112,7 +112,7 @@ export async function resolveSlotMedia(
       if (!row.media_ref.startsWith(prefix)) return media;
       const rest = row.media_ref.slice(prefix.length);
       if (rest.includes('..') || rest.includes('\\')) return media;
-      media.url = await signMediaUrl(service, 'uploads', row.media_ref, slotId);
+      media.url = await signScheduledImageUrl(service, row.media_ref, slotId);
       return media;
     }
     media.url = await signUploadPreviewUrl(service, slotId, userId, row.media_ref);

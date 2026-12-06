@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
-
-export const PERSONA_PHOTO_BUCKET = 'personas';
+import { removeMedia } from '@/lib/storage/media-store';
 
 export function personaAssetPath(userId: string, personaId: string, fileName: string): string {
   for (const segment of [userId, personaId]) {
@@ -31,7 +30,7 @@ export async function rollbackStoragePath(
   path: string | null | undefined,
 ): Promise<void> {
   if (path === null || path === undefined || path === '') return;
-  const { error } = await supabase.storage.from(PERSONA_PHOTO_BUCKET).remove([path]);
+  const { error } = await removeMedia('personas', [path], supabase);
   if (error) {
     logger.error('[persona-photo] storage rollback failed', error, { path });
   }

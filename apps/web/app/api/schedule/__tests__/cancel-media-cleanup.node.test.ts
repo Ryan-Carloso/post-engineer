@@ -1,5 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
@@ -86,7 +88,7 @@ describe('removeCancelledMediaImages', () => {
     ).resolves.toBeUndefined();
     expect(logger.error).toHaveBeenCalledWith(
       '[api/schedule] cancel could not remove stored images',
-      expect.objectContaining({ message: 'bucket gone' }),
+      expect.objectContaining({ message: 'legacy bucket: bucket gone' }),
       expect.objectContaining({ paths: ['scheduled-media/user-1/a.jpg'] }),
     );
   });

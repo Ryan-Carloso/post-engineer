@@ -6,7 +6,7 @@ import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { retainSlotMedia } from '@/lib/publisher/media-retention';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
-import { isStorageObjectMissing } from '@/lib/videos/legacy-upload-storage';
+import { readMedia, removeMedia } from '@/lib/storage/media-store';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import {
   StorageNotFoundError,
@@ -114,12 +114,14 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
     },
 
     async downloadStorageObject(bucket, path) {
-      const { data, error } = await supabase.storage.from(bucket).download(path);
-      if (error) {
-        if (isStorageObjectMissing(error)) throw new StorageNotFoundError(bucket);
-        throw new PublisherStoreError('storage download', error.message);
+      let bytes: Uint8Array<ArrayBuffer> | null;
+      try {
+        bytes = await readMedia('uploads', path, supabase);
+      } catch (error) {
+        throw new PublisherStoreError('storage download', error instanceof Error ? error.message : String(error));
       }
-      return new Uint8Array(await data.arrayBuffer());
+      if (bytes === null) throw new StorageNotFoundError(bucket);
+      return bytes;
     },
 
     async openVideoUpload(path, maxBytes) {
@@ -130,8 +132,7 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
 
     async removeStorageObject(bucket, path) {
       if (bucket === VIDEOS_BUCKET) return (await createVideoUploadStorage(supabase).remove([path])).error === null;
-      const { error } = await supabase.storage.from(bucket).remove([path]);
-      return !error;
+      return (await removeMedia('uploads', [path], supabase)).error === null;
     },
 
     async retainSlotMedia(slotId, now) {
