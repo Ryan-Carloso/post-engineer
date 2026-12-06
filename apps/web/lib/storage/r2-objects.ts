@@ -4,6 +4,7 @@ import { r2Config, r2ObjectUrl } from '@/lib/storage/r2';
 
 const METADATA_TIMEOUT_MS = 15_000;
 const DOWNLOAD_TIMEOUT_MS = 10 * 60_000;
+const UPLOAD_TIMEOUT_MS = 120_000;
 
 class R2RequestError extends Error {
   constructor(operation: string, status: number) {
@@ -59,6 +60,17 @@ export async function getR2Object(key: string): Promise<Response | null> {
     throw new R2RequestError('download', response.status);
   }
   return response;
+}
+
+export async function putR2Object(key: string, body: Uint8Array, contentType: string): Promise<void> {
+  const { client, bucketUrl } = r2Config();
+  const request = await client.sign(r2ObjectUrl(bucketUrl, key), {
+    method: 'PUT',
+    body: new Uint8Array(body),
+    headers: { 'Content-Type': contentType, 'Content-Length': String(body.byteLength) },
+  });
+  const response = await fetch(request, { signal: AbortSignal.timeout(UPLOAD_TIMEOUT_MS) });
+  if (!response.ok) throw new R2RequestError('upload', response.status);
 }
 
 export async function deleteR2Object(key: string): Promise<void> {
