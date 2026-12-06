@@ -344,7 +344,7 @@ export const SavePersonaPipelineResponseSchema = z.object({
   edges: z.array(PipelineEdgeSchema),
 });
 
-export const PipelineItemResponseSchema = z.object({
+const PipelineItemResponseSchema = z.object({
   success: z.literal(true),
   item: PipelineItemSchema.nullable(),
 });
