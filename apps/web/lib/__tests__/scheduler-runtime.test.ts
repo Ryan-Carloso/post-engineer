@@ -48,7 +48,9 @@ vi.mock('../publisher/slot-media-sweep', () => ({
 vi.mock('../videos/signed-upload', () => ({
   sweepExpiredVideoUploads: vi.fn().mockResolvedValue(0),
   createSupabaseVideoUploadStore: vi.fn(() => ({ store: true })),
-  createSupabaseVideoUploadStorage: vi.fn(() => ({ storage: true })),
+}));
+vi.mock('../videos/upload-storage', () => ({
+  createVideoUploadStorage: vi.fn(() => ({ storage: true })),
 }));
 
 vi.mock('../social-token-refresh', () => ({
@@ -83,11 +85,8 @@ import { logger } from '../logger';
 import { announcePublishScheduler, runPublishDueTick } from '../publisher/job';
 import { sweepExpiredSlotImages } from '../publisher/slot-media-sweep';
 import { getSchedulerLastSuccess, releaseSchedulerLease, tryAcquireSchedulerLease } from '../scheduler-lease';
-import {
-  createSupabaseVideoUploadStorage,
-  createSupabaseVideoUploadStore,
-  sweepExpiredVideoUploads,
-} from '../videos/signed-upload';
+import { createSupabaseVideoUploadStore, sweepExpiredVideoUploads } from '../videos/signed-upload';
+import { createVideoUploadStorage } from '../videos/upload-storage';
 import {
   isSchedulerEnabled,
   SCHEDULER_JOBS,
@@ -118,7 +117,7 @@ beforeEach(() => {
   vi.mocked(sweepExpiredVideoUploads).mockReset();
   vi.mocked(sweepExpiredVideoUploads).mockResolvedValue(0);
   vi.mocked(createSupabaseVideoUploadStore).mockClear();
-  vi.mocked(createSupabaseVideoUploadStorage).mockClear();
+  vi.mocked(createVideoUploadStorage).mockClear();
 });
 
 afterEach(() => {
@@ -234,7 +233,7 @@ describe('startInternalScheduler', () => {
     await deps.jobs.find((j) => j.name === 'video-upload-sweep')!.run();
 
     expect(createSupabaseVideoUploadStore).toHaveBeenCalledTimes(1);
-    expect(createSupabaseVideoUploadStorage).toHaveBeenCalledTimes(1);
+    expect(createVideoUploadStorage).toHaveBeenCalledTimes(1);
     expect(sweepExpiredVideoUploads).toHaveBeenCalledWith({ store: true }, { storage: true }, expect.any(Date));
     expect(sweepExpiredSlotImages).toHaveBeenCalledWith({}, expect.any(Date));
     expect(logger.info).not.toHaveBeenCalledWith(

@@ -6,8 +6,6 @@ vi.mock('@/lib/supabase/service', () => ({
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
-  VIDEO_UPLOAD_BUCKET,
-  createSupabaseVideoUploadStorage,
   createSupabaseVideoUploadStore,
   type VideoUploadRow,
 } from '../signed-upload';
@@ -34,9 +32,6 @@ function installClient(options: {
   get?: { data: VideoUploadRow | null; error: QueryError | null };
   update?: { data: unknown[] | null; error: QueryError | null };
   deleteError?: QueryError | null;
-  signed?: { data: { signedUrl: string; token: string; path: string } | null; error: QueryError | null };
-  download?: { data: Blob | null; error: QueryError | null };
-  removeError?: QueryError | null;
   list?: { data: Array<Pick<VideoUploadRow, 'id' | 'storage_path'>> | null; error: QueryError | null };
 }) {
   const insert = vi.fn(async () => ({ error: options.insertError ?? null }));
@@ -64,14 +59,8 @@ function installClient(options: {
   const removeRow = vi.fn(() => ({ eq: eqDelete }));
   const from = vi.fn(() => ({ insert, select: selectGet, update, delete: removeRow }));
 
-  const createSignedUploadUrl = vi.fn(async () => options.signed ?? { data: null, error: null });
-  const download = vi.fn(async () => options.download ?? { data: null, error: null });
-  const remove = vi.fn(async () => ({ error: options.removeError ?? null }));
-  const storageFrom = vi.fn(() => ({ createSignedUploadUrl, download, remove }));
-
   vi.mocked(createSupabaseServiceClient).mockReturnValue({
     from,
-    storage: { from: storageFrom },
   } as never);
 
   return {
@@ -81,10 +70,6 @@ function installClient(options: {
     eqId,
     eqStatus,
     eqDelete,
-    storageFrom,
-    createSignedUploadUrl,
-    download,
-    remove,
     lteList,
     inList,
     orderList,
@@ -97,31 +82,41 @@ beforeEach(() => {
 });
 
 describe('createSupabaseVideoUploadStore', () => {
-  it('inserts a row and surfaces a database error', async () => {
+  it('inserts a row', async () => {
     const client = installClient({});
     const store = createSupabaseVideoUploadStore();
     await expect(store.insertUpload(ROW)).resolves.toEqual(ROW);
     expect(client.from).toHaveBeenCalledWith('video_uploads');
     expect(client.insert).toHaveBeenCalledWith(ROW);
 
-    installClient({ insertError: { message: 'dup' } });
+  });
+
+  it('surfaces an insert database error', async () => {
+    const client = installClient({ insertError: { message: 'dup' } });
     await expect(createSupabaseVideoUploadStore().insertUpload(ROW)).rejects.toThrow(
       'Failed to record the video upload: dup',
     );
+    expect(client.from).toHaveBeenCalledWith('video_uploads');
+    expect(client.insert).toHaveBeenCalledWith(ROW);
   });
 
-  it('loads a row, an empty result, and a database error', async () => {
+  it('loads a row and an empty result', async () => {
     const found = installClient({ get: { data: ROW, error: null } });
     await expect(createSupabaseVideoUploadStore().getUpload(ROW.id)).resolves.toEqual(ROW);
     expect(found.eqGet).toHaveBeenCalledWith('id', ROW.id);
 
-    installClient({ get: { data: null, error: null } });
+    const empty = installClient({ get: { data: null, error: null } });
     await expect(createSupabaseVideoUploadStore().getUpload(ROW.id)).resolves.toBeNull();
+    expect(empty.eqGet).toHaveBeenCalledWith('id', ROW.id);
 
-    installClient({ get: { data: null, error: { message: 'down' } } });
+  });
+
+  it('surfaces a load database error', async () => {
+    const client = installClient({ get: { data: null, error: { message: 'down' } } });
     await expect(createSupabaseVideoUploadStore().getUpload(ROW.id)).rejects.toThrow(
       'Failed to load the video upload: down',
     );
+    expect(client.eqGet).toHaveBeenCalledWith('id', ROW.id);
   });
 
   it('reports whether the conditional update changed a row', async () => {
@@ -141,13 +136,18 @@ describe('createSupabaseVideoUploadStore', () => {
       false,
     );
 
-    installClient({ update: { data: null, error: { message: 'locked' } } });
+  });
+
+  it('surfaces an update database error', async () => {
+    const client = installClient({ update: { data: null, error: { message: 'locked' } } });
     await expect(createSupabaseVideoUploadStore().updateUpload(ROW.id, 'ready', { status: 'consumed' })).rejects.toThrow(
       'Failed to update the video upload: locked',
     );
+    expect(client.eqId).toHaveBeenCalledWith('id', ROW.id);
+    expect(client.eqStatus).toHaveBeenCalledWith('status', 'ready');
   });
 
-  it('lists expired pending and ready rows, an empty result, and a database error', async () => {
+  it('lists expired pending and ready rows and an empty result', async () => {
     const now = new Date('2026-11-12T01:00:00.000Z');
     const listed = installClient({
       list: { data: [{ id: ROW.id, storage_path: ROW.storage_path }], error: null },
@@ -160,70 +160,42 @@ describe('createSupabaseVideoUploadStore', () => {
     expect(listed.orderList).toHaveBeenCalledWith('expires_at', { ascending: true });
     expect(listed.limitList).toHaveBeenCalledWith(20);
 
-    installClient({ list: { data: null, error: null } });
+    const empty = installClient({ list: { data: null, error: null } });
     await expect(createSupabaseVideoUploadStore().listExpired(now, 5)).resolves.toEqual([]);
+    expect(empty.limitList).toHaveBeenCalledWith(5);
 
-    installClient({ list: { data: null, error: { message: 'scan failed' } } });
+  });
+
+  it('surfaces a list database error', async () => {
+    const now = new Date('2026-11-12T01:00:00.000Z');
+    const client = installClient({ list: { data: null, error: { message: 'scan failed' } } });
     await expect(createSupabaseVideoUploadStore().listExpired(now, 5)).rejects.toThrow(
       'Failed to list expired video uploads: scan failed',
     );
+    expect(client.lteList).toHaveBeenCalledWith('expires_at', now.toISOString());
+    expect(client.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
   });
 
   it('answers an empty live-slot lookup without querying', async () => {
-    installClient({});
+    const client = installClient({});
     const times = await createSupabaseVideoUploadStore().listLiveSlotTimes([]);
     expect(times.size).toBe(0);
+    expect(client.from).not.toHaveBeenCalled();
   });
 
-  it('deletes a row and surfaces a database error', async () => {
+  it('deletes a row', async () => {
     const client = installClient({});
     await expect(createSupabaseVideoUploadStore().deleteUpload(ROW.id)).resolves.toBeUndefined();
     expect(client.eqDelete).toHaveBeenCalledWith('id', ROW.id);
 
-    installClient({ deleteError: { message: 'gone' } });
+  });
+
+  it('surfaces a delete database error', async () => {
+    const client = installClient({ deleteError: { message: 'gone' } });
     await expect(createSupabaseVideoUploadStore().deleteUpload(ROW.id)).rejects.toThrow(
       'Failed to remove the video upload: gone',
     );
-  });
-});
-
-describe('createSupabaseVideoUploadStorage', () => {
-  it('maps signed upload urls, including a null payload and a storage error', async () => {
-    const signed = { signedUrl: 'https://storage.test/u', token: 'tok', path: 'user-1/file.mp4' };
-    const client = installClient({ signed: { data: signed, error: null } });
-    const storage = createSupabaseVideoUploadStorage();
-    await expect(storage.createSignedUploadUrl(signed.path)).resolves.toEqual({ data: signed, error: null });
-    expect(client.storageFrom).toHaveBeenCalledWith(VIDEO_UPLOAD_BUCKET);
-    expect(client.createSignedUploadUrl).toHaveBeenCalledWith(signed.path);
-
-    installClient({ signed: { data: null, error: { message: 'no bucket' } } });
-    await expect(createSupabaseVideoUploadStorage().createSignedUploadUrl('p')).resolves.toEqual({
-      data: null,
-      error: { message: 'no bucket' },
-    });
-  });
-
-  it('passes a download through and maps a storage error', async () => {
-    const blob = new Blob([new Uint8Array([1, 2, 3])]);
-    const client = installClient({ download: { data: blob, error: null } });
-    const storage = createSupabaseVideoUploadStorage();
-    await expect(storage.download('p')).resolves.toEqual({ data: blob, error: null });
-    expect(client.download).toHaveBeenCalledWith('p');
-
-    installClient({ download: { data: null, error: { message: 'missing' } } });
-    await expect(createSupabaseVideoUploadStorage().download('p')).resolves.toEqual({
-      data: null,
-      error: { message: 'missing' },
-    });
-  });
-
-  it('maps object removal, including a storage error', async () => {
-    const client = installClient({});
-    const storage = createSupabaseVideoUploadStorage();
-    await expect(storage.remove(['a', 'b'])).resolves.toEqual({ error: null });
-    expect(client.remove).toHaveBeenCalledWith(['a', 'b']);
-
-    installClient({ removeError: { message: 'busy' } });
-    await expect(createSupabaseVideoUploadStorage().remove(['a'])).resolves.toEqual({ error: { message: 'busy' } });
+    expect(client.from).toHaveBeenCalledWith('video_uploads');
+    expect(client.eqDelete).toHaveBeenCalledWith('id', ROW.id);
   });
 });

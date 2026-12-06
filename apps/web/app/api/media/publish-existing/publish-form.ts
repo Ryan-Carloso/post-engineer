@@ -31,11 +31,11 @@ function thumbnailFile(thumbnail: YoutubeThumbnail): File {
 export function buildExistingMediaForm(
   provider: SocialProvider,
   fields: ExistingMediaFormFields,
-  buffer: Buffer,
+  media: Blob | Buffer,
   contentType: string,
   thumbnail: YoutubeThumbnail | null = null,
 ): FormData {
-  const file = new File([new Uint8Array(buffer)], fileName(contentType), { type: contentType });
+  const file = new File([media instanceof Blob ? media : new Uint8Array(media)], fileName(contentType), { type: contentType });
   const formData = new FormData();
   formData.append('provider', provider);
   appendFirstComment(formData, provider, fields.firstComment);

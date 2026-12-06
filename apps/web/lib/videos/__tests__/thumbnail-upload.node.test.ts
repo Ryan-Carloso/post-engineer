@@ -9,12 +9,10 @@ import { THUMBNAIL_INVALID_CODE, readThumbnailUpload, thumbnailRowIssue } from '
 const JPEG = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
 const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
 
-function storageWith(result: { data: Blob | null; error: { message: string } | null }): VideoUploadStorage {
-  return {
-    createSignedUploadUrl: vi.fn(),
-    download: vi.fn(async () => result),
-    remove: vi.fn(),
-  } as unknown as VideoUploadStorage;
+function storageWith(bytes: Uint8Array | null) {
+  const release = vi.fn(async () => undefined);
+  const open = vi.fn(async () => (bytes === null ? null : { blob: new Blob([new Uint8Array(bytes)]), release }));
+  return { storage: { open } as unknown as VideoUploadStorage, open, release };
 }
 
 const ROW = { storage_path: 'u1/direct-uploads/t1.jpg', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' };
@@ -39,28 +37,34 @@ describe('thumbnailRowIssue', () => {
 });
 
 describe('readThumbnailUpload', () => {
-  it('downloads and verifies the stored image', async () => {
-    const storage = storageWith({ data: new Blob([JPEG]), error: null });
+  it('downloads and verifies the stored image, then releases it', async () => {
+    const { storage, open, release } = storageWith(JPEG);
     const thumbnail = await readThumbnailUpload(storage, ROW);
-    expect(storage.download).toHaveBeenCalledWith('u1/direct-uploads/t1.jpg');
+    expect(open).toHaveBeenCalledWith('u1/direct-uploads/t1.jpg', YOUTUBE_THUMBNAIL_MAX_BYTES);
     expect(thumbnail.contentType).toBe('image/jpeg');
     expect(thumbnail.buffer.equals(Buffer.from(JPEG))).toBe(true);
+    expect(release).toHaveBeenCalledTimes(1);
   });
 
   it('throws a 400 VIDEO_UPLOAD_FILE_MISSING when the file is gone', async () => {
-    const storage = storageWith({ data: null, error: { message: 'not found' } });
-    await expect(readThumbnailUpload(storage, ROW)).rejects.toMatchObject({ status: 400, code: 'VIDEO_UPLOAD_FILE_MISSING' });
+    await expect(readThumbnailUpload(storageWith(null).storage, ROW)).rejects.toMatchObject({ status: 400, code: 'VIDEO_UPLOAD_FILE_MISSING' });
   });
 
   it('throws THUMBNAIL_INVALID when the bytes are not the declared image', async () => {
-    const storage = storageWith({ data: new Blob([PNG]), error: null });
-    const error = await readThumbnailUpload(storage, ROW).catch((caught: unknown) => caught);
+    const error = await readThumbnailUpload(storageWith(PNG).storage, ROW).catch((caught: unknown) => caught);
     expect(error).toBeInstanceOf(VideoUploadError);
     expect(error).toMatchObject({ status: 400, code: THUMBNAIL_INVALID_CODE });
   });
 
   it('throws THUMBNAIL_INVALID for an empty file', async () => {
-    const storage = storageWith({ data: new Blob([]), error: null });
-    await expect(readThumbnailUpload(storage, ROW)).rejects.toMatchObject({ code: THUMBNAIL_INVALID_CODE });
+    await expect(readThumbnailUpload(storageWith(new Uint8Array()).storage, ROW)).rejects.toMatchObject({ code: THUMBNAIL_INVALID_CODE });
+  });
+
+  it('turns an oversize object into THUMBNAIL_INVALID and passes other storage errors through', async () => {
+    const { storage, open } = storageWith(JPEG);
+    open.mockRejectedValueOnce(new VideoUploadError('too large', 413, 'VIDEO_UPLOAD_TOO_LARGE'));
+    await expect(readThumbnailUpload(storage, ROW)).rejects.toMatchObject({ status: 400, code: THUMBNAIL_INVALID_CODE });
+    open.mockRejectedValueOnce(new VideoUploadError('down', 502, 'VIDEO_UPLOAD_STORAGE_FAILED'));
+    await expect(readThumbnailUpload(storage, ROW)).rejects.toMatchObject({ status: 502 });
   });
 });

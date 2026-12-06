@@ -1,4 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
 import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
@@ -26,6 +28,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
+vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn() }));
 vi.mock('@/lib/videos/signed-upload', () => {
   class VideoUploadError extends Error {
     constructor(
@@ -42,7 +45,6 @@ vi.mock('@/lib/videos/signed-upload', () => {
     assertUploadFitsProviders: vi.fn(),
     claimUploadForPublish: vi.fn(),
     createSupabaseVideoUploadStore: vi.fn(),
-    createSupabaseVideoUploadStorage: vi.fn(),
   };
 });
 vi.mock('@/lib/videos/publish-uploaded', () => ({
@@ -70,11 +72,12 @@ import {
   assertUploadFitsProviders,
   claimUploadForPublish,
   createSupabaseVideoUploadStore,
-  createSupabaseVideoUploadStorage,
   type VideoUploadContentType,
   type VideoUploadRow,
 } from '@/lib/videos/signed-upload';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { putR2Object } from '@/lib/storage/r2-objects';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { deterministicUuid } from '@/lib/idempotency';
 import { assertAccessActive } from '@/lib/access';
@@ -109,7 +112,6 @@ interface FakeConfig {
   raceWinner?: boolean;
   slotInsertError?: unknown;
   slotInsertRows?: Record<string, unknown>[];
-  storageUpload?: { data: { path: string } | null; error: { message: string } | null };
   uploadRow?: Record<string, unknown> | null;
   liveUploadSlots?: Record<string, unknown>[];
   thumbnailSlots?: Record<string, unknown>[];
@@ -136,9 +138,8 @@ function fakeSupabase(config: FakeConfig = {}) {
     }
     return { data: true, error: null };
   });
-  const storageUpload = vi.fn(async (path: string) => {
-    uploadedPaths.push(path);
-    return config.storageUpload ?? { data: { path }, error: null };
+  vi.mocked(putR2Object).mockImplementation(async (key: string) => {
+    uploadedPaths.push(key.replace(/^uploads\//, ''));
   });
   const storageRemove = vi.fn(async (paths: string[]) => {
     removedPaths.push(...paths);
@@ -266,7 +267,7 @@ function fakeSupabase(config: FakeConfig = {}) {
     from: vi.fn((table: string) => new Query(table)),
     rpc,
     __rpcCalls: rpcCalls,
-    storage: { from: vi.fn(() => ({ upload: storageUpload, remove: storageRemove })) },
+    storage: { from: vi.fn(() => ({ remove: storageRemove })) },
     __insertedSchedules: insertedSchedules,
     __insertedSlots: insertedSlots,
     __updatedUploads: updatedUploads,
@@ -285,7 +286,7 @@ function authAs(personaIds?: string[] | null, isApiKey = false, approvalMode?: '
 
 function mockUploadStore(config: FakeConfig): {
   store: { getUpload: ReturnType<typeof vi.fn>; updateUpload: ReturnType<typeof vi.fn> };
-  storage: { download: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
+  storage: { open: ReturnType<typeof vi.fn>; remove: ReturnType<typeof vi.fn> };
 } {
   const store = {
     getUpload: vi.fn(async () => config.uploadRow ?? null),
@@ -300,18 +301,19 @@ function mockUploadStore(config: FakeConfig): {
     }
     return {
       row: config.uploadRow as unknown as VideoUploadRow,
-      buffer: Buffer.from([1, 2, 3]),
+      media: new Blob([new Uint8Array([1, 2, 3])]),
+      release: vi.fn(async () => undefined),
       contentType: ((config.uploadRow.declared_content_type as string) ?? 'video/mp4') as VideoUploadContentType,
     };
   });
   const storage = {
-    download: vi.fn(async () => ({
-      data: new Blob([new Uint8Array([1, 2, 3])], { type: 'video/mp4' }),
-      error: null,
+    open: vi.fn(async (_path: string) => ({
+      blob: new Blob([new Uint8Array([1, 2, 3])]),
+      release: vi.fn(async () => undefined),
     })),
     remove: vi.fn(async () => ({ error: null })),
   };
-  vi.mocked(createSupabaseVideoUploadStorage).mockReturnValue(storage as never);
+  vi.mocked(createVideoUploadStorage).mockReturnValue(storage as never);
   return { store, storage };
 }
 
@@ -1755,9 +1757,9 @@ describe('POST /api/media/publish-existing thumbnail', () => {
       if (id === THUMBNAIL_ID) return thumbnail;
       return null;
     });
-    storage.download.mockImplementation(async (path: string) => ({
-      data: new Blob([path.endsWith('.jpg') ? new Uint8Array(thumbnailBytes) : new Uint8Array([1, 2, 3])]),
-      error: null,
+    storage.open.mockImplementation(async (path: string) => ({
+      blob: new Blob([path.endsWith('.jpg') ? new Uint8Array(thumbnailBytes) : new Uint8Array([1, 2, 3])]),
+      release: vi.fn(async () => undefined),
     }));
     return { store, storage };
   }
@@ -1927,7 +1929,7 @@ describe('POST /api/media/publish-existing thumbnail', () => {
     expect(response.status).toBe(200);
     expect(client.__insertedSlots[0]).toMatchObject({ media_ref: UPLOAD_ID, thumbnail_upload_id: THUMBNAIL_ID });
     expect(store.updateUpload).toHaveBeenCalledWith(THUMBNAIL_ID, 'ready', expect.objectContaining({ expires_at: expect.any(String) }));
-    expect(storage.download).not.toHaveBeenCalled();
+    expect(storage.open).not.toHaveBeenCalled();
   });
 
   it('answers 409 and stores no slot when the thumbnail upload was consumed before the slot was staged', async () => {
@@ -1968,7 +1970,7 @@ describe('POST /api/media/publish-existing thumbnail', () => {
     expect(response.status).toBe(200);
     expect((await response.json()).approvalRequired).toBe(true);
     expect(client.__insertedSlots[0]).toMatchObject({ status: 'awaiting_approval', thumbnail_upload_id: THUMBNAIL_ID });
-    expect(storage.download).not.toHaveBeenCalled();
+    expect(storage.open).not.toHaveBeenCalled();
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
 });

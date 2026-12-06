@@ -24,15 +24,17 @@ vi.mock('@/lib/videos/publish-uploaded', () => ({
 
 const mockRemove = vi.hoisted(() => vi.fn(async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })));
 const mockUpdateUpload = vi.hoisted(() => vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => true));
+const mockRelease = vi.hoisted(() => vi.fn(async () => undefined));
+vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: () => ({ remove: mockRemove }) }));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
   return {
     ...actual,
     createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }),
-    createSupabaseVideoUploadStorage: () => ({ remove: mockRemove }),
     claimUploadForPublish: vi.fn(async () => ({
       row: { id: 'upload-1', storage_path: 'user-1/upload-1.mp4' },
-      buffer: Buffer.from([1]),
+      media: new Blob([new Uint8Array([1])]),
+      release: mockRelease,
       contentType: 'video/mp4',
     })),
   };

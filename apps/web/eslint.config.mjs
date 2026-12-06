@@ -2,12 +2,20 @@ import { dirname } from 'path'
 import { fileURLToPath } from 'url'
 import nextCoreWebVitals from 'eslint-config-next/core-web-vitals'
 import nextTypescript from 'eslint-config-next/typescript'
+import sonarjs from 'eslint-plugin-sonarjs'
 import tailwind from 'eslint-plugin-tailwindcss'
+import { complexityConfig } from '../../.github/scripts/complexity/eslint-complexity.mjs'
 import { commentsPlugin, GENERATED_FILES } from '../../.github/scripts/comments/eslint-no-comments.mjs'
 import { VENDORED_CALENDARCN_FILES } from '../../.github/scripts/file-size/vendored-calendarcn.mjs'
 
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = dirname(__filename)
+
+const NOT_OURS = [
+  ...GENERATED_FILES,
+  'lib/contracts/**',
+  ...[...VENDORED_CALENDARCN_FILES].map((file) => file.replace(/^apps\/web\//, '')),
+]
 
 const eslintConfig = [
   ...nextCoreWebVitals,
@@ -75,8 +83,9 @@ const eslintConfig = [
       ],
     },
   },
+  ...complexityConfig({ plugin: sonarjs, app: 'web', files: ['**/*.ts', '**/*.tsx'], ignores: NOT_OURS }),
   {
-    files: [...GENERATED_FILES, 'lib/contracts/**', ...[...VENDORED_CALENDARCN_FILES].map((file) => file.replace(/^apps\/web\//, ''))],
+    files: NOT_OURS,
     rules: { 'local/no-comments': 'off', eqeqeq: 'off' },
   },
   {

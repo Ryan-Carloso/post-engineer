@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_GB } from './limits.js';
+import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { PublishVideoDirectShape } from './publish-direct-shape.js';
 import { MAX_IMAGE_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from './contracts/videos.js';
 
@@ -12,7 +12,7 @@ export const CreateVideoUploadShape = {
     .int()
     .min(1)
     .max(MAX_UPLOAD_VIDEO_BYTES)
-    .describe(`Exact size in bytes (max ${MAX_UPLOAD_VIDEO_GB}GB video, ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB image).`),
+    .describe(`Exact size in bytes (max ${MAX_UPLOAD_VIDEO_MB} MB video, ${MAX_IMAGE_UPLOAD_BYTES / (1024 * 1024)} MB image).`),
 };
 
 export const CreateVideoUploadSchema = z.object(CreateVideoUploadShape).strict();
