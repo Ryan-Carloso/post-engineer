@@ -8,16 +8,8 @@ const MAX_PULL_REQUEST_PAGES = 50;
 const COMMIT_DATE_CONCURRENCY = 8;
 const REQUEST_TIMEOUT_MS = 30_000;
 const ERROR_BODY_LIMIT = 500;
-const ASSET_DOCS_PATTERN = /(image|images|png|gif|diagram|shots|charts?)/i;
-
-export function isAssetBranch(name, hasPullRequest) {
-  if (name === 'ui-diff-assets' || name.startsWith('pr-assets-')) {
-    return true;
-  }
-  if (!name.startsWith('docs/')) {
-    return false;
-  }
-  return !hasPullRequest || ASSET_DOCS_PATTERN.test(name);
+export function isAssetBranch(name) {
+  return name === 'ui-diff-assets';
 }
 
 function isStale(value, cutoff) {
@@ -80,7 +72,7 @@ export function planCleanup(input) {
     if (branch.protected) {
       return 'it is a protected branch';
     }
-    if (isAssetBranch(pull.headRef, true)) {
+    if (isAssetBranch(pull.headRef)) {
       return 'it is an asset branch';
     }
     const otherOpen = openPullRequests.filter((other) => other.number !== pull.number);
@@ -137,7 +129,7 @@ export function planCleanup(input) {
     const noPullRequestStale = !hasPullRequest && lastCommitDate !== undefined && isStale(lastCommitDate, cutoff);
     const wouldDelete = allClosed || noPullRequestStale;
 
-    const asset = isAssetBranch(branch.name, hasPullRequest);
+    const asset = isAssetBranch(branch.name);
     if (branch.name === input.defaultBranch || branch.protected || asset) {
       if (wouldDelete || (asset && !hasOpenPullRequest)) {
         const reason = branch.name === input.defaultBranch
@@ -349,7 +341,7 @@ async function main() {
     branch.name !== defaultBranch
     && !branch.protected
     && !headsWithPullRequest.has(branch.name)
-    && !isAssetBranch(branch.name, false)
+    && !isAssetBranch(branch.name)
   ));
   const fetchErrors = [];
   const lastCommitDates = {};

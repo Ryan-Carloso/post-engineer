@@ -92,10 +92,10 @@ describe('planCleanup stale open pull requests', () => {
     assert.deepEqual(result.deleteBranches, []);
   });
 
-  it('closes a stale open PR on an asset branch but keeps the branch', () => {
+  it('closes a stale open PR on the ui-diff-assets branch but keeps the branch', () => {
     const result = plan({
-      branches: [branch('main'), branch('docs/915-image')],
-      pullRequests: [pr({ headRef: 'docs/915-image' })],
+      branches: [branch('main'), branch('ui-diff-assets')],
+      pullRequests: [pr({ headRef: 'ui-diff-assets' })],
     });
     assert.equal(result.closePullRequests.length, 1);
     assert.equal(result.closePullRequests[0].deleteBranch, false);
@@ -166,27 +166,39 @@ describe('planCleanup branch deletion', () => {
     assert.ok(result.skipped.some((entry) => entry.name === 'release'));
   });
 
-  it('never deletes asset branches', () => {
-    const assets = ['ui-diff-assets', 'pr-assets-482', 'docs/915-image', 'docs/team-shots', 'docs/chart-data'];
-    const result = plan({
-      branches: [branch('main'), ...assets.map((name) => branch(name)), branch('docs/plain-notes')],
-      pullRequests: [
-        pr({ number: 1, state: 'closed', headRef: 'ui-diff-assets' }),
-        pr({ number: 2, state: 'closed', headRef: 'pr-assets-482' }),
-        pr({ number: 3, state: 'closed', headRef: 'docs/915-image' }),
-        pr({ number: 4, state: 'closed', headRef: 'docs/team-shots' }),
-        pr({ number: 5, state: 'closed', headRef: 'docs/chart-data' }),
-      ],
-      lastCommitDates: { 'docs/plain-notes': STALE },
+  it('never deletes the ui-diff-assets branch', () => {
+    const closedPrResult = plan({
+      branches: [branch('main'), branch('ui-diff-assets')],
+      pullRequests: [pr({ state: 'closed', headRef: 'ui-diff-assets' })],
     });
-    assert.deepEqual(result.deleteBranches, []);
-    for (const name of assets) {
-      assert.ok(result.skipped.some((entry) => entry.name === name && /asset/.test(entry.reason)), name);
-    }
-    assert.ok(result.skipped.some((entry) => entry.name === 'docs/plain-notes' && /asset/.test(entry.reason)));
+    assert.deepEqual(closedPrResult.deleteBranches, []);
+    assert.ok(closedPrResult.skipped.some((entry) => entry.name === 'ui-diff-assets' && /asset/.test(entry.reason)));
+
+    const noPrResult = plan({
+      branches: [branch('main'), branch('ui-diff-assets')],
+      lastCommitDates: { 'ui-diff-assets': STALE },
+    });
+    assert.deepEqual(noPrResult.deleteBranches, []);
+    assert.ok(noPrResult.skipped.some((entry) => entry.name === 'ui-diff-assets' && /asset/.test(entry.reason)));
   });
 
-  it('deletes a docs branch with a closed PR when its name is not an asset name', () => {
+  it('deletes a stale no-PR docs image branch like any other branch', () => {
+    const result = plan({
+      branches: [branch('main'), branch('docs/915-image')],
+      lastCommitDates: { 'docs/915-image': STALE },
+    });
+    assert.deepEqual(deletedNames(result), ['docs/915-image']);
+  });
+
+  it('deletes a pr-assets branch whose PRs are all closed like any other branch', () => {
+    const result = plan({
+      branches: [branch('main'), branch('pr-assets-482')],
+      pullRequests: [pr({ state: 'closed', headRef: 'pr-assets-482' })],
+    });
+    assert.deepEqual(deletedNames(result), ['pr-assets-482']);
+  });
+
+  it('deletes a docs branch with a closed PR like any other branch', () => {
     const result = plan({
       branches: [branch('main'), branch('docs/plain-notes')],
       pullRequests: [pr({ state: 'closed', headRef: 'docs/plain-notes' })],
