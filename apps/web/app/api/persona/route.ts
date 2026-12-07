@@ -1,3 +1,4 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 import { randomUUID } from 'crypto';
 import { NextResponse, after } from 'next/server';
@@ -12,6 +13,7 @@ import { logger } from '@/lib/logger';
 import { parsePatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
+import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
 import { grantCreatorKey } from './grant-creator-key';
@@ -68,6 +70,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   if (insertError || !persona) {
     await rollbackStoragePath(supabase, photoPath);
+    const rejected = personaCheckViolationResponse(insertError, 'POST /api/persona');
+    if (rejected) return rejected;
     return routeErrorResponse(500, 'Failed to create persona.', 'POST /api/persona', {
       cause: insertError ? { code: insertError.code } : undefined,
     });
@@ -90,6 +94,30 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   return NextResponse.json({ success: true, personaId: persona.id });
+}
+
+function repairStoredVisualIdentity(
+  persona: { photo_path: string | null; avatar_url: string | null },
+  updates: Database['public']['Tables']['personas']['Update'],
+): void {
+  if (updates.avatar_url !== undefined || persona.photo_path === null || persona.avatar_url === null) return;
+  updates.avatar_url = null;
+}
+
+async function rejectPersonaUpdate(
+  supabase: SupabaseClient,
+  updateError: { code?: string },
+  persona: { photo_path: string | null },
+  replacementPhotoPath: string | null,
+  personaId: string,
+): Promise<NextResponse> {
+  if (replacementPhotoPath && replacementPhotoPath !== persona.photo_path) {
+    await rollbackStoragePath(supabase, replacementPhotoPath);
+  }
+  const rejected = personaCheckViolationResponse(updateError, 'PATCH /api/persona');
+  if (rejected) return rejected;
+  logger.error('[api/persona] update failed', { personaId, code: updateError.code });
+  return routeErrorResponse(500, 'Failed to update persona.', 'PATCH /api/persona');
 }
 
 async function patchHandler(request: Request): Promise<NextResponse> {
@@ -115,7 +143,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
 
   const { data: persona, error: selectError } = await supabase
     .from('personas')
-    .select('id, name, photo_path')
+    .select('id, name, photo_path, avatar_url')
     .eq('id', personaId)
     .eq('user_id', user.id)
     .single();
@@ -145,6 +173,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (Object.keys(updates).length === 0) {
     return personaValidationError('Nothing to update.', 'PATCH /api/persona');
   }
+  repairStoredVisualIdentity(persona, updates);
 
   const { error: updateError } = await createSupabaseServiceClient()
     .from('personas')
@@ -152,11 +181,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
     .eq('id', personaId)
     .eq('user_id', user.id);
   if (updateError) {
-    logger.error('[api/persona] update failed', { personaId, code: updateError.code });
-    if (replacementPhotoPath && replacementPhotoPath !== persona.photo_path) {
-      await rollbackStoragePath(supabase, replacementPhotoPath);
-    }
-    return routeErrorResponse(500, 'Failed to update persona.', 'PATCH /api/persona');
+    return rejectPersonaUpdate(supabase, updateError, persona, replacementPhotoPath, personaId);
   }
 
   if (stalePaths.length > 0) {

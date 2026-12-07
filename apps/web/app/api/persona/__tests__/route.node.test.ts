@@ -623,6 +623,24 @@ describe('PATCH /api/persona', () => {
     expect(UpdatePersonaResponseSchema.safeParse(body).success).toBe(true);
     expect(body.success).toBe(true);
     expect(updated[0]).toMatchObject({ name: 'Novo Nome' });
+    expect(updated[0]).not.toHaveProperty('avatar_url');
+  });
+
+  it('clears a stored avatar when the row already has a photo', async () => {
+    const { updated } = mockSupabaseForPatch({
+      existing: {
+        id: 'persona-uuid-1',
+        user_id: USER_ID,
+        name: 'Antiga',
+        photo_path: `${USER_ID}/foto.png`,
+        avatar_url: 'data:image/png;base64,IA',
+      },
+    });
+
+    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Nova' }));
+
+    expect(res.status).toBe(200);
+    expect(updated[0]).toEqual({ name: 'Nova', avatar_url: null });
   });
 
   it('nova foto substitui a antiga: sobe arquivo novo e remove o antigo', async () => {
