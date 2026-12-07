@@ -1,3 +1,9 @@
 # Post Engineer
 
 Nx + pnpm monorepo: `apps/web` (Next.js), `apps/mcp` (MCP server), `shared/contracts`, `supabase/migrations`. Root: `pnpm test`, `pnpm lint`, `pnpm typecheck`; per app `pnpm exec nx test web|mcp`. CI checkers print what is wrong: fix the code, never weaken a gate. Every change ships with tests.
+
+Public copy (public-copy): `shared/contracts/providers.ts` (`SOCIAL_PROVIDERS`, `META_PROVIDERS`, derived `PUBLIC_PROVIDERS`) and `shared/contracts/public-features.ts` (`PUBLIC_FEATURES`) are the one source for what the landing, READMEs and accounts page may feature. Never retype those lists in copy. Meta networks (Instagram/Threads/Facebook) are not self-serve until Meta approves production: never feature them in the landing or READMEs; the accounts page shows them only with the WhatsApp restricted-access notice. After changing a provider, a public feature, or its wording, run `node .github/scripts/public-copy/generate.mjs` and keep the landing i18n (EN/PT) in sync — `pnpm lint:public-copy` fails on drift, on a dropped feature, or on Meta featured as self-serve. Deleting or renaming a component/key the gate references must fail the gate, not silently pass.
+
+## Issue and PR images
+
+Never commit issue or PR images to a git branch. Attach them with `gh issue create|edit --attach <file>` or `gh pr create|edit --attach <file>` so they live as GitHub user-attachments. Images that are versioned documentation belong in `main` with the docs they illustrate. The `ui-diff-assets` branch is the one tool-owned exception for now.

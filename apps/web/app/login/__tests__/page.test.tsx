@@ -39,6 +39,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import Login from '../page';
+import { GITHUB_STAR_SEEN_KEY } from '@/components/github-star-prompt';
 
 function createWrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -53,6 +54,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockErrorParam = null;
   mockSignInWithOAuth.mockResolvedValue({ error: null });
+  window.localStorage.setItem(GITHUB_STAR_SEEN_KEY, '1');
 });
 
 describe('app/login/page — Login', () => {
@@ -60,6 +62,12 @@ describe('app/login/page — Login', () => {
     render(<Login />, { wrapper: createWrapper() });
     expect(screen.getByText('login.title')).toBeTruthy();
     expect(screen.getByText('login.subtitle')).toBeTruthy();
+  });
+
+  it('asks a first-time visitor for a GitHub star', () => {
+    window.localStorage.removeItem(GITHUB_STAR_SEEN_KEY);
+    render(<Login />, { wrapper: createWrapper() });
+    expect(screen.getByRole('dialog')).toHaveTextContent('githubStar.title');
   });
 
   it('renders bolt icon', () => {

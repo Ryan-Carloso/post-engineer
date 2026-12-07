@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   LANDING_DESCRIPTION,
   LANDING_TITLE,
+  OG_IMAGE_ALT,
   OG_IMAGE_PATH,
   PUBLIC_PAGES,
   SITE_URL,
@@ -9,6 +10,7 @@ import {
   publicPageUrls,
   serializeJsonLd,
 } from '@/lib/seo';
+import { META_PROVIDERS } from '@/lib/contracts/providers';
 
 describe('lib/seo — public search metadata', () => {
   it('points at the production domain, never a placeholder', () => {
@@ -53,11 +55,15 @@ describe('lib/seo — public search metadata', () => {
     ]);
   });
 
-  it('titles the landing for its real networks, not YouTube alone', () => {
-    expect(LANDING_TITLE).toContain('YouTube');
-    expect(LANDING_TITLE).toContain('Instagram');
-    expect(LANDING_DESCRIPTION).toContain('YouTube');
-    expect(LANDING_DESCRIPTION).toContain('Instagram');
+  it('titles the landing for its self-serve networks, never the Meta ones', () => {
+    expect(META_PROVIDERS).toEqual(['instagram', 'threads', 'facebook']);
+    for (const text of [LANDING_TITLE, LANDING_DESCRIPTION, OG_IMAGE_ALT]) {
+      expect(text).toContain('YouTube');
+      expect(text).toContain('Fanvue');
+      for (const provider of META_PROVIDERS) {
+        expect(text.toLowerCase()).not.toContain(provider);
+      }
+    }
   });
 
   it('uses a 1200x630 social image path under public/', () => {

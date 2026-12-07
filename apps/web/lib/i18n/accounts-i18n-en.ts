@@ -1,6 +1,8 @@
 export const accountsI18nEn = {
   title: 'Connected networks',
   subtitle: 'Connect and manage your publishing networks.',
+  metaRestrictedTitle: 'Instagram, Threads and Facebook are restricted for now',
+  metaRestrictedHint: 'Meta has not approved this site for production yet, so these networks are not self-serve. Talk to us on WhatsApp and we enable access manually.',
   youtubeLabel: 'YouTube',
   youtubeDescription: 'Publish videos and Shorts, and manage your channels.',
   instagramLabel: 'Instagram',

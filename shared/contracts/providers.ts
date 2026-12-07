@@ -13,6 +13,12 @@ export const SOCIAL_PROVIDERS = [
 ] as const;
 export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
+export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
+
+export const PUBLIC_PROVIDERS: readonly SocialProvider[] = SOCIAL_PROVIDERS.filter(
+  (provider) => !(META_PROVIDERS as readonly string[]).includes(provider),
+);
+
 export function isSocialProvider(value: unknown): value is SocialProvider {
   return typeof value === 'string' && (SOCIAL_PROVIDERS as readonly string[]).includes(value);
 }

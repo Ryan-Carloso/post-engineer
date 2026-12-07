@@ -78,11 +78,13 @@ describe('assertAccessActive', () => {
     expect(fake.rpc).not.toHaveBeenCalled();
   });
 
-  it('lets a beta account through without counting posts while the monthly cap is unset', async () => {
+  it('blocks a beta account that reached the 200 monthly cap', async () => {
     const fake = fakeClient({ accessUntil: '2099-01-01T00:00:00.000Z', subscriptionStatus: 'beta', monthlyPosts: 500 });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
-    expect(result).toBeNull();
-    expect(fake.rpc).not.toHaveBeenCalled();
+    expect(result?.status).toBe(402);
+    const body = (await result?.json()) as Record<string, unknown>;
+    expect(body).toMatchObject({ code: 'MONTHLY_POST_LIMIT_REACHED', limit: 200, published: 500 });
+    expect(fake.rpc).toHaveBeenCalledWith('monthly_published_posts', { p_user_id: 'user-1' });
   });
 
   it('answers 402 MONTHLY_POST_LIMIT_REACHED once a beta account reaches a configured cap', async () => {

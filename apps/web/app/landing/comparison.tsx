@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
-import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 
 const COMPETITORS = [
   { label: 'Postiz', href: 'https://postiz.com/pricing' },
@@ -30,7 +30,7 @@ export function LandingComparison(): ReactNode {
     },
     {
       label: t('landing.comparisonNetworks'),
-      values: [String(SOCIAL_PROVIDERS.length), '30+', '10', '12', '12'],
+      values: [String(PUBLIC_PROVIDERS.length), '30+', '10', '12', '12'],
     },
     { label: t('landing.comparisonFanvue'), values: [yes, no, no, no, no] },
     { label: t('landing.comparisonTikTokX'), values: [no, yes, yes, yes, yes] },
@@ -104,7 +104,7 @@ export function LandingComparison(): ReactNode {
               href={competitor.href}
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-2 transition-colors hover:text-ink"
+              className="inline-flex items-center underline underline-offset-2 transition-colors hover:text-ink"
             >
               {competitor.label}
             </a>

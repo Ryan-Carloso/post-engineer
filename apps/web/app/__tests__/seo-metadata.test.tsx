@@ -26,9 +26,9 @@ describe('root layout metadata — search and social', () => {
   it('titles and describes the product for YouTube and Instagram, not YouTube alone', async () => {
     const { metadata } = await import('../layout');
     expect(metadata.title).toContain('YouTube');
-    expect(metadata.title).toContain('Instagram');
+    expect(metadata.title).not.toContain('Instagram');
     expect(metadata.description).toContain('YouTube');
-    expect(metadata.description).toContain('Instagram');
+    expect(metadata.description).not.toContain('Instagram');
   });
 
   it('declares the Open Graph site identity and Twitter card', async () => {
