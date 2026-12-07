@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Return 0 when the Modal OpenAI-compatible endpoint responds to GET /v1/models."""
+"""Return exit code 0 when the Modal OpenAI-compatible endpoint responds to GET /v1/models."""
 from __future__ import annotations
 
 import os

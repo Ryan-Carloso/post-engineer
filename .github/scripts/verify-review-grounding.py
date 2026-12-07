@@ -50,8 +50,6 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-# Only headings the review prompt defines as findings (### CRITICAL: …).
-# Free models often emit ### Section N: …; those must not count as findings.
 FINDING_RE = re.compile(
     r"^###\s+((?:CRITICAL|MAJOR|MINOR)\s*:.*)$",
     re.IGNORECASE,
