@@ -5,10 +5,12 @@ import AccountCard from '@/components/account-card';
 import {
   useInstagramAccountsQuery,
   useLinkedinAccountsQuery,
+  useSocialAccountsQuery,
   useThreadsAccountsQuery,
   useFacebookAccountsQuery,
   useYouTubeAccountsQuery,
 } from '@/lib/api';
+import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
 import {
   BlueskyAccountsSection,
   RumbleAccountsSection,
@@ -31,6 +33,8 @@ import { ThreespeakAccountsSection } from './threespeak-accounts-section';
 import { TelegramAccountsSection } from './telegram-accounts-section';
 
 export default function AccountsPage(): React.ReactElement {
+  const accountsQuery = useSocialAccountsQuery();
+  useAccountListErrorTelemetry(accountsQuery.error?.message ?? null);
   return (
     <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
       <AccountsHeader />

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { renderHook } from '@testing-library/react';
 import { findRepoRoot } from '@/test/repo-root';
 import {
   ACCOUNT_CARD_DISPLAY_EVENT,
@@ -24,6 +25,7 @@ import {
   reportAccountCardDisplay,
   reportAccountDisconnectFailed,
   reportAccountListFailed,
+  useAccountListErrorTelemetry,
 } from '@/lib/account-card-telemetry';
 
 const repoRoot = findRepoRoot(import.meta.url);
@@ -240,14 +242,31 @@ describe('account failure events', () => {
     });
   });
 
-  it('sends a list failure once per provider and message', () => {
-    reportAccountListFailed('instagram', 'list failed');
-    reportAccountListFailed('instagram', 'list failed');
-    expect(trackClientEvent).toHaveBeenCalledTimes(1);
-    expect(trackClientEvent).toHaveBeenCalledWith(ACCOUNT_LIST_FAILED_EVENT, {
-      provider: 'instagram',
+  it('sends a list failure once per message and omits the provider', () => {
+    reportAccountListFailed('list failed');
+    reportAccountListFailed('list failed');
+    reportAccountListFailed('list failed again');
+    expect(trackClientEvent).toHaveBeenCalledTimes(2);
+    expect(trackClientEvent).toHaveBeenNthCalledWith(1, ACCOUNT_LIST_FAILED_EVENT, {
       message: 'list failed',
     });
+    expect(trackClientEvent).toHaveBeenNthCalledWith(2, ACCOUNT_LIST_FAILED_EVENT, {
+      message: 'list failed again',
+    });
+  });
+
+  it('does not repeat the same list failure after it clears and returns', () => {
+    const { rerender } = renderHook(
+      ({ message }: { message: string | null }) => useAccountListErrorTelemetry(message),
+      { initialProps: { message: null as string | null } },
+    );
+    rerender({ message: '' });
+    expect(trackClientEvent).not.toHaveBeenCalled();
+    rerender({ message: 'list timeout' });
+    rerender({ message: null });
+    rerender({ message: 'list timeout' });
+    expect(trackClientEvent).toHaveBeenCalledTimes(1);
+    expect(trackClientEvent).toHaveBeenCalledWith(ACCOUNT_LIST_FAILED_EVENT, { message: 'list timeout' });
   });
 });
 

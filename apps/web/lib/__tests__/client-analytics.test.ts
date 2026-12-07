@@ -49,7 +49,6 @@ describe('trackClientEvent', () => {
 
   it('scrubs absolute paths out of string props', () => {
     trackClientEvent('account_list_failed', {
-      provider: 'youtube',
       message: 'cannot open /srv/data/cache/clip.mp4 now',
     });
     const [, props] = vi.mocked(posthog.capture).mock.calls[0] as [string, Record<string, unknown>];
@@ -58,7 +57,6 @@ describe('trackClientEvent', () => {
 
   it('scrubs string leaves inside nested props', () => {
     trackClientEvent('account_list_failed', {
-      provider: 'youtube',
       details: { message: 'cannot open /srv/data/cache/clip.mp4 now' },
       tags: ['ok', '/srv/x/y.mp4'],
     });

@@ -53,16 +53,16 @@ export function reportAccountDisconnectFailed(
   trackClientEvent(ACCOUNT_DISCONNECT_FAILED_EVENT, { provider, outcome });
 }
 
-export function reportAccountListFailed(provider: AccountProvider, message: string): void {
-  const key = `list|${provider}|${message}`;
+export function reportAccountListFailed(message: string): void {
+  const key = `list|${message}`;
   if (sent.has(key)) return;
   sent.add(key);
-  trackClientEvent(ACCOUNT_LIST_FAILED_EVENT, { provider, message });
+  trackClientEvent(ACCOUNT_LIST_FAILED_EVENT, { message });
 }
 
-export function useAccountListErrorTelemetry(provider: AccountProvider, message: string | null): void {
+export function useAccountListErrorTelemetry(message: string | null): void {
   useEffect(() => {
     if (message === null || message.length === 0) return;
-    reportAccountListFailed(provider, message);
-  }, [provider, message]);
+    reportAccountListFailed(message);
+  }, [message]);
 }

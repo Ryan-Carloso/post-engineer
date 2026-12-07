@@ -3,7 +3,6 @@
 import type { ReactNode } from 'react';
 import SocialAccountsSection from '@/components/ui/social-accounts-section';
 import { ProviderBrandIcon } from '@/components/provider-brand-icon';
-import { useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
 import type { SocialProvider } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
@@ -57,7 +56,6 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
   const flow = useDisconnectFlow(provider);
   const accounts = query.data?.accounts ?? [];
   const errorCount = accounts.filter((account) => account.status === 'error').length;
-  useAccountListErrorTelemetry(provider, query.error?.message ?? null);
   return (
     <SocialAccountsSection
       icon={<ProviderBrandIcon provider={provider} />}
