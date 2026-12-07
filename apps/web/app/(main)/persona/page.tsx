@@ -22,6 +22,12 @@ import { InlineFieldError, SectionDivider } from '@/components/ui/form-field';
 import { PersonaSubmit, resolveEditingPersonaId } from './persona-submit';
 import { AlertIcon, CheckIcon, SparklesIcon, SpinnerIcon, INPUT_CLASS } from '@/lib/ui';
 
+const TAB_LABEL_KEYS = {
+  overview: 'personaPipeline.tabOverview',
+  bible: 'personaPipeline.tabBible',
+  pipeline: 'personaPipeline.tabPipeline',
+} as const;
+
 export default function PersonaPage() {
   return (
     <Suspense fallback={<PersonaPageSkeleton />}>
@@ -99,7 +105,7 @@ const PersonaPageContent = () => {
               onClick={() => setSection(tab)}
               className={section === tab ? 'border-b-2 border-rose-500 pb-2 text-sm font-semibold text-ink' : 'pb-2 text-sm text-muted-text'}
             >
-              {t(tab === 'overview' ? 'personaPipeline.tabOverview' : tab === 'bible' ? 'personaPipeline.tabBible' : 'personaPipeline.tabPipeline')}
+              {t(TAB_LABEL_KEYS[tab])}
             </button>
           ))}
         </div>

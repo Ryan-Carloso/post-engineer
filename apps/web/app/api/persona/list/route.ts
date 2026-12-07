@@ -40,7 +40,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const { data, error } = await query.order('created_at', { ascending: false });
 
   if (error) {
-    logger.error('[api/persona/list] query failed', error.message);
+    logger.error('[api/persona/list] query failed', error, { code: error.code });
     return NextResponse.json(
       { success: false, error: 'Failed to list personas.' },
       { status: 500 },
@@ -55,10 +55,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     try {
       bindingsByPersona = await getPersonaDefaultAccountsForPersonas(supabase, personaIds);
     } catch (error) {
-      logger.error(
-        '[api/persona/list] persona_default_accounts query failed',
-        error instanceof Error ? error.message : 'unknown error',
-      );
+      logger.error('[api/persona/list] persona_default_accounts query failed', error);
       return NextResponse.json(
         { success: false, error: 'Failed to list personas.' },
         { status: 500 },
@@ -89,7 +86,7 @@ async function signedPhotoUrl(
   try {
     return await signMediaReadUrl('personas', path, SIGNED_URL_EXPIRES_SECONDS, supabase);
   } catch (error) {
-    logger.error('[api/persona/list] photo sign failed', error instanceof Error ? error.message : 'missing signedUrl');
+    logger.error('[api/persona/list] photo sign failed', error);
     return undefined;
   }
 }

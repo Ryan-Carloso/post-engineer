@@ -64,7 +64,9 @@ function setup(options: {
 } = {}) {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => options.rpc?.(name, args) ?? { data: [], error: null });
   const from = vi.fn((table: string) => {
-    const result = table === 'personas' ? options.persona : table === 'persona_pipelines' ? options.pipeline : options.item;
+    let result = options.item;
+    if (table === 'personas') result = options.persona;
+    if (table === 'persona_pipelines') result = options.pipeline;
     const resolved = result ?? { data: table === 'personas' ? { id: PERSONA_ID } : null, error: null };
     const builder = {
       select: () => builder,

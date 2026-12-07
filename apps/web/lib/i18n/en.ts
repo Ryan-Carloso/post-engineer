@@ -103,6 +103,7 @@ export const enDictionary: Dictionary = {
     title: 'Welcome back',
     subtitle: 'Connect your accounts and keep scheduling and publishing your content.',
     githubButton: 'Continue with GitHub',
+    googleButton: 'Continue with Google',
     redirecting: 'Redirecting…',
     oauthRedirectDebug: 'Login redirect',
     cancelled: 'Sign-in cancelled. Try again whenever you like.',

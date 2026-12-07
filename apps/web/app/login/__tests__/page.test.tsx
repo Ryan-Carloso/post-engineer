@@ -77,6 +77,26 @@ describe('app/login/page — Login', () => {
     expect(screen.getByText('login.githubButton')).toBeTruthy();
   });
 
+  it('renders Google login button', () => {
+    render(<Login />, { wrapper: createWrapper() });
+    expect(screen.getByText('login.googleButton')).toBeTruthy();
+  });
+
+  it('clicking Google button calls signInWithOAuth with google', async () => {
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByText('login.googleButton'));
+    await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalledTimes(1));
+    expect(mockSignInWithOAuth.mock.calls[0][0].provider).toBe('google');
+  });
+
+  it('disables both buttons but shows redirecting only on the clicked one', async () => {
+    mockSignInWithOAuth.mockReturnValue(new Promise(() => {}));
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByText('login.githubButton'));
+    await waitFor(() => expect(screen.getAllByText('login.redirecting')).toHaveLength(1));
+    expect(screen.getByRole('button', { name: /login\.googleButton/ })).toBeDisabled();
+  });
+
   it('renders terms text', () => {
     render(<Login />, { wrapper: createWrapper() });
     const note = screen.getAllByRole('link', { name: 'footer.terms' })[0].closest('p');
