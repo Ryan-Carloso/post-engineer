@@ -1,6 +1,7 @@
 'use client';
 
 import ThemeSwitcher from '@/components/theme-switcher';
+import GithubStarPrompt from '@/components/github-star-prompt';
 import { Suspense, useMemo, useState, useSyncExternalStore } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
@@ -34,6 +35,7 @@ export default function Login() {
         </div>
         <LoginBottomBar />
       </section>
+      <GithubStarPrompt />
     </div>
   );
 }

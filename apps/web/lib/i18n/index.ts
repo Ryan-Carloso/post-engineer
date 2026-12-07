@@ -17,6 +17,7 @@ import { personaBoundAccountsStrings } from './persona-bound-accounts-i18n';
 import { personaLayoutHintStrings } from './persona-layout-hint-i18n';
 import { pricingContactStrings } from './pricing-contact-i18n';
 import { themeStrings } from './theme-i18n';
+import { githubStarStrings } from './github-star-i18n';
 import { postsCalendarStrings } from './posts-calendar-i18n';
 import { approvalReviewStrings } from './approval-review-i18n';
 import { postComposerStrings } from './post-composer-i18n';
@@ -46,6 +47,7 @@ export const ptDictionary = {
   personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
   landing: { ...basePtDictionary.landing, ...pricingContactStrings.pt.landing },
   theme: themeStrings.pt.theme,
+  githubStar: githubStarStrings.pt.githubStar,
   onboarding: onboardingStrings.pt.onboarding,
   userPrompts: userPromptsStrings.pt.userPrompts,
   identityCard: personaIdentityCardStrings.pt.identityCard,
@@ -71,6 +73,7 @@ export const enDictionary = {
   personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
   landing: { ...baseEnDictionary.landing, ...pricingContactStrings.en.landing },
   theme: themeStrings.en.theme,
+  githubStar: githubStarStrings.en.githubStar,
   onboarding: onboardingStrings.en.onboarding,
   userPrompts: userPromptsStrings.en.userPrompts,
   identityCard: personaIdentityCardStrings.en.identityCard,
@@ -94,6 +97,7 @@ type PersonaLayoutHintKeys = typeof personaLayoutHintStrings.en;
 type PersonaBoundAccountsKeys = typeof personaBoundAccountsStrings.en;
 type PricingContactKeys = typeof pricingContactStrings.en;
 type ThemeKeys = typeof themeStrings.en;
+type GithubStarKeys = typeof githubStarStrings.en;
 type PostsCalendarKeys = typeof postsCalendarStrings.en;
 type ApprovalReviewKeys = typeof approvalReviewStrings.en;
 type PostComposerKeys = typeof postComposerStrings.en;
@@ -108,6 +112,10 @@ type AccessKeys = typeof accessStrings.en;
 type VideoScriptsKeys = typeof videoScriptsStrings.en;
 type PipelineKeys = typeof pipelineStrings.en;
 export type Dictionary = BaseDictionary & {
+  [Section in keyof GithubStarKeys]: {
+    [Key in keyof GithubStarKeys[Section]]: string;
+  };
+} & {
   [Section in keyof ThreadsKeys]: {
     [Key in keyof ThreadsKeys[Section]]: string;
   };
