@@ -49,7 +49,7 @@ a remote MCP client — including ChatGPT, which requires a public HTTPS
 endpoint, OAuth, and tool annotations — at that URL and sign in; no
 local install or API key is needed. Every tool carries MCP annotations
 (`readOnlyHint` for `posts`/`experiments`/`persona_media`, `destructiveHint` for
-`personas`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
+`personas`/`persona_bible`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
 throughout) so annotation-aware clients can auto-approve reads and confirm
 writes. Annotations are per tool, so a tool with a destructive action is
 destructive for all its actions. The stdio package above
@@ -177,13 +177,14 @@ Run it before and after a change to tool schemas and put both outputs in the PR.
 
 ## Tools
 
-The server offers **12 intent tools**, not one tool per API endpoint. A tool is a complete abstraction of an intent: it takes what you would say ("the persona Maria", "my YouTube channel"), resolves the ids inside the call, and returns only what the agent needs for the next step. Most tools take an `action`; the schema is one flat object (a required `action` plus the fields of every action), and each tool's description lists the required fields per action. A field of another action, or a missing required field, is rejected before any request is sent, naming the tool, the action and the field.
+The server offers **13 intent tools**, not one tool per API endpoint. A tool is a complete abstraction of an intent: it takes what you would say ("the persona Maria", "my YouTube channel"), resolves the ids inside the call, and returns only what the agent needs for the next step. Most tools take an `action`; the schema is one flat object (a required `action` plus the fields of every action), and each tool's description lists the required fields per action. A field of another action, or a missing required field, is rejected before any request is sent, naming the tool, the action and the field.
 
 | Tool | Actions | What it is for |
 |---|---|---|
 | `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. `publish_existing` takes a completed upload (`uploadId`) or a local image (`imagePath`, stdio only; over HTTP an image goes through `create_upload` like a video, never as base64), sends it to every network of its `accounts` (names or ids, or the persona's bound accounts) in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead). A retry with the same `idempotencyKey` replays the original result in both modes. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest and Telegram; YouTube and the other networks take video only. An optional `firstComment` (up to 1000 characters) is posted as a comment on the new post of YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; the other networks skip it, a failed comment never fails the post (the account result carries a `warnings` code) and it cannot be pinned. `schedules` `update_slot_title` also edits the `firstComment` of a ready slot. |
 | `personas` | `list`, `get`, `create`, `update`, `delete` | Personas: a name, the publishing accounts they group, an optional photo and an identity card. `delete` previews first and needs the `confirmToken` of that preview to delete. |
 | `persona_media` | `get_card`, `render_prompt` | The identity card and the image prompts rendered from it (see "Identity card"). |
+| `persona_bible` | `get`, `set` | Who the persona is: summary, backstory, audience, tone, values, catchphrases, what to avoid, content pillars and example hooks (see "Persona bible"). |
 | `accounts` | `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards` | Social accounts and the accounts each persona publishes to. |
 | `tool_config` | `get`, `save` | The saved research/stock tool configuration: which search tool (Tavily/Exa/own) and stock sources (Pexels/Pixabay/Coverr) the account has keys for. `save` replaces the whole set; keys are stored encrypted and are never returned in full — `get` shows presence and last 4 characters only. |
 | `schedules` | `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot` | Future slots; `retry_slot` publishes a failed post again to the accounts that failed. |
@@ -204,6 +205,15 @@ An account admitted to the closed beta can use every action. Until it is admitte
 
 `persona` and `accounts` accept a display name or an id. An id wins; otherwise the name must match **exactly** (case-insensitive, trimmed; never a prefix). No match is an error that says how to list the candidates. Several matches is **not** an error and not a guess: the result lists the candidates and says nothing was done, so you call again with the id. In `publish_video` (`publish_existing`), `accounts` omitted means the persona's bound publishing accounts.
 
+### Persona bible
+
+A persona can hold one **bible**: who the persona is, so every agent writes in the same voice. It is `{ "version": 1, "summary", "backstory", "audience", "tone", "notes", "values", "catchphrases", "avoid", "pillars", "exampleHooks" }`. Every field except `version` is optional; the five text fields take at most 2000 characters each and the five lists take 1 to 20 single-line items of at most 200 characters. The whole bible is at most 16384 bytes and an unknown key is rejected.
+
+1. `persona_bible` `get` before you write a script, caption or prompt for the persona. It returns `{ bible, bibleUpdatedAt }`; `bible` is `null` when nobody wrote one yet.
+2. `persona_bible` `set` with `bible` **replaces** the whole bible. Read it first, change only what the user asked for and send every field you want to keep. `null` (or a bible with only `version`) clears it.
+
+A person edits the same bible, so an agent never drops a field it did not mean to change.
+
 ### Identity card
 
 A persona can hold one **identity card**: the face and body traits that never change, plus a default clothing style. Store it once, then render a deterministic image prompt for any scene, so your image tool stops inventing the traits the prompt leaves open.
@@ -223,7 +233,7 @@ Content rules:
 
 ### Measuring the size of `tools/list`
 
-See "Measuring the `tools/list` payload" above. Run it to see the current size of the 12 tools.
+See "Measuring the `tools/list` payload" above. Run it to see the current size of the 13 tools.
 
 ### Breaking change: video generation and tokens are gone
 

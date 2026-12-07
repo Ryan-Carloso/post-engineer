@@ -328,5 +328,17 @@
       "tool": "pipeline_posts",
       "action": "update_status"
     }
+  ],
+  "GET /api/persona/bible": [
+    {
+      "tool": "persona_bible",
+      "action": "get"
+    }
+  ],
+  "PUT /api/persona/bible": [
+    {
+      "tool": "persona_bible",
+      "action": "set"
+    }
   ]
 }

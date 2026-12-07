@@ -1,0 +1,77 @@
+import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { z } from 'zod';
+import { actionDescription, actionShape, byAction } from './action-tool.js';
+import type { PostEngineerClient } from './client.js';
+import { getPersonaBible, setPersonaBible } from './client-persona-bible.js';
+import {
+  PERSONA_BIBLE_ITEM_MAX_LENGTH,
+  PERSONA_BIBLE_LIST_MAX_ITEMS,
+  PERSONA_BIBLE_MAX_BYTES,
+  PERSONA_BIBLE_TEXT_MAX_LENGTH,
+  PERSONA_BIBLE_VERSION,
+  PersonaBibleSchema,
+} from './contracts/persona-bible.js';
+import { personaRefShape, withPersona } from './refs.js';
+import { DESTRUCTIVE } from './tool-annotations.js';
+import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
+
+const TEXT = `one text of at most ${PERSONA_BIBLE_TEXT_MAX_LENGTH} characters (line breaks allowed)`;
+const LIST = `a list of 1 to ${PERSONA_BIBLE_LIST_MAX_ITEMS} single-line items of at most ${PERSONA_BIBLE_ITEM_MAX_LENGTH} characters`;
+
+const PersonaBibleField = z
+  .unknown()
+  .pipe(PersonaBibleSchema.nullable())
+  .meta({
+    type: ['object', 'null'],
+    properties: {
+      version: { type: 'integer', enum: [PERSONA_BIBLE_VERSION] },
+      summary: { type: 'string', description: `Who the persona is, in one or two sentences: ${TEXT}.` },
+      backstory: { type: 'string', description: `Origin story and life context the content may draw on: ${TEXT}.` },
+      audience: { type: 'string', description: `Who the content speaks to: ${TEXT}.` },
+      tone: { type: 'string', description: `How the persona talks (register, rhythm, humour, slang): ${TEXT}.` },
+      notes: { type: 'string', description: `Anything else a writer must know: ${TEXT}.` },
+      values: { type: 'array', items: { type: 'string' }, description: `What the persona believes in: ${LIST}.` },
+      catchphrases: { type: 'array', items: { type: 'string' }, description: `Phrases the persona says often: ${LIST}.` },
+      avoid: { type: 'array', items: { type: 'string' }, description: `Topics, words or claims the persona never uses: ${LIST}.` },
+      pillars: { type: 'array', items: { type: 'string' }, description: `The recurring content themes: ${LIST}.` },
+      exampleHooks: { type: 'array', items: { type: 'string' }, description: `Opening lines in the persona's voice: ${LIST}.` },
+    },
+    required: ['version'],
+    description: `The whole persona bible, at most ${PERSONA_BIBLE_MAX_BYTES} bytes, or null to clear it. Every field except version is optional, an unknown key is rejected, and a bible with only version clears it too.`,
+  });
+
+const BIBLE_SPECS = {
+  get: personaRefShape({}),
+  set: personaRefShape({ bible: PersonaBibleField }),
+};
+
+async function handleGetBible(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
+  return handleLibraryCall(async () => getPersonaBible(client, args.personaId), 'getting persona bible');
+}
+
+async function handleSetBible(client: PostEngineerClient, args: { personaId: string; bible: unknown }): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    async () => setPersonaBible(client, args.personaId, PersonaBibleSchema.nullable().parse(args.bible)),
+    'saving persona bible',
+  );
+}
+
+export function registerPersonaBibleTools(server: McpServer, client: PostEngineerClient): void {
+  server.tool(
+    'persona_bible',
+    actionDescription(
+      'Who a persona is: summary, backstory, audience, tone of voice, values, catchphrases, what to avoid, content pillars and example hooks. Read it with get before you write a script, caption or prompt for the persona, and follow it. get: { bible, bibleUpdatedAt }; bible is null when nobody wrote one yet. set: REPLACES the whole bible, so call get first, change only what the user asked for and send every field you want to keep (null clears it). A person edits the same bible in the web app, so never drop a field you did not mean to change.',
+      BIBLE_SPECS,
+    ),
+    actionShape(BIBLE_SPECS),
+    DESTRUCTIVE,
+    byAction(
+      {
+        get: (args) => withPersona(client, args, (resolved) => handleGetBible(client, resolved)),
+        set: (args) => withPersona(client, args, (resolved) => handleSetBible(client, resolved)),
+      },
+      BIBLE_SPECS,
+      'persona_bible',
+    ),
+  );
+}

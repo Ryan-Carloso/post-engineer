@@ -11,6 +11,7 @@ import { registerPipelineTools } from './intent-pipeline.js';
 import { registerLibraryTools } from './intent-library.js';
 import { registerScriptTools } from './intent-scripts.js';
 import { registerPersonaMediaTools, registerPersonaTools } from './intent-personas.js';
+import { registerPersonaBibleTools } from './intent-persona-bible.js';
 import { registerToolConfigTools } from './intent-tool-config.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
 import { parseHttpAuthOptions } from './http-auth.js';
@@ -87,6 +88,7 @@ export function createPostEngineerMcpServer(
 
   registerPersonaTools(server, apiClient, recipeSession, remote);
   registerPersonaMediaTools(server, apiClient);
+  registerPersonaBibleTools(server, apiClient);
   registerAccountTools(server, apiClient, recipeSession);
   registerToolConfigTools(server, apiClient);
   registerLibraryTools(server, apiClient);
