@@ -67,11 +67,12 @@ function dbFailure(constraint = 'personas_identity_card_object_check', code = '2
   };
 }
 
-function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?: string } = {}) {
+function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?: string; message?: string | null } = {}) {
   const inserted: Array<Record<string, unknown>> = [];
   const updated: Array<Record<string, unknown>> = [];
   const removed: string[][] = [];
-  const failure = options.failWrite === true ? dbFailure(options.constraint, options.code) : null;
+  const base = options.failWrite === true ? dbFailure(options.constraint, options.code) : null;
+  const failure = base !== null && options.message !== undefined ? { ...base, message: options.message } : base;
   const personas = {
     insert: vi.fn((values: Record<string, unknown>) => {
       inserted.push(values);
@@ -140,7 +141,7 @@ function createRequest(card?: string, photo?: File): Request {
   return new Request('http://localhost/api/persona', { method: 'POST', body: formData });
 }
 
-function patchRequest(fields: Record<string, string>): Request {
+function patchRequest(fields: Record<string, string | File>): Request {
   const formData = new FormData();
   for (const [key, value] of Object.entries(fields)) formData.set(key, value);
   return new Request('http://localhost/api/persona?personaId=persona-uuid-1', { method: 'PATCH', body: formData });
@@ -321,6 +322,24 @@ describe('persona check violations name the constraint that failed', () => {
     const res = await PATCH(patchRequest({ name: 'Nova' }));
     expect(res.status).toBe(400);
     expect(await errorOf(res)).toBe('A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.');
+  });
+
+  it.each([
+    ['names no constraint', 'check violation'],
+    ['has no message', null],
+  ])('answers the generic 400 when the database error %s', async (_case, message) => {
+    mockSupabase({ failWrite: true, message });
+    const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD)));
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toBe('A persona value is not allowed.');
+    expect(observedOutput()).toContain('23514');
+  });
+
+  it('rolls the replacement photo back when a 23514 update returns 400', async () => {
+    const { removed } = mockSupabase({ failWrite: true });
+    const res = await PATCH(patchRequest({ photo: pngPhoto() }));
+    expect(res.status).toBe(400);
+    expect(removed.some((paths) => paths.some((path) => path.endsWith('.png')))).toBe(true);
   });
 
   it.each(['POST', 'PATCH'] as const)('a non-23514 %s failure stays 500', async (method) => {
