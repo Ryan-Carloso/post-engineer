@@ -169,14 +169,14 @@ describe('app/(main)/layout — MainLayout', () => {
     }
   });
 
-  it('renders the sidebar tabs in order: Posts, Networks, Personas, Metrics, Prompts', () => {
+  it('renders the sidebar tabs in order: Posts, Networks, Personas, Prompts', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const sidebar = screen.getByTestId('nav-brand').closest('aside');
     const nav = within(sidebar as HTMLElement).getByRole('navigation');
     const titles = within(nav)
       .getAllByRole('link')
       .map((link) => link.getAttribute('title'));
-    expect(titles).toEqual(['nav.posts', 'nav.accounts', 'nav.persona', 'nav.metrics', 'nav.prompts']);
+    expect(titles).toEqual(['nav.posts', 'nav.accounts', 'nav.persona', 'nav.prompts']);
   });
 
   it('support link uses the shared support email, not a hardcoded copy', () => {
@@ -377,12 +377,12 @@ describe('app/(main)/layout — MainLayout', () => {
       expect(postsLink?.getAttribute('href')).toBe('/posts');
     });
 
-    it('renders tab links in order: Posts, Metrics, Networks, Prompts', () => {
+    it('renders tab links in order: Posts, Personas, Networks, Prompts', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
       const labels = within(getMobileNav())
         .getAllByRole('link')
         .map((link) => link.textContent);
-      expect(labels).toEqual(['nav.posts', 'nav.metrics', 'nav.accounts', 'nav.promptsShort']);
+      expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.promptsShort']);
     });
 
     it('has no Billing tab in the mobile nav (moved to the profile area)', () => {
@@ -415,13 +415,13 @@ describe('app/(main)/layout — MainLayout', () => {
       expect(postsLink).toHaveAttribute('aria-current', 'page');
     });
 
-    it('on /personas highlights Personas in the sidebar and More in the bottom bar', () => {
-      vi.mocked(usePathname).mockReturnValue('/personas');
+    it.each(['/personas', '/persona'])('on %s highlights Personas in both navs, with no Metrics entry', (pathname) => {
+      vi.mocked(usePathname).mockReturnValue(pathname);
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      expect(within(getMobileNav()).getByRole('button', { name: 'nav.more' }).className).toContain('font-semibold');
+      expect(within(getMobileNav()).getByText('nav.persona').closest('a')).toHaveAttribute('aria-current', 'page');
       const sidebar = within(screen.getByTestId('nav-brand').closest('aside') as HTMLElement);
       expect(sidebar.getByTitle('nav.persona').className).toContain('bg-brand-soft');
-      expect(sidebar.getByTitle('nav.metrics').className).not.toContain('bg-brand-soft');
+      expect(screen.queryByText('nav.metrics')).toBeNull();
     });
 
     it.each([
@@ -498,56 +498,6 @@ describe('mobile header profile area', () => {
     expect(within(link).getByText('H')).toBeInTheDocument();
   });
 
-  it('More opens a sheet linking Personas (not the profile, no billing)', async () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByRole('button', { name: 'nav.more' }));
-    const sheet = await screen.findByRole('dialog', { name: 'nav.moreTitle' });
-    expect(within(sheet).getByText('nav.persona').closest('a')).toHaveAttribute('href', '/personas');
-    expect(within(sheet).queryByText('nav.profile')).toBeNull();
-    expect(within(sheet).queryByText('nav.billing')).toBeNull();
-  });
-
-  it('More sheet links lay out in two columns with truncating labels', async () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByRole('button', { name: 'nav.more' }));
-    const sheet = await screen.findByRole('dialog', { name: 'nav.moreTitle' });
-    const list = sheet.querySelector('ul');
-    expect(list?.className).toContain('grid-cols-2');
-    expect(list?.className).not.toContain('grid-cols-3');
-    for (const labelKey of ['nav.persona']) {
-      const label = within(sheet).getByText(labelKey);
-      expect(label.className).toContain('truncate');
-      expect(label.className).toContain('min-w-0');
-      const link = label.closest('a') as HTMLElement;
-      expect(link.className).toContain('min-w-0');
-      const icon = link.querySelector('span');
-      expect(icon?.className).toContain('shrink-0');
-      expect(link.closest('li')?.className).toContain('min-w-0');
-    }
-  });
-
-  it('More sheet marks the current link with the active style and aria-current', async () => {
-    vi.mocked(usePathname).mockReturnValue('/personas');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByRole('button', { name: 'nav.more' }));
-    const sheet = await screen.findByRole('dialog', { name: 'nav.moreTitle' });
-    const activeLink = within(sheet).getByText('nav.persona').closest('a') as HTMLElement;
-    expect(activeLink).toHaveAttribute('aria-current', 'page');
-    expect(activeLink.className).toContain('bg-brand-soft');
-    expect(activeLink.className).not.toContain('bg-surface');
-  });
-
-  it('on the /persona editor the More sheet marks Personas as current', async () => {
-    vi.mocked(usePathname).mockReturnValue('/persona');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    fireEvent.click(screen.getByRole('button', { name: 'nav.more' }));
-    const sheet = await screen.findByRole('dialog', { name: 'nav.moreTitle' });
-    const personasLink = within(sheet).getByText('nav.persona').closest('a') as HTMLElement;
-    expect(personasLink).toHaveAttribute('href', '/personas');
-    expect(personasLink).toHaveAttribute('aria-current', 'page');
-    expect(personasLink.className).toContain('bg-brand-soft');
-  });
-
   it('sidebar user block links to /account', () => {
     mockSessionUser({
       id: 'user-1',
@@ -557,12 +507,12 @@ describe('mobile header profile area', () => {
     expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
   });
 
-  it('mobile bottom navigation has four tab links plus the More button', () => {
+  it('mobile bottom navigation has four tab links and no More button', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
     const nav = screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
     const links = within(nav).getAllByRole('link');
     expect(links).toHaveLength(4);
     expect(links[0]).toHaveTextContent('nav.posts');
-    expect(within(nav).getByRole('button', { name: 'nav.more' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('button', { name: 'nav.more' })).toBeNull();
   });
 });

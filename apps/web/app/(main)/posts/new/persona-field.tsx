@@ -46,7 +46,7 @@ export function PersonaField({
         <div className="mt-2 rounded-xl border border-dashed border-line bg-surface px-3 py-2.5">
           <p className="text-xs font-medium text-destructive">{t('composer.personaNoBound')}</p>
           <Link
-            href={value ? personaKitHref(value, 'publicacao') : '/personas'}
+            href={value ? personaKitHref(value, 'contas') : '/personas'}
             className="mt-1 inline-block text-xs font-semibold text-accent underline"
           >
             {t('composer.personaNoBoundAction')}

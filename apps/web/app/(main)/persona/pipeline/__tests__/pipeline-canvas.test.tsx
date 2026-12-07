@@ -45,7 +45,7 @@ describe('PipelineCanvas', () => {
       { id: 'reject', source: 'approve', target: 'edit', data: { kind: 'reject' } },
     ];
     const { rerender } = render(
-      <PipelineCanvas nodes={nodes} edges={edges} disabled={false} rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onAdd={onAdd} />,
+      <PipelineCanvas nodes={nodes} edges={edges} disabled={false} rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onAdd={onAdd} onMove={vi.fn()} onRemoveEdge={vi.fn()} onRemoveNode={vi.fn()} />,
     );
     const flow = captured.current;
     if (flow === null) throw new Error('canvas did not render');
@@ -71,7 +71,7 @@ describe('PipelineCanvas', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
 
     rerender(
-      <PipelineCanvas nodes={nodes} edges={edges} disabled rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onAdd={onAdd} />,
+      <PipelineCanvas nodes={nodes} edges={edges} disabled rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onAdd={onAdd} onMove={vi.fn()} onRemoveEdge={vi.fn()} onRemoveNode={vi.fn()} />,
     );
     expect(captured.current?.nodesDraggable).toBe(false);
     fireEvent.dragOver(screen.getByTestId('pipeline-canvas'));
@@ -79,6 +79,22 @@ describe('PipelineCanvas', () => {
     expect(onAdd).toHaveBeenCalledTimes(1);
     captured.current?.onConnect({ source: 'ideas', target: 'edit' });
     expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('deletes through the editor and cancels the flow own deletion', async () => {
+    const onRemoveNode = vi.fn();
+    const onRemoveEdge = vi.fn();
+    render(
+      <PipelineCanvas nodes={[]} edges={[]} disabled={false} rejectLabel="reject" onSelect={vi.fn()} onConnect={vi.fn()} onAdd={vi.fn()} onMove={vi.fn()} onRemoveEdge={onRemoveEdge} onRemoveNode={onRemoveNode} />,
+    );
+    const flow = captured.current as unknown as {
+      onBeforeDelete: (removed: { nodes: Array<{ id: string }>; edges: Array<{ id: string }> }) => Promise<boolean>;
+    };
+    await expect(flow.onBeforeDelete({ nodes: [{ id: 'edit' }], edges: [{ id: 'generate-edit' }] })).resolves.toBe(false);
+    expect(onRemoveNode).toHaveBeenCalledWith('edit');
+    expect(onRemoveEdge).not.toHaveBeenCalled();
+    await flow.onBeforeDelete({ nodes: [], edges: [{ id: 'generate-edit' }] });
+    expect(onRemoveEdge).toHaveBeenCalledWith('generate-edit');
   });
 
   it('registers the flow card for the pipeline node type', () => {

@@ -14,7 +14,7 @@ import { localizeIdentityCardResult, validateIdentityCardText } from '@/lib/pers
 import { PERSONA_IDENTITY_CARD_QUERY_KEY } from '@/lib/persona-identity-card-api';
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import { SpinnerIcon } from '@/lib/ui';
-import { personaIdFromPath } from '@/lib/persona-kit';
+import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
   return personaIdFromPath(pathname) ?? editId;
@@ -45,6 +45,10 @@ async function savePublishingAccounts(
   if (!res.ok || body.success !== true) {
     throw new Error(typeof body.error === 'string' && body.error !== '' ? body.error : saveError);
   }
+}
+
+function createdPersonaHref(personaId: string | undefined): string {
+  return personaId ? personaKitHref(personaId) : '/personas';
 }
 
 interface PersonaSubmitProps {
@@ -122,7 +126,7 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
         usePersonaStore.getState().setResult(createResult);
         if (result.success) {
           await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
-          router.push('/personas');
+          router.push(createdPersonaHref(result.personaId));
         }
       }
     } catch (error) {

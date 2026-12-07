@@ -1,13 +1,11 @@
 'use client';
 
-import React, { Suspense, useState } from 'react';
+import React, { Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { FormProvider } from 'react-hook-form';
 import { useI18n } from '@/lib/i18n/provider';
 import { PersonaIdentityCardSection } from './persona-identity-card-section';
-import { PersonaBibleSection } from './persona-bible-section';
 import { PersonaMemorySection } from './persona-memory-section';
-import { PersonaPipelineEditor } from './pipeline/persona-pipeline-editor';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
 import { PersonaPageSkeleton } from './persona-page-skeleton';
@@ -21,12 +19,6 @@ import {
   usePersonaEditForm,
 } from './persona-form-parts';
 import { SparklesIcon } from '@/lib/ui';
-
-const TAB_LABEL_KEYS = {
-  overview: 'personaPipeline.tabOverview',
-  bible: 'personaPipeline.tabBible',
-  pipeline: 'personaPipeline.tabPipeline',
-} as const;
 
 export default function PersonaPage() {
   return (
@@ -43,8 +35,6 @@ const PersonaPageContent = () => {
   const editingPersonaId = resolveEditingPersonaId(pathname, editId);
   const { methods, personasQuery } = usePersonaEditForm(editingPersonaId);
 
-  const [section, setSection] = useState<'overview' | 'bible' | 'pipeline'>('overview');
-  const { t } = useI18n();
   const retryFailedQueries = async (): Promise<void> => {
     if (personasQuery.isError) await personasQuery.refetch();
   };
@@ -62,24 +52,7 @@ const PersonaPageContent = () => {
       <PersonaFormSync />
       <div className="space-y-8">
         <PersonaHeader editing={Boolean(editId)} />
-        <div role="tablist" className="flex gap-6 border-b border-line">
-          {(['overview', 'bible', 'pipeline'] as const).map((tab) => (
-            <button
-              key={tab}
-              type="button"
-              role="tab"
-              aria-selected={section === tab}
-              data-testid={`persona-tab-${tab}`}
-              onClick={() => setSection(tab)}
-              className={section === tab ? 'border-b-2 border-rose-500 pb-2 text-sm font-semibold text-ink' : 'pb-2 text-sm text-muted-text'}
-            >
-              {t(TAB_LABEL_KEYS[tab])}
-            </button>
-          ))}
-        </div>
-        {section === 'bible' ? <PersonaBibleSection key={editingPersonaId ?? 'new'} personaId={editingPersonaId} /> : null}
-        {section === 'pipeline' ? <PersonaPipelineEditor personaId={editingPersonaId} /> : null}
-        {section === 'overview' ? <div className="space-y-5">
+        <div className="space-y-5">
           <section className="space-y-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
             <PersonaNameField />
             <PersonaAvatarSection />
@@ -90,7 +63,7 @@ const PersonaPageContent = () => {
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
           <PersonaFeedback />
-        </div> : null}
+        </div>
       </div>
     </FormProvider>
   );

@@ -1,5 +1,7 @@
 const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
 
+const RESULTS_PATH = `/personas/${PERSONA_ID}/resultados`;
+
 const PUBLISHED_AT = '2026-10-20T12:00:00Z';
 
 const ROWS = [
@@ -76,18 +78,18 @@ describe('metrics dashboard', () => {
 
   it('renders totals and rows sorted by views; filters through the Sheet and clears', () => {
     interceptMetrics({ success: true, truncated: true, rows: ROWS });
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getMetrics');
 
-    cy.contains('h1', 'Métricas').should('be.visible');
-    cy.contains('Medições').should('be.visible');
-    cy.contains('Uma por vídeo por rede').should('be.visible');
-    cy.contains('1.500').should('be.visible');
-    cy.contains('117').should('be.visible');
+    cy.get('[data-testid="persona-metrics"]').should('be.visible');
+    cy.contains('Medições').scrollIntoView().should('be.visible');
+    cy.contains('Uma por vídeo por rede').scrollIntoView().should('be.visible');
+    cy.contains('1.500').scrollIntoView().should('be.visible');
+    cy.contains('117').scrollIntoView().should('be.visible');
     cy.get('.recharts-wrapper').should('exist');
     cy.contains('button', 'Lista').click();
     cy.get('.recharts-wrapper').should('not.exist');
-    cy.contains('p', '1.200').should('be.visible');
+    cy.contains('p', '1.200').scrollIntoView().should('be.visible');
     cy.contains('YouTube · 21 de out. de 2026').scrollIntoView().should('be.visible');
     cy.contains('Mostrando só as').scrollIntoView().should('be.visible');
     cy.contains('n/d').scrollIntoView().should('be.visible');
@@ -104,19 +106,11 @@ describe('metrics dashboard', () => {
     cy.wait('@getMetrics').its('request.url').should('include', 'provider=instagram');
     cy.contains('button', 'Limpar filtros').click();
     cy.contains('button', 'Limpar filtros').should('not.exist');
-
-    cy.contains('button', 'Filtros').click();
-    cy.get('button[aria-label="Persona"]').click();
-    cy.get('[role="option"]').contains('Alpha').click();
-    cy.contains('button', 'Aplicar filtros').click();
-    cy.wait('@getMetrics').its('request.url').should('include', `persona=${PERSONA_ID}`);
-    cy.contains('button', 'Limpar filtros').click();
-    cy.contains('button', 'Limpar filtros').should('not.exist');
   });
 
   it('shows the three charts in the chart view; clicking a top bar scrolls to its row', () => {
     interceptMetrics({ success: true, truncated: true, rows: ROWS });
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getMetrics');
 
     cy.get('.recharts-wrapper').should('have.length', 3);
@@ -142,13 +136,13 @@ describe('metrics dashboard', () => {
       truncated: false,
       rows: [ROWS[0], { ...ROWS[1], analyticsStatus: 'scope_missing' }],
     });
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getMetrics');
     cy.contains('button', 'Lista').click();
     cy.contains('641 views engajadas').scrollIntoView().should('be.visible');
-    cy.contains('Ficaram para assistir (derivado: views engajadas / views)').should('be.visible');
-    cy.contains('64,1%').should('be.visible');
-    cy.contains('Provisório').should('be.visible');
+    cy.contains('Ficaram para assistir (derivado: views engajadas / views)').scrollIntoView().should('be.visible');
+    cy.contains('64,1%').scrollIntoView().should('be.visible');
+    cy.contains('Provisório').scrollIntoView().should('be.visible');
     cy.contains('Reconecte o YouTube para ativar as estatísticas de retenção').scrollIntoView().should('be.visible');
     cy.contains('a', 'Ir para Redes').should('have.attr', 'href', '/accounts');
   });
@@ -173,7 +167,7 @@ describe('metrics dashboard', () => {
       },
     }).as('getCurve');
 
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getMetrics');
     cy.contains('button', 'Lista').click();
     cy.get('.recharts-wrapper').should('have.length', 0);
@@ -182,9 +176,9 @@ describe('metrics dashboard', () => {
     cy.wait('@getCurve');
     cy.get('.recharts-wrapper').should('have.length', 1);
     cy.get('.recharts-wrapper').last().trigger('mousemove', { clientX: 200, clientY: 90 });
-    cy.contains('Público assistindo:').should('be.visible');
+    cy.contains('Público assistindo:').scrollIntoView().should('be.visible');
     cy.get('.recharts-reference-line').should('have.length', 1);
-    cy.contains('Maior queda em 0:00 (abertura): de 100% para 70% do público assistindo.').should('be.visible');
+    cy.contains('Maior queda em 0:00 (abertura): de 100% para 70% do público assistindo.').scrollIntoView().should('be.visible');
     cy.contains('button', 'Esconder curva de retenção').click();
     cy.get('.recharts-wrapper').should('have.length', 0);
   });
@@ -199,31 +193,31 @@ describe('metrics dashboard', () => {
         rowOnDay('2026-10-20T15:00:00Z', 200, 10),
       ],
     });
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getMetrics');
 
     cy.contains('p', 'Medições').parent().within(() => {
       cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
-      cy.contains('Estável entre os dias de publicação').should('be.visible');
+      cy.contains('Estável entre os dias de publicação').scrollIntoView().should('be.visible');
       cy.contains('Uma por vídeo por rede').should('not.exist');
-      cy.contains('p', '3').should('be.visible');
+      cy.contains('p', '3').scrollIntoView().should('be.visible');
     });
     cy.contains('p', 'Total de views').parent().within(() => {
       cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
-      cy.contains('Em alta entre os dias de publicação').should('be.visible');
-      cy.contains('p', '250').should('be.visible');
+      cy.contains('Em alta entre os dias de publicação').scrollIntoView().should('be.visible');
+      cy.contains('p', '250').scrollIntoView().should('be.visible');
     });
     cy.contains('p', 'Total de engajamento').parent().within(() => {
       cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
-      cy.contains('Em queda entre os dias de publicação').should('be.visible');
+      cy.contains('Em queda entre os dias de publicação').scrollIntoView().should('be.visible');
       cy.contains('Curtidas + comentários + salvamentos').should('not.exist');
-      cy.contains('p', '130').should('be.visible');
+      cy.contains('p', '130').scrollIntoView().should('be.visible');
     });
   });
 
   it('shows the empty state when nothing was measured', () => {
     interceptMetrics({ success: true, truncated: false, rows: [] });
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getMetrics');
     cy.contains('button', 'Lista').click();
     cy.contains('Nenhum vídeo medido ainda').scrollIntoView().should('be.visible');
@@ -239,7 +233,7 @@ describe('metrics dashboard', () => {
       }
     }).as('getMetricsFlaky');
 
-    cy.visit('/metrics');
+    cy.visit(RESULTS_PATH);
     cy.contains('button', 'Lista').click();
     cy.contains('Não foi possível carregar as métricas', { timeout: 15_000 }).scrollIntoView().should('be.visible');
 

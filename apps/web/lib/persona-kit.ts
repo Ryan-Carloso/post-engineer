@@ -1,15 +1,15 @@
 export const PERSONA_KIT_STEPS = [
-  'identidade',
-  'biblia',
-  'roteiros',
   'pipeline',
-  'publicacao',
+  'identidade',
+  'personalidade',
+  'roteiros',
+  'contas',
   'resultados',
 ] as const;
 
 export type PersonaKitStep = (typeof PERSONA_KIT_STEPS)[number];
 
-export const DEFAULT_PERSONA_KIT_STEP: PersonaKitStep = 'identidade';
+export const DEFAULT_PERSONA_KIT_STEP: PersonaKitStep = 'pipeline';
 
 export function isPersonaKitStep(value: unknown): value is PersonaKitStep {
   return typeof value === 'string' && (PERSONA_KIT_STEPS as readonly string[]).includes(value);
@@ -62,10 +62,10 @@ function atLeastOne(count: number | null): PersonaKitStepState {
 export function personaKitProgress(signals: PersonaKitSignals): Record<PersonaKitStep, PersonaKitStepState> {
   return {
     identidade: both(signals.hasPhoto, signals.hasIdentityCard),
-    biblia: flag(signals.hasBible),
+    personalidade: flag(signals.hasBible),
     roteiros: atLeastOne(signals.linkedPrompts),
     pipeline: flag(signals.pipelineValid),
-    publicacao: atLeastOne(signals.boundAccounts),
+    contas: atLeastOne(signals.boundAccounts),
     resultados: atLeastOne(signals.publishedPosts),
   };
 }

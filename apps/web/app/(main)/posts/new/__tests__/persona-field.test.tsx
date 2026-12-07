@@ -100,7 +100,7 @@ describe('PersonaField', () => {
     expect(screen.getByText('composer.personaNoBound')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'composer.personaNoBoundAction' })).toHaveAttribute(
       'href',
-      '/personas/persona-1/publicacao',
+      '/personas/persona-1/contas',
     );
   });
 

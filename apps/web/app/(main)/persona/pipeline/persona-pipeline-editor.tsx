@@ -13,7 +13,7 @@ import {
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation } from '@/lib/persona-pipeline-api';
-import { addPipelineNode, connectPipelineNodes, removePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import { addPipelineNode, connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
 import { PipelinePalette, PIPELINE_NODE_LABEL } from './pipeline-palette';
@@ -91,12 +91,23 @@ function PipelineForm({
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
 
+  const [fitKey, setFitKey] = useState(0);
+
+  const removeNode = (id: string) => {
+    setGraph((current) => removePipelineNode(current, id));
+    setSelectedId((current) => (current === id ? null : current));
+    setStatus('idle');
+  };
+
   const parsed = parsePersonaPipelineGraph(graph);
   const flowNodes: PipelineFlowNode[] = graph.nodes.map((node) => ({
     id: node.id,
     type: 'pipeline',
     position: node.position,
+    selected: node.id === selectedId,
     data: {
+      removeLabel: t('personaPipeline.removeNode'),
+      onRemove: pending ? undefined : () => removeNode(node.id),
       nodeType: node.type,
       title: t(PIPELINE_NODE_LABEL[node.type]),
       botRole: node.config.botRole,
@@ -146,11 +157,16 @@ function PipelineForm({
           disabled={pending}
           onAdd={(type) => {
             if (!isNodeType(type)) return;
-            setGraph((current) => addPipelineNode(current, type, t(ROLE_KEY[type])));
+            const next = insertPipelineNode(graph, type, t(ROLE_KEY[type]), selectedId);
+            setGraph(next);
+            setSelectedId(next.nodes[next.nodes.length - 1]?.id ?? null);
+            setFitKey((current) => current + 1);
             setStatus('idle');
           }}
         />
         <PipelineCanvas
+          fitKey={fitKey}
+          onRemoveNode={removeNode}
           nodes={flowNodes}
           edges={flowEdges}
           disabled={pending}
@@ -160,8 +176,16 @@ function PipelineForm({
             setGraph((current) => connectPipelineNodes(current, source, target));
             setStatus('idle');
           }}
-          onAdd={(type) => {
-            setGraph((current) => addPipelineNode(current, type, t(ROLE_KEY[type])));
+          onAdd={(type, position) => {
+            setGraph((current) => addPipelineNode(current, type, t(ROLE_KEY[type]), position));
+            setStatus('idle');
+          }}
+          onMove={(id, position) => {
+            setGraph((current) => movePipelineNode(current, id, position));
+            setStatus('idle');
+          }}
+          onRemoveEdge={(id) => {
+            setGraph((current) => removePipelineEdge(current, id));
             setStatus('idle');
           }}
         />
@@ -178,11 +202,7 @@ function PipelineForm({
             setGraph((current) => setPipelineRejectTarget(current, id, targetId));
             setStatus('idle');
           }}
-          onRemove={(id) => {
-            setGraph((current) => removePipelineNode(current, id));
-            setSelectedId(null);
-            setStatus('idle');
-          }}
+          onRemove={removeNode}
         />
       </div>
     </div>

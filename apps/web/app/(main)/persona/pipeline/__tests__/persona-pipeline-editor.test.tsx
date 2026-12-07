@@ -126,6 +126,14 @@ describe('PersonaPipelineEditor', () => {
     expect(screen.getByTestId('pipeline-save')).toBeDisabled();
   });
 
+  it('keeps the flow valid after a middle step is removed', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'generate' }));
+    fireEvent.click(screen.getByTestId('pipeline-remove-node'));
+    expect(screen.queryByRole('button', { name: 'generate' })).not.toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+  });
+
   it('edits the reject target with the shared select, not a native one', async () => {
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'approve-cut' }));
@@ -193,7 +201,13 @@ describe('PersonaPipelineEditor', () => {
     expect(saved.nodes.find((node) => node.id === 'ideas')?.config).toMatchObject({ botRole: 'Researcher', claimLeaseMinutes: 20 });
     fireEvent.click(screen.getByTestId('pipeline-palette-script'));
     expect(await screen.findByRole('button', { name: 'script' })).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.issueStart);
-    expect(screen.getByTestId('pipeline-save')).toBeDisabled();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+    fireEvent.click(screen.getByTestId('pipeline-save'));
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    const withStep = bodies.at(-1) as { edges: Array<{ source: string; target: string }> };
+    expect(withStep.edges).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'ideas', target: 'script' }),
+      expect.objectContaining({ source: 'script', target: 'approve-idea' }),
+    ]));
   });
 });

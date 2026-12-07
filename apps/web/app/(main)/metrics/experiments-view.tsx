@@ -50,10 +50,10 @@ const SAMPLE_TONE: Record<SampleSizeTone, string> = {
   ready: 'font-semibold text-success',
 };
 
-export function ExperimentsView(): React.ReactElement {
+export function ExperimentsView({ personaId }: { personaId: string }): React.ReactElement {
   const { t, locale } = useI18n();
   const [window, setWindow] = useState<MetricsWindow>('7d');
-  const query = usePromptComparisonQuery(window);
+  const query = usePromptComparisonQuery(window, personaId);
   const accountsQuery = useSocialAccountsQuery();
   const accountLabels = useMemo(
     () => new Map((accountsQuery.data?.accounts ?? []).map(accountOption).map((account) => [account.id, account.label])),

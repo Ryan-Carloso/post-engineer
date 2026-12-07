@@ -132,7 +132,7 @@ describe('PersonaBibleSection', () => {
     await waitFor(() => expect(field('avoid')).toBeEnabled());
     fireEvent.change(field('avoid'), { target: { value: 'x'.repeat(201) } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText(/^The bible is not valid: bible\.avoid\.0:/)).toBeInTheDocument();
+    expect(await screen.findByText(/^The personality is not valid: bible\.avoid\.0:/)).toBeInTheDocument();
     expect(calls.filter((call) => call.method === 'PUT')).toEqual([]);
   });
 
@@ -145,7 +145,7 @@ describe('PersonaBibleSection', () => {
     await waitFor(() => expect(field('tone')).toBeEnabled());
     fireEvent.change(field('tone'), { target: { value: 'calm' } });
     fireEvent.click(screen.getByTestId('persona-bible-save'));
-    expect(await screen.findByText('The bible is not valid: bible.tone: too long')).toBeInTheDocument();
+    expect(await screen.findByText('The personality is not valid: bible.tone: too long')).toBeInTheDocument();
 
     status = 500;
     fireEvent.click(screen.getByTestId('persona-bible-save'));

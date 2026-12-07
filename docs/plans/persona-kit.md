@@ -9,11 +9,11 @@ Tudo gira em torno da persona. Menu com só **Personas**, **Posts** e **Configur
 
 | # | Passo | Rota | O que entra | Já existe |
 |---|---|---|---|---|
-| 1 | Identidade | `/personas/[id]/identidade` | foto, nome, nicho, identity card, selo de IA, checklist de consistência, prompt pronto da folha de referência | foto, identity card (`persona-identity-card-section.tsx`), render_prompt no MCP |
-| 2 | Bíblia | `/personas/[id]/biblia` | bíblia + memória da persona | `persona-bible-section.tsx`, `persona-memory-section.tsx` |
-| 3 | Roteiros | `/personas/[id]/roteiros` | prompts da persona (`persona_prompts`), roteiros por status com aprovar/rejeitar, link para a comunidade (`/recipes`) | `/api/scripts?personaId=`, `posts/scripts`, `posts/review`, migração 110 |
-| 4 | Pipeline | `/personas/[id]/pipeline` | canvas no desktop, fluxo vertical + bottom sheet no celular | `persona/pipeline/*` (#933) |
-| 5 | Publicação | `/personas/[id]/publicacao` | contas ligadas, ligar outra conta, horários, preferências | `persona-publishing-accounts-section.tsx`, `persona-preferences-section.tsx` |
+| 1 | Pipeline | `/personas/[id]/pipeline` | canvas no desktop, fluxo vertical + bottom sheet no celular | `persona/pipeline/*` (#933) |
+| 2 | Identidade | `/personas/[id]/identidade` | foto, nome, nicho, identity card, selo de IA, checklist de consistência, prompt pronto da folha de referência | foto, identity card (`persona-identity-card-section.tsx`), render_prompt no MCP |
+| 3 | Personalidade | `/personas/[id]/personalidade` | bíblia + memória da persona | `persona-bible-section.tsx`, `persona-memory-section.tsx` |
+| 4 | Roteiros | `/personas/[id]/roteiros` | prompts da persona (`persona_prompts`), roteiros por status com aprovar/rejeitar, link para a comunidade (`/recipes`) | `/api/scripts?personaId=`, `posts/scripts`, `posts/review`, migração 110 |
+| 5 | Contas | `/personas/[id]/contas` | contas ligadas, ligar outra conta, horários, preferências | `persona-publishing-accounts-section.tsx`, `persona-preferences-section.tsx` |
 | 6 | Resultados | `/personas/[id]/resultados` | KPIs, views por post, testes de prompt, por tipo de gancho | `/api/metrics?personaId=`, `/api/experiments` (sem filtro de persona para sessão) |
 
 O que **não** muda: backend de contas, prompts, scripts, pipeline e métricas; ferramentas MCP; `/recipes` pública.
@@ -31,12 +31,12 @@ O que **não** muda: backend de contas, prompts, scripts, pipeline e métricas; 
 
 ### PR 1 — Rotas e esqueleto do kit
 - `app/(main)/personas/[id]/layout.tsx` monta o kit (`persona-kit.tsx`): cabeçalho com capa na cor da persona, avatar, progresso "X de 6 etapas", seletor de persona e a barra das 6 etapas (3×2 abaixo de 700px, 6 colunas acima). `[step]/page.tsx` só recusa etapas desconhecidas (404).
-- `/personas/[id]` → `identidade`. `/persona?edit=ID` e `/personas/ID/edit` → `/personas/ID/identidade` (redirecionamentos temporários no `next.config.ts`). A lista de personas e o aviso do compositor de posts apontam para o kit. Criar persona continua em `/persona` até o PR 6.
+- Pipeline é a primeira etapa. `/personas/[id]` → `pipeline`. `/persona?edit=ID` e `/personas/ID/edit` → `/personas/ID/identidade` (redirecionamentos temporários no `next.config.ts`). A lista de personas e o aviso do compositor de posts apontam para o kit. Criar persona continua em `/persona` até o PR 6.
 - O formulário da persona (Identidade + Publicação) fica montado nas duas etapas e salva junto, como hoje. Ao salvar, o kit fica na página e mostra "Alterações salvas". Se faltar conta, Identidade mostra um link para Publicação.
-- Bíblia e Pipeline reaproveitam os editores atuais. Roteiros e Resultados mostram links para as telas atuais até os PRs 3 e 4 (essas telas ainda não filtram por persona na URL).
+- Personalidade e Pipeline reaproveitam os editores atuais. Roteiros e Resultados mostram links para as telas atuais até os PRs 3 e 4 (essas telas ainda não filtram por persona na URL).
 - `lib/persona-kit.ts`: etapas, links, cor da persona e progresso. Cada etapa fica `done`, `todo` ou `unknown` (dado ainda não carregado ou ainda sem fonte):
   - Identidade: foto + identity card.
-  - Bíblia: bíblia não vazia.
+  - Personalidade: bíblia não vazia.
   - Roteiros: pelo menos 1 prompt ligado (fonte no PR 3).
   - Pipeline: pipeline salvo e válido.
   - Publicação: pelo menos 1 conta ligada.

@@ -36,9 +36,14 @@ export function usePersonaEditForm(editingPersonaId: string | null) {
     store.setPhoto(null);
     store.setStoredPhotoUrl(persona.photoUrl ?? persona.avatarUrl ?? null);
     store.setAiLabel(persona.aiLabel === true);
-    store.setResult(null);
     methods.setValue('name', persona.name);
   }, [editingPersona, methods]);
+
+  const loadedPersonaId = editingPersona?.id;
+  useEffect(() => {
+    if (loadedPersonaId === undefined) return;
+    usePersonaStore.getState().setResult(null);
+  }, [loadedPersonaId]);
 
   useEffect(() => {
     if (editingPersonaId !== null) return;

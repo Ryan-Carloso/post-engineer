@@ -175,7 +175,7 @@ describe('app/(main)/persona/page — create', () => {
     expect(createPersona).not.toHaveBeenCalled();
   });
 
-  it('a valid submit creates the persona with the name and the binding, then goes to the list', async () => {
+  it('a valid submit creates the persona with the name and the binding, then opens its kit', async () => {
     const user = userEvent.setup();
     renderPage();
     act(() => seedBoundAccount());
@@ -186,7 +186,7 @@ describe('app/(main)/persona/page — create', () => {
     expect(formData.get('name')).toBe('Ana');
     expect(JSON.parse(String(formData.get('publishingAccounts')))).toMatchObject({ youtube: ['yt-1'] });
     expect(formData.has('voiceId')).toBe(false);
-    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas'));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas/p-1/pipeline'));
   });
 
   it('a server rejection shows the error dialog', async () => {
@@ -220,12 +220,6 @@ describe('app/(main)/persona/page — create', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it('shows the pipeline placeholder until the persona exists', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole('tab', { name: 'personaPipeline.tabPipeline' }));
-    expect(screen.getByTestId('pipeline-save-first')).toHaveTextContent('personaPipeline.saveFirst');
-  });
 });
 
 describe('app/(main)/persona/page — edit', () => {
@@ -290,24 +284,4 @@ describe('app/(main)/persona/page — edit', () => {
     expect(navigation.back).not.toHaveBeenCalled();
   });
 
-  it('opens the pipeline tab and the bible tab with the selected style', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    const overview = screen.getByRole('tab', { name: 'personaPipeline.tabOverview' });
-    const bible = screen.getByRole('tab', { name: 'personaPipeline.tabBible' });
-    const pipeline = screen.getByRole('tab', { name: 'personaPipeline.tabPipeline' });
-    expect(overview).toHaveAttribute('aria-selected', 'true');
-    expect(overview.className).toContain('border-rose-500');
-    expect(pipeline).toHaveAttribute('aria-selected', 'false');
-    expect(pipeline.className).toContain('text-muted-text');
-    await user.click(pipeline);
-    expect(pipeline).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByRole('alert')).toHaveTextContent('personaPipeline.loadError');
-    expect(screen.queryByLabelText('persona.name')).toBeNull();
-    await user.click(bible);
-    expect(bible).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByTestId('pipeline-save-first')).toBeNull();
-    await user.click(overview);
-    expect(screen.getByLabelText('persona.name')).toBeInTheDocument();
-  });
 });

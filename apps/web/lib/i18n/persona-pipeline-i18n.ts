@@ -2,10 +2,10 @@ export const personaPipelineStrings = {
   pt: {
     personaPipeline: {
       tabOverview: 'Visão geral',
-      tabBible: 'Bíblia',
+      tabBible: 'Personalidade',
       tabPipeline: 'Pipeline',
       paletteTitle: 'Nós',
-      paletteHint: 'Arraste para o quadro',
+      paletteHint: 'Clique para adicionar ao fluxo ou arraste para o quadro',
       nodeIdeas: 'Ideias',
       nodeScript: 'Roteiro',
       nodeHumanApproval: 'Aprovação humana',
@@ -56,10 +56,10 @@ export const personaPipelineStrings = {
   en: {
     personaPipeline: {
       tabOverview: 'Overview',
-      tabBible: 'Bible',
+      tabBible: 'Personality',
       tabPipeline: 'Pipeline',
       paletteTitle: 'Nodes',
-      paletteHint: 'Drag onto the canvas',
+      paletteHint: 'Click to add to the flow or drag onto the canvas',
       nodeIdeas: 'Ideas',
       nodeScript: 'Script',
       nodeHumanApproval: 'Human approval',

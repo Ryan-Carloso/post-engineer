@@ -18,12 +18,12 @@ const LABEL: Record<PipelineNodeType, TranslationKey> = {
 export function PipelinePalette({ disabled, onAdd }: { disabled: boolean; onAdd: (type: PipelineNodeType) => void }) {
   const { t } = useI18n();
   return (
-    <aside className="w-52 shrink-0 space-y-3" data-testid="pipeline-palette">
+    <aside className="w-full shrink-0 space-y-3 lg:w-52" data-testid="pipeline-palette">
       <div>
         <p className="text-xs font-semibold tracking-[0.16em] text-muted-text uppercase">{t('personaPipeline.paletteTitle')}</p>
         <p className="text-xs text-muted-text">{t('personaPipeline.paletteHint')}</p>
       </div>
-      <div className="space-y-2">
+      <div className="flex flex-wrap gap-2 lg:flex-col">
         {PIPELINE_NODE_TYPES.map((type) => (
           <button
             key={type}
@@ -36,7 +36,7 @@ export function PipelinePalette({ disabled, onAdd }: { disabled: boolean; onAdd:
               event.dataTransfer.effectAllowed = 'move';
             }}
             onClick={() => onAdd(type)}
-            className="flex w-full items-center gap-2 rounded-xl border border-line bg-card px-3 py-2 text-left text-sm text-ink disabled:cursor-not-allowed disabled:opacity-60"
+            className="flex min-h-11 items-center gap-2 rounded-xl border border-line bg-card px-3 py-2 text-left text-sm text-ink disabled:cursor-not-allowed disabled:opacity-60"
           >
             <span className={`size-2.5 rounded-full ${PIPELINE_NODE_STRIPE[type]}`} />
             {t(LABEL[type])}

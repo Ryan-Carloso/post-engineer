@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { NodeProps } from '@xyflow/react';
 import { PIPELINE_NODE_STRIPE, pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
 
@@ -50,6 +50,19 @@ describe('PipelineFlowCard', () => {
     rerender(<Card {...cardProps({ claimed: 2, selected: false })} />);
     expect(screen.getByText('2 claimed')).toHaveClass('bg-warning-soft', 'text-warning');
     expect(screen.getByText('Ideas').closest('.ring-accent')).toBeNull();
+  });
+
+  it('deletes its own step without also selecting it, and hides the button when locked', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    const onRemove = vi.fn();
+    const onCardClick = vi.fn();
+    const { rerender } = render(<div onClick={onCardClick}><Card {...cardProps({ onRemove, removeLabel: 'Remove node' })} /></div>);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove node: Ideas' }));
+    expect(onRemove).toHaveBeenCalledTimes(1);
+    expect(onCardClick).not.toHaveBeenCalled();
+
+    rerender(<Card {...cardProps({})} />);
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('uses one event stripe per node type', () => {

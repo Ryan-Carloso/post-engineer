@@ -22,17 +22,17 @@ const UNKNOWN: PersonaKitSignals = {
 
 describe('persona kit steps', () => {
   it('lists the six steps in kit order', () => {
-    expect(PERSONA_KIT_STEPS).toEqual(['identidade', 'biblia', 'roteiros', 'pipeline', 'publicacao', 'resultados']);
+    expect(PERSONA_KIT_STEPS).toEqual(['pipeline', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados']);
   });
 
   it('accepts only known steps', () => {
-    expect(isPersonaKitStep('biblia')).toBe(true);
+    expect(isPersonaKitStep('personalidade')).toBe(true);
     expect(isPersonaKitStep('edit')).toBe(false);
     expect(isPersonaKitStep(undefined)).toBe(false);
   });
 
-  it('builds step links and defaults to identidade', () => {
-    expect(personaKitHref('p-1')).toBe('/personas/p-1/identidade');
+  it('builds step links and defaults to pipeline', () => {
+    expect(personaKitHref('p-1')).toBe('/personas/p-1/pipeline');
     expect(personaKitHref('p 1', 'pipeline')).toBe('/personas/p%201/pipeline');
   });
 });
@@ -75,10 +75,10 @@ describe('personaKitProgress', () => {
       publishedPosts: 1,
     });
     expect(progress).toMatchObject({
-      biblia: 'done',
+      personalidade: 'done',
       roteiros: 'todo',
       pipeline: 'todo',
-      publicacao: 'done',
+      contas: 'done',
       resultados: 'done',
     });
     expect(personaKitDoneCount(progress)).toBe(3);

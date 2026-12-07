@@ -11,7 +11,7 @@ import PersonaKitStepPage from '../[step]/page';
 
 describe('persona kit routes', () => {
   it('renders known steps and rejects unknown ones', async () => {
-    await expect(PersonaKitStepPage({ params: Promise.resolve({ step: 'biblia' }) })).resolves.toBeNull();
+    await expect(PersonaKitStepPage({ params: Promise.resolve({ step: 'personalidade' }) })).resolves.toBeNull();
     await expect(PersonaKitStepPage({ params: Promise.resolve({ step: 'edit' }) })).rejects.toThrow('not-found');
   });
 });

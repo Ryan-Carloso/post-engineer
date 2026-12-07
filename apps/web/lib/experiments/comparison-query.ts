@@ -6,9 +6,9 @@ import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
 export type ComparisonFetchResult = PromptComparisonResponse | { success: false; error: string };
 
-export async function fetchPromptComparison(window: MetricsWindow): Promise<ComparisonFetchResult> {
+export async function fetchPromptComparison(window: MetricsWindow, personaId: string): Promise<ComparisonFetchResult> {
   try {
-    const response = await fetch(`/api/experiments?${new URLSearchParams({ window }).toString()}`);
+    const response = await fetch(`/api/experiments?${new URLSearchParams({ window, personaId }).toString()}`);
     notifyIfSessionExpired(response);
     if (!response.ok) return { success: false, error: `HTTP ${response.status}` };
     const body: unknown = await response.json().catch(() => null);
@@ -19,10 +19,10 @@ export async function fetchPromptComparison(window: MetricsWindow): Promise<Comp
   }
 }
 
-export function usePromptComparisonQuery(window: MetricsWindow): UseQueryResult<ComparisonFetchResult, Error> {
+export function usePromptComparisonQuery(window: MetricsWindow, personaId: string): UseQueryResult<ComparisonFetchResult, Error> {
   return useQuery<ComparisonFetchResult, Error>({
-    queryKey: ['prompt-comparison', window],
-    queryFn: () => fetchPromptComparison(window),
+    queryKey: ['prompt-comparison', window, personaId],
+    queryFn: () => fetchPromptComparison(window, personaId),
     staleTime: 60_000,
   });
 }

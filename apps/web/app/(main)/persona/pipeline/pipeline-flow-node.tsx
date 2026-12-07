@@ -1,6 +1,7 @@
 'use client';
 
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 
@@ -11,6 +12,8 @@ interface PipelineFlowData extends Record<string, unknown> {
   readyLabel: string;
   claimedLabel: string;
   claimed: number;
+  removeLabel?: string;
+  onRemove?: () => void;
 }
 
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
@@ -26,8 +29,23 @@ export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
 
 function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
   return (
-    <div data-testid={`pipeline-node-${id}`} className={cn('w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
+    <div data-testid={`pipeline-node-${id}`} className={cn('relative w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
       <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
+      {data.onRemove ? (
+        <button
+          type="button"
+          aria-label={`${data.removeLabel}: ${data.title}`}
+          title={data.removeLabel}
+          data-testid={`pipeline-node-remove-${id}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            data.onRemove?.();
+          }}
+          className="nodrag nopan absolute -top-3 -right-3 grid size-8 place-items-center rounded-full border border-line bg-card text-muted-text shadow-sm hover:text-destructive"
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      ) : null}
       <Handle type="target" position={Position.Left} />
       <div className="space-y-2 px-3 py-2.5">
         <div>

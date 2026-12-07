@@ -17,11 +17,18 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (authError || !auth) return authError;
   const limited = await applyRateLimit(request, RATE_LIMITS.experimentRead, auth.userId);
   if (limited) return limited;
-  const window = parseComparisonWindow(new URL(request.url).searchParams);
+  const params = new URL(request.url).searchParams;
+  const personaId = params.get('personaId');
+  params.delete('personaId');
+  if (personaId !== null && !UUID.test(personaId)) {
+    return apiErrorResponse(400, 'personaId must be a UUID.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
+  }
+  const window = parseComparisonWindow(params);
   if (typeof window !== 'string') {
     return apiErrorResponse(400, window.error, { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
   }
-  const personaIds = isScopedApiKey(auth) ? auth.personaIds.filter((id) => UUID.test(id)) : null;
+  const allowed = isScopedApiKey(auth) ? auth.personaIds.filter((id) => UUID.test(id)) : null;
+  const personaIds = personaId === null ? allowed : [personaId].filter((id) => allowed === null || allowed.includes(id));
   const outcome = await readPromptComparison(createSupabaseServiceClient(), { userId: auth.userId, window, personaIds });
   if (!outcome.ok) {
     return apiErrorResponse(500, 'Failed to load the prompt comparison.', {

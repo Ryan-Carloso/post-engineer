@@ -3,7 +3,7 @@
 import React, { type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter, useSelectedLayoutSegment } from 'next/navigation';
-import { FormProvider } from 'react-hook-form';
+import { FormProvider, useFormContext } from 'react-hook-form';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { usePersonaStore } from '@/lib/store';
@@ -26,7 +26,6 @@ import {
 } from '@/lib/persona-kit';
 import PersonaAvatar from '@/components/persona-avatar';
 import { SelectField } from '@/components/ui/select';
-import { CheckIcon } from '@/lib/ui';
 import { PersonaFormSync } from '../../persona/persona-form-sync';
 import { PersonaPageSkeleton } from '../../persona/persona-page-skeleton';
 import { PersonaIdentityCardSection } from '../../persona/persona-identity-card-section';
@@ -43,17 +42,19 @@ import {
   PersonaPageError,
   usePersonaEditForm,
 } from '../../persona/persona-form-parts';
+import { MetricsDashboard } from '../../metrics/metrics-dashboard';
+import { ScriptsList } from '../../posts/scripts/scripts-list';
 
 const STEP_LABEL_KEYS: Record<PersonaKitStep, TranslationKey> = {
   identidade: 'personaKit.stepIdentidade',
-  biblia: 'personaKit.stepBiblia',
+  personalidade: 'personaKit.stepPersonalidade',
   roteiros: 'personaKit.stepRoteiros',
   pipeline: 'personaKit.stepPipeline',
-  publicacao: 'personaKit.stepPublicacao',
+  contas: 'personaKit.stepContas',
   resultados: 'personaKit.stepResultados',
 };
 
-const FORM_STEPS: ReadonlySet<PersonaKitStep> = new Set(['identidade', 'publicacao']);
+const FORM_STEPS: ReadonlySet<PersonaKitStep> = new Set(['identidade', 'contas']);
 
 export function PersonaKit({ personaId, children }: { personaId: string; children?: ReactNode }) {
   const segment = useSelectedLayoutSegment();
@@ -63,6 +64,7 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   const progress = usePersonaKitProgress(personaId, editingPersona ? Boolean(photo) : null);
   const { t } = useI18n();
 
+  if (segment !== null && !isPersonaKitStep(segment)) return <>{children}</>;
   if (personasQuery.isError) {
     return <PersonaPageError onRetry={async () => { await personasQuery.refetch(); }} isRetrying={personasQuery.isFetching} />;
   }
@@ -90,14 +92,14 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
           <PersonaMemorySection key={`memory-${personaId}`} personaId={personaId} />
           <PersonaPreferencesSection />
         </div>
-        <div hidden={step !== 'publicacao'}>
+        <div hidden={step !== 'contas'}>
           <PersonaPublishingAccountsSection personaId={personaId} />
         </div>
         {FORM_STEPS.has(step) ? <PersonaKitSave personaId={personaId} step={step} /> : null}
-        {step === 'biblia' ? <PersonaBibleSection key={personaId} personaId={personaId} /> : null}
+        {step === 'personalidade' ? <PersonaBibleSection key={personaId} personaId={personaId} /> : null}
         {step === 'pipeline' ? <PersonaPipelineEditor personaId={personaId} /> : null}
-        {step === 'roteiros' ? <PersonaKitRoteiros /> : null}
-        {step === 'resultados' ? <PersonaKitResultados /> : null}
+        {step === 'roteiros' ? <PersonaKitRoteiros key={personaId} personaId={personaId} /> : null}
+        {step === 'resultados' ? <MetricsDashboard key={personaId} personaId={personaId} /> : null}
         {children}
       </div>
     </FormProvider>
@@ -145,42 +147,45 @@ function PersonaKitHeader({
   const done = personaKitDoneCount(progress);
 
   return (
-    <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-      <div
-        aria-hidden="true"
-        data-testid="persona-kit-cover"
-        className="h-20 sm:h-24"
-        style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
-      />
-      <div className="-mt-9 flex flex-wrap items-end gap-3 px-4 pb-4 sm:px-6">
-        <span className="rounded-full border-4 border-card bg-card">
-          <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={64} />
-        </span>
-        <div className="min-w-0 flex-1 pb-1">
-          <Link href="/personas" className="text-xs font-medium text-muted-text hover:text-ink">
-            ← {t('personaKit.back')}
-          </Link>
-          <h1 className="truncate text-xl font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
-            {persona.name}
-          </h1>
-          <p className="text-sm text-muted-text" data-testid="persona-kit-progress">
-            {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
-          </p>
-        </div>
-        {personas.length > 1 ? (
-          <div className="w-full sm:w-56">
-            <SelectField
-              aria-label={t('personaKit.switchPersona')}
-              data-testid="persona-kit-switch"
-              value={persona.id}
-              options={personas.map((item) => ({ value: item.id, label: item.name }))}
-              onValueChange={(next) => router.push(personaKitHref(next, step))}
-              className="min-h-11"
-            />
+    <div className="space-y-2">
+      <Link href="/personas" className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-text hover:text-ink">
+        <span aria-hidden="true">←</span>
+        {t('personaKit.back')}
+      </Link>
+      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+        <div
+          aria-hidden="true"
+          data-testid="persona-kit-cover"
+          className="h-20 sm:h-24"
+          style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
+        />
+        <div className="-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6">
+          <span className="rounded-full border-4 border-card bg-card">
+            <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={64} />
+          </span>
+          <div className="min-w-0 flex-1 pt-11">
+            <h1 className="truncate text-xl font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
+              {persona.name}
+            </h1>
+            <p className="text-sm text-muted-text" data-testid="persona-kit-progress">
+              {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
+            </p>
           </div>
-        ) : null}
-      </div>
-    </header>
+          {personas.length > 1 ? (
+            <div className="w-full sm:w-56 sm:self-end">
+              <SelectField
+                aria-label={t('personaKit.switchPersona')}
+                data-testid="persona-kit-switch"
+                value={persona.id}
+                options={personas.map((item) => ({ value: item.id, label: item.name }))}
+                onValueChange={(next) => router.push(personaKitHref(next, step))}
+                className="min-h-11"
+              />
+            </div>
+          ) : null}
+        </div>
+      </header>
+    </div>
   );
 }
 
@@ -189,12 +194,11 @@ function PersonaKitSteps({ personaId, step, progress }: { personaId: string; ste
   return (
     <nav
       aria-label={t('personaKit.stepsLabel')}
-      className="sticky top-0 z-10 -mx-1 bg-background/95 p-1 backdrop-blur"
+      className="@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur"
     >
-      <ol className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 min-[700px]:grid-cols-6">
+      <ol className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6">
         {PERSONA_KIT_STEPS.map((item, index) => {
           const active = item === step;
-          const done = progress[item] === 'done';
           return (
             <li key={item}>
               <Link
@@ -204,17 +208,11 @@ function PersonaKitSteps({ personaId, step, progress }: { personaId: string; ste
                 data-state={progress[item]}
                 className={
                   active
-                    ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-accent px-1 text-[13px] font-semibold text-on-ink min-[700px]:gap-1.5 min-[700px]:px-2 min-[700px]:text-sm'
-                    : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink min-[700px]:gap-1.5 min-[700px]:px-2 min-[700px]:text-sm'
+                    ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-accent px-1 text-[13px] font-semibold text-on-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
+                    : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
                 }
               >
-                {done ? (
-                  <span className="flex size-4 items-center justify-center" aria-label={t('personaKit.stepDone')}>
-                    <CheckIcon />
-                  </span>
-                ) : (
-                  <span aria-hidden="true" className="text-xs tabular-nums opacity-70">{index + 1}</span>
-                )}
+                <span aria-hidden="true" className="text-xs tabular-nums opacity-70">{index + 1}</span>
                 <span className="truncate">{t(STEP_LABEL_KEYS[item])}</span>
               </Link>
             </li>
@@ -229,6 +227,9 @@ function PersonaKitSave({ personaId, step }: { personaId: string; step: PersonaK
   const { t } = useI18n();
   const result = usePersonaStore((s) => s.result);
   const needsAccount = result !== null && !result.success && result.error === t('publishing.mustSelectAccount');
+  const { formState: { errors } } = useFormContext();
+  const needsName = Boolean(errors.name) || (result !== null && !result.success && result.error === t('persona.errName'));
+  const accountsFailed = usePersonaStore((s) => s.publishingAccountsFailed);
 
   return (
     <div className="space-y-4">
@@ -240,59 +241,55 @@ function PersonaKitSave({ personaId, step }: { personaId: string; step: PersonaK
       ) : (
         <PersonaFeedback />
       )}
-      {needsAccount && step !== 'publicacao' ? (
-        <p role="alert" data-testid="persona-kit-needs-account" className="text-center text-sm text-destructive">
-          {t('personaKit.needsAccount')}{' '}
-          <Link href={personaKitHref(personaId, 'publicacao')} className="font-semibold underline">
-            {t('personaKit.goToPublicacao')}
-          </Link>
-        </p>
+      {needsAccount && step !== 'contas' ? (
+        <PersonaKitStepAlert
+          testId="persona-kit-needs-account"
+          message={t('personaKit.needsAccount')}
+          href={personaKitHref(personaId, 'contas')}
+          action={t('personaKit.goToContas')}
+        />
+      ) : null}
+      {needsName && step !== 'identidade' ? (
+        <PersonaKitStepAlert
+          testId="persona-kit-needs-name"
+          message={t('persona.errName')}
+          href={personaKitHref(personaId, 'identidade')}
+          action={t('personaKit.goToIdentidade')}
+        />
+      ) : null}
+      {accountsFailed && step !== 'contas' ? (
+        <PersonaKitStepAlert
+          testId="persona-kit-accounts-failed"
+          message={t('persona.publishingAccountsLoadError')}
+          href={personaKitHref(personaId, 'contas')}
+          action={t('personaKit.goToContas')}
+        />
       ) : null}
     </div>
   );
 }
 
-function PersonaKitPlaceholder({ title, hint, links }: { title: string; hint: string; links: { href: string; label: string }[] }) {
+function PersonaKitStepAlert({ testId, message, href, action }: { testId: string; message: string; href: string; action: string }) {
   return (
-    <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
-      <h2 className="text-lg font-semibold text-ink">{title}</h2>
-      <p className="mt-1 text-sm text-muted-text">{hint}</p>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {links.map((link) => (
-          <Link
-            key={link.href}
-            href={link.href}
-            className="inline-flex min-h-11 items-center rounded-lg border border-line px-4 text-sm font-medium text-ink hover:bg-muted"
-          >
-            {link.label}
-          </Link>
-        ))}
+    <p role="alert" data-testid={testId} className="text-center text-sm text-destructive">
+      {message}{' '}
+      <Link href={href} className="font-semibold underline">
+        {action}
+      </Link>
+    </p>
+  );
+}
+
+function PersonaKitRoteiros({ personaId }: { personaId: string }) {
+  const { t } = useI18n();
+  return (
+    <section className="space-y-4">
+      <div className="flex justify-end">
+        <Link href="/recipes" className="inline-flex min-h-11 items-center text-sm font-medium text-accent underline-offset-2 hover:underline">
+          {t('personaKit.openPrompts')}
+        </Link>
       </div>
+      <ScriptsList personaId={personaId} />
     </section>
-  );
-}
-
-function PersonaKitRoteiros() {
-  const { t } = useI18n();
-  return (
-    <PersonaKitPlaceholder
-      title={t('personaKit.roteirosTitle')}
-      hint={t('personaKit.roteirosHint')}
-      links={[
-        { href: '/posts/scripts', label: t('personaKit.openScripts') },
-        { href: '/recipes', label: t('personaKit.openPrompts') },
-      ]}
-    />
-  );
-}
-
-function PersonaKitResultados() {
-  const { t } = useI18n();
-  return (
-    <PersonaKitPlaceholder
-      title={t('personaKit.resultadosTitle')}
-      hint={t('personaKit.resultadosHint')}
-      links={[{ href: '/metrics', label: t('personaKit.openMetrics') }]}
-    />
   );
 }

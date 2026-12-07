@@ -55,7 +55,7 @@ function visitEdit(): void {
     }
   });
   cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Ana Bible');
-  cy.get('[data-testid="persona-kit-step-biblia"]').filter(':visible').click();
+  cy.get('[data-testid="persona-kit-step-personalidade"]').filter(':visible').click();
 }
 
 function field(name: string): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {
@@ -81,7 +81,7 @@ describe('Persona — bible', () => {
     field('catchphrases').type('dinheiro parado é dinheiro triste{enter}pague-se primeiro');
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.wait('@putBible');
-    cy.get('[data-testid="persona-bible-saved"]').should('contain.text', 'Bíblia salva.');
+    cy.get('[data-testid="persona-bible-saved"]').should('contain.text', 'Personalidade salva.');
     cy.then(() => {
       expect(state.puts).to.deep.equal([
         {
@@ -125,13 +125,13 @@ describe('Persona — bible', () => {
     field('avoid').invoke('val', 'x'.repeat(201)).trigger('input');
     field('avoid').type(' ');
     cy.get('[data-testid="persona-bible-save"]').click();
-    cy.contains('A bíblia não é válida').should('be.visible');
+    cy.contains('A personalidade não é válida').should('be.visible');
     cy.then(() => expect(state.puts).to.have.length(0));
 
     field('avoid').clear().type('promessas de rendimento');
     cy.get('[data-testid="persona-bible-save"]').click();
     cy.wait('@putBible');
-    cy.contains('Não conseguimos salvar a bíblia. Tente de novo.').should('be.visible');
+    cy.contains('Não conseguimos salvar a personalidade. Tente de novo.').should('be.visible');
   });
 });
 

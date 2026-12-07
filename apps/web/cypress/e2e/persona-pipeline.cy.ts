@@ -109,8 +109,13 @@ describe('Persona — pipeline', () => {
       cy.get('[data-testid="pipeline-save"]').should('be.enabled');
       cy.get('[data-testid="pipeline-palette-script"]').click();
       cy.contains('Roteirista').should('be.visible');
+      cy.get('[data-testid="pipeline-save"]').should('be.enabled');
+      cy.get('[data-testid="pipeline-node-remove-script"]').click();
+      cy.get('[data-testid="pipeline-node-script"]').should('not.exist');
+      cy.get('[data-testid="pipeline-save"]').should('be.enabled');
+      cy.get('[data-testid="pipeline-node-remove-schedule"]').click();
       cy.get('[data-testid="pipeline-save"]').should('be.disabled');
-      cy.contains('O pipeline precisa de exatamente um início.').scrollIntoView().should('be.visible');
+      cy.contains('O pipeline precisa terminar em um agendamento.').scrollIntoView().should('be.visible');
     });
   });
 

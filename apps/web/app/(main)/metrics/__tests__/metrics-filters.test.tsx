@@ -31,10 +31,6 @@ window.HTMLElement.prototype.hasPointerCapture = () => false;
 window.HTMLElement.prototype.setPointerCapture = () => {};
 window.HTMLElement.prototype.releasePointerCapture = () => {};
 
-const PERSONAS = [
-  { value: 'p-alpha', label: 'Alpha' },
-  { value: 'p-beta', label: 'Beta' },
-];
 const PROVIDERS = [
   { value: 'youtube', label: 'YouTube' },
   { value: 'instagram', label: 'Instagram' },
@@ -45,7 +41,6 @@ function renderSheet(filters: MetricsFilterPatch, onApply: (filters: MetricsFilt
     <MetricsFilterSheet
       filters={filters}
       onApply={onApply}
-      personaOptions={PERSONAS}
       providerOptions={PROVIDERS}
     />,
   );
@@ -56,36 +51,21 @@ async function openSheet(): Promise<void> {
   await waitFor(() => expect(screen.getByText('metrics.filtersTitle')).toBeInTheDocument());
 }
 
-async function openCombobox(): Promise<void> {
-  fireEvent.click(screen.getByRole('combobox', { name: 'metrics.filterPersona' }));
-  await waitFor(() => expect(screen.getAllByRole('option').length).toBeGreaterThan(0));
-}
-
-function checkOpacity(option: HTMLElement, opacity: 'opacity-100' | 'opacity-0'): void {
-  const check = option.querySelector('svg');
-  expect(check).not.toBeNull();
-  const classes = check?.className.baseVal ?? check?.getAttribute('class') ?? '';
-  expect(classes).toContain('size-4');
-  expect(classes).toContain(opacity);
-}
-
 afterEach(() => {
   vi.unstubAllGlobals();
 });
 
 describe('countActive', () => {
-  it('counts each set filter, and zero when none are set', () => {
-    expect(countActive({ personaId: null, provider: null })).toBe(0);
-    expect(countActive({ personaId: 'p-alpha', provider: null })).toBe(1);
-    expect(countActive({ personaId: null, provider: 'instagram' })).toBe(1);
-    expect(countActive({ personaId: 'p-alpha', provider: 'instagram' })).toBe(2);
+  it('counts the network filter, and zero when it is not set', () => {
+    expect(countActive({ provider: null })).toBe(0);
+    expect(countActive({ provider: 'instagram' })).toBe(1);
   });
 });
 
 describe('FILTER_ALL', () => {
   it('is the literal "all"', () => {
     expect(FILTER_ALL).toBe('all');
-    expect(EMPTY_FILTERS).toEqual({ personaId: null, provider: null });
+    expect(EMPTY_FILTERS).toEqual({ provider: null });
   });
 });
 
@@ -101,7 +81,7 @@ describe('MetricsFilterSheet', () => {
   });
 
   it('shows the active count in the badge and the active label with one filter', () => {
-    renderSheet({ personaId: 'p-alpha', provider: null }, vi.fn());
+    renderSheet({ provider: 'youtube' }, vi.fn());
     const button = screen.getByRole('button', { name: 'metrics.filtersActive {"count":1}' });
     expect(button).toBeInTheDocument();
     expect(button).toHaveTextContent('1');
@@ -114,58 +94,11 @@ describe('MetricsFilterSheet', () => {
     expect(screen.getByText('metrics.filtersDescription')).toBeInTheDocument();
   });
 
-  it('shows the applied persona in the combobox and the applied network in the select', async () => {
-    renderSheet({ personaId: 'p-alpha', provider: 'instagram' }, vi.fn());
+  it('shows the applied network in the select and offers no persona filter', async () => {
+    renderSheet({ provider: 'instagram' }, vi.fn());
     await openSheet();
-    expect(screen.getByRole('combobox', { name: 'metrics.filterPersona' })).toHaveTextContent('Alpha');
+    expect(screen.queryByText('metrics.filterPersona')).toBeNull();
     expect(screen.getByLabelText('metrics.filterProvider')).toHaveTextContent('Instagram');
-  });
-
-  it('shows "Todas" in the combobox when no persona is applied', async () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
-    await openSheet();
-    expect(screen.getByRole('combobox', { name: 'metrics.filterPersona' })).toHaveTextContent('metrics.filterAll');
-  });
-
-  it('shows the raw id when the applied persona is not in the options', async () => {
-    renderSheet({ personaId: 'unknown-id', provider: null }, vi.fn());
-    await openSheet();
-    expect(screen.getByRole('combobox', { name: 'metrics.filterPersona' })).toHaveTextContent('unknown-id');
-  });
-
-  it('searches the combobox and shows the no-results message', async () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
-    await openSheet();
-    await openCombobox();
-    const input = screen.getByPlaceholderText('metrics.filtersSearchPersona');
-    expect(input).toBeInTheDocument();
-    fireEvent.change(input, { target: { value: 'zzz' } });
-    await waitFor(() => expect(screen.getByText('metrics.filtersNoResults')).toBeInTheDocument());
-  });
-
-  it('selecting a persona and applying calls onApply with the persona id, and closes the popover', async () => {
-    const onApply = vi.fn();
-    renderSheet(EMPTY_FILTERS, onApply);
-    await openSheet();
-    await openCombobox();
-    fireEvent.click(screen.getByText('Alpha'));
-    await waitFor(() => expect(screen.queryAllByRole('option')).toHaveLength(0));
-    fireEvent.click(screen.getByText('metrics.filtersApply'));
-    expect(onApply).toHaveBeenCalledWith({ personaId: 'p-alpha', provider: null });
-  });
-
-  it('selecting "Todas" clears the persona id on apply', async () => {
-    const onApply = vi.fn();
-    renderSheet({ personaId: 'p-alpha', provider: null }, onApply);
-    await openSheet();
-    await openCombobox();
-    const options = await screen.findAllByRole('option');
-    const all = options.find((el) => el.textContent?.includes('metrics.filterAll'));
-    expect(all).toBeDefined();
-    fireEvent.click(all as HTMLElement);
-    await waitFor(() => expect(screen.queryAllByRole('option')).toHaveLength(0));
-    fireEvent.click(screen.getByText('metrics.filtersApply'));
-    expect(onApply).toHaveBeenCalledWith({ personaId: null, provider: null });
   });
 
   it('selecting a network and applying calls onApply with the provider', async () => {
@@ -179,7 +112,7 @@ describe('MetricsFilterSheet', () => {
     expect(instagram).toBeDefined();
     await user.click(instagram as HTMLElement);
     fireEvent.click(screen.getByText('metrics.filtersApply'));
-    expect(onApply).toHaveBeenCalledWith({ personaId: null, provider: 'instagram' });
+    expect(onApply).toHaveBeenCalledWith({ provider: 'instagram' });
   });
 
   it('offers "Todas" in the network select', async () => {
@@ -193,49 +126,22 @@ describe('MetricsFilterSheet', () => {
 
   it('Clear resets the draft without applying', async () => {
     const onApply = vi.fn();
-    renderSheet({ personaId: 'p-alpha', provider: 'instagram' }, onApply);
+    renderSheet({ provider: 'instagram' }, onApply);
     await openSheet();
-    expect(screen.getByRole('combobox', { name: 'metrics.filterPersona' })).toHaveTextContent('Alpha');
     fireEvent.click(screen.getByText('metrics.clearFilters'));
-    expect(screen.getByRole('combobox', { name: 'metrics.filterPersona' })).toHaveTextContent('metrics.filterAll');
     expect(screen.getByLabelText('metrics.filterProvider')).toHaveTextContent('metrics.filterAll');
     fireEvent.click(screen.getByText('metrics.filtersApply'));
-    expect(onApply).toHaveBeenCalledWith({ personaId: null, provider: null });
+    expect(onApply).toHaveBeenCalledWith({ provider: null });
   });
 
   it('closing without Apply discards the draft', async () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
+    renderSheet({ provider: 'instagram' }, vi.fn());
     await openSheet();
-    await openCombobox();
-    fireEvent.click(screen.getByText('Alpha'));
+    fireEvent.click(screen.getByText('metrics.clearFilters'));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByText('metrics.filtersTitle')).toBeNull());
     await openSheet();
-    expect(screen.getByRole('combobox', { name: 'metrics.filterPersona' })).toHaveTextContent('metrics.filterAll');
-  });
-
-  it('marks the selected persona with a visible check and the others with a hidden one', async () => {
-    renderSheet({ personaId: 'p-alpha', provider: null }, vi.fn());
-    await openSheet();
-    await openCombobox();
-    const options = await screen.findAllByRole('option');
-    const all = options.find((el) => el.textContent?.includes('metrics.filterAll')) as HTMLElement;
-    const alpha = options.find((el) => el.textContent === 'Alpha') as HTMLElement;
-    const beta = options.find((el) => el.textContent === 'Beta') as HTMLElement;
-    checkOpacity(all, 'opacity-0');
-    checkOpacity(alpha, 'opacity-100');
-    checkOpacity(beta, 'opacity-0');
-  });
-
-  it('marks "Todas" with a visible check when no persona is applied', async () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
-    await openSheet();
-    await openCombobox();
-    const options = await screen.findAllByRole('option');
-    const all = options.find((el) => el.textContent?.includes('metrics.filterAll')) as HTMLElement;
-    const alpha = options.find((el) => el.textContent === 'Alpha') as HTMLElement;
-    checkOpacity(all, 'opacity-100');
-    checkOpacity(alpha, 'opacity-0');
+    expect(screen.getByLabelText('metrics.filterProvider')).toHaveTextContent('Instagram');
   });
 });
 
@@ -246,17 +152,15 @@ describe('ActiveFilterChips', () => {
     render(
       <ActiveFilterChips
         filters={[
-          { key: 'personaId', label: 'Alpha' },
           { key: 'provider', label: 'Instagram' },
         ]}
         onRemove={onRemove}
         onClearAll={onClearAll}
       />,
     );
-    expect(screen.getByText('Alpha')).toBeInTheDocument();
     expect(screen.getByText('Instagram')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'metrics.filtersRemoveFilter {"label":"Alpha"}' }));
-    expect(onRemove).toHaveBeenCalledWith('personaId');
+    fireEvent.click(screen.getByRole('button', { name: 'metrics.filtersRemoveFilter {"label":"Instagram"}' }));
+    expect(onRemove).toHaveBeenCalledWith('provider');
     fireEvent.click(screen.getByText('metrics.clearFilters'));
     expect(onClearAll).toHaveBeenCalledTimes(1);
   });

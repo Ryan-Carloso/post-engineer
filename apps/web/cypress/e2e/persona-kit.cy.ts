@@ -4,7 +4,7 @@ const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [],
 };
-const STEPS = ['identidade', 'biblia', 'roteiros', 'pipeline', 'publicacao', 'resultados'] as const;
+const STEPS = ['pipeline', 'identidade', 'personalidade', 'roteiros', 'contas', 'resultados'] as const;
 
 function mockKit(): void {
   cy.intercept('GET', '/api/persona/list', {
@@ -51,12 +51,13 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844, columns: 3 },
       mockKit();
     });
 
-    it('opens on identidade and lays out the six steps without horizontal scroll', () => {
+    it('opens on pipeline and lays out the six steps without horizontal scroll', () => {
       visitKit(`/personas/${PERSONA_ID}`);
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/identidade`);
-      step('identidade').should('have.attr', 'aria-current', 'step');
-      step('biblia').should('have.attr', 'data-state', 'done');
-      step('publicacao').should('have.attr', 'data-state', 'done');
+      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/pipeline`);
+      step('pipeline').should('have.attr', 'aria-current', 'step');
+      step('identidade').click();
+      step('personalidade').should('have.attr', 'data-state', 'done');
+      step('contas').should('have.attr', 'data-state', 'done');
       cy.get('#persona-name').should('have.value', 'Emma Kit');
       cy.get('[data-testid="persona-kit-step-identidade"]').then(($first) => {
         const first = $first[0];
@@ -66,7 +67,7 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844, columns: 3 },
           const el = first.ownerDocument.querySelector(`[data-testid="persona-kit-step-${name}"]`);
           return el !== null && Math.abs(el.getBoundingClientRect().top - top) < 2;
         });
-        expect(sameRow.length).to.equal(viewport.columns);
+        expect(sameRow).to.have.lengthOf(viewport.columns);
       });
       cy.document().then((doc) => {
         expect(doc.documentElement.scrollWidth).to.be.at.most(viewport.width);
@@ -75,14 +76,14 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844, columns: 3 },
 
     it('moves between steps and keeps the step when switching persona', () => {
       visitKit(`/personas/${PERSONA_ID}/identidade`);
-      step('publicacao').click();
-      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/publicacao`);
+      step('contas').click();
+      cy.location('pathname').should('eq', `/personas/${PERSONA_ID}/contas`);
       cy.get('#persona-name').should('not.be.visible');
-      step('biblia').click();
+      step('personalidade').click();
       cy.get('[data-testid="persona-bible-summary"]').should('have.value', 'Coach de corrida');
       cy.get('[data-testid="persona-kit-switch"]').click();
       cy.contains('[role="option"]', 'Lucas Kit').click();
-      cy.location('pathname').should('eq', `/personas/${OTHER_ID}/biblia`);
+      cy.location('pathname').should('eq', `/personas/${OTHER_ID}/personalidade`);
     });
 
     it('redirects the old edit links into the kit', () => {

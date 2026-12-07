@@ -131,8 +131,8 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     const editLinks = screen.getAllByRole('link', { name: 'personas.details' });
     expect(editLinks).toHaveLength(2);
-    expect(editLinks[0].getAttribute('href')).toBe('/personas/p-1/identidade');
-    expect(editLinks[1].getAttribute('href')).toBe('/personas/p-2/identidade');
+    expect(editLinks[0].getAttribute('href')).toBe('/personas/p-1/pipeline');
+    expect(editLinks[1].getAttribute('href')).toBe('/personas/p-2/pipeline');
   });
 
   it('cartão não tem botões de editar nem olho (edição fica nos detalhes)', () => {

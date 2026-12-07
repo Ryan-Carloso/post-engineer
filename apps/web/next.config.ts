@@ -98,8 +98,9 @@ const nextConfig: NextConfig = {
     return [
       { source: '/api-keys', destination: '/recipes', permanent: true },
       { source: '/posts/history', destination: '/posts', permanent: true },
-      { source: '/experiments', destination: '/metrics?view=experiments', permanent: true },
-      { source: '/personas/:id', destination: '/personas/:id/identidade', permanent: false },
+      { source: '/experiments', destination: '/personas', permanent: false },
+      { source: '/metrics', destination: '/personas', permanent: false },
+      { source: '/personas/:id', destination: '/personas/:id/pipeline', permanent: false },
       { source: '/personas/:id/edit', destination: '/personas/:id/identidade', permanent: false },
       {
         source: '/persona',
