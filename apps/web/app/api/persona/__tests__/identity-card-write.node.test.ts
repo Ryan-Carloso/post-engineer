@@ -302,7 +302,7 @@ describe('persona check violations name the constraint that failed', () => {
   });
 
   it.each([
-    ['personas_visual_identity_check', 'A persona cannot have both a photo and an avatar.'],
+    ['personas_visual_identity_check', 'A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.'],
     ['personas_bible_object_check', 'bible: must be an object'],
     ['personas_cta_type_check', 'A persona value is not allowed.'],
   ])('POST 23514 on %s returns 400 with that constraint\'s message', async (constraint, message) => {
@@ -320,7 +320,7 @@ describe('persona check violations name the constraint that failed', () => {
     mockSupabase({ failWrite: true, constraint: 'personas_visual_identity_check' });
     const res = await PATCH(patchRequest({ name: 'Nova' }));
     expect(res.status).toBe(400);
-    expect(await errorOf(res)).toBe('A persona cannot have both a photo and an avatar.');
+    expect(await errorOf(res)).toBe('A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.');
   });
 
   it.each(['POST', 'PATCH'] as const)('a non-23514 %s failure stays 500', async (method) => {

@@ -96,14 +96,6 @@ async function postHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({ success: true, personaId: persona.id });
 }
 
-function repairStoredVisualIdentity(
-  persona: { photo_path: string | null; avatar_url: string | null },
-  updates: Database['public']['Tables']['personas']['Update'],
-): void {
-  if (updates.avatar_url !== undefined || persona.photo_path === null || persona.avatar_url === null) return;
-  updates.avatar_url = null;
-}
-
 async function rejectPersonaUpdate(
   supabase: SupabaseClient,
   updateError: { code?: string },
@@ -143,7 +135,7 @@ async function patchHandler(request: Request): Promise<NextResponse> {
 
   const { data: persona, error: selectError } = await supabase
     .from('personas')
-    .select('id, name, photo_path, avatar_url')
+    .select('id, name, photo_path')
     .eq('id', personaId)
     .eq('user_id', user.id)
     .single();
@@ -173,7 +165,6 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   if (Object.keys(updates).length === 0) {
     return personaValidationError('Nothing to update.', 'PATCH /api/persona');
   }
-  repairStoredVisualIdentity(persona, updates);
 
   const { error: updateError } = await createSupabaseServiceClient()
     .from('personas')

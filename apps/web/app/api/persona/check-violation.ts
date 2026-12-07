@@ -6,7 +6,7 @@ const CHECK_VIOLATION = '23514';
 const CONSTRAINT_MESSAGES: Record<string, string> = {
   personas_identity_card_object_check: 'identityCard: must be an object',
   personas_bible_object_check: 'bible: must be an object',
-  personas_visual_identity_check: 'A persona cannot have both a photo and an avatar.',
+  personas_visual_identity_check: 'A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.',
 };
 
 const GENERIC_CHECK_MESSAGE = 'A persona value is not allowed.';
