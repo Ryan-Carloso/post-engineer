@@ -26,6 +26,7 @@
     "access": "node apps/web/scripts/stripe-access.mjs"
   },
   "devDependencies": {
+    "aws4fetch": "1.0.20",
     "husky": "^9.1.7",
     "jscpd": "5.4.3",
     "knip": "6.45.1",

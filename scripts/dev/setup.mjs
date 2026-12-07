@@ -2,7 +2,6 @@
 
 import { createHash, generateKeyPairSync, randomBytes } from 'node:crypto';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -187,9 +186,8 @@ async function retry(deps, operation) {
   throw new Error(`Local storage did not become ready on ${S3_ENDPOINT} (${lastError}).`);
 }
 
-async function createS3Fetch(repoRoot) {
-  const require = createRequire(path.join(repoRoot, 'apps/web/package.json'));
-  const { AwsClient } = await import(pathToFileURL(require.resolve('aws4fetch')).href);
+async function createS3Fetch() {
+  const { AwsClient } = await import('aws4fetch');
   const client = new AwsClient({
     accessKeyId: S3_ACCESS_KEY,
     secretAccessKey: S3_SECRET_KEY,
@@ -403,7 +401,7 @@ function realDeps() {
     loadPrereqs: () => loadPrereqs(run),
     containerState: (name) => containerState(run, name),
     sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
-    s3Fetch: async (url, options) => (await createS3Fetch(repoRoot))(url, options),
+    s3Fetch: async (url, options) => (await createS3Fetch())(url, options),
     fetch: globalThis.fetch,
     generateTokenKey,
     generateOauthPrivateKeyPem,
