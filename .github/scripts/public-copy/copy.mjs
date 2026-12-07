@@ -33,6 +33,10 @@ export const README_ANCHORS = {
   pt: { heading: '## O que ele faz', endAnchor: '- **Agendamento e publicação**' },
 };
 
+export function assertPublicFeatures(features) {
+  if (features.length === 0) throw new Error('PUBLIC_FEATURES must not be empty');
+}
+
 export function renderReadmeBlock(locale, features) {
   const lines = features.map((id) => `- ${README_FEATURES[locale][id]}`);
   return [...lines, '', README_META_NOTE[locale]].join('\n');

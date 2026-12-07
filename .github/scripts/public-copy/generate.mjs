@@ -2,10 +2,11 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { extractBlock, renderReadmeBlock, replaceBlock } from './copy.mjs';
+import { assertPublicFeatures, extractBlock, renderReadmeBlock, replaceBlock } from './copy.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
 const { PUBLIC_FEATURES } = await import(pathToFileURL(join(root, 'shared/contracts/public-features.ts')).href);
+assertPublicFeatures([...PUBLIC_FEATURES]);
 
 for (const [file, locale] of [['README.md', 'en'], ['README.pt-BR.md', 'pt']]) {
   const path = join(root, file);

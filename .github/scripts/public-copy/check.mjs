@@ -9,6 +9,7 @@ export const FILES = {
   readmePt: 'README.pt-BR.md',
   landing: 'apps/web/app/landing/sections.tsx',
   hero: 'apps/web/app/landing/hero.tsx',
+  comparison: 'apps/web/app/landing/comparison.tsx',
   landingEn: 'apps/web/lib/i18n/en.ts',
   landingPt: 'apps/web/lib/i18n/pt.ts',
   accounts: 'apps/web/app/(main)/accounts/page.tsx',
@@ -28,9 +29,11 @@ export function checkContents(files, { features, metaProviders }) {
   }
 
   if (features.length === 0) fail(FILES.landing, 'PUBLIC_FEATURES must not be empty');
-  if (!(files.landing ?? '').includes('PUBLIC_PROVIDERS.map(')) fail(FILES.landing, 'platform strip must render PUBLIC_PROVIDERS from shared/contracts/providers.ts');
-  if ((files.landing ?? '').includes('SOCIAL_PROVIDERS')) fail(FILES.landing, 'platform strip must not render SOCIAL_PROVIDERS (it features Meta networks as self-serve)');
-  if (!(files.landing ?? '').includes('PUBLIC_FEATURES.map(')) fail(FILES.landing, 'differentiators must render PUBLIC_FEATURES from shared/contracts/public-features.ts');
+  if (!/\bPUBLIC_PROVIDERS\s*\.\s*map\s*\(/.test(files.landing ?? '')) fail(FILES.landing, 'platform strip must render PUBLIC_PROVIDERS from shared/contracts/providers.ts');
+  if (/\bSOCIAL_PROVIDERS\b/.test(files.landing ?? '')) fail(FILES.landing, 'platform strip must not render SOCIAL_PROVIDERS (it features Meta networks as self-serve)');
+  if (!/\bPUBLIC_FEATURES\s*\.\s*map\s*\(/.test(files.landing ?? '')) fail(FILES.landing, 'differentiators must render PUBLIC_FEATURES from shared/contracts/public-features.ts');
+  if (!/\bPUBLIC_PROVIDERS\b/.test(files.comparison ?? '')) fail(FILES.comparison, 'comparison table must count PUBLIC_PROVIDERS from shared/contracts/providers.ts');
+  if (/\bSOCIAL_PROVIDERS\b/.test(files.comparison ?? '')) fail(FILES.comparison, 'comparison table must not count SOCIAL_PROVIDERS (it features Meta networks as self-serve)');
 
   for (const provider of metaProviders) {
     if (new RegExp(`['"]${provider}['"]`).test(files.hero ?? '')) fail(FILES.hero, `hero mock must not feature Meta provider '${provider}'`);

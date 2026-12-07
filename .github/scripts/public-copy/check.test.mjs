@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkContents } from './check.mjs';
-import { README_ANCHORS, renderReadmeBlock } from './copy.mjs';
+import { README_ANCHORS, assertPublicFeatures, renderReadmeBlock } from './copy.mjs';
 
 const FEATURES = ['personas', 'persona-bible', 'video-pipeline', 'approval', 'metrics'];
 const META = ['instagram', 'threads', 'facebook'];
@@ -18,8 +18,9 @@ function cleanFiles() {
   return {
     readmeEn: readme('en'),
     readmePt: readme('pt'),
-    landing: 'PUBLIC_PROVIDERS.map( PUBLIC_FEATURES.map(',
+    landing: 'PUBLIC_PROVIDERS.map((provider) => provider) PUBLIC_FEATURES.map((feature) => feature)',
     hero: "networks: ['youtube', 'bluesky']",
+    comparison: 'String(PUBLIC_PROVIDERS.length)',
     landingEn: landingCopy,
     landingPt: landingCopy,
     accounts: 'metaRestricted whatsappUrl',
@@ -42,7 +43,7 @@ test('README drift fails', () => {
 
 test('landing featuring every provider fails', () => {
   const files = cleanFiles();
-  files.landing = 'SOCIAL_PROVIDERS PUBLIC_FEATURES';
+  files.landing = 'SOCIAL_PROVIDERS.map((provider) => provider) PUBLIC_FEATURES.map((feature) => feature)';
   const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
   assert.ok(messages.some((m) => m.includes('SOCIAL_PROVIDERS')));
 });
@@ -71,4 +72,16 @@ test('accounts page without the Meta notice fails', () => {
   files.accounts = 'whatsappUrl';
   const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
   assert.ok(messages.some((m) => m.includes('Meta restricted-access notice')));
+});
+
+test('comparison counting every provider fails', () => {
+  const files = cleanFiles();
+  files.comparison = 'String(SOCIAL_PROVIDERS.length)';
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('comparison table must not count SOCIAL_PROVIDERS')));
+});
+
+test('generator guard rejects empty PUBLIC_FEATURES', () => {
+  assert.throws(() => assertPublicFeatures([]), /must not be empty/);
+  assert.doesNotThrow(() => assertPublicFeatures(FEATURES));
 });
