@@ -5,9 +5,27 @@ participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Getting started
 
-1. Read the [README](README.md) and follow the local setup from scratch.
-2. Pick or open an issue describing the change. Small, focused changes are
-   easier to review than large ones.
+Local development needs Node.js 20 or newer, pnpm 10, and Docker. From a
+fresh checkout:
+
+```bash
+pnpm install
+pnpm dev:setup
+pnpm dev:web
+```
+
+`pnpm dev:setup` checks those tools, starts the local Supabase stack and a
+local S3 storage (SeaweedFS), applies `supabase/migrations`, and writes `apps/web/.env` when
+that file is absent. It prints a local email and password. The dashboard
+listens on http://localhost:3434. An existing `apps/web/.env` is left as it
+is. If that file points at a hosted Supabase, the command stops before it
+migrates or seeds anything.
+
+Then pick or open an issue describing the change. Small, focused changes are
+easier to review than large ones. The [README](README.md) covers OAuth apps
+and hosted services.
+
+Every variable is described in [apps/web/ENV.md](apps/web/ENV.md).
 
 ## Branch and PR conventions
 

@@ -8,6 +8,7 @@
     "prepare": "husky",
     "postinstall": "node scripts/sync-contracts.mjs",
     "dev:web": "pnpm exec nx dev web",
+    "dev:setup": "node scripts/dev/setup.mjs",
     "build": "node scripts/sync-contracts.mjs && pnpm exec nx build web",
     "test": "pnpm exec nx run-many -t test",
     "lint": "node .github/scripts/comments/check.mjs && pnpm lint:public-copy && pnpm lint:dead-code && pnpm exec nx run-many -t lint",

@@ -56,6 +56,51 @@ describe('next.config headers', () => {
     }
   });
 
+  it('keeps media and connect sources unchanged when R2_ENDPOINT is unset', async () => {
+    const headers = await headersFor({ NODE_ENV: 'production', CYPRESS_COVERAGE: undefined, R2_ENDPOINT: '', NEXT_PUBLIC_SUPABASE_URL: '' });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    expect(csp).toContain("img-src 'self' data: blob: https:;");
+    expect(csp).toContain("media-src 'self' data: blob: https:;");
+    expect(csp).toContain("connect-src 'self' https: wss:;");
+    expect(csp).not.toContain('127.0.0.1:9000');
+  });
+
+  it('allows the custom storage origin on image, media and connect sources', async () => {
+    const headers = await headersFor({
+      NODE_ENV: 'production',
+      CYPRESS_COVERAGE: undefined,
+      R2_ENDPOINT: 'http://127.0.0.1:9000/',
+      NEXT_PUBLIC_SUPABASE_URL: '',
+    });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    expect(csp).toContain("img-src 'self' data: blob: https: http://127.0.0.1:9000;");
+    expect(csp).toContain("media-src 'self' data: blob: https: http://127.0.0.1:9000;");
+    expect(csp).toContain("connect-src 'self' https: wss: http://127.0.0.1:9000;");
+  });
+
+  it('lets the browser reach a Supabase served over plain http, as the local stack is', async () => {
+    const headers = await headersFor({
+      NODE_ENV: 'development',
+      CYPRESS_COVERAGE: undefined,
+      R2_ENDPOINT: '',
+      NEXT_PUBLIC_SUPABASE_URL: 'http://127.0.0.1:54321',
+    });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    expect(csp).toContain("img-src 'self' data: blob: https: http://127.0.0.1:54321;");
+    expect(csp).toContain("connect-src 'self' https: wss: http://127.0.0.1:54321;");
+  });
+
+  it('adds nothing for a Supabase served over https', async () => {
+    const headers = await headersFor({
+      NODE_ENV: 'production',
+      CYPRESS_COVERAGE: undefined,
+      R2_ENDPOINT: '',
+      NEXT_PUBLIC_SUPABASE_URL: 'https://example.supabase.co',
+    });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    expect(csp).toContain("connect-src 'self' https: wss:;");
+  });
+
   it('allows unsafe-eval only in dev and in the coverage-instrumented build', async () => {
     for (const env of [
       { NODE_ENV: 'development' as const, CYPRESS_COVERAGE: undefined },
@@ -108,6 +153,7 @@ describe('next.config images', () => {
     const hosts = (nextConfig.images?.remotePatterns ?? []).map((pattern) =>
       pattern instanceof URL ? pattern.hostname : pattern.hostname,
     );
+    expect(hosts).not.toContain('127.0.0.1');
     for (const host of [
       'yt3.ggpht.com',
       'yt3.googleusercontent.com',

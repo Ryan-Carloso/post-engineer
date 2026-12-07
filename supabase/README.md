@@ -2,7 +2,16 @@
 
 Numbered, append-only migration files live in `supabase/migrations/`.
 Apply them in **numeric order** (lowest number first). The `NNN_` prefix is
-the order — you never need to guess or read docs to know what comes next:
+the order — you never need to guess or read docs to know what comes next.
+
+Self-hosted installs apply [`self-hosted.sql`](self-hosted.sql) after this
+chain. It is not a migration and it is not in `supabase/migrations/`, so the
+hosted production database never runs it. It redefines
+`public.admit_beta_seat()` so every current and future profile is entitled
+(`subscription_status = 'beta'`, `access_until` of `2099-01-01`), including
+rows that were revoked or carried a Stripe status. The self-host migrate
+container applies it after `supabase db push`. See
+[docs/SELF_HOSTING.md](../docs/SELF_HOSTING.md).
 
 | #   | File                                        | What it does                                        |
 | --- | ------------------------------------------- | --------------------------------------------------- |

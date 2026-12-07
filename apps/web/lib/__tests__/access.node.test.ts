@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/lib/supabase/database.gen';
 
@@ -49,6 +49,11 @@ function fakeClient(options: FakeOptions = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('SELF_HOSTED', '');
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('assertAccessActive', () => {
@@ -168,6 +173,33 @@ describe('assertAccessActive', () => {
       expect.objectContaining({ message: 'access profile upsert failed: upsert down' }),
       { userId: 'user-1' },
     );
+  });
+
+  it('skips the beta gate and the monthly cap when SELF_HOSTED is exactly true', async () => {
+    vi.stubEnv('SELF_HOSTED', 'true');
+    const fake = fakeClient({
+      accessUntil: '2026-11-20T12:00:00.000Z',
+      subscriptionStatus: 'beta',
+      monthlyPosts: 500,
+    });
+    const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+    expect(result).toBeNull();
+    expect(fake.upsert).toHaveBeenCalledWith({ id: 'user-1' }, { onConflict: 'id', ignoreDuplicates: true });
+    expect(fake.rpc).not.toHaveBeenCalled();
+  });
+
+  it('blocks a self-hosted action when the profile row cannot be created', async () => {
+    vi.stubEnv('SELF_HOSTED', 'true');
+    const fake = fakeClient({ upsertError: { message: 'upsert down' } });
+    const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+    expect(result?.status).toBe(500);
+  });
+
+  it.each(['TRUE', '1', 'yes', 'true '])('keeps the beta gate when SELF_HOSTED is %j', async (value) => {
+    vi.stubEnv('SELF_HOSTED', value);
+    const fake = fakeClient({ accessUntil: '2026-11-20T12:00:00.000Z', subscriptionStatus: 'beta' });
+    const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
+    expect(result?.status).toBe(402);
   });
 
   it('blocks with a 500 when the access window cannot be read', async () => {

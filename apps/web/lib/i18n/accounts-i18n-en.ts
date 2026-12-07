@@ -29,6 +29,7 @@ export const accountsI18nEn = {
   tokenInvalid: 'Invalid token — reconnect.',
   reconnect: 'Reconnect',
   connectFirst: 'Connect an account',
+  notConfigured: 'Not configured on this server',
   connectAnother: '+ Connect another account',
   closeDialog: 'Close dialog',
   connectedAccount: 'Connected account',

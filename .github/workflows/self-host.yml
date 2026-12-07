@@ -1,0 +1,164 @@
+name: self-host
+
+on:
+  pull_request:
+    paths:
+      - 'selfhost/**'
+      - 'setup.sh'
+      - 'supabase/**'
+      - 'apps/web/Dockerfile'
+      - 'apps/web/Dockerfile*'
+      - '.github/workflows/self-host.yml'
+
+concurrency:
+  group: self-host-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Test setup.sh without Docker
+        run: |
+          set -euo pipefail
+          node --test selfhost/setup.test.mjs
+
+      - name: Write fake env for compose config
+        run: |
+          set -euo pipefail
+          umask 077
+          version=$(sed -n 's/^  "version": "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' apps/mcp/package.json | head -n 1)
+          cat > selfhost/.env <<EOF
+          APP_DOMAIN=example.test
+          SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+          REQUIRED_MCP_VERSION=${version}
+          MCP_OAUTH_ISSUER=https://example.test
+          MCP_RESOURCE=https://example.test/mcp
+          POST_ENGINEER_API_URL=https://example.test
+          EOF
+          cat > apps/web/.env <<EOF
+          SELF_HOSTED=true
+          NEXT_PUBLIC_PASSWORD_LOGIN=true
+          NEXT_PUBLIC_APP_URL=https://example.test
+          NEXT_PUBLIC_SUPABASE_URL=https://example.test
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=anon
+          SUPABASE_SERVICE_ROLE_KEY=ci-service-role
+          R2_ACCOUNT_ID=acct
+          R2_ACCESS_KEY_ID=key
+          R2_SECRET_ACCESS_KEY=secret
+          TOKEN_ENCRYPTION_KEY=ci
+          MCP_OAUTH_PRIVATE_KEY_PEM=ci
+          MCP_RESOURCE=https://example.test/mcp
+          REQUIRED_MCP_VERSION=${version}
+          EOF
+
+      - name: Render the self-host compose file
+        run: |
+          set -euo pipefail
+          docker compose -f selfhost/docker-compose.yml --profile mcp config >/tmp/selfhost-compose.out
+
+  web-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Write fake env so the build can inline NEXT_PUBLIC values
+        run: |
+          set -euo pipefail
+          umask 077
+          version=$(sed -n 's/^  "version": "\([0-9][0-9]*\.[0-9][0-9]*\.[0-9][0-9]*\)".*/\1/p' apps/mcp/package.json | head -n 1)
+          cat > selfhost/.env <<EOF
+          APP_DOMAIN=example.test
+          SUPABASE_DB_URL=postgresql://postgres:postgres@127.0.0.1:5432/postgres?sslmode=disable
+          REQUIRED_MCP_VERSION=${version}
+          MCP_OAUTH_ISSUER=https://example.test
+          MCP_RESOURCE=https://example.test/mcp
+          POST_ENGINEER_API_URL=https://example.test
+          EOF
+          cat > apps/web/.env <<EOF
+          SELF_HOSTED=true
+          NEXT_PUBLIC_PASSWORD_LOGIN=true
+          NEXT_PUBLIC_APP_URL=https://example.test
+          NEXT_PUBLIC_SUPABASE_URL=https://example.test
+          NEXT_PUBLIC_SUPABASE_ANON_KEY=anon
+          SUPABASE_SERVICE_ROLE_KEY=ci-service-role
+          R2_ACCOUNT_ID=acct
+          R2_ACCESS_KEY_ID=key
+          R2_SECRET_ACCESS_KEY=secret
+          TOKEN_ENCRYPTION_KEY=ci-token-key-not-used-at-runtime
+          MCP_OAUTH_PRIVATE_KEY_PEM=ci
+          MCP_RESOURCE=https://example.test/mcp
+          REQUIRED_MCP_VERSION=${version}
+          EOF
+
+      - name: Build the web image
+        run: |
+          set -euo pipefail
+          docker compose -f selfhost/docker-compose.yml build web
+
+      - name: Confirm the runtime image has no env files
+        run: |
+          set -euo pipefail
+          found=$(docker run --rm --user root --entrypoint find post-engineer-selfhost-web:latest /app -type f \( -name '.env' -o -name '.env.production' -o -name '.env.local' -o -name '.env.production.local' \))
+          if [ -n "$found" ]; then
+            printf '%s\n' "$found" >&2
+            echo "runtime image still contains env files" >&2
+            exit 1
+          fi
+
+  entitlement-sql:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: '2.119.0'
+
+      - name: Install psql
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+
+      - name: Apply the migration chain and self-hosted.sql twice
+        run: |
+          set -euo pipefail
+          url="postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
+          psql "$url" -v ON_ERROR_STOP=1 -f selfhost/ci-postgres-stubs.sql
+          supabase db push --yes --db-url "$url"
+          psql "$url" -v ON_ERROR_STOP=1 -f selfhost/ci-seed-profiles.sql
+          psql "$url" -v ON_ERROR_STOP=1 -f supabase/self-hosted.sql
+          psql "$url" -v ON_ERROR_STOP=1 -f supabase/self-hosted.sql
+          psql "$url" -v ON_ERROR_STOP=1 -f selfhost/check-entitlement.sql
+          echo "self-hosted.sql applied twice"

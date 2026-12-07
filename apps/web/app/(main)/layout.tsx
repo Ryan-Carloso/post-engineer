@@ -1,7 +1,13 @@
-'use client';
-
 import { AppShell } from '@/components/ui/app-shell';
+import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
+import { oauthProviderConfigured } from '@/lib/oauth-provider-configured';
+import { isSelfHosted } from '@/lib/self-hosted';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
-  return <AppShell>{children}</AppShell>;
+  const selfHosted = isSelfHosted();
+  return (
+    <OAuthConfiguredProvider configured={selfHosted ? oauthProviderConfigured() : null}>
+      <AppShell selfHosted={selfHosted}>{children}</AppShell>
+    </OAuthConfiguredProvider>
+  );
 }

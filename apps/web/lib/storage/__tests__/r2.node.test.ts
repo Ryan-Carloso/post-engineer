@@ -5,6 +5,7 @@ vi.mock('server-only', () => ({}));
 import { R2NotConfiguredError, R2_MEDIA_BUCKET, presignR2Get, r2Config, r2ObjectUrl } from '@/lib/storage/r2';
 
 beforeEach(() => {
+  vi.stubEnv('R2_ENDPOINT', '');
   vi.stubEnv('R2_ACCOUNT_ID', 'acct123');
   vi.stubEnv('R2_ACCESS_KEY_ID', 'AKIDEXAMPLE');
   vi.stubEnv('R2_SECRET_ACCESS_KEY', 'secret-example');
@@ -19,6 +20,21 @@ describe('r2Config', () => {
     expect(R2_MEDIA_BUCKET).toBe('videos');
     expect(r2Config().bucketUrl).toBe('https://acct123.r2.cloudflarestorage.com/videos');
     expect(r2Config('other').bucketUrl).toBe('https://acct123.r2.cloudflarestorage.com/other');
+  });
+
+  it('uses a custom endpoint without requiring the account id', () => {
+    vi.stubEnv('R2_ENDPOINT', 'http://127.0.0.1:9000/');
+    vi.stubEnv('R2_ACCOUNT_ID', '');
+    expect(r2Config().bucketUrl).toBe('http://127.0.0.1:9000/videos');
+    expect(r2Config('other').bucketUrl).toBe('http://127.0.0.1:9000/other');
+  });
+
+  it('still requires the access keys when a custom endpoint is set', () => {
+    vi.stubEnv('R2_ENDPOINT', 'http://127.0.0.1:9000');
+    vi.stubEnv('R2_ACCOUNT_ID', '');
+    vi.stubEnv('R2_SECRET_ACCESS_KEY', '');
+    expect(() => r2Config()).toThrow('R2 storage is not configured; missing R2_SECRET_ACCESS_KEY');
+    expect(() => r2Config()).not.toThrow('R2_ACCOUNT_ID');
   });
 
   it('names every missing variable', () => {

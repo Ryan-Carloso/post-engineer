@@ -73,4 +73,18 @@ describe('SocialAccountsSection', () => {
 
     expect(screen.queryByText(/with an issue/)).toBeNull();
   });
+
+  it('disables the connect button without a spinner when the network is not configured', () => {
+    const onConnect = vi.fn();
+    renderSection({
+      connectLabel: 'Connect an account',
+      unavailableMessage: 'Not configured on this server',
+      onConnect,
+    });
+    const button = screen.getByRole('button', { name: 'Connect an account' });
+    expect(button).toBeDisabled();
+    expect(screen.getByTestId('provider-not-configured')).toHaveTextContent('Not configured on this server');
+    fireEvent.click(button);
+    expect(onConnect).not.toHaveBeenCalled();
+  });
 });

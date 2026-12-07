@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { SpinnerIcon } from '@/lib/ui';
 
@@ -16,6 +16,7 @@ export interface SocialAccountsSectionProps {
   connectError: string | null;
   disconnectError?: string | null;
   connectDisabled: boolean;
+  unavailableMessage?: string | null;
   retryLabel: string;
   onConnect: () => void;
   onRetry: () => void;
@@ -36,11 +37,14 @@ export default function SocialAccountsSection({
   connectError,
   disconnectError,
   connectDisabled,
+  unavailableMessage = null,
   retryLabel,
   onConnect,
   onRetry,
   dialog,
 }: SocialAccountsSectionProps): ReactNode {
+  const unavailableId = useId();
+  const unavailable = unavailableMessage !== null && unavailableMessage !== '';
   return (
     <section className="overflow-hidden rounded-2xl border border-line bg-card shadow-[0_1px_2px_rgba(16,23,40,0.02)]">
       <div className="flex items-center justify-between gap-4 p-4 lg:p-6">
@@ -81,14 +85,23 @@ export default function SocialAccountsSection({
               <Button
                 type="button"
                 variant="outline"
-                onClick={onConnect}
-                disabled={connectDisabled}
+                onClick={() => {
+                  if (unavailable) return;
+                  onConnect();
+                }}
+                disabled={connectDisabled || unavailable}
                 aria-label={connectLabel}
+                aria-describedby={unavailable ? unavailableId : undefined}
                 className="size-full min-h-20 border-dashed text-muted-text hover:border-muted-text hover:bg-surface"
               >
-                {connectDisabled ? <SpinnerIcon /> : null}
+                {connectDisabled && !unavailable ? <SpinnerIcon /> : null}
                 {connectLabel}
               </Button>
+              {unavailable ? (
+                <p id={unavailableId} data-testid="provider-not-configured" className="text-sm text-muted-text">
+                  {unavailableMessage}
+                </p>
+              ) : null}
               {connectError ? <p className="text-sm text-destructive">{connectError}</p> : null}
             </div>
           </div>

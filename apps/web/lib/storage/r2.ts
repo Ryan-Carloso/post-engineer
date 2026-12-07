@@ -1,10 +1,9 @@
 import 'server-only';
 
 import { AwsClient } from 'aws4fetch';
+import { normalizeR2Endpoint, r2BucketUrl } from '@/lib/storage/r2-endpoint';
 
 export const R2_MEDIA_BUCKET = 'videos';
-
-const R2_ENV = ['R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'] as const;
 
 export class R2NotConfiguredError extends Error {
   constructor(missing: readonly string[]) {
@@ -18,23 +17,26 @@ export interface R2Config {
   bucketUrl: string;
 }
 
+function trimmedEnv(name: string): string | undefined {
+  const value = process.env[name]?.trim();
+  return value === undefined || value === '' ? undefined : value;
+}
+
 export function r2Config(bucket: string = R2_MEDIA_BUCKET): R2Config {
-  const values = new Map<string, string>();
+  const endpoint = normalizeR2Endpoint(process.env.R2_ENDPOINT);
+  const accountId = trimmedEnv('R2_ACCOUNT_ID');
+  const accessKeyId = trimmedEnv('R2_ACCESS_KEY_ID');
+  const secretAccessKey = trimmedEnv('R2_SECRET_ACCESS_KEY');
   const missing: string[] = [];
-  for (const name of R2_ENV) {
-    const value = process.env[name]?.trim();
-    if (value === undefined || value === '') missing.push(name);
-    else values.set(name, value);
-  }
-  const accountId = values.get('R2_ACCOUNT_ID');
-  const accessKeyId = values.get('R2_ACCESS_KEY_ID');
-  const secretAccessKey = values.get('R2_SECRET_ACCESS_KEY');
-  if (accountId === undefined || accessKeyId === undefined || secretAccessKey === undefined) {
+  if (endpoint === undefined && accountId === undefined) missing.push('R2_ACCOUNT_ID');
+  if (accessKeyId === undefined) missing.push('R2_ACCESS_KEY_ID');
+  if (secretAccessKey === undefined) missing.push('R2_SECRET_ACCESS_KEY');
+  if (missing.length > 0 || accessKeyId === undefined || secretAccessKey === undefined) {
     throw new R2NotConfiguredError(missing);
   }
   return {
     client: new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: 'auto', retries: 0 }),
-    bucketUrl: `https://${accountId}.r2.cloudflarestorage.com/${bucket}`,
+    bucketUrl: r2BucketUrl(endpoint, accountId, bucket),
   };
 }
 
