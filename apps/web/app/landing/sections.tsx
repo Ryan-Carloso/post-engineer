@@ -61,7 +61,7 @@ function LandingPlatforms(): ReactNode {
       <p className="text-center text-xs font-semibold tracking-[0.2em] text-faint uppercase">
         {t('landing.platformsTitle')}
       </p>
-      <div className="mx-auto mt-6 flex max-w-5xl flex-wrap items-center justify-center gap-2.5 px-5">
+      <div className="mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-2.5 px-5 sm:grid-cols-4">
         {PUBLIC_PROVIDERS.map((provider) => (
           <span
             key={provider}
@@ -74,13 +74,12 @@ function LandingPlatforms(): ReactNode {
           </span>
         ))}
       </div>
-      <p className="mx-auto mt-5 max-w-xl px-5 text-center text-sm text-muted-text">
-        {t('landing.platformsNote')}{' '}
+      <p className="mx-auto mt-5 max-w-xl px-5 text-center text-sm text-balance text-muted-text">
         <a
           href={whatsappUrl()}
           target="_blank"
           rel="noreferrer"
-          className="font-semibold text-ink underline"
+          className="underline underline-offset-4 transition-colors hover:text-ink"
         >
           {t('landing.metaNote')}
         </a>
@@ -177,8 +176,8 @@ function LandingPricing(): ReactNode {
 function LandingFinalCta(): ReactNode {
   const { t } = useI18n();
   return (
-    <section className="px-5 pb-20">
-      <div className="mx-auto max-w-5xl rounded-[32px] bg-linear-to-b from-brand-soft to-[#ffeceb] px-6 py-14 text-center">
+    <section className="px-5 py-20">
+      <div className="mx-auto max-w-5xl rounded-[32px] bg-brand-soft px-6 py-14 text-center ring-1 ring-hairline">
         <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           {t('landing.ctaFinalTitle')}
         </h2>
@@ -191,7 +190,7 @@ function LandingFinalCta(): ReactNode {
             {t('landing.heroCta')}
             <ArrowRight className="size-4" />
           </Link>
-          <p className="text-xs text-faint">{t('landing.ctaFinalNote')}</p>
+          <p className="text-xs text-muted-text">{t('landing.ctaFinalNote')}</p>
         </div>
       </div>
     </section>

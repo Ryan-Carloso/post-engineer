@@ -62,8 +62,17 @@ describe('app/landing/page — Landing', () => {
     }
     expect(screen.getByText('landing.metaNote')).toBeInTheDocument();
     const note = screen.getByText('landing.metaNote');
-    expect(note.closest('p')).toHaveTextContent('landing.platformsNote landing.metaNote');
+    expect(note.closest('p')?.textContent).toBe('landing.metaNote');
     expect(note).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
+  });
+
+  it('keeps the closing card on one theme-aware color and the source links aligned', () => {
+    render(<Landing />);
+    const card = screen.getByText('landing.ctaFinalTitle').parentElement;
+    expect(card).toHaveClass('bg-brand-soft');
+    expect(card?.parentElement).toHaveClass('py-20');
+    expect(card?.className).not.toMatch(/gradient|bg-linear|#ffeceb/);
+    expect(screen.getByRole('link', { name: 'Postiz' })).toHaveClass('inline-flex', 'items-center');
   });
 
   it('shows hero persona samples on public networks only', () => {

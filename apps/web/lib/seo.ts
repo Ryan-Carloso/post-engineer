@@ -6,15 +6,15 @@ export { GITHUB_URL, SITE_URL };
 export const OG_IMAGE_PATH = '/og.png';
 
 export const OG_IMAGE_ALT =
-  'Post Engineer — personas de IA no YouTube, Instagram e Fanvue';
+  'Post Engineer — personas de IA no YouTube e Fanvue';
 
 export const LEGAL_UPDATED_AT = '2026-11-30';
 
 export const LANDING_TITLE =
-  'Post Engineer — publique personas de IA no YouTube, Instagram e Fanvue';
+  'Post Engineer — publique personas de IA no YouTube e Fanvue';
 
 export const LANDING_DESCRIPTION =
-  'Agende e publique o conteúdo de cada persona de IA no YouTube, Instagram, Fanvue e outras redes, pelo painel ou por um agente via MCP, com aprovação antes de publicar.';
+  'Agende e publique o conteúdo de cada persona de IA no YouTube, Fanvue e outras redes, pelo painel ou por um agente via MCP, com aprovação antes de publicar.';
 
 const STATIC_PAGES = ['/landing', '/recipes', '/privacy', '/terms'] as const;
 

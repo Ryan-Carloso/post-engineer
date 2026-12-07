@@ -104,7 +104,7 @@ export function LandingComparison(): ReactNode {
               href={competitor.href}
               target="_blank"
               rel="noreferrer"
-              className="underline underline-offset-2 transition-colors hover:text-ink"
+              className="inline-flex items-center underline underline-offset-2 transition-colors hover:text-ink"
             >
               {competitor.label}
             </a>
