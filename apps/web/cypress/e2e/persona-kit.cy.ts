@@ -95,4 +95,69 @@ for (const viewport of [{ name: 'mobile', width: 390, height: 844, columns: 3 },
   });
 }
 
+describe('Personas list and create page', () => {
+  beforeEach(() => {
+    cy.viewport(1280, 900);
+    cy.loginE2EUser();
+    mockKit();
+  });
+
+  it('shows bound accounts, warns on unbound personas and deletes after typing the name', () => {
+    cy.intercept('GET', '/api/persona/list', {
+      statusCode: 200,
+      body: {
+        authenticated: true,
+        personas: [
+          {
+            id: PERSONA_ID,
+            name: 'Emma Kit',
+            createdAt: new Date().toISOString(),
+            boundAccounts: { ...EMPTY_ACCOUNTS, youtube: ['UC1', 'UC2'], instagram: ['ig1'] },
+          },
+          { id: OTHER_ID, name: 'Lucas Kit', createdAt: new Date().toISOString() },
+        ],
+      },
+    });
+    cy.intercept('GET', '/api/persona/delete-preview*', {
+      statusCode: 200,
+      body: { success: true, counts: { schedules: 1, upcomingSlots: 2, publishedSlots: 3, failedSlots: 0 } },
+    });
+    cy.intercept('DELETE', '/api/persona?personaId=*', { statusCode: 200, body: { success: true } }).as('deletePersona');
+    cy.visit('/personas');
+    cy.contains('h1', 'Personas').should('be.visible');
+    cy.contains('Emma Kit').should('be.visible');
+    cy.contains('×2').should('be.visible');
+    cy.contains('Nenhuma conta ligada').should('be.visible');
+    cy.get('button[aria-label="Deletar persona"]').first().click();
+    cy.get('[role="alertdialog"]').should('be.visible');
+    cy.get('#delete-persona-confirm-name').type('Emma Kit');
+    cy.contains('[role="alertdialog"] button', 'Deletar').click();
+    cy.wait('@deletePersona');
+    cy.get('[role="alertdialog"]').should('not.exist');
+  });
+
+  it('shows the empty state and opens the create page from it', () => {
+    cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
+    cy.visit('/personas');
+    cy.contains('Você ainda não tem personas').should('be.visible');
+    cy.contains('a', 'Criar primeira persona').click();
+    cy.location('pathname').should('eq', '/persona');
+    cy.contains('h1', 'Criar persona').should('be.visible');
+    cy.get('#persona-name').should('be.visible');
+  });
+
+  it('shows a skeleton while loading, then an error with retry that recovers', () => {
+    cy.intercept('GET', '/api/persona/list', { statusCode: 500, body: { success: false }, delay: 1200 });
+    cy.visit('/personas');
+    cy.get('[aria-busy="true"]').should('exist');
+    cy.contains('Não foi possível carregar suas personas.', { timeout: 15_000 }).should('be.visible');
+    cy.intercept('GET', '/api/persona/list', {
+      statusCode: 200,
+      body: { authenticated: true, personas: [{ id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString() }] },
+    });
+    cy.contains('button', 'Tentar novamente').click();
+    cy.contains('Emma Kit', { timeout: 15_000 }).should('be.visible');
+  });
+});
+
 export {};
