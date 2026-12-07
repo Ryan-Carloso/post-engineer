@@ -2,7 +2,10 @@ import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { NotFoundView } from '@/components/not-found-view';
+import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import { BETA_SEATS } from '@/lib/beta-limits';
+import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
+import { dictionaries } from '@/lib/i18n';
 import { notFoundStrings } from '@/lib/i18n/not-found-i18n';
 import { I18nProvider } from '@/lib/i18n/provider';
 import { STORAGE_KEY } from '@/lib/i18n/types';
@@ -29,6 +32,10 @@ function stubClipboard(writeText: ReturnType<typeof vi.fn> | undefined): void {
 
 const pt = notFoundStrings.pt.notFound;
 const en = notFoundStrings.en.notFound;
+
+function networksLine(locale: 'en' | 'pt'): string {
+  return `${PUBLIC_PROVIDERS.map((provider) => dictionaries[locale].accounts[PROVIDER_BRANDS[provider].labelKey.slice('accounts.'.length) as keyof typeof dictionaries.pt.accounts]).join(', ')}.`;
+}
 
 describe('NotFoundView', () => {
   beforeEach(() => {
@@ -57,7 +64,7 @@ describe('NotFoundView', () => {
     expect(screen.getByText(pt.stepUploadTitle)).toBeInTheDocument();
     expect(screen.getByText(pt.stepUploadBody)).toBeInTheDocument();
     expect(screen.getByText(pt.stepScheduleTitle)).toBeInTheDocument();
-    expect(screen.getByText(pt.stepScheduleBody)).toBeInTheDocument();
+    expect(screen.getByText(networksLine('pt'))).toBeInTheDocument();
     expect(screen.getByText(pt.betaNote)).toHaveTextContent(String(BETA_SEATS));
     expect(screen.getByText(pt.betaNote)).toHaveTextContent('Apache-2.0');
     expect(screen.getByTestId('not-found-agent-prompt').textContent).toBe(pt.agentPrompt);
@@ -104,7 +111,7 @@ describe('NotFoundView', () => {
     expect(screen.getByRole('link', { name: en.howItWorks })).toHaveAttribute('href', '/landing');
     expect(screen.getByText(en.stepCreateTitle)).toBeInTheDocument();
     expect(screen.getByText(en.stepUploadBody)).toBeInTheDocument();
-    expect(screen.getByText(en.stepScheduleBody)).toBeInTheDocument();
+    expect(screen.getByText(networksLine('en'))).toBeInTheDocument();
     expect(screen.getByText(en.betaNote)).toHaveTextContent(String(BETA_SEATS));
     expect(screen.getByTestId('not-found-agent-prompt').textContent).toBe(en.agentPrompt);
     expect(en.agentPrompt).toContain('https://post-engineer.com/llms.txt');

@@ -1,8 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
+import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
@@ -19,6 +21,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
   const { t } = useI18n();
   const { copied, failed, copy } = useCopyText();
   const prompt = t('notFound.agentPrompt');
+  const networks = PUBLIC_PROVIDERS.map((provider) => t(PROVIDER_BRANDS[provider].labelKey)).join(', ');
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8 px-4 py-16 text-center">
@@ -38,7 +41,7 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
                 {index + 1}
               </span>
               <p className="text-sm font-semibold text-ink">{t(step.title)}</p>
-              <p className="text-sm leading-5 text-muted-text">{t(step.body)}</p>
+              <p className="text-sm leading-5 text-muted-text">{t(step.body, { networks })}</p>
             </li>
           ))}
         </ol>

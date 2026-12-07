@@ -21,7 +21,7 @@ export const notFoundStrings = {
       stepUploadTitle: 'Upload',
       stepUploadBody: 'On the site, or through your agent via MCP.',
       stepScheduleTitle: 'Schedule and measure',
-      stepScheduleBody: 'YouTube, LinkedIn, Bluesky, Pinterest, Telegram and more.',
+      stepScheduleBody: '{networks}.',
       agentHeading: 'Using an AI agent?',
       agentHint: 'Paste this into it so it uses the right addresses.',
       agentPrompt: [
@@ -52,7 +52,7 @@ export const notFoundStrings = {
       stepUploadTitle: 'Envie',
       stepUploadBody: 'Pelo site, ou pelo seu agente via MCP.',
       stepScheduleTitle: 'Agende e meça',
-      stepScheduleBody: 'YouTube, LinkedIn, Bluesky, Pinterest, Telegram e mais.',
+      stepScheduleBody: '{networks}.',
       agentHeading: 'Usa um agente de IA?',
       agentHint: 'Cole isto nele para ele usar os endereços certos.',
       agentPrompt: [
