@@ -24,7 +24,7 @@
   "apps/web/app/api/metrics/retention-curve/route.ts": 20,
   "apps/web/app/api/metrics/route.ts": 32,
   "apps/web/app/api/persona/__tests__/route.node.test.ts": 21,
-  "apps/web/app/api/persona/route.ts": 24,
+  "apps/web/app/api/persona/route.ts": 21,
   "apps/web/app/api/schedule/route.ts": 19,
   "apps/web/app/api/schedule/slots/[slotId]/approve/publish-held.ts": 39,
   "apps/web/app/api/schedule/slots/[slotId]/route.ts": 33,
