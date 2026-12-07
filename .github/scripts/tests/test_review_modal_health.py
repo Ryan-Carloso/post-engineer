@@ -57,19 +57,7 @@ def test_workflow_skips_modal_head_start_when_health_fails():
     assert "racing free models only" in run
 
 
-def test_workflow_exports_first_model_when_health_passes(tmp_path, monkeypatch):
-    health = load_health()
-
-    class FakeResponse:
-        status = 200
-
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *_args):
-            return None
-
-    monkeypatch.setattr(health.urllib.request, "urlopen", lambda *_a, **_k: FakeResponse())
+def test_workflow_exports_first_model_when_health_passes(tmp_path):
     workflow = yaml.safe_load((SCRIPTS.parent / "workflows" / "opencode-review.yml").read_text())
     run = next(
         s["run"]
@@ -78,7 +66,7 @@ def test_workflow_exports_first_model_when_health_passes(tmp_path, monkeypatch):
     )
     block = run[run.index('if [ -n "${MODAL_LLM_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
     script = tmp_path / "health.py"
-    script.write_text((SCRIPTS / "review-modal-health.py").read_text())
+    script.write_text("import sys\nsys.exit(0)\n")
     env = {
         "PATH": os.environ["PATH"],
         "MODAL_LLM_URL": "http://127.0.0.1:9",
