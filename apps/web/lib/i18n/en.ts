@@ -109,7 +109,7 @@ export const enDictionary: Dictionary = {
     cancelled: 'Sign-in cancelled. Try again whenever you like.',
     authError: 'Could not sign you in. Please try again.',
     heroBadge: 'Schedule your content everywhere',
-    heroTitle: 'Your YouTube and Instagram channels,',
+    heroTitle: 'Your YouTube and Fanvue channels,',
     heroTitleAccent: 'always active.',
     heroDescription: 'Make your videos and images with any tool. Post Engineer schedules and publishes them on every network, measures each post and compares your prompts.',
     feature1Title: 'Every network',

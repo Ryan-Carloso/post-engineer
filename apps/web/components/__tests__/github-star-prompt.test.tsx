@@ -48,13 +48,13 @@ describe('components/github-star-prompt', () => {
   });
 
   it('stays closed and logs when storage cannot be read', () => {
-    const failure = new Error('blocked');
+    const failure = new Error('blocked token=abc123secret');
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
       throw failure;
     });
     render(<GithubStarPrompt />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockLogClientError).toHaveBeenCalledWith('[github-star] seen-flag read failed', failure);
+    expect(mockLogClientError).toHaveBeenCalledWith('[github-star] seen-flag read failed', 'blocked token=[redacted]');
   });
 
   it('still closes and logs when storage cannot be written', () => {
@@ -65,6 +65,6 @@ describe('components/github-star-prompt', () => {
     render(<GithubStarPrompt />);
     fireEvent.click(screen.getByRole('button', { name: 'githubStar.later' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(mockLogClientError).toHaveBeenCalledWith('[github-star] seen-flag write failed', failure);
+    expect(mockLogClientError).toHaveBeenCalledWith('[github-star] seen-flag write failed', 'full');
   });
 });

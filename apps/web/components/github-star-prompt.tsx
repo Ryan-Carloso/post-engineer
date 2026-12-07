@@ -4,6 +4,7 @@ import { useState, useSyncExternalStore, type ReactNode } from 'react';
 import { Star } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { logClientError } from '@/lib/client-logger';
+import { errorMessageOf, scrubErrorText } from '@/lib/scrub-error-text';
 import { useI18n } from '@/lib/i18n/provider';
 import { GITHUB_URL } from '@/lib/public-links';
 
@@ -16,7 +17,7 @@ function readUnseen(): boolean {
   try {
     return window.localStorage.getItem(GITHUB_STAR_SEEN_KEY) !== '1';
   } catch (error) {
-    logClientError('[github-star] seen-flag read failed', error);
+    logClientError('[github-star] seen-flag read failed', scrubErrorText(errorMessageOf(error)));
     return false;
   }
 }
@@ -25,7 +26,7 @@ function markSeen(): void {
   try {
     window.localStorage.setItem(GITHUB_STAR_SEEN_KEY, '1');
   } catch (error) {
-    logClientError('[github-star] seen-flag write failed', error);
+    logClientError('[github-star] seen-flag write failed', scrubErrorText(errorMessageOf(error)));
   }
 }
 

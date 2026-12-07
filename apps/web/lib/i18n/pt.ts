@@ -108,7 +108,7 @@ export const ptDictionary = {
     cancelled: 'Login cancelado. Tenta de novo quando quiser.',
     authError: 'Não foi possível entrar. Tenta de novo.',
     heroBadge: 'Agende seu conteúdo em todas as redes',
-    heroTitle: 'Seu canal do YouTube e Instagram,',
+    heroTitle: 'Seu canal do YouTube e Fanvue,',
     heroTitleAccent: 'sempre ativo.',
     heroDescription: 'Faça seus vídeos e imagens com qualquer ferramenta. O Post Engineer agenda e publica em todas as redes, mede cada post e compara seus prompts.',
     feature1Title: 'Todas as redes',
