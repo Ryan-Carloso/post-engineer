@@ -164,7 +164,16 @@ export function promptOperationSchemas({ success, object, str }) {
       extraResponses: { ...owned, 400: 'personaIds must reference your own personas (VALIDATION_FAILED).' },
     },
     'GET /api/experiments': {
-      query: [{ name: 'window', required: false, enum: ['24h', '7d', '28d'] }],
+      query: [
+        { name: 'window', required: false, enum: ['24h', '7d', '28d'] },
+        {
+          name: 'personaId',
+          required: false,
+          format: 'uuid',
+          description:
+            'Compare only the videos of this persona. A malformed value answers 400. A persona outside the scope of a scoped API key returns no results; the filter never widens that scope.',
+        },
+      ],
       response: success({
         window: str,
         accounts: { type: 'array', items: accountResult, description: 'One entry per publishing account: prompts are compared only inside one account.' },

@@ -73,11 +73,16 @@ export function buildSpec(mapping, version) {
     }
     const parameters = [
       ...params.map((name) => ({ name, in: 'path', required: true, schema: { type: 'string' } })),
-      ...(schemas?.query ?? []).map(({ name, required, enum: values }) => ({
+      ...(schemas?.query ?? []).map(({ name, required, enum: values, format, description }) => ({
         name,
         in: 'query',
         required,
-        schema: values === undefined ? { type: 'string' } : { type: 'string', enum: values },
+        ...(description === undefined ? {} : { description }),
+        schema: {
+          type: 'string',
+          ...(values === undefined ? {} : { enum: values }),
+          ...(format === undefined ? {} : { format }),
+        },
       })),
     ];
     if (parameters.length > 0) operation.parameters = parameters;
