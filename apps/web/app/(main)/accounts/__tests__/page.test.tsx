@@ -540,6 +540,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('reports no list failure when the account list loads', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(useSocialAccountsQuery).toHaveBeenCalled();
     expect(listFailureEvents()).toEqual([]);
   });
 
@@ -551,12 +552,14 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
       refetch: vi.fn(),
     });
     render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(useFacebookAccountsQuery).toHaveBeenCalled();
     expect(listFailureEvents()).toEqual([]);
   });
 
   it('reports a later failure with a different message as its own event', () => {
     failEveryAccountList('first outage');
     const page = render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toHaveLength(1);
     failEveryAccountList('second outage');
     page.rerender(<AccountsPage />);
     expect(listFailureEvents()).toEqual([
@@ -567,7 +570,9 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
 
   it('does not report the same failure again when the page is reopened', () => {
     failEveryAccountList('reopened outage');
-    render(<AccountsPage />, { wrapper: createWrapper() }).unmount();
+    const page = render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toHaveLength(1);
+    page.unmount();
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(listFailureEvents()).toEqual([
       [ACCOUNT_LIST_FAILED_EVENT, { message: 'reopened outage' }],
