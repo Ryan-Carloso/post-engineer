@@ -24,6 +24,7 @@ import { useFacebookOAuth } from '@/lib/oauth/facebook-handler';
 import { usePinterestOAuth } from '@/lib/oauth/pinterest-handler';
 import { useFanvueOAuth } from '@/lib/oauth/fanvue-handler';
 import { useI18n } from '@/lib/i18n/provider';
+import { whatsappUrl } from '@/lib/public-links';
 import { AccountsHeader } from './accounts-header';
 import type { OAuthConnectProvider } from '@/lib/contracts/providers';
 import { ProviderAccountsSection, storedLabelOrigin, storedName, type StoredNameAccount } from './provider-accounts-section';
@@ -34,6 +35,7 @@ export default function AccountsPage(): React.ReactElement {
   return (
     <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
       <AccountsHeader />
+      <MetaRestrictedNotice />
       <main className="flex flex-col gap-5 lg:gap-6">
         <YoutubeAccountsSection />
         <InstagramAccountsSection />
@@ -47,6 +49,21 @@ export default function AccountsPage(): React.ReactElement {
         <RumbleAccountsSection />
         <TelegramAccountsSection />
       </main>
+    </div>
+  );
+}
+
+function MetaRestrictedNotice(): ReactNode {
+  const { t } = useI18n();
+  return (
+    <div data-testid="meta-restricted-notice" className="rounded-2xl bg-warning-soft px-4 py-3 ring-1 ring-hairline">
+      <p className="text-sm font-semibold text-warning">{t('accounts.metaRestrictedTitle')}</p>
+      <p className="mt-1 text-sm text-ink-soft">
+        {t('accounts.metaRestrictedHint')}{' '}
+        <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+          WhatsApp
+        </a>
+      </p>
     </div>
   );
 }

@@ -4,6 +4,10 @@ Next.js 15 app (TypeScript, strict mode): the Post Engineer dashboard and all
 API routes (`app/**/route.ts`). Owns authentication (Supabase), personas,
 scheduling, OAuth for social accounts (YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky, 3Speak) and manual-token connect (Rumble, Telegram),
 publish access (closed beta + subscription), API keys, and the MCP OAuth server.
+Personas own a bible (voice/values, MCP `persona_bible`) and a video pipeline
+graph (bot roles, per-node queue, human approval; MCP `pipeline_posts`) — the
+public copy for both comes from `shared/contracts/public-features.ts` (see the
+public-copy rule in the root `AGENTS.md`).
 
 ## Develop
 
@@ -46,7 +50,7 @@ update public.user_profiles set access_until = '2099-01-01T00:00:00Z', subscript
 update public.user_profiles set access_until = now() where id = '<uuid>';
 ```
 
-The second statement revokes and frees the seat for the next new account. A blocked account gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite. A beta account shows its posts this UTC month in the sidebar as `{count}/x`. The monthly number is not decided (`betaMonthlyPostLimit()` in `lib/beta-limits.ts` returns null), so the access gate does not block on volume. When that function returns a number, `monthly_published_posts` counts `publish_ledger` rows that are published or in progress and the gate answers `402 MONTHLY_POST_LIMIT_REACHED` with `limit`, `published` and `resetsAt`. Discord, WhatsApp and the GitHub star stay on that card for a beta account and for an active paid subscription. The sidebar reads the window and count through the `readPublishUsage` server action (`lib/publish-usage-action.ts`), which creates a missing profile first so a new account takes a free seat on its first visit.
+The second statement revokes and frees the seat for the next new account. A blocked account gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite. A beta account shows its posts this UTC month in the sidebar as `{count}/200`. The monthly limit is 200 (`betaMonthlyPostLimit()` in `lib/beta-limits.ts`): `monthly_published_posts` counts `publish_ledger` rows that are published or in progress and the gate answers `402 MONTHLY_POST_LIMIT_REACHED` with `limit`, `published` and `resetsAt` once a beta account reaches it. Discord, WhatsApp and the GitHub star stay on that card for a beta account and for an active paid subscription. The sidebar reads the window and count through the `readPublishUsage` server action (`lib/publish-usage-action.ts`), which creates a missing profile first so a new account takes a free seat on its first visit.
 Cancellations, refunds and exhausted dunning all move `access_until`, so one
 column covers every reason.
 

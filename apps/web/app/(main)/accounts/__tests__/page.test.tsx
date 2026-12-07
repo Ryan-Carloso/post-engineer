@@ -241,6 +241,20 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(screen.getByText('accounts.subtitle')).toBeTruthy();
   });
 
+  it('shows the Meta restricted-access notice with a WhatsApp link', () => {
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(screen.getByTestId('meta-restricted-notice')).toBeTruthy();
+    expect(screen.getByText('accounts.metaRestrictedTitle')).toBeTruthy();
+    expect(screen.getByText('accounts.metaRestrictedHint')).toBeTruthy();
+    expect(screen.getByText('accounts.metaRestrictedHint').closest('p')).toHaveTextContent(
+      'accounts.metaRestrictedHint WhatsApp',
+    );
+    expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://wa.me/351962248268'),
+    );
+  });
+
   it('renders YouTube section label', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getByText('accounts.youtubeLabel')).toBeTruthy();

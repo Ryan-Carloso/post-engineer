@@ -19,6 +19,7 @@ const config: KnipConfig = {
       entry: [
         '.github/scripts/**/*.test.mjs',
         '.github/scripts/frontend-ci/record-timings.mjs',
+        '.github/scripts/public-copy/generate.mjs',
         'scripts/*.mjs',
         'scripts/db/*.mjs',
       ],

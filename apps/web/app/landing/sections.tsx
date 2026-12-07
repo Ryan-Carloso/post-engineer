@@ -2,11 +2,13 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { ArrowRight, ChartBar, Link2, Send, ShieldCheck, User, Users } from 'lucide-react';
+import { ArrowRight, BookOpen, ChartBar, Link2, Send, ShieldCheck, User, Users, Workflow } from 'lucide-react';
 import { PricingContactCard } from '@/components/ui/pricing-contact';
 import { ProviderBrandIcon, PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 import { useI18n } from '@/lib/i18n/provider';
-import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { whatsappUrl } from '@/lib/public-links';
+import { PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
+import { PUBLIC_FEATURES, type PublicFeature } from '@/lib/contracts/public-features';
 import { LandingComparison } from './comparison';
 import { LandingFaq } from './faq';
 
@@ -16,11 +18,27 @@ const HOW_STEPS = [
   { title: 'how3Title', hint: 'how3Hint', icon: <Send className="size-5 text-muted-text" /> },
 ] as const;
 
-const DIFFERENTIATORS = [
-  { title: 'featurePersonas', hint: 'featurePersonasHint', icon: <Users className="size-5 text-[#6366f1]" /> },
-  { title: 'featureApproval', hint: 'featureApprovalHint', icon: <ShieldCheck className="size-5 text-[#6366f1]" /> },
-  { title: 'featureMetrics', hint: 'featureMetricsHint', icon: <ChartBar className="size-5 text-[#6366f1]" /> },
-] as const;
+const FEATURE_ICONS: Record<PublicFeature, ReactNode> = {
+  personas: <Users className="size-5 text-[#6366f1]" />,
+  'persona-bible': <BookOpen className="size-5 text-[#6366f1]" />,
+  'video-pipeline': <Workflow className="size-5 text-[#6366f1]" />,
+  approval: <ShieldCheck className="size-5 text-[#6366f1]" />,
+  metrics: <ChartBar className="size-5 text-[#6366f1]" />,
+};
+
+const FEATURE_KEYS = {
+  personas: { title: 'featurePersonas', hint: 'featurePersonasHint' },
+  'persona-bible': { title: 'featureBible', hint: 'featureBibleHint' },
+  'video-pipeline': { title: 'featurePipeline', hint: 'featurePipelineHint' },
+  approval: { title: 'featureApproval', hint: 'featureApprovalHint' },
+  metrics: { title: 'featureMetrics', hint: 'featureMetricsHint' },
+} as const satisfies Record<PublicFeature, { title: string; hint: string }>;
+
+const DIFFERENTIATORS = PUBLIC_FEATURES.map((feature) => ({
+  feature,
+  ...FEATURE_KEYS[feature],
+  icon: FEATURE_ICONS[feature],
+}));
 
 export function LandingSections(): ReactNode {
   return (
@@ -43,8 +61,8 @@ function LandingPlatforms(): ReactNode {
       <p className="text-center text-xs font-semibold tracking-[0.2em] text-faint uppercase">
         {t('landing.platformsTitle')}
       </p>
-      <div className="mx-auto mt-6 flex max-w-5xl flex-wrap items-center justify-center gap-2.5 px-5">
-        {SOCIAL_PROVIDERS.map((provider) => (
+      <div className="mx-auto mt-6 grid max-w-3xl grid-cols-2 gap-2.5 px-5 sm:grid-cols-4">
+        {PUBLIC_PROVIDERS.map((provider) => (
           <span
             key={provider}
             className="flex items-center gap-2 rounded-2xl bg-surface py-1.5 pr-3.5 pl-1.5 ring-1 ring-hairline"
@@ -56,8 +74,15 @@ function LandingPlatforms(): ReactNode {
           </span>
         ))}
       </div>
-      <p className="mx-auto mt-5 max-w-xl px-5 text-center text-sm text-muted-text">
-        {t('landing.platformsNote')}
+      <p className="mx-auto mt-5 max-w-xl px-5 text-center text-sm text-balance text-muted-text">
+        <a
+          href={whatsappUrl()}
+          target="_blank"
+          rel="noreferrer"
+          className="underline underline-offset-4 transition-colors hover:text-ink"
+        >
+          {t('landing.metaNote')}
+        </a>
       </p>
     </section>
   );
@@ -109,7 +134,7 @@ function LandingDifferentiators(): ReactNode {
     <section id="features" className="scroll-mt-24 bg-card py-16">
       <div className="mx-auto grid max-w-6xl gap-10 px-5 sm:grid-cols-3">
         {DIFFERENTIATORS.map((feature) => (
-          <div key={feature.title} className="flex gap-4">
+          <div key={feature.feature} className="flex gap-4">
             <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#eef2ff]">
               {feature.icon}
             </span>
@@ -151,8 +176,8 @@ function LandingPricing(): ReactNode {
 function LandingFinalCta(): ReactNode {
   const { t } = useI18n();
   return (
-    <section className="px-5 pb-20">
-      <div className="mx-auto max-w-5xl rounded-[32px] bg-linear-to-b from-brand-soft to-[#ffeceb] px-6 py-14 text-center">
+    <section className="px-5 py-20">
+      <div className="mx-auto max-w-5xl rounded-[32px] bg-brand-soft px-6 py-14 text-center ring-1 ring-hairline">
         <h2 className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">
           {t('landing.ctaFinalTitle')}
         </h2>
@@ -165,7 +190,7 @@ function LandingFinalCta(): ReactNode {
             {t('landing.heroCta')}
             <ArrowRight className="size-4" />
           </Link>
-          <p className="text-xs text-faint">{t('landing.ctaFinalNote')}</p>
+          <p className="text-xs text-muted-text">{t('landing.ctaFinalNote')}</p>
         </div>
       </div>
     </section>

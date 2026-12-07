@@ -20,8 +20,8 @@ generate media.
 Post Engineer is open source under the [Apache License, Version 2.0](LICENSE).
 Self-host the whole platform on your own VPS following
 [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md), or use the hosted version: it is
-in a free beta: the first 30 accounts get in automatically. The monthly post
-limit is shown as x until the number is set.
+in a free beta: the first 30 accounts get in automatically, with up to 200
+posts per month.
 
 > Prefer the hosted version? The same platform runs at
 > [post-engineer.com](https://post-engineer.com) — you can skip the local
@@ -30,14 +30,16 @@ limit is shown as x until the number is set.
 
 ## What it does
 
-- **Personas** — group the publishing accounts of one brand or character, with
-  an optional identity card that renders image prompts for your own image tool.
-- **Scheduling & publishing** — queue posts for YouTube, Instagram, LinkedIn,
-  Bluesky, Threads, Facebook, Pinterest, 3Speak, Rumble, Fanvue, and Telegram
-  (channels and groups); track
-  upcoming and past posts with per-account status.
-- **Metrics and experiments** — per-post views and engagement, YouTube
-  retention, and prompt comparisons per account.
+- **Personas** — group the publishing accounts of one brand or character, with an optional identity card that renders image prompts for your own image tool.
+- **Persona bible** — who the persona is (summary, tone, values, catchphrases, what to avoid, content pillars), editable in the dashboard and by agents through the MCP `persona_bible` tool, so every script sounds like the same character.
+- **Video pipelines** — a per-persona graph of bot roles (ideas, script, generate, edit, schedule) with a per-node queue, human approval with reject-and-comment, and a loop cap. Post Engineer orchestrates the stages; the bots make the media.
+- **Approval mode** — whatever an agent prepares waits for a human before it publishes.
+- **Metrics and experiments** — per-post views and engagement, YouTube retention, and prompt comparisons per account.
+
+> **Instagram, Threads and Facebook:** Meta has not approved this site for production yet, so these are not self-serve. To get access, talk to us on [WhatsApp](https://wa.me/351962248268) and we enable it manually. They still appear on the connected-accounts page, marked with this restriction.
+- **Scheduling & publishing** — queue posts on every connected network
+  (channels and groups where the network has them); track upcoming and past
+  posts with per-account status.
 - **Dashboard** — personas, posts calendar and history, connected social
   accounts, metrics and API keys in one Next.js app.
 - **Agent control** — an MCP server ([`apps/mcp/`](apps/mcp/)) exposes the same

@@ -28,7 +28,7 @@ describe('readPublishUsage', () => {
   it('returns the access window, the month count and the beta limit of the signed-in user', async () => {
     await expect(readPublishUsage()).resolves.toEqual({
       success: true,
-      usage: { accessUntil: '2099-01-01T00:00:00+00:00', subscriptionStatus: 'beta', publishedThisMonth: 37, monthlyLimit: null },
+      usage: { accessUntil: '2099-01-01T00:00:00+00:00', subscriptionStatus: 'beta', publishedThisMonth: 37, monthlyLimit: 200 },
     });
     expect(readAccessWindow).toHaveBeenCalledWith(serviceClient, 'user-1');
     expect(readMonthlyPublishedPosts).toHaveBeenCalledWith(serviceClient, 'user-1');

@@ -1,6 +1,8 @@
 export const accountsI18nPt = {
   title: 'Redes conectadas',
   subtitle: 'Conecte e gerencie suas redes de publicação.',
+  metaRestrictedTitle: 'Instagram, Threads e Facebook estão restritos por enquanto',
+  metaRestrictedHint: 'A Meta ainda não aprovou este site para produção, então essas redes não são self-serve. Chame a gente no WhatsApp que habilitamos o acesso manualmente.',
   youtubeLabel: 'YouTube',
   youtubeDescription: 'Publique vídeos, Shorts e gerencie seus canais.',
   instagramLabel: 'Instagram',
