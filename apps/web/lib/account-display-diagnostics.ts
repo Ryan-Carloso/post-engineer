@@ -22,6 +22,7 @@ export const THUMBNAIL_HOST_ALLOWLIST = [
   'avatars.githubusercontent.com',
   'yt3.ggpht.com',
   'yt3.googleusercontent.com',
+  'lh3.googleusercontent.com',
   'cdn.bsky.app',
   'media.licdn.com',
   'i.pinimg.com',
