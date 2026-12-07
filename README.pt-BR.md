@@ -24,15 +24,16 @@ O beta fechado é grátis, com acesso liberado pelo Discord.
 
 ## O que ele faz
 
-- **Personas** — agrupam as contas de publicação de uma marca ou personagem, com
-  um cartão de identidade opcional que gera prompts de imagem para a sua
-  ferramenta de imagem.
-- **Agendamento e publicação** — agende posts para YouTube, Instagram, LinkedIn,
-  Bluesky, Threads, Facebook, Pinterest, 3Speak, Rumble, Fanvue e Telegram
-  (canais e grupos); acompanhe
-  posts futuros e passados com status por conta.
-- **Métricas e experimentos** — views e engajamento por post, retenção do
-  YouTube e comparação de prompts por conta.
+- **Personas** — agrupe as contas de publicação de uma marca ou personagem, com um cartão de identidade opcional que gera prompts de imagem para a sua ferramenta de imagem.
+- **Bíblia da persona** — quem a persona é (resumo, tom, valores, bordões, o que evitar, pilares de conteúdo), editável no painel e por agentes pela tool MCP `persona_bible`, para todo roteiro soar como o mesmo personagem.
+- **Pipelines de vídeo** — um grafo por persona com papéis de bot (ideias, roteiro, gerar, editar, agendar), fila por nó, aprovação humana com rejeição comentada e limite de voltas. O Post Engineer orquestra as etapas; os bots fazem a mídia.
+- **Modo de aprovação** — o que um agente prepara espera por um humano antes de publicar.
+- **Métricas e experimentos** — views e engajamento por post, retenção do YouTube e comparação de prompts por conta.
+
+> **Instagram, Threads e Facebook:** a Meta ainda não aprovou este site para produção, então essas redes não são self-serve. Para ter acesso, chame a gente no [WhatsApp](https://wa.me/351962248268) que habilitamos manualmente. Elas continuam aparecendo na página de contas conectadas, marcadas com essa restrição.
+- **Agendamento e publicação** — agende posts em todas as redes conectadas
+  (canais e grupos onde a rede tem); acompanhe posts futuros e passados com
+  status por conta.
 - **Painel web** — personas, calendário e histórico de posts, contas sociais
   conectadas, métricas e chaves de API em um único app Next.js.
 - **Controle por agentes** — um servidor MCP ([`apps/mcp/`](apps/mcp/)) expõe

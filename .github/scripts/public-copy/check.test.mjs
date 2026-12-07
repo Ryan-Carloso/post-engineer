@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { checkContents } from './check.mjs';
+import { README_ANCHORS, renderReadmeBlock } from './copy.mjs';
+
+const FEATURES = ['personas', 'persona-bible', 'video-pipeline', 'approval', 'metrics'];
+const META = ['instagram', 'threads', 'facebook'];
+
+function readme(locale) {
+  const { heading, endAnchor } = README_ANCHORS[locale];
+  return `${heading}\n\n${renderReadmeBlock(locale, FEATURES)}\n${endAnchor} — rest\n`;
+}
+
+function cleanFiles() {
+  const landingCopy = [
+    'featurePersonas:', 'featureBible:', 'featurePipeline:', 'featureApproval:', 'featureMetrics:', 'metaNote:',
+  ].join('\n');
+  return {
+    readmeEn: readme('en'),
+    readmePt: readme('pt'),
+    landing: 'PUBLIC_PROVIDERS PUBLIC_FEATURES',
+    hero: "networks: ['youtube', 'bluesky']",
+    landingEn: landingCopy,
+    landingPt: landingCopy,
+    accounts: 'metaRestricted whatsappUrl',
+    accountsEn: 'metaRestrictedTitle:',
+    accountsPt: 'metaRestrictedTitle:',
+    agents: 'public-copy',
+  };
+}
+
+test('clean surfaces pass', () => {
+  assert.deepEqual(checkContents(cleanFiles(), { features: FEATURES, metaProviders: META }), []);
+});
+
+test('README drift fails', () => {
+  const files = cleanFiles();
+  files.readmeEn = files.readmeEn.replace('Persona bible', 'Persona bibble');
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('drifts')));
+});
+
+test('landing featuring every provider fails', () => {
+  const files = cleanFiles();
+  files.landing = 'SOCIAL_PROVIDERS PUBLIC_FEATURES';
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('SOCIAL_PROVIDERS')));
+});
+
+test('hero featuring a Meta provider fails', () => {
+  const files = cleanFiles();
+  files.hero = "networks: ['instagram']";
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes("Meta provider 'instagram'")));
+});
+
+test('dropping a public feature from landing copy fails', () => {
+  const files = cleanFiles();
+  files.landingPt = files.landingPt.replace('featurePipeline:', 'featurePipelines:');
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes("'video-pipeline'")));
+});
+
+test('accounts page without the Meta notice fails', () => {
+  const files = cleanFiles();
+  files.accounts = 'whatsappUrl';
+  const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('Meta restricted-access notice')));
+});

@@ -5,7 +5,7 @@ import Landing from '@/app/landing/page';
 import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
 import { enDictionary } from '@/lib/i18n/en';
 import { ptDictionary } from '@/lib/i18n/pt';
-import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { META_PROVIDERS, PUBLIC_PROVIDERS } from '@/lib/contracts/providers';
 import { PROVIDER_BRANDS } from '@/components/provider-brand-icon';
 
 vi.mock('next/link', () => ({
@@ -52,16 +52,20 @@ describe('app/landing/page — Landing', () => {
     expect(screen.getAllByText('landing.heroCta').length).toBeGreaterThan(0);
   });
 
-  it('renders every supported provider in the platform strip', () => {
+  it('renders every public provider in the platform strip, without Meta providers', () => {
     render(<Landing />);
-    for (const provider of SOCIAL_PROVIDERS) {
+    for (const provider of PUBLIC_PROVIDERS) {
       expect(screen.getByText(PROVIDER_BRANDS[provider].labelKey)).toBeInTheDocument();
     }
+    for (const provider of META_PROVIDERS) {
+      expect(screen.queryByText(PROVIDER_BRANDS[provider].labelKey)).not.toBeInTheDocument();
+    }
+    expect(screen.getByText('landing.metaNote')).toBeInTheDocument();
   });
 
-  it('renders the three differentiators with their titles, hints and icon background', () => {
+  it('renders the five differentiators with their titles, hints and icon background', () => {
     render(<Landing />);
-    const keys = ['featurePersonas', 'featureApproval', 'featureMetrics'] as const;
+    const keys = ['featurePersonas', 'featureBible', 'featurePipeline', 'featureApproval', 'featureMetrics'] as const;
     for (const key of keys) {
       expect(screen.getByText(`landing.${key}`)).toBeInTheDocument();
       expect(screen.getByText(`landing.${key}Hint`)).toBeInTheDocument();

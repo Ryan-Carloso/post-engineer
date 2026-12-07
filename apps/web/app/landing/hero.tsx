@@ -15,13 +15,13 @@ const PERSONA_SAMPLES: Array<{
   tone: string;
   networks: readonly SocialProvider[];
 }> = [
-  { name: 'Luna', tone: 'bg-brand', networks: ['instagram', 'fanvue'] },
-  { name: 'Atlas', tone: 'bg-[#6366f1]', networks: ['youtube', 'threads'] },
-  { name: 'Nina', tone: 'bg-[#10b981]', networks: ['instagram', 'bluesky'] },
+  { name: 'Luna', tone: 'bg-brand', networks: ['fanvue', 'youtube'] },
+  { name: 'Atlas', tone: 'bg-[#6366f1]', networks: ['youtube', 'linkedin'] },
+  { name: 'Nina', tone: 'bg-[#10b981]', networks: ['bluesky', 'pinterest'] },
 ];
 
 const POST_SAMPLES: Array<{ persona: string; network: string; pending: boolean }> = [
-  { persona: 'Luna', network: 'Instagram', pending: true },
+  { persona: 'Luna', network: 'Fanvue', pending: true },
   { persona: 'Atlas', network: 'YouTube', pending: false },
 ];
 
