@@ -27,9 +27,10 @@ export function checkContents(files, { features, metaProviders }) {
     else if (block !== renderReadmeBlock(locale, features)) fail(FILES[key], 'generated block drifts from copy.mjs; run node .github/scripts/public-copy/generate.mjs');
   }
 
-  if (!(files.landing ?? '').includes('PUBLIC_PROVIDERS')) fail(FILES.landing, 'platform strip must render PUBLIC_PROVIDERS from shared/contracts/providers.ts');
+  if (features.length === 0) fail(FILES.landing, 'PUBLIC_FEATURES must not be empty');
+  if (!(files.landing ?? '').includes('PUBLIC_PROVIDERS.map(')) fail(FILES.landing, 'platform strip must render PUBLIC_PROVIDERS from shared/contracts/providers.ts');
   if ((files.landing ?? '').includes('SOCIAL_PROVIDERS')) fail(FILES.landing, 'platform strip must not render SOCIAL_PROVIDERS (it features Meta networks as self-serve)');
-  if (!(files.landing ?? '').includes('PUBLIC_FEATURES')) fail(FILES.landing, 'differentiators must render PUBLIC_FEATURES from shared/contracts/public-features.ts');
+  if (!(files.landing ?? '').includes('PUBLIC_FEATURES.map(')) fail(FILES.landing, 'differentiators must render PUBLIC_FEATURES from shared/contracts/public-features.ts');
 
   for (const provider of metaProviders) {
     if (new RegExp(`['"]${provider}['"]`).test(files.hero ?? '')) fail(FILES.hero, `hero mock must not feature Meta provider '${provider}'`);

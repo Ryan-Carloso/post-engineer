@@ -18,7 +18,7 @@ function cleanFiles() {
   return {
     readmeEn: readme('en'),
     readmePt: readme('pt'),
-    landing: 'PUBLIC_PROVIDERS PUBLIC_FEATURES',
+    landing: 'PUBLIC_PROVIDERS.map( PUBLIC_FEATURES.map(',
     hero: "networks: ['youtube', 'bluesky']",
     landingEn: landingCopy,
     landingPt: landingCopy,
@@ -59,6 +59,11 @@ test('dropping a public feature from landing copy fails', () => {
   files.landingPt = files.landingPt.replace('featurePipeline:', 'featurePipelines:');
   const messages = checkContents(files, { features: FEATURES, metaProviders: META }).map((v) => v.message);
   assert.ok(messages.some((m) => m.includes("'video-pipeline'")));
+});
+
+test('empty PUBLIC_FEATURES fails', () => {
+  const messages = checkContents(cleanFiles(), { features: [], metaProviders: META }).map((v) => v.message);
+  assert.ok(messages.some((m) => m.includes('must not be empty')));
 });
 
 test('accounts page without the Meta notice fails', () => {
