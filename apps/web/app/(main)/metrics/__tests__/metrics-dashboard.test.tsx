@@ -104,6 +104,7 @@ vi.mock('recharts', async () => {
 import { MetricsDashboard } from '../metrics-dashboard';
 import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
+import { usePromptComparisonQuery } from '@/lib/experiments/comparison-query';
 import type { CoverageItem, MetricsRowView } from '@/lib/metrics/metrics-query';
 
 function setLocale(locale: 'en' | 'pt'): void {
@@ -213,6 +214,39 @@ afterEach(() => {
 });
 
 describe('MetricsDashboard', () => {
+  it('keeps every metrics request scoped to the selected persona', async () => {
+    const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
+    expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
+    activateTab('metrics.window7d');
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('window=7d'));
+    expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
+    expect(lastFetchUrl(fetchMock)).not.toContain(PERSONA_B);
+    expect(screen.queryByText('metrics.title')).toBeNull();
+  });
+
+  it('keeps the persona scope after the network filter is cleared', async () => {
+    const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
+    await applyProviderFilter('Instagram');
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('provider=instagram'));
+    fireEvent.click(await screen.findByText('metrics.clearFilters'));
+    await waitFor(() => expect(screen.queryByText('metrics.clearFilters')).toBeNull());
+    const urls = fetchMock.mock.calls.map((call: unknown[]) => String(call[0])).filter((url) => url.includes('/api/metrics'));
+    expect(urls.every((url) => url.includes(`persona=${PERSONA_A}`))).toBe(true);
+    expect(urls.some((url) => url.includes(PERSONA_B))).toBe(false);
+  });
+
+  it('asks the experiments comparison for the selected persona only', async () => {
+    navigation.search = new URLSearchParams('view=experiments');
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    renderPage();
+    expect(await screen.findByText('experiments.empty')).toBeInTheDocument();
+    expect(vi.mocked(usePromptComparisonQuery)).toHaveBeenLastCalledWith(expect.any(String), PERSONA_A);
+  });
+
   it('shows a spinner while the first load is pending', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     renderPage();

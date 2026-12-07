@@ -145,6 +145,78 @@ describe('MetricsFilterSheet', () => {
   });
 });
 
+describe('MetricsFilterSheet network draft', () => {
+  async function pickNetwork(label: string): Promise<void> {
+    const user = userEvent.setup();
+    await user.click(screen.getByLabelText('metrics.filterProvider'));
+    await user.click(await screen.findByRole('option', { name: label }));
+  }
+
+  it('applies no network after switching back to "Todas"', async () => {
+    const onApply = vi.fn();
+    renderSheet({ provider: 'instagram' }, onApply);
+    await openSheet();
+    await pickNetwork('metrics.filterAll');
+    fireEvent.click(screen.getByText('metrics.filtersApply'));
+    expect(onApply).toHaveBeenCalledWith({ provider: null });
+    expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the sheet after applying', async () => {
+    renderSheet(EMPTY_FILTERS, vi.fn());
+    await openSheet();
+    fireEvent.click(screen.getByText('metrics.filtersApply'));
+    await waitFor(() => expect(screen.queryByText('metrics.filtersTitle')).toBeNull());
+    expect(screen.queryByLabelText('metrics.filterProvider')).toBeNull();
+    expect(screen.getByRole('button', { name: 'metrics.filtersButton' })).toBeInTheDocument();
+  });
+
+  it('applies nothing when the sheet is only opened and closed', async () => {
+    const onApply = vi.fn();
+    renderSheet({ provider: 'youtube' }, onApply);
+    await openSheet();
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByText('metrics.filtersTitle')).toBeNull());
+    expect(onApply).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'metrics.filtersActive {"count":1}' })).toBeInTheDocument();
+  });
+
+  it('starts from the filters applied since the last time it was open', async () => {
+    const view = render(<MetricsFilterSheet filters={EMPTY_FILTERS} onApply={vi.fn()} providerOptions={PROVIDERS} />);
+    view.rerender(<MetricsFilterSheet filters={{ provider: 'youtube' }} onApply={vi.fn()} providerOptions={PROVIDERS} />);
+    await openSheet();
+    expect(screen.getByLabelText('metrics.filterProvider')).toHaveTextContent('YouTube');
+    expect(screen.queryByText('metrics.filterPersona')).toBeNull();
+  });
+
+  it('lists "Todas" first and then each network in the given order', async () => {
+    renderSheet(EMPTY_FILTERS, vi.fn());
+    await openSheet();
+    await userEvent.setup().click(screen.getByLabelText('metrics.filterProvider'));
+    const options = await screen.findAllByRole('option');
+    expect(options.map((el) => el.textContent)).toEqual(['metrics.filterAll', 'YouTube', 'Instagram']);
+    expect(options[0]).toHaveAttribute('aria-selected', 'true');
+    expect(options[1]).toHaveAttribute('aria-selected', 'false');
+  });
+
+  it('ignores a value that is not a known network', async () => {
+    const onApply = vi.fn();
+    render(<MetricsFilterSheet filters={EMPTY_FILTERS} onApply={onApply} providerOptions={[{ value: 'myspace', label: 'MySpace' }]} />);
+    await openSheet();
+    await pickNetwork('MySpace');
+    fireEvent.click(screen.getByText('metrics.filtersApply'));
+    expect(onApply).toHaveBeenCalledWith({ provider: null });
+    expect(onApply).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps only the clear action when no chip is left', () => {
+    render(<ActiveFilterChips filters={[]} onRemove={vi.fn()} onClearAll={vi.fn()} />);
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual(['metrics.clearFilters']);
+    expect(screen.queryByRole('button', { name: /metrics\.filtersRemoveFilter/ })).toBeNull();
+    expect(screen.queryByText('Instagram')).toBeNull();
+  });
+});
+
 describe('ActiveFilterChips', () => {
   it('removes one filter and clears all', () => {
     const onRemove = vi.fn();

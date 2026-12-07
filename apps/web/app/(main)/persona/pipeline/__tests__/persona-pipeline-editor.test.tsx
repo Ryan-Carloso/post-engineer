@@ -134,6 +134,7 @@ describe('PersonaPipelineEditor', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'generate' }));
     fireEvent.click(screen.getByTestId('pipeline-remove-node'));
     expect(screen.queryByRole('button', { name: 'generate' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
   });
 

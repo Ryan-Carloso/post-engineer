@@ -59,10 +59,12 @@ describe('PipelineFlowCard', () => {
     const Card = pipelineNodeTypes.pipeline;
     const onRemove = vi.fn();
     const onCardClick = vi.fn();
-    const { rerender } = render(<div onClick={onCardClick}><Card {...cardProps({ onRemove, removeLabel: 'Remove node' })} /></div>);
+    document.body.addEventListener('click', onCardClick);
+    const { rerender } = render(<Card {...cardProps({ onRemove, removeLabel: 'Remove node' })} />);
     fireEvent.click(screen.getByRole('button', { name: 'Remove node: Ideas' }));
     expect(onRemove).toHaveBeenCalledTimes(1);
     expect(onCardClick).not.toHaveBeenCalled();
+    document.body.removeEventListener('click', onCardClick);
 
     rerender(<Card {...cardProps({})} />);
     expect(screen.queryByRole('button')).toBeNull();

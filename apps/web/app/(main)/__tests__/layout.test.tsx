@@ -368,6 +368,56 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.getByText('pid123')).toBeTruthy();
   });
 
+  it('links to no removed metrics or experiments screen', () => {
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    const targets = screen.getAllByRole('link').map((link) => link.getAttribute('href') ?? '');
+    expect(targets.filter((href) => href.startsWith('/metrics') || href.startsWith('/experiments'))).toEqual([]);
+    expect(targets).toContain('/posts');
+    expect(targets).toContain('/personas');
+    expect(targets).toContain('/accounts');
+    expect(targets).toContain('/recipes');
+    expect(screen.queryByText('nav.metrics')).toBeNull();
+  });
+
+  it('keeps Personas current in both navs on a kit step', () => {
+    vi.mocked(usePathname).mockReturnValue('/personas/11111111-1111-4111-8111-111111111111/resultados');
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    const [sidebarLink, bottomLink] = screen.getAllByText('nav.persona').map((label) => label.closest('a'));
+    expect(sidebarLink?.className).toContain('bg-brand-soft');
+    expect(bottomLink).toHaveAttribute('aria-current', 'page');
+    const [sidebarPosts, bottomPosts] = screen.getAllByText('nav.posts').map((label) => label.closest('a'));
+    expect(sidebarPosts?.className).not.toContain('bg-brand-soft');
+    expect(bottomPosts).not.toHaveAttribute('aria-current');
+    const [sidebarAccounts, bottomAccounts] = screen.getAllByText('nav.accounts').map((label) => label.closest('a'));
+    expect(sidebarAccounts?.className).not.toContain('bg-brand-soft');
+    expect(bottomAccounts).not.toHaveAttribute('aria-current');
+  });
+
+  it('points both Personas entries at the persona list', () => {
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    const targets = screen.getAllByText('nav.persona').map((label) => label.closest('a')?.getAttribute('href'));
+    expect(targets).toEqual(['/personas', '/personas']);
+    expect(screen.queryByText('nav.more')).toBeNull();
+  });
+
+  it('does not mark Personas as current on the posts screen', () => {
+    vi.mocked(usePathname).mockReturnValue('/posts');
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    const [sidebarPosts, bottomPosts] = screen.getAllByText('nav.posts').map((label) => label.closest('a'));
+    expect(sidebarPosts?.className).toContain('bg-brand-soft');
+    expect(bottomPosts).toHaveAttribute('aria-current', 'page');
+    for (const label of screen.getAllByText('nav.persona')) {
+      expect(label.closest('a')).not.toHaveAttribute('aria-current');
+    }
+  });
+
+  it('opens no dialog or sheet from the navigation', () => {
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    const nav = screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
+    expect(within(nav).queryAllByRole('button')).toEqual([]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   describe('mobile navigation', () => {
     const getMobileNav = () => screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
 

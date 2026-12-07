@@ -155,6 +155,9 @@ describe('app/(main)/persona/page — create', () => {
     expect(screen.getByText('persona.photoHint')).toBeInTheDocument();
     expect(screen.queryByText(/voice/i)).toBeNull();
     expect(screen.queryByText(/niche/i)).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByTestId('persona-pipeline')).toBeNull();
+    expect(screen.queryByText('personaPipeline.tabPipeline')).toBeNull();
   });
 
   it('submit without a name shows the name error and creates nothing', async () => {
@@ -187,6 +190,19 @@ describe('app/(main)/persona/page — create', () => {
     expect(JSON.parse(String(formData.get('publishingAccounts')))).toMatchObject({ youtube: ['yt-1'] });
     expect(formData.has('voiceId')).toBe(false);
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas/p-1/pipeline'));
+  });
+
+  it('goes to the persona list when the server answers without an id', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createPersona).mockResolvedValue({ success: true } as never);
+    renderPage();
+    act(() => seedBoundAccount());
+    await user.type(screen.getByLabelText('persona.name'), 'Ana');
+    await user.click(screen.getByRole('button', { name: 'persona.submit' }));
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas'));
+    expect(navigation.push).toHaveBeenCalledTimes(1);
+    expect(createPersona).toHaveBeenCalledTimes(1);
+    expect(navigation.back).not.toHaveBeenCalled();
   });
 
   it('a server rejection shows the error dialog', async () => {
