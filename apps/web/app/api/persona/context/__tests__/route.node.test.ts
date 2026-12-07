@@ -74,7 +74,8 @@ function setup(tables: Tables = {}) {
 }
 
 function request(personaId: string | null = PERSONA_ID): Request {
-  return new Request(`http://localhost/api/persona/context${personaId === null ? '' : `?personaId=${personaId}`}`);
+  const query = personaId === null ? '' : `?personaId=${personaId}`;
+  return new Request(`http://localhost/api/persona/context${query}`);
 }
 
 beforeEach(() => {

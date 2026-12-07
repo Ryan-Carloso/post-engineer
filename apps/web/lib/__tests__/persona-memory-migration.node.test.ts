@@ -22,7 +22,8 @@ describe('supabase/migrations/113_persona-memories.sql', () => {
   });
 
   it('matches the contract limits', () => {
-    expect(sql).toContain(`check (kind in (${PERSONA_MEMORY_KINDS.map((kind) => `'${kind}'`).join(', ')}))`);
+    const kindList = PERSONA_MEMORY_KINDS.map((kind) => `'${kind}'`).join(', ');
+    expect(sql).toContain(`check (kind in (${kindList}))`);
     expect(sql).toContain(`check (char_length(content) between 1 and ${PERSONA_MEMORY_CONTENT_MAX_LENGTH})`);
     expect(sql).toContain(`check (char_length(source) between 1 and ${PERSONA_MEMORY_SOURCE_MAX_LENGTH})`);
   });
