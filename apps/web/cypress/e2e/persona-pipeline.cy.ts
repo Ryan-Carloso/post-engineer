@@ -93,7 +93,6 @@ describe('Persona — pipeline', () => {
     cy.wait('@getPipeline');
     visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Ideias').should('be.visible');
-      cy.contains('Roteiro').should('be.visible');
       cy.contains('Aprovação humana').should('be.visible');
       cy.contains('Gerar').should('be.visible');
       cy.contains('Edição').should('be.visible');
@@ -107,7 +106,10 @@ describe('Persona — pipeline', () => {
       });
       cy.get('[data-testid="pipeline-bot-role"]').should('have.value', 'Pesquisadora');
       cy.get('[data-testid="pipeline-save"]').should('be.enabled');
-      cy.get('[data-testid="pipeline-palette-script"]').click();
+      cy.get('[data-testid="pipeline-add-step"]').click();
+    });
+    cy.get('[data-testid="pipeline-add-script"]').click();
+    visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Roteirista').should('be.visible');
       cy.get('[data-testid="pipeline-save"]').should('be.enabled');
       cy.get('[data-testid="pipeline-node-remove-script"]').click();

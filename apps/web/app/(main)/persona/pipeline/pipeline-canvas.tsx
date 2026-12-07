@@ -1,16 +1,9 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Background, BackgroundVariant, Controls, MiniMap, ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { PIPELINE_NODE_TYPES, type PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
-
-const DRAG_TYPE = 'application/pipeline-node';
-
-function isNodeType(value: string): value is PipelineNodeType {
-  return (PIPELINE_NODE_TYPES as readonly string[]).includes(value);
-}
 
 interface PipelineCanvasProps {
   nodes: PipelineFlowNode[];
@@ -18,15 +11,15 @@ interface PipelineCanvasProps {
   disabled: boolean;
   rejectLabel: string;
   fitKey?: number;
+  toolbar?: ReactNode;
   onSelect: (id: string | null) => void;
   onRemoveNode: (id: string) => void;
   onConnect: (source: string, target: string) => void;
-  onAdd: (type: PipelineNodeType, position?: { x: number; y: number }) => void;
   onMove: (id: string, position: { x: number; y: number }) => void;
   onRemoveEdge: (id: string) => void;
 }
 
-export function PipelineCanvas({ nodes, edges, disabled, rejectLabel, fitKey = 0, onSelect, onRemoveNode, onConnect, onAdd, onMove, onRemoveEdge }: PipelineCanvasProps) {
+export function PipelineCanvas({ nodes, edges, disabled, rejectLabel, fitKey = 0, toolbar, onSelect, onRemoveNode, onConnect, onMove, onRemoveEdge }: PipelineCanvasProps) {
   const flow = useRef<ReactFlowInstance<PipelineFlowNode, Edge> | null>(null);
   const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
   useEffect(() => {
@@ -43,21 +36,10 @@ export function PipelineCanvas({ nodes, edges, disabled, rejectLabel, fitKey = 0
   });
   return (
     <div
-      className="h-160 w-full shrink-0 rounded-2xl border border-line bg-surface lg:w-auto lg:min-w-0 lg:flex-1"
+      className="relative h-160 w-full shrink-0 rounded-2xl border border-line bg-surface lg:w-auto lg:min-w-0 lg:flex-1"
       data-testid="pipeline-canvas"
-      onDragOver={(event) => {
-        if (disabled) return;
-        event.preventDefault();
-      }}
-      onDrop={(event) => {
-        if (disabled) return;
-        event.preventDefault();
-        const type = event.dataTransfer.getData(DRAG_TYPE);
-        if (!isNodeType(type)) return;
-        if (flow.current === null) onAdd(type);
-        else onAdd(type, flow.current.screenToFlowPosition({ x: event.clientX, y: event.clientY }));
-      }}
     >
+      {toolbar ? <div className="absolute top-3 left-3 z-10">{toolbar}</div> : null}
       <ReactFlow
         nodes={nodes}
         edges={styled}
@@ -102,5 +84,3 @@ export function PipelineCanvas({ nodes, edges, disabled, rejectLabel, fitKey = 0
     </div>
   );
 }
-
-export { DRAG_TYPE };

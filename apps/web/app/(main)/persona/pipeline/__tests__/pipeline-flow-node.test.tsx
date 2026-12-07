@@ -2,7 +2,10 @@ import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { NodeProps } from '@xyflow/react';
-import { PIPELINE_NODE_STRIPE, pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
+import { pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
+import { PIPELINE_NODE_STRIPE } from '../pipeline-node-meta';
+
+vi.mock('@/lib/i18n/provider', () => ({ useI18n: () => ({ locale: 'en', t: (key: string) => key }) }));
 
 vi.mock('@xyflow/react', () => ({
   Handle: ({ type, position }: { type: string; position: string }) => <span data-testid={`handle-${type}`} data-position={position} />,
@@ -63,6 +66,16 @@ describe('PipelineFlowCard', () => {
 
     rerender(<Card {...cardProps({})} />);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('offers a plus button only on the sides that accept a step', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    const onAddAfter = vi.fn();
+    render(<Card {...cardProps({ onAddAfter, addAfterLabel: 'Add after' })} />);
+    expect(screen.queryByTestId('pipeline-node-add-before-ideas')).toBeNull();
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Add after: Ideas' }), { key: 'Enter' });
+    fireEvent.click(screen.getByTestId('pipeline-add-edit'));
+    expect(onAddAfter).toHaveBeenCalledWith('edit');
   });
 
   it('uses one event stripe per node type', () => {

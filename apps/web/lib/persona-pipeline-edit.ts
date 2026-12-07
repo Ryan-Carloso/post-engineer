@@ -63,14 +63,16 @@ function forwardLink(source: string, target: string): PipelineLink {
   return { id: `${source}-${target}`.slice(0, 64), source, target, kind: 'forward' };
 }
 
-function insertionPoint(graph: PersonaPipelineGraph, afterId: string | null) {
+function insertionPoint(graph: PersonaPipelineGraph, anchorId: string | null, side: 'before' | 'after') {
   const forward = graph.edges.filter((edge) => edge.kind === 'forward');
-  const selected = graph.nodes.find((node) => node.id === afterId);
+  const selected = graph.nodes.find((node) => node.id === anchorId);
   const anchor = selected ?? graph.nodes.find((node) => node.type === 'schedule');
-  const beforeAnchor = selected === undefined || selected.type === 'schedule';
+  const beforeAnchor = side === 'before' || selected === undefined || selected.type === 'schedule';
   const split = forward.find((edge) => (beforeAnchor ? edge.target : edge.source) === anchor?.id);
   if (split !== undefined) return { split, source: split.source, target: split.target };
-  if (anchor?.type === 'schedule') return { split, source: undefined, target: anchor.id };
+  if (anchor !== undefined && (side === 'before' && selected !== undefined || anchor.type === 'schedule')) {
+    return { split, source: undefined, target: anchor.id };
+  }
   const tail = anchor ?? [...graph.nodes].reverse().find((node) => forward.every((edge) => edge.source !== node.id));
   return { split, source: tail?.id, target: undefined };
 }
@@ -79,9 +81,10 @@ export function insertPipelineNode(
   graph: PersonaPipelineGraph,
   type: PipelineNodeType,
   botRole: string,
-  afterId: string | null,
+  anchorId: string | null,
+  side: 'before' | 'after' = 'after',
 ): PersonaPipelineGraph {
-  const { split, source, target } = insertionPoint(graph, afterId);
+  const { split, source, target } = insertionPoint(graph, anchorId, side);
   const next = graph.nodes.find((node) => node.id === target);
   const previous = graph.nodes.find((node) => node.id === source);
   const position = next?.position ?? (previous ? { x: previous.position.x + COLUMN_WIDTH, y: previous.position.y } : undefined);

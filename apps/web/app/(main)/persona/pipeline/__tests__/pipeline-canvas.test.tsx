@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { Edge } from '@xyflow/react';
 import { PipelineCanvas } from '../pipeline-canvas';
 import { pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
@@ -37,7 +37,6 @@ const nodes: PipelineFlowNode[] = [{
 
 describe('PipelineCanvas', () => {
   it('paints reject edges in the destructive color and ignores a disabled drop', () => {
-    const onAdd = vi.fn();
     const onConnect = vi.fn();
     const onSelect = vi.fn();
     const edges: Edge[] = [
@@ -45,7 +44,7 @@ describe('PipelineCanvas', () => {
       { id: 'reject', source: 'approve', target: 'edit', data: { kind: 'reject' } },
     ];
     const { rerender } = render(
-      <PipelineCanvas nodes={nodes} edges={edges} disabled={false} rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onAdd={onAdd} onMove={vi.fn()} onRemoveEdge={vi.fn()} onRemoveNode={vi.fn()} />,
+      <PipelineCanvas nodes={nodes} edges={edges} disabled={false} rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onMove={vi.fn()} onRemoveEdge={vi.fn()} onRemoveNode={vi.fn()} />,
     );
     const flow = captured.current;
     if (flow === null) throw new Error('canvas did not render');
@@ -65,18 +64,10 @@ describe('PipelineCanvas', () => {
     expect(onConnect).toHaveBeenCalledTimes(1);
     expect(onConnect).toHaveBeenCalledWith('ideas', 'edit');
 
-    fireEvent.drop(screen.getByTestId('pipeline-canvas'), { dataTransfer: { getData: () => 'script' } });
-    expect(onAdd).toHaveBeenCalledWith('script');
-    fireEvent.drop(screen.getByTestId('pipeline-canvas'), { dataTransfer: { getData: () => 'nope' } });
-    expect(onAdd).toHaveBeenCalledTimes(1);
-
     rerender(
-      <PipelineCanvas nodes={nodes} edges={edges} disabled rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onAdd={onAdd} onMove={vi.fn()} onRemoveEdge={vi.fn()} onRemoveNode={vi.fn()} />,
+      <PipelineCanvas nodes={nodes} edges={edges} disabled rejectLabel="reject + comment" onSelect={onSelect} onConnect={onConnect} onMove={vi.fn()} onRemoveEdge={vi.fn()} onRemoveNode={vi.fn()} />,
     );
     expect(captured.current?.nodesDraggable).toBe(false);
-    fireEvent.dragOver(screen.getByTestId('pipeline-canvas'));
-    fireEvent.drop(screen.getByTestId('pipeline-canvas'), { dataTransfer: { getData: () => 'edit' } });
-    expect(onAdd).toHaveBeenCalledTimes(1);
     captured.current?.onConnect({ source: 'ideas', target: 'edit' });
     expect(onConnect).toHaveBeenCalledTimes(1);
   });
@@ -85,7 +76,7 @@ describe('PipelineCanvas', () => {
     const onRemoveNode = vi.fn();
     const onRemoveEdge = vi.fn();
     render(
-      <PipelineCanvas nodes={[]} edges={[]} disabled={false} rejectLabel="reject" onSelect={vi.fn()} onConnect={vi.fn()} onAdd={vi.fn()} onMove={vi.fn()} onRemoveEdge={onRemoveEdge} onRemoveNode={onRemoveNode} />,
+      <PipelineCanvas nodes={[]} edges={[]} disabled={false} rejectLabel="reject" onSelect={vi.fn()} onConnect={vi.fn()} onMove={vi.fn()} onRemoveEdge={onRemoveEdge} onRemoveNode={onRemoveNode} />,
     );
     const flow = captured.current as unknown as {
       onBeforeDelete: (removed: { nodes: Array<{ id: string }>; edges: Array<{ id: string }> }) => Promise<boolean>;

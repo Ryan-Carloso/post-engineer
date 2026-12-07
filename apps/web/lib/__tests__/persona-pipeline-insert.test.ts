@@ -35,6 +35,13 @@ describe('adding and removing pipeline steps', () => {
     expect(parsePersonaPipelineGraph(next).ok).toBe(true);
   });
 
+  it('puts a step back at the start of the flow', () => {
+    const without = removePipelineNode(defaultPersonaPipelineGraph(), 'ideas');
+    const next = insertPipelineNode(without, 'ideas', 'Ideator', 'approve-idea', 'before');
+    expect(links(next)).toContain('ideas>approve-idea');
+    expect(parsePersonaPipelineGraph(next).ok).toBe(true);
+  });
+
   it('joins the neighbours when a middle step is removed', () => {
     const next = removePipelineNode(defaultPersonaPipelineGraph(), 'generate');
     expect(links(next)).toContain('approve-idea>edit');

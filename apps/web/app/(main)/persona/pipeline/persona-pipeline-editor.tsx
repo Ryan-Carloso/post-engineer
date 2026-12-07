@@ -2,9 +2,9 @@
 
 import { useState } from 'react';
 import type { Edge } from '@xyflow/react';
+import { Plus } from 'lucide-react';
 import {
   PIPELINE_DEFAULT_MAX_LOOPS,
-  PIPELINE_NODE_TYPES,
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
   type PipelineGraphIssue,
@@ -13,10 +13,11 @@ import {
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation } from '@/lib/persona-pipeline-api';
-import { addPipelineNode, connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
-import { PipelinePalette, PIPELINE_NODE_LABEL } from './pipeline-palette';
+import { PipelineAddMenu } from './pipeline-add-menu';
+import { PIPELINE_NODE_LABEL } from './pipeline-node-meta';
 import type { PipelineFlowNode } from './pipeline-flow-node';
 
 const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
@@ -40,10 +41,6 @@ const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
   unreachable: 'personaPipeline.issueUnreachable',
 };
 
-function isNodeType(value: string): value is PipelineNodeType {
-  return (PIPELINE_NODE_TYPES as readonly string[]).includes(value);
-}
-
 export function PersonaPipelineEditor({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
   const query = usePersonaPipelineQuery(personaId);
@@ -52,7 +49,7 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
   if (personaId === null) {
     return <p className="text-sm text-muted-text" data-testid="pipeline-save-first">{t('personaPipeline.saveFirst')}</p>;
   }
-  if (query.isPending) return <p className="text-sm text-muted-text">{t('personaPipeline.paletteHint')}</p>;
+  if (query.isPending) return <p className="text-sm text-muted-text">{t('personaPipeline.loading')}</p>;
   if (query.isError || query.data === undefined || !query.data.ok) {
     return <p className="text-sm text-destructive" role="alert">{t('personaPipeline.loadError')}</p>;
   }
@@ -99,6 +96,15 @@ function PipelineForm({
     setStatus('idle');
   };
 
+  const addStep = (type: PipelineNodeType, anchorId: string | null, side: 'before' | 'after') => {
+    const next = insertPipelineNode(graph, type, t(ROLE_KEY[type]), anchorId, side);
+    setGraph(next);
+    setSelectedId(next.nodes[next.nodes.length - 1]?.id ?? null);
+    setFitKey((current) => current + 1);
+    setStatus('idle');
+  };
+  const hasPrevious = new Set(graph.edges.filter((edge) => edge.kind === 'forward').map((edge) => edge.target));
+
   const parsed = parsePersonaPipelineGraph(graph);
   const flowNodes: PipelineFlowNode[] = graph.nodes.map((node) => ({
     id: node.id,
@@ -108,6 +114,12 @@ function PipelineForm({
     data: {
       removeLabel: t('personaPipeline.removeNode'),
       onRemove: pending ? undefined : () => removeNode(node.id),
+      addBeforeLabel: t('personaPipeline.addBefore'),
+      onAddBefore: !pending && (node.type === 'schedule' || !hasPrevious.has(node.id))
+        ? (type: PipelineNodeType) => addStep(type, node.id, 'before')
+        : undefined,
+      addAfterLabel: t('personaPipeline.addAfter'),
+      onAddAfter: !pending && node.type !== 'schedule' ? (type: PipelineNodeType) => addStep(type, node.id, 'after') : undefined,
       nodeType: node.type,
       title: t(PIPELINE_NODE_LABEL[node.type]),
       botRole: node.config.botRole,
@@ -153,19 +165,21 @@ function PipelineForm({
       {status === 'saved' ? <p role="status" data-testid="pipeline-saved" className="text-sm text-success">{t('personaPipeline.saved')}</p> : null}
       {status === 'error' ? <p role="alert" className="text-sm text-destructive">{t('personaPipeline.saveError')}</p> : null}
       <div className="flex flex-col gap-4 lg:flex-row">
-        <PipelinePalette
-          disabled={pending}
-          onAdd={(type) => {
-            if (!isNodeType(type)) return;
-            const next = insertPipelineNode(graph, type, t(ROLE_KEY[type]), selectedId);
-            setGraph(next);
-            setSelectedId(next.nodes[next.nodes.length - 1]?.id ?? null);
-            setFitKey((current) => current + 1);
-            setStatus('idle');
-          }}
-        />
         <PipelineCanvas
           fitKey={fitKey}
+          toolbar={
+            <PipelineAddMenu onPick={(type) => addStep(type, null, 'before')}>
+              <button
+                type="button"
+                data-testid="pipeline-add-step"
+                disabled={pending}
+                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm font-semibold text-ink shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
+              >
+                <Plus className="size-4" aria-hidden />
+                {t('personaPipeline.addStep')}
+              </button>
+            </PipelineAddMenu>
+          }
           onRemoveNode={removeNode}
           nodes={flowNodes}
           edges={flowEdges}
@@ -174,10 +188,6 @@ function PipelineForm({
           onSelect={setSelectedId}
           onConnect={(source, target) => {
             setGraph((current) => connectPipelineNodes(current, source, target));
-            setStatus('idle');
-          }}
-          onAdd={(type, position) => {
-            setGraph((current) => addPipelineNode(current, type, t(ROLE_KEY[type]), position));
             setStatus('idle');
           }}
           onMove={(id, position) => {
