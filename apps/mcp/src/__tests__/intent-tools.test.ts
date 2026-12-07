@@ -187,6 +187,23 @@ describe('experiments', () => {
     expect(result.isError).toBe(false);
     expect(seen.find((request) => request.path.startsWith('/api/experiments'))?.path).toBe('/api/experiments?window=28d');
   });
+
+  it('narrows the prompt comparison to the requested persona', async () => {
+    const comparison = { success: true, window: '7d', truncated: false, accounts: [] };
+    const { call, seen } = setup({ 'GET /api/experiments': comparison });
+    const personaId = '11111111-2222-4333-8444-555555555555';
+    const result = await call('experiments', { action: 'results', personaId });
+    expect(result.isError).toBe(false);
+    expect(seen.find((request) => request.path.startsWith('/api/experiments'))?.path).toBe(`/api/experiments?personaId=${personaId}`);
+  });
+
+  it('rejects a malformed personaId before any request', async () => {
+    const comparison = { success: true, window: '7d', truncated: false, accounts: [] };
+    const { call, seen } = setup({ 'GET /api/experiments': comparison });
+    const result = await call('experiments', { action: 'results', personaId: 'not-a-uuid' });
+    expect(result.isError).toBe(true);
+    expect(seen.some((request) => request.path.startsWith('/api/experiments'))).toBe(false);
+  });
 });
 
 describe('malformed API payloads are reported, not turned into empty results', () => {
