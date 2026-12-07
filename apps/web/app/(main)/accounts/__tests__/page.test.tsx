@@ -14,16 +14,25 @@ vi.mock('next/image', () => ({
   default: ({ alt, ...props }: React.ComponentProps<'img'>) => <img alt={alt} {...props} />,
 }));
 
-vi.mock('@/lib/account-card-telemetry', () => ({
-  reportAccountDisconnectFailed: vi.fn(),
-  useAccountListErrorTelemetry: vi.fn(),
+vi.mock('@/lib/client-analytics', () => ({
+  trackClientEvent: vi.fn(),
 }));
+
+vi.mock('@/lib/account-card-telemetry', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/account-card-telemetry')>();
+  return {
+    ...actual,
+    reportAccountDisconnectFailed: vi.fn(),
+    reportAccountCardDisplay: vi.fn(),
+  };
+});
 
 vi.mock('@/lib/api', () => ({
   useYouTubeAccountsQuery: vi.fn(),
   useInstagramAccountsQuery: vi.fn(),
   useBlueskyAccountsQuery: vi.fn(),
   useLinkedinAccountsQuery: vi.fn(),
+  useSocialAccountsQuery: vi.fn(),
   useThreadsAccountsQuery: vi.fn(),
   useFacebookAccountsQuery: vi.fn(),
   useThreespeakAccountsQuery: vi.fn(),
@@ -156,8 +165,11 @@ vi.mock('@/components/account-card', () => ({
 }));
 
 import AccountsPage from '../page';
-import { reportAccountDisconnectFailed, useAccountListErrorTelemetry } from '@/lib/account-card-telemetry';
-import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
+import { ProviderAccountsSection } from '../provider-accounts-section';
+import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
+import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
+import { trackClientEvent } from '@/lib/client-analytics';
+import { useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery, useSocialAccountsQuery, useThreadsAccountsQuery, useFacebookAccountsQuery, useThreespeakAccountsQuery, useDisconnectAccountMutation } from '@/lib/api';
 import { useRumbleAccountsQuery, useTelegramAccountsQuery } from '@/lib/social-accounts-queries';
 import { useYouTubeOAuth } from '@/lib/oauth/google-handler';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
@@ -177,6 +189,26 @@ function createWrapper() {
   }
   Wrapper.displayName = 'AccountsWrapper';
   return Wrapper;
+}
+
+function failEveryAccountList(message: string): void {
+  const failed = { data: undefined, isLoading: false, error: new Error(message), refetch: vi.fn() } as never;
+  vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useInstagramAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useBlueskyAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useLinkedinAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useThreadsAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(usePinterestAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue(failed);
+  vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue(failed);
+}
+
+function listFailureEvents(): unknown[][] {
+  return vi.mocked(trackClientEvent).mock.calls.filter((call) => call[0] === ACCOUNT_LIST_FAILED_EVENT);
 }
 
 beforeEach(() => {
@@ -218,6 +250,7 @@ beforeEach(() => {
   vi.mocked(useFanvueOAuth).mockReturnValue(fanvueOAuth);
   vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useTelegramAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
+  vi.mocked(useSocialAccountsQuery, { partial: true }).mockReturnValue({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null, refetch: vi.fn() });
   vi.mocked(useLinkedInOAuth).mockReturnValue({
     startOAuth: vi.fn().mockResolvedValue(undefined),
     isLoading: false,
@@ -496,50 +529,68 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(reportAccountDisconnectFailed).toHaveBeenCalledWith('youtube', 'threw');
   });
 
-  it('reports a YouTube list failure', () => {
-    vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('list failed'),
-    });
+  it('emits one list-failure event when every section is mounted, and a second section adds none', () => {
+    failEveryAccountList('list failed');
+    const page = render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toEqual([
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'list failed' }],
+    ]);
+    page.unmount();
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('youtube', 'list failed');
+    render(
+      <ProviderAccountsSection
+        provider="youtube"
+        labelKey="accounts.youtubeLabel"
+        descriptionKey="accounts.youtubeDescription"
+        query={{ data: undefined, isLoading: false, error: new Error('second section failed'), refetch: vi.fn() }}
+        renderAccount={() => null}
+        onConnect={() => {}}
+      />,
+    );
+    expect(listFailureEvents()).toEqual([
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'list failed' }],
+    ]);
   });
 
-  it('reports a list failure for each other provider, including the message', () => {
-    vi.mocked(useInstagramAccountsQuery, { partial: true }).mockReturnValue({
+  it('reports no list failure when the account list loads', () => {
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(useSocialAccountsQuery).toHaveBeenCalled();
+    expect(listFailureEvents()).toEqual([]);
+  });
+
+  it('leaves list reporting to the page when only a section query carries an error', () => {
+    vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue({
       data: undefined,
       isLoading: false,
-      error: new Error('ig down'),
-    });
-    vi.mocked(useBlueskyAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('bsky down'),
-    });
-    vi.mocked(useLinkedinAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('li down'),
-    });
-    vi.mocked(useThreadsAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('threads down'),
-      refetch: vi.fn(),
-    });
-    vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('3speak down'),
+      error: new Error('section only failure'),
       refetch: vi.fn(),
     });
     render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('instagram', 'ig down');
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('bluesky', 'bsky down');
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('linkedin', 'li down');
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('threads', 'threads down');
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('3speak', '3speak down');
+    expect(useFacebookAccountsQuery).toHaveBeenCalled();
+    expect(listFailureEvents()).toEqual([]);
+  });
+
+  it('reports a later failure with a different message as its own event', () => {
+    failEveryAccountList('first outage');
+    const page = render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toHaveLength(1);
+    failEveryAccountList('second outage');
+    page.rerender(<AccountsPage />);
+    expect(listFailureEvents()).toEqual([
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'first outage' }],
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'second outage' }],
+    ]);
+  });
+
+  it('does not report the same failure again when the page is reopened', () => {
+    failEveryAccountList('reopened outage');
+    const page = render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toHaveLength(1);
+    page.unmount();
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toEqual([
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'reopened outage' }],
+    ]);
   });
 
   it('selects an Instagram account with the instagram provider id', () => {
@@ -843,17 +894,6 @@ describe('Facebook Pages accounts section', () => {
     expect(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).length).toBeGreaterThan(0);
   });
 
-  it('reports a list error for the facebook provider', () => {
-    vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('fb down'),
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('facebook', 'fb down');
-  });
-
   it('disables the connect button while the OAuth popup is opening', () => {
     vi.mocked(useFacebookOAuth).mockReturnValue({ ...facebookOAuth, isLoading: true });
     render(<AccountsPage />, { wrapper: createWrapper() });
@@ -1052,17 +1092,6 @@ describe('Pinterest accounts section', () => {
     expect(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).length).toBeGreaterThan(0);
   });
 
-  it('reports a list error for the pinterest provider', () => {
-    vi.mocked(usePinterestAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('pin down'),
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('pinterest', 'pin down');
-  });
-
   it('disables the connect button while the OAuth popup is opening', () => {
     vi.mocked(usePinterestOAuth).mockReturnValue({ ...pinterestOAuth, isLoading: true });
     render(<AccountsPage />, { wrapper: createWrapper() });
@@ -1143,17 +1172,6 @@ describe('Rumble accounts section', () => {
     expect(screen.getByText('My Channel')).toBeTruthy();
     expect(screen.getByText('chan-2')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).length).toBeGreaterThan(0);
-  });
-
-  it('reports a list error for the rumble provider', () => {
-    vi.mocked(useRumbleAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: false,
-      error: new Error('rumble down'),
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(useAccountListErrorTelemetry).toHaveBeenCalledWith('rumble', 'rumble down');
   });
 
   it('renders the dialog copy and starts closed with empty fields', async () => {

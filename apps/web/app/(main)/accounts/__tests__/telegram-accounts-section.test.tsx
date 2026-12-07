@@ -5,7 +5,6 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 vi.mock('@/lib/account-card-telemetry', () => ({
   reportAccountDisconnectFailed: vi.fn(),
   reportAccountCardDisplay: vi.fn(),
-  useAccountListErrorTelemetry: vi.fn(),
 }));
 
 vi.mock('@/lib/i18n/provider', () => {
