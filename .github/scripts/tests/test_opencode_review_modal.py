@@ -166,21 +166,30 @@ def test_the_modal_model_goes_first_and_is_not_part_of_the_fallback_race():
     assert "modal/" not in env["REVIEW_MODELS"]
 
 
-@pytest.mark.parametrize(
-    ("values", "expected"),
-    [({"MODAL_LLM_API_KEY": MODAL_KEY}, "first=own/model"), ({}, "first=")],
-)
-def test_pass_one_gives_modal_the_head_start_only_when_configured(tmp_path, values, expected):
+def test_pass_one_skips_head_start_when_only_half_the_modal_pair_is_set():
     run = step("Run OpenCode review (parallel race)")["run"]
     block = run[run.index('if [ -n "${MODAL_LLM_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
     result = subprocess.run(
         ["bash", "-c", f'set -euo pipefail\n{block}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
-        env=clean_env(REVIEW_PRIMARY_MODEL="own/model", **values),
+        env=clean_env(REVIEW_PRIMARY_MODEL="own/model", MODAL_LLM_API_KEY=MODAL_KEY),
         capture_output=True,
         text=True,
         check=True,
     )
-    assert result.stdout.splitlines()[-1] == expected
+    assert result.stdout.splitlines()[-1] == "first="
+
+
+def test_pass_one_skips_head_start_when_modal_is_not_configured():
+    run = step("Run OpenCode review (parallel race)")["run"]
+    block = run[run.index('if [ -n "${MODAL_LLM_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail\n{block}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
+        env=clean_env(REVIEW_PRIMARY_MODEL="own/model"),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[-1] == "first="
 
 
 def test_the_review_is_a_single_race_with_no_second_pass():

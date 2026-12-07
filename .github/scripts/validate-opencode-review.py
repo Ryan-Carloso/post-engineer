@@ -247,6 +247,10 @@ def main() -> int:
         "verify-review-grounding.py" in text,
     )
     check(
+        "modal health probed before the primary review model runs",
+        "review-modal-health.py" in text,
+    )
+    check(
         "grounding receives the changed-file list",
         "review.md review.verified.md --context pr-context.md --files pr-files.txt" in text,
     )

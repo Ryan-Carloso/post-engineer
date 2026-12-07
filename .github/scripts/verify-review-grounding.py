@@ -50,7 +50,12 @@ import sys
 from pathlib import Path
 from typing import NamedTuple
 
-FINDING_RE = re.compile(r"^###\s+(.+)$")
+# Only headings the review prompt defines as findings (### CRITICAL: …).
+# Free models often emit ### Section N: …; those must not count as findings.
+FINDING_RE = re.compile(
+    r"^###\s+((?:CRITICAL|MAJOR|MINOR)\s*:.*)$",
+    re.IGNORECASE,
+)
 LOCATION_LINE_RE = re.compile(r"^\*\*Location:\*\*\s*(.+?)\s*$")
 FENCE_OPEN_RE = re.compile(r"^```[a-zA-Z0-9+#.\-]*\s*$")
 SEVERITY_RE = re.compile(r"^(CRITICAL|MAJOR|MINOR)\b", re.IGNORECASE)
