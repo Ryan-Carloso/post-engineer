@@ -1,14 +1,14 @@
 const UNKNOWN_PATHS = ['/some-unknown', '/landing-v2'];
 
-const SIGNED_OUT_HREFS = ['/login', '/api-documentation.txt', '/landing'];
-const SIGNED_IN_HREFS = ['/', '/api-documentation.txt', '/landing'];
+const SIGNED_OUT_HREFS = ['/login', '/landing'];
+const SIGNED_IN_HREFS = ['/', '/api-documentation.txt'];
 
 function expectHttp404(path: string): void {
   cy.request({ url: path, failOnStatusCode: false }).its('status').should('eq', 404);
 }
 
 function expectNotFoundLinks(hrefs: string[]): void {
-  cy.contains('h1', 'Página não encontrada')
+  cy.contains('h1', 'Esse link não existe. O Post Engineer, sim.')
     .should('be.visible')
     .parent()
     .find('a')
@@ -39,7 +39,7 @@ describe('404 page — signed out', () => {
   });
 
   UNKNOWN_PATHS.forEach((path) => {
-    it(`answers ${path} with HTTP 404 and the sign-up, docs and landing links`, () => {
+    it(`answers ${path} with HTTP 404 and the sign-up and how-it-works links`, () => {
       expectHttp404(path);
 
       cy.visit(path, { failOnStatusCode: false });
@@ -57,7 +57,7 @@ describe('404 page — signed in', () => {
   });
 
   UNKNOWN_PATHS.forEach((path) => {
-    it(`answers ${path} with HTTP 404 and the dashboard, docs and landing links`, () => {
+    it(`answers ${path} with HTTP 404 and the dashboard and docs links`, () => {
       expectHttp404(path);
 
       cy.visit(path, { failOnStatusCode: false });
