@@ -1,0 +1,8 @@
+export const PERSONA_MEMORY_KINDS = ['learning', 'decision', 'note'] as const;
+export const PERSONA_MEMORY_CONTENT_MAX_LENGTH = 1000;
+export const PERSONA_MEMORY_SOURCE_MAX_LENGTH = 60;
+export const PERSONA_MEMORY_MAX_PER_PERSONA = 200;
+export const PERSONA_MEMORY_LIST_DEFAULT_LIMIT = 50;
+export const PERSONA_MEMORY_LIST_MAX_LIMIT = 200;
+export const PERSONA_CONTEXT_MEMORY_LIMIT = 30;
+export const PERSONA_CONTEXT_POST_LIMIT = 10;

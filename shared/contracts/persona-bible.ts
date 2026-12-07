@@ -14,7 +14,7 @@ import {
 
 export * from './persona-bible-limits.js';
 
-function hasControlCharacter(value: string, allowNewline: boolean): boolean {
+export function hasControlCharacter(value: string, allowNewline: boolean): boolean {
   for (let index = 0; index < value.length; index += 1) {
     const code = value.charCodeAt(index);
     if (allowNewline && code === 10) continue;

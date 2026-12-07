@@ -19,6 +19,7 @@ import { VIDEO_SCRIPT_STATUSES } from '@/lib/contracts/video-scripts';
 import { PIPELINE_ITEM_STATUSES } from '@/lib/contracts/persona-pipeline';
 import { SUBSCRIPTION_STATUSES } from '@/lib/access-status';
 import { PRIVACY_STATUSES } from '@/lib/types';
+import { PERSONA_MEMORY_KINDS } from '@/lib/contracts/persona-memory';
 
 interface SnapshotTable {
   constraints: Record<string, string>;
@@ -64,6 +65,7 @@ function parseEnumChecks(): Map<string, EnumCheck> {
 }
 
 const EXPECTED: Record<string, readonly string[]> = {
+  persona_memories_kind_check: PERSONA_MEMORY_KINDS,
   video_scripts_status_check: VIDEO_SCRIPT_STATUSES,
   persona_pipeline_items_status_check: PIPELINE_ITEM_STATUSES,
   social_accounts_provider_check: SOCIAL_PROVIDERS,

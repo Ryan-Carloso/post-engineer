@@ -40,6 +40,8 @@ export const ERROR_CODES = {
   SCRIPT_SOURCE_UNVERIFIED: 'SCRIPT_SOURCE_UNVERIFIED',
   SCRIPT_SOURCES_MISSING: 'SCRIPT_SOURCES_MISSING',
   SCRIPT_APPROVAL_OWNER_ONLY: 'SCRIPT_APPROVAL_OWNER_ONLY',
+  PERSONA_MEMORY_NOT_FOUND: 'PERSONA_MEMORY_NOT_FOUND',
+  PERSONA_MEMORY_LIMIT_REACHED: 'PERSONA_MEMORY_LIMIT_REACHED',
   PIPELINE_ITEM_NOT_FOUND: 'PIPELINE_ITEM_NOT_FOUND',
   PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
 } as const;
@@ -90,6 +92,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   SCRIPT_SOURCES_MISSING: 'This script has no verified sources, so it cannot be approved. Reject it and write it again with sources.',
   SCRIPT_APPROVAL_OWNER_ONLY:
     'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.',
+  PERSONA_MEMORY_NOT_FOUND: 'Unknown persona memory.',
+  PERSONA_MEMORY_LIMIT_REACHED: 'This persona already has {limit} memories. Delete or merge old ones before you add more.',
   PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',
   PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
 };

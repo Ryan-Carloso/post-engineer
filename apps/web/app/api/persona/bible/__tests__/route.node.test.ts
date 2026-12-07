@@ -123,7 +123,7 @@ describe('GET /api/persona/bible', () => {
     expect(res.status).toBe(200);
     expect(GetPersonaBibleResponseSchema.safeParse(body).success).toBe(true);
     expect(body).toEqual({ success: true, bible: BIBLE, bibleUpdatedAt: STORED_AT });
-    expect(selects).toEqual(['id, bible, bible_updated_at']);
+    expect(selects).toEqual(['id, name, bible, bible_updated_at']);
     expect(eqCalls).toEqual([['id', PERSONA_ID], ['user_id', USER_ID]]);
   });
 

@@ -21,6 +21,7 @@ const ACTIONS: Record<string, string[]> = {
   personas: ['list', 'get', 'create', 'update', 'delete', 'get_pipeline', 'set_pipeline'],
   persona_media: ['get_card', 'render_prompt'],
   persona_bible: ['get', 'set'],
+  persona_memory: ['context', 'list', 'add', 'update', 'delete'],
   accounts: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'],
   tool_config: ['get', 'save'],
   schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot', 'retry_slot'],
@@ -55,7 +56,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 13 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 14 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 

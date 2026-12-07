@@ -2,15 +2,19 @@ import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
-import { isUuid } from '@/lib/schedule-slot-id';
+import {
+  checkPersonaScope,
+  isMachineCaller,
+  personaNotFound,
+  personaRouteSession,
+  personaValidationError,
+} from '@/lib/persona-route-auth';
 import {
   PERSONA_BIBLE_MAX_BYTES,
   isPersonaBibleEmpty,
@@ -18,6 +22,7 @@ import {
   type PersonaBible,
 } from '@/lib/contracts/persona-bible';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
+import { loadPersonaBible } from '@/lib/persona-bible-store';
 
 const GET_ROUTE = 'GET /api/persona/bible';
 const PUT_ROUTE = 'PUT /api/persona/bible';
@@ -29,71 +34,20 @@ interface Caller {
   personaIds: string[] | null;
 }
 
-interface StoredBible {
-  bible: PersonaBible | null;
-  bibleUpdatedAt: string | null;
-}
-
-function validationError(route: string, message: string, field: string): NextResponse {
-  return apiErrorResponse(400, message, { route, code: ERROR_CODES.VALIDATION_FAILED, field });
-}
-
-function personaNotFound(route: string): NextResponse {
-  return apiErrorResponse(404, 'Persona not found.', { route, code: ERROR_CODES.PERSONA_NOT_FOUND, field: 'personaId' });
-}
+const validationError = personaValidationError;
 
 async function authenticate(request: Request, route: string, write: boolean): Promise<Caller | NextResponse> {
-  const session = await requireSupabaseSession(request);
-  if (session.error || !session.auth) {
-    return session.error ?? apiErrorResponse(401, 'Authentication required.', { route });
-  }
-  const auth = session.auth;
+  const auth = await personaRouteSession(request, route);
+  if (auth instanceof NextResponse) return auth;
   const profile = write ? RATE_LIMITS.personaWrite : profileForCaller(auth, CALLER_RATE_LIMITS.personaBible);
   const limited = await applyRateLimit(request, profile, auth.userId);
   if (limited) return limited;
-  const supabase =
-    auth.isApiKey === true || auth.isOAuth === true
-      ? createSupabaseServiceClient()
-      : await createSupabaseServerClient();
+  const supabase = isMachineCaller(auth) ? createSupabaseServiceClient() : await createSupabaseServerClient();
   return { userId: auth.userId, supabase, personaIds: auth.personaIds ?? null };
 }
 
 function checkPersonaId(caller: Caller, personaId: unknown, route: string): string | NextResponse {
-  if (typeof personaId !== 'string' || personaId.length === 0) {
-    return validationError(route, 'personaId is required.', 'personaId');
-  }
-  if (!isUuid(personaId)) return validationError(route, 'personaId must be a UUID.', 'personaId');
-  if (!isPersonaAllowed(caller.personaIds, personaId)) {
-    return apiErrorResponse(403, 'This API key cannot access this persona.', {
-      route,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-      field: 'personaId',
-    });
-  }
-  return personaId;
-}
-
-async function loadStoredBible(caller: Caller, personaId: string, route: string): Promise<StoredBible | NextResponse> {
-  const { data, error } = await caller.supabase
-    .from('personas')
-    .select('id, bible, bible_updated_at')
-    .eq('id', personaId)
-    .eq('user_id', caller.userId)
-    .maybeSingle();
-  if (error) {
-    logger.error('[api/persona/bible] persona lookup failed', { personaId, code: error.code });
-    return apiErrorResponse(500, 'Failed to load persona.', { route, code: ERROR_CODES.INTERNAL_ERROR });
-  }
-  if (data === null) return personaNotFound(route);
-  const stored: unknown = data.bible;
-  const bibleUpdatedAt = typeof data.bible_updated_at === 'string' ? data.bible_updated_at : null;
-  if (stored === null || stored === undefined) return { bible: null, bibleUpdatedAt };
-  const parsed = parsePersonaBibleValue(stored, 'bible');
-  if (!parsed.ok) {
-    logger.error('[api/persona/bible] stored bible failed validation', { personaId, problem: parsed.error });
-    return apiErrorResponse(500, 'The stored persona bible is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
-  }
-  return { bible: parsed.value, bibleUpdatedAt };
+  return checkPersonaScope(caller.personaIds, personaId, route);
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -104,7 +58,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const personaId = checkPersonaId(caller, query.query.personaId, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
 
-  const loaded = await loadStoredBible(caller, personaId, GET_ROUTE);
+  const loaded = await loadPersonaBible(caller.supabase, caller.userId, personaId, GET_ROUTE);
   if (loaded instanceof NextResponse) return loaded;
   return NextResponse.json({ success: true, bible: loaded.bible, bibleUpdatedAt: loaded.bibleUpdatedAt });
 }

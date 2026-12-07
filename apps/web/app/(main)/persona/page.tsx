@@ -11,6 +11,7 @@ import { personaFormSchema } from '@/lib/persona-schema';
 import { useI18n } from '@/lib/i18n/provider';
 import { PersonaIdentityCardSection } from './persona-identity-card-section';
 import { PersonaBibleSection } from './persona-bible-section';
+import { PersonaMemorySection } from './persona-memory-section';
 import { PersonaPipelineEditor } from './pipeline/persona-pipeline-editor';
 import { PersonaPreferencesSection } from './persona-preferences-section';
 import { PersonaPublishingAccountsSection } from './persona-publishing-accounts-section';
@@ -117,6 +118,7 @@ const PersonaPageContent = () => {
             <PersonaAvatarSection />
           </section>
           <PersonaIdentityCardSection personaId={editingPersonaId} />
+          <PersonaMemorySection key={`memory-${editingPersonaId ?? 'new'}`} personaId={editingPersonaId} />
           <PersonaPreferencesSection />
           <PersonaPublishingAccountsSection personaId={editingPersonaId ?? undefined} />
           <PersonaSubmit editId={editId} />
