@@ -26,13 +26,13 @@ const FEATURE_ICONS: Record<PublicFeature, ReactNode> = {
   metrics: <ChartBar className="size-5 text-[#6366f1]" />,
 };
 
-const FEATURE_KEYS: Record<PublicFeature, { title: string; hint: string }> = {
+const FEATURE_KEYS = {
   personas: { title: 'featurePersonas', hint: 'featurePersonasHint' },
   'persona-bible': { title: 'featureBible', hint: 'featureBibleHint' },
   'video-pipeline': { title: 'featurePipeline', hint: 'featurePipelineHint' },
   approval: { title: 'featureApproval', hint: 'featureApprovalHint' },
   metrics: { title: 'featureMetrics', hint: 'featureMetricsHint' },
-};
+} as const satisfies Record<PublicFeature, { title: string; hint: string }>;
 
 const DIFFERENTIATORS = PUBLIC_FEATURES.map((feature) => ({
   feature,

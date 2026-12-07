@@ -56,9 +56,9 @@ export default function AccountsPage(): React.ReactElement {
 function MetaRestrictedNotice(): ReactNode {
   const { t } = useI18n();
   return (
-    <section data-testid="meta-restricted-notice" className="rounded-2xl bg-amber-50 px-4 py-3 ring-1 ring-amber-200">
-      <p className="text-sm font-semibold text-amber-900">{t('accounts.metaRestrictedTitle')}</p>
-      <p className="mt-1 text-sm text-amber-800">
+    <section data-testid="meta-restricted-notice" className="rounded-2xl bg-warning-soft px-4 py-3 ring-1 ring-hairline">
+      <p className="text-sm font-semibold text-warning">{t('accounts.metaRestrictedTitle')}</p>
+      <p className="mt-1 text-sm text-ink-soft">
         {t('accounts.metaRestrictedHint')}{' '}
         <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
           WhatsApp
