@@ -55,6 +55,7 @@ function visitEdit(): void {
     }
   });
   cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Ana Bible');
+  cy.get('[data-testid="persona-tab-bible"]').filter(':visible').click();
 }
 
 function field(name: string): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {
@@ -99,7 +100,7 @@ describe('Persona — bible', () => {
     cy.wait('@getBible');
     field('summary').should('have.value', 'Ana, 29, ex-bancária que explica dinheiro sem jargão.');
     field('catchphrases').should('have.value', 'dinheiro parado é dinheiro triste\npague-se primeiro');
-    cy.contains('Salva em').scrollIntoView().should('be.visible');
+    cy.get('[data-testid="persona-bible"]').filter(':visible').contains('Salva em').scrollIntoView().should('be.visible');
   });
 
   it('clears the bible when every field is emptied', () => {

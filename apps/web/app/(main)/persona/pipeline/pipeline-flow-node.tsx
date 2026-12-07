@@ -1,0 +1,49 @@
+'use client';
+
+import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { cn } from '@/lib/utils';
+import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
+
+interface PipelineFlowData extends Record<string, unknown> {
+  nodeType: PipelineNodeType;
+  title: string;
+  botRole: string;
+  readyLabel: string;
+  claimedLabel: string;
+  claimed: number;
+}
+
+export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
+
+export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
+  ideas: 'bg-event-purple',
+  script: 'bg-event-blue',
+  human_approval: 'bg-event-yellow',
+  generate: 'bg-event-red',
+  edit: 'bg-event-orange',
+  schedule: 'bg-event-green',
+};
+
+function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
+  return (
+    <div data-testid={`pipeline-node-${id}`} className={cn('w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
+      <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
+      <Handle type="target" position={Position.Left} />
+      <div className="space-y-2 px-3 py-2.5">
+        <div>
+          <p className="text-sm font-semibold text-ink">{data.title}</p>
+          <p className="text-xs text-muted-text">{data.botRole}</p>
+        </div>
+        <div className="flex flex-wrap gap-1.5 text-[11px]">
+          <span className="rounded-full bg-muted px-2 py-0.5 text-muted-text">{data.readyLabel}</span>
+          {data.claimed > 0 ? (
+            <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
+          ) : null}
+        </div>
+      </div>
+      <Handle type="source" position={Position.Right} />
+    </div>
+  );
+}
+
+export const pipelineNodeTypes = { pipeline: PipelineFlowCard };

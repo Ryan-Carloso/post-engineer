@@ -95,7 +95,7 @@ describe('McpDocsSection', () => {
     ]);
     const ACTIONS: Record<string, string> = {
       publish_video: 'from_file · create_upload · complete_upload · publish_upload · publish_existing',
-      personas: 'list · get · create · update · delete',
+      personas: 'list · get · create · update · delete · get_pipeline · set_pipeline',
       persona_media: 'get_card · render_prompt',
       persona_bible: 'get · set',
       accounts: 'list · connect · disconnect · get_persona_publishing · set_persona_publishing · list_boards',
@@ -106,7 +106,7 @@ describe('McpDocsSection', () => {
       scripts: 'create · list · get · review · next · release',
       experiments: 'results',
       prompts: 'list · get · create · update · delete · versions · restore',
-      pipeline_posts: 'create · list · update_status',
+      pipeline_posts: 'create · list · update_status · enqueue · claim · submit · reject',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {
       const card = [...grid.querySelectorAll('p.font-bold')].find((p) => p.textContent === tool)?.parentElement;

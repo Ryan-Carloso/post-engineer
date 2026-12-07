@@ -1,0 +1,199 @@
+import '@testing-library/jest-dom/vitest';
+import type { ReactNode } from 'react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { enDictionary, ptDictionary } from '@/lib/i18n';
+import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
+import { PersonaPipelineEditor } from '../persona-pipeline-editor';
+
+const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'pt' }));
+
+vi.mock('@xyflow/react', () => ({
+  ReactFlow: ({
+    nodes,
+    onNodeClick,
+    children,
+  }: {
+    nodes?: Array<{ id: string }>;
+    onNodeClick?: (event: unknown, node: { id: string }) => void;
+    children?: ReactNode;
+  }) => (
+    <div data-testid="pipeline-flow">
+      {nodes?.map((node) => (
+        <button key={node.id} type="button" onClick={(event) => onNodeClick?.(event, node)}>
+          {node.id}
+        </button>
+      ))}
+      {children}
+    </div>
+  ),
+  Background: () => null,
+  Controls: () => <div data-testid="pipeline-zoom" />,
+  MiniMap: () => <div data-testid="pipeline-minimap" />,
+  Handle: () => null,
+  Position: { Left: 'left', Right: 'right' },
+  BackgroundVariant: { Dots: 'dots' },
+}));
+
+vi.mock('@/lib/i18n/provider', () => ({
+  useI18n: () => {
+    const dictionary = locale.value === 'pt' ? ptDictionary : enDictionary;
+    return {
+      locale: locale.value,
+      t: (key: string, vars?: Record<string, string | number>) => {
+        const [section, name] = key.split('.');
+        const template = (dictionary as unknown as Record<string, Record<string, string>>)[section]?.[name] ?? key;
+        return template.replace(/\{(\w+)\}/g, (_match, variable: string) => String(vars?.[variable] ?? ''));
+      },
+    };
+  },
+}));
+
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+
+function renderEditor() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={client}>
+      <PersonaPipelineEditor personaId={PERSONA_ID} />
+    </QueryClientProvider>,
+  );
+}
+
+describe('PersonaPipelineEditor', () => {
+  beforeEach(() => {
+    locale.value = 'en';
+    const stored = defaultPersonaPipelineGraph();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          const body = JSON.parse(String(init.body)) as { nodes: unknown; edges: unknown };
+          return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        }
+        return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 0 } } });
+      }),
+    );
+  });
+
+  it('shows the six node types, the minimap and a valid default graph', async () => {
+    renderEditor();
+    expect(await screen.findByTestId('pipeline-palette-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
+    expect(screen.getByTestId('pipeline-palette-ideas')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-palette-script')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-palette-human_approval')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-palette-generate')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-palette-edit')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-zoom')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+    expect(screen.getByTestId('pipeline-version')).toHaveTextContent(enDictionary.personaPipeline.unsaved);
+  });
+
+  it('saves the graph and disables the button while the request is pending', async () => {
+    let release: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (_url: string, init?: RequestInit) => {
+        if (init?.method === 'PUT') {
+          await gate;
+          const body = JSON.parse(String(init.body)) as { nodes: unknown[]; edges: unknown };
+          return Response.json({ success: true, version: 3, nodes: body.nodes, edges: body.edges });
+        }
+        const stored = defaultPersonaPipelineGraph();
+        return Response.json({ success: true, version: 1, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      }),
+    );
+    renderEditor();
+    const save = await screen.findByTestId('pipeline-save');
+    fireEvent.click(save);
+    await waitFor(() => expect(save).toBeDisabled());
+    expect(save).toHaveTextContent(enDictionary.personaPipeline.saving);
+    expect(screen.getByTestId('pipeline-palette-ideas')).toBeDisabled();
+    release?.();
+    await waitFor(() => expect(screen.getByTestId('pipeline-saved')).toHaveTextContent(enDictionary.personaPipeline.saved));
+  });
+
+  it('blocks save after the schedule node is removed', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'schedule' }));
+    fireEvent.click(screen.getByTestId('pipeline-remove-node'));
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.issueSchedule);
+    expect(screen.getByTestId('pipeline-save')).toBeDisabled();
+  });
+
+  it('edits the reject target with the shared select, not a native one', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'approve-cut' }));
+    expect(screen.getByTestId('pipeline-reject-target')).toHaveAttribute('role', 'combobox');
+    expect(document.querySelector('select')).toBeNull();
+  });
+
+  it('uses the Portuguese labels', async () => {
+    locale.value = 'pt';
+    renderEditor();
+    expect(await screen.findByTestId('pipeline-palette-ideas')).toHaveTextContent(ptDictionary.personaPipeline.nodeIdeas);
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(ptDictionary.personaPipeline.valid);
+    expect(screen.getByTestId('pipeline-save')).toHaveTextContent(ptDictionary.personaPipeline.save);
+  });
+
+  it('asks for a saved persona and shows a load error', async () => {
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <PersonaPipelineEditor personaId={null} />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('pipeline-save-first')).toHaveTextContent(enDictionary.personaPipeline.saveFirst);
+
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ success: false }, { status: 500 })));
+    renderEditor();
+    expect(await screen.findByRole('alert')).toHaveTextContent(enDictionary.personaPipeline.loadError);
+  });
+
+  it('shows the saved version and a Portuguese save failure', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const stored = defaultPersonaPipelineGraph();
+      if (init?.method === 'PUT') return Response.json({ success: false }, { status: 500 });
+      return Response.json({ success: true, version: 7, nodes: stored.nodes, edges: stored.edges, counts: {} });
+    }));
+    renderEditor();
+    expect(await screen.findByTestId('pipeline-version')).toHaveTextContent('v7');
+    fireEvent.click(screen.getByTestId('pipeline-save'));
+    expect(await screen.findByRole('alert')).toHaveTextContent(enDictionary.personaPipeline.saveError);
+
+    locale.value = 'pt';
+    renderEditor();
+    fireEvent.click(await screen.findAllByTestId('pipeline-save').then((buttons) => buttons[1] ?? buttons[0]));
+    expect((await screen.findAllByRole('alert')).at(-1)).toHaveTextContent(ptDictionary.personaPipeline.saveError);
+  });
+
+  it('adds a node and writes the edited role into the save body', async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const stored = defaultPersonaPipelineGraph();
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body));
+        bodies.push(body);
+        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+      }
+      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 2 } } });
+    }));
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'ideas' }));
+    fireEvent.change(screen.getByTestId('pipeline-bot-role'), { target: { value: 'Researcher' } });
+    fireEvent.change(screen.getByTestId('pipeline-lease'), { target: { value: '1.5' } });
+    fireEvent.change(screen.getByTestId('pipeline-lease'), { target: { value: '20' } });
+    fireEvent.click(screen.getByTestId('pipeline-save'));
+    await screen.findByTestId('pipeline-saved');
+    const saved = bodies.at(-1) as { nodes: Array<{ id: string; config: { botRole: string; claimLeaseMinutes: number } }> };
+    expect(saved.nodes.find((node) => node.id === 'ideas')?.config).toMatchObject({ botRole: 'Researcher', claimLeaseMinutes: 20 });
+    fireEvent.click(screen.getByTestId('pipeline-palette-script'));
+    expect(await screen.findByRole('button', { name: 'script' })).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.issueStart);
+    expect(screen.getByTestId('pipeline-save')).toBeDisabled();
+  });
+});

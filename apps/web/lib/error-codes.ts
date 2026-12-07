@@ -40,6 +40,8 @@ export const ERROR_CODES = {
   SCRIPT_SOURCE_UNVERIFIED: 'SCRIPT_SOURCE_UNVERIFIED',
   SCRIPT_SOURCES_MISSING: 'SCRIPT_SOURCES_MISSING',
   SCRIPT_APPROVAL_OWNER_ONLY: 'SCRIPT_APPROVAL_OWNER_ONLY',
+  PIPELINE_ITEM_NOT_FOUND: 'PIPELINE_ITEM_NOT_FOUND',
+  PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -88,6 +90,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   SCRIPT_SOURCES_MISSING: 'This script has no verified sources, so it cannot be approved. Reject it and write it again with sources.',
   SCRIPT_APPROVAL_OWNER_ONLY:
     'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.',
+  PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',
+  PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
 };
 
 export function errorMessage(code: ErrorCode): string {

@@ -672,6 +672,75 @@
       }
     }
   ],
+  "personas.get_pipeline": [
+    {
+      "args": {
+        "action": "get_pipeline",
+        "persona": "11111111-1111-4111-8111-111111111111"
+      }
+    }
+  ],
+  "personas.set_pipeline": [
+    {
+      "args": {
+        "action": "set_pipeline",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "nodes": [
+          {
+            "id": "ideas",
+            "type": "ideas",
+            "position": { "x": 0, "y": 0 },
+            "config": { "botRole": "Ideator", "tool": "", "claimLeaseMinutes": 15, "captions": false }
+          },
+          {
+            "id": "schedule",
+            "type": "schedule",
+            "position": { "x": 280, "y": 0 },
+            "config": { "botRole": "Publisher", "tool": "", "claimLeaseMinutes": 15, "captions": false }
+          }
+        ],
+        "edges": [
+          { "id": "forward", "source": "ideas", "target": "schedule", "kind": "forward" }
+        ]
+      }
+    }
+  ],
+  "pipeline_posts.enqueue": [
+    {
+      "args": {
+        "action": "enqueue",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "text": "Morning routine"
+      }
+    }
+  ],
+  "pipeline_posts.claim": [
+    {
+      "args": {
+        "action": "claim",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "nodeId": "ideas"
+      }
+    }
+  ],
+  "pipeline_posts.submit": [
+    {
+      "args": {
+        "action": "submit",
+        "itemId": "33333333-3333-4333-8333-333333333333",
+        "text": "The approved cut"
+      }
+    }
+  ],
+  "pipeline_posts.reject": [
+    {
+      "args": {
+        "action": "reject",
+        "itemId": "33333333-3333-4333-8333-333333333333",
+        "comment": "Cut the intro"
+      }
+    }
+  ],
   "persona_bible.set": [
     {
       "args": {
