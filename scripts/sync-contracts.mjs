@@ -1,10 +1,28 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const sharedDir = join(root, 'shared', 'contracts');
 const checkOnly = process.argv.includes('--check');
+
+function linkContractZod() {
+  const pkg = join(root, 'apps', 'web', 'package.json');
+  if (!existsSync(pkg)) return;
+  const zodDir = dirname(createRequire(pkg).resolve('zod'));
+  const destDir = join(root, 'shared', 'node_modules');
+  const dest = join(destDir, 'zod');
+  mkdirSync(destDir, { recursive: true });
+  if (existsSync(dest)) {
+    if (!lstatSync(dest).isSymbolicLink()) return;
+    if (realpathSync(dest) === realpathSync(zodDir)) return;
+    unlinkSync(dest);
+  }
+  symlinkSync(zodDir, dest, 'dir');
+}
+
+linkContractZod();
 
 const targets = [
   join(root, 'apps', 'web', 'lib', 'contracts'),

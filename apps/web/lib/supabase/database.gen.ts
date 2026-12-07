@@ -219,6 +219,81 @@ export interface Database {
         };
         Relationships: [];
       };
+      persona_pipeline_items: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        pipeline_version: number;
+        node_id: string;
+        status: 'ready' | 'claimed' | 'done' | 'failed';
+        claim_expires_at: string | null;
+        loop_count: number;
+        reject_comments: Json;
+        output: Json | null;
+        created_at: string;
+        updated_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        pipeline_version: number;
+        node_id: string;
+        status?: 'ready' | 'claimed' | 'done' | 'failed';
+        claim_expires_at?: string | null;
+        loop_count?: number;
+        reject_comments?: Json;
+        output?: Json | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        pipeline_version?: number;
+        node_id?: string;
+        status?: 'ready' | 'claimed' | 'done' | 'failed';
+        claim_expires_at?: string | null;
+        loop_count?: number;
+        reject_comments?: Json;
+        output?: Json | null;
+        created_at?: string;
+        updated_at?: string;
+        };
+        Relationships: [];
+      };
+      persona_pipelines: {
+        Row: {
+        id: string;
+        user_id: string;
+        persona_id: string;
+        version: number;
+        nodes: Json;
+        edges: Json;
+        created_at: string;
+        };
+        Insert: {
+        id?: string;
+        user_id: string;
+        persona_id: string;
+        version: number;
+        nodes: Json;
+        edges: Json;
+        created_at?: string;
+        };
+        Update: {
+        id?: string;
+        user_id?: string;
+        persona_id?: string;
+        version?: number;
+        nodes?: Json;
+        edges?: Json;
+        created_at?: string;
+        };
+        Relationships: [];
+      };
       persona_prompts: {
         Row: {
         persona_id: string;

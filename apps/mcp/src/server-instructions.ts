@@ -23,7 +23,7 @@ export const POINTER_HISTORY =
   'posts (action: list) lists posts with their publish status.';
 
 export const POINTER_PIPELINE =
-  'Pipeline posts are content an agent made elsewhere: pipeline_posts (action: create) starts one, pipeline_posts (action: update_status) moves it, pipeline_posts (action: list) reads it. This server never generates media. A missing persona permission returns 403 and the post stays where it is.';
+  'Pipeline posts are content an agent made elsewhere: pipeline_posts (action: create) starts one, pipeline_posts (action: update_status) moves it, pipeline_posts (action: list) reads it. The persona pipeline graph is personas (action: get_pipeline and set_pipeline). pipeline_posts (action: enqueue) puts an item on the start node, pipeline_posts (action: claim) takes the next item at a node, pipeline_posts (action: submit) moves it forward and pipeline_posts (action: reject) sends it back with a comment. This server never generates media. A missing persona permission returns 403 and the post stays where it is.';
 
 const ROUTING_POINTERS = [POINTER_PERSONA_ACCOUNTS, POINTER_IMAGES, POINTER_POSTS_SCHEDULES, POINTER_HISTORY, POINTER_PIPELINE];
 

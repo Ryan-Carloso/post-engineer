@@ -5,14 +5,14 @@ import { findRepoRoot } from '@/test/repo-root';
 import { PERSONA_MEMORY_CONTENT_MAX_LENGTH, PERSONA_MEMORY_KINDS, PERSONA_MEMORY_SOURCE_MAX_LENGTH } from '@/lib/contracts/persona-memory';
 
 const root = findRepoRoot(import.meta.url);
-const sql = readFileSync(join(root, 'supabase', 'migrations', '113_persona-memories.sql'), 'utf8');
+const sql = readFileSync(join(root, 'supabase', 'migrations', '114_persona-memories.sql'), 'utf8');
 const readme = readFileSync(join(root, 'supabase', 'README.md'), 'utf8');
 const ci = readFileSync(join(root, '.github', 'workflows', 'ci.yml'), 'utf8');
 const snapshot = JSON.parse(readFileSync(join(root, 'supabase', 'schema.snapshot.json'), 'utf8')) as {
   tables: Record<string, { columns: Array<{ name: string; type: string; notNull: boolean }>; constraints: Record<string, string> }>;
 };
 
-describe('supabase/migrations/113_persona-memories.sql', () => {
+describe('supabase/migrations/114_persona-memories.sql', () => {
   it('creates the table idempotently and guards every constraint', () => {
     expect(sql).toContain('create table if not exists public.persona_memories');
     for (const name of ['persona_id_fkey', 'kind_check', 'content_check', 'source_check']) {
@@ -35,7 +35,7 @@ describe('supabase/migrations/113_persona-memories.sql', () => {
   });
 
   it('is documented, checked in CI and in the snapshot', () => {
-    expect(readme).toContain('`migrations/113_persona-memories.sql`');
+    expect(readme).toContain('`migrations/114_persona-memories.sql`');
     expect(ci).toContain('scripts/db/check-persona-memories.sql');
     const columns = snapshot.tables.persona_memories?.columns.map((column) => column.name);
     expect(columns).toEqual(['id', 'persona_id', 'user_id', 'kind', 'content', 'source', 'pinned', 'created_at', 'updated_at']);

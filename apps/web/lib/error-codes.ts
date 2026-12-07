@@ -42,6 +42,8 @@ export const ERROR_CODES = {
   SCRIPT_APPROVAL_OWNER_ONLY: 'SCRIPT_APPROVAL_OWNER_ONLY',
   PERSONA_MEMORY_NOT_FOUND: 'PERSONA_MEMORY_NOT_FOUND',
   PERSONA_MEMORY_LIMIT_REACHED: 'PERSONA_MEMORY_LIMIT_REACHED',
+  PIPELINE_ITEM_NOT_FOUND: 'PIPELINE_ITEM_NOT_FOUND',
+  PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -92,6 +94,8 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
     'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.',
   PERSONA_MEMORY_NOT_FOUND: 'Unknown persona memory.',
   PERSONA_MEMORY_LIMIT_REACHED: 'This persona already has {limit} memories. Delete or merge old ones before you add more.',
+  PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',
+  PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
 };
 
 export function errorMessage(code: ErrorCode): string {

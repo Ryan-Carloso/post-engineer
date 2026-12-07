@@ -52,6 +52,7 @@
     "@ui-sdk/core": "0.1.0-beta.17",
     "@ui-sdk/react": "0.1.0-beta.17",
     "@vercel/analytics": "^2.0.1",
+    "@xyflow/react": "13.0.2",
     "aws4fetch": "1.0.20",
     "axios": "^1.21.1",
     "class-variance-authority": "^0.7.1",

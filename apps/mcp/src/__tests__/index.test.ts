@@ -18,7 +18,7 @@ vi.mock('../analytics.js', async (importOriginal) => {
 });
 
 const ACTIONS: Record<string, string[]> = {
-  personas: ['list', 'get', 'create', 'update', 'delete'],
+  personas: ['list', 'get', 'create', 'update', 'delete', 'get_pipeline', 'set_pipeline'],
   persona_media: ['get_card', 'render_prompt'],
   persona_bible: ['get', 'set'],
   persona_memory: ['context', 'list', 'add', 'update', 'delete'],
@@ -31,7 +31,7 @@ const ACTIONS: Record<string, string[]> = {
   experiments: ['results'],
   prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore', 'personas', 'link_personas'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
-  pipeline_posts: ['create', 'list', 'update_status'],
+  pipeline_posts: ['create', 'list', 'update_status', 'enqueue', 'claim', 'submit', 'reject'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 
