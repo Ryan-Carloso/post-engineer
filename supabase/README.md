@@ -258,19 +258,19 @@ deploy) — marks the previously dashboard-applied migrations as applied so
 the first `db push` only picks up genuinely new files:
 
 ```bash
-# Roda na sua máquina (não no CI nem na VPS), uma única vez, antes do
-# primeiro deploy automático. Marca como aplicadas no histórico as migrations
-# que já foram aplicadas manualmente pelo dashboard, sem rodar o SQL delas.
-# Não precisa de `supabase link` nem de access token para este passo.
-# (Versões são argumentos posicionais — não existe flag --version no repair.)
+# Run on your machine (not in CI or on the VPS), once, before the first
+# automated deploy. Marks migrations that were already applied manually in the
+# dashboard as applied in the history, without running their SQL.
+# This step does not need `supabase link` or an access token.
+# (Versions are positional arguments — there is no --version flag on repair.)
 supabase migration repair --status applied 001 002 003 004 005 \
   --db-url "postgresql://postgres:<DB_PASSWORD>@db.<PROJECT_REF>.supabase.co:5432/postgres"
 ```
 - `<DB_PASSWORD>`: Supabase Dashboard → Project Settings → Database
-  (se perdeu, dá para resetar lá). Se a senha tiver caracteres especiais
-  (`@`, `/`, `:`…), use a forma percent-encoded na URL (`@` → `%40`).
+  (reset there if you lost it). If the password has special characters
+  (`@`, `/`, `:`…), use the percent-encoded form in the URL (`@` → `%40`).
 - `<PROJECT_REF>`: Dashboard → Project Settings → General → Reference ID
-  (o `<ref>` de `https://<ref>.supabase.co`).
+  (the `<ref>` in `https://<ref>.supabase.co`).
 
 (All statements are idempotent, so skipping the repair is safe — the first
 push would just re-apply everything as no-ops.)
