@@ -256,7 +256,7 @@ export const ptDictionary = {
     mockApprovalHint: 'nada publica sem revisar',
     mockScheduleHint: 'publica sozinho',
     platformsTitle: 'Redes que você conecta hoje',
-    platformsNote: 'Redes abertas para alcançar e Fanvue para monetizar.',
+    platformsNote: 'Redes.',
     metaNote: 'Instagram, Threads ou Facebook? A Meta ainda não nos aprovou para produção — chame no WhatsApp que habilitamos manualmente.',
     howBadge: 'Como funciona',
     howTitle: 'Da persona ao post no ar',

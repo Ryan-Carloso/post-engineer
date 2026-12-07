@@ -258,7 +258,7 @@ export const enDictionary: Dictionary = {
     mockApprovalHint: 'nothing publishes unreviewed',
     mockScheduleHint: 'publishes on its own',
     platformsTitle: 'Networks you can connect today',
-    platformsNote: 'Open networks to reach people, Fanvue to earn from them.',
+    platformsNote: 'Networks.',
     metaNote: 'Instagram, Threads or Facebook? Meta has not approved us for production yet — talk to us on WhatsApp and we enable it manually.',
     howBadge: 'How it works',
     howTitle: 'From persona to live post',
