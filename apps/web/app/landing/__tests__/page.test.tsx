@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import Landing from '@/app/landing/page';
 import { LANDING_FAQ_ENTRIES } from '@/app/landing/faq-entries';
 import { enDictionary } from '@/lib/i18n/en';
@@ -61,6 +61,39 @@ describe('app/landing/page — Landing', () => {
       expect(screen.queryByText(PROVIDER_BRANDS[provider].labelKey)).not.toBeInTheDocument();
     }
     expect(screen.getByText('landing.metaNote')).toBeInTheDocument();
+    const note = screen.getByText('landing.metaNote');
+    expect(note.closest('p')).toHaveTextContent('landing.platformsNote landing.metaNote');
+    expect(note).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
+  });
+
+  it('shows hero persona samples on public networks only', () => {
+    render(<Landing />);
+    for (const name of ['Luna', 'Atlas', 'Nina']) {
+      expect(screen.getAllByText(name).length).toBeGreaterThan(0);
+    }
+    expect(screen.getByText('Fanvue')).toBeInTheDocument();
+    expect(screen.queryByText('Instagram')).not.toBeInTheDocument();
+    const lunaPost = screen.getByText('Fanvue').closest('div')?.parentElement;
+    expect(lunaPost).not.toBeNull();
+    expect(within(lunaPost as HTMLElement).getByText('landing.mockPending')).toBeInTheDocument();
+    expect(within(lunaPost as HTMLElement).getByText('Luna')).toBeInTheDocument();
+    const atlasPost = screen.getByText('YouTube', { selector: 'p' }).closest('div')?.parentElement;
+    expect(atlasPost).not.toBeNull();
+    expect(within(atlasPost as HTMLElement).getByText('landing.mockScheduled')).toBeInTheDocument();
+    expect(within(atlasPost as HTMLElement).getByText('Atlas')).toBeInTheDocument();
+    const heroNetworks: Record<string, { tone: string; networks: string[] }> = {
+      Luna: { tone: 'bg-brand', networks: ['fanvue', 'youtube'] },
+      Atlas: { tone: 'bg-[#6366f1]', networks: ['youtube', 'linkedin'] },
+      Nina: { tone: 'bg-[#10b981]', networks: ['bluesky', 'pinterest'] },
+    };
+    for (const [name, sample] of Object.entries(heroNetworks)) {
+      const row = screen.getAllByText(name)[0]?.parentElement?.parentElement;
+      expect(row).not.toBeNull();
+      expect((row as HTMLElement).querySelector('span.rounded-full')).toHaveClass(sample.tone);
+      for (const network of sample.networks) {
+        expect(within(row as HTMLElement).getByRole('img', { name: network })).toBeInTheDocument();
+      }
+    }
   });
 
   it('renders the five differentiators with their titles, hints and icon background', () => {
@@ -69,6 +102,9 @@ describe('app/landing/page — Landing', () => {
     for (const key of keys) {
       expect(screen.getByText(`landing.${key}`)).toBeInTheDocument();
       expect(screen.getByText(`landing.${key}Hint`)).toBeInTheDocument();
+      const card = screen.getByText(`landing.${key}`).closest('div')?.parentElement;
+      expect(card?.querySelector('span')).toHaveClass('bg-[#eef2ff]');
+      expect(card?.querySelector('svg')).toBeInTheDocument();
     }
     const title = screen.getByText('landing.featurePersonas');
     const card = title.closest('div')?.parentElement;

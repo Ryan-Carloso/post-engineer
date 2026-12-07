@@ -246,6 +246,9 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(screen.getByTestId('meta-restricted-notice')).toBeTruthy();
     expect(screen.getByText('accounts.metaRestrictedTitle')).toBeTruthy();
     expect(screen.getByText('accounts.metaRestrictedHint')).toBeTruthy();
+    expect(screen.getByText('accounts.metaRestrictedHint').closest('p')).toHaveTextContent(
+      'accounts.metaRestrictedHint WhatsApp',
+    );
     expect(screen.getByRole('link', { name: 'WhatsApp' })).toHaveAttribute(
       'href',
       expect.stringContaining('https://wa.me/351962248268'),
