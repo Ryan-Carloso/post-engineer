@@ -1,5 +1,5 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const PATH = `/persona?edit=${PERSONA_ID}`;
+const PATH = `/personas/${PERSONA_ID}/identidade`;
 
 function pipelineGraph() {
   const config = (botRole: string, extra: Record<string, unknown> = {}) => ({
@@ -89,7 +89,7 @@ describe('Persona — pipeline', () => {
   it('edits the default template and saves it', () => {
     mockPersona({ failSave: false });
     visitPersona();
-    visible('[data-testid="persona-tab-pipeline"]').click();
+    visible('[data-testid="persona-kit-step-pipeline"]').click();
     cy.wait('@getPipeline');
     visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Ideias').should('be.visible');
@@ -117,7 +117,7 @@ describe('Persona — pipeline', () => {
   it('saves a valid graph and shows a failure', () => {
     mockPersona({ failSave: false });
     visitPersona();
-    visible('[data-testid="persona-tab-pipeline"]').click();
+    visible('[data-testid="persona-kit-step-pipeline"]').click();
     cy.wait('@getPipeline');
     visible('[data-testid="pipeline-save"]').click();
     cy.wait('@putPipeline');

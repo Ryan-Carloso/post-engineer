@@ -1,0 +1,179 @@
+import '@testing-library/jest-dom/vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/react';
+import type { ReactNode } from 'react';
+
+const PERSONA = { id: 'p-1', name: 'Emma', createdAt: '2026-01-01', photoUrl: 'https://cdn/emma.png' };
+const OTHER = { id: 'p-2', name: 'Lucas', createdAt: '2026-01-02' };
+
+const navigation = vi.hoisted(() => ({ push: vi.fn(), back: vi.fn(), segment: 'identidade' as string | null }));
+const queries = vi.hoisted(() => ({
+  personas: { isError: false, isPending: false, isFetching: false, data: [] as unknown[], refetch: vi.fn() },
+  bible: { isSuccess: true, data: { bible: null as unknown, bibleUpdatedAt: null } },
+  card: { isSuccess: true, data: null as unknown },
+  pipeline: { data: { ok: false } as unknown },
+}));
+const store = vi.hoisted(() => ({
+  state: { publishingAccountsLoaded: true, loadedPublishingAccounts: null as unknown, result: null as unknown },
+}));
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => navigation,
+  useSelectedLayoutSegment: () => navigation.segment,
+}));
+vi.mock('next/link', () => ({
+  default: ({ href, children, ...props }: { href: string; children: ReactNode }) => <a href={href} {...props}>{children}</a>,
+}));
+vi.mock('@/lib/i18n/provider', () => ({
+  useI18n: () => ({
+    t: (key: string, vars?: Record<string, string>) => (vars ? `${key}:${Object.values(vars).join('/')}` : key),
+  }),
+}));
+vi.mock('@/lib/store', () => ({
+  usePersonaStore: (select: (state: typeof store.state) => unknown) => select(store.state),
+}));
+vi.mock('@/lib/persona-bible-api', () => ({ usePersonaBibleQuery: () => queries.bible }));
+vi.mock('@/lib/persona-identity-card-api', () => ({ usePersonaIdentityCardQuery: () => queries.card }));
+vi.mock('@/lib/persona-pipeline-api', () => ({ usePersonaPipelineQuery: () => queries.pipeline }));
+vi.mock('@/lib/ui', () => ({ CheckIcon: () => <span data-testid="icon-check" /> }));
+vi.mock('@/components/ui/select', () => ({
+  SelectField: ({ value, options, onValueChange, ...props }: {
+    value: string;
+    options: { value: string; label: string }[];
+    onValueChange: (next: string) => void;
+    'data-testid'?: string;
+    'aria-label'?: string;
+  }) => (
+    <div data-testid={props['data-testid']} aria-label={props['aria-label']} data-value={value}>
+      {options.map((option) => (
+        <button key={option.value} type="button" onClick={() => onValueChange(option.value)}>{option.label}</button>
+      ))}
+    </div>
+  ),
+}));
+vi.mock('@/components/persona-avatar', () => ({ default: ({ name }: { name: string }) => <span>{name}</span> }));
+vi.mock('../../../persona/persona-form-sync', () => ({ PersonaFormSync: () => null }));
+vi.mock('../../../persona/persona-page-skeleton', () => ({ PersonaPageSkeleton: () => <p>skeleton</p> }));
+vi.mock('../../../persona/persona-identity-card-section', () => ({ PersonaIdentityCardSection: () => <section data-testid="identity-section" /> }));
+vi.mock('../../../persona/persona-bible-section', () => ({ PersonaBibleSection: () => <section data-testid="bible-section" /> }));
+vi.mock('../../../persona/persona-memory-section', () => ({ PersonaMemorySection: () => <section data-testid="memory-section" /> }));
+vi.mock('../../../persona/persona-preferences-section', () => ({ PersonaPreferencesSection: () => null }));
+vi.mock('../../../persona/persona-publishing-accounts-section', () => ({
+  PersonaPublishingAccountsSection: () => <section data-testid="accounts-section" />,
+}));
+vi.mock('../../../persona/pipeline/persona-pipeline-editor', () => ({ PersonaPipelineEditor: () => <section data-testid="pipeline-section" /> }));
+vi.mock('../../../persona/persona-submit', () => ({
+  PersonaSubmit: ({ editId }: { editId: string }) => <button type="button" data-testid="kit-submit">{editId}</button>,
+}));
+vi.mock('../../../persona/persona-form-parts', () => ({
+  PersonaAvatarSection: () => null,
+  PersonaFeedback: () => <p data-testid="feedback" />,
+  PersonaNameField: () => <input aria-label="name" />,
+  PersonaPageError: () => <p>load-error</p>,
+  usePersonaEditForm: (id: string) => ({
+    methods: { formState: {} },
+    personasQuery: queries.personas,
+    editingPersona: (queries.personas.data as { id: string }[]).find((item) => item.id === id),
+  }),
+}));
+vi.mock('react-hook-form', () => ({ FormProvider: ({ children }: { children: ReactNode }) => <>{children}</> }));
+
+import { PersonaKit } from '../persona-kit';
+
+describe('PersonaKit', () => {
+  beforeEach(() => {
+    navigation.segment = 'identidade';
+    navigation.push.mockReset();
+    queries.personas = { isError: false, isPending: false, isFetching: false, data: [PERSONA, OTHER], refetch: vi.fn() };
+    queries.bible = { isSuccess: true, data: { bible: null, bibleUpdatedAt: null } };
+    queries.card = { isSuccess: true, data: null };
+    queries.pipeline = { data: { ok: false } };
+    store.state = { publishingAccountsLoaded: true, loadedPublishingAccounts: null, result: null };
+  });
+
+  it('links all six steps and marks the current one', () => {
+    navigation.segment = 'biblia';
+    render(<PersonaKit personaId="p-1" />);
+    const steps = ['identidade', 'biblia', 'roteiros', 'pipeline', 'publicacao', 'resultados'];
+    for (const step of steps) {
+      expect(screen.getByTestId(`persona-kit-step-${step}`)).toHaveAttribute('href', `/personas/p-1/${step}`);
+    }
+    expect(screen.getByTestId('persona-kit-step-biblia')).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByTestId('persona-kit-step-identidade')).not.toHaveAttribute('aria-current');
+    expect(screen.getByTestId('persona-kit-name')).toHaveTextContent('Emma');
+  });
+
+  it('keeps the persona form mounted but shows only the current form step', () => {
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('identity-section')).toBeVisible();
+    expect(screen.getByTestId('accounts-section')).not.toBeVisible();
+    expect(screen.getByTestId('kit-submit')).toHaveTextContent('p-1');
+    expect(screen.queryByTestId('bible-section')).not.toBeInTheDocument();
+  });
+
+  it('shows the publishing accounts on the publicacao step', () => {
+    navigation.segment = 'publicacao';
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('accounts-section')).toBeVisible();
+    expect(screen.getByTestId('identity-section')).not.toBeVisible();
+    expect(screen.getByTestId('kit-submit')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['biblia', 'bible-section'],
+    ['pipeline', 'pipeline-section'],
+  ])('renders the %s editor without a save button', (step, testId) => {
+    navigation.segment = step;
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId(testId)).toBeInTheDocument();
+    expect(screen.queryByTestId('kit-submit')).not.toBeInTheDocument();
+  });
+
+  it('links the roteiros and resultados steps to the current screens', () => {
+    navigation.segment = 'roteiros';
+    const { unmount } = render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByRole('link', { name: 'personaKit.openScripts' })).toHaveAttribute('href', '/posts/scripts');
+    expect(screen.getByRole('link', { name: 'personaKit.openPrompts' })).toHaveAttribute('href', '/recipes');
+    unmount();
+    navigation.segment = 'resultados';
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByRole('link', { name: 'personaKit.openMetrics' })).toHaveAttribute('href', '/metrics');
+  });
+
+  it('counts finished steps from the loaded persona data', () => {
+    queries.card = { isSuccess: true, data: { version: 3, identity: { description: 'x' } } };
+    queries.bible = { isSuccess: true, data: { bible: { summary: 'Fitness coach' }, bibleUpdatedAt: null } };
+    store.state.loadedPublishingAccounts = { youtube: ['UC1'] };
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('persona-kit-progress')).toHaveTextContent('personaKit.progress:3/6');
+    expect(screen.getByTestId('persona-kit-step-identidade')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByTestId('persona-kit-step-pipeline')).toHaveAttribute('data-state', 'unknown');
+  });
+
+  it('switches persona and keeps the current step', () => {
+    navigation.segment = 'pipeline';
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('persona-kit-switch')).toHaveAttribute('data-value', 'p-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Lucas' }));
+    expect(navigation.push).toHaveBeenCalledWith('/personas/p-2/pipeline');
+  });
+
+  it('points to the publicacao step when saving needs an account', () => {
+    store.state.result = { success: false, error: 'publishing.mustSelectAccount' };
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('persona-kit-needs-account')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'personaKit.goToPublicacao' })).toHaveAttribute('href', '/personas/p-1/publicacao');
+  });
+
+  it('confirms a saved edit instead of leaving the kit', () => {
+    store.state.result = { success: true };
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('persona-kit-saved')).toHaveTextContent('personaKit.saved');
+    expect(screen.queryByTestId('feedback')).not.toBeInTheDocument();
+  });
+
+  it('says so when the persona does not exist', () => {
+    render(<PersonaKit personaId="missing" />);
+    expect(screen.getByTestId('persona-kit-not-found')).toHaveTextContent('personaKit.notFound');
+  });
+});

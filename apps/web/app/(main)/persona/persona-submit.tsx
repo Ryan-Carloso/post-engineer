@@ -14,10 +14,10 @@ import { localizeIdentityCardResult, validateIdentityCardText } from '@/lib/pers
 import { PERSONA_IDENTITY_CARD_QUERY_KEY } from '@/lib/persona-identity-card-api';
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import { SpinnerIcon } from '@/lib/ui';
+import { personaIdFromPath } from '@/lib/persona-kit';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
-  const editMatch = pathname.match(/^\/personas\/([^/]+)\/edit$/);
-  return editMatch?.[1] ?? editId;
+  return personaIdFromPath(pathname) ?? editId;
 }
 
 interface PublishingAccountsResponse {
@@ -47,7 +47,12 @@ async function savePublishingAccounts(
   }
 }
 
-export const PersonaSubmit = ({ editId }: { editId: string | null }) => {
+interface PersonaSubmitProps {
+  editId: string | null;
+  onSaved?: () => void;
+}
+
+export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
   const { t } = useI18n();
   const pathname = usePathname();
   const router = useRouter();
@@ -60,6 +65,7 @@ export const PersonaSubmit = ({ editId }: { editId: string | null }) => {
 
   const editingPersonaId = resolveEditingPersonaId(pathname, editId);
   const isEditing = Boolean(editingPersonaId);
+  const afterSave = onSaved ?? (() => router.back());
 
   const handleSubmit = async () => {
     const state = usePersonaStore.getState();
@@ -108,7 +114,7 @@ export const PersonaSubmit = ({ editId }: { editId: string | null }) => {
             }
           }
           await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
-          router.back();
+          afterSave();
         }
       } else {
         const result = localizeIdentityCardResult(await createPersona(state.buildPersonaFormData()), t);

@@ -1,5 +1,5 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const PATH = `/persona?edit=${PERSONA_ID}`;
+const PATH = `/personas/${PERSONA_ID}/identidade`;
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [],
@@ -55,7 +55,7 @@ function visitEdit(): void {
     }
   });
   cy.get('#persona-name', { timeout: 15_000 }).should('have.value', 'Ana Bible');
-  cy.get('[data-testid="persona-tab-bible"]').filter(':visible').click();
+  cy.get('[data-testid="persona-kit-step-biblia"]').filter(':visible').click();
 }
 
 function field(name: string): Cypress.Chainable<JQuery<HTMLTextAreaElement>> {

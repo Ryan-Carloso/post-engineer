@@ -83,6 +83,8 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import PersonaPage from '../page';
+import { PersonaSubmit } from '../persona-submit';
+import { FormProvider, useForm } from 'react-hook-form';
 import { createPersona, useUpdatePersonaMutation, usePersonaListQuery, useSchedulesQuery, useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery } from '@/lib/api';
 import type { AccountData } from '@/lib/types';
 import { I18nProvider, useI18n } from '@/lib/i18n/provider';
@@ -259,6 +261,33 @@ describe('app/(main)/persona/page — edit', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ personaId: 'p-1' });
     expect(createPersona).not.toHaveBeenCalled();
+    await waitFor(() => expect(navigation.back).toHaveBeenCalledTimes(1));
+  });
+
+  it('runs onSaved instead of going back when the kit saves an edit', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
+    vi.mocked(useUpdatePersonaMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    searchParams.value = new URLSearchParams();
+    pathname.value = '/personas/p-1/identidade';
+    const onSaved = vi.fn();
+    const user = userEvent.setup();
+    function KitSubmit() {
+      const methods = useForm({ defaultValues: { name: 'Ana' } });
+      return (
+        <FormProvider {...methods}>
+          <PersonaSubmit editId={null} onSaved={onSaved} />
+        </FormProvider>
+      );
+    }
+    usePersonaStore.getState().setName('Ana');
+    seedBoundAccount();
+    usePersonaStore.getState().setLoadedPublishingAccounts({ ...emptyPersonaDefaultAccounts(), youtube: ['yt-1'] });
+    usePersonaStore.getState().setPublishingAccountsLoaded(true);
+    render(<KitSubmit />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('button', { name: 'personas.save' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ personaId: 'p-1' });
+    expect(navigation.back).not.toHaveBeenCalled();
   });
 
   it('opens the pipeline tab and the bible tab with the selected style', async () => {
