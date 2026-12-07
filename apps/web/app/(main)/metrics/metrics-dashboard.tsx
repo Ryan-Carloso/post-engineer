@@ -46,12 +46,10 @@ const TREND_HINT_KEYS: Record<SparklineTrend, TranslationKey> = {
   falling: 'metrics.sparklineFalling',
 };
 
-const EMPTY_QUERY: MetricsQuery = { window: '24h', personaId: null, accountId: null, provider: null };
-
-export default function MetricsPage(): React.ReactElement {
+export function MetricsDashboard({ personaId }: { personaId: string }): React.ReactElement {
   return (
     <Suspense fallback={<div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>}>
-      <MetricsPageContent />
+      <MetricsDashboardContent personaId={personaId} />
     </Suspense>
   );
 }
@@ -60,9 +58,9 @@ type MetricsMode = 'performance' | 'experiments';
 
 const METRICS_MODE_PARAM = 'view';
 
-function MetricsPageContent(): React.ReactElement {
+function MetricsDashboardContent({ personaId }: { personaId: string }): React.ReactElement {
   const { t, locale } = useI18n();
-  const [query, setQuery] = useState<MetricsQuery>(EMPTY_QUERY);
+  const [query, setQuery] = useState<MetricsQuery>({ window: '24h', personaId, accountId: null, provider: null });
   const mounted = useMounted();
   const [view, setView] = useState<MetricsView>(() => readMetricsView());
   const effectiveView = mounted ? view : 'chart';
@@ -122,26 +120,16 @@ function MetricsPageContent(): React.ReactElement {
 
   const personaLabel = (id: string | null): string =>
     id === null || id === METRICS_NONE ? t('metrics.noPersona') : personaNames.get(id) ?? t('metrics.unknownPersona');
-  const personaOptions = useMemo(
-    () => [
-      ...(personasQuery.data ?? []).map((persona) => ({ value: persona.id, label: persona.name })),
-      { value: METRICS_NONE, label: t('metrics.noPersona') },
-    ],
-    [personasQuery.data, t],
-  );
   const providerOptions = useMemo(
     () => SOCIAL_PROVIDERS.map((provider) => ({ value: provider, label: PROVIDER_LABELS[provider] })),
     [],
   );
-  const activeFilters = [
-    ...(query.personaId === null ? [] : [{ key: 'personaId' as const, label: personaLabel(query.personaId) }]),
-    ...(query.provider === null ? [] : [{ key: 'provider' as const, label: PROVIDER_LABELS[query.provider] }]),
-  ];
+  const activeFilters = query.provider === null ? [] : [{ key: 'provider' as const, label: PROVIDER_LABELS[query.provider] }];
 
   const update = (patch: Partial<MetricsQuery>): void => setQuery((current) => ({ ...current, ...patch }));
   const applyFilters = (filters: MetricsFilterPatch): void =>
     update({ ...filters, accountId: null });
-  const filtered = query.personaId !== null || query.provider !== null;
+  const filtered = query.provider !== null;
   const formatNumber = (value: number): string => value.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US');
   const formatDate = (iso: string): string =>
     new Date(iso).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' });
@@ -152,19 +140,7 @@ function MetricsPageContent(): React.ReactElement {
     `${PROVIDER_LABELS[row.provider]} · ${formatDate(row.collectedAt)}`;
 
   return (
-    <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
-      <header className="flex items-center gap-4 py-1 lg:py-2">
-        <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#17191c] text-white shadow-[0_8px_18px_rgba(16,23,40,0.14)] [&>svg]:size-6">
-          <ChartIcon />
-        </span>
-        <div>
-          <h1 className="text-2xl font-bold tracking-[-0.035em] text-ink">{t('metrics.title')}</h1>
-          <p className="mt-0.5 text-sm text-muted-text lg:text-base">
-            {t(mode === 'experiments' ? 'experiments.subtitle' : 'metrics.subtitle')}
-          </p>
-        </div>
-      </header>
-
+    <div className="flex w-full flex-col gap-5 lg:gap-6" data-testid="persona-metrics">
       <Tabs value={mode} onValueChange={changeMode}>
         <TabsList>
           <TabsTrigger value="performance">{t('metrics.tabPerformance')}</TabsTrigger>
@@ -173,7 +149,7 @@ function MetricsPageContent(): React.ReactElement {
       </Tabs>
 
       {mode === 'experiments' ? (
-        <ExperimentsView />
+        <ExperimentsView personaId={personaId} />
       ) : (
         <>
           <section className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 lg:p-5')}>
@@ -191,9 +167,8 @@ function MetricsPageContent(): React.ReactElement {
                 </TabsList>
               </Tabs>
               <MetricsFilterSheet
-                filters={{ personaId: query.personaId, provider: query.provider }}
+                filters={{ provider: query.provider }}
                 onApply={applyFilters}
-                personaOptions={personaOptions}
                 providerOptions={providerOptions}
               />
               <MetricsViewToggle value={effectiveView} onChange={changeView} />
@@ -202,7 +177,7 @@ function MetricsPageContent(): React.ReactElement {
             {activeFilters.length > 0 && (
               <ActiveFilterChips
                 filters={activeFilters}
-                onRemove={(key) => update(key === 'personaId' ? { personaId: null } : { provider: null })}
+                onRemove={() => update({ provider: null })}
                 onClearAll={() => applyFilters(EMPTY_FILTERS)}
               />
             )}

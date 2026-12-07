@@ -6,7 +6,34 @@ import {
   type PipelineNodeType,
 } from '@/lib/contracts/persona-pipeline';
 
-export function addPipelineNode(graph: PersonaPipelineGraph, type: PipelineNodeType, botRole: string): PersonaPipelineGraph {
+const COORDINATE_LIMIT = 20000;
+const COLUMN_WIDTH = 280;
+
+function insideCanvas({ x, y }: PipelineNode['position']): PipelineNode['position'] {
+  const clamp = (value: number) => Math.min(COORDINATE_LIMIT, Math.max(-COORDINATE_LIMIT, value));
+  return { x: clamp(x), y: clamp(y) };
+}
+
+export function movePipelineNode(graph: PersonaPipelineGraph, id: string, position: PipelineNode['position']): PersonaPipelineGraph {
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => (node.id === id ? { ...node, position: insideCanvas(position) } : node)),
+  };
+}
+
+export function removePipelineEdge(graph: PersonaPipelineGraph, edgeId: string): PersonaPipelineGraph {
+  const removed = graph.edges.find((edge) => edge.id === edgeId);
+  if (removed === undefined) return graph;
+  if (removed.kind === 'reject') return setPipelineRejectTarget(graph, removed.source, null);
+  return { ...graph, edges: graph.edges.filter((edge) => edge.id !== edgeId) };
+}
+
+export function addPipelineNode(
+  graph: PersonaPipelineGraph,
+  type: PipelineNodeType,
+  botRole: string,
+  position?: PipelineNode['position'],
+): PersonaPipelineGraph {
   const taken = new Set(graph.nodes.map((node) => node.id));
   let id: string = type;
   let suffix = 2;
@@ -17,7 +44,9 @@ export function addPipelineNode(graph: PersonaPipelineGraph, type: PipelineNodeT
   const node: PipelineNode = {
     id,
     type,
-    position: { x: 48 + (graph.nodes.length % 4) * 40, y: 48 + graph.nodes.length * 16 },
+    position: position
+      ? insideCanvas(position)
+      : { x: 48 + (graph.nodes.length % 4) * 40, y: 48 + graph.nodes.length * 16 },
     config: {
       botRole,
       tool: '',
@@ -28,7 +57,58 @@ export function addPipelineNode(graph: PersonaPipelineGraph, type: PipelineNodeT
   return { nodes: [...graph.nodes, node], edges: graph.edges };
 }
 
+type PipelineLink = PersonaPipelineGraph['edges'][number];
+
+function forwardLink(source: string, target: string): PipelineLink {
+  return { id: `${source}-${target}`.slice(0, 64), source, target, kind: 'forward' };
+}
+
+function insertionPoint(graph: PersonaPipelineGraph, anchorId: string | null, side: 'before' | 'after') {
+  const forward = graph.edges.filter((edge) => edge.kind === 'forward');
+  const selected = graph.nodes.find((node) => node.id === anchorId);
+  const anchor = selected ?? graph.nodes.find((node) => node.type === 'schedule');
+  const beforeAnchor = side === 'before' || selected === undefined || selected.type === 'schedule';
+  const split = forward.find((edge) => (beforeAnchor ? edge.target : edge.source) === anchor?.id);
+  if (split !== undefined) return { split, source: split.source, target: split.target };
+  if (anchor !== undefined && (side === 'before' && selected !== undefined || anchor.type === 'schedule')) {
+    return { split, source: undefined, target: anchor.id };
+  }
+  const tail = anchor ?? [...graph.nodes].reverse().find((node) => forward.every((edge) => edge.source !== node.id));
+  return { split, source: tail?.id, target: undefined };
+}
+
+export function insertPipelineNode(
+  graph: PersonaPipelineGraph,
+  type: PipelineNodeType,
+  botRole: string,
+  anchorId: string | null,
+  side: 'before' | 'after' = 'after',
+): PersonaPipelineGraph {
+  const { split, source, target } = insertionPoint(graph, anchorId, side);
+  const next = graph.nodes.find((node) => node.id === target);
+  const previous = graph.nodes.find((node) => node.id === source);
+  const position = next?.position ?? (previous ? { x: previous.position.x + COLUMN_WIDTH, y: previous.position.y } : undefined);
+  const added = addPipelineNode(graph, type, botRole, position);
+  const id = added.nodes[added.nodes.length - 1]?.id ?? type;
+  const nodes = added.nodes.map((node) => {
+    if (next === undefined || node.id === id) return node;
+    if (node.position.y !== next.position.y || node.position.x < next.position.x) return node;
+    return { ...node, position: insideCanvas({ x: node.position.x + COLUMN_WIDTH, y: node.position.y }) };
+  });
+  const edges = graph.edges.filter((edge) => edge.id !== split?.id);
+  if (source !== undefined) edges.push(forwardLink(source, id));
+  if (target !== undefined) edges.push(forwardLink(id, target));
+  return { nodes, edges };
+}
+
 export function removePipelineNode(graph: PersonaPipelineGraph, id: string): PersonaPipelineGraph {
+  const forward = graph.edges.filter((edge) => edge.kind === 'forward');
+  const into = forward.filter((edge) => edge.target === id);
+  const out = forward.filter((edge) => edge.source === id);
+  const bridge =
+    into.length === 1 && out.length === 1 && into[0] && out[0] && into[0].source !== out[0].target
+      ? [forwardLink(into[0].source, out[0].target)]
+      : [];
   return {
     nodes: graph.nodes
       .filter((node) => node.id !== id)
@@ -37,7 +117,7 @@ export function removePipelineNode(graph: PersonaPipelineGraph, id: string): Per
         const { rejectTargetId: _target, maxLoops: _loops, ...config } = node.config;
         return { ...node, config };
       }),
-    edges: graph.edges.filter((edge) => edge.source !== id && edge.target !== id),
+    edges: [...graph.edges.filter((edge) => edge.source !== id && edge.target !== id), ...bridge],
   };
 }
 

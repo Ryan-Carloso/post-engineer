@@ -65,6 +65,23 @@ describe('GET /api/experiments', () => {
     expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: [PERSONA] });
   });
 
+  it('narrows a signed-in user to the requested persona', async () => {
+    await get(`?window=7d&personaId=${PERSONA}`);
+    expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: [PERSONA] });
+  });
+
+  it('never widens a scoped key to a persona outside its scope', async () => {
+    signedIn({ isApiKey: true, personaIds: [PERSONA] });
+    await get('?personaId=99999999-2222-4333-8444-555555555555');
+    expect(readPromptComparison.mock.calls[0]?.[1]).toMatchObject({ personaIds: [] });
+  });
+
+  it('rejects a malformed personaId with 400 before any read', async () => {
+    const response = await get('?personaId=abc');
+    expect(response.status).toBe(400);
+    expect(readPromptComparison).not.toHaveBeenCalled();
+  });
+
   it('rejects an unknown window and an unknown parameter with 400 before any read', async () => {
     const badWindow = await get('?window=30d');
     const unknown = await get('?persona=x');

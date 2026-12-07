@@ -83,6 +83,8 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import PersonaPage from '../page';
+import { PersonaSubmit } from '../persona-submit';
+import { FormProvider, useForm } from 'react-hook-form';
 import { createPersona, useUpdatePersonaMutation, usePersonaListQuery, useSchedulesQuery, useYouTubeAccountsQuery, useInstagramAccountsQuery, useBlueskyAccountsQuery, useLinkedinAccountsQuery } from '@/lib/api';
 import type { AccountData } from '@/lib/types';
 import { I18nProvider, useI18n } from '@/lib/i18n/provider';
@@ -153,6 +155,9 @@ describe('app/(main)/persona/page — create', () => {
     expect(screen.getByText('persona.photoHint')).toBeInTheDocument();
     expect(screen.queryByText(/voice/i)).toBeNull();
     expect(screen.queryByText(/niche/i)).toBeNull();
+    expect(screen.queryByRole('tab')).toBeNull();
+    expect(screen.queryByTestId('persona-pipeline')).toBeNull();
+    expect(screen.queryByText('personaPipeline.tabPipeline')).toBeNull();
   });
 
   it('submit without a name shows the name error and creates nothing', async () => {
@@ -173,7 +178,7 @@ describe('app/(main)/persona/page — create', () => {
     expect(createPersona).not.toHaveBeenCalled();
   });
 
-  it('a valid submit creates the persona with the name and the binding, then goes to the list', async () => {
+  it('a valid submit creates the persona with the name and the binding, then opens its kit', async () => {
     const user = userEvent.setup();
     renderPage();
     act(() => seedBoundAccount());
@@ -184,7 +189,20 @@ describe('app/(main)/persona/page — create', () => {
     expect(formData.get('name')).toBe('Ana');
     expect(JSON.parse(String(formData.get('publishingAccounts')))).toMatchObject({ youtube: ['yt-1'] });
     expect(formData.has('voiceId')).toBe(false);
+    await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas/p-1/pipeline'));
+  });
+
+  it('goes to the persona list when the server answers without an id', async () => {
+    const user = userEvent.setup();
+    vi.mocked(createPersona).mockResolvedValue({ success: true } as never);
+    renderPage();
+    act(() => seedBoundAccount());
+    await user.type(screen.getByLabelText('persona.name'), 'Ana');
+    await user.click(screen.getByRole('button', { name: 'persona.submit' }));
     await waitFor(() => expect(navigation.push).toHaveBeenCalledWith('/personas'));
+    expect(navigation.push).toHaveBeenCalledTimes(1);
+    expect(createPersona).toHaveBeenCalledTimes(1);
+    expect(navigation.back).not.toHaveBeenCalled();
   });
 
   it('a server rejection shows the error dialog', async () => {
@@ -218,12 +236,6 @@ describe('app/(main)/persona/page — create', () => {
     expect(refetch).toHaveBeenCalled();
   });
 
-  it('shows the pipeline placeholder until the persona exists', async () => {
-    const user = userEvent.setup();
-    renderPage();
-    await user.click(screen.getByRole('tab', { name: 'personaPipeline.tabPipeline' }));
-    expect(screen.getByTestId('pipeline-save-first')).toHaveTextContent('personaPipeline.saveFirst');
-  });
 });
 
 describe('app/(main)/persona/page — edit', () => {
@@ -259,26 +271,33 @@ describe('app/(main)/persona/page — edit', () => {
     await waitFor(() => expect(mutateAsync).toHaveBeenCalledTimes(1));
     expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ personaId: 'p-1' });
     expect(createPersona).not.toHaveBeenCalled();
+    await waitFor(() => expect(navigation.back).toHaveBeenCalledTimes(1));
   });
 
-  it('opens the pipeline tab and the bible tab with the selected style', async () => {
+  it('runs onSaved instead of going back when the kit saves an edit', async () => {
+    const mutateAsync = vi.fn().mockResolvedValue({ success: true });
+    vi.mocked(useUpdatePersonaMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
+    searchParams.value = new URLSearchParams();
+    pathname.value = '/personas/p-1/identidade';
+    const onSaved = vi.fn();
     const user = userEvent.setup();
-    renderPage();
-    const overview = screen.getByRole('tab', { name: 'personaPipeline.tabOverview' });
-    const bible = screen.getByRole('tab', { name: 'personaPipeline.tabBible' });
-    const pipeline = screen.getByRole('tab', { name: 'personaPipeline.tabPipeline' });
-    expect(overview).toHaveAttribute('aria-selected', 'true');
-    expect(overview.className).toContain('border-rose-500');
-    expect(pipeline).toHaveAttribute('aria-selected', 'false');
-    expect(pipeline.className).toContain('text-muted-text');
-    await user.click(pipeline);
-    expect(pipeline).toHaveAttribute('aria-selected', 'true');
-    expect(await screen.findByRole('alert')).toHaveTextContent('personaPipeline.loadError');
-    expect(screen.queryByLabelText('persona.name')).toBeNull();
-    await user.click(bible);
-    expect(bible).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByTestId('pipeline-save-first')).toBeNull();
-    await user.click(overview);
-    expect(screen.getByLabelText('persona.name')).toBeInTheDocument();
+    function KitSubmit() {
+      const methods = useForm({ defaultValues: { name: 'Ana' } });
+      return (
+        <FormProvider {...methods}>
+          <PersonaSubmit editId={null} onSaved={onSaved} />
+        </FormProvider>
+      );
+    }
+    usePersonaStore.getState().setName('Ana');
+    seedBoundAccount();
+    usePersonaStore.getState().setLoadedPublishingAccounts({ ...emptyPersonaDefaultAccounts(), youtube: ['yt-1'] });
+    usePersonaStore.getState().setPublishingAccountsLoaded(true);
+    render(<KitSubmit />, { wrapper: createWrapper() });
+    await user.click(screen.getByRole('button', { name: 'personas.save' }));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledTimes(1));
+    expect(mutateAsync.mock.calls[0]?.[0]).toMatchObject({ personaId: 'p-1' });
+    expect(navigation.back).not.toHaveBeenCalled();
   });
+
 });

@@ -13,6 +13,7 @@ import { ProviderIcon } from '@/components/provider-icon';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import { useI18n } from '@/lib/i18n/provider';
+import { personaKitHref } from '@/lib/persona-kit';
 import {
   SparklesIcon,
   PlusIcon,
@@ -147,7 +148,7 @@ const PersonaCard = ({
   return (
     <div className="group relative flex min-h-30 items-center gap-4 rounded-2xl border border-line bg-card p-4 shadow-sm transition-all hover:-translate-y-0.5 hover:border-line hover:shadow-md">
       <Link
-        href={`/persona?edit=${encodeURIComponent(persona.id)}`}
+        href={personaKitHref(persona.id)}
         aria-label={t('personas.details')}
         className="flex min-w-0 flex-1 items-center gap-4"
       >

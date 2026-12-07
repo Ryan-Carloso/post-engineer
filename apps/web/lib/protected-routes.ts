@@ -1,7 +1,6 @@
 export const PROTECTED_PREFIXES = [
   '/account',
   '/accounts',
-  '/metrics',
   '/persona',
   '/personas',
   '/posts',

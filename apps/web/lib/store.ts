@@ -157,6 +157,7 @@ interface PersonaFormState {
   result: CreatePersonaResult | null;
   publishingAccounts: PersonaDefaultAccounts;
   publishingAccountsLoaded: boolean;
+  publishingAccountsFailed: boolean;
   loadedPublishingAccounts: PersonaDefaultAccounts | null;
   identityCardDraft: string;
   identityCardLoaded: string;
@@ -167,6 +168,7 @@ interface PersonaFormState {
   setSubmitting: (value: boolean) => void;
   setPublishingAccounts: (accounts: PersonaDefaultAccounts) => void;
   setPublishingAccountsLoaded: (loaded: boolean) => void;
+  setPublishingAccountsFailed: (failed: boolean) => void;
   setLoadedPublishingAccounts: (accounts: PersonaDefaultAccounts) => void;
   setName: (value: string) => void;
   setAiLabel: (value: boolean) => void;
@@ -186,6 +188,7 @@ const initialPersonaState = {
   result: null,
   publishingAccounts: emptyPersonaDefaultAccounts(),
   publishingAccountsLoaded: true,
+  publishingAccountsFailed: false,
   loadedPublishingAccounts: null,
   identityCardDraft: '',
   identityCardLoaded: '',
@@ -202,6 +205,7 @@ export const usePersonaStore = create<PersonaFormState>()(
     setResult: (result) => set({ result }),
     setPublishingAccounts: (publishingAccounts) => set({ publishingAccounts }),
     setPublishingAccountsLoaded: (publishingAccountsLoaded) => set({ publishingAccountsLoaded }),
+    setPublishingAccountsFailed: (publishingAccountsFailed) => set({ publishingAccountsFailed }),
     setLoadedPublishingAccounts: (loadedPublishingAccounts) => set({ loadedPublishingAccounts }),
     setIdentityCardText: (value) => set({ identityCardDraft: value }),
     applyServerIdentityCard: (text) =>

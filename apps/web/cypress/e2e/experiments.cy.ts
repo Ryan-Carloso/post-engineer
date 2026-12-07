@@ -1,3 +1,6 @@
+const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
+const RESULTS_PATH = `/personas/${PERSONA_ID}/resultados?view=experiments`;
+
 const COMPARISON = {
   success: true,
   window: '7d',
@@ -45,6 +48,10 @@ const COMPARISON = {
 };
 
 function interceptShell(): void {
+  cy.intercept('GET', '/api/persona/list', {
+    statusCode: 200,
+    body: { authenticated: true, personas: [{ id: PERSONA_ID, name: 'Alpha' }] },
+  });
   cy.intercept('GET', '/api/account', {
     statusCode: 200,
     body: { authenticated: true, accounts: [], message: 'ok' },
@@ -61,11 +68,11 @@ describe('experiments page (prompt comparison)', () => {
   });
 
   it('shows each prompt of the account with its lift and label', () => {
-    cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 200, body: COMPARISON }).as('getComparison');
-    cy.visit('/metrics?view=experiments');
+    cy.intercept('GET', `/api/experiments?window=7d&personaId=${PERSONA_ID}`, { statusCode: 200, body: COMPARISON }).as('getComparison');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getComparison');
 
-    cy.contains('h1', 'Métricas').should('be.visible');
+    cy.get('[data-testid="persona-metrics"]').should('be.visible');
     cy.contains('[role="tab"]', 'Experimentos').should('have.attr', 'data-state', 'active');
     cy.contains('Calm hook').should('be.visible');
     cy.contains('Story first').should('be.visible');
@@ -77,9 +84,9 @@ describe('experiments page (prompt comparison)', () => {
   });
 
   it('switches the window to 28d', () => {
-    cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 200, body: COMPARISON }).as('getComparison');
-    cy.intercept('GET', '/api/experiments?window=28d', { statusCode: 200, body: { ...COMPARISON, window: '28d' } }).as('get28d');
-    cy.visit('/metrics?view=experiments');
+    cy.intercept('GET', `/api/experiments?window=7d&personaId=${PERSONA_ID}`, { statusCode: 200, body: COMPARISON }).as('getComparison');
+    cy.intercept('GET', `/api/experiments?window=28d&personaId=${PERSONA_ID}`, { statusCode: 200, body: { ...COMPARISON, window: '28d' } }).as('get28d');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getComparison');
 
     cy.contains('[role="tab"]', '28d').click();
@@ -88,16 +95,16 @@ describe('experiments page (prompt comparison)', () => {
   });
 
   it('shows the empty state when no video names a prompt', () => {
-    cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 200, body: { ...COMPARISON, accounts: [] } }).as('getComparison');
-    cy.visit('/metrics?view=experiments');
+    cy.intercept('GET', `/api/experiments?window=7d&personaId=${PERSONA_ID}`, { statusCode: 200, body: { ...COMPARISON, accounts: [] } }).as('getComparison');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getComparison');
 
     cy.contains('Nenhum experimento ainda').should('be.visible');
   });
 
   it('shows the error state with a retry when the read fails', () => {
-    cy.intercept('GET', '/api/experiments?window=7d', { statusCode: 500, body: { success: false, error: 'down' } }).as('getComparison');
-    cy.visit('/metrics?view=experiments');
+    cy.intercept('GET', `/api/experiments?window=7d&personaId=${PERSONA_ID}`, { statusCode: 500, body: { success: false, error: 'down' } }).as('getComparison');
+    cy.visit(RESULTS_PATH);
     cy.wait('@getComparison');
 
     cy.contains('Não foi possível carregar os experimentos').should('be.visible');

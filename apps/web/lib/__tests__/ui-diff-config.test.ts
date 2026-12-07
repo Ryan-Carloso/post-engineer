@@ -18,7 +18,7 @@ function readConfig(): z.output<typeof UiDiffConfigSchema> {
 }
 
 function readPersonaPage(): string {
-  const path = join(findRepoRoot(import.meta.url), 'apps/web/app/(main)/persona/page.tsx');
+  const path = join(findRepoRoot(import.meta.url), 'apps/web/app/(main)/persona/persona-form-parts.tsx');
   return readFileSync(path, 'utf8');
 }
 

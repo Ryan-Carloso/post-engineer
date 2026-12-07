@@ -20,8 +20,9 @@ export type ReviewScriptResult =
   | { success: true; script: VideoScript }
   | { success: false; status: number; code: string | null };
 
-export async function fetchDraftScripts(): Promise<DraftScripts> {
-  const response = await fetch('/api/scripts?status=draft');
+export async function fetchDraftScripts(personaId?: string): Promise<DraftScripts> {
+  const params = new URLSearchParams({ status: 'draft', ...(personaId === undefined ? {} : { personaId }) });
+  const response = await fetch(`/api/scripts?${params.toString()}`);
   if (!response.ok) throw new HttpStatusError('Failed to load scripts', response.status);
   const parsed = listVideoScripts.response.safeParse(await parseJsonBody<unknown>(response));
   if (!parsed.success) throw new HttpStatusError('Malformed scripts response', response.status);
@@ -58,10 +59,10 @@ export async function reviewScript(id: string, decision: ScriptDecision, note: s
   return { success: true, script: parsed.data.script };
 }
 
-export function useDraftScriptsQuery() {
+export function useDraftScriptsQuery(personaId?: string) {
   return useQuery<DraftScripts>({
-    queryKey: DRAFT_SCRIPTS_QUERY_KEY,
-    queryFn: fetchDraftScripts,
+    queryKey: [...DRAFT_SCRIPTS_QUERY_KEY, personaId ?? null],
+    queryFn: () => fetchDraftScripts(personaId),
     staleTime: 15_000,
   });
 }

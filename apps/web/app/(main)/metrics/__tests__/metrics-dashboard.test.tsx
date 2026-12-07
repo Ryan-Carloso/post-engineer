@@ -101,9 +101,10 @@ vi.mock('recharts', async () => {
   };
 });
 
-import MetricsPage from '../page';
+import { MetricsDashboard } from '../metrics-dashboard';
 import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
 import { useI18n } from '@/lib/i18n/provider';
+import { usePromptComparisonQuery } from '@/lib/experiments/comparison-query';
 import type { CoverageItem, MetricsRowView } from '@/lib/metrics/metrics-query';
 
 function setLocale(locale: 'en' | 'pt'): void {
@@ -148,7 +149,7 @@ function renderPage(): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <MetricsPage />
+      <MetricsDashboard personaId={PERSONA_A} />
     </QueryClientProvider>,
   );
 }
@@ -173,16 +174,6 @@ function activateTab(label: string): void {
 async function openFiltersSheet(): Promise<void> {
   fireEvent.click(screen.getByText('metrics.filtersButton'));
   await waitFor(() => expect(screen.getByText('metrics.filtersTitle')).toBeInTheDocument());
-}
-
-async function applyPersonaFilter(label: string): Promise<void> {
-  await openFiltersSheet();
-  fireEvent.click(screen.getByRole('combobox', { name: 'metrics.filterPersona' }));
-  const options = await screen.findAllByRole('option');
-  const option = options.find((el) => el.textContent === label);
-  expect(option).toBeDefined();
-  fireEvent.click(option as HTMLElement);
-  fireEvent.click(screen.getByText('metrics.filtersApply'));
 }
 
 async function applyProviderFilter(label: string): Promise<void> {
@@ -222,12 +213,45 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe('MetricsPage', () => {
+describe('MetricsDashboard', () => {
+  it('keeps every metrics request scoped to the selected persona', async () => {
+    const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
+    expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
+    activateTab('metrics.window7d');
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('window=7d'));
+    expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
+    expect(lastFetchUrl(fetchMock)).not.toContain(PERSONA_B);
+    expect(screen.queryByText('metrics.title')).toBeNull();
+  });
+
+  it('keeps the persona scope after the network filter is cleared', async () => {
+    const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
+    renderPage();
+    await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
+    await applyProviderFilter('Instagram');
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('provider=instagram'));
+    fireEvent.click(await screen.findByText('metrics.clearFilters'));
+    await waitFor(() => expect(screen.queryByText('metrics.clearFilters')).toBeNull());
+    const urls = fetchMock.mock.calls.map((call: unknown[]) => String(call[0])).filter((url) => url.includes('/api/metrics'));
+    expect(urls.every((url) => url.includes(`persona=${PERSONA_A}`))).toBe(true);
+    expect(urls.some((url) => url.includes(PERSONA_B))).toBe(false);
+  });
+
+  it('asks the experiments comparison for the selected persona only', async () => {
+    navigation.search = new URLSearchParams('view=experiments');
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
+    renderPage();
+    expect(await screen.findByText('experiments.empty')).toBeInTheDocument();
+    expect(vi.mocked(usePromptComparisonQuery)).toHaveBeenLastCalledWith(expect.any(String), PERSONA_A);
+  });
+
   it('shows a spinner while the first load is pending', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     renderPage();
     expect(screen.getByTestId('icon-spinner')).toBeInTheDocument();
-    expect(screen.getByText('metrics.title')).toBeInTheDocument();
+    expect(screen.queryByText('metrics.title')).toBeNull();
   });
 
   it('switches to the experiments tab through the URL and keeps the performance view otherwise', () => {
@@ -244,7 +268,6 @@ describe('MetricsPage', () => {
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     renderPage();
     expect(await screen.findByText('experiments.empty')).toBeInTheDocument();
-    expect(screen.getByText('experiments.subtitle')).toBeInTheDocument();
     expect(screen.queryByText('metrics.windowCaption')).not.toBeInTheDocument();
   });
 
@@ -339,13 +362,13 @@ describe('MetricsPage', () => {
     await waitFor(() => expect(screen.getByText('1.500')).toBeInTheDocument());
   });
 
-  it('only offers the Persona and Network filters', async () => {
+  it('offers only the Network filter, because the persona is fixed', async () => {
     stubMetricsFetch({ success: true, rows: [row()], truncated: false });
     renderPage();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(screen.queryByText('metrics.filterPersona')).toBeNull();
     await openFiltersSheet();
-    expect(screen.getByText('metrics.filterPersona')).toBeInTheDocument();
+    expect(screen.queryByText('metrics.filterPersona')).toBeNull();
     expect(screen.getByText('metrics.filterProvider')).toBeInTheDocument();
     expect(screen.queryByText('metrics.filterAccount')).toBeNull();
     expect(screen.queryByText('metrics.filterAngle')).toBeNull();
@@ -401,7 +424,7 @@ describe('MetricsPage', () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const html = renderToString(
       <QueryClientProvider client={client}>
-        <MetricsPage />
+        <MetricsDashboard personaId={PERSONA_A} />
       </QueryClientProvider>,
     );
     expect(html).toContain('metrics.chartsOverTimeTitle');
@@ -661,30 +684,10 @@ describe('MetricsPage', () => {
     await waitFor(() => expect(screen.queryByText('Instagram')).toBeNull());
   });
 
-  it('removes the persona filter from its chip', async () => {
-    const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
-    await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
-    await applyPersonaFilter('Beta');
-    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_B}`));
-    expect(screen.getByText('Beta')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'metrics.filtersRemoveFilter {"label":"Beta"}' }));
-    await waitFor(() => expect(screen.queryByText('Beta')).toBeNull());
-  });
-
   it('falls back to the unknown-persona copy for a persona id it does not know', async () => {
     stubMetricsFetch({ success: true, rows: [row({ personaId: 'unknown-persona' })], truncated: false });
     renderPage();
     await waitFor(() => expect(screen.getByText(/metrics\.unknownPersona/)).toBeInTheDocument());
-  });
-
-  it('labels the no-persona chip with the no-persona copy', async () => {
-    stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
-    await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
-    await applyPersonaFilter('metrics.noPersona');
-    expect(screen.getByText('metrics.noPersona')).toBeInTheDocument();
-    expect(screen.queryByText('metrics.unknownPersona')).toBeNull();
   });
 
   it('shows the filtered empty state for a provider-only filter', async () => {
@@ -700,19 +703,10 @@ describe('MetricsPage', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     activateTab('metrics.window7d');
-    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe('/api/metrics?window=7d'));
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=7d&persona=${PERSONA_A}`));
     activateTab('metrics.window24h');
     await waitFor(() => expect(screen.getByText('metrics.window24h')).toHaveAttribute('data-state', 'active'));
     expect(screen.getByText('metrics.window7d')).toHaveAttribute('data-state', 'inactive');
-  });
-
-  it('shows the empty state, and the filtered empty state once a filter is set', async () => {
-    stubMetricsFetch({ success: true, rows: [], truncated: false });
-    renderPage();
-    await waitFor(() => expect(screen.getByText('metrics.empty')).toBeInTheDocument());
-
-    await applyPersonaFilter('metrics.noPersona');
-    await waitFor(() => expect(screen.getByText('metrics.emptyFiltered')).toBeInTheDocument());
   });
 
   it('shows an error panel and retries on demand', async () => {
@@ -737,21 +731,17 @@ describe('MetricsPage', () => {
     });
     renderPage();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
-    expect(lastFetchUrl(fetchMock)).toBe('/api/metrics?window=24h');
+    expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=24h&persona=${PERSONA_A}`);
 
     activateTab('metrics.window7d');
-    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe('/api/metrics?window=7d'));
-
-    await applyPersonaFilter('Beta');
-    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_B}`));
-    expect(screen.getByText('Beta')).toBeInTheDocument();
-    expect(screen.getByText('metrics.clearFilters')).toBeInTheDocument();
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=7d&persona=${PERSONA_A}`));
 
     await applyProviderFilter('Instagram');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('provider=instagram'));
 
     fireEvent.click(screen.getByText('metrics.clearFilters'));
     await waitFor(() => expect(screen.queryByText('metrics.clearFilters')).toBeNull());
+    expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
   });
 
   it('offers the 28d window and fetches it', async () => {
@@ -759,7 +749,7 @@ describe('MetricsPage', () => {
     renderPage();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     activateTab('metrics.window28d');
-    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe('/api/metrics?window=28d'));
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=28d&persona=${PERSONA_A}`));
   });
 
   it('shows one reconnect prompt and "—" instead of zeros for a token without the Analytics scope', async () => {

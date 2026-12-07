@@ -1,21 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { Check, ChevronsUpDown, SlidersHorizontal, X } from 'lucide-react';
+import { SlidersHorizontal, X } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
-import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/components/ui/command';
 import { Label } from '@/components/ui/label';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { SelectField } from '@/components/ui/select';
 import {
   Sheet,
@@ -36,24 +26,21 @@ interface FilterOption {
   label: string;
 }
 
-export type MetricsFilterPatch = Pick<MetricsQuery, 'personaId' | 'provider'>;
+export type MetricsFilterPatch = Pick<MetricsQuery, 'provider'>;
 
 export const EMPTY_FILTERS: MetricsFilterPatch = {
-  personaId: null,
   provider: null,
 };
 
 interface MetricsFilterSheetProps {
   filters: MetricsFilterPatch;
   onApply: (filters: MetricsFilterPatch) => void;
-  personaOptions: FilterOption[];
   providerOptions: FilterOption[];
 }
 
 export function MetricsFilterSheet({
   filters,
   onApply,
-  personaOptions,
   providerOptions,
 }: MetricsFilterSheetProps): React.ReactElement {
   const { t } = useI18n();
@@ -88,13 +75,6 @@ export function MetricsFilterSheet({
           <SheetDescription>{t('metrics.filtersDescription')}</SheetDescription>
         </SheetHeader>
         <div className="flex flex-1 flex-col gap-4 overflow-y-auto">
-          <FilterCombobox
-            label={t('metrics.filterPersona')}
-            value={draft.personaId ?? FILTER_ALL}
-            options={personaOptions}
-            searchPlaceholder={t('metrics.filtersSearchPersona')}
-            onChange={(value) => setDraft((current) => ({ ...current, personaId: value === FILTER_ALL ? null : value }))}
-          />
           <FilterSelectField
             options={providerOptions}
             label={t('metrics.filterProvider')}
@@ -119,67 +99,7 @@ export function MetricsFilterSheet({
 }
 
 export function countActive(filters: MetricsFilterPatch): number {
-  return [filters.personaId, filters.provider]
-    .filter((value) => value !== null).length;
-}
-
-interface FilterComboboxProps {
-  label: string;
-  value: string;
-  options: FilterOption[];
-  searchPlaceholder: string;
-  onChange: (value: string) => void;
-}
-
-function FilterCombobox({ label, value, options, searchPlaceholder, onChange }: FilterComboboxProps): React.ReactElement {
-  const { t } = useI18n();
-  const [open, setOpen] = useState(false);
-  const selected = options.find((option) => option.value === value);
-  const triggerLabel = value === FILTER_ALL ? t('metrics.filterAll') : (selected?.label ?? value);
-  return (
-    <div className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button
-            type="button"
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            aria-label={label}
-            className="w-full justify-between font-medium"
-          >
-            <span className="truncate">{triggerLabel}</span>
-            <ChevronsUpDown className="shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
-          <Command>
-            <CommandInput placeholder={searchPlaceholder} />
-            <CommandList>
-              <CommandEmpty>{t('metrics.filtersNoResults')}</CommandEmpty>
-              <CommandGroup>
-                <CommandItem value={FILTER_ALL} onSelect={() => { onChange(FILTER_ALL); setOpen(false); }}>
-                  <Check className={cn('size-4', value === FILTER_ALL ? 'opacity-100' : 'opacity-0')} />
-                  {t('metrics.filterAll')}
-                </CommandItem>
-                {options.map((option) => (
-                  <CommandItem
-                    key={option.value}
-                    value={option.label}
-                    onSelect={() => { onChange(option.value); setOpen(false); }}
-                  >
-                    <Check className={cn('size-4', value === option.value ? 'opacity-100' : 'opacity-0')} />
-                    {option.label}
-                  </CommandItem>
-                ))}
-              </CommandGroup>
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-    </div>
-  );
+  return filters.provider === null ? 0 : 1;
 }
 
 interface FilterSelectFieldProps {

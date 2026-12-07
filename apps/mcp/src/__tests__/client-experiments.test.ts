@@ -47,6 +47,24 @@ describe('experiments client', () => {
     );
   });
 
+  it('forwards the persona filter with and without a window', async () => {
+    const personaId = '11111111-2222-4333-8444-555555555555';
+    const withWindow = mockClient(body(PROMPT));
+    await getPromptComparison(withWindow, '28d', personaId);
+    expect(withWindow.request).toHaveBeenCalledWith(
+      `/api/experiments?window=28d&personaId=${personaId}`,
+      { method: 'GET', headers: { Authorization: 'Bearer <redacted>' } },
+      'compare prompts',
+    );
+    const withoutWindow = mockClient(body(PROMPT));
+    await getPromptComparison(withoutWindow, undefined, personaId);
+    expect(withoutWindow.request).toHaveBeenCalledWith(
+      `/api/experiments?personaId=${personaId}`,
+      { method: 'GET', headers: { Authorization: 'Bearer <redacted>' } },
+      'compare prompts',
+    );
+  });
+
   it('rejects a comparison that omits the view list', async () => {
     const { views, ...prompt } = PROMPT;
     void views;

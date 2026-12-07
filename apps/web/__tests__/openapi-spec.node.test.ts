@@ -93,6 +93,16 @@ describe('public/openapi.json', () => {
     expect(statuses('/api/upload-content', 'post')).toEqual(expect.arrayContaining(['402']));
   });
 
+  it('documents the optional persona filter of the experiments comparison', () => {
+    const operation = (spec.paths['/api/experiments']?.get ?? {}) as {
+      parameters?: Array<{ name: string; required: boolean; description?: string; schema: { format?: string } }>;
+    };
+    const persona = operation.parameters?.find((parameter) => parameter.name === 'personaId');
+    expect(persona?.required).toBe(false);
+    expect(persona?.schema.format).toBe('uuid');
+    expect(persona?.description).toContain('never widens');
+  });
+
   it('uses unique operation ids and Bearer security on every operation', () => {
     const ids = Object.values(spec.paths).flatMap((ops) =>
       Object.values(ops).map((op) => op.operationId),

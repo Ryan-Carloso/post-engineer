@@ -60,6 +60,15 @@
   "apps/mcp/src/tools.ts": {
     "sonarjs/no-nested-template-literals": 1
   },
+  "apps/web/app/(main)/metrics/__tests__/metrics-dashboard.test.tsx": {
+    "sonarjs/prefer-specific-assertions": 2
+  },
+  "apps/web/app/(main)/metrics/metrics-dashboard.tsx": {
+    "sonarjs/no-nested-conditional": 2
+  },
+  "apps/web/app/(main)/posts/scripts/scripts-list.tsx": {
+    "sonarjs/no-nested-conditional": 2
+  },
   "apps/web/app/__tests__/theme-tokens.node.test.ts": {
     "sonarjs/regex-complexity": 1,
     "sonarjs/super-linear-regex": 2
@@ -79,16 +88,10 @@
   "apps/web/app/(main)/metrics/__tests__/metrics-row.test.tsx": {
     "sonarjs/no-all-duplicated-branches": 1
   },
-  "apps/web/app/(main)/metrics/__tests__/page.test.tsx": {
-    "sonarjs/prefer-specific-assertions": 2
-  },
   "apps/web/app/(main)/metrics/experiments-view.tsx": {
     "sonarjs/no-nested-conditional": 3
   },
   "apps/web/app/(main)/metrics/metrics-charts.tsx": {
-    "sonarjs/no-nested-conditional": 2
-  },
-  "apps/web/app/(main)/metrics/page.tsx": {
     "sonarjs/no-nested-conditional": 2
   },
   "apps/web/app/(main)/persona/persona-publishing-accounts-section.tsx": {
@@ -129,9 +132,6 @@
   },
   "apps/web/app/(main)/posts/review/review-deck.tsx": {
     "sonarjs/no-nested-conditional": 3
-  },
-  "apps/web/app/(main)/posts/scripts/page.tsx": {
-    "sonarjs/no-nested-conditional": 2
   },
   "apps/web/app/api/account/__tests__/route.test.ts": {
     "sonarjs/parameterized-tests": 1

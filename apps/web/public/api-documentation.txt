@@ -124,7 +124,7 @@ POST   /api/pipeline/items                                    enqueue an item on
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
 POST   /api/pipeline/reject                                   reject a claimed pipeline item with a comment
-GET    /api/experiments                                       compare prompts per account
+GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
 POST   /api/prompts                                           create prompt

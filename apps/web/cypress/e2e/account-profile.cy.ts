@@ -87,20 +87,16 @@ describe('Account area — mobile header (390px)', () => {
     cy.contains('h1', 'Perfil').should('be.visible');
   });
 
-  it('opens Personas from the More sheet', () => {
+  it('opens Personas from the bottom tab bar', () => {
     visitHomeAsReturningUser();
     cy.intercept('GET', '/api/persona/list', { statusCode: 200, body: { authenticated: true, personas: [] } });
 
-    cy.get('nav.fixed.bottom-0').contains('button', 'Mais').click();
-    cy.get('[role=dialog]').within(() => {
-      cy.contains('a', 'Perfil').should('not.exist');
-      cy.contains('a', 'Personas').click();
-    });
+    cy.get('nav.fixed.bottom-0').contains('a', 'Personas').click();
     cy.url().should('include', '/personas');
     cy.contains('h1', 'Personas').should('be.visible');
   });
 
-  it('has four bottom tab links starting at /posts plus More', () => {
+  it('has four bottom tab links starting at /posts', () => {
     visitHomeAsReturningUser();
 
     cy.get('nav.fixed.bottom-0').as('bottomNav');
@@ -148,16 +144,16 @@ describe('Account area — desktop sidebar footer', () => {
     interceptShellData();
   });
 
-  it('sidebar has five tabs starting at /posts and has no API Keys tab', () => {
+  it('sidebar has four tabs starting at /posts and has no API Keys tab', () => {
     visitHomeAsReturningUser();
 
     cy.get('aside nav')
       .first()
       .find('a')
-      .should('have.length', 5)
+      .should('have.length', 4)
       .first()
       .should('have.attr', 'href', '/posts');
-    cy.get('aside nav').first().find('a[href="/metrics"]').should('have.length', 1);
+    cy.get('aside nav').first().find('a[href="/metrics"]').should('not.exist');
     cy.get('aside nav').first().contains('a', 'API Keys').should('not.exist');
   });
 

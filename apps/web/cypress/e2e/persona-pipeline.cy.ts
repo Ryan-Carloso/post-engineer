@@ -1,5 +1,5 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const PATH = `/persona?edit=${PERSONA_ID}`;
+const PATH = `/personas/${PERSONA_ID}/identidade`;
 
 function pipelineGraph() {
   const config = (botRole: string, extra: Record<string, unknown> = {}) => ({
@@ -89,11 +89,10 @@ describe('Persona — pipeline', () => {
   it('edits the default template and saves it', () => {
     mockPersona({ failSave: false });
     visitPersona();
-    visible('[data-testid="persona-tab-pipeline"]').click();
+    visible('[data-testid="persona-kit-step-pipeline"]').click();
     cy.wait('@getPipeline');
     visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Ideias').should('be.visible');
-      cy.contains('Roteiro').should('be.visible');
       cy.contains('Aprovação humana').should('be.visible');
       cy.contains('Gerar').should('be.visible');
       cy.contains('Edição').should('be.visible');
@@ -107,17 +106,25 @@ describe('Persona — pipeline', () => {
       });
       cy.get('[data-testid="pipeline-bot-role"]').should('have.value', 'Pesquisadora');
       cy.get('[data-testid="pipeline-save"]').should('be.enabled');
-      cy.get('[data-testid="pipeline-palette-script"]').click();
+      cy.get('[data-testid="pipeline-add-step"]').click();
+    });
+    cy.get('[data-testid="pipeline-add-script"]').click();
+    visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Roteirista').should('be.visible');
+      cy.get('[data-testid="pipeline-save"]').should('be.enabled');
+      cy.get('[data-testid="pipeline-node-remove-script"]').click();
+      cy.get('[data-testid="pipeline-node-script"]').should('not.exist');
+      cy.get('[data-testid="pipeline-save"]').should('be.enabled');
+      cy.get('[data-testid="pipeline-node-remove-schedule"]').click();
       cy.get('[data-testid="pipeline-save"]').should('be.disabled');
-      cy.contains('O pipeline precisa de exatamente um início.').scrollIntoView().should('be.visible');
+      cy.contains('O pipeline precisa terminar em um agendamento.').scrollIntoView().should('be.visible');
     });
   });
 
   it('saves a valid graph and shows a failure', () => {
     mockPersona({ failSave: false });
     visitPersona();
-    visible('[data-testid="persona-tab-pipeline"]').click();
+    visible('[data-testid="persona-kit-step-pipeline"]').click();
     cy.wait('@getPipeline');
     visible('[data-testid="pipeline-save"]').click();
     cy.wait('@putPipeline');

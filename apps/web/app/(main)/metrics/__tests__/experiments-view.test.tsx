@@ -89,7 +89,7 @@ beforeEach(() => {
 describe('ExperimentsView', () => {
   it('shows each account with its prompts, labels, lifts and the no-prompt group', () => {
     queryReturns({ data: comparison() });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     const card = screen.getByRole('region', { name: 'My channel' });
     expect(within(card).getByTestId('icon-youtube')).toBeInTheDocument();
     expect(within(card).getByText('experiments.accountSummary [12, 900]')).toBeInTheDocument();
@@ -113,7 +113,7 @@ describe('ExperimentsView', () => {
   it('colours a clear trailing prompt as destructive and falls back to the account id without a name', () => {
     vi.mocked(useSocialAccountsQuery).mockReturnValue({ data: undefined } as never);
     queryReturns({ data: comparison({ accounts: [{ provider: 'youtube', accountId: 'yt-9', videos: 6, baselineViews: null, prompts: [prompt({ direction: 'below', lift: 0.5 })] }] }) });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.getByRole('region', { name: 'yt-9' })).toBeInTheDocument();
     expect(screen.getByText('experiments.accountSummary [6, —]')).toBeInTheDocument();
     expect(screen.getByText('experiments.labelClear').className).toContain('bg-destructive-soft');
@@ -122,7 +122,7 @@ describe('ExperimentsView', () => {
 
   it('switches the window from the tabs and ignores an unknown value', () => {
     queryReturns({ data: comparison() });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(vi.mocked(usePromptComparisonQuery).mock.calls.at(-1)?.[0]).toBe('7d');
     fireEvent.click(screen.getByText('pick-28d'));
     expect(vi.mocked(usePromptComparisonQuery).mock.calls.at(-1)?.[0]).toBe('28d');
@@ -132,19 +132,19 @@ describe('ExperimentsView', () => {
 
   it('warns when the comparison was truncated', () => {
     queryReturns({ data: comparison({ truncated: true }) });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.getByText('experiments.truncated [2,000]')).toBeInTheDocument();
   });
 
   it('shows the empty state when no account has a prompt video', () => {
     queryReturns({ data: comparison({ accounts: [] }) });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.getByText('experiments.empty')).toBeInTheDocument();
   });
 
   it('shows a spinner while loading', () => {
     queryReturns({ isLoading: true, data: undefined });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.queryByText('experiments.empty')).not.toBeInTheDocument();
     expect(screen.queryByText('experiments.loadError')).not.toBeInTheDocument();
   });
@@ -161,7 +161,7 @@ describe('ExperimentsView', () => {
         }],
       }),
     });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     const plot = screen.getByRole('img', { name: 'experiments.chartLabel [Calm hook]' });
     expect(plot.querySelectorAll('circle')).toHaveLength(5);
     const median = plot.querySelector('[data-mark="median"]');
@@ -190,7 +190,7 @@ describe('ExperimentsView', () => {
         }],
       }),
     });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(document.querySelector('[data-mark="median"]')).toBeNull();
     expect(screen.getByText('experiments.sampleCount [4, 5, 10]').className).toContain('text-destructive');
     expect(screen.getByText('experiments.publishFailuresNone')).toHaveClass('text-xs', 'text-muted-text');
@@ -208,7 +208,7 @@ describe('ExperimentsView', () => {
         }],
       }),
     });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.getByText('experiments.sampleCount [10, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-success');
     expect(document.querySelector('[data-mark="median"]')).not.toBeNull();
   });
@@ -241,7 +241,7 @@ describe('ExperimentsView', () => {
         }],
       }),
     });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.getByText('calm-hook')).toHaveClass('truncate');
     expect(screen.getByText('experiments.videos [6]')).toBeInTheDocument();
     expect(screen.getByText('experiments.sampleCount [6, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-warning');
@@ -255,7 +255,7 @@ describe('ExperimentsView', () => {
 
   it('shows a localized error with a retry for a failed fetch', () => {
     const { refetch } = queryReturns({ data: { success: false, error: 'HTTP 500' } });
-    render(<ExperimentsView />);
+    render(<ExperimentsView personaId="p-1" />);
     expect(screen.getByText('experiments.loadError')).toBeInTheDocument();
     expect(screen.queryByText('HTTP 500')).not.toBeInTheDocument();
     fireEvent.click(screen.getByText('experiments.retry'));

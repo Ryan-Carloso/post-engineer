@@ -27,6 +27,7 @@ import { personaIdentityCardStrings } from './persona-identity-card-i18n';
 import { personaBibleStrings } from './persona-bible-i18n';
 import { personaMemoryStrings } from './persona-memory-i18n';
 import { personaPipelineStrings } from './persona-pipeline-i18n';
+import { personaKitStrings } from './persona-kit-i18n';
 import { notFoundStrings } from './not-found-i18n';
 import { accessStrings } from './access-i18n';
 import { videoScriptsStrings } from './video-scripts-i18n';
@@ -54,6 +55,7 @@ export const ptDictionary = {
   personaBible: personaBibleStrings.pt.personaBible,
   personaMemory: personaMemoryStrings.pt.personaMemory,
   personaPipeline: personaPipelineStrings.pt.personaPipeline,
+  personaKit: personaKitStrings.pt.personaKit,
   notFound: notFoundStrings.pt.notFound,
   access: accessStrings.pt.access,
   scripts: videoScriptsStrings.pt.scripts,
@@ -80,6 +82,7 @@ export const enDictionary = {
   personaBible: personaBibleStrings.en.personaBible,
   personaMemory: personaMemoryStrings.en.personaMemory,
   personaPipeline: personaPipelineStrings.en.personaPipeline,
+  personaKit: personaKitStrings.en.personaKit,
   notFound: notFoundStrings.en.notFound,
   access: accessStrings.en.access,
   scripts: videoScriptsStrings.en.scripts,
@@ -107,6 +110,7 @@ type IdentityCardKeys = typeof personaIdentityCardStrings.en;
 type PersonaBibleKeys = typeof personaBibleStrings.en;
 type PersonaMemoryKeys = typeof personaMemoryStrings.en;
 type PersonaPipelineKeys = typeof personaPipelineStrings.en;
+type PersonaKitKeys = typeof personaKitStrings.en;
 type NotFoundKeys = typeof notFoundStrings.en;
 type AccessKeys = typeof accessStrings.en;
 type VideoScriptsKeys = typeof videoScriptsStrings.en;
@@ -194,6 +198,10 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof PersonaPipelineKeys]: {
     [Key in keyof PersonaPipelineKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof PersonaKitKeys]: {
+    [Key in keyof PersonaKitKeys[Section]]: string;
   };
 } & {
   [Section in keyof NotFoundKeys]: {

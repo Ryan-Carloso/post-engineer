@@ -76,8 +76,30 @@ describe('next.config redirects', () => {
     expect(redirects).toEqual([
       { source: '/api-keys', destination: '/recipes', permanent: true },
       { source: '/posts/history', destination: '/posts', permanent: true },
-      { source: '/experiments', destination: '/metrics?view=experiments', permanent: true },
+      { source: '/experiments', destination: '/personas', permanent: false },
+      { source: '/metrics', destination: '/personas', permanent: false },
+      { source: '/personas/:id', destination: '/personas/:id/pipeline', permanent: false },
+      { source: '/personas/:id/edit', destination: '/personas/:id/identidade', permanent: false },
+      {
+        source: '/persona',
+        has: [{ type: 'query', key: 'edit', value: '(?<id>[^&]+)' }],
+        destination: '/personas/:id/identidade',
+        permanent: false,
+      },
     ]);
+  });
+
+  it('captures only the edit id from the legacy persona query', async () => {
+    const { redirects: loadRedirects } = nextConfig;
+    if (loadRedirects === undefined) throw new Error('next.config has no redirects()');
+    const redirects = await loadRedirects();
+    const legacy = redirects.find((redirect) => redirect.source === '/persona');
+    const condition = legacy?.has?.[0];
+    if (condition?.type !== 'query' || condition.value === undefined) throw new Error('legacy persona redirect has no query condition');
+    const pattern = new RegExp(`^${condition.value}$`);
+    expect(pattern.exec('11111111-2222-4333-8444-555555555555')?.groups?.id).toBe('11111111-2222-4333-8444-555555555555');
+    expect(pattern.exec('abc&foo=bar')).toBeNull();
+    expect(pattern.exec('')).toBeNull();
   });
 });
 

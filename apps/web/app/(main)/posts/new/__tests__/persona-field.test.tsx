@@ -95,20 +95,20 @@ describe('PersonaField', () => {
     expect(screen.getByLabelText('composer.personaLabel')).toBeDisabled();
   });
 
-  it('warns when the persona has no bound accounts, linking to the persona edit', () => {
+  it('warns when the persona has no bound accounts, linking to the persona kit publishing step', () => {
     renderField({ value: 'persona-1', boundCount: 0 });
     expect(screen.getByText('composer.personaNoBound')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'composer.personaNoBoundAction' })).toHaveAttribute(
       'href',
-      '/persona?edit=persona-1',
+      '/personas/persona-1/contas',
     );
   });
 
-  it('links to the persona page without an edit id when no persona is chosen', () => {
+  it('links to the personas list when no persona is chosen', () => {
     renderField({ value: null, boundCount: 0 });
     expect(screen.getByRole('link', { name: 'composer.personaNoBoundAction' })).toHaveAttribute(
       'href',
-      '/persona?edit=',
+      '/personas',
     );
   });
 

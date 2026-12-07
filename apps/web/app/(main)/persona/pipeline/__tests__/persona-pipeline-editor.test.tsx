@@ -50,6 +50,11 @@ vi.mock('@/lib/i18n/provider', () => ({
   },
 }));
 
+function pickStep(trigger: string, type: string) {
+  fireEvent.keyDown(screen.getByTestId(trigger), { key: 'Enter' });
+  fireEvent.click(screen.getByTestId(`pipeline-add-${type}`));
+}
+
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 
 function renderEditor() {
@@ -79,12 +84,10 @@ describe('PersonaPipelineEditor', () => {
 
   it('shows the six node types, the minimap and a valid default graph', async () => {
     renderEditor();
-    expect(await screen.findByTestId('pipeline-palette-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
-    expect(screen.getByTestId('pipeline-palette-ideas')).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-palette-script')).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-palette-human_approval')).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-palette-generate')).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-palette-edit')).toBeInTheDocument();
+    fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
+    expect(screen.getByTestId('pipeline-add-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(6);
+    fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-zoom')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
@@ -113,7 +116,7 @@ describe('PersonaPipelineEditor', () => {
     fireEvent.click(save);
     await waitFor(() => expect(save).toBeDisabled());
     expect(save).toHaveTextContent(enDictionary.personaPipeline.saving);
-    expect(screen.getByTestId('pipeline-palette-ideas')).toBeDisabled();
+    expect(screen.getByTestId('pipeline-add-step')).toBeDisabled();
     release?.();
     await waitFor(() => expect(screen.getByTestId('pipeline-saved')).toHaveTextContent(enDictionary.personaPipeline.saved));
   });
@@ -126,6 +129,15 @@ describe('PersonaPipelineEditor', () => {
     expect(screen.getByTestId('pipeline-save')).toBeDisabled();
   });
 
+  it('keeps the flow valid after a middle step is removed', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByRole('button', { name: 'generate' }));
+    fireEvent.click(screen.getByTestId('pipeline-remove-node'));
+    expect(screen.queryByRole('button', { name: 'generate' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'edit' })).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+  });
+
   it('edits the reject target with the shared select, not a native one', async () => {
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'approve-cut' }));
@@ -136,7 +148,7 @@ describe('PersonaPipelineEditor', () => {
   it('uses the Portuguese labels', async () => {
     locale.value = 'pt';
     renderEditor();
-    expect(await screen.findByTestId('pipeline-palette-ideas')).toHaveTextContent(ptDictionary.personaPipeline.nodeIdeas);
+    expect(await screen.findByTestId('pipeline-add-step')).toHaveTextContent(ptDictionary.personaPipeline.addStep);
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(ptDictionary.personaPipeline.valid);
     expect(screen.getByTestId('pipeline-save')).toHaveTextContent(ptDictionary.personaPipeline.save);
   });
@@ -191,9 +203,15 @@ describe('PersonaPipelineEditor', () => {
     await screen.findByTestId('pipeline-saved');
     const saved = bodies.at(-1) as { nodes: Array<{ id: string; config: { botRole: string; claimLeaseMinutes: number } }> };
     expect(saved.nodes.find((node) => node.id === 'ideas')?.config).toMatchObject({ botRole: 'Researcher', claimLeaseMinutes: 20 });
-    fireEvent.click(screen.getByTestId('pipeline-palette-script'));
+    pickStep('pipeline-add-step', 'script');
     expect(await screen.findByRole('button', { name: 'script' })).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.issueStart);
-    expect(screen.getByTestId('pipeline-save')).toBeDisabled();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+    fireEvent.click(screen.getByTestId('pipeline-save'));
+    await waitFor(() => expect(bodies).toHaveLength(2));
+    const withStep = bodies.at(-1) as { edges: Array<{ source: string; target: string }> };
+    expect(withStep.edges).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'approve-cut', target: 'script' }),
+      expect.objectContaining({ source: 'script', target: 'schedule' }),
+    ]));
   });
 });

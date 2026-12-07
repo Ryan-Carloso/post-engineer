@@ -1,5 +1,5 @@
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
-const PATH = `/persona?edit=${PERSONA_ID}`;
+const PATH = `/personas/${PERSONA_ID}/identidade`;
 const EMPTY_ACCOUNTS = {
   youtube: [], instagram: [], bluesky: [], linkedin: [], threads: [], facebook: [],
   pinterest: [], '3speak': [], rumble: [], fanvue: [], telegram: [],

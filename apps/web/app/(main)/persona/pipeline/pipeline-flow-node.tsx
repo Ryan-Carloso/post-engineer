@@ -1,8 +1,11 @@
 'use client';
 
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
+import { PipelineAddMenu } from './pipeline-add-menu';
+import { PIPELINE_NODE_STRIPE } from './pipeline-node-meta';
 
 interface PipelineFlowData extends Record<string, unknown> {
   nodeType: PipelineNodeType;
@@ -11,23 +14,54 @@ interface PipelineFlowData extends Record<string, unknown> {
   readyLabel: string;
   claimedLabel: string;
   claimed: number;
+  removeLabel?: string;
+  onRemove?: () => void;
+  addBeforeLabel?: string;
+  onAddBefore?: (type: PipelineNodeType) => void;
+  addAfterLabel?: string;
+  onAddAfter?: (type: PipelineNodeType) => void;
 }
 
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
-export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
-  ideas: 'bg-event-purple',
-  script: 'bg-event-blue',
-  human_approval: 'bg-event-yellow',
-  generate: 'bg-event-red',
-  edit: 'bg-event-orange',
-  schedule: 'bg-event-green',
-};
+const ROUND_BUTTON = 'nodrag nopan absolute grid size-8 place-items-center rounded-full border border-line bg-card text-muted-text shadow-sm';
+
+function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
+  return (
+    <PipelineAddMenu onPick={onPick}>
+      <button
+        type="button"
+        aria-label={label}
+        title={label}
+        data-testid={`pipeline-node-add-${side}-${id}`}
+        onClick={(event) => event.stopPropagation()}
+        className={cn(ROUND_BUTTON, '-bottom-5 hover:text-accent', side === 'before' ? '-left-3' : '-right-3')}
+      >
+        <Plus className="size-4" aria-hidden />
+      </button>
+    </PipelineAddMenu>
+  );
+}
 
 function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
   return (
-    <div data-testid={`pipeline-node-${id}`} className={cn('w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
+    <div data-testid={`pipeline-node-${id}`} className={cn('relative w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
       <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
+      {data.onRemove ? (
+        <button
+          type="button"
+          aria-label={`${data.removeLabel}: ${data.title}`}
+          title={data.removeLabel}
+          data-testid={`pipeline-node-remove-${id}`}
+          onClick={(event) => {
+            event.stopPropagation();
+            data.onRemove?.();
+          }}
+          className={cn(ROUND_BUTTON, '-top-3 -right-3 hover:text-destructive')}
+        >
+          <X className="size-4" aria-hidden />
+        </button>
+      ) : null}
       <Handle type="target" position={Position.Left} />
       <div className="space-y-2 px-3 py-2.5">
         <div>
@@ -42,6 +76,8 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
         </div>
       </div>
       <Handle type="source" position={Position.Right} />
+      {data.onAddBefore ? <AddStepButton id={id} side="before" label={`${data.addBeforeLabel}: ${data.title}`} onPick={data.onAddBefore} /> : null}
+      {data.onAddAfter ? <AddStepButton id={id} side="after" label={`${data.addAfterLabel}: ${data.title}`} onPick={data.onAddAfter} /> : null}
     </div>
   );
 }

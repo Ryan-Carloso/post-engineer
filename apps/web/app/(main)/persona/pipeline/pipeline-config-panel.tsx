@@ -5,7 +5,7 @@ import { Switch } from '@/components/ui/switch';
 import type { PersonaPipelineGraph, PipelineNode } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
 import { INPUT_CLASS } from '@/lib/ui';
-import { PIPELINE_NODE_LABEL } from './pipeline-palette';
+import { PIPELINE_NODE_LABEL } from './pipeline-node-meta';
 
 interface PipelineConfigPanelProps {
   graph: PersonaPipelineGraph;
@@ -27,7 +27,7 @@ export function PipelineConfigPanel({ graph, selectedId, counts, disabled, onCha
         <p className="text-sm font-semibold text-ink">{selected === null ? t('personaPipeline.nodeSettings') : t(PIPELINE_NODE_LABEL[selected.type])}</p>
         {selected !== null ? <span className="rounded-full bg-accent/10 px-2 py-0.5 text-[11px] text-accent">{t('personaPipeline.selected')}</span> : null}
       </div>
-      {selected === null ? <p className="text-sm text-muted-text">{t('personaPipeline.paletteHint')}</p> : (
+      {selected === null ? <p className="text-sm text-muted-text">{t('personaPipeline.selectHint')}</p> : (
         <div className="space-y-3">
           <label className="block text-xs font-medium text-muted-text">
             {t('personaPipeline.botRole')}

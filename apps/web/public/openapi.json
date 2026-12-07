@@ -2768,6 +2768,7 @@
             "name": "accountId",
             "in": "query",
             "required": true,
+            "description": "Pinterest user id stored at OAuth connect.",
             "schema": {
               "type": "string"
             }
@@ -6888,6 +6889,16 @@
                 "28d"
               ]
             }
+          },
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": false,
+            "description": "Compare only the videos of this persona. A malformed value answers 400. A persona outside the scope of a scoped API key returns no results; the filter never widens that scope.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
           }
         ]
       }
@@ -10054,6 +10065,7 @@
             "name": "limit",
             "in": "query",
             "required": false,
+            "description": "1 to 200, default 50.",
             "schema": {
               "type": "string"
             }

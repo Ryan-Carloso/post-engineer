@@ -2,11 +2,8 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
-import { Ellipsis } from 'lucide-react';
 import { useI18n } from '@/lib/i18n/provider';
 import { AccountPanel, MobileProfileLink } from '@/components/ui/account-panel';
-import { Sheet, SheetContent, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
@@ -19,15 +16,14 @@ import { pipelineAttentionCount } from '@/app/(main)/posts/pipeline-board';
 import {
   AccountsIcon,
   CalendarIcon,
-  ChartIcon,
   KeyIcon,
   SparklesIcon,
 } from '@/lib/ui';
 
 interface NavItem {
   href: string;
-  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.metrics' | 'nav.prompts';
-  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.metricsHint' | 'nav.promptsHint';
+  labelKey: 'nav.accounts' | 'nav.persona' | 'nav.posts' | 'nav.prompts';
+  hintKey: 'nav.accountsHint' | 'nav.personaHint' | 'nav.postsHint' | 'nav.promptsHint';
   icon: () => React.JSX.Element;
 }
 
@@ -39,8 +35,6 @@ function isNavActive(href: string, pathname: string): boolean {
   if (href === '/personas') return onRoute(href, pathname) || onRoute('/persona', pathname);
   return onRoute(href, pathname);
 }
-
-const MORE_ROUTES = ['/personas', '/persona'];
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
@@ -69,7 +63,6 @@ const MainSidebar = () => {
     { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
     { href: '/accounts', labelKey: 'nav.accounts', hintKey: 'nav.accountsHint', icon: AccountsIcon },
     { href: '/personas', labelKey: 'nav.persona', hintKey: 'nav.personaHint', icon: SparklesIcon },
-    { href: '/metrics', labelKey: 'nav.metrics', hintKey: 'nav.metricsHint', icon: ChartIcon },
     { href: '/recipes', labelKey: 'nav.prompts', hintKey: 'nav.promptsHint', icon: KeyIcon },
   ];
 
@@ -162,8 +155,6 @@ const MobileNavigation = () => {
   const mounted = useMounted();
   const pipeline = usePipelinePostsQuery();
   const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
-  const [moreOpen, setMoreOpen] = useState(false);
-  useEffect(() => setMoreOpen(false), [pathname]);
 
   const tabs: Array<{
     href: string;
@@ -172,20 +163,16 @@ const MobileNavigation = () => {
     icon: () => React.JSX.Element;
   }> = [
     { href: '/posts', labelKey: 'nav.posts', icon: CalendarIcon },
-    { href: '/metrics', labelKey: 'nav.metrics', icon: ChartIcon },
+    { href: '/personas', labelKey: 'nav.persona', icon: SparklesIcon },
     { href: '/accounts', labelKey: 'nav.accounts', icon: AccountsIcon },
     { href: '/recipes', labelKey: 'nav.prompts', shortLabelKey: 'nav.promptsShort', icon: KeyIcon },
   ];
-  const moreLinks: Array<{ href: string; labelKey: NavItem['labelKey']; icon: () => React.JSX.Element }> = [
-    { href: '/personas', labelKey: 'nav.persona', icon: SparklesIcon },
-  ];
-  const moreActive = MORE_ROUTES.some((route) => onRoute(route, pathname));
 
   return (
     <nav aria-label={t('nav.primaryNavigation')} className="fixed inset-x-0 bottom-0 z-30 flex items-start justify-around border-t border-line bg-card/95 px-1 pt-2 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
       {tabs.map((tab) => {
         const Icon = tab.icon;
-        const isActive = isNavActive(tab.href, pathname) && !moreActive;
+        const isActive = isNavActive(tab.href, pathname);
         const tabBadgeCount = tab.href === '/posts' && mounted ? attention : 0;
         const tabBadgeLabel =
           tabBadgeCount >= PIPELINE_LIST_LIMIT ? `${PIPELINE_LIST_LIMIT}+` : String(tabBadgeCount);
@@ -212,37 +199,6 @@ const MobileNavigation = () => {
           </Link>
         );
       })}
-      <Sheet open={moreOpen} onOpenChange={setMoreOpen}>
-        <SheetTrigger className={`${MOBILE_TAB_CLASS} ${moreActive ? 'font-semibold text-primary' : 'text-muted-text'}`}>
-          <Ellipsis className="size-5" aria-hidden />
-          <span className="whitespace-nowrap">{t('nav.more')}</span>
-        </SheetTrigger>
-        <SheetContent side="bottom" aria-describedby={undefined} className="rounded-t-3xl bg-card pb-[calc(env(safe-area-inset-bottom)+1.5rem)]">
-          <SheetTitle className="text-base text-primary">{t('nav.moreTitle')}</SheetTitle>
-          <ul className="mt-4 grid grid-cols-2 gap-2">
-            {moreLinks.map((link) => {
-              const Icon = link.icon;
-              const isActive = isNavActive(link.href, pathname);
-              return (
-                <li key={link.href} className="min-w-0">
-                  <Link
-                    href={link.href}
-                    aria-current={isActive ? 'page' : undefined}
-                    className={`flex min-w-0 items-center gap-2 rounded-2xl p-3 text-sm font-medium ${isActive ? 'bg-brand-soft text-ink' : 'bg-surface text-muted-text'}`}
-                  >
-                    <span className="shrink-0 [&>svg]:size-5"><Icon /></span>
-                    <span className="min-w-0 truncate">{t(link.labelKey)}</span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
-          <div className="mt-4"><BetaUsage /></div>
-          <div className="mt-4">
-            <SidebarLegalLinks />
-          </div>
-        </SheetContent>
-      </Sheet>
     </nav>
   );
 };

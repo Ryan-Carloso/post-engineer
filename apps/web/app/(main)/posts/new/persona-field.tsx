@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useI18n } from '@/lib/i18n/provider';
 import { SelectField } from '@/components/ui/select';
 import type { PersonaRecord } from '@/lib/persona-record';
+import { personaKitHref } from '@/lib/persona-kit';
 
 export function PersonaField({
   personas,
@@ -45,7 +46,7 @@ export function PersonaField({
         <div className="mt-2 rounded-xl border border-dashed border-line bg-surface px-3 py-2.5">
           <p className="text-xs font-medium text-destructive">{t('composer.personaNoBound')}</p>
           <Link
-            href={`/persona?edit=${encodeURIComponent(value ?? '')}`}
+            href={value ? personaKitHref(value, 'contas') : '/personas'}
             className="mt-1 inline-block text-xs font-semibold text-accent underline"
           >
             {t('composer.personaNoBoundAction')}
