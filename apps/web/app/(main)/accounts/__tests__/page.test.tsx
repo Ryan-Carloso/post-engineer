@@ -538,6 +538,42 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     ]);
   });
 
+  it('reports no list failure when the account list loads', () => {
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toEqual([]);
+  });
+
+  it('leaves list reporting to the page when only a section query carries an error', () => {
+    vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      error: new Error('section only failure'),
+      refetch: vi.fn(),
+    });
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toEqual([]);
+  });
+
+  it('reports a later failure with a different message as its own event', () => {
+    failEveryAccountList('first outage');
+    const page = render(<AccountsPage />, { wrapper: createWrapper() });
+    failEveryAccountList('second outage');
+    page.rerender(<AccountsPage />);
+    expect(listFailureEvents()).toEqual([
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'first outage' }],
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'second outage' }],
+    ]);
+  });
+
+  it('does not report the same failure again when the page is reopened', () => {
+    failEveryAccountList('reopened outage');
+    render(<AccountsPage />, { wrapper: createWrapper() }).unmount();
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(listFailureEvents()).toEqual([
+      [ACCOUNT_LIST_FAILED_EVENT, { message: 'reopened outage' }],
+    ]);
+  });
+
   it('selects an Instagram account with the instagram provider id', () => {
     vi.mocked(useInstagramAccountsQuery, { partial: true }).mockReturnValue({
       data: { authenticated: true, accounts: [{ provider: 'instagram', recordId: 'r1', igUserId: 'ig1', username: 'instauser', name: 'Insta Name', connectedAt: 0, lastUsed: 0 }] },
