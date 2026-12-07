@@ -3,19 +3,46 @@
 import Link from 'next/link';
 import AppLogo from '@/components/ui/app-logo';
 import { Button } from '@/components/ui/button';
+import type { TranslationKey } from '@/lib/i18n';
 import { useI18n } from '@/lib/i18n/provider';
+import { useCopyText } from '@/lib/use-copy-text';
 
 const DOCS_HREF = '/api-documentation.txt';
 
+const STEPS: ReadonlyArray<{ title: TranslationKey; body: TranslationKey }> = [
+  { title: 'notFound.stepCreateTitle', body: 'notFound.stepCreateBody' },
+  { title: 'notFound.stepUploadTitle', body: 'notFound.stepUploadBody' },
+  { title: 'notFound.stepScheduleTitle', body: 'notFound.stepScheduleBody' },
+];
+
 export function NotFoundView({ signedIn }: { signedIn: boolean }) {
   const { t } = useI18n();
+  const { copied, failed, copy } = useCopyText();
+  const prompt = t('notFound.agentPrompt');
 
   return (
-    <div className="mx-auto flex w-full max-w-lg flex-col items-center gap-6 px-4 py-16 text-center">
-      <AppLogo size={56} />
-      <p className="text-sm font-semibold text-brand">404</p>
-      <h1 className="text-2xl font-semibold text-ink">{t('notFound.title')}</h1>
-      <p className="text-sm text-muted-text">{t(signedIn ? 'notFound.descriptionSignedIn' : 'notFound.description')}</p>
+    <div className="mx-auto flex w-full max-w-3xl flex-col items-center gap-8 px-4 py-16 text-center">
+      <div className="flex items-center gap-3">
+        <AppLogo size={48} />
+        <p className="rounded-full bg-brand-soft px-2.5 py-0.5 text-xs font-semibold text-brand">404</p>
+      </div>
+      <h1 className="text-2xl font-semibold text-balance text-ink sm:text-3xl">{t('notFound.title')}</h1>
+      <p className="max-w-xl text-sm leading-6 text-muted-text">
+        {t(signedIn ? 'notFound.descriptionSignedIn' : 'notFound.description')}
+      </p>
+      {signedIn ? null : (
+        <ol className="grid w-full grid-cols-1 gap-3 text-left md:grid-cols-3">
+          {STEPS.map((step, index) => (
+            <li key={step.title} className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4">
+              <span className="flex size-7 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand">
+                {index + 1}
+              </span>
+              <p className="text-sm font-semibold text-ink">{t(step.title)}</p>
+              <p className="text-sm leading-5 text-muted-text">{t(step.body)}</p>
+            </li>
+          ))}
+        </ol>
+      )}
       <div className="flex w-full flex-col gap-3 sm:w-auto sm:flex-row">
         {signedIn ? (
           <Button asChild>
@@ -26,13 +53,37 @@ export function NotFoundView({ signedIn }: { signedIn: boolean }) {
             <Link href="/login">{t('notFound.createAccount')}</Link>
           </Button>
         )}
-        <Button asChild variant="outline">
-          <a href={DOCS_HREF}>{t('notFound.viewDocs')}</a>
-        </Button>
-        <Button asChild variant="ghost">
-          <Link href="/landing">{t('notFound.backToLanding')}</Link>
-        </Button>
+        {signedIn ? (
+          <Button asChild variant="outline">
+            <a href={DOCS_HREF}>{t('notFound.viewDocs')}</a>
+          </Button>
+        ) : (
+          <Button asChild variant="outline">
+            <Link href="/landing">{t('notFound.howItWorks')}</Link>
+          </Button>
+        )}
       </div>
+      {signedIn ? null : <p className="text-xs leading-5 text-muted-text">{t('notFound.betaNote')}</p>}
+      <section className="flex w-full flex-col gap-3 rounded-2xl border border-line bg-card p-4 text-left sm:p-5">
+        <div className="flex flex-col gap-1">
+          <h2 className="text-sm font-semibold text-ink">{t('notFound.agentHeading')}</h2>
+          <p className="text-sm leading-5 text-muted-text">{t('notFound.agentHint')}</p>
+        </div>
+        <pre
+          data-testid="not-found-agent-prompt"
+          className="overflow-auto rounded-lg bg-code p-3 font-mono text-xs leading-5 whitespace-pre-wrap text-code-text select-text"
+        >{prompt}</pre>
+        <div className="flex flex-col items-start gap-2">
+          <Button type="button" variant="outline" onClick={() => copy(prompt)}>
+            <span aria-live="polite">{copied ? t('notFound.copied') : t('notFound.copyForAgent')}</span>
+          </Button>
+          {failed ? (
+            <p role="alert" className="text-sm text-destructive">
+              {t('notFound.copyFailed')}
+            </p>
+          ) : null}
+        </div>
+      </section>
     </div>
   );
 }

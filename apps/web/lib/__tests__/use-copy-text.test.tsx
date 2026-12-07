@@ -16,10 +16,11 @@ describe('useCopyText', () => {
     vi.useRealTimers();
   });
 
-  it('starts un-copied', () => {
+  it('starts un-copied and without a failure', () => {
     stubClipboard({ writeText: vi.fn().mockResolvedValue(undefined) });
     const { result } = renderHook(() => useCopyText());
     expect(result.current.copied).toBe(false);
+    expect(result.current.failed).toBe(false);
   });
 
   it('writes the exact text and turns copied on once the write resolves', async () => {
@@ -31,6 +32,7 @@ describe('useCopyText', () => {
 
     expect(writeText).toHaveBeenCalledExactlyOnceWith('hello agent');
     await waitFor(() => expect(result.current.copied).toBe(true));
+    expect(result.current.failed).toBe(false);
   });
 
   it('calls onCopied once after the write resolves and never when it rejects', async () => {
@@ -100,6 +102,7 @@ describe('useCopyText', () => {
     act(() => result.current.copy('x'));
 
     expect(result.current.copied).toBe(false);
+    expect(result.current.failed).toBe(true);
     expect(consoleError).toHaveBeenCalledWith('[copy] clipboard API unavailable (insecure context)');
   });
 
@@ -117,5 +120,20 @@ describe('useCopyText', () => {
       }),
     );
     expect(result.current.copied).toBe(false);
+    expect(result.current.failed).toBe(true);
+  });
+
+  it('clears a previous failure once a later write resolves', async () => {
+    const writeText = vi.fn().mockRejectedValueOnce(new Error('denied')).mockResolvedValueOnce(undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    stubClipboard({ writeText });
+    const { result } = renderHook(() => useCopyText());
+
+    act(() => result.current.copy('x'));
+    await waitFor(() => expect(result.current.failed).toBe(true));
+
+    act(() => result.current.copy('x'));
+    await waitFor(() => expect(result.current.copied).toBe(true));
+    expect(result.current.failed).toBe(false);
   });
 });
