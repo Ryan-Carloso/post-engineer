@@ -56,6 +56,7 @@ describe('lib/seo — public search metadata', () => {
   });
 
   it('titles the landing for its self-serve networks, never the Meta ones', () => {
+    expect(META_PROVIDERS).toEqual(['instagram', 'threads', 'facebook']);
     for (const text of [LANDING_TITLE, LANDING_DESCRIPTION, OG_IMAGE_ALT]) {
       expect(text).toContain('YouTube');
       expect(text).toContain('Fanvue');
