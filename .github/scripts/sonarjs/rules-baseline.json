@@ -183,12 +183,6 @@
   "apps/web/app/auth/callback/__tests__/route.test.ts": {
     "sonarjs/parameterized-tests": 1
   },
-  "apps/web/app/login/__tests__/page.test.tsx": {
-    "sonarjs/no-nested-template-literals": 1
-  },
-  "apps/web/app/login/page.tsx": {
-    "sonarjs/no-nested-template-literals": 1
-  },
   "apps/web/app/recipes/__tests__/my-prompts-section.test.tsx": {
     "sonarjs/no-extra-arguments": 1,
     "sonarjs/super-linear-regex": 1
