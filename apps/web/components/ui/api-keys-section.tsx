@@ -25,7 +25,7 @@ function grantsFor(key: ApiKeyItem, personas: PermissionPersona[]): PersonaGrant
   if (key.personaPermissions !== undefined && key.personaPermissions.length > 0) return key.personaPermissions;
   const scopes: PipelineScope[] = key.approvalMode === 'yolo' ? [...PIPELINE_SCOPES] : [...LEGACY_APPROVAL_SCOPES];
   const ids = key.personaIds ?? personas.map((persona) => persona.id);
-  return ids.map((personaId) => ({ personaId, scopes }));
+  return ids.map((personaId) => ({ personaId, scopes, requiresApproval: key.approvalMode !== 'yolo' }));
 }
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
