@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { attachCreationTotal } from '@/lib/creation-totals';
 import { isPersonaAllowed } from '@/lib/api-keys';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
@@ -142,7 +143,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     mediaKind: input.media.kind,
     providers: input.publishing.providers,
   });
-  return NextResponse.json({
+  const response = NextResponse.json({
     success: true,
     mode: 'scheduled',
     replayed: false,
@@ -150,6 +151,8 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     slots: toSlotSummaries(inserted),
     ...warningsField(reconnectWarning, copyWarning),
   });
+  await attachCreationTotal(response, supabase, 'scheduled_posts', 'posts_total', userId, inserted.length);
+  return response;
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {

@@ -103,8 +103,16 @@ vi.mock('@/lib/store', () => ({
 
 vi.mock('@/lib/supabase/client', () => ({
   createSupabaseClient: () => ({
-    auth: { signOut: vi.fn().mockResolvedValue({ error: null }) },
+    auth: {
+      signOut: vi.fn().mockResolvedValue({ error: null }),
+      getUser: vi.fn().mockResolvedValue({ data: { user: { user_metadata: {} } }, error: null }),
+      updateUser: vi.fn().mockResolvedValue({ error: null }),
+    },
   }),
+}));
+
+vi.mock('@/lib/client-analytics', () => ({
+  trackClientEvent: vi.fn(),
 }));
 
 vi.mock('@/lib/i18n/provider', async () => {
@@ -125,6 +133,7 @@ import MainLayout from '../layout';
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import { useSessionQuery } from '@/lib/api';
 import { usePathname } from 'next/navigation';
+import { GITHUB_STAR_PENDING_KEY } from '@/components/github-star-prompt';
 
 function createWrapper() {
   const client = new QueryClient({
@@ -139,6 +148,8 @@ function createWrapper() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
   vi.mocked(useSessionQuery).mockReturnValue({
     data: null,
     isLoading: false,
@@ -409,6 +420,17 @@ describe('app/(main)/layout — MainLayout', () => {
     for (const label of screen.getAllByText('nav.persona')) {
       expect(label.closest('a')).not.toHaveAttribute('aria-current');
     }
+  });
+
+  it('asks for a GitHub star when a prompt is pending after the first persona', async () => {
+    window.sessionStorage.setItem(GITHUB_STAR_PENDING_KEY, '1');
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    expect(await screen.findByRole('dialog')).toHaveTextContent('githubStar.title');
+  });
+
+  it('asks for no GitHub star when nothing is pending', () => {
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    expect(screen.queryByText('githubStar.title')).not.toBeInTheDocument();
   });
 
   it('opens no dialog or sheet from the navigation', () => {

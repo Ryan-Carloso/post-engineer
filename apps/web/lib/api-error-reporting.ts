@@ -127,6 +127,21 @@ function withUserProperties(
   return properties;
 }
 
+function mergeAttachedProperties(
+  properties: Record<string, unknown>,
+  attached: Record<string, unknown>,
+): void {
+  const { $set: attachedSet, ...rest } = attached;
+  Object.assign(properties, rest);
+  if (attachedSet !== null && typeof attachedSet === 'object' && !Array.isArray(attachedSet)) {
+    const existing = properties.$set;
+    properties.$set = {
+      ...(existing !== null && typeof existing === 'object' && !Array.isArray(existing) ? existing : {}),
+      ...(attachedSet as Record<string, unknown>),
+    };
+  }
+}
+
 async function reportApiIssue(
   route: string,
   status: number,
@@ -150,7 +165,7 @@ async function reportApiIssue(
     if (user !== undefined) withUserProperties(properties, user);
     const attached = attachedProperties.get(response);
     if (attached !== undefined) {
-      Object.assign(properties, scrubFreeTextProperties(attached));
+      mergeAttachedProperties(properties, scrubFreeTextProperties(attached));
     }
 
     const message = `[${route}] ${status}${codeStr !== undefined ? ` ${codeStr}` : ''}`;
@@ -187,8 +202,9 @@ async function reportApiSuccess(
     const user = await resolveUser(request, getUserId);
     const properties: Record<string, unknown> = { route, status };
     if (user !== undefined) withUserProperties(properties, user);
-    if (attachedProperties.has(response)) {
-      Object.assign(properties, attachedProperties.get(response));
+    const attached = attachedProperties.get(response);
+    if (attached !== undefined) {
+      mergeAttachedProperties(properties, attached);
     }
     const event = successEventName(route) ?? 'server_success';
     if (user !== undefined) {

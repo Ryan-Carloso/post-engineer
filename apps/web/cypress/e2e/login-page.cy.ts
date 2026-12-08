@@ -1,6 +1,6 @@
 describe('Login — UI', () => {
   it('renderiza título, subtítulo e botão de entrar com GitHub', () => {
-    cy.visit('/login', { onBeforeLoad: (win) => win.localStorage.setItem('github-star-prompt-seen', '1') });
+    cy.visit('/login');
 
     cy.contains('h2', 'Bem-vindo de volta').should('be.visible');
     cy.contains('Conecte suas contas e continue agendando e publicando').should('be.visible');
@@ -12,7 +12,7 @@ describe('Login — UI', () => {
       req.redirect('http://localhost:3434/login', 302);
     }).as('oauthFail');
 
-    cy.visit('/login', { onBeforeLoad: (win) => win.localStorage.setItem('github-star-prompt-seen', '1') });
+    cy.visit('/login');
 
     cy.contains('button', 'Continuar com GitHub').click();
 

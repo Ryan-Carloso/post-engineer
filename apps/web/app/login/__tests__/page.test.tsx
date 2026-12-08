@@ -50,7 +50,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import Login from '../page';
-import { GITHUB_STAR_SEEN_KEY } from '@/components/github-star-prompt';
+import { GITHUB_STAR_PENDING_KEY, GITHUB_STAR_SEEN_KEY } from '@/components/github-star-prompt';
 
 function createWrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -69,7 +69,8 @@ beforeEach(() => {
   vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', '');
   mockSignInWithOAuth.mockResolvedValue({ error: null });
   mockSignInWithPassword.mockResolvedValue({ error: null });
-  window.localStorage.setItem(GITHUB_STAR_SEEN_KEY, '1');
+  window.localStorage.clear();
+  window.sessionStorage.clear();
 });
 
 describe('app/login/page — Login', () => {
@@ -79,10 +80,12 @@ describe('app/login/page — Login', () => {
     expect(screen.getByText('login.subtitle')).toBeTruthy();
   });
 
-  it('asks a first-time visitor for a GitHub star', () => {
+  it('never asks a first-time visitor for a GitHub star', () => {
     window.localStorage.removeItem(GITHUB_STAR_SEEN_KEY);
+    window.sessionStorage.setItem(GITHUB_STAR_PENDING_KEY, '1');
     render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByRole('dialog')).toHaveTextContent('githubStar.title');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByText('githubStar.title')).not.toBeInTheDocument();
   });
 
   it('renders bolt icon', () => {

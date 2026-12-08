@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('@/lib/creation-totals', () => ({
+  attachCreationTotal: vi.fn(async () => undefined),
+}));
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), generateLogId: vi.fn(() => 'log-1') },
 }));
@@ -21,6 +24,7 @@ vi.mock('@/lib/videos/signed-upload', () => {
 });
 
 import { replayAsapHold, scheduleAsapHold } from '../asap-hold';
+import { attachCreationTotal } from '@/lib/creation-totals';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import type { PublishExistingContext } from '../context';
 
@@ -317,6 +321,14 @@ describe('scheduleAsapHold', () => {
 
     expect(response.status).toBe(200);
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBe('Link in bio');
+    expect(attachCreationTotal).toHaveBeenCalledWith(
+      response,
+      client,
+      'scheduled_posts',
+      'posts_total',
+      USER_ID,
+      1,
+    );
   });
 });
 
