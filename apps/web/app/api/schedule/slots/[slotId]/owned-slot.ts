@@ -144,11 +144,18 @@ export async function validateOwnedSlotPlan(
   owned: OwnedSlot,
   route: string,
   titleOverride?: string,
+  mediaOverride?: { mediaKind: string; mediaRef: string },
 ): Promise<NextResponse | null> {
   try {
     await validateStoredPublishSlot(
       supabase,
-      { ...owned.slot, title: titleOverride ?? owned.slot.title },
+      {
+        ...owned.slot,
+        title: titleOverride ?? owned.slot.title,
+        ...(mediaOverride === undefined
+          ? {}
+          : { media_kind: mediaOverride.mediaKind, media_ref: mediaOverride.mediaRef }),
+      },
       owned.schedule,
     );
     return null;

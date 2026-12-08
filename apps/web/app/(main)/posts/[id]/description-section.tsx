@@ -9,6 +9,8 @@ import { useI18n } from '@/lib/i18n/provider';
 import { SECTION_LABEL_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
+const draftFrom = (description: string | null): string => (description === null ? '' : description);
+
 export const DescriptionSection = ({
   description,
   slotId,
@@ -21,7 +23,7 @@ export const DescriptionSection = ({
   const { t } = useI18n();
   const update = useUpdateSlotMutation();
   const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState(description ?? '');
+  const [draft, setDraft] = useState(draftFrom(description));
   const text = description?.trim() ? description : null;
 
   const handleSave = (): void => {
@@ -67,7 +69,7 @@ export const DescriptionSection = ({
               type="button"
               size="sm"
               variant="outline"
-              onClick={() => { setEditing(false); setDraft(description ?? ''); }}
+              onClick={() => { setEditing(false); setDraft(draftFrom(description)); }}
               disabled={update.isPending}
             >
               {t('posts.cancel')}
@@ -82,7 +84,7 @@ export const DescriptionSection = ({
           {canEdit && slotId !== undefined && (
             <button
               type="button"
-              onClick={() => { setDraft(description ?? ''); setEditing(true); }}
+              onClick={() => { setDraft(draftFrom(description)); setEditing(true); }}
               className="mt-2 rounded-xl border border-input px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
             >
               {t('posts.editDescription')}

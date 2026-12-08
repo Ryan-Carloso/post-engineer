@@ -13,7 +13,7 @@ import { logger } from '@/lib/logger';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
-import { loadOwnedSlot, type SlotRouteContext } from '../owned-slot';
+import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -48,6 +48,66 @@ function replacePatch(slot: { slot_at: string }, contentType: string, uploadId: 
   };
 }
 
+type ReadyUpload = Awaited<ReturnType<typeof loadReadyVideoUpload>>;
+
+async function bindReadyUpload(
+  userId: string,
+  uploadId: string,
+  slotAt: string,
+): Promise<{ uploadRow: ReadyUpload } | { error: NextResponse }> {
+  const store = createSupabaseVideoUploadStore();
+  let uploadRow: ReadyUpload;
+  try {
+    uploadRow = await loadReadyVideoUpload(store, userId, uploadId, new Date());
+  } catch (error) {
+    if (error instanceof ExistingMediaError) {
+      return { error: apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code, field: 'uploadId' }) };
+    }
+    throw error;
+  }
+  const extended = await store.updateUpload(uploadRow.id, 'ready', {
+    expires_at: new Date(Date.parse(slotAt) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+  });
+  if (!extended) {
+    return {
+      error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
+        route: ROUTE,
+        code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
+        field: 'uploadId',
+      }),
+    };
+  }
+  return { uploadRow };
+}
+
+async function persistReplacePatch(
+  serviceClient: ReturnType<typeof createSupabaseServiceClient>,
+  slot: { id: string; slot_at: string },
+  userId: string,
+  currentStatus: 'failed' | 'expired',
+  uploadRow: ReadyUpload,
+): Promise<NextResponse | null> {
+  const contentType = uploadRow.declared_content_type ?? uploadRow.detected_content_type ?? 'video/mp4';
+  const { slot_at: _slotAt, ...patch } = replacePatch(slot, contentType, uploadRow.id);
+  const { error: updateError } = await serviceClient
+    .from('scheduled_posts')
+    .update(patch)
+    .eq('id', slot.id)
+    .eq('user_id', userId)
+    .in('status', [currentStatus])
+    .select('id')
+    .single();
+  if (updateError === null) return null;
+  if ((updateError as { code?: string }).code === 'PGRST116') {
+    return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', { route: ROUTE });
+  }
+  logger.error('[api/schedule/slots] replace media failed', updateError, { slotId: slot.id, userId });
+  return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+    route: ROUTE,
+    code: ERROR_CODES.INTERNAL_ERROR,
+  });
+}
+
 async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -75,48 +135,17 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   }
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
-
-  const store = createSupabaseVideoUploadStore();
-  let uploadRow;
-  try {
-    uploadRow = await loadReadyVideoUpload(store, auth.userId, uploadId, new Date());
-  } catch (error) {
-    if (error instanceof ExistingMediaError) {
-      return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code, field: 'uploadId' });
-    }
-    throw error;
-  }
-  const extended = await store.updateUpload(uploadRow.id, 'ready', {
-    expires_at: new Date(Date.parse(slot.slot_at) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+  const serviceClient = createSupabaseServiceClient();
+  const planFailure = await validateOwnedSlotPlan(serviceClient, owned, ROUTE, undefined, {
+    mediaKind: 'upload',
+    mediaRef: uploadId,
   });
-  if (!extended) {
-    return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
-      route: ROUTE,
-      code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
-      field: 'uploadId',
-    });
-  }
+  if (planFailure !== null) return planFailure;
 
-  const contentType = uploadRow.declared_content_type ?? uploadRow.detected_content_type ?? 'video/mp4';
-  const { slot_at: _slotAt, ...patch } = replacePatch(slot, contentType, uploadRow.id);
-  const { error: updateError } = await createSupabaseServiceClient()
-    .from('scheduled_posts')
-    .update(patch)
-    .eq('id', slot.id)
-    .eq('user_id', auth.userId)
-    .in('status', [currentStatus])
-    .select('id')
-    .single();
-  if (updateError) {
-    if ((updateError as { code?: string }).code === 'PGRST116') {
-      return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', { route: ROUTE });
-    }
-    logger.error('[api/schedule/slots] replace media failed', updateError, { slotId, userId: auth.userId });
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-      route: ROUTE,
-      code: ERROR_CODES.INTERNAL_ERROR,
-    });
-  }
+  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at);
+  if ('error' in bound) return bound.error;
+  const updateFailure = await persistReplacePatch(serviceClient, slot, auth.userId, currentStatus, bound.uploadRow);
+  if (updateFailure !== null) return updateFailure;
   return NextResponse.json({ success: true, status: 'ready' });
 }
 

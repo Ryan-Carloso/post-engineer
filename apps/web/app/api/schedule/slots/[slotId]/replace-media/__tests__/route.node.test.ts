@@ -50,11 +50,22 @@ const failedSlot = {
   schedule_id: 's1',
   status: 'failed',
   title: 't',
+  description: 'A description',
   slot_at: '2030-06-01T10:00:00.000Z',
   media_ref: 'old-upload',
   media_kind: 'upload',
+  youtube_tags: null,
+  youtube_privacy: null,
 };
-const schedule = { id: 's1', user_id: USER_ID, persona_id: 'p1', publish_mode: 'scheduled' };
+const schedule = {
+  id: 's1',
+  user_id: USER_ID,
+  persona_id: 'p1',
+  publish_mode: 'scheduled',
+  providers: ['instagram'],
+  instagram_account_ids: ['ig-1'],
+};
+const personaAccounts = [{ provider: 'instagram', provider_account_id: 'ig-1' }];
 
 function mockClient(options: { slot?: unknown; schedule?: unknown; updateConflict?: boolean } = {}) {
   const calls: { table: string; op: string; args: unknown[] }[] = [];
@@ -87,12 +98,12 @@ function mockClient(options: { slot?: unknown; schedule?: unknown; updateConflic
         const data = table === 'schedules' ? scheduleRow() : null;
         return { data, error: null };
       }),
+      then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
+        resolve({ data: table === 'persona_default_accounts' ? personaAccounts : [], error: null }),
     });
     return chain;
   };
-  const from = vi.fn((table: string) =>
-    table === 'schedules' ? makeChain('schedules') : makeChain('scheduled_posts'),
-  );
+  const from = vi.fn((table: string) => makeChain(table));
   return { from, calls };
 }
 
@@ -152,6 +163,18 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
 
     expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('returns 409 without consuming the upload when the post plan is incomplete', async () => {
+    const client = mockClient({ slot: { ...failedSlot, description: null } });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+    expect(mockLoadReady).not.toHaveBeenCalled();
+    expect(mockUpdateUpload).not.toHaveBeenCalled();
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
