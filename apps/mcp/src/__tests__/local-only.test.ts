@@ -116,7 +116,12 @@ describe('local-only transport', () => {
       throw new Error(`dist/index.js not found — run 'pnpm build' before 'pnpm test' (got ${entry})`);
     }
     const child = spawn(process.execPath, [entry], {
-      env: { ...process.env, POST_ENGINEER_API_KEY: 'test-key', MCP_HTTP_RATE_LIMIT_PER_MINUTE: 'bogus' },
+      env: {
+        ...process.env,
+        POST_ENGINEER_API_KEY: 'test-key',
+        POST_ENGINEER_API_URL: 'http://127.0.0.1:1',
+        MCP_HTTP_RATE_LIMIT_PER_MINUTE: 'bogus',
+      },
       stdio: ['pipe', 'pipe', 'ignore'],
     });
     try {

@@ -204,11 +204,6 @@ describe('POST /mcp', () => {
     const token = await mintToken({ sub: uniqueSub(), scope: 'mcp:tools', resource: getMcpResource() });
     const auth = { authorization: `Bearer ${token}`, 'x-forwarded-for': ip };
 
-    const init = await POST(postRequest(initializeBody(1), auth));
-    expect(init.status).toBe(200);
-    const initResult = (await readSseJson(init)) as { result?: { serverInfo?: { name?: unknown } } };
-    expect(initResult.result?.serverInfo?.name).toBe('post-engineer-mcp');
-
     const previousApiUrl = process.env.POST_ENGINEER_API_URL;
     vi.stubEnv('POST_ENGINEER_API_URL', APP_URL);
     const fetchMock = vi.fn<typeof fetch>(async (input, init) => {
@@ -219,8 +214,10 @@ describe('POST /mcp', () => {
       return Response.json({ success: true, prompts: [] });
     });
     vi.stubGlobal('fetch', fetchMock);
+    let init: Response;
     let list: Response;
     try {
+      init = await POST(postRequest(initializeBody(1), auth));
       list = await POST(
         postRequest(toolsListBody(2), { ...auth, 'mcp-protocol-version': '2025-06-18' }),
       );
@@ -228,6 +225,9 @@ describe('POST /mcp', () => {
       vi.unstubAllGlobals();
       vi.stubEnv('POST_ENGINEER_API_URL', previousApiUrl);
     }
+    expect(init.status).toBe(200);
+    const initResult = (await readSseJson(init)) as { result?: { serverInfo?: { name?: unknown } } };
+    expect(initResult.result?.serverInfo?.name).toBe('post-engineer-mcp');
     expect(list.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledOnce();
     const listResult = (await readSseJson(list)) as { result?: Record<string, unknown> };

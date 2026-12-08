@@ -3,6 +3,7 @@ import registerCodeCoverageTasks from '@cypress/code-coverage/task';
 import { loadEnvConfig } from '@next/env';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { shouldCaptureUiScreenshots } from './cypress/capture-mode';
 
 loadEnvConfig(process.cwd());
 
@@ -33,6 +34,7 @@ export default defineConfig({
       supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       e2eTestEmail: process.env.E2E_TEST_EMAIL,
       e2eTestPassword: process.env.E2E_TEST_PASSWORD,
+      captureUiScreenshots: shouldCaptureUiScreenshots(process.env),
       codeCoverage: {
         url: '/api/coverage',
         include: [
