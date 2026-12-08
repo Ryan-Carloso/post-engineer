@@ -6,6 +6,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 const marker = '<!-- cypress-ui-screenshots -->';
+const sectionStart = '<!-- cypress-ui-screenshots:start -->';
+const sectionEnd = '<!-- cypress-ui-screenshots:end -->';
 const artifactPrefix = 'cypress-ui-screenshots-';
 const assetsBranch = 'ui-diff-assets';
 const maxPairs = 8;
@@ -59,8 +61,9 @@ async function main() {
 
   const baseArtifact = await findBaseArtifact(api, repository, baseSha);
   const gallery = await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha });
-  const comment = buildComment({ repository, baseRef, baseSha, baseArtifact, headSha, headRunId, headArtifact, gallery });
-  await upsertPullRequestComment(api, repository, pullNumber, comment);
+  const section = buildSection({ repository, baseRef, baseSha, baseArtifact, headSha, headRunId, headArtifact, gallery });
+  await upsertPullRequestBody(api, repository, pullNumber, section);
+  await removeLegacyComment(api, repository, pullNumber);
 }
 
 async function buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }) {
@@ -156,30 +159,41 @@ async function listArtifacts(api, repository, runId) {
   return response.artifacts ?? [];
 }
 
-async function upsertPullRequestComment(api, repository, number, body) {
-  const comments = await api(`/repos/${repository}/issues/${number}/comments?per_page=100`);
-  const existing = comments.find((item) => item.user?.type === 'Bot' && item.body?.includes(marker));
-  if (existing) {
-    await api(`/repos/${repository}/issues/comments/${existing.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify({ body }),
-    });
-    return;
-  }
-  await api(`/repos/${repository}/issues/${number}/comments`, {
-    method: 'POST',
-    body: JSON.stringify({ body }),
+export function mergeScreenshotSection(body, section) {
+  const withoutSection = body
+    .replace(new RegExp(`\\n*${sectionStart}[\\s\\S]*?${sectionEnd}\\n*`, 'g'), '\n\n')
+    .replace(/^\n+/, '')
+    .replace(/\s+$/, '');
+  return withoutSection.length === 0 ? section : `${withoutSection}\n\n${section}`;
+}
+
+async function upsertPullRequestBody(api, repository, number, section) {
+  const pull = await api(`/repos/${repository}/pulls/${number}`);
+  const current = pull.body ?? '';
+  const next = mergeScreenshotSection(current, section);
+  if (next === current) return;
+  await api(`/repos/${repository}/pulls/${number}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ body: next }),
   });
 }
 
-function buildComment({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery }) {
+async function removeLegacyComment(api, repository, number) {
+  const comments = await api(`/repos/${repository}/issues/${number}/comments?per_page=100`);
+  for (const comment of comments) {
+    if (comment.user?.type !== 'Bot' || !comment.body?.includes(marker)) continue;
+    await api(`/repos/${repository}/issues/comments/${comment.id}`, { method: 'DELETE' }).catch(() => undefined);
+  }
+}
+
+function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery }) {
   const safeRef = ref.replace(/[\\`|]/g, '\\$&').replace(/[\r\n]/g, ' ');
   const beforeLink = before
     ? `[Download before screenshots](${artifactUrl(repository, before.runId, before.artifact.id)})`
     : `No screenshot artifact was found at base commit \`${shortSha(sha)}\`. The base workflow must have completed after screenshot artifacts were enabled.`;
   const lines = [
-    marker,
-    '### Cypress UI screenshots',
+    sectionStart,
+    '### Screenshots (antes/depois)',
     '',
     '| Version | Screenshots |',
     '| --- | --- |',
@@ -197,6 +211,7 @@ function buildComment({ repository, baseRef: ref, baseSha: sha, baseArtifact: be
     lines.push('Nenhuma captura em comum mudou entre a base e o PR.', '');
   }
   lines.push('As imagens embutidas são as capturas que mais mudaram; os ZIPs acima têm todas as telas e expiram em 30 dias.');
+  lines.push(sectionEnd);
   return lines.join('\n');
 }
 

@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
+import { mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
 
 const entry = (path, bytes, sha256) => ({ path, bytes, sha256 });
 
@@ -52,5 +52,25 @@ describe('selectChangedPairs', () => {
       1,
     );
     assert.deepEqual(pairs.map((pair) => pair.path), ['big.png']);
+  });
+});
+
+describe('mergeScreenshotSection', () => {
+  const section = '<!-- cypress-ui-screenshots:start -->\n### Screenshots\n<!-- cypress-ui-screenshots:end -->';
+
+  it('appends the section to the description and keeps it idempotent', () => {
+    const once = mergeScreenshotSection('Corpo do PR', section);
+    const twice = mergeScreenshotSection(once, section);
+    assert.equal(once, 'Corpo do PR\n\n' + section);
+    assert.equal(twice, once);
+  });
+
+  it('replaces a stale section without touching the author text', () => {
+    const stale = 'Intro\n\n<!-- cypress-ui-screenshots:start -->\nold\n<!-- cypress-ui-screenshots:end -->\n\nFim';
+    assert.equal(mergeScreenshotSection(stale, section), 'Intro\n\nFim\n\n' + section);
+  });
+
+  it('handles an empty description', () => {
+    assert.equal(mergeScreenshotSection('', section), section);
   });
 });
