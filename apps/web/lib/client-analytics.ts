@@ -1,11 +1,12 @@
 import posthog from 'posthog-js';
-import { getTelemetryEnvironment } from './posthog-config';
+import { getTelemetryEnvironment, shouldSendTelemetry } from './posthog-config';
 import { scrubSecrets } from './scrub';
 import { scrubTextLeaves } from './scrub-error-text';
 
 const STRING_CAP = 500;
 
 export function trackClientEvent(eventName: string, properties?: Record<string, unknown>): void {
+  if (!shouldSendTelemetry()) return;
   try {
     const props = scrubSecrets({ ...(properties ?? {}) });
     for (const [key, value] of Object.entries(props)) {

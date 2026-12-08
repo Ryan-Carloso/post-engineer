@@ -163,6 +163,29 @@ describe('initClientPosthog PostHog host', () => {
     initClientPosthog();
     expect(initArgs).toHaveLength(1);
   });
+
+  it('does not call posthog.init in development without the opt-in', async () => {
+    vi.resetModules();
+    initArgs.length = 0;
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test_key');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', undefined);
+    const { initClientPosthog } = await import('@/lib/posthog-client');
+    initClientPosthog();
+    expect(initArgs).toHaveLength(0);
+  });
+
+  it('calls posthog.init in development when NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT=1', async () => {
+    vi.resetModules();
+    initArgs.length = 0;
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_KEY', 'phc_test_key');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', '1');
+    const { initClientPosthog } = await import('@/lib/posthog-client');
+    initClientPosthog();
+    expect(initArgs).toHaveLength(1);
+    expect(initArgs[0]?.[0]).toBe('phc_test_key');
+  });
 });
 
 describe('initClientPosthog identify', () => {

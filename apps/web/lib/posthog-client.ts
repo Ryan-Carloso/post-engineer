@@ -1,5 +1,5 @@
 import posthog from 'posthog-js';
-import { resolveHost } from './posthog-config';
+import { resolveHost, shouldSendTelemetry } from './posthog-config';
 
 interface AuthSessionSnapshot {
   user?: { id?: string };
@@ -33,6 +33,7 @@ function identifyAuthenticatedUser(userId: string): void {
 
 function forgetAuthenticatedUser(): void {
   if (identifiedUserId === undefined) return;
+  if (!shouldSendTelemetry()) return;
   try {
     posthog.reset();
   } catch (error: unknown) {
@@ -60,6 +61,7 @@ async function watchAuthenticatedSession(): Promise<void> {
 
 export function initClientPosthog(): void {
   if (initialized) return;
+  if (!shouldSendTelemetry()) return;
   const key = process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!key) {
     console.warn('[posthog] NEXT_PUBLIC_POSTHOG_KEY not set — PostHog telemetry disabled');

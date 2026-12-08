@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
@@ -102,6 +102,10 @@ beforeEach(() => {
   } as never);
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('AccountPanel', () => {
   it("renders the user's name and avatar image", () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
@@ -194,6 +198,17 @@ describe('AccountPanel', () => {
     expect(pushMock).toHaveBeenCalledWith('/login');
   });
 
+  it('does not reset PostHog on sign-out in development without the opt-in', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', undefined);
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTitle('nav.signOut'));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
+    expect(resetMock).not.toHaveBeenCalled();
+  });
+
   it('does not reset PostHog when local sign-out fails', async () => {
     signOutMock.mockResolvedValueOnce({ error: { message: 'network down' } });
     render(<AccountPanel />, { wrapper: createWrapper() });
@@ -202,6 +217,22 @@ describe('AccountPanel', () => {
       expect(pushMock).toHaveBeenCalledWith('/login');
     });
     expect(resetMock).not.toHaveBeenCalled();
+  });
+
+  it('still signs out when PostHog reset throws', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    resetMock.mockImplementationOnce(() => {
+      throw new TypeError('reset failed');
+    });
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTitle('nav.signOut'));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[posthog] failed to reset the browser identity'),
+    );
+    warnSpy.mockRestore();
   });
 
   it('signs out of all devices only after the confirmation dialog', async () => {

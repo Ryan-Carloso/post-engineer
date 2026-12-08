@@ -14,6 +14,7 @@ describe('trackClientEvent', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('captures the event on the browser SDK with origin tags', () => {
@@ -76,5 +77,19 @@ describe('trackClientEvent', () => {
       throw new Error('posthog down');
     });
     expect(() => trackClientEvent('account_card_displayed', {})).not.toThrow();
+  });
+
+  it('does not capture in development without the opt-in', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', undefined);
+    trackClientEvent('account_card_displayed', { provider: 'youtube' });
+    expect(posthog.capture).not.toHaveBeenCalled();
+  });
+
+  it('captures in development when NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT=1', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', '1');
+    trackClientEvent('account_card_displayed', { provider: 'youtube' });
+    expect(posthog.capture).toHaveBeenCalledTimes(1);
   });
 });
