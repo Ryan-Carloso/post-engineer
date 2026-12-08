@@ -350,4 +350,59 @@ describe('Posts approval detail', () => {
   });
 });
 
+const PIPELINE_ATTENTION_POST_ID = '11111111-1111-4111-8111-111111111111';
+
+function pipelineAttentionPost() {
+  return {
+    id: PIPELINE_ATTENTION_POST_ID,
+    title: 'Roteiro da manhã',
+    pipelineStatus: 'script_awaiting_approval',
+    pipelineError: null,
+    script: 'Acorda e grava.',
+    rejectedReason: null,
+    slotAt: new Date().toISOString(),
+    status: 'pending',
+    personaId: 'persona-e2e-1',
+    personaName: 'E2E Persona',
+    providers: ['youtube'],
+    createdByKeyId: 'key-1',
+    createdByKeyName: 'Agente',
+    mediaKind: null,
+    mediaRef: null,
+  };
+}
+
+describe('Posts calendar shell', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+    interceptJoins();
+    cy.intercept('GET', '/api/schedule/status*', {
+      success: true,
+      slots: [],
+      truncated: false,
+      upcoming: [],
+      recent: [],
+      hasAnyPost: true,
+    });
+  });
+
+  it('opens /posts on the calendar without pipeline tabs', () => {
+    visitPosts('/posts');
+    cy.get('[data-testid=posts-tab-pipeline]').should('not.exist');
+    cy.get('[data-testid=posts-tab-calendar]').should('not.exist');
+    cy.get('[data-calendar-card]', { timeout: 20000 }).should('be.visible');
+  });
+
+  it('keeps the nav posts badge when pipeline posts need approval', () => {
+    cy.intercept('GET', '/api/pipeline/posts', {
+      success: true,
+      truncated: false,
+      posts: [pipelineAttentionPost()],
+    });
+    visitPosts('/posts');
+    cy.get('[data-testid=nav-posts-approval-badge]').should('contain', '1');
+    cy.get('[data-testid=pipeline-board]').should('not.exist');
+  });
+});
+
 export {};
