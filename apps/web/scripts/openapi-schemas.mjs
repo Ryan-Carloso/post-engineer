@@ -244,8 +244,9 @@ export const operationSchemas = {
         caption: str,
         firstComment: {
           type: 'string',
+          minLength: 1,
           maxLength: 1000,
-          description: 'Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
         },
         thumbnailUploadId: {
           type: 'string',

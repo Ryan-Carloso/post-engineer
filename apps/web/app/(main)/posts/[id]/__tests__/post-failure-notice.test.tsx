@@ -78,6 +78,13 @@ describe('PostFailureNotice', () => {
     expect(document.querySelector('[data-post-failure] details')).toBeNull();
   });
 
+  it('tells the user an expired post expired and offers to edit it', () => {
+    render(<PostFailureNotice slotId="slot-1" status="expired" error={null} retry="media_expired" />);
+
+    expect(screen.getByText('posts.cardExpired')).toBeInTheDocument();
+    expect(screen.getByTestId('detail-edit-post')).toBeInTheDocument();
+  });
+
   it('flags a published post where some accounts failed and offers the retry', () => {
     render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry="available" />);
 
@@ -92,6 +99,53 @@ describe('PostFailureNotice', () => {
     rerender(<PostFailureNotice slotId="slot-1" status="awaiting" error="stale engine text" retry={null} />);
     expect(document.querySelector('[data-post-failure]')).toBeNull();
     expect(screen.queryByText('stale engine text')).toBeNull();
+  });
+
+  it('renders a primary Edit post button for a failed post and asks the page to open its editors', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error="publish failed" retry="available" />);
+
+    const listener = vi.fn();
+    document.addEventListener('post:edit-request', listener);
+    try {
+      const edit = screen.getByTestId('detail-edit-post');
+      expect(edit).toHaveTextContent('posts.editPost');
+      fireEvent.click(edit);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('post:edit-request', listener);
+    }
+  });
+
+  it('renders the Edit post button for a failed post whose media expired', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="media_expired" />);
+
+    expect(screen.getByTestId('detail-edit-post')).toHaveTextContent('posts.editPost');
+  });
+
+  it('hides the Edit post button for a fully published post and for non-failed statuses', () => {
+    const { rerender } = render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry={null} />);
+    expect(screen.queryByTestId('detail-edit-post')).toBeNull();
+
+    for (const status of ['awaiting', 'scheduled', 'publishing', 'partial']) {
+      rerender(<PostFailureNotice slotId="slot-1" status={status} error={null} retry={null} />);
+      expect(screen.queryByTestId('detail-edit-post')).toBeNull();
+    }
+  });
+
+  it('scrolls the post editor into view when it is present on the page', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
+
+    const editor = document.createElement('div');
+    editor.id = 'post-editor';
+    const scrollIntoView = vi.fn();
+    editor.scrollIntoView = scrollIntoView;
+    document.body.appendChild(editor);
+    try {
+      fireEvent.click(screen.getByTestId('detail-edit-post'));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      editor.remove();
+    }
   });
 
   it('renders the provider notice below the failure block', () => {

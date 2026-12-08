@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarPlus, RotateCcw, TriangleAlert } from 'lucide-react';
+import { CalendarPlus, Pencil, RotateCcw, TriangleAlert } from 'lucide-react';
 
 import { useRef, useState } from 'react';
 import { Upload } from 'lucide-react';
@@ -18,6 +18,24 @@ import { NEW_POST_HREF } from '../day-section';
 import { PublishAccountNotices } from '../publish-user-notice';
 
 type SlotRetry = 'available' | 'media_expired' | null;
+
+const EDITOR_ELEMENT_ID = 'post-editor';
+
+const EditPostButton = () => {
+  const { t } = useI18n();
+
+  const handleClick = (): void => {
+    document.dispatchEvent(new CustomEvent('post:edit-request'));
+    document.getElementById(EDITOR_ELEMENT_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
+
+  return (
+    <Button type="button" size="sm" className="mt-3" data-testid="detail-edit-post" onClick={handleClick}>
+      <Pencil className="size-4" aria-hidden />
+      {t('posts.editPost')}
+    </Button>
+  );
+};
 
 const ReplaceMediaControl = ({ slotId }: { slotId: string }) => {
   const { t } = useI18n();
@@ -84,6 +102,14 @@ const ReplaceMediaControl = ({ slotId }: { slotId: string }) => {
   );
 };
 
+function failureHeadline(
+  status: string,
+): 'posts.cardFailedPermanent' | 'posts.cardExpired' | 'posts.retryPartial' {
+  if (status === 'failed') return 'posts.cardFailedPermanent';
+  if (status === 'expired') return 'posts.cardExpired';
+  return 'posts.retryPartial';
+}
+
 export function PostFailureNotice({
   slotId,
   status,
@@ -100,20 +126,24 @@ export function PostFailureNotice({
   const { t } = useI18n();
   const retryMutation = useRetrySlotMutation();
   const failed = status === 'failed';
+  const expired = status === 'expired';
   const partial = status === 'published' && retry !== null;
   const hasError = typeof error === 'string' && error.length > 0;
+  const canEdit = failed || expired;
+  const headline = failureHeadline(status);
 
   return (
     <>
-      {(failed || partial) && (
+      {(failed || expired || partial) && (
         <div
           data-post-failure
           className="mt-4 rounded-2xl border border-destructive/25 bg-destructive-soft px-4 py-3.5"
         >
           <p className="flex items-start gap-2 text-sm leading-snug font-semibold text-destructive">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>{failed ? t('posts.cardFailedPermanent') : t('posts.retryPartial')}</span>
+            <span>{t(headline)}</span>
           </p>
+          {canEdit && <EditPostButton />}
           {hasError && (
             <details className="mt-2">
               <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">

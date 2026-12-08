@@ -90,12 +90,21 @@ const USER_ID = 'user-uuid-1';
 const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
 const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 
+const DEFAULT_FIRST_COMMENT = 'Link in bio';
+
 function jsonRequest(body: unknown): Request {
   return new Request('https://post-engineer.com/api/media/publish-existing', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify(withFirstComment(body)),
   });
+}
+
+function withFirstComment(body: unknown): unknown {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
+  const record = body as Record<string, unknown>;
+  if ('firstComment' in record) return record;
+  return { ...record, firstComment: DEFAULT_FIRST_COMMENT };
 }
 
 function futurePublishAt(hoursAhead: number): string {
@@ -727,22 +736,78 @@ describe('POST /api/media/publish-existing', () => {
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBe('Link in bio');
   });
 
-  it('stores no first comment when none is sent', async () => {
-    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+  it('stores no first comment when the networks take none', async () => {
+    const client = fakeSupabase({ socialRows: [{ provider: 'pinterest', provider_account_id: 'p1' }] });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    await POST(
+    const response = await POST(
       jsonRequest({
         media: { kind: 'upload', uploadId: UPLOAD_ID },
         title: 'Ready video',
         description: 'Edited outside.',
-        publishing: { mode: 'scheduled', providers: ['youtube'], accounts: { youtube: ['UC1'] }, schedule: { publishAt: futurePublishAt(48), timezone: 'UTC' } },
-        tags: ['ready'],
+        publishing: {
+          mode: 'scheduled',
+          providers: ['pinterest'],
+          accounts: { pinterest: ['p1'] },
+          schedule: { publishAt: futurePublishAt(48), timezone: 'UTC' },
+          pinterestBoardId: 'b1',
+        },
         privacyStatus: 'public',
+        firstComment: null,
         idempotencyKey: 'key-no-comment',
       }),
     );
+    expect(response.status).toBe(200);
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBeNull();
+  });
+
+  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const)(
+    'answers 400 naming firstComment when %s is selected without one',
+    async (provider) => {
+      const response = await POST(
+        jsonRequest({
+          media: { kind: 'upload', uploadId: UPLOAD_ID },
+          title: 'Ready video',
+          description: 'Edited outside.',
+          publishing: { mode: 'asap', providers: [provider], accounts: { [provider]: ['account-1'] } },
+          tags: ['ready'],
+          privacyStatus: 'public',
+          firstComment: '   ',
+        }),
+      );
+      expect(response.status).toBe(400);
+      const body = await response.json();
+      expect(body.code).toBe('VALIDATION_FAILED');
+      expect(JSON.stringify(body)).toContain('firstComment');
+      expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
+      expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { provider: 'pinterest', account: 'p1', extra: { pinterestBoardId: 'b1' } },
+    { provider: '3speak', account: 'sp-1', extra: {} },
+    { provider: 'rumble', account: 'rb-1', extra: {} },
+    { provider: 'fanvue', account: 'fv-1', extra: {} },
+  ] as const)('publishes to $provider without a first comment', async ({ provider, account, extra }) => {
+    const client = fakeSupabase({ socialRows: [{ provider, provider_account_id: account }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Ready video',
+        description: 'Edited outside.',
+        publishing: { mode: 'asap', providers: [provider], accounts: { [provider]: [account] }, ...extra },
+        tags: ['ready'],
+        privacyStatus: 'public',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()).success).toBe(true);
+    expect(vi.mocked(dispatchPublish)).toHaveBeenCalledTimes(1);
   });
 
   it('answers 400 for an over-length first comment before touching the upload', async () => {
@@ -1812,6 +1877,7 @@ describe('POST /api/media/publish-existing thumbnail', () => {
       tags: ['ready'],
       privacyStatus: 'public',
       thumbnailUploadId: THUMBNAIL_ID,
+      firstComment: DEFAULT_FIRST_COMMENT,
       ...overrides,
     };
   }

@@ -88,6 +88,7 @@ export const ptDictionary = {
     playVideo: 'Reproduzir vídeo',
     descriptionLabel: 'Descrição',
     descriptionNone: 'Sem descrição',
+    mediaUnavailable: 'Mídia indisponível',
     descriptionCount: '{count} caracteres',
     editCaption: 'Editar legenda',
     save: 'Salvar',

@@ -19,6 +19,7 @@ const ASAP_BODY = {
   },
   tags: ['porto'],
   privacyStatus: 'public',
+  firstComment: 'Link in bio',
 };
 
 const JPEG_BYTES = Buffer.from([
@@ -39,6 +40,7 @@ function scheduledBody(overrides: Record<string, unknown> = {}): Record<string, 
     },
     tags: ['ready'],
     privacyStatus: 'public',
+    firstComment: 'Link in bio',
     ...overrides,
   };
 }
@@ -193,6 +195,7 @@ describe('checkPublishExistingSemantics', () => {
       publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
       tags: ['sunset'],
       privacyStatus: 'public',
+      firstComment: 'Link in bio',
     });
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
@@ -213,6 +216,7 @@ describe('checkPublishExistingSemantics', () => {
         accounts: { instagram: ['ig-1'], bluesky: ['did:plc:a'], linkedin: ['li-1'], threads: ['th-1'], facebook: ['fb-1'], pinterest: ['pi-1'] },
         pinterestBoardId: '123',
       },
+      firstComment: 'Link in bio',
     });
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(checkPublishExistingSemantics(parsed.value)).toMatchObject({ ok: true });
@@ -307,12 +311,99 @@ describe('first comment', () => {
     expect(checked.ok && checked.value.firstComment).toBe('Link in bio');
   });
 
-  it.each([undefined, null, '', '   '])('treats %j as no first comment', (value) => {
-    const parsed = parsePublishExistingBody({ ...ASAP_BODY, firstComment: value });
+  it.each([undefined, null, '', '   '])(
+    'rejects %j when a selected network posts a first comment',
+    (value) => {
+      const parsed = parsePublishExistingBody({ ...ASAP_BODY, firstComment: value });
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (checked.ok) return;
+      expect(checked.issues).toEqual([
+        expect.objectContaining({
+          field: 'firstComment',
+          message: 'firstComment is required: the selected networks post a first comment.',
+        }),
+      ]);
+    },
+  );
+
+  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const)(
+    'rejects a post to %s without a first comment, naming the field',
+    (provider) => {
+      const parsed = parsePublishExistingBody({
+        ...ASAP_BODY,
+        publishing: { mode: 'asap', providers: [provider], accounts: { [provider]: ['account-1'] } },
+        firstComment: undefined,
+      });
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (checked.ok) return;
+      expect(checked.issues).toContainEqual(
+        expect.objectContaining({ field: 'firstComment', message: expect.stringContaining('firstComment is required') }),
+      );
+    },
+  );
+
+  it('rejects one comment network among networks that take none', () => {
+    const parsed = parsePublishExistingBody({
+      ...ASAP_BODY,
+      publishing: { mode: 'asap', providers: ['rumble', 'telegram'], accounts: { rumble: ['rb-1'], telegram: ['tg-1'] } },
+      firstComment: '   ',
+    });
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const checked = checkPublishExistingSemantics(parsed.value);
-    expect(checked.ok && checked.value.firstComment).toBeNull();
+    expect(checked.ok).toBe(false);
+    if (checked.ok) return;
+    expect(checked.issues.map((issue) => issue.field)).toEqual(['firstComment']);
+  });
+
+  it.each([
+    { providers: ['pinterest'], accounts: { pinterest: ['pin-1'] }, extra: { pinterestBoardId: 'b1' } },
+    { providers: ['3speak'], accounts: { '3speak': ['sp-1'] }, extra: {} },
+    { providers: ['rumble'], accounts: { rumble: ['rb-1'] }, extra: {} },
+    { providers: ['fanvue'], accounts: { fanvue: ['fv-1'] }, extra: {} },
+    {
+      providers: ['pinterest', '3speak', 'rumble', 'fanvue'],
+      accounts: { pinterest: ['pin-1'], '3speak': ['sp-1'], rumble: ['rb-1'], fanvue: ['fv-1'] },
+      extra: { pinterestBoardId: 'b1' },
+    },
+  ])('accepts $providers without a first comment: those networks take none', ({ providers, accounts, extra }) => {
+    const parsed = parsePublishExistingBody({
+      ...ASAP_BODY,
+      publishing: { mode: 'asap', providers, accounts, ...extra },
+      firstComment: undefined,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const checked = checkPublishExistingSemantics(parsed.value);
+    expect(checked.ok).toBe(true);
+    if (checked.ok) expect(checked.value.firstComment).toBeNull();
+  });
+
+  it('accepts a blank first comment on a scheduled pinterest post', () => {
+    const parsed = parsePublishExistingBody(
+      scheduledBody({
+        publishing: {
+          mode: 'scheduled',
+          providers: ['pinterest'],
+          accounts: { pinterest: ['pin-1'] },
+          schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC' },
+          pinterestBoardId: 'b1',
+        },
+        firstComment: '',
+        privacyStatus: undefined,
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const checked = checkPublishExistingSemantics(parsed.value);
+    expect(checked.ok).toBe(true);
+    if (checked.ok) expect(checked.value.firstComment).toBeNull();
   });
 
   it('answers 400 data for a first comment over the limit, naming the field', () => {

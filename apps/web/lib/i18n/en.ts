@@ -89,6 +89,7 @@ export const enDictionary: Dictionary = {
     playVideo: 'Play video',
     descriptionLabel: 'Description',
     descriptionNone: 'No description',
+    mediaUnavailable: 'Media unavailable',
     descriptionCount: '{count} characters',
     editCaption: 'Edit caption',
     save: 'Save',

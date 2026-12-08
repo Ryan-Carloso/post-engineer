@@ -7,7 +7,7 @@ import { signVideoUploadReadUrl } from './videos/upload-storage';
 import { displayMediaKind } from './slot-detail';
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
-const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval']);
+const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval', 'failed']);
 
 export interface SlotMediaRow {
   media_kind: string | null;

@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
 import Image from 'next/image';
@@ -19,6 +19,7 @@ import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
 import { SlotImagePreview } from './slot-image-preview';
 import { PublishedEmbed } from './published-embed';
+import { MediaUnavailable } from './media-unavailable';
 import { YoutubeThumbnail } from './youtube-thumbnail';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
@@ -226,8 +227,12 @@ const PublishLinks = ({ links }: { links: PublishLink[] }) => {
 
 function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLink[]): React.JSX.Element {
   const posterUrl = slot.customThumbnailUrl ?? youtubeThumbnailUrl(publishLinks);
-  if (slot.media?.kind === 'image' && slot.media.url) return <SlotImagePreview src={slot.media.url} />;
-  if (slot.media?.kind === 'upload' && slot.media.url) return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;
+  const published = slot.status === 'published';
+  if (!published && slot.media !== null && slot.media !== undefined) {
+    if (slot.media.url === null) return <MediaUnavailable posterUrl={slot.customThumbnailUrl} />;
+    if (slot.media.kind === 'image') return <SlotImagePreview src={slot.media.url} />;
+    return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;
+  }
   if (resolvePublishEmbed(publishLinks) !== null) return <PublishedEmbed links={publishLinks} />;
   if (slot.customThumbnailUrl !== null) {
     return <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />;
@@ -264,6 +269,12 @@ export const SlotDetail = ({
   const [titleDraft, setTitleDraft] = useState(slot.title ?? '');
   const [armed, setArmed] = useState(false);
   const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
+
+  useEffect(() => {
+    const openEditor = (): void => setEditing(true);
+    document.addEventListener('post:edit-request', openEditor);
+    return () => document.removeEventListener('post:edit-request', openEditor);
+  }, []);
 
   const canEdit =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
@@ -357,7 +368,7 @@ export const SlotDetail = ({
           {failureNode}
           {descriptionNode}
         </div>
-        <aside className="min-w-0 rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">
+        <aside id="post-editor" className="min-w-0 rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">
           {captionNode}
           {firstCommentNode}
           {metricsNode}

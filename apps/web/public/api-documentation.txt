@@ -58,6 +58,13 @@ tool, then publish it:
 4. POST /api/media/publish-existing                publish now (mode "asap")
    or schedule once at publishAt (mode "scheduled", 3h to 30d ahead)
 
+POST /api/media/publish-existing needs a firstComment (at most 1000
+characters) whenever publishing.providers names a network with a comment API:
+YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook or Telegram. Without
+it the route answers 400 with field "firstComment". Networks that take no
+comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so a request that targets
+only those may omit it.
+
 POST /api/upload-content publishes a small video directly in one multipart
 request. Read the result with GET /api/schedule/slots/{slotId}.
 

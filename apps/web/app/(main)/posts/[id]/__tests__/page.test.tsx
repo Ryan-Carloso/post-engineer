@@ -467,6 +467,72 @@ describe('PostDetailPage', () => {
     );
   });
 
+  it('plays the retained video of a failed slot, using its custom thumbnail as the cover', async () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        error: 'Upload failed',
+        media: { kind: 'upload', url: 'https://signed.test/failed.mp4', contentType: 'video/mp4' },
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const user = userEvent.setup();
+    const { container } = render(<DetailPage />);
+
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      'https://signed.test/thumb.jpg',
+    );
+    expect(container.querySelector('video')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/failed.mp4');
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the custom thumbnail cover, never the embed, for a failed slot whose media expired', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        error: 'Media gone',
+        retry: 'media_expired',
+        media: { kind: 'upload', url: null, contentType: 'video/mp4' },
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const { container } = render(<DetailPage />);
+
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      'https://signed.test/thumb.jpg',
+    );
+    expect(screen.queryByRole('button', { name: 'posts.playVideo' })).not.toBeInTheDocument();
+    expect(container.querySelector('video')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the neutral media-unavailable panel for a failed slot with neither media url nor thumbnail', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        error: 'Media gone',
+        media: { kind: 'upload', url: null, contentType: 'video/mp4' },
+        customThumbnailUrl: null,
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByLabelText('media-unavailable')).toBeInTheDocument();
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
@@ -516,6 +582,18 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.editDescription' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.editFirstComment' })).toBeInTheDocument();
+  });
+
+  it('opens the title editor when the failure banner asks to edit the post', () => {
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    act(() => {
+      document.dispatchEvent(new CustomEvent('post:edit-request'));
+    });
+
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
   });
 
   it('redirects back to /posts after a successful deletion', async () => {
