@@ -73,6 +73,28 @@ describe('GitHub star prompt', () => {
     cy.get('[role="dialog"]').should('not.exist');
   });
 
+  it('does not ask when the account cannot be read', () => {
+    cy.intercept('GET', '**/auth/v1/user*', {
+      statusCode: 500,
+      body: { message: 'account read down' },
+    }).as('accountUser');
+    visitPersonas(true);
+    cy.wait('@accountUser');
+    cy.get('[role="dialog"]').should('not.exist');
+  });
+
+  it('still asks when marking the account seen fails', () => {
+    mockAccountSeen(false);
+    cy.intercept('PUT', '**/auth/v1/user*', {
+      statusCode: 500,
+      body: { message: 'account write down' },
+    });
+    visitPersonas(true);
+    cy.contains('[role="dialog"]', 'Curtiu o Post Engineer?').should('be.visible');
+    cy.contains('[role="dialog"] button', 'Agora não').click();
+    cy.get('[role="dialog"]').should('not.exist');
+  });
+
   it('does not ask when nothing is pending', () => {
     mockAccountSeen(false);
     visitPersonas(false);
