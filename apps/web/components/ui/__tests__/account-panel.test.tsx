@@ -219,6 +219,22 @@ describe('AccountPanel', () => {
     expect(resetMock).not.toHaveBeenCalled();
   });
 
+  it('still signs out when PostHog reset throws', async () => {
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    resetMock.mockImplementationOnce(() => {
+      throw new TypeError('reset failed');
+    });
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTitle('nav.signOut'));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
+    expect(warnSpy).toHaveBeenCalledWith(
+      expect.stringContaining('[posthog] failed to reset the browser identity'),
+    );
+    warnSpy.mockRestore();
+  });
+
   it('signs out of all devices only after the confirmation dialog', async () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
 
