@@ -391,6 +391,9 @@ describe('Posts calendar shell', () => {
     cy.get('[data-testid=posts-tab-pipeline]').should('not.exist');
     cy.get('[data-testid=posts-tab-calendar]').should('not.exist');
     cy.get('[data-calendar-card]', { timeout: 20000 }).should('be.visible');
+    cy.window().then((win) => {
+      expect(win.localStorage.getItem('post-engineer-onboarding-wizard-seen')).to.eq('1');
+    });
   });
 
   it('keeps the nav posts badge when pipeline posts need approval', () => {
