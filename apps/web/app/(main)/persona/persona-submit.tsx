@@ -15,6 +15,7 @@ import { PERSONA_IDENTITY_CARD_QUERY_KEY } from '@/lib/persona-identity-card-api
 import { totalBoundAccounts, type PersonaDefaultAccounts, samePublishingAccounts } from '@/lib/persona-publishing-accounts';
 import { SpinnerIcon } from '@/lib/ui';
 import { personaIdFromPath, personaKitHref } from '@/lib/persona-kit';
+import { queueGithubStarPrompt } from '@/components/github-star-prompt';
 
 export function resolveEditingPersonaId(pathname: string, editId: string | null): string | null {
   return personaIdFromPath(pathname) ?? editId;
@@ -49,6 +50,10 @@ async function savePublishingAccounts(
 
 function createdPersonaHref(personaId: string | undefined): string {
   return personaId ? personaKitHref(personaId) : '/personas';
+}
+
+function queueStarPromptAfterFirstPersona(personasBefore: unknown): void {
+  if (Array.isArray(personasBefore) && personasBefore.length === 0) queueGithubStarPrompt();
 }
 
 interface PersonaSubmitProps {
@@ -121,10 +126,12 @@ export const PersonaSubmit = ({ editId, onSaved }: PersonaSubmitProps) => {
           afterSave();
         }
       } else {
+        const personasBefore = queryClient.getQueryData<unknown>(['persona-list']);
         const result = localizeIdentityCardResult(await createPersona(state.buildPersonaFormData()), t);
         const createResult = result.success || result.error ? result : { success: false, error: t('persona.errServer') };
         usePersonaStore.getState().setResult(createResult);
         if (result.success) {
+          queueStarPromptAfterFirstPersona(personasBefore);
           await queryClient.invalidateQueries({ queryKey: ['persona-list'] });
           router.push(createdPersonaHref(result.personaId));
         }

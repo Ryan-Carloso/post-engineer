@@ -1,7 +1,6 @@
 'use client';
 
 import { Suspense } from 'react';
-import GithubStarPrompt from '@/components/github-star-prompt';
 import { isPasswordLoginEnabled } from '@/lib/password-login';
 import {
   LoginAgreeNote,
@@ -48,7 +47,6 @@ export default function Login() {
         </div>
         <LoginBottomBar />
       </section>
-      <GithubStarPrompt />
     </div>
   );
 }
