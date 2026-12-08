@@ -50,7 +50,7 @@ jobs:
           node-version: '22'
 
       - name: Test CI policy and reporting scripts
-        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
+        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
 
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
@@ -333,10 +333,10 @@ jobs:
     needs: [ci-change-detection, cypress]
     if: ${{ always() && github.event_name == 'pull_request' && needs.ci-change-detection.outputs.cypress != 'false' && github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     permissions:
       actions: read
-      contents: read
+      contents: write
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

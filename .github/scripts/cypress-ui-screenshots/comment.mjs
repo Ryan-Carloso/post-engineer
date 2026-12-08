@@ -1,60 +1,162 @@
-import { readFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
+import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 const marker = '<!-- cypress-ui-screenshots -->';
-const repository = requiredEnv('GITHUB_REPOSITORY');
-const token = requiredEnv('GITHUB_TOKEN');
-const apiUrl = requiredEnv('GITHUB_API_URL').replace(/\/$/, '');
-const event = JSON.parse(await readFile(requiredEnv('GITHUB_EVENT_PATH'), 'utf8'));
-const pullRequest = event.pull_request;
+const artifactPrefix = 'cypress-ui-screenshots-';
+const assetsBranch = 'ui-diff-assets';
+const maxPairs = 8;
 
-if (!pullRequest?.number || !pullRequest.base?.sha || !pullRequest.head?.sha) {
-  process.exit(0);
+export function selectScreenshotArtifact(artifacts) {
+  return (
+    artifacts
+      .filter((artifact) => artifact.expired !== true && typeof artifact.name === 'string' && artifact.name.startsWith(artifactPrefix))
+      .sort((left, right) => Date.parse(right.created_at ?? '') - Date.parse(left.created_at ?? ''))[0] ?? null
+  );
 }
 
-const pullNumber = pullRequest.number;
-const baseSha = pullRequest.base?.sha;
-const baseRef = pullRequest.base?.ref ?? 'base branch';
-const headSha = pullRequest.head.sha;
-const headRunId = Number(requiredEnv('GITHUB_RUN_ID'));
-
-const headArtifacts = await listArtifacts(headRunId);
-const headArtifact = headArtifacts.find((artifact) => artifact.name.startsWith('cypress-ui-screenshots-'));
-if (!headArtifact) {
-  console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; no PR comment was created.`);
-  process.exit(0);
+export function selectChangedPairs(before, after, limit = maxPairs) {
+  const afterByPath = new Map(after.map((entry) => [entry.path, entry]));
+  return before
+    .flatMap((entry) => {
+      const counterpart = afterByPath.get(entry.path);
+      if (counterpart === undefined || counterpart.sha256 === entry.sha256) return [];
+      return [{
+        path: entry.path,
+        before: entry,
+        after: counterpart,
+        sizeDelta: Math.abs(counterpart.bytes - entry.bytes) / Math.max(entry.bytes, 1),
+      }];
+    })
+    .sort((left, right) => right.sizeDelta - left.sizeDelta || left.path.localeCompare(right.path))
+    .slice(0, limit);
 }
 
-const baseArtifact = await findBaseArtifact(baseSha);
-const comment = buildComment({
-  baseRef,
-  baseSha,
-  baseArtifact,
-  headSha,
-  headRunId,
-  headArtifact,
-});
-await upsertPullRequestComment(pullNumber, comment);
+async function main() {
+  const repository = requiredEnv('GITHUB_REPOSITORY');
+  const token = requiredEnv('GITHUB_TOKEN');
+  const apiUrl = requiredEnv('GITHUB_API_URL').replace(/\/$/, '');
+  const event = JSON.parse(await readFile(requiredEnv('GITHUB_EVENT_PATH'), 'utf8'));
+  const pullRequest = event.pull_request;
 
-async function findBaseArtifact(sha) {
+  if (!pullRequest?.number || !pullRequest.base?.sha || !pullRequest.head?.sha) return;
+
+  const api = (url, options = {}) => request(apiUrl, token, url, options);
+  const pullNumber = pullRequest.number;
+  const baseSha = pullRequest.base.sha;
+  const baseRef = pullRequest.base.ref ?? 'base branch';
+  const headSha = pullRequest.head.sha;
+  const headRunId = Number(requiredEnv('GITHUB_RUN_ID'));
+
+  const headArtifact = selectScreenshotArtifact(await listArtifacts(api, repository, headRunId));
+  if (headArtifact === null) {
+    console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; no PR comment was created.`);
+    return;
+  }
+
+  const baseArtifact = await findBaseArtifact(api, repository, baseSha);
+  const gallery = await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha });
+  const comment = buildComment({ repository, baseRef, baseSha, baseArtifact, headSha, headRunId, headArtifact, gallery });
+  await upsertPullRequestComment(api, repository, pullNumber, comment);
+}
+
+async function buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }) {
+  if (baseArtifact === null) return [];
+  const root = await mkdtemp(path.join(tmpdir(), 'cypress-shots-'));
+  try {
+    const beforeDir = path.join(root, 'before');
+    const afterDir = path.join(root, 'after');
+    downloadArtifact(repository, token, baseArtifact.runId, baseArtifact.artifact.name, beforeDir);
+    downloadArtifact(repository, token, headRunId, headArtifact.name, afterDir);
+    const pairs = selectChangedPairs(await describe(beforeDir), await describe(afterDir));
+    const uploads = [];
+    for (const [index, pair] of pairs.entries()) {
+      const beforeUrl = await publishImage(api, repository, galleryPath(headSha, index, 'before'), path.join(beforeDir, pair.path), headSha);
+      const afterUrl = await publishImage(api, repository, galleryPath(headSha, index, 'after'), path.join(afterDir, pair.path), headSha);
+      uploads.push({ label: shortLabel(pair.path), beforeUrl, afterUrl });
+    }
+    return uploads;
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}
+
+function galleryPath(headSha, index, side) {
+  return path.posix.join('cypress-screenshots', headSha, `${index}-${side}.png`);
+}
+
+function shortLabel(repoPath) {
+  const [spec, name] = repoPath.split('/');
+  const title = (name ?? repoPath).replace(/\.png$/, '').replace(/^[^-]+--/, '').replace(/-/g, ' ');
+  return `${spec ?? ''}: ${title}`.slice(0, 120);
+}
+
+function downloadArtifact(repository, token, runId, name, directory) {
+  execFileSync('gh', ['run', 'download', String(runId), '--repo', repository, '-n', name, '-D', directory], {
+    stdio: 'inherit',
+    env: { ...process.env, GH_TOKEN: token },
+  });
+}
+
+async function describe(directory) {
+  const entries = [];
+  for (const file of await walk(directory)) {
+    const contents = await readFile(file);
+    const info = await stat(file);
+    entries.push({
+      path: path.relative(directory, file).split(path.sep).join('/'),
+      bytes: info.size,
+      sha256: createHash('sha256').update(contents).digest('hex'),
+    });
+  }
+  return entries;
+}
+
+async function walk(directory) {
+  const found = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const full = path.join(directory, entry.name);
+    if (entry.isDirectory()) found.push(...(await walk(full)));
+    else if (entry.isFile() && entry.name.endsWith('.png')) found.push(full);
+  }
+  return found;
+}
+
+async function publishImage(api, repository, repoPath, file, headSha) {
+  const contents = (await readFile(file)).toString('base64');
+  const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
+  const body = {
+    message: `chore(ci): add Cypress screenshots for ${shortSha(headSha)}`,
+    content: contents,
+    branch: assetsBranch,
+  };
+  if (existing?.sha !== undefined) body.sha = existing.sha;
+  await api(`/repos/${repository}/contents/${repoPath}`, { method: 'PUT', body: JSON.stringify(body) });
+  return `https://raw.githubusercontent.com/${repository}/${assetsBranch}/${repoPath}`;
+}
+
+async function findBaseArtifact(api, repository, sha) {
   const response = await api(`/repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${encodeURIComponent(sha)}&status=completed&per_page=100`);
   const successfulRuns = (response.workflow_runs ?? [])
     .filter((item) => item.head_sha === sha && item.conclusion === 'success')
     .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at));
 
   for (const candidate of successfulRuns) {
-    const artifacts = await listArtifacts(candidate.id);
-    const artifact = artifacts.find((item) => item.name === `cypress-ui-screenshots-${sha}`);
-    if (artifact) return { artifact, runId: candidate.id };
+    const artifact = selectScreenshotArtifact(await listArtifacts(api, repository, candidate.id));
+    if (artifact !== null) return { artifact, runId: candidate.id };
   }
   return null;
 }
 
-async function listArtifacts(runId) {
+async function listArtifacts(api, repository, runId) {
   const response = await api(`/repos/${repository}/actions/runs/${runId}/artifacts?per_page=100`);
-  return (response.artifacts ?? []).filter((artifact) => !artifact.expired);
+  return response.artifacts ?? [];
 }
 
-async function upsertPullRequestComment(number, body) {
+async function upsertPullRequestComment(api, repository, number, body) {
   const comments = await api(`/repos/${repository}/issues/${number}/comments?per_page=100`);
   const existing = comments.find((item) => item.user?.type === 'Bot' && item.body?.includes(marker));
   if (existing) {
@@ -70,25 +172,35 @@ async function upsertPullRequestComment(number, body) {
   });
 }
 
-function buildComment({ baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after }) {
+function buildComment({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery }) {
   const safeRef = ref.replace(/[\\`|]/g, '\\$&').replace(/[\r\n]/g, ' ');
   const beforeLink = before
-    ? `[Download before screenshots](${artifactUrl(before.runId, before.artifact.id)})`
-    : `No screenshot artifact was found for base commit \`${shortSha(sha)}\`. The base workflow must have completed after screenshot artifacts were enabled.`;
-  return [
+    ? `[Download before screenshots](${artifactUrl(repository, before.runId, before.artifact.id)})`
+    : `No screenshot artifact was found at base commit \`${shortSha(sha)}\`. The base workflow must have completed after screenshot artifacts were enabled.`;
+  const lines = [
     marker,
     '### Cypress UI screenshots',
     '',
     '| Version | Screenshots |',
     '| --- | --- |',
     `| Before — \`${safeRef}\` at \`${shortSha(sha)}\` | ${beforeLink} |`,
-    `| After — PR at \`${shortSha(afterSha)}\` | [Download after screenshots](${artifactUrl(headRunId, after.id)}) |`,
+    `| After — PR at \`${shortSha(afterSha)}\` | [Download after screenshots](${artifactUrl(repository, headRunId, after.id)}) |`,
     '',
-    'These ZIP artifacts contain viewport screenshots from passing Cypress E2E cases. They expire after 30 days.',
-  ].join('\n');
+  ];
+  if (gallery.length > 0) {
+    lines.push(`#### Telas que mudaram (${gallery.length})`, '', '| Tela | Antes | Depois |', '| --- | --- | --- |');
+    for (const item of gallery) {
+      lines.push(`| ${item.label} | <img src="${item.beforeUrl}" width="380" alt="antes"> | <img src="${item.afterUrl}" width="380" alt="depois"> |`);
+    }
+    lines.push('');
+  } else {
+    lines.push('Nenhuma captura em comum mudou entre a base e o PR.', '');
+  }
+  lines.push('As imagens embutidas são as capturas que mais mudaram; os ZIPs acima têm todas as telas e expiram em 30 dias.');
+  return lines.join('\n');
 }
 
-function artifactUrl(runId, artifactId) {
+function artifactUrl(repository, runId, artifactId) {
   return `https://github.com/${repository}/actions/runs/${runId}/artifacts/${artifactId}`;
 }
 
@@ -96,8 +208,8 @@ function shortSha(sha) {
   return sha.slice(0, 7);
 }
 
-async function api(path, options = {}) {
-  const response = await fetch(`${apiUrl}${path}`, {
+async function request(apiUrl, token, url, options = {}) {
+  const response = await fetch(`${apiUrl}${url}`, {
     ...options,
     headers: {
       accept: 'application/vnd.github+json',
@@ -107,8 +219,9 @@ async function api(path, options = {}) {
       ...options.headers,
     },
   });
+  if (options.allow404 === true && response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(`GitHub API ${options.method ?? 'GET'} ${path} failed with ${response.status}: ${await response.text()}`);
+    throw new Error(`GitHub API ${options.method ?? 'GET'} ${url} failed with ${response.status}: ${await response.text()}`);
   }
   return response.json();
 }
@@ -117,4 +230,8 @@ function requiredEnv(name) {
   const value = process.env[name];
   if (!value) throw new Error(`Missing required environment variable ${name}`);
   return value;
+}
+
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
 }

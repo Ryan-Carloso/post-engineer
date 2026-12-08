@@ -140,7 +140,7 @@ describe('path-based job gating in ci.yml', () => {
 
   it('grants the Cypress screenshot publisher pull-requests write for the PR comment', () => {
     const block = jobBlock(ci, 'publish-cypress-screenshots');
-    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: read\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
+    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: write\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
     assert.ok(!block.includes('issues: write'), 'PR comments need pull-requests: write; issues: write returns 403');
   });
 
