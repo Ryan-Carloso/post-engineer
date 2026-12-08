@@ -623,6 +623,7 @@ describe('PATCH /api/persona', () => {
     expect(UpdatePersonaResponseSchema.safeParse(body).success).toBe(true);
     expect(body.success).toBe(true);
     expect(updated[0]).toMatchObject({ name: 'Novo Nome' });
+    expect(updated[0]).not.toHaveProperty('avatar_url');
   });
 
   it('nova foto substitui a antiga: sobe arquivo novo e remove o antigo', async () => {
@@ -650,7 +651,7 @@ describe('PATCH /api/persona', () => {
     expect(loggedWarnings()).toContain('[PATCH /api/persona] 400 Unsupported photo format.');
   });
 
-  it('retorna 500 quando o update falha', async () => {
+  it('returns 500 when update fails with a non-23514 error', async () => {
     mockSupabaseForPatch({ updateError: { message: 'rls blocked' } });
 
     const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Nova' }));
