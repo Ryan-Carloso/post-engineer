@@ -144,6 +144,15 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(!block.includes('issues: write'), 'PR comments need pull-requests: write; issues: write returns 403');
   });
 
+  it('uploads cypress coverage from the job the UI coverage gate waits for', () => {
+    const cypress = jobBlock(ci, 'cypress');
+    assert.ok(cypress.includes('name: coverage-cypress'), 'the cypress job must upload coverage-cypress');
+    assert.ok(!jobBlock(ci, 'publish-cypress-screenshots').includes('name: coverage-cypress'), 'the publisher starts after the gate may run');
+    const gate = jobBlock(ci, 'ui-coverage-gates');
+    assert.match(gate, /needs: \[web, cypress\]/);
+    assert.ok(gate.includes('coverage-cypress'));
+  });
+
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {
     const codecov = readFileSync(path.join(REPOSITORY_ROOT, 'codecov.yml'), 'utf8');
     for (const job of ['cypress']) {
