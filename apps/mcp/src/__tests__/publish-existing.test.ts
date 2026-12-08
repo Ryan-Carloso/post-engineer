@@ -88,6 +88,7 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     uploadId: '33333333-3333-4333-8333-333333333333',
     accounts: ['UC1'],
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
@@ -114,6 +115,8 @@ describe('publish_existing schema', () => {
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap' })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap', publishAt: undefined })).success).toBe(true);
     expect(PublishExistingSchema.safeParse(args({ publishAt: 'next friday' })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ firstComment: undefined })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ firstComment: '   ' })).success).toBe(false);
   });
 
   it('rejects the old single-provider and start + times fields', () => {
@@ -128,6 +131,7 @@ describe('publish_existing client call', () => {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
     accounts: { youtube: ['UC1'], instagram: ['ig-1'] },
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
@@ -141,6 +145,7 @@ describe('publish_existing client call', () => {
     expect(publishBody(request)).toEqual({
       media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
       title: 'T',
+      firstComment: 'First!',
       description: 'D',
       idempotencyKey: 'key-1',
       personaId: PERSONA_ID,
@@ -520,6 +525,7 @@ describe('publish_existing first comment', () => {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
     accounts: { youtube: ['UC1'], instagram: ['ig-1'] },
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
@@ -532,7 +538,7 @@ describe('publish_existing first comment', () => {
     await publishExisting(withComment.client, { ...BASE, firstComment: 'Link in bio' });
     expect(publishBody(withComment.request).firstComment).toBe('Link in bio');
     const without = fakeClient(async () => SCHEDULED_REPLY);
-    await publishExisting(without.client, BASE);
+    await publishExisting(without.client, { ...BASE, firstComment: undefined });
     expect(publishBody(without.request)).not.toHaveProperty('firstComment');
   });
 
@@ -570,6 +576,7 @@ describe('publish_existing thumbnail', () => {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
     accounts: { youtube: ['UC1'] },
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',

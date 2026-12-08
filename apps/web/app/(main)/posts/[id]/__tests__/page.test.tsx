@@ -120,6 +120,7 @@ function slotPayload(
       slotAt: '2030-06-01T10:00:00.000Z',
       status: 'ready',
       title: 'Upcoming topic',
+      description: 'Line one\nLine two with links',
       error: null,
       publishedAt: null,
       publishLinks: [],
@@ -259,17 +260,44 @@ describe('PostDetailPage', () => {
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Viva Leve' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    expect(screen.getByLabelText('posts.captionLabel')).toHaveValue('Upcoming topic');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
+  it('shows the description below the video, on the left', () => {
+    render(<DetailPage />);
+    expect(screen.getByText(/Line one/)).toBeInTheDocument();
+    expect(screen.getByText(/Line two with links/)).toBeInTheDocument();
+  });
+
+  it('uses the YouTube thumbnail as the video cover until play is pressed', async () => {
+    mockQueries({
+      slot: slotPayload({
+        media: { kind: 'upload', url: 'https://signed.test/clip.mp4', contentType: 'video/mp4' },
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+      }),
+    });
+    const user = userEvent.setup();
+    const { container } = render(<DetailPage />);
+    expect(screen.queryByRole('heading', { name: 'posts.youtubeThumbnailTitle' })).not.toBeInTheDocument();
+    expect(container.querySelector('video')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
+  });
+
+  it('shows the empty description fallback when there is none', () => {
+    mockQueries({ slot: slotPayload({ description: null }) });
+    render(<DetailPage />);
+    expect(screen.getByText('posts.descriptionNone')).toBeInTheDocument();
   });
 
   it('saves an edited caption through the mutation', async () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    const textarea = screen.getByLabelText('posts.captionLabel');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'New title');
     await user.click(screen.getByRole('button', { name: 'posts.save' }));
@@ -282,19 +310,19 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    const textarea = screen.getByLabelText('posts.captionLabel');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'Discarded title');
     await user.click(screen.getByRole('button', { name: 'posts.cancel' }));
 
     const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('posts.captionLabel')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('posts.titleLabel')).not.toBeInTheDocument();
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    expect(screen.getByLabelText('posts.captionLabel')).toHaveValue('Upcoming topic');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
   });
 
   it('lists where the post was published, one link per provider', () => {
@@ -400,7 +428,7 @@ describe('PostDetailPage', () => {
     );
   });
 
-  it('keeps the local upload player instead of the embed while the file still exists', () => {
+  it('keeps the local upload player instead of the embed while the file still exists', async () => {
     mockQueries({
       slot: slotPayload({
         id: 'u1',
@@ -410,8 +438,10 @@ describe('PostDetailPage', () => {
       }),
     });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
+    const user = userEvent.setup();
     const { container } = render(<DetailPage />);
 
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
     expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
     expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
   });
@@ -480,7 +510,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
     await user.click(screen.getByRole('button', { name: 'posts.save' }));
 
     expect(await screen.findByText('Only a pending or ready slot can be edited.')).toBeInTheDocument();
@@ -494,7 +524,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    expect(screen.getByRole('button', { name: 'posts.editCaption' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -505,7 +535,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'a1' });
     render(<DetailPage />);
 
-    expect(screen.queryByRole('button', { name: 'posts.editCaption' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.editTitle' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 

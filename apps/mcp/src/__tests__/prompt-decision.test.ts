@@ -111,6 +111,7 @@ function publishArgs(overrides: Record<string, unknown> = {}): never {
     accounts: ['UC1'],
     title: 'T',
     description: 'D',
+    firstComment: 'First!',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
     timezone: 'UTC',

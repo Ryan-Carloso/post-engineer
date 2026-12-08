@@ -200,6 +200,9 @@ export function PostFields({
               className={INPUT_CLASS}
             />
             <p className="mt-1 text-[11px] text-muted-text">{t('composer.firstCommentHint')}</p>
+            {issueFor('firstComment') !== null && (
+              <InlineFieldError message={issueFor('firstComment') ?? ''} />
+            )}
           </div>
         ) : null}
       </div>
