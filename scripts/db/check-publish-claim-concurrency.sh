@@ -12,8 +12,8 @@ psql "$db_url" -q -v ON_ERROR_STOP=1 <<SQL
 insert into public.user_profiles (id, access_until) values ('$user_id', now() + interval '30 days');
 insert into public.schedules (id, user_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, times)
 values ('$schedule_id', '$user_id', array['youtube'], array['yt-1'], '{}', '{}', '{}', '{}');
-insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, media_kind, media_ref)
-values ('$slot_id', '$schedule_id', '$user_id', now() - interval '1 minute', 'ready', 'title', 'upload', '$slot_id');
+insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, description, media_kind, media_ref)
+values ('$slot_id', '$schedule_id', '$user_id', now() - interval '1 minute', 'ready', 'title', 'description', 'upload', '$slot_id');
 SQL
 
 claim_sql="select coalesce(public.claim_next_publish_slot(now(), interval '30 minutes')->>'id', 'none')"

@@ -8,12 +8,48 @@ import { parseApprovalMode, parsePersonaScope, listOwnedPersonaIds, rejectUnowne
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { z } from 'zod';
 
 interface CreateKeyBody {
   name?: unknown;
   personaIds?: unknown;
   approvalMode?: unknown;
   personas?: unknown;
+}
+
+const createApiKeyBodySchema = z.object({
+  name: z.string().optional(),
+  personaIds: z.union([z.null(), z.array(z.string())]).optional(),
+  approvalMode: z.union([z.enum(['approval', 'yolo']), z.null()]).optional(),
+  personas: z.unknown().optional(),
+});
+
+function parseCreateApiKeyBody(rawBody: unknown): { ok: true; body: CreateKeyBody } | { ok: false; error: string } {
+  if (typeof rawBody !== 'object' || rawBody === null || Array.isArray(rawBody)) {
+    return { ok: false, error: 'Body must be a JSON object.' };
+  }
+  const parsed = createApiKeyBodySchema.safeParse(rawBody);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === 'personaIds') return { ok: false, error: 'personaIds must be an array of persona IDs.' };
+    if (field === 'approvalMode') return { ok: false, error: 'approvalMode must be "yolo" or "approval".' };
+    return { ok: false, error: 'name must be text.' };
+  }
+  return { ok: true, body: parsed.data as CreateKeyBody };
+}
+
+async function readCreateApiKeyBody(request: Request): Promise<CreateKeyBody | NextResponse> {
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
+  }
+  const parsedBody = parseCreateApiKeyBody(rawBody);
+  if (!parsedBody.ok) {
+    return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
+  }
+  return parsedBody.body;
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -135,12 +171,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
     );
   }
 
-  let body: CreateKeyBody = {};
-  try {
-    body = (await request.json()) as CreateKeyBody;
-  } catch {
-    body = {};
-  }
+  const bodyOrError = await readCreateApiKeyBody(request);
+  if (bodyOrError instanceof NextResponse) return bodyOrError;
+  const body = bodyOrError;
 
   if (body.personas !== undefined) {
     return createWithGrants(auth.userId, body);

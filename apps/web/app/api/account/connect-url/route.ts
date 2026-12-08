@@ -14,6 +14,9 @@ import {
 } from '@/lib/oauth-connect';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { DIRECT_CONNECT_PROVIDERS, type DirectConnectProvider } from '@/lib/contracts/providers';
+import { z } from 'zod';
+
+const connectUrlBodySchema = z.object({ provider: z.string() });
 
 export const CONNECT_URL_ERRORS = {
   AUTHENTICATION_REQUIRED: 'authentication_required',
@@ -74,7 +77,8 @@ async function postHandler(request: NextRequest): Promise<NextResponse> {
 
     let provider: unknown;
     try {
-      provider = (await request.json()).provider;
+      const parsedBody = connectUrlBodySchema.safeParse(await request.json());
+      provider = parsedBody.success ? parsedBody.data.provider : undefined;
     } catch {
       return errorResponse(400, CONNECT_URL_ERRORS.INVALID_JSON_BODY, 'POST /api/account/connect-url');
     }
