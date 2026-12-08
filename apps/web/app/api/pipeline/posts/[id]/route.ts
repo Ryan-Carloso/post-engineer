@@ -3,13 +3,37 @@ import { serializeCause } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
-import { isPipelineStatus } from '@/lib/pipeline-contract';
+
 import { isUuid } from '@/lib/pipeline-permissions';
 import { pipelineFailureResponse } from '@/lib/pipeline-http';
 import { updatePipelinePost } from '@/lib/pipeline-posts';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { PIPELINE_STATUSES } from '@/lib/pipeline-contract';
+import { z } from 'zod';
+
+const updatePipelinePostBodySchema = z.object({
+  status: z.enum(PIPELINE_STATUSES),
+  script: z.unknown().optional(),
+  error: z.unknown().optional(),
+  reason: z.unknown().optional(),
+  uploadId: z.unknown().optional(),
+  thumbnailUploadId: z.unknown().optional(),
+  publishAt: z.unknown().optional(),
+  publishNow: z.unknown().optional(),
+});
+
+function parseUpdatePipelinePostBody(body: unknown): { ok: true; body: z.infer<typeof updatePipelinePostBodySchema> } | { ok: false; error: string } {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return { ok: false, error: 'Body must be a JSON object.' };
+  }
+  const parsed = updatePipelinePostBodySchema.safeParse(body);
+  if (!parsed.success) {
+    return { ok: false, error: 'status is not a pipeline status.' };
+  }
+  return { ok: true, body: parsed.data };
+}
 
 function decodePostId(raw: string): string | null {
   try {
@@ -39,13 +63,11 @@ async function patchHandler(
     logger.warn('[pipeline] update body was not JSON', { cause: serializeCause(error) });
     return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
   }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+  const parsedBody = parseUpdatePipelinePostBody(body);
+  if (!parsedBody.ok) {
+    return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
   }
-  const input = body as Record<string, unknown>;
-  if (!isPipelineStatus(input.status)) {
-    return NextResponse.json({ success: false, error: 'status is not a pipeline status.' }, { status: 400 });
-  }
+  const input = parsedBody.body;
   const supabase = createSupabaseServiceClient();
   const caller = await pipelineCaller(supabase, auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);

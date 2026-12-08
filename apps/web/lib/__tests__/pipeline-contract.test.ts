@@ -87,8 +87,8 @@ describe('persona grants', () => {
 
   it('reports the missing scope for a persona the key cannot use', () => {
     const id = '11111111-1111-4111-8111-111111111111';
-    expect(missingScope([{ personaId: id, scopes: ['scripts:create'] }], id, 'approve')).toBe(true);
-    expect(missingScope([{ personaId: id, scopes: ['approve'] }], id, 'approve')).toBe(false);
+    expect(missingScope([{ personaId: id, scopes: ['scripts:create'], requiresApproval: true }], id, 'approve')).toBe(true);
+    expect(missingScope([{ personaId: id, scopes: ['approve'], requiresApproval: true }], id, 'approve')).toBe(false);
     expect(missingScope([], id, 'scripts:create')).toBe(true);
   });
 });

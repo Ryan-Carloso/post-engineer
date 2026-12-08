@@ -56,13 +56,13 @@ describe('missingScope', () => {
 
   it('denies when the grant lacks the scope', () => {
     expect(
-      missingScope([{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create'] }], '11111111-1111-4111-8111-111111111111', 'publish'),
+      missingScope([{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create'], requiresApproval: true }], '11111111-1111-4111-8111-111111111111', 'publish'),
     ).toBe(true);
   });
 
   it('allows when the grant holds the scope', () => {
     expect(
-      missingScope([{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['publish'] }], '11111111-1111-4111-8111-111111111111', 'publish'),
+      missingScope([{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['publish'], requiresApproval: true }], '11111111-1111-4111-8111-111111111111', 'publish'),
     ).toBe(false);
   });
 });
@@ -77,9 +77,11 @@ describe('parsePersonaGrants', () => {
     ['an array grant', [[]], 'Each persona grant must be an object.'],
     ['a non-uuid persona id', [{ personaId: 'nope', scopes: [] }], 'personaId must be a persona id.'],
     ['a missing persona id', [{ scopes: [] }], 'personaId must be a persona id.'],
-    ['a repeated persona id', [{ personaId: PERSONA_A, scopes: [] }, { personaId: PERSONA_A, scopes: [] }], 'personaId is repeated.'],
+    ['a repeated persona id', [{ personaId: PERSONA_A, scopes: [], requiresApproval: true }, { personaId: PERSONA_A, scopes: [], requiresApproval: true }], 'personaId is repeated.'],
     ['a non-array scopes field', [{ personaId: PERSONA_A, scopes: 'publish' }], 'scopes must be an array.'],
-    ['an unknown scope', [{ personaId: PERSONA_A, scopes: ['fly'] }], 'scopes contain an unknown permission.'],
+    ['an unknown scope', [{ personaId: PERSONA_A, scopes: ['fly'], requiresApproval: true }], 'scopes contain an unknown permission.'],
+    ['a missing requiresApproval', [{ personaId: PERSONA_A, scopes: [] }], 'requiresApproval must be a boolean.'],
+    ['a non-boolean requiresApproval', [{ personaId: PERSONA_A, scopes: [], requiresApproval: 'yes' }], 'requiresApproval must be a boolean.'],
   ])('rejects %s', (_label, value, error) => {
     expect(parsePersonaGrants(value)).toEqual({ ok: false, error });
   });
@@ -87,14 +89,14 @@ describe('parsePersonaGrants', () => {
   it('normalizes scope order and dedupes repeated scopes', () => {
     expect(
       parsePersonaGrants([
-        { personaId: PERSONA_A, scopes: ['publish', 'scripts:create', 'publish'] },
-        { personaId: PERSONA_B, scopes: [] },
+        { personaId: PERSONA_A, scopes: ['publish', 'scripts:create', 'publish'], requiresApproval: true },
+        { personaId: PERSONA_B, scopes: [], requiresApproval: false },
       ]),
     ).toEqual({
       ok: true,
       grants: [
-        { personaId: PERSONA_A, scopes: ['scripts:create', 'publish'] },
-        { personaId: PERSONA_B, scopes: [] },
+        { personaId: PERSONA_A, scopes: ['scripts:create', 'publish'], requiresApproval: true },
+        { personaId: PERSONA_B, scopes: [], requiresApproval: false },
       ],
     });
   });
@@ -107,24 +109,24 @@ describe('parsePersonaGrants', () => {
 describe('grantsFromRows', () => {
   it('groups rows by key and drops non-string scopes', () => {
     const rows = [
-      { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['publish', 42, 'approve'] },
-      { api_key_id: 'key-1', persona_id: PERSONA_B, scopes: ['schedule'] },
-      { api_key_id: 'key-2', persona_id: PERSONA_A, scopes: ['scripts:create'] },
+      { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['publish', 42, 'approve'], requires_approval: true },
+      { api_key_id: 'key-1', persona_id: PERSONA_B, scopes: ['schedule'], requires_approval: false },
+      { api_key_id: 'key-2', persona_id: PERSONA_A, scopes: ['scripts:create'], requires_approval: true },
     ];
     expect(grantsFromRows(rows as never)).toEqual(
       new Map([
         ['key-1', [
-          { personaId: PERSONA_A, scopes: ['approve', 'publish'] },
-          { personaId: PERSONA_B, scopes: ['schedule'] },
+          { personaId: PERSONA_A, scopes: ['approve', 'publish'], requiresApproval: true },
+          { personaId: PERSONA_B, scopes: ['schedule'], requiresApproval: false },
         ]],
-        ['key-2', [{ personaId: PERSONA_A, scopes: ['scripts:create'] }]],
+        ['key-2', [{ personaId: PERSONA_A, scopes: ['scripts:create'], requiresApproval: true }]],
       ]),
     );
   });
 
   it('treats a non-array scopes value as no scopes', () => {
-    expect(grantsFromRows([{ api_key_id: 'key-1', persona_id: PERSONA_A, scopes: 'publish' } as never])).toEqual(
-      new Map([['key-1', [{ personaId: PERSONA_A, scopes: [] }]]]),
+    expect(grantsFromRows([{ api_key_id: 'key-1', persona_id: PERSONA_A, scopes: 'publish', requires_approval: true } as never])).toEqual(
+      new Map([['key-1', [{ personaId: PERSONA_A, scopes: [], requiresApproval: true }]]]),
     );
   });
 });
@@ -134,33 +136,35 @@ describe('approvalModeForGrants', () => {
     expect(approvalModeForGrants([])).toBe('approval');
   });
 
-  it('is yolo only when every grant can publish', () => {
+  it('follows requiresApproval only, never the publish scope', () => {
     expect(
       approvalModeForGrants([
-        { personaId: PERSONA_A, scopes: ['publish'] },
-        { personaId: PERSONA_B, scopes: ['approve', 'publish'] },
+        { personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: false },
+        { personaId: PERSONA_B, scopes: ['approve', 'publish'], requiresApproval: false },
       ]),
     ).toBe('yolo');
     expect(
       approvalModeForGrants([
-        { personaId: PERSONA_A, scopes: ['publish'] },
-        { personaId: PERSONA_B, scopes: ['schedule'] },
+        { personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true },
       ]),
     ).toBe('approval');
+    expect(
+      approvalModeForGrants([
+        { personaId: PERSONA_A, scopes: ['schedule'], requiresApproval: false },
+      ]),
+    ).toBe('yolo');
   });
 });
 
 describe('grantIsAutomatic', () => {
-  it('is automatic for approve or publish and manual otherwise', () => {
-    expect(grantIsAutomatic(['approve'])).toBe(true);
-    expect(grantIsAutomatic(['publish'])).toBe(true);
-    expect(grantIsAutomatic(['scripts:create', 'videos:upload', 'schedule'])).toBe(false);
-    expect(grantIsAutomatic([])).toBe(false);
+  it('is automatic only when approval is not required', () => {
+    expect(grantIsAutomatic({ personaId: PERSONA_A, scopes: ['approve', 'publish'], requiresApproval: true })).toBe(false);
+    expect(grantIsAutomatic({ personaId: PERSONA_A, scopes: ['schedule'], requiresApproval: false })).toBe(true);
   });
 });
 
 interface PermissionFake {
-  rows?: { api_key_id: string; persona_id: string; scopes: string[] }[];
+  rows?: { api_key_id: string; persona_id: string; scopes: string[]; requires_approval: boolean }[];
   selectError?: unknown;
   deleteError?: unknown;
   insertError?: unknown;
@@ -198,12 +202,12 @@ describe('loadKeyGrants', () => {
   it('returns the grants for the requested key only', async () => {
     const { supabase, selectEq } = permissionSupabase({
       rows: [
-        { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['publish'] },
-        { api_key_id: 'key-2', persona_id: PERSONA_A, scopes: ['schedule'] },
+        { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['publish'], requires_approval: true },
+        { api_key_id: 'key-2', persona_id: PERSONA_A, scopes: ['schedule'], requires_approval: false },
       ],
     });
     expect(await loadKeyGrants(supabase, 'key-1')).toEqual({
-      grants: [{ personaId: PERSONA_A, scopes: ['publish'] }],
+      grants: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: true }],
       error: null,
     });
     expect(selectEq).toHaveBeenCalledWith('api_key_id', 'key-1');
@@ -211,7 +215,7 @@ describe('loadKeyGrants', () => {
 });
 
 describe('replaceKeyGrants', () => {
-  const grants: PersonaGrant[] = [{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'] }];
+  const grants: PersonaGrant[] = [{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'], requiresApproval: true }];
 
   it('returns the delete error and never inserts', async () => {
     const failure = { message: 'db down' };
@@ -233,7 +237,7 @@ describe('replaceKeyGrants', () => {
     const { supabase, insertFn } = permissionSupabase({ insertError: failure });
     expect(await replaceKeyGrants(supabase, 'key-1', grants)).toBe(failure);
     expect(insertFn).toHaveBeenCalledWith([
-      { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'] },
+      { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'], requires_approval: true },
     ]);
     expect(logger.error).toHaveBeenCalledWith('[api-key-permissions] insert failed', failure);
   });
@@ -243,7 +247,7 @@ describe('replaceKeyGrants', () => {
     expect(await replaceKeyGrants(supabase, 'key-1', grants)).toBeNull();
     expect(deleteEq).toHaveBeenCalledWith('api_key_id', 'key-1');
     expect(insertFn).toHaveBeenCalledWith([
-      { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'] },
+      { api_key_id: 'key-1', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'], requires_approval: true },
     ]);
   });
 });

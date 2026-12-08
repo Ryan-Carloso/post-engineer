@@ -1,0 +1,196 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { ALLOWLIST_PATH, findViolations, isRouteFile, parseAllowlist, selectSources } from './check.mjs';
+import { scanSource } from './scan.mjs';
+
+const ROUTE_FILE = 'apps/web/app/api/example/route.ts';
+
+const NO_BODY = `
+  export const POST = async (request) => {
+    const id = request.nextUrl.searchParams.get('id');
+    return new Response(id ?? 'none');
+  };
+`;
+
+const UNVALIDATED = `
+  export const POST = async (request) => {
+    const body = await request.json();
+    return new Response(String(body.name));
+  };
+`;
+
+const VALIDATED = `
+  export const POST = async (request) => {
+    const body = await request.json();
+    validateExampleBody(body);
+    return new Response(body.name);
+  };
+`;
+
+function entryFor(file, method, kind = 'query-and-params-only') {
+  return {
+    file,
+    method,
+    kind,
+    reason: 'Reads only query params and route params, never the request body fields.',
+  };
+}
+
+test('a mutating handler with no body read passes without validation', () => {
+  const scan = scanSource(ROUTE_FILE, NO_BODY);
+  assert.equal(scan.hasBodyRead, false);
+  assert.deepEqual(scan.methods.map((entry) => entry.method), ['POST']);
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('a validate marker in the same file makes a body-reading handler pass', () => {
+  const scan = scanSource(ROUTE_FILE, VALIDATED);
+  assert.equal(scan.hasBodyRead, true);
+  assert.equal(scan.validated, true);
+  assert.deepEqual(findViolations([scan], []), []);
+});
+
+test('safeParse and parse calls count as validation markers', () => {
+  const safe = scanSource(
+    ROUTE_FILE,
+    `
+      export const PATCH = async (request) => {
+        const body = await request.json();
+        const parsed = exampleSchema.safeParse(body);
+        return new Response(String(parsed.success));
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([safe], []), []);
+
+  const parsed = scanSource(
+    ROUTE_FILE,
+    `
+      export const PUT = async (request) => {
+        const body = await request.formData();
+        const value = exampleSchema.parse(body);
+        return new Response(String(value));
+      };
+    `,
+  );
+  assert.deepEqual(findViolations([parsed], []), []);
+});
+
+test('an unvalidated body-reading handler fails with file and method', () => {
+  const scan = scanSource(ROUTE_FILE, UNVALIDATED);
+  const violations = findViolations([scan], []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].file, ROUTE_FILE);
+  assert.equal(violations[0].method, 'POST');
+  assert.match(violations[0].message, /reads a request body without reaching validation/);
+});
+
+test('validation reached through the local import closure makes the handler pass', () => {
+  const helperFile = 'apps/web/app/api/example/validate.ts';
+  const scans = [
+    scanSource(
+      ROUTE_FILE,
+      `
+        import { readExample } from './validate';
+        export const POST = async (request) => {
+          const body = await request.json();
+          return new Response(String(readExample(body)));
+        };
+      `,
+    ),
+    scanSource(
+      helperFile,
+      `
+        export function readExample(body) {
+          checkExampleBody(body);
+          return body.name;
+        }
+      `,
+    ),
+  ];
+  assert.deepEqual(findViolations(scans, []), []);
+});
+
+test('validation deeper than the import closure depth does not count', () => {
+  const files = [
+    'apps/web/app/api/example/route.ts',
+    'apps/web/app/api/example/a.ts',
+    'apps/web/app/api/example/b.ts',
+    'apps/web/app/api/example/c.ts',
+    'apps/web/app/api/example/d.ts',
+  ];
+  const scans = [
+    scanSource(
+      files[0],
+      `
+        import { a } from './a';
+        export const POST = async (request) => {
+          const body = await request.json();
+          return new Response(String(a(body)));
+        };
+      `,
+    ),
+    scanSource(files[1], `import { b } from './b'; export function a(x) { return b(x); }`),
+    scanSource(files[2], `import { c } from './c'; export function b(x) { return c(x); }`),
+    scanSource(files[3], `import { d } from './d'; export function c(x) { return d(x); }`),
+    scanSource(files[4], `export function d(x) { validateDeep(x); return x; }`),
+  ];
+  const violations = findViolations(scans, []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].method, 'POST');
+});
+
+test('an allowlisted handler passes and stale entries fail', () => {
+  const entry = entryFor(ROUTE_FILE, 'POST', 'webhook-signature-verified');
+  assert.deepEqual(findViolations([scanSource(ROUTE_FILE, UNVALIDATED)], [entry]), []);
+
+  const staleValidated = findViolations([scanSource(ROUTE_FILE, VALIDATED)], [entry]);
+  assert.equal(staleValidated.length, 1);
+  assert.equal(staleValidated[0].file, ALLOWLIST_PATH);
+  assert.match(staleValidated[0].message, /is stale/);
+
+  const staleNoBody = findViolations([scanSource(ROUTE_FILE, NO_BODY)], [entry]);
+  assert.equal(staleNoBody.length, 1);
+  assert.match(staleNoBody[0].message, /is stale/);
+
+  const missing = findViolations([], [entry]);
+  assert.equal(missing.length, 1);
+  assert.equal(missing[0].file, ALLOWLIST_PATH);
+  assert.match(missing[0].message, /names no mutating route handler/);
+});
+
+test('allowlist entries must carry a known method and kind, a real reason and no extra keys', () => {
+  const entry = entryFor(ROUTE_FILE, 'POST');
+  assert.deepEqual(parseAllowlist([entry]), { entries: [entry], errors: [] });
+  const cases = [
+    [{ ...entry, method: 'DELETE' }, /method must be one of/],
+    [{ ...entry, kind: 'because' }, /kind must be one of/],
+    [{ ...entry, reason: 'too short' }, /reason must explain/],
+    [{ ...entry, file: 'apps/web/lib/example.ts' }, /file must be a route file/],
+    [{ ...entry, approvedBy: 'me' }, /exactly the keys/],
+    ['route', /must be an object/],
+  ];
+  for (const [badEntry, pattern] of cases) {
+    const { entries, errors } = parseAllowlist([badEntry]);
+    assert.equal(entries.length, 0);
+    assert.match(errors[0], pattern);
+  }
+  assert.match(parseAllowlist({}).errors[0], /must be a JSON array/);
+  assert.match(parseAllowlist([entry, entry]).errors[0], /duplicates POST/);
+});
+
+test('selectSources and isRouteFile keep production route closure files only', () => {
+  assert.equal(isRouteFile('apps/web/app/api/example/route.ts'), true);
+  assert.equal(isRouteFile('apps/web/app/api/example/handler.ts'), false);
+  assert.equal(isRouteFile('apps/web/lib/example/route.ts'), false);
+  assert.deepEqual(
+    selectSources([
+      'apps/web/app/api/a/route.ts',
+      'apps/web/lib/pipeline-posts.ts',
+      'apps/web/lib/__tests__/pipeline-posts.test.ts',
+      'apps/web/lib/supabase/database.gen.ts',
+      'apps/mcp/src/index.ts',
+    ]),
+    ['apps/web/app/api/a/route.ts', 'apps/web/lib/pipeline-posts.ts'],
+  );
+});

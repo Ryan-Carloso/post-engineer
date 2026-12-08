@@ -60,13 +60,13 @@ export async function resolvePublishExistingGate(
   if (mode === 'scheduled') {
     if (missingScope(caller.grants, personaId, 'schedule')) return missingScopeFailure(personaId, 'schedule');
     const grant = caller.grants.find((item) => item.personaId === personaId);
-    const approvalMode: ApprovalMode = grant !== undefined && grant.scopes.includes('publish') ? 'yolo' : 'approval';
-    return { ok: true, approvalMode };
+    return { ok: true, approvalMode: grant?.requiresApproval === false ? 'yolo' : 'approval' };
   }
   const hasSchedule = !missingScope(caller.grants, personaId, 'schedule');
   const hasPublish = !missingScope(caller.grants, personaId, 'publish');
   if (!hasSchedule && !hasPublish) return missingScopeFailure(personaId, 'publish');
-  return { ok: true, approvalMode: hasPublish ? 'yolo' : 'approval' };
+  const grant = caller.grants.find((item) => item.personaId === personaId);
+  return { ok: true, approvalMode: grant?.requiresApproval === false ? 'yolo' : 'approval' };
 }
 
 export async function resolveDirectPublishGate(
@@ -98,5 +98,5 @@ export async function resolveDirectPublishGate(
   for (const owner of owners) {
     if (missingScope(caller.grants, owner.personaId, 'publish')) return missingScopeFailure(owner.personaId, 'publish');
   }
-  return { ok: true, approvalMode: 'yolo' };
+  return { ok: true, approvalMode: owners.some((owner) => owner.requiresApproval) ? 'approval' : 'yolo' };
 }

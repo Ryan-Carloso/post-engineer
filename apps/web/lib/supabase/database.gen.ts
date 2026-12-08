@@ -14,16 +14,19 @@ export interface Database {
         api_key_id: string;
         persona_id: string;
         scopes: string[];
+        requires_approval: boolean;
         };
         Insert: {
         api_key_id: string;
         persona_id: string;
         scopes: string[];
+        requires_approval?: boolean;
         };
         Update: {
         api_key_id?: string;
         persona_id?: string;
         scopes?: string[];
+        requires_approval?: boolean;
         };
         Relationships: [];
       };

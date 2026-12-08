@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { CalendarClock, CheckCheck, FileText, Send, Upload } from 'lucide-react';
+import { CalendarClock, CheckCheck, FileText, Send, Upload, UserCheck } from 'lucide-react';
 import PersonaAvatar from '@/components/persona-avatar';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
@@ -61,7 +61,7 @@ export default function ApiKeyPermissionsForm({
   const selected = personas.find((persona) => persona.id === selectedId) ?? null;
   const selectedGrant = grants.find((grant) => grant.personaId === selectedId) ?? null;
   const granted = selectedGrant !== null && selectedGrant !== undefined;
-  const autopilot = granted && (selectedGrant.scopes.includes('approve') || selectedGrant.scopes.includes('publish'));
+  const autopilot = granted && !selectedGrant.requiresApproval;
   const trimmed = name.trim();
   const canSubmit = !pending && trimmed.length > 0 && (personas.length === 0 || grants.length > 0);
 
@@ -70,7 +70,7 @@ export default function ApiKeyPermissionsForm({
     setGrants((current) => {
       if (!on) return current.filter((grant) => grant.personaId !== personaId);
       if (current.some((grant) => grant.personaId === personaId)) return current;
-      return [...current, { personaId, scopes: [...DEFAULT_PERSONA_SCOPES] }];
+      return [...current, { personaId, scopes: [...DEFAULT_PERSONA_SCOPES], requiresApproval: true }];
     });
   };
 
@@ -81,6 +81,13 @@ export default function ApiKeyPermissionsForm({
       const scopes = on ? [...grant.scopes, scope] : grant.scopes.filter((item) => item !== scope);
       return { ...grant, scopes };
     }));
+  };
+
+  const toggleRequiresApproval = (on: boolean): void => {
+    if (selectedId === null || !granted) return;
+    setGrants((current) => current.map((grant) => (
+      grant.personaId === selectedId ? { ...grant, requiresApproval: on } : grant
+    )));
   };
 
   return (
@@ -180,6 +187,20 @@ export default function ApiKeyPermissionsForm({
                       </div>
                     );
                   })}
+                </div>
+                <div className="mt-3 flex items-center gap-3 rounded-lg border border-line bg-card px-3 py-2">
+                  <UserCheck className="size-4 shrink-0 text-muted-text" aria-hidden="true" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-medium text-ink">{t('apiKeys.requiresApprovalTitle')}</span>
+                    <span className="block text-xs text-muted-text">{t('apiKeys.requiresApprovalHint')}</span>
+                  </span>
+                  <Switch
+                    data-testid="api-key-requires-approval"
+                    checked={selectedGrant?.requiresApproval === true}
+                    disabled={pending || !granted}
+                    onCheckedChange={toggleRequiresApproval}
+                    aria-label={t('apiKeys.requiresApprovalTitle')}
+                  />
                 </div>
                 {autopilot ? (
                   <p data-testid="api-key-autopilot-warning" className="mt-3 text-xs text-warning">{t('apiKeys.autopilotWarning')}</p>

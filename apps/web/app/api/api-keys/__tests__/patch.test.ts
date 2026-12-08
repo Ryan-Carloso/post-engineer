@@ -193,10 +193,10 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect(response.status).toBe(200);
     const data = await response.json();
     expect(data.key.personaPermissions).toEqual([
-      { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+      { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requiresApproval: false },
     ]);
     expect(permissionsInsert).toHaveBeenCalledWith([
-      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requires_approval: false },
     ]);
   });
 
@@ -250,6 +250,9 @@ describe('PATCH /api/api-keys/[id]', () => {
   it.each([
     ['an unknown approvalMode', { approvalMode: 'sometimes' }],
     ['a null approvalMode', { approvalMode: null }],
+    ['a non-string approvalMode', { approvalMode: 42 }],
+    ['a non-string name', { name: 42 }],
+    ['a blank name', { name: '   ' }],
     ['a non-array personaIds', { personaIds: PERSONA_A }],
     ['malformed persona ids', { personaIds: ['not-a-uuid'] }],
     ['an empty personaIds array', { personaIds: [] }],
@@ -325,14 +328,14 @@ describe('PATCH /api/api-keys/[id]', () => {
       ownedPersonaIds: [PERSONA_A],
       updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
     });
-    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish', 'scripts:create'] }] });
+    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish', 'scripts:create'], requiresApproval: false }] });
     expect(response.status).toBe(200);
     expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A], approval_mode: 'yolo' });
     expect(permissionsInsert).toHaveBeenCalledWith([
-      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'] },
+      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'], requires_approval: false },
     ]);
     const data = await response.json();
-    expect(data.key.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'] }]);
+    expect(data.key.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'], requiresApproval: false }]);
   });
 
   it('rejects invalid personas with 400 and never updates', async () => {
@@ -346,7 +349,7 @@ describe('PATCH /api/api-keys/[id]', () => {
   it('rejects personas together with the legacy fields', async () => {
     const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call({
-      personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }],
+      personas: [{ personaId: PERSONA_A, scopes: ['schedule'], requiresApproval: true }],
       approvalMode: 'yolo',
     });
     expect(response.status).toBe(400);
@@ -361,7 +364,7 @@ describe('PATCH /api/api-keys/[id]', () => {
       permissionsError: { message: 'db down' },
       updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
     });
-    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'] }] });
+    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] });
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Failed to save API key permissions.');
   });

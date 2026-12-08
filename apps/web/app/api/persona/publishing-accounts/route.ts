@@ -14,6 +14,23 @@ import {
 } from '@/lib/persona-publishing-accounts';
 import { parsePersonaPublishingAccountsQuery } from '@/lib/contracts/accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { z } from 'zod';
+
+const publishingAccountsBodySchema = z.object({
+  accounts: z.record(z.string(), z.array(z.string())),
+});
+
+function invalidAccountsMessage(accounts: unknown): string {
+  if (typeof accounts !== 'object' || accounts === null || Array.isArray(accounts)) {
+    return 'accounts must be an object mapping providers to account id arrays.';
+  }
+  for (const [provider, ids] of Object.entries(accounts)) {
+    if (!Array.isArray(ids) || ids.some((id) => typeof id !== 'string')) {
+      return `Accounts for ${provider} must be an array of account ids.`;
+    }
+  }
+  return 'accounts must be an object mapping providers to account id arrays.';
+}
 
 const ROUTE = 'GET /api/persona/publishing-accounts';
 const PUT_ROUTE = 'PUT /api/persona/publishing-accounts';
@@ -119,21 +136,22 @@ async function putHandler(request: Request): Promise<NextResponse> {
       field: 'accounts',
     });
   }
-  const accounts = (body as { accounts?: unknown } | null)?.accounts;
-  if (typeof accounts !== 'object' || accounts === null || Array.isArray(accounts)) {
-    return apiErrorResponse(400, 'accounts must be an object mapping providers to account id arrays.', {
+  const parsedBody = publishingAccountsBodySchema.safeParse(body);
+  if (!parsedBody.success) {
+    return apiErrorResponse(400, invalidAccountsMessage((body as { accounts?: unknown } | null)?.accounts), {
       route: PUT_ROUTE,
       code: ERROR_CODES.VALIDATION_FAILED,
       field: 'accounts',
     });
   }
+  const accounts = parsedBody.data.accounts;
 
   try {
     const defaults = await setPersonaDefaultAccounts({
       supabase: ctx.supabase,
       userId: ctx.auth.userId,
       personaId: ctx.personaId,
-      accounts: accounts as Record<string, string[]>,
+      accounts,
     });
     return NextResponse.json({ success: true, defaults });
   } catch (error) {
