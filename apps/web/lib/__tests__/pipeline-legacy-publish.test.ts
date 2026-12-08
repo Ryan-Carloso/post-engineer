@@ -6,14 +6,14 @@ const KEY_ID = 'key-1';
 const PERSONA_AUTO = '11111111-1111-4111-8111-111111111111';
 const PERSONA_MANUAL = '22222222-2222-4222-8222-222222222222';
 
-function supabaseMock(grants: Record<string, string[]>, accounts: Record<string, Record<string, string[]>>): SupabaseClient {
+function supabaseMock(grants: Record<string, { scopes: string[]; requiresApproval: boolean }>, accounts: Record<string, Record<string, string[]>>): SupabaseClient {
   return {
     from: vi.fn((table: string) => {
       if (table === 'api_key_persona_permissions') {
         return {
           select: () => ({
             eq: async () => ({
-              data: Object.entries(grants).map(([personaId, scopes]) => ({ api_key_id: KEY_ID, persona_id: personaId, scopes })),
+              data: Object.entries(grants).map(([personaId, grant]) => ({ api_key_id: KEY_ID, persona_id: personaId, scopes: grant.scopes, requires_approval: grant.requiresApproval })),
               error: null,
             }),
           }),
@@ -38,8 +38,9 @@ function supabaseMock(grants: Record<string, string[]>, accounts: Record<string,
   } as unknown as SupabaseClient;
 }
 
-const AUTO_GRANTS = { [PERSONA_AUTO]: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] };
-const MANUAL_GRANTS = { [PERSONA_MANUAL]: ['scripts:create', 'videos:upload', 'schedule'] };
+const ALL_SCOPES = ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'];
+const AUTO_GRANTS = { [PERSONA_AUTO]: { scopes: ALL_SCOPES, requiresApproval: false } };
+const MANUAL_GRANTS = { [PERSONA_MANUAL]: { scopes: ALL_SCOPES, requiresApproval: true } };
 const MIXED_GRANTS = { ...AUTO_GRANTS, ...MANUAL_GRANTS };
 const AUTO_ACCOUNTS = { [PERSONA_AUTO]: { youtube: ['ch-auto'] } };
 const MANUAL_ACCOUNTS = { [PERSONA_MANUAL]: { youtube: ['ch-manual'] } };
@@ -60,7 +61,7 @@ describe('resolvePublishExistingGate', () => {
     expect(gate).toEqual({ ok: true, approvalMode: 'yolo' });
   });
 
-  it('holds a manual persona for approval on asap and allows scheduling it', async () => {
+  it('holds a publish-capable persona for approval on asap and scheduled when requiresApproval is on', async () => {
     const supabase = supabaseMock(MANUAL_GRANTS, {});
     const auth = { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'approval' as const };
     expect(await resolvePublishExistingGate(supabase, auth, PERSONA_MANUAL, 'asap')).toEqual({
@@ -75,7 +76,7 @@ describe('resolvePublishExistingGate', () => {
 
   it('denies asap when the persona has neither schedule nor publish', async () => {
     const gate = await resolvePublishExistingGate(
-      supabaseMock({ [PERSONA_MANUAL]: ['scripts:create', 'videos:upload'] }, {}),
+      supabaseMock({ [PERSONA_MANUAL]: { scopes: ['scripts:create', 'videos:upload'], requiresApproval: true } }, {}),
       { userId: 'user-1', isApiKey: true, keyId: KEY_ID },
       PERSONA_MANUAL,
       'asap',
@@ -138,23 +139,14 @@ describe('resolveDirectPublishGate', () => {
     expect(gate).toEqual({ ok: true, approvalMode: 'yolo' });
   });
 
-  it('blocks a mixed key from publishing to the account of its manual persona', async () => {
+  it('holds direct publish for approval on the manual persona account', async () => {
     const gate = await resolveDirectPublishGate(
       supabaseMock(MIXED_GRANTS, { ...AUTO_ACCOUNTS, ...MANUAL_ACCOUNTS }),
       { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'approval' },
       'youtube',
       ['ch-manual'],
     );
-    expect(gate).toEqual({
-      ok: false,
-      failure: {
-        status: 403,
-        error: `Missing scope publish for persona ${PERSONA_MANUAL}.`,
-        code: 'missing_scope',
-        personaId: PERSONA_MANUAL,
-        scope: 'publish',
-      },
-    });
+expect(gate).toEqual({ ok: true, approvalMode: 'approval' });
   });
 
   it('falls back to the key-wide mode when no account belongs to a granted persona', async () => {

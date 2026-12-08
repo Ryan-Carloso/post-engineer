@@ -50,7 +50,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   if (ids.length > 0) {
     const permissions = await supabase
       .from('api_key_persona_permissions')
-      .select('api_key_id, persona_id, scopes')
+      .select('api_key_id, persona_id, scopes, requires_approval')
       .in('api_key_id', ids);
     if (permissions.error) {
       logger.error('[api/api-keys] permissions list failed', permissions.error);
@@ -210,7 +210,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (grantPersonaIds === null) {
     return NextResponse.json({ success: false, error: 'Failed to create API key.' }, { status: 500 });
   }
-  const grants: PersonaGrant[] = grantPersonaIds.map((personaId) => ({ personaId, scopes }));
+  const grants: PersonaGrant[] = grantPersonaIds.map((personaId) => ({ personaId, scopes, requiresApproval: mode.value !== 'yolo' }));
   const saved = await replaceKeyGrants(supabase, data.id as string, grants);
   if (saved) {
     return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });

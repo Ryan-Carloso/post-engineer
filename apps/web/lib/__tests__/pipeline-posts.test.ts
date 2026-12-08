@@ -171,21 +171,21 @@ const KEY_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
-  grants: [{ personaId: 'persona-1', scopes: ['approve', 'schedule'] }],
+  grants: [{ personaId: 'persona-1', scopes: ['approve', 'schedule'], requiresApproval: true }],
   legacyScopes: null,
 };
 const ALL_SCOPES_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
-  grants: [{ personaId: 'persona-1', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] }],
+  grants: [{ personaId: 'persona-1', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requiresApproval: false }],
   legacyScopes: null,
 };
 const NO_SCOPE_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
-  grants: [{ personaId: 'persona-1', scopes: [] }],
+  grants: [{ personaId: 'persona-1', scopes: [], requiresApproval: true }],
   legacyScopes: null,
 };
 
@@ -414,6 +414,7 @@ describe('updatePipelinePost mover', () => {
     expect(result.value.lastMovedByKeyName).toBe('Editor');
     expect(result.value.mediaUrl).toBe('https://signed.invalid/v1.mp4');
     expect(store.scheduled_posts[0]?.updated_by_api_key_id).toBe('key-2');
+    expect(store.scheduled_posts[0]?.status).toBe('awaiting_approval');
   });
 });
 
@@ -833,7 +834,7 @@ describe('updatePipelinePost transitions', () => {
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.status).toBe('ready');
+    expect(result.value.status).toBe('awaiting_approval');
     expect(result.value.slotAt).toBe(FUTURE);
     expect(store.scheduled_posts[0]?.slot_at).toBe(FUTURE);
   });
@@ -1094,7 +1095,7 @@ describe('pipeline error branches', () => {
       userId: 'user-1',
       isApiKey: true,
       keyId: null,
-      grants: [{ personaId: 'persona-1', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] }],
+      grants: [{ personaId: 'persona-1', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requiresApproval: false }],
       legacyScopes: null,
     };
     const result = await updatePipelinePost(makeSupabase(tables()), caller, 'post-1', { status: 'scheduled' });

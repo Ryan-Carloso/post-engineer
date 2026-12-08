@@ -11,3 +11,7 @@ Never commit issue or PR images to a git branch. Attach them with `gh issue crea
 ## Publish-required fields fail fast
 
 Publish-required fields (description/copy, providers, an account per provider, Pinterest board, YouTube title/tags, persona binding, media) are validated at entry, never discovered at publish time. Any new path that creates a `scheduled_posts` row or moves a slot to ready/awaiting_approval/publishing, retries, or publishes held media must call the publish-plan validation (`validatePublishPlan`/`buildProviderPlan` or a wrapper) first, or the `publish-required-fields` lint fails.
+
+## Approval is a switch, not a scope
+
+API key action scopes (`scripts:create`, `videos:upload`, `approve`, `schedule`, `publish`) say what an agent may do; `requires_approval` on the persona grant alone decides whether a human must approve before publishing. Never derive approval mode from the presence or absence of a scope (publish scope once secretly meant yolo, issue #962). The MCP surface does not change between modes.

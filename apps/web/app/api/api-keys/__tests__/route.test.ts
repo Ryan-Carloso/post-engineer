@@ -255,10 +255,10 @@ describe('/api/api-keys endpoints', () => {
       const data = await response.json();
       expect(data.success).toBe(true);
       expect(data.personaPermissions).toEqual([
-        { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'] },
+        { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'], requiresApproval: true },
       ]);
       expect(permissionsInsert).toHaveBeenCalledWith([
-        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'] },
+        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'], requires_approval: true },
       ]);
     });
 
@@ -280,8 +280,8 @@ describe('/api/api-keys endpoints', () => {
       const data = await response.json();
       expect(data.success).toBe(true);
       expect(permissionsInsert).toHaveBeenCalledWith([
-        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
-        { api_key_id: 'key-new-id', persona_id: PERSONA_B, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requires_approval: false },
+        { api_key_id: 'key-new-id', persona_id: PERSONA_B, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requires_approval: false },
       ]);
     });
 
@@ -507,33 +507,33 @@ describe('/api/api-keys endpoints', () => {
       const { insert, permissionsInsert } = mockCreateGrants();
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['publish', 'scripts:create'] }],
+        personas: [{ personaId: PERSONA_A, scopes: ['publish', 'scripts:create'], requiresApproval: false }],
       });
       expect(response.status).toBe(201);
       const data = await response.json();
       expect(data.success).toBe(true);
       expect(data.personaIds).toEqual([PERSONA_A]);
-      expect(data.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'] }]);
+      expect(data.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'], requiresApproval: false }]);
       expect(data.approvalMode).toBe('yolo');
       expect(insert).toHaveBeenCalledWith(
         expect.objectContaining({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
       );
       expect(permissionsInsert).toHaveBeenCalledWith([
-        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'] },
+        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'], requires_approval: false },
       ]);
     });
 
-    it('creates an approval-mode key when no grant publishes', async () => {
+    it('creates an approval-mode key when a publish grant requires approval', async () => {
       session();
       mockCreateGrants();
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }],
+        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
       });
       expect(response.status).toBe(201);
       const data = await response.json();
       expect(data.approvalMode).toBe('approval');
-      expect(data.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['schedule'] }]);
+      expect(data.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }]);
     });
 
     it('rejects personas together with the legacy fields', async () => {
@@ -541,7 +541,7 @@ describe('/api/api-keys endpoints', () => {
       mockCreateGrants();
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }],
+        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
         personaIds: [PERSONA_A],
       });
       expect(response.status).toBe(400);
@@ -551,7 +551,7 @@ describe('/api/api-keys endpoints', () => {
     it('rejects a blank name with personas', async () => {
       session();
       mockCreateGrants();
-      const response = await post({ name: '   ', personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }] });
+      const response = await post({ name: '   ', personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }] });
       expect(response.status).toBe(400);
       expect((await response.json()).error).toBe('name is required.');
     });
@@ -559,7 +559,7 @@ describe('/api/api-keys endpoints', () => {
     it('rejects an over-long name with personas', async () => {
       session();
       mockCreateGrants();
-      const response = await post({ name: 'x'.repeat(65), personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }] });
+      const response = await post({ name: 'x'.repeat(65), personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }] });
       expect(response.status).toBe(400);
       expect((await response.json()).error).toBe('name is too long.');
     });
@@ -568,9 +568,9 @@ describe('/api/api-keys endpoints', () => {
       ['a non-array personas value', 'nope', 'personas must be an array of persona grants.'],
       ['a null grant', [null], 'Each persona grant must be an object.'],
       ['a non-uuid persona id', [{ personaId: 'nope', scopes: [] }], 'personaId must be a persona id.'],
-      ['a repeated persona id', [{ personaId: PERSONA_A, scopes: [] }, { personaId: PERSONA_A, scopes: [] }], 'personaId is repeated.'],
+      ['a repeated persona id', [{ personaId: PERSONA_A, scopes: [], requiresApproval: true }, { personaId: PERSONA_A, scopes: [], requiresApproval: true }], 'personaId is repeated.'],
       ['a non-array scopes field', [{ personaId: PERSONA_A, scopes: 'publish' }], 'scopes must be an array.'],
-      ['an unknown scope', [{ personaId: PERSONA_A, scopes: ['fly'] }], 'scopes contain an unknown permission.'],
+      ['an unknown scope', [{ personaId: PERSONA_A, scopes: ['fly'], requiresApproval: true }], 'scopes contain an unknown permission.'],
     ])('rejects %s', async (_label, personas, error) => {
       session();
       mockCreateGrants();
@@ -584,7 +584,7 @@ describe('/api/api-keys endpoints', () => {
       mockCreateGrants({ ownedIds: [PERSONA_A] });
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_B, scopes: ['schedule'] }],
+        personas: [{ personaId: PERSONA_B, scopes: ['schedule'], requiresApproval: true }],
       });
       expect(response.status).toBe(400);
       expect((await response.json()).error).toBe('personaIds must reference only your own personas.');
@@ -595,7 +595,7 @@ describe('/api/api-keys endpoints', () => {
       mockCreateGrants({ personasError: { message: 'db down' } });
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }],
+        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
       });
       expect(response.status).toBe(500);
       expect((await response.json()).error).toBe('Failed to verify personas.');
@@ -606,7 +606,7 @@ describe('/api/api-keys endpoints', () => {
       mockCreateGrants({ insertError: { message: 'db down' } });
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }],
+        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
       });
       expect(response.status).toBe(500);
       expect((await response.json()).error).toBe('Failed to create API key.');
@@ -617,7 +617,7 @@ describe('/api/api-keys endpoints', () => {
       mockCreateGrants({ deleteError: { message: 'db down' } });
       const response = await post({
         name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule'] }],
+        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
       });
       expect(response.status).toBe(500);
       expect((await response.json()).error).toBe('Failed to save API key permissions.');
