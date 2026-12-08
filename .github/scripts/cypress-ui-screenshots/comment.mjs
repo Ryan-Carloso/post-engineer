@@ -20,6 +20,13 @@ export function selectScreenshotArtifact(artifacts) {
   );
 }
 
+export function hasUiChanges(files) {
+  return files.some((file) => {
+    if (/__tests__|\/cypress\/|\.test\.|\.cy\.ts$/.test(file)) return false;
+    return file.startsWith('shared/') || /^apps\/web\/(app|components|lib|styles|public)\//.test(file);
+  });
+}
+
 export function selectChangedPairs(before, after, limit = maxPairs) {
   const afterByPath = new Map(after.map((entry) => [entry.path, entry]));
   return before
@@ -60,8 +67,19 @@ async function main() {
   }
 
   const baseArtifact = await findBaseArtifact(api, repository, baseSha);
-  const gallery = await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha });
-  const section = buildSection({ repository, baseRef, baseSha, baseArtifact, headSha, headRunId, headArtifact, gallery });
+  const changedFiles = (await api(`/repos/${repository}/pulls/${pullNumber}/files?per_page=100`)).map((file) => file.filename);
+  const gallery = hasUiChanges(changedFiles) ? await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }) : [];
+  const section = buildSection({
+    repository,
+    baseRef,
+    baseSha,
+    baseArtifact,
+    headSha,
+    headRunId,
+    headArtifact,
+    gallery,
+    uiChanged: hasUiChanges(changedFiles),
+  });
   await upsertPullRequestBody(api, repository, pullNumber, section);
   await removeLegacyComment(api, repository, pullNumber);
 }
@@ -186,7 +204,7 @@ async function removeLegacyComment(api, repository, number) {
   }
 }
 
-function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery }) {
+function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery, uiChanged }) {
   const safeRef = ref.replace(/[\\`|]/g, '\\$&').replace(/[\r\n]/g, ' ');
   const beforeLink = before
     ? `[Download before screenshots](${artifactUrl(repository, before.runId, before.artifact.id)})`
@@ -207,6 +225,8 @@ function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: be
       lines.push(`| ${item.label} | <img src="${item.beforeUrl}" width="380" alt="antes"> | <img src="${item.afterUrl}" width="380" alt="depois"> |`);
     }
     lines.push('');
+  } else if (uiChanged === false) {
+    lines.push('Este PR não altera arquivos de UI; nenhuma comparação visual foi gerada.', '');
   } else {
     lines.push('Nenhuma captura em comum mudou entre a base e o PR.', '');
   }

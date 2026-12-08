@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
+import { hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
 
 const entry = (path, bytes, sha256) => ({ path, bytes, sha256 });
 
@@ -72,5 +72,23 @@ describe('mergeScreenshotSection', () => {
 
   it('handles an empty description', () => {
     assert.equal(mergeScreenshotSection('', section), section);
+  });
+});
+
+describe('hasUiChanges', () => {
+  it('detects product UI files', () => {
+    assert.equal(hasUiChanges(['apps/web/components/ui/page-header.tsx']), true);
+    assert.equal(hasUiChanges(['apps/web/app/(main)/posts/page.tsx']), true);
+    assert.equal(hasUiChanges(['apps/web/lib/schedule-range.ts']), true);
+    assert.equal(hasUiChanges(['shared/contracts/providers.ts']), true);
+  });
+
+  it('ignores CI, tests, cypress specs and package metadata', () => {
+    assert.equal(hasUiChanges(['.github/workflows/ci.yml']), false);
+    assert.equal(hasUiChanges(['apps/web/__tests__/cypress.config.test.ts']), false);
+    assert.equal(hasUiChanges(['apps/web/cypress/e2e/posts-create.cy.ts']), false);
+    assert.equal(hasUiChanges(['apps/web/lib/__tests__/ui-diff-config.test.ts']), false);
+    assert.equal(hasUiChanges(['apps/web/package.json']), false);
+    assert.equal(hasUiChanges([]), false);
   });
 });
