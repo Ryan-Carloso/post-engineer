@@ -218,6 +218,7 @@ jobs:
       NEXT_PUBLIC_POSTHOG_HOST: https://example.posthog.com
       NEXT_PUBLIC_POSTHOG_KEY: dummy-posthog-key
       CYPRESS_COVERAGE: "1"
+      CYPRESS_CAPTURE_UI_SCREENSHOTS: "true"
       TESTING: "1"
     defaults:
       run:
@@ -310,13 +311,14 @@ jobs:
       - name: Run Cypress E2E suite with coverage
         run: pnpm exec cypress run
 
-      - name: Upload failure screenshots
-        if: failure()
+      - name: Upload Cypress before/after screenshots
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: cypress-screenshots
+          name: cypress-ui-screenshots-${{ github.sha }}
           path: apps/web/cypress/screenshots
           if-no-files-found: ignore
+          retention-days: 30
 
       - name: Upload E2E coverage to Codecov
         uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1

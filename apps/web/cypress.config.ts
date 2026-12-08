@@ -33,6 +33,7 @@ export default defineConfig({
       supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
       e2eTestEmail: process.env.E2E_TEST_EMAIL,
       e2eTestPassword: process.env.E2E_TEST_PASSWORD,
+      captureUiScreenshots: process.env.CYPRESS_CAPTURE_UI_SCREENSHOTS === 'true',
       codeCoverage: {
         url: '/api/coverage',
         include: [
