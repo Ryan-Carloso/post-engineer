@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanSource } from './scan.mjs';
+import { exemptionProblem, parseTypedAllowlist } from '../cli/allowlist.mjs';
 
 export const SOURCE_ROOTS = ['apps/web/app/', 'apps/web/lib/'];
 export const ALLOWLIST_PATH = '.github/scripts/publish-required-fields/allowlist.json';
@@ -37,43 +38,23 @@ export function selectSources(paths) {
   );
 }
 
-function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export function parseAllowlist(data) {
-  const errors = [];
-  const entries = [];
-  if (!Array.isArray(data)) return { entries, errors: [`${ALLOWLIST_PATH} must be a JSON array`] };
-  const seen = new Set();
-  data.forEach((entry, index) => {
-    const at = `${ALLOWLIST_PATH}[${index}]`;
-    if (!isPlainObject(entry)) {
-      errors.push(`${at} must be an object`);
-      return;
-    }
-    const keys = Object.keys(entry).sort().join(',');
-    if (keys !== 'file,kind,reason,sink') {
-      errors.push(`${at} must have exactly the keys file, sink, kind, reason (got ${keys})`);
-      return;
-    }
-    const { file, sink, kind, reason } = entry;
-    if (typeof file !== 'string' || selectSources([file]).length !== 1) {
-      errors.push(`${at}.file must be a production source under ${SOURCE_ROOTS.join(' or ')}`);
-    } else if (typeof sink !== 'string' || !SINK_KINDS.includes(sink)) {
-      errors.push(`${at}.sink must be one of ${SINK_KINDS.join(', ')}`);
-    } else if (typeof kind !== 'string' || !Object.hasOwn(EXEMPTION_KINDS, kind)) {
-      errors.push(`${at}.kind must be one of ${Object.keys(EXEMPTION_KINDS).join(', ')}`);
-    } else if (typeof reason !== 'string' || reason.trim().length < MIN_REASON_LENGTH) {
-      errors.push(`${at}.reason must explain the exemption in at least ${MIN_REASON_LENGTH} characters`);
-    } else if (seen.has(`${file} ${sink}`)) {
-      errors.push(`${at} duplicates ${sink} ${file}`);
-    } else {
-      seen.add(`${file} ${sink}`);
-      entries.push({ file, sink, kind, reason });
-    }
+  return parseTypedAllowlist(data, {
+    path: ALLOWLIST_PATH,
+    keys: 'file,kind,reason,sink',
+    keyLabel: 'file, sink, kind, reason',
+    validateEntry: (entry, at) => {
+      if (typeof entry.file !== 'string' || selectSources([entry.file]).length !== 1) {
+        return `${at}.file must be a production source under ${SOURCE_ROOTS.join(' or ')}`;
+      }
+      if (typeof entry.sink !== 'string' || !SINK_KINDS.includes(entry.sink)) {
+        return `${at}.sink must be one of ${SINK_KINDS.join(', ')}`;
+      }
+      return exemptionProblem(entry, at, EXEMPTION_KINDS, MIN_REASON_LENGTH);
+    },
+    identity: (entry) => `${entry.file} ${entry.sink}`,
+    duplicateLabel: (entry) => `${entry.sink} ${entry.file}`,
   });
-  return { entries, errors };
 }
 
 function resolveImport(fromFile, specifier, knownFiles) {
