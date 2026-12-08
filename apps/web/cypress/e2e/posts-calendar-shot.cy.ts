@@ -37,7 +37,7 @@ describe('posts calendar shots', () => {
       personas: [{ id: 'p1', name: 'Viva Leve', createdAt: '2026-01-01T00:00:00.000Z' }],
     }).as('personasWithOne');
     cy.viewport(1440, 900);
-    cy.visit('/posts?tab=calendario', { timeout: 120000 });
+    cy.visit('/posts', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
     cy.get('[data-skeleton-calendar]').should('not.exist');
 
@@ -73,7 +73,7 @@ describe('posts calendar shots', () => {
       personas: [{ id: 'p1', name: 'Viva Leve', createdAt: '2026-01-01T00:00:00.000Z' }],
     }).as('personasWithOne');
     cy.viewport(390, 844);
-    cy.visit('/posts?tab=calendario', { timeout: 120000 });
+    cy.visit('/posts', { timeout: 120000 });
     cy.get('[data-calendar-card]', { timeout: 60000 }).should('be.visible');
     cy.get('[data-skeleton-calendar]').should('not.exist');
 
@@ -102,7 +102,7 @@ describe('posts calendar shots', () => {
 
   it('shows one calendar with the day list hidden on desktop and below it on mobile', () => {
     cy.viewport(1440, 900);
-    cy.visit('/posts?tab=calendario');
+    cy.visit('/posts');
     cy.get('[data-calendar-card]', { timeout: 30000 }).should('be.visible');
     cy.get('[data-skeleton-calendar]').should('not.exist');
     cy.get('[data-slot="mini-calendar"]').should('not.exist');

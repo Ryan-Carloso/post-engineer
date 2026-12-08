@@ -1,7 +1,7 @@
 const NEW_POST_SCHEDULE_ID = 'sched-e2e-new';
 
 function visitPosts() {
-  cy.visit('/posts?tab=calendario', {
+  cy.visit('/posts', {
     onBeforeLoad(win) {
       win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
     },

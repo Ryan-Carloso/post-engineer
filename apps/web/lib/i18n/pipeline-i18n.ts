@@ -1,8 +1,6 @@
 export const pipelineStrings = {
   pt: {
     posts: {
-      tabPipeline: 'Pipeline',
-      tabCalendar: 'Calendário',
       pipelineLoadError: 'Não foi possível carregar o pipeline.',
       pipelineLoading: 'A carregar o pipeline…',
       pipelineRetryLoad: 'Tentar de novo',
@@ -31,8 +29,6 @@ export const pipelineStrings = {
   },
   en: {
     posts: {
-      tabPipeline: 'Pipeline',
-      tabCalendar: 'Calendar',
       pipelineLoadError: 'Could not load the pipeline.',
       pipelineLoading: 'Loading the pipeline…',
       pipelineRetryLoad: 'Try again',

@@ -210,7 +210,7 @@ describe('Posts approval calendar', () => {
   });
 
   it('paints awaiting-approval posts amber and filters the calendar to them', () => {
-    visitPosts('/posts?tab=calendario');
+    visitPosts('/posts');
 
     cy.get('[aria-label="Legenda do calendário"]', { timeout: 20000 }).should('contain', 'Aguardando aprovação');
     cy.contains('[data-awaiting-approval="true"]', 'Held video', { timeout: 20000 })
@@ -347,82 +347,6 @@ describe('Posts approval detail', () => {
     cy.contains('button', 'Salvar').click();
     cy.wait('@rescheduleExpired').its('request.body').should('deep.equal', { slotAt: '2030-06-01T09:00:00.000Z' });
     cy.get('input[type="datetime-local"]').should('not.exist');
-  });
-});
-
-const PIPELINE_POST_ID = '11111111-1111-4111-8111-111111111111';
-
-function pipelinePost(overrides: Record<string, unknown> = {}) {
-  return {
-    id: PIPELINE_POST_ID,
-    title: 'Roteiro da manhã',
-    pipelineStatus: 'script_awaiting_approval',
-    pipelineError: null,
-    script: 'Acorda e grava.',
-    rejectedReason: null,
-    slotAt: new Date().toISOString(),
-    status: 'pending',
-    personaId: 'persona-e2e-1',
-    personaName: 'E2E Persona',
-    providers: ['youtube'],
-    createdByKeyId: 'key-1',
-    createdByKeyName: 'Agente',
-    mediaKind: null,
-    mediaRef: null,
-    ...overrides,
-  };
-}
-
-describe('Posts pipeline', () => {
-  beforeEach(() => {
-    cy.loginE2EUser();
-    cy.intercept('GET', '/api/persona/list', personasPayload());
-    cy.intercept('GET', '/api/account', { authenticated: true, accounts: [] });
-    cy.intercept('GET', '/api/schedule', { success: true, schedules: [] });
-    cy.intercept('GET', '/api/schedule/status*', {
-      success: true,
-      slots: [],
-      truncated: false,
-      upcoming: [],
-      recent: [],
-      hasAnyPost: true,
-    });
-    cy.intercept('GET', '/api/pipeline/posts', {
-      success: true,
-      truncated: false,
-      posts: [pipelinePost()],
-    }).as('pipeline');
-  });
-
-  it('opens on the pipeline board and approves a script into video generation', () => {
-    let approved = false;
-    cy.intercept('PATCH', `/api/pipeline/posts/${PIPELINE_POST_ID}`, (req) => {
-      expect(req.body.status).to.eq('video_generating');
-      approved = true;
-      req.reply({
-        success: true,
-        post: { id: PIPELINE_POST_ID, pipelineStatus: 'video_generating', title: 'Roteiro da manhã' },
-      });
-    }).as('approve');
-    cy.intercept('GET', '/api/pipeline/posts', (req) => {
-      req.reply({
-        success: true,
-        truncated: false,
-        posts: [pipelinePost({ pipelineStatus: approved ? 'video_generating' : 'script_awaiting_approval' })],
-      });
-    }).as('pipelineReload');
-
-    visitPosts();
-    cy.get('[data-testid=posts-tab-pipeline]').should('have.attr', 'aria-selected', 'true');
-    cy.get('[data-testid=pipeline-tab-badge]').should('contain', '1');
-    cy.get('[data-testid=nav-posts-approval-badge]').should('contain', '1');
-    cy.get('[data-testid=pipeline-card-' + PIPELINE_POST_ID + ']').should('not.contain', 'Movido por');
-    cy.contains('[data-testid=pipeline-card-' + PIPELINE_POST_ID + ']', 'Roteiro da manhã').within(() => {
-      cy.contains('E2E Persona').should('be.visible');
-      cy.contains('Agente').should('be.visible');
-      cy.contains('button', 'Aprovar').click();
-    });
-    cy.wait('@approve');
   });
 });
 
