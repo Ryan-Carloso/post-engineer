@@ -5,24 +5,22 @@ const repository = requiredEnv('GITHUB_REPOSITORY');
 const token = requiredEnv('GITHUB_TOKEN');
 const apiUrl = requiredEnv('GITHUB_API_URL').replace(/\/$/, '');
 const event = JSON.parse(await readFile(requiredEnv('GITHUB_EVENT_PATH'), 'utf8'));
-const run = event.workflow_run;
+const pullRequest = event.pull_request;
 
-if (!run || run.event !== 'pull_request' || !Array.isArray(run.pull_requests) || run.pull_requests.length === 0) {
+if (!pullRequest?.number || !pullRequest.base?.sha || !pullRequest.head?.sha) {
   process.exit(0);
 }
 
-const pullRequest = run.pull_requests[0];
 const pullNumber = pullRequest.number;
 const baseSha = pullRequest.base?.sha;
 const baseRef = pullRequest.base?.ref ?? 'base branch';
-if (!pullNumber || !baseSha) {
-  throw new Error('The completed CI run did not include a pull request number and base SHA.');
-}
+const headSha = pullRequest.head.sha;
+const headRunId = Number(requiredEnv('GITHUB_RUN_ID'));
 
-const headArtifacts = await listArtifacts(run.id);
+const headArtifacts = await listArtifacts(headRunId);
 const headArtifact = headArtifacts.find((artifact) => artifact.name.startsWith('cypress-ui-screenshots-'));
 if (!headArtifact) {
-  console.log(`No Cypress screenshot artifact found in workflow run ${run.id}; no PR comment was created.`);
+  console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; no PR comment was created.`);
   process.exit(0);
 }
 
@@ -31,8 +29,8 @@ const comment = buildComment({
   baseRef,
   baseSha,
   baseArtifact,
-  headSha: run.head_sha,
-  headRunId: run.id,
+  headSha,
+  headRunId,
   headArtifact,
 });
 await upsertPullRequestComment(pullNumber, comment);
@@ -58,7 +56,7 @@ async function listArtifacts(runId) {
 
 async function upsertPullRequestComment(number, body) {
   const comments = await api(`/repos/${repository}/issues/${number}/comments?per_page=100`);
-  const existing = comments.find((item) => item.body?.includes(marker));
+  const existing = comments.find((item) => item.user?.type === 'Bot' && item.body?.includes(marker));
   if (existing) {
     await api(`/repos/${repository}/issues/comments/${existing.id}`, {
       method: 'PATCH',
