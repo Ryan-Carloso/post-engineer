@@ -227,8 +227,9 @@ def main() -> int:
         "Ryan: any posted finding is REQUEST_CHANGES; there is no NITS verdict",
     )
     check(
-        "APPROVE requires zero ### headings",
-        "zero `###` headings" in prompt and "No material findings." in prompt,
+        "APPROVE requires zero severity ### headings",
+        "zero `### CRITICAL|MAJOR|MINOR` finding headings" in prompt
+        and "No material findings." in prompt,
     )
     review_dir = prompt_path.parent
     english = "Write the entire review in English."
