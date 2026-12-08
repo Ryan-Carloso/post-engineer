@@ -2067,6 +2067,12 @@
                     "type": "text[]",
                     "default": null,
                     "notNull": true
+                },
+                {
+                    "name": "requires_approval",
+                    "type": "boolean",
+                    "default": "true",
+                    "notNull": true
                 }
             ],
             "policies": {
