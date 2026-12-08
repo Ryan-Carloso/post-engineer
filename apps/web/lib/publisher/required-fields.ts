@@ -97,3 +97,28 @@ export async function validateStoredPublishSlot(
   });
 }
 
+export function validateRequiredAccountFields(fields: {
+  userId: string;
+  personaId: string;
+  accountIds: Record<SocialProvider, string[]>;
+  pinterestBoardId: string | null;
+  title: string;
+  description: string;
+}): void {
+  const providers = SOCIAL_PROVIDERS.filter((provider) => fields.accountIds[provider].length > 0);
+  validateRequiredPublishFields({
+    schedule: {
+      id: null,
+      userId: fields.userId,
+      personaId: fields.personaId,
+      providers,
+      accountIds: fields.accountIds,
+      pinterestBoardId: fields.pinterestBoardId,
+      personaName: null,
+      aiLabel: false,
+    },
+    title: fields.title,
+    description: fields.description,
+    boundAccounts: fields.accountIds,
+  });
+}

@@ -20,6 +20,7 @@ export const PIPELINE_SCRIPT_MAX = 20_000;
 export const PIPELINE_ERROR_MAX = 1_000;
 export const PIPELINE_REASON_MAX = 1_000;
 export const PIPELINE_TITLE_MAX = 200;
+export const PIPELINE_DESCRIPTION_MAX = 5_000;
 export const PIPELINE_LIST_LIMIT = 200;
 
 export const PIPELINE_ATTENTION_STATUSES: readonly PipelineStatus[] = [

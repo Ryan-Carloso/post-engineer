@@ -34,6 +34,7 @@ const CALLER = { userId: 'user-1', isApiKey: true, keyId: 'key-1', grants: [], l
 const POST_ROW = {
   id: '33333333-3333-4333-8333-333333333333',
   title: 'Morning routine',
+  description: 'Morning copy',
   pipelineStatus: 'prompt',
   pipelineError: null,
   script: null,
@@ -181,7 +182,7 @@ describe('POST /api/pipeline/posts', () => {
     const authError = NextResponse.json({ success: false, error: 'Authentication required.' }, { status: 401 });
     mockAuth(null, authError);
 
-    const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine' }));
+    const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine', description: 'Morning copy' }));
 
     expect(response.status).toBe(401);
     expect(createPipelinePost).not.toHaveBeenCalled();
@@ -190,12 +191,14 @@ describe('POST /api/pipeline/posts', () => {
   it('creates the post and answers 201 with it', async () => {
     vi.mocked(createPipelinePost).mockResolvedValue({ ok: true, value: POST_ROW } as never);
 
-    const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine' }));
+    const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine', description: 'Morning copy' }));
 
     expect(response.status).toBe(201);
     expect(createPipelinePost).toHaveBeenCalledWith(expect.anything(), CALLER, {
       personaId: PERSONA_ID,
       title: 'Morning routine',
+      description: 'Morning copy',
+      pinterestBoardId: null,
     });
     expect(await response.json()).toEqual({ success: true, post: POST_ROW });
   });
@@ -241,13 +244,24 @@ describe('POST /api/pipeline/posts', () => {
     expect(createPipelinePost).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['missing', { personaId: PERSONA_ID, title: 'Morning routine' }],
+    ['blank', { personaId: PERSONA_ID, title: 'Morning routine', description: '   ' }],
+    ['not a string', { personaId: PERSONA_ID, title: 'Morning routine', description: 42 }],
+  ])('answers 400 when description is %s', async (_label, body) => {
+    const response = await POST(postRequest(body));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ success: false, error: 'description is required.' });
+    expect(createPipelinePost).not.toHaveBeenCalled();
+  });
+
   it('maps a create failure to its status and error', async () => {
     vi.mocked(createPipelinePost).mockResolvedValue({
       ok: false,
       failure: { status: 403, error: 'Persona Ana is missing the scripts:create scope.', code: 'missing_scope', personaId: PERSONA_ID, scope: 'scripts:create' },
     } as never);
 
-    const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine' }));
+    const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine', description: 'Morning copy' }));
 
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({

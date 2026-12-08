@@ -13,6 +13,19 @@ import { handleLibraryCall } from './tools-call.js';
 const CreatePipelinePostShape = {
   persona: PERSONA_REF,
   title: z.string().trim().min(1).max(200).describe('Title of the pipeline post.'),
+  description: z
+    .string()
+    .trim()
+    .min(1)
+    .max(5000)
+    .describe('Required publish copy: the video description and caption sent to every network.'),
+  pinterestBoardId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .optional()
+    .describe('Pinterest board id. Required when the persona publishes to Pinterest.'),
 };
 
 const UpdatePipelineStatusShape = {
@@ -69,7 +82,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
   server.tool(
     'pipeline_posts',
     actionDescription(
-      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put an item on the start node of the persona pipeline graph. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: move the claimed item to the next node. reject: send it to the human-approval reject target with a comment, or fail it past the loop cap. A missing persona permission returns 403 and nothing moves. This server never generates media.',
+      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put an item on the start node of the persona pipeline graph. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: move the claimed item to the next node. reject: send it to the human-approval reject target with a comment, or fail it past the loop cap. A missing persona permission returns 403 and nothing moves. This server never generates media.',
       PIPELINE_SPECS,
     ),
     actionShape(PIPELINE_SPECS),
@@ -79,7 +92,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
         create: async (args) =>
           withPersona(client, args, (resolved) =>
             handleLibraryCall(
-              () => client.createPipelinePost({ personaId: resolved.personaId, title: resolved.title }),
+              () => client.createPipelinePost({ personaId: resolved.personaId, title: resolved.title, description: resolved.description, pinterestBoardId: resolved.pinterestBoardId }),
               'creating pipeline post',
             ),
           ),

@@ -9023,17 +9023,24 @@
                   },
                   "title": {
                     "type": "string"
+                  },
+                  "description": {
+                    "type": "string"
+                  },
+                  "pinterestBoardId": {
+                    "type": "string"
                   }
                 },
                 "required": [
                   "personaId",
-                  "title"
+                  "title",
+                  "description"
                 ]
               }
             }
           }
         },
-        "description": "Create a pipeline post in the prompt stage. Requires scripts:create on the persona."
+        "description": "Create a pipeline post in the prompt stage. Requires scripts:create on the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest."
       }
     },
     "/api/pipeline/posts/{id}": {
