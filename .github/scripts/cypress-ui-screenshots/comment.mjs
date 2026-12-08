@@ -68,7 +68,17 @@ async function main() {
 
   const baseArtifact = await findBaseArtifact(api, repository, baseSha);
   const changedFiles = (await api(`/repos/${repository}/pulls/${pullNumber}/files?per_page=100`)).map((file) => file.filename);
-  const gallery = hasUiChanges(changedFiles) ? await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }) : [];
+  const uiChanged = hasUiChanges(changedFiles);
+  let gallery = [];
+  let publishFailed = false;
+  if (uiChanged) {
+    try {
+      gallery = await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha });
+    } catch (error) {
+      publishFailed = true;
+      console.error(`Screenshot publishing failed; writing the ZIP-only section: ${String(error.message)}`);
+    }
+  }
   const section = buildSection({
     repository,
     baseRef,
@@ -78,7 +88,8 @@ async function main() {
     headRunId,
     headArtifact,
     gallery,
-    uiChanged: hasUiChanges(changedFiles),
+    uiChanged,
+    publishFailed,
   });
   await upsertPullRequestBody(api, repository, pullNumber, section);
   await removeLegacyComment(api, repository, pullNumber);
@@ -86,6 +97,7 @@ async function main() {
 
 async function buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }) {
   if (baseArtifact === null) return [];
+  await ensureAssetsBranch(api, repository);
   const root = await mkdtemp(path.join(tmpdir(), 'cypress-shots-'));
   try {
     const beforeDir = path.join(root, 'before');
@@ -112,7 +124,7 @@ function galleryPath(headSha, index, side) {
 function shortLabel(repoPath) {
   const [spec, name] = repoPath.split('/');
   const title = (name ?? repoPath).replace(/\.png$/, '').replace(/^[^-]+--/, '').replace(/-/g, ' ');
-  return `${spec ?? ''}: ${title}`.slice(0, 120);
+  return `${spec ?? ''}: ${title}`.replace(/[\\`|<>{}\[\]\r\n]/g, ' ').slice(0, 120);
 }
 
 function downloadArtifact(repository, token, runId, name, directory) {
@@ -146,17 +158,35 @@ async function walk(directory) {
   return found;
 }
 
+async function ensureAssetsBranch(api, repository) {
+  const branch = await api(`/repos/${repository}/git/ref/heads/${assetsBranch}`, { allow404: true });
+  if (branch !== null) return;
+  const repo = await api(`/repos/${repository}`);
+  const source = await api(`/repos/${repository}/git/ref/heads/${encodeURIComponent(repo.default_branch)}`);
+  await api(`/repos/${repository}/git/refs`, {
+    method: 'POST',
+    body: JSON.stringify({ ref: `refs/heads/${assetsBranch}`, sha: source.object.sha }),
+  });
+}
+
 async function publishImage(api, repository, repoPath, file, headSha) {
   const contents = (await readFile(file)).toString('base64');
-  const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
-  const body = {
-    message: `chore(ci): add Cypress screenshots for ${shortSha(headSha)}`,
-    content: contents,
-    branch: assetsBranch,
-  };
-  if (existing?.sha !== undefined) body.sha = existing.sha;
-  await api(`/repos/${repository}/contents/${repoPath}`, { method: 'PUT', body: JSON.stringify(body) });
-  return `https://raw.githubusercontent.com/${repository}/${assetsBranch}/${repoPath}`;
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
+    const body = {
+      message: `chore(ci): add Cypress screenshots for ${shortSha(headSha)}`,
+      content: contents,
+      branch: assetsBranch,
+    };
+    if (existing?.sha !== undefined) body.sha = existing.sha;
+    try {
+      await api(`/repos/${repository}/contents/${repoPath}`, { method: 'PUT', body: JSON.stringify(body) });
+      return `https://raw.githubusercontent.com/${repository}/${assetsBranch}/${repoPath}`;
+    } catch (error) {
+      if (attempt === 2) throw error;
+    }
+  }
+  throw new Error(`Could not publish ${repoPath} to ${assetsBranch}`);
 }
 
 async function findBaseArtifact(api, repository, sha) {
@@ -204,7 +234,7 @@ async function removeLegacyComment(api, repository, number) {
   }
 }
 
-function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery, uiChanged }) {
+export function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery, uiChanged, publishFailed }) {
   const safeRef = ref.replace(/[\\`|]/g, '\\$&').replace(/[\r\n]/g, ' ');
   const beforeLink = before
     ? `[Download before screenshots](${artifactUrl(repository, before.runId, before.artifact.id)})`
@@ -222,9 +252,14 @@ function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: be
   if (gallery.length > 0) {
     lines.push(`#### Telas que mudaram (${gallery.length})`, '', '| Tela | Antes | Depois |', '| --- | --- | --- |');
     for (const item of gallery) {
-      lines.push(`| ${item.label} | <img src="${item.beforeUrl}" width="380" alt="antes"> | <img src="${item.afterUrl}" width="380" alt="depois"> |`);
+      const label = String(item.label).replace(/[\\`|<>{}\[\]\r\n]/g, ' ');
+      lines.push(`| ${label} | <img src="${item.beforeUrl}" width="380" alt="antes"> | <img src="${item.afterUrl}" width="380" alt="depois"> |`);
     }
     lines.push('');
+  } else if (publishFailed === true) {
+    lines.push('Não foi possível publicar as imagens no branch de assets; os ZIPs acima continuam válidos.', '');
+  } else if (before === null) {
+    lines.push('Sem artefato de screenshots na base; a comparação visual não foi gerada.', '');
   } else if (uiChanged === false) {
     lines.push('Este PR não altera arquivos de UI; nenhuma comparação visual foi gerada.', '');
   } else {

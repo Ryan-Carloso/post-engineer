@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
+import { buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
 
 const entry = (path, bytes, sha256) => ({ path, bytes, sha256 });
 
@@ -90,5 +90,46 @@ describe('hasUiChanges', () => {
     assert.equal(hasUiChanges(['apps/web/lib/__tests__/ui-diff-config.test.ts']), false);
     assert.equal(hasUiChanges(['apps/web/package.json']), false);
     assert.equal(hasUiChanges([]), false);
+  });
+});
+
+describe('buildSection', () => {
+  const base = {
+    repository: 'owner/repo',
+    baseRef: 'main',
+    baseSha: 'a'.repeat(40),
+    headSha: 'b'.repeat(40),
+    headRunId: 1,
+    headArtifact: { id: 2 },
+  };
+  const baseArtifact = { runId: 3, artifact: { id: 4 } };
+
+  it('says the base has no artifact instead of claiming nothing changed', () => {
+    const section = buildSection({ ...base, baseArtifact: null, gallery: [], uiChanged: true });
+    assert.match(section, /Sem artefato de screenshots na base/);
+    assert.doesNotMatch(section, /Nenhuma captura em comum mudou/);
+  });
+
+  it('skips the comparison when the PR has no UI changes', () => {
+    const section = buildSection({ ...base, baseArtifact, gallery: [], uiChanged: false });
+    assert.match(section, /não altera arquivos de UI/);
+  });
+
+  it('keeps the ZIP links when publishing the images fails', () => {
+    const section = buildSection({ ...base, baseArtifact, gallery: [], uiChanged: true, publishFailed: true });
+    assert.match(section, /Não foi possível publicar as imagens/);
+    assert.match(section, /Download after screenshots/);
+  });
+
+  it('renders the gallery and escapes labels that could break the table', () => {
+    const section = buildSection({
+      ...base,
+      baseArtifact,
+      uiChanged: true,
+      gallery: [{ label: 'a|b<c>', beforeUrl: 'https://example.test/b.png', afterUrl: 'https://example.test/a.png' }],
+    });
+    assert.match(section, /Telas que mudaram \(1\)/);
+    assert.ok(section.includes('| a b c  | <img'));
+    assert.ok(!section.includes('<c>'));
   });
 });

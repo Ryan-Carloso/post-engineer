@@ -144,6 +144,13 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(!block.includes('issues: write'), 'PR comments need pull-requests: write; issues: write returns 403');
   });
 
+  it('runs the screenshot publisher from the trusted base checkout', () => {
+    const block = jobBlock(ci, 'publish-cypress-screenshots');
+    assert.match(block, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+    assert.match(block, /path: base/);
+    assert.match(block, /node base\/\.github\/scripts\/cypress-ui-screenshots\/comment\.mjs/);
+  });
+
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {
     const codecov = readFileSync(path.join(REPOSITORY_ROOT, 'codecov.yml'), 'utf8');
     for (const job of ['cypress']) {
