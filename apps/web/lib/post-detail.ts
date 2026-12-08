@@ -53,6 +53,48 @@ function isNotFound(error: unknown): boolean {
   return (error as { code?: string }).code === 'PGRST116';
 }
 
+async function readPersona(
+  supabase: SupabaseClient,
+  personaId: string,
+): Promise<{ id: string; name: string } | null> {
+  const { data: persona, error: personaError } = await supabase
+    .from('personas')
+    .select('id, name')
+    .eq('id', personaId)
+    .single();
+  if (personaError && !isNotFound(personaError)) {
+    logger.warn('[post-detail] persona lookup failed', {
+      code: personaError.code,
+      message: personaError.message,
+    });
+  }
+  return persona as { id: string; name: string } | null;
+}
+
+async function readScript(
+  supabase: SupabaseClient,
+  row: { id: string; script_id: string | null },
+  userId: string,
+  personaScope: readonly string[] | null,
+): Promise<PostScriptFacts | null> {
+  if (typeof row.script_id !== 'string' || row.script_id.length === 0) return null;
+  const { data: scriptRow, error: scriptError } = await supabase
+    .from('video_scripts')
+    .select('id, title, hook, status, persona_id, user_id')
+    .eq('id', row.script_id)
+    .maybeSingle();
+  if (scriptError) {
+    logger.warn('[post-detail] script lookup failed', { slotId: row.id, message: scriptError.message });
+    return null;
+  }
+  if (scriptRow === null) return null;
+  const candidate = scriptRow as { id: string; title: string; hook: string; status: string; persona_id: string; user_id: string };
+  const inScope = candidate.user_id === userId && inPersonaScope(personaScope, candidate.persona_id);
+  return inScope
+    ? { id: candidate.id, title: candidate.title, hook: candidate.hook, status: candidate.status }
+    : null;
+}
+
 export async function getSlotPost(
   supabase: SupabaseClient,
   slotId: string,
@@ -100,56 +142,26 @@ export async function getSlotPost(
   if (!scheduleRow) return null;
   if (!inPersonaScope(personaScope, scheduleRow.persona_id)) return null;
 
-  let personaRow: { id: string; name: string } | null = null;
-  if (scheduleRow.persona_id !== null) {
-    const { data: persona, error: personaError } = await supabase
-      .from('personas')
-      .select('id, name')
-      .eq('id', scheduleRow.persona_id)
-      .single();
-    if (personaError && !isNotFound(personaError)) {
-      logger.warn('[post-detail] persona lookup failed', {
-        code: personaError.code,
-        message: personaError.message,
-      });
-    }
-    personaRow = persona as { id: string; name: string } | null;
-  }
-
   const promptVersionId = row.prompt_version_id ?? null;
-  const prompt =
-    promptVersionId === null ? null : await readPostPromptFacts(createSupabaseServiceClient(), promptVersionId);
-
-  let script: PostScriptFacts | null = null;
-  if (typeof row.script_id === 'string' && row.script_id.length > 0) {
-    const { data: scriptRow, error: scriptError } = await supabase
-      .from('video_scripts')
-      .select('id, title, hook, status, persona_id, user_id')
-      .eq('id', row.script_id)
-      .maybeSingle();
-    if (scriptError) {
-      logger.warn('[post-detail] script lookup failed', { slotId: row.id, message: scriptError.message });
-    } else if (scriptRow !== null) {
-      const candidate = scriptRow as { id: string; title: string; hook: string; status: string; persona_id: string; user_id: string };
-      const inScope = candidate.user_id === userId && inPersonaScope(personaScope, candidate.persona_id);
-      if (inScope) {
-        script = { id: candidate.id, title: candidate.title, hook: candidate.hook, status: candidate.status };
-      }
-    }
-  }
-  const metrics =
+  const [personaRow, prompt, script, metrics, customThumbnailUrl, media] = await Promise.all([
+    scheduleRow.persona_id === null
+      ? Promise.resolve(null)
+      : readPersona(supabase, scheduleRow.persona_id),
+    promptVersionId === null
+      ? Promise.resolve(null)
+      : readPostPromptFacts(createSupabaseServiceClient(), promptVersionId),
+    readScript(supabase, row, userId, personaScope),
     row.status === 'published'
-      ? await readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)
-      : [];
-
-  const customThumbnailUrl = (scheduleRow.providers ?? []).includes('youtube')
-    ? await resolveCustomThumbnailUrl(supabase, row.id, userId, row)
-    : null;
-  const publishNotices = noticesFromOutcomes(row.publish_outcomes);
-  const media =
+      ? readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)
+      : Promise.resolve<PostMetricsWindow[]>([]),
+    (scheduleRow.providers ?? []).includes('youtube')
+      ? resolveCustomThumbnailUrl(supabase, row.id, userId, row)
+      : Promise.resolve(null),
     row.media_kind === 'upload' || row.media_kind === 'image'
-      ? await resolveSlotMedia(createSupabaseServiceClient(), row.id, userId, row)
-      : null;
+      ? resolveSlotMedia(createSupabaseServiceClient(), row.id, userId, row)
+      : Promise.resolve(null),
+  ]);
+  const publishNotices = noticesFromOutcomes(row.publish_outcomes);
 
   return {
     slot: {

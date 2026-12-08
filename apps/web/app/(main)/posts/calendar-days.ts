@@ -14,13 +14,26 @@ export const INTL_TAG: Record<Locale, string> = { pt: 'pt-BR', en: 'en-US' };
 
 const pad = (value: number): string => String(value).padStart(2, '0');
 
-export function dayKey(date: Date, timeZone?: string): string {
-  const parts = new Intl.DateTimeFormat('en-US', {
+const dayKeyFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dayKeyFormatter(timeZone: string): Intl.DateTimeFormat {
+  const cached = dayKeyFormatters.get(timeZone);
+  if (cached !== undefined) return cached;
+  const formatter = new Intl.DateTimeFormat('en-US', {
     timeZone,
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
-  }).formatToParts(date);
+  });
+  dayKeyFormatters.set(timeZone, formatter);
+  return formatter;
+}
+
+export function dayKey(date: Date, timeZone?: string): string {
+  if (timeZone === undefined) {
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+  }
+  const parts = dayKeyFormatter(timeZone).formatToParts(date);
   const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((item) => item.type === type)?.value ?? '';
   return `${part('year')}-${part('month')}-${part('day')}`;
 }

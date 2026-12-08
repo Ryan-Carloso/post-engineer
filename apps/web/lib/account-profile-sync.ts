@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccountRecord } from './social-accounts';
+import { decryptTokens } from './token-crypto';
 import { PROFILE_SOURCES, type FetchedProfile } from './account-profile-sources';
 import { pictureUrlExpired } from './account-display-diagnostics';
 import { classifyAccountBreak } from './account-break';
@@ -35,6 +36,7 @@ export interface AccountProfileSyncOptions {
   now?: () => Date;
   force?: boolean;
   signal?: AbortSignal;
+  tokensById?: ReadonlyMap<string, string>;
 }
 
 function failureCooldownActive(record: SocialAccountRecord, now: Date): boolean {
@@ -116,9 +118,14 @@ async function probeStoredCredential(
   record: SocialAccountRecord,
   now: Date,
   signal?: AbortSignal,
+  encryptedTokens?: string,
 ): Promise<void> {
   try {
-    await getSocialAccountTokens(supabase, userId, record.provider, record.providerAccountId);
+    if (encryptedTokens === undefined) {
+      await getSocialAccountTokens(supabase, userId, record.provider, record.providerAccountId);
+    } else {
+      decryptTokens(encryptedTokens);
+    }
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
     reportOwnerAccountBreak(record, error);
@@ -145,7 +152,14 @@ export async function syncAccountProfile(
   }
   const due = options.force === true || profileNeedsSync(record, source.pictureKey, now);
   if (!source.applies(record) || !due) {
-    await probeStoredCredential(supabase, userId, record, now, options.signal);
+    await probeStoredCredential(
+      supabase,
+      userId,
+      record,
+      now,
+      options.signal,
+      options.tokensById?.get(record.id),
+    );
     return record;
   }
 
@@ -160,7 +174,14 @@ export async function syncAccountProfile(
   }
 
   if (record.provider === 'bluesky') {
-    await probeStoredCredential(supabase, userId, record, now, options.signal);
+    await probeStoredCredential(
+      supabase,
+      userId,
+      record,
+      now,
+      options.signal,
+      options.tokensById?.get(record.id),
+    );
   }
 
   const previousPicture = record.accountMetadata[source.pictureKey];

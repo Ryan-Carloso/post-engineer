@@ -26,6 +26,7 @@ import {
 import { logger } from '@/lib/logger';
 import { pictureUrlExpired } from '@/lib/account-display-diagnostics';
 import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccountRecord } from '@/lib/social-accounts';
+import { encryptTokens, TokenDecryptError } from '@/lib/token-crypto';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 
@@ -172,6 +173,55 @@ describe('syncAccountProfile', () => {
     const rec = record();
     expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
     expect(sources.instagram.fetch).not.toHaveBeenCalled();
+  });
+
+  it('probes a batched ciphertext instead of re-reading the account', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    const rec = record();
+    const encrypted = encryptTokens({ access_token: 'batched' });
+    expect(
+      await syncAccountProfile(supabase, 'u1', rec, {
+        now: () => NOW,
+        tokensById: new Map([[rec.id, encrypted]]),
+      }),
+    ).toBe(rec);
+    expect(sources.instagram.fetch).not.toHaveBeenCalled();
+    expect(vi.mocked(getSocialAccountTokens)).not.toHaveBeenCalled();
+  });
+
+  it('falls back to a per-account read when the batch has no row for the account', async () => {
+    const rec = record();
+    expect(
+      await syncAccountProfile(supabase, 'u1', rec, {
+        now: () => NOW,
+        tokensById: new Map([['other-account', 'v1.x.y.z']]),
+      }),
+    ).toBe(rec);
+    expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'instagram', 'ig-1');
+  });
+
+  it('marks an account whose batched ciphertext cannot be decrypted', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    const rec = record();
+    await expect(
+      syncAccountProfile(supabase, 'u1', rec, {
+        now: () => NOW,
+        tokensById: new Map([[rec.id, 'v1.bad.bad.bad']]),
+      }),
+    ).rejects.toBeInstanceOf(TokenDecryptError);
+    expect(sources.instagram.fetch).not.toHaveBeenCalled();
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'instagram',
+      'sync',
+      expect.any(TokenDecryptError),
+    );
+    expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
+      supabase,
+      'u1',
+      'instagram',
+      'ig-1',
+      expect.objectContaining({ profileSyncFailedReason: 'token_undecryptable' }),
+    );
   });
 
   it('skips rows the source does not apply to, even when stale', async () => {
