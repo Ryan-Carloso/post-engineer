@@ -40,6 +40,7 @@ import { RetrySlotResponseSchema } from '@/lib/contracts/schedule';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -67,7 +68,9 @@ const schedule = {
 };
 const personaAccounts = [{ provider: 'instagram', provider_account_id: 'ig-1' }];
 
-function mockClient(options: { slot?: unknown; schedule?: unknown; updateConflict?: boolean } = {}) {
+function mockClient(
+  options: { slot?: unknown; schedule?: unknown; updateConflict?: boolean; updateError?: unknown } = {},
+) {
   const calls: { table: string; op: string; args: unknown[] }[] = [];
   const makeChain = (table: string) => {
     const chain: Record<string, unknown> = {};
@@ -85,6 +88,9 @@ function mockClient(options: { slot?: unknown; schedule?: unknown; updateConflic
         const sawUpdate = calls.some((c) => c.table === 'scheduled_posts' && c.op === 'update');
         if (sawUpdate && options.updateConflict) {
           return { data: null, error: { code: 'PGRST116' } };
+        }
+        if (sawUpdate && options.updateError !== undefined) {
+          return { data: null, error: options.updateError };
         }
         if (sawUpdate) return { data: { id: SLOT_ID }, error: null };
         if (table === 'scheduled_posts') {
@@ -176,6 +182,46 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     expect(mockLoadReady).not.toHaveBeenCalled();
     expect(mockUpdateUpload).not.toHaveBeenCalled();
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('returns 409 when the upload was already consumed by another post', async () => {
+    const client = mockClient();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockLoadReady.mockRejectedValue(new ExistingMediaError('This upload was already used.', 409, 'VIDEO_UPLOAD_CONSUMED'));
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('returns 409 when the upload cannot be extended to the slot time', async () => {
+    const client = mockClient();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUpdateUpload.mockResolvedValue(false);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('returns 409 when the slot changed before the update', async () => {
+    const client = mockClient({ updateConflict: true });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+  });
+
+  it('returns 500 when the update fails unexpectedly', async () => {
+    const client = mockClient({ updateError: { code: 'XX000', message: 'boom' } });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(500);
   });
 
   it('returns 400 when uploadId is missing or invalid', async () => {
