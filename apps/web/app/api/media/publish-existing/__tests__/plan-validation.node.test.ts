@@ -2,10 +2,15 @@ import { describe, expect, it } from 'vitest';
 
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 import {
+  publishExistingContextFailure,
+  publishExistingInputPlanFailure,
   publishExistingPlanFailure,
+  validatePublishExistingContext,
   validatePublishExistingPlan,
   type PublishExistingPlanFields,
 } from '../plan-validation';
+import type { PublishExistingContext } from '../context';
+import type { PublishExistingRequest } from '../schema';
 
 function accountIds(overrides: Partial<Record<SocialProvider, string[]>> = {}): Record<SocialProvider, string[]> {
   const ids = {} as Record<SocialProvider, string[]>;
@@ -65,5 +70,72 @@ describe('validatePublishExistingPlan', () => {
 
   it('returns no failure for a complete plan', () => {
     expect(publishExistingPlanFailure(fields(), 'POST /api/media/publish-existing')).toBeNull();
+  });
+
+  it.each([
+    ['description', { description: '   ' }],
+    ['publishing.pinterestBoardId', { providers: ['pinterest'] as SocialProvider[], accountIds: accountIds({ pinterest: ['pin-1'] }) }],
+    ['publishing.accounts', { accountIds: accountIds() }],
+    ['publishing.providers', { providers: [] }],
+    ['title', { title: '   ', youtubeTags: ['porto'] }],
+    ['media', { mediaKind: null, mediaRef: null }],
+  ])('answers 400 naming %s when that field is missing', async (field, overrides) => {
+    const response = publishExistingPlanFailure(fields(overrides), 'POST /api/media/publish-existing');
+    expect(response?.status).toBe(400);
+    await expect(response?.json()).resolves.toMatchObject({ success: false, field });
+  });
+
+  it('validates an input plan for upload and inline image media', () => {
+    const base: PublishExistingRequest = {
+      media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
+      title: 'Porto in one minute',
+      description: 'A short guide to Porto',
+      personaId: null,
+      publishing: { mode: 'scheduled', providers: ['youtube'], accounts: undefined, schedule: undefined, pinterestBoardId: null },
+      tags: undefined,
+      privacyStatus: undefined,
+      caption: undefined,
+      firstComment: null,
+      promptVersionId: undefined,
+      thumbnailUploadId: undefined,
+      idempotencyKey: undefined,
+    };
+    const ids = accountIds({ youtube: ['UC1'] });
+    expect(publishExistingInputPlanFailure(base, 'user-1', null, ids, 'POST /x')).toBeNull();
+    const image = { ...base, media: { kind: 'image', imageData: 'AAAA', contentType: 'image/png' } as const };
+    expect(publishExistingInputPlanFailure(image, 'user-1', null, ids, 'POST /x')).toBeNull();
+    const blank = { ...base, description: ' ' };
+    expect(publishExistingInputPlanFailure(blank, 'user-1', null, ids, 'POST /x')?.status).toBe(400);
+  });
+
+  it('validates a context plan from upload, image, and missing media', () => {
+    const input: PublishExistingRequest = {
+      media: { kind: 'upload', uploadId: '00000000-0000-4000-8000-000000000001' },
+      title: 'Porto in one minute',
+      description: 'A short guide to Porto',
+      personaId: null,
+      publishing: { mode: 'asap', providers: ['youtube'], accounts: undefined, schedule: undefined, pinterestBoardId: null },
+      tags: ['porto'],
+      privacyStatus: 'public',
+      caption: undefined,
+      firstComment: null,
+      promptVersionId: undefined,
+      thumbnailUploadId: undefined,
+      idempotencyKey: undefined,
+    };
+    const ctx = {
+      route: 'POST /x',
+      userId: 'user-1',
+      input,
+      accountIds: accountIds({ youtube: ['UC1'] }),
+      uploadRow: { id: 'upload-1' },
+      image: null,
+    } as unknown as PublishExistingContext;
+    expect(() => validatePublishExistingContext(ctx)).not.toThrow();
+    expect(publishExistingContextFailure(ctx)).toBeNull();
+    const imageCtx = { ...ctx, uploadRow: null, image: { buffer: Buffer.from('x'), contentType: 'image/png' } } as unknown as PublishExistingContext;
+    expect(publishExistingContextFailure(imageCtx)).toBeNull();
+    const bareCtx = { ...ctx, uploadRow: null, image: null } as unknown as PublishExistingContext;
+    expect(publishExistingContextFailure(bareCtx)?.status).toBe(400);
   });
 });

@@ -272,4 +272,16 @@ describe('POST /api/pipeline/posts', () => {
       scope: 'scripts:create',
     });
   });
+
+  it('answers 400 when pinterestBoardId is not text', async () => {
+    const response = await POST(postRequest({
+      personaId: PERSONA_ID,
+      title: 'Morning routine',
+      description: 'Morning copy',
+      pinterestBoardId: 42,
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ success: false, error: 'pinterestBoardId must be text.' });
+    expect(createPipelinePost).not.toHaveBeenCalled();
+  });
 });
