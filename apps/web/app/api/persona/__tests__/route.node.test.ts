@@ -65,6 +65,8 @@ function mockSupabase(overrides: {
   insertError?: { message: string } | null;
   socialAccounts?: Array<{ provider: string; provider_account_id: string }>;
   bindingError?: { message: string } | null;
+  existingPersonas?: number;
+  countError?: { message: string } | null;
 } = {}) {
   const uploaded: Array<{ path: string; options: { contentType: string } }> = [];
   const inserted: Array<Record<string, unknown>> = [];
@@ -91,13 +93,23 @@ function mockSupabase(overrides: {
         })),
       };
     }),
-    select: vi.fn(() => ({
-      eq: vi.fn(() => ({
+    select: vi.fn((_columns?: string, options?: { count?: string; head?: boolean }) => {
+      if (options?.head === true) {
+        return {
+          eq: vi.fn(async () => ({
+            count: (overrides.existingPersonas ?? 0) + inserted.length,
+            error: overrides.countError ?? null,
+          })),
+        };
+      }
+      return {
         eq: vi.fn(() => ({
-          maybeSingle: vi.fn(async () => ({ data: { id: 'persona-uuid-1' }, error: null })),
+          eq: vi.fn(() => ({
+            maybeSingle: vi.fn(async () => ({ data: { id: 'persona-uuid-1' }, error: null })),
+          })),
         })),
-      })),
-    })),
+      };
+    }),
     delete: vi.fn(() => ({
       eq: vi.fn(() => ({
         eq: vi.fn(async () => ({ error: null })),
@@ -291,14 +303,14 @@ describe('POST /api/persona', () => {
   });
 
   it('emits persona_created once as the user through captureAs and never as post-engineer-server', async () => {
-    mockSupabase();
+    mockSupabase({ existingPersonas: 2 });
     const res = await POST(formRequest({ name: 'Ana' }));
     expect(res.status).toBe(200);
     await vi.waitFor(() => expect(posthogMock.captureAs).toHaveBeenCalledTimes(1));
     expect(posthogMock.captureAs).toHaveBeenCalledWith(
       USER_ID,
       'persona_created',
-      expect.objectContaining({ route: 'POST /api/persona', status: 200, userId: USER_ID }),
+      expect.objectContaining({ route: 'POST /api/persona', status: 200, userId: USER_ID, personas_total: 3, $set: { personas_total: 3 } }),
     );
     expect(posthogMock.capture).not.toHaveBeenCalled();
     expect(trackApiEvent).not.toHaveBeenCalled();
@@ -318,6 +330,16 @@ describe('POST /api/persona', () => {
     expect(posthogMock.captureAs.mock.calls.filter((call) => call[1] === 'persona_created')).toEqual([]);
     expect(posthogMock.capture.mock.calls.filter((call) => call[0] === 'persona_created')).toEqual([]);
     expect(trackApiEvent).not.toHaveBeenCalled();
+  });
+
+  it('still creates the persona when the personas count fails, omitting the total', async () => {
+    mockSupabase({ countError: { message: 'count down' } });
+    const res = await POST(formRequest({ name: 'Ana' }));
+    expect(res.status).toBe(200);
+    await vi.waitFor(() => expect(posthogMock.captureAs).toHaveBeenCalledTimes(1));
+    const properties = posthogMock.captureAs.mock.calls[0][2] as Record<string, unknown>;
+    expect(properties).not.toHaveProperty('personas_total');
+    expect(properties).not.toHaveProperty('$set');
   });
 
   it('returns 500 when the Storage upload fails', async () => {

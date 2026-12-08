@@ -17,6 +17,9 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/pipeline-caller', () => ({
   pipelineCaller: vi.fn(),
 }));
+vi.mock('@/lib/creation-totals', () => ({
+  attachCreationTotal: vi.fn(async () => undefined),
+}));
 vi.mock('@/lib/pipeline-posts', () => ({
   createPipelinePost: vi.fn(),
   listPipelinePosts: vi.fn(),
@@ -27,6 +30,7 @@ import { pipelineCaller } from '@/lib/pipeline-caller';
 import { createPipelinePost, listPipelinePosts } from '@/lib/pipeline-posts';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { attachCreationTotal } from '@/lib/creation-totals';
 
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const AUTH = { userId: 'user-1', accessToken: 'pe_test_key', isApiKey: true, keyId: 'key-1' };
@@ -198,6 +202,14 @@ describe('POST /api/pipeline/posts', () => {
       title: 'Morning routine',
     });
     expect(await response.json()).toEqual({ success: true, post: POST_ROW });
+    expect(attachCreationTotal).toHaveBeenCalledWith(
+      response,
+      expect.anything(),
+      'scheduled_posts',
+      'posts_total',
+      'user-1',
+      1,
+    );
   });
 
   it('answers 400 when the body is not JSON', async () => {

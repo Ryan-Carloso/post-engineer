@@ -27,6 +27,9 @@ vi.mock('@/lib/logger', () => ({
   },
 }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+vi.mock('@/lib/creation-totals', () => ({
+  attachCreationTotal: vi.fn(async () => undefined),
+}));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
 vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn() }));
 vi.mock('@/lib/videos/signed-upload', () => {
@@ -63,6 +66,7 @@ vi.mock('@/lib/upload/handlers', () => ({
 }));
 
 import { POST } from '../route';
+import { attachCreationTotal } from '@/lib/creation-totals';
 import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -620,6 +624,14 @@ describe('POST /api/media/publish-existing', () => {
       { code: 'account_needs_reconnect', accounts: [{ provider: 'youtube', accountId: 'UC1' }] },
     ]);
     expect(client.__insertedSchedules).toHaveLength(1);
+    expect(attachCreationTotal).toHaveBeenCalledWith(
+      response,
+      client,
+      'scheduled_posts',
+      'posts_total',
+      USER_ID,
+      1,
+    );
   });
 
   it('schedules a ready upload, holding the row until the slot time', async () => {

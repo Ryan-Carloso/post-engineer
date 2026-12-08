@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { serializeCause } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { attachCreationTotal } from '@/lib/creation-totals';
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
 import { isPersonaUuid } from '@/lib/pipeline-permissions';
@@ -59,7 +60,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!caller.ok) return pipelineFailureResponse(caller.failure);
   const created = await createPipelinePost(supabase, caller.value, { personaId: input.personaId, title: input.title });
   if (!created.ok) return pipelineFailureResponse(created.failure);
-  return NextResponse.json({ success: true, post: created.value }, { status: 201 });
+  const response = NextResponse.json({ success: true, post: created.value }, { status: 201 });
+  await attachCreationTotal(response, supabase, 'scheduled_posts', 'posts_total', caller.value.userId, 1);
+  return response;
 }
 
 export const GET = withApiErrorReporting('GET /api/pipeline/posts', getHandler, { getUserId: resolveReportingUserId });

@@ -959,6 +959,32 @@ describe('withApiErrorReporting display-name person property', () => {
     expect(properties).toMatchObject({ userId: 'user-123', $set: { name: 'Ryan' } });
   });
 
+  it('merges an attached $set into the display-name person property on a 2xx', async () => {
+    const wrapped = withApiErrorReporting(
+      'POST /api/persona',
+      async () => {
+        const response = NextResponse.json({ ok: true });
+        attachApiErrorProperties(response, { personas_total: 3, $set: { personas_total: 3 } });
+        return response;
+      },
+      { getUserId: async () => ({ userId: 'user-123', displayName: 'Ryan' }) },
+    );
+
+    await wrapped(getRequest());
+
+    await vi.waitFor(() => expect(client.captureAs).toHaveBeenCalledTimes(1));
+    const [, event, properties] = client.captureAs.mock.calls[0] as [
+      string,
+      string,
+      Record<string, unknown>,
+    ];
+    expect(event).toBe('persona_created');
+    expect(properties).toMatchObject({
+      personas_total: 3,
+      $set: { name: 'Ryan', personas_total: 3 },
+    });
+  });
+
   it('omits the person property on a 2xx when no display name is available', async () => {
     const wrapped = withApiErrorReporting(
       'GET /api/test',

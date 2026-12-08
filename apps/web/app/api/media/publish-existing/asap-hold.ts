@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { apiErrorResponse } from '@/lib/api-error';
+import { attachCreationTotal } from '@/lib/creation-totals';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { scheduleAccountColumns } from './account-columns';
@@ -118,7 +119,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
     return rollbackSlotInsert(ctx, slotsError, media, scheduleId);
   }
   const first = (inserted as Array<Record<string, unknown>>)[0];
-  return holdResponse(
+  const response = holdResponse(
     {
       id: String(first?.id ?? ''),
       slotAt: String(first?.slot_at ?? slotAtISO),
@@ -127,4 +128,6 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
     false,
     ctx.copyWarning,
   );
+  await attachCreationTotal(response, supabase, 'scheduled_posts', 'posts_total', userId, inserted.length);
+  return response;
 }

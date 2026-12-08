@@ -22,6 +22,7 @@ import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { attachApiErrorProperties, resolveReportingUserId, withApiErrorReporting } from '@/lib/api-error-reporting';
+import { attachCreationTotal } from '@/lib/creation-totals';
 import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
@@ -93,7 +94,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return routeErrorResponse(500, 'Failed to give the API key access to the new persona.', 'POST /api/persona');
   }
 
-  return NextResponse.json({ success: true, personaId: persona.id });
+  const response = NextResponse.json({ success: true, personaId: persona.id });
+  await attachCreationTotal(response, supabase, 'personas', 'personas_total', user.id);
+  return response;
 }
 
 async function rejectPersonaUpdate(
