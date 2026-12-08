@@ -55,6 +55,7 @@ const BASE: PublishExistingInput = {
   media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
   accounts: { youtube: ['UC1'] },
   title: 'T',
+  firstComment: 'First!',
   description: 'D',
   mode: 'scheduled',
   publishAt: '2026-12-01T20:00:00',

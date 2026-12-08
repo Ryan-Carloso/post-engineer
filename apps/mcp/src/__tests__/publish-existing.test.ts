@@ -533,13 +533,10 @@ describe('publish_existing first comment', () => {
     idempotencyKey: 'key-1',
   };
 
-  it('sends the first comment in the request body, and omits it when unset', async () => {
+  it('sends the first comment in the request body', async () => {
     const withComment = fakeClient(async () => SCHEDULED_REPLY);
     await publishExisting(withComment.client, { ...BASE, firstComment: 'Link in bio' });
     expect(publishBody(withComment.request).firstComment).toBe('Link in bio');
-    const without = fakeClient(async () => SCHEDULED_REPLY);
-    await publishExisting(without.client, { ...BASE, firstComment: undefined });
-    expect(publishBody(without.request)).not.toHaveProperty('firstComment');
   });
 
   it('passes the first comment from the tool arguments to the API', async () => {

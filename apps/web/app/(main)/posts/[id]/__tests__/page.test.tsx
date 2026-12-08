@@ -508,12 +508,13 @@ describe('PostDetailPage', () => {
     expect(screen.queryByTestId('detail-retry')).not.toBeInTheDocument();
   });
 
-  it('lets a failed slot edit title and first comment', () => {
+  it('lets a failed slot edit title, description and first comment', () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
     render(<DetailPage />);
 
     expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.editDescription' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.editFirstComment' })).toBeInTheDocument();
   });
 
