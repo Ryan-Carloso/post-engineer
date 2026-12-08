@@ -49,6 +49,9 @@ const awaitingSlot = {
   schedule_id: 's1',
   status: 'awaiting_approval',
   title: 'T',
+  description: 'D',
+  youtube_tags: null,
+  youtube_privacy: null,
   slot_at: futureSlotAt(),
   media_ref: 'upload-1',
   media_kind: 'upload',
@@ -146,7 +149,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('approves an awaiting_approval slot with a guarded update to ready', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -161,10 +164,27 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     expect(vi.mocked(applyRateLimit)).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.slotApprove, USER_ID);
   });
 
+  it('returns 409 naming the description and does not approve a legacy slot without one', async () => {
+    const { serviceClient } = mockOwnedClients({
+      slot: { ...awaitingSlot, description: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockSession();
+
+    const response = await postApprove(SLOT_ID);
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string; field?: string; error?: string };
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.field).toBe('description');
+    expect(body.error).toContain('no video description');
+    expect(serviceClient.calls.some((c) => c.op === 'update')).toBe(false);
+    expect(mockUpdateUpload).not.toHaveBeenCalled();
+  });
+
   it('returns 409 for a slot that is not awaiting approval', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: { ...awaitingSlot, status: 'ready' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -179,7 +199,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 409 when the guarded update loses the race', async () => {
     mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       updateConflict: true,
     });
     mockSession();
@@ -194,7 +214,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 403 for an API-key caller without touching the database', async () => {
     const { sessionClient, serviceClient } = mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockApiKey();
 
@@ -208,7 +228,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 403 for an OAuth caller', async () => {
     mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockOAuth();
 
@@ -232,7 +252,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 404 for a non-UUID slot id without touching the database', async () => {
     const { sessionClient, serviceClient } = mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -259,7 +279,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 429 when the slotApprove budget is spent', async () => {
     mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
     vi.mocked(applyRateLimit).mockResolvedValueOnce(
@@ -274,7 +294,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('answers 402 and neither moves the slot nor touches its media once access has ended', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
     vi.mocked(assertAccessActive).mockResolvedValueOnce(
@@ -296,7 +316,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 500 when the access lookup fails', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
     vi.mocked(assertAccessActive).mockResolvedValueOnce(
@@ -312,7 +332,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 409 slot_expired for a scheduled slot past the 5-minute grace', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: { ...awaitingSlot, slot_at: new Date(Date.now() - 10 * 60 * 1000).toISOString() },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -328,7 +348,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('approves a scheduled slot inside the 5-minute grace', async () => {
     mockOwnedClients({
       slot: { ...awaitingSlot, slot_at: new Date(Date.now() - 4 * 60 * 1000).toISOString() },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -340,7 +360,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('approves an ASAP holding row past its slot time without the expiry check', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: { ...awaitingSlot, slot_at: new Date(Date.now() - 10 * 60 * 1000).toISOString() },
-      schedule: { id: 's1', user_id: USER_ID, publish_mode: 'asap' },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null, publish_mode: 'asap' },
     });
     mockSession();
 
@@ -361,7 +381,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('does not publish a scheduled slot through the held path', async () => {
     mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -375,7 +395,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     const slotAt = futureSlotAt();
     mockOwnedClients({
       slot: { ...awaitingSlot, slot_at: slotAt },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -390,7 +410,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 409 when the video upload is already consumed', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
     mockUpdateUpload.mockResolvedValueOnce(false);
@@ -406,7 +426,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('skips the upload extension for an image slot', async () => {
     mockOwnedClients({
       slot: { ...awaitingSlot, media_kind: 'image', media_ref: 'uploads/user-1/image.jpg' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockSession();
 
@@ -419,7 +439,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
   it('returns 500 when the guarded update hits a database error', async () => {
     mockOwnedClients({
       slot: awaitingSlot,
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       updateError: { code: 'XX000', message: 'connection reset' },
     });
     mockSession();

@@ -12,7 +12,7 @@ import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { assertAccessActive } from '@/lib/access';
-import { loadOwnedSlot, type SlotRouteContext } from './owned-slot';
+import { loadOwnedSlot, validateOwnedSlotPlan, type OwnedSlot, type SlotRouteContext } from './owned-slot';
 
 type SlotSession = {
   auth: NonNullable<Awaited<ReturnType<typeof requireSupabaseSession>>['auth']>;
@@ -114,6 +114,38 @@ async function deleteHandler(
   return NextResponse.json({ success: true });
 }
 
+async function updateSlotPatch(
+  owned: OwnedSlot,
+  userId: string,
+  patch: { title?: string; slot_at?: string; first_comment?: string | null },
+): Promise<NextResponse | null> {
+  const serviceClient = createSupabaseServiceClient();
+  const planFailure = await validateOwnedSlotPlan(serviceClient, owned, 'PATCH /api/schedule/slots', patch.title);
+  if (planFailure !== null) return planFailure;
+
+  const { error: updateError } = await serviceClient
+    .from('scheduled_posts')
+    .update(patch)
+    .eq('id', owned.slot.id)
+    .eq('user_id', userId)
+    .in('status', owned.slot.status === 'awaiting_approval' ? ['awaiting_approval'] : ['ready'])
+    .select('id')
+    .single();
+  if (updateError) {
+    if ((updateError as { code?: string }).code === 'PGRST116') {
+      return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', {
+        route: 'PATCH /api/schedule/slots',
+        metadata: { status: owned.slot.status },
+      });
+    }
+    return apiErrorResponse(500, 'Failed to update slot.', {
+      route: 'PATCH /api/schedule/slots',
+      cause: updateError,
+    });
+  }
+  return null;
+}
+
 async function patchHandler(
   request: Request,
   context: SlotRouteContext,
@@ -209,26 +241,9 @@ async function patchHandler(
     patch.slot_at = slotAt;
   }
 
-  const { error: updateError } = await createSupabaseServiceClient()
-    .from('scheduled_posts')
-    .update(patch)
-    .eq('id', slot.id)
-    .eq('user_id', auth.userId)
-    .in('status', slot.status === 'awaiting_approval' ? ['awaiting_approval'] : ['ready'])
-    .select('id')
-    .single();
-  if (updateError) {
-    if ((updateError as { code?: string }).code === 'PGRST116') {
-      return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', {
-        route: 'PATCH /api/schedule/slots',
-        metadata: { status: slot.status },
-      });
-    }
-    return apiErrorResponse(500, 'Failed to update slot.', {
-      route: 'PATCH /api/schedule/slots',
-      cause: updateError,
-    });
-  }
+  const updateFailure = await updateSlotPatch(owned, auth.userId, patch);
+  if (updateFailure !== null) return updateFailure;
+
   return NextResponse.json({
     success: true,
     ...(title !== undefined ? { title } : {}),

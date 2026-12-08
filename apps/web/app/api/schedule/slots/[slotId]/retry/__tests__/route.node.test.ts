@@ -47,7 +47,15 @@ const failedSlot = {
   youtube_tags: null,
   youtube_privacy: null,
 };
-const schedule = { id: 's1', user_id: USER_ID, persona_id: 'p1', publish_mode: 'asap' };
+const schedule = {
+  id: 's1',
+  user_id: USER_ID,
+  persona_id: 'p1',
+  publish_mode: 'asap',
+  providers: ['youtube'],
+  youtube_account_ids: ['UC1'],
+  pinterest_board_id: null,
+};
 
 function mockClient(options: { slot?: unknown; schedule?: unknown; rpcResult?: unknown; rpcError?: unknown } = {}) {
   const chain: Record<string, unknown> = {};
@@ -59,6 +67,8 @@ function mockClient(options: { slot?: unknown; schedule?: unknown; rpcResult?: u
       return slot === null ? { data: null, error: { code: 'PGRST116' } } : { data: slot, error: null };
     }),
     maybeSingle: vi.fn(async () => ({ data: 'schedule' in options ? options.schedule : schedule, error: null })),
+    then: (resolve: (value: unknown) => unknown) =>
+      Promise.resolve({ data: [{ provider: 'youtube', provider_account_id: 'UC1' }], error: null }).then(resolve),
   });
   const rpc = vi.fn(async (_name: string, _args: Record<string, unknown>) => ({
     data: 'rpcResult' in options ? options.rpcResult : 'ok',
@@ -100,6 +110,20 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
       p_now: expect.any(String),
     });
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.slotRetry, USER_ID);
+  });
+
+  it('returns 409 naming the description and never requeues a legacy slot without one', async () => {
+    client = mockClient({ slot: { ...failedSlot, description: null } });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+
+    const response = await retry();
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string; field?: string; error?: string };
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.field).toBe('description');
+    expect(body.error).toContain('no video description');
+    expect(client.rpc).not.toHaveBeenCalled();
   });
 
   it('uses the cookie client for a browser session and the service client only for the RPC', async () => {

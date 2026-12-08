@@ -10,7 +10,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
-import { loadOwnedSlot, type SlotRouteContext } from '../owned-slot';
+import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/retry';
 
@@ -28,8 +28,11 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   if ('error' in owned) return owned.error;
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
+  const serviceClient = createSupabaseServiceClient();
+  const planFailure = await validateOwnedSlotPlan(serviceClient, owned, ROUTE);
+  if (planFailure !== null) return planFailure;
 
-  const { data, error } = await createSupabaseServiceClient().rpc('retry_failed_slot', {
+  const { data, error } = await serviceClient.rpc('retry_failed_slot', {
     p_slot_id: slotId,
     p_user_id: auth.userId,
     p_now: new Date().toISOString(),

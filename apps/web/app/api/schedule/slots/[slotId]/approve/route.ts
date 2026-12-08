@@ -4,7 +4,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { personaScopeOf } from '@/lib/post-detail';
-import { loadAwaitingApprovalSlot, notAwaitingApproval, type SlotRouteContext } from '../owned-slot';
+import { loadAwaitingApprovalSlot, notAwaitingApproval, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
@@ -15,34 +15,12 @@ import { publishHeldSlot } from './publish-held';
 const ROUTE = 'POST /api/schedule/slots/[slotId]/approve';
 const APPROVAL_SLOT_GRACE_MS = 5 * 60 * 1000;
 
-async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
-  if (authError || !auth) return authError;
-  const limited = await applyRateLimit(request, RATE_LIMITS.slotApprove, auth.userId);
-  if (limited) return limited;
-  if (auth.isApiKey === true || auth.isOAuth === true) {
-    return apiErrorResponse(403, 'API keys cannot approve posts. Sign in to approve.', { route: ROUTE });
-  }
-  const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'approved');
-  if ('error' in owned) return owned.error;
-  const { slot, publishMode } = owned;
-
-  const serviceClient = createSupabaseServiceClient();
-  const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
-  if (blocked) return blocked;
-
-  const slotAtMs = Date.parse(slot.slot_at);
-  if (publishMode === 'scheduled' && slotAtMs < Date.now() - APPROVAL_SLOT_GRACE_MS) {
-    return apiErrorResponse(409, errorMessage(ERROR_CODES.SLOT_EXPIRED), {
-      route: ROUTE,
-      code: ERROR_CODES.SLOT_EXPIRED,
-    });
-  }
-
-  if (publishMode === 'asap') {
-    return publishHeldSlot({ request, serviceClient, userId: auth.userId, slot, route: ROUTE });
-  }
-
+async function approveScheduledSlot(
+  serviceClient: ReturnType<typeof createSupabaseServiceClient>,
+  userId: string,
+  slot: { id: string; status: string; media_kind: string | null; media_ref: string | null },
+  slotAtMs: number,
+): Promise<NextResponse | null> {
   if (slot.media_kind === 'upload' && slot.media_ref !== null) {
     const uploadStore = createSupabaseVideoUploadStore();
     const extended = await uploadStore.updateUpload(slot.media_ref, 'ready', {
@@ -60,7 +38,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     .from('scheduled_posts')
     .update({ status: 'ready' })
     .eq('id', slot.id)
-    .eq('user_id', auth.userId)
+    .eq('user_id', userId)
     .in('status', ['awaiting_approval'])
     .select('id')
     .single();
@@ -73,6 +51,41 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
       cause: updateError,
     });
   }
+  return null;
+}
+
+async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const limited = await applyRateLimit(request, RATE_LIMITS.slotApprove, auth.userId);
+  if (limited) return limited;
+  if (auth.isApiKey === true || auth.isOAuth === true) {
+    return apiErrorResponse(403, 'API keys cannot approve posts. Sign in to approve.', { route: ROUTE });
+  }
+  const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'approved');
+  if ('error' in owned) return owned.error;
+  const { slot, publishMode } = owned;
+
+  const serviceClient = createSupabaseServiceClient();
+  const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
+  if (blocked) return blocked;
+  const planFailure = await validateOwnedSlotPlan(serviceClient, owned, ROUTE);
+  if (planFailure !== null) return planFailure;
+
+  const slotAtMs = Date.parse(slot.slot_at);
+  if (publishMode === 'scheduled' && slotAtMs < Date.now() - APPROVAL_SLOT_GRACE_MS) {
+    return apiErrorResponse(409, errorMessage(ERROR_CODES.SLOT_EXPIRED), {
+      route: ROUTE,
+      code: ERROR_CODES.SLOT_EXPIRED,
+    });
+  }
+
+  if (publishMode === 'asap') {
+    return publishHeldSlot({ request, serviceClient, userId: auth.userId, slot, route: ROUTE });
+  }
+
+  const approveFailure = await approveScheduledSlot(serviceClient, auth.userId, slot, slotAtMs);
+  if (approveFailure !== null) return approveFailure;
   return NextResponse.json({ success: true, status: 'ready' });
 }
 

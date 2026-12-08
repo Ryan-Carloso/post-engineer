@@ -154,6 +154,12 @@ function mockServiceClient(options: {
         if (table === 'personas') return { data: options.persona ?? { ai_label: true }, error: options.personaError ?? null };
         return { data: null, error: null };
       }),
+      then: (resolve: (value: unknown) => unknown) =>
+        Promise.resolve(
+          table === 'persona_default_accounts'
+            ? { data: [{ provider: 'youtube', provider_account_id: 'UC1' }, { provider: 'instagram', provider_account_id: 'ig-1' }], error: null }
+            : { data: null, error: null },
+        ).then(resolve),
       single: vi.fn(async () => {
         const updateCount = calls.filter((c) => c.table === 'scheduled_posts' && c.op === 'update').length;
         if (options.claimConflict === true && updateCount === 1) return { data: null, error: { code: 'PGRST116' } };
@@ -228,6 +234,25 @@ describe('publishHeldSlot', () => {
     const heldCtx = mockPublishHeldMedia.mock.calls[0]?.[0] as { aiLabel?: boolean; uploadRow?: { id?: string } } | undefined;
     expect(heldCtx?.aiLabel).toBe(true);
     expect(heldCtx?.uploadRow?.id).toBe('upload-1');
+  });
+
+  it.each([
+    ['a missing description', { ...awaitingSlot, description: null }, scheduleRow, 'no video description'],
+    ['an unsupported provider', awaitingSlot, { ...scheduleRow, providers: ['myspace'] }, 'unsupported publish provider: myspace'],
+    ['no provider account', awaitingSlot, { ...scheduleRow, youtube_account_ids: [] }, 'youtube publish requires at least one account id'],
+  ])('answers 409 for %s before claiming media or the ledger', async (_label, slot, schedule, message) => {
+    const { client, updates } = mockServiceClient({ schedule });
+
+    const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot, route: ROUTE });
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string; error?: string };
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.error).toContain(message);
+    expect(mockUpdateUpload).not.toHaveBeenCalled();
+    expect(mockClaimAsapLedger).not.toHaveBeenCalled();
+    expect(mockPublishHeldMedia).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
   });
 
   it('publishes with the YouTube tags and privacy stored on the slot', async () => {
@@ -521,15 +546,16 @@ describe('publishHeldSlot', () => {
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 
-  it('answers 400 when the held slot has no media', async () => {
+  it('answers 409 when the held slot has no media', async () => {
     const { client } = mockServiceClient();
     const noMediaSlot: HeldSlot = { ...awaitingSlot, media_kind: null, media_ref: null };
 
     const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: noMediaSlot, route: ROUTE });
 
-    expect(response.status).toBe(400);
-    const body = (await response.json()) as { code?: string };
-    expect(body.code).toBe('VIDEO_UPLOAD_NOT_FOUND');
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string; error?: string };
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.error).toContain('media is required');
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 
@@ -570,12 +596,15 @@ describe('publishHeldSlot', () => {
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 
-  it('answers 500 when the schedule has no providers', async () => {
+  it('answers 409 when the schedule has no providers', async () => {
     const { client } = mockServiceClient({ schedule: { ...scheduleRow, providers: [] } });
 
     const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
 
-    expect(response.status).toBe(500);
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string; error?: string };
+    expect(body.code).toBe('VALIDATION_FAILED');
+    expect(body.error).toContain('at least one publish provider is required');
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 

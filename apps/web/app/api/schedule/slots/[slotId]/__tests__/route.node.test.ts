@@ -138,7 +138,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('deletes a ready slot owned by the user', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     mockAuth();
@@ -158,7 +158,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('deletes an expired slot owned by the user', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'expired', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     mockAuth();
@@ -178,7 +178,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('uses the service client for OAuth callers (no cookie session)', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     mockOAuthAuth();
@@ -194,12 +194,12 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('runs delete_slot_if_not_last on the service client for a cookie session (service-role-only RPC)', async () => {
     const sessionClient = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     const serviceClient = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     vi.mocked(requireSupabaseSession).mockResolvedValue({
@@ -223,7 +223,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('returns 409 for a published slot', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -286,7 +286,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
     for (const status of ['publishing']) {
       const client = mockSlotsClient({
         slot: { id: 'slot-1', schedule_id: 's1', status, title: 'T' },
-        schedule: { id: 's1', user_id: USER_ID },
+        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       });
       mockAuth();
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -301,7 +301,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('deletes an awaiting_approval slot owned by the user', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     mockAuth();
@@ -319,7 +319,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('returns 409 when deleting the last awaiting_approval slot of its schedule', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'is_last_slot',
     });
     mockAuth();
@@ -337,7 +337,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
   it('returns 409 when deleting the schedule’s only remaining slot', async () => {
     const client = mockSlotsClient({
       slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'is_last_slot',
     });
     mockAuth();
@@ -382,8 +382,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('edits the title of a ready slot and returns the trimmed value', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -402,11 +402,42 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(inCall?.args?.[1]).toEqual(['ready']);
   });
 
+  it.each([
+    ['a punctuation-only youtube title', { title: '!!!' }, 'tags', 'at least one tag'],
+    ['a legacy slot with no description', { firstComment: 'Hi' }, 'description', 'no video description'],
+  ])('returns 409 and never writes for %s', async (_label, body, field, message) => {
+    const slot = {
+      id: 'slot-1',
+      schedule_id: 's1',
+      status: 'ready',
+      title: 'Old',
+      description: field === 'description' ? null : 'D',
+      media_kind: 'upload',
+      media_ref: 'upload-1',
+      youtube_tags: null,
+      youtube_privacy: null,
+    };
+    const client = mockSlotsClient({
+      slot,
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, body);
+    expect(response.status).toBe(409);
+    const responseBody = (await response.json()) as { code?: string; field?: string; error?: string };
+    expect(responseBody.code).toBe('VALIDATION_FAILED');
+    expect(responseBody.field).toBe(field);
+    expect(responseBody.error).toContain(message);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
   it('reschedules a ready slot within the window', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -421,8 +452,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('rejects rescheduling with 402 when access is inactive but allows a title edit', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -437,8 +468,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('edits the title and reschedules in one call', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -455,8 +486,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 400 when the new time is inside the 3h lead', async () => {
     const slotAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -470,8 +501,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 400 when the new time is more than 30 days ahead', async () => {
     const slotAt = new Date(Date.now() + 31 * 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -484,8 +515,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 400 for an invalid slotAt', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -501,8 +532,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       .toISOString()
       .replace(/Z$/, '');
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -518,8 +549,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 409 when rescheduling an ASAP slot', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID, publish_mode: 'asap' },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null, publish_mode: 'asap' },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -533,8 +564,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('reschedules an awaiting_approval slot without touching its title', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -553,8 +584,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 409 when editing the title of an awaiting_approval slot', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -568,8 +599,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns 409 when editing title and time of an awaiting_approval slot together', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -582,8 +613,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 400 when none of title, slotAt or firstComment is provided', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -597,8 +628,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   describe('first comment', () => {
     function readySlot() {
       const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-        schedule: { id: 's1', user_id: USER_ID },
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       });
       mockAuth();
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -646,8 +677,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     it('returns 409 for a slot that is no longer ready', async () => {
       const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old' },
-        schedule: { id: 's1', user_id: USER_ID },
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       });
       mockAuth();
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -658,8 +689,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     it('returns 409 when editing the first comment of an awaiting_approval slot', async () => {
       const client = mockSlotsClient({
-        slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old' },
-        schedule: { id: 's1', user_id: USER_ID },
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       });
       mockAuth();
       vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -671,8 +702,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 409 when the slot dispatches between the status check and the update', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       updateConflict: true,
     });
     mockAuth();
@@ -688,8 +719,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
   it('returns a retry message, not the move-only message, when a slotAt-only move of an awaiting slot loses the race', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       updateConflict: true,
     });
     mockAuth();
@@ -704,8 +735,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('uses the service client for OAuth callers (no cookie session)', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockOAuthAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -719,8 +750,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 400 for an empty or whitespace-only title', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -734,8 +765,8 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 409 for a slot that already dispatched (not ready)', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old' },
-      schedule: { id: 's1', user_id: USER_ID },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'published', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
     });
     mockAuth();
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -748,7 +779,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 404 when the slot belongs to another user', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: 'someone-else' },
     });
     mockAuth();
@@ -762,7 +793,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
   it('returns 404 and does not update a slot outside the API key persona scope', async () => {
     const client = mockSlotsClient({
-      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' },
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
       schedule: { id: 's1', user_id: USER_ID, persona_id: 'p-other' },
     });
     mockAuth(['p-allowed']);
@@ -1370,7 +1401,7 @@ describe('slot id normalization', () => {
   it('DELETE resolves a batch key to the slot uuid', async () => {
     const client = mockSlotsClient({
       slot: { id: SLOT_ID, schedule_id: 's1', status: 'ready', title: 'T' },
-      schedule: { id: 's1', user_id: USER_ID },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
       rpcResult: 'deleted',
     });
     mockAuth();
@@ -1399,8 +1430,8 @@ describe('slot id normalization', () => {
   });
 
   it('updates a cookie session slot on the service client when the session update is denied', async () => {
-    const slot = { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old' };
-    const schedule = { id: 's1', user_id: USER_ID };
+    const slot = { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null };
+    const schedule = { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null };
     const session = mockSlotsClient({ slot, schedule, updateConflict: true });
     const service = mockSlotsClient({ slot, schedule });
     vi.mocked(createSupabaseServerClient).mockResolvedValue(session as never);

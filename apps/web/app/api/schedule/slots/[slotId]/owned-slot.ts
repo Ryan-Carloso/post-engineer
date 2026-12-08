@@ -6,6 +6,10 @@ import { isPersonaAllowed } from '@/lib/api-keys';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 interface SlotRow {
   id: string;
@@ -24,11 +28,20 @@ interface SlotRow {
   script_id: string | null;
 }
 
-interface ScheduleRow {
+export interface ScheduleRow {
   id: string;
   user_id: string;
   persona_id: string | null;
   publish_mode: string | null;
+  providers: string[] | null;
+  pinterest_board_id: string | null;
+  [column: string]: unknown;
+}
+
+export interface OwnedSlot {
+  slot: SlotRow;
+  schedule: ScheduleRow;
+  publishMode: 'scheduled' | 'asap';
 }
 
 export async function loadOwnedSlot(
@@ -36,7 +49,7 @@ export async function loadOwnedSlot(
   slotId: string,
   userId: string,
   personaScope: readonly string[] | null,
-): Promise<{ slot: SlotRow; publishMode: 'scheduled' | 'asap' } | { error: NextResponse }> {
+): Promise<OwnedSlot | { error: NextResponse }> {
   const { data: slot, error } = await supabase
     .from('scheduled_posts')
     .select('id, schedule_id, status, title, description, slot_at, media_ref, media_kind, media_content_type, first_comment, youtube_tags, youtube_privacy, thumbnail_upload_id, script_id')
@@ -61,7 +74,7 @@ export async function loadOwnedSlot(
   const row = slot as SlotRow;
   const { data: schedule, error: scheduleError } = await supabase
     .from('schedules')
-    .select('id, user_id, persona_id, publish_mode')
+    .select(['id', 'user_id', 'persona_id', 'publish_mode', 'providers', 'pinterest_board_id', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', '))
     .eq('id', row.schedule_id)
     .maybeSingle();
   if (scheduleError) {
@@ -82,7 +95,7 @@ export async function loadOwnedSlot(
     return { error: apiErrorResponse(404, 'Slot not found.', { route: 'SLOT_OPS /api/schedule/slots' }) };
   }
   const publishMode = scheduleRow.publish_mode === 'asap' ? 'asap' : 'scheduled';
-  return { slot: row, publishMode };
+  return { slot: row, schedule: scheduleRow, publishMode };
 }
 
 export interface SlotRouteContext {
@@ -103,7 +116,7 @@ export async function loadAwaitingApprovalSlot(
   personaScope: readonly string[] | null,
   route: string,
   verb: 'approved' | 'rejected',
-): Promise<{ slot: SlotRow; publishMode: 'scheduled' | 'asap' } | { error: NextResponse }> {
+): Promise<OwnedSlot | { error: NextResponse }> {
   const supabase = await createSupabaseServerClient();
   const resolvedSlotId = resolveSlotUuid((await context.params).slotId);
   if (resolvedSlotId === null) {
@@ -113,4 +126,41 @@ export async function loadAwaitingApprovalSlot(
   if ('error' in owned) return owned;
   if (owned.slot.status !== 'awaiting_approval') return { error: notAwaitingApproval(route, verb, owned.slot.status) };
   return owned;
+}
+
+function fieldForPlanError(message: string): string {
+  if (message.includes('description')) return 'description';
+  if (message.includes('tag')) return 'tags';
+  if (message.includes('board')) return 'pinterestBoardId';
+  if (message.includes('account')) return 'accounts';
+  if (message.includes('provider')) return 'providers';
+  if (message.includes('title')) return 'title';
+  if (message.includes('media')) return 'media';
+  return 'publishing';
+}
+
+export async function validateOwnedSlotPlan(
+  supabase: SupabaseClient,
+  owned: OwnedSlot,
+  route: string,
+  titleOverride?: string,
+): Promise<NextResponse | null> {
+  try {
+    await validateStoredPublishSlot(
+      supabase,
+      { ...owned.slot, title: titleOverride ?? owned.slot.title },
+      owned.schedule,
+    );
+    return null;
+  } catch (error) {
+    if (error instanceof PublishPlanError) {
+      return apiErrorResponse(409, error.message, {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: fieldForPlanError(error.message),
+      });
+    }
+    logger.error('[api/schedule/slots] publish plan validation failed', error);
+    return apiErrorResponse(500, 'Failed to validate post.', { route, cause: error });
+  }
 }
