@@ -89,6 +89,21 @@ describe('markOnboardingWizardSeen', () => {
     expect(readOnboardingWizardSeen()).toBe(true);
     expect(logClientError).toHaveBeenCalledWith('[onboarding] account seen-flag write failed', writeError);
   });
+
+  it('still marks the account when localStorage is blocked', async () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const { client, updateUser } = authClient({});
+    await expect(markOnboardingWizardSeen(client)).resolves.toBeUndefined();
+    expect(updateUser).toHaveBeenCalledWith({ data: { [ONBOARDING_WIZARD_SEEN_METADATA_KEY]: true } });
+    expect(readOnboardingWizardSeen()).toBe(false);
+    read.mockRestore();
+    write.mockRestore();
+  });
 });
 
 describe('useOnboardingWizardStore', () => {
@@ -108,6 +123,27 @@ describe('useOnboardingWizardStore', () => {
     useOnboardingWizardStore.setState({ isOpen: true, step: 4 });
     useOnboardingWizardStore.getState().next();
     expect(useOnboardingWizardStore.getState().step).toBe(4);
+  });
+
+  it('goes back without leaving the wizard or going below step 1', () => {
+    useOnboardingWizardStore.setState({ isOpen: true, step: 3 });
+    useOnboardingWizardStore.getState().back();
+    expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 2 });
+    useOnboardingWizardStore.getState().back();
+    useOnboardingWizardStore.getState().back();
+    expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 1 });
+  });
+
+  it('jumps to a step and clamps nonsense values', () => {
+    useOnboardingWizardStore.setState({ isOpen: true, step: 4 });
+    useOnboardingWizardStore.getState().goTo(2);
+    expect(useOnboardingWizardStore.getState().step).toBe(2);
+    useOnboardingWizardStore.getState().goTo(99);
+    expect(useOnboardingWizardStore.getState().step).toBe(4);
+    useOnboardingWizardStore.getState().goTo(0);
+    expect(useOnboardingWizardStore.getState().step).toBe(1);
+    useOnboardingWizardStore.getState().goTo(Number.NaN);
+    expect(useOnboardingWizardStore.getState().step).toBe(1);
   });
 
   it('close closes and resets to step 1 without touching the seen flag', () => {

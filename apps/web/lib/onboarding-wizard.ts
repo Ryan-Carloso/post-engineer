@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { logClientError } from '@/lib/client-logger';
 import { ONBOARDING_WIZARD_SEEN_KEY, ONBOARDING_WIZARD_SEEN_METADATA_KEY } from '@/lib/onboarding-wizard-keys';
 
-const ONBOARDING_WIZARD_STEPS = 4;
+export const ONBOARDING_WIZARD_STEPS = 4;
 
 export interface OnboardingAuthClient {
   auth: {
@@ -19,11 +19,18 @@ export interface OnboardingAuthClient {
 
 export function readOnboardingWizardSeen(): boolean {
   if (typeof window === 'undefined') return false;
-  return window.localStorage.getItem(ONBOARDING_WIZARD_SEEN_KEY) === '1';
+  try {
+    return window.localStorage.getItem(ONBOARDING_WIZARD_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
 function markOnboardingWizardSeenLocally(): void {
-  window.localStorage.setItem(ONBOARDING_WIZARD_SEEN_KEY, '1');
+  try {
+    window.localStorage.setItem(ONBOARDING_WIZARD_SEEN_KEY, '1');
+  } catch {
+  }
 }
 
 export async function shouldAutoOpenOnboardingWizard(client: OnboardingAuthClient): Promise<boolean> {
@@ -49,12 +56,19 @@ export async function markOnboardingWizardSeen(client: OnboardingAuthClient): Pr
   }
 }
 
+function clampOnboardingStep(step: number): number {
+  if (!Number.isFinite(step)) return 1;
+  return Math.min(Math.max(Math.trunc(step), 1), ONBOARDING_WIZARD_STEPS);
+}
+
 interface OnboardingWizardState {
   isOpen: boolean;
   step: number;
   open: () => void;
   close: () => void;
   next: () => void;
+  back: () => void;
+  goTo: (step: number) => void;
 }
 
 export const useOnboardingWizardStore = create<OnboardingWizardState>((set, get) => ({
@@ -62,5 +76,7 @@ export const useOnboardingWizardStore = create<OnboardingWizardState>((set, get)
   step: 1,
   open: () => set({ isOpen: true, step: 1 }),
   close: () => set({ isOpen: false, step: 1 }),
-  next: () => set({ step: Math.min(get().step + 1, ONBOARDING_WIZARD_STEPS) }),
+  next: () => set({ step: clampOnboardingStep(get().step + 1) }),
+  back: () => set({ step: clampOnboardingStep(get().step - 1) }),
+  goTo: (step) => set({ step: clampOnboardingStep(step) }),
 }));

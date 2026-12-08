@@ -1,1 +1,228 @@
-{"auth":{"cookies":[{"env":"UI_DIFF_SESSION_COOKIE","name":"sb-yuutcejblhnytufzgozx-auth-token"}],"origins":["http://localhost","http://127.0.0.1","http://[::1]"]},"capture":{"fixedTime":"run-start","mask":["[data-ui-diff-mask]","[data-testid=\"account-card\"]","[data-testid=\"profile-user-link\"]","[data-testid=\"mobile-profile-link\"]","[data-error-field=\"avatar\"]"]},"globalFiles":["app/globals.css","app/layout.tsx","components/ui/**"],"publish":{"allowPublicRepo":true},"routes":[{"files":["app/landing/**"],"path":"/landing"},{"files":["app/login/**"],"path":"/login"},{"files":["app/(main)/page.tsx","app/(main)/layout.tsx"],"path":"/"},{"files":["app/(main)/persona/**","lib/i18n/**"],"path":"/persona"},{"files":["app/(main)/posts/**"],"path":"/posts"},{"files":["app/recipes/**"],"path":"/recipes"},{"files":["app/(main)/accounts/**"],"path":"/accounts"}],"startCommand":"pnpm exec next dev -p {port}"}
+{
+  "auth": {
+    "cookies": [
+      {
+        "env": "UI_DIFF_SESSION_COOKIE",
+        "name": "sb-yuutcejblhnytufzgozx-auth-token"
+      }
+    ],
+    "origins": [
+      "http://localhost",
+      "http://127.0.0.1",
+      "http://[::1]"
+    ]
+  },
+  "capture": {
+    "fixedTime": "run-start",
+    "mask": [
+      "[data-ui-diff-mask]",
+      "[data-testid=\"account-card\"]",
+      "[data-testid=\"profile-user-link\"]",
+      "[data-testid=\"mobile-profile-link\"]",
+      "[data-error-field=\"avatar\"]"
+    ]
+  },
+  "globalFiles": [
+    "app/globals.css",
+    "app/layout.tsx",
+    "components/ui/**"
+  ],
+  "publish": {
+    "allowPublicRepo": true
+  },
+  "routes": [
+    {
+      "files": [
+        "app/landing/**"
+      ],
+      "path": "/landing"
+    },
+    {
+      "files": [
+        "app/login/**"
+      ],
+      "path": "/login"
+    },
+    {
+      "files": [
+        "app/(main)/page.tsx",
+        "app/(main)/layout.tsx"
+      ],
+      "path": "/"
+    },
+    {
+      "files": [
+        "app/(main)/persona/**",
+        "lib/i18n/**"
+      ],
+      "path": "/persona"
+    },
+    {
+      "files": [
+        "app/(main)/posts/**"
+      ],
+      "path": "/posts"
+    },
+    {
+      "files": [
+        "app/recipes/**"
+      ],
+      "path": "/recipes"
+    },
+    {
+      "files": [
+        "app/(main)/accounts/**"
+      ],
+      "path": "/accounts"
+    },
+    {
+      "path": "/posts",
+      "name": "onboarding-step-1",
+      "actions": [
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": "[data-testid=onboarding-reopen-button]"
+        },
+        {
+          "waitFor": "[data-testid=onboarding-wizard-dialog]"
+        },
+        {
+          "wait": 300
+        }
+      ],
+      "waitFor": "[data-testid=onboarding-wizard-dialog]"
+    },
+    {
+      "path": "/posts",
+      "name": "onboarding-step-2",
+      "actions": [
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": "[data-testid=onboarding-reopen-button]"
+        },
+        {
+          "waitFor": "[data-testid=onboarding-wizard-dialog]"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "waitFor": "[data-testid=onboarding-provider-youtube]"
+    },
+    {
+      "path": "/posts",
+      "name": "onboarding-connect-youtube",
+      "actions": [
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": "[data-testid=onboarding-reopen-button]"
+        },
+        {
+          "waitFor": "[data-testid=onboarding-wizard-dialog]"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "click": "[data-testid=onboarding-provider-youtube]"
+        },
+        {
+          "wait": 300
+        }
+      ],
+      "waitFor": "[data-testid=onboarding-provider-back]"
+    },
+    {
+      "path": "/posts",
+      "name": "onboarding-step-3",
+      "actions": [
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": "[data-testid=onboarding-reopen-button]"
+        },
+        {
+          "waitFor": "[data-testid=onboarding-wizard-dialog]"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "wait": 600
+        }
+      ],
+      "waitFor": "a[href=\"/recipes\"]"
+    },
+    {
+      "path": "/posts",
+      "name": "onboarding-step-4",
+      "actions": [
+        {
+          "press": "Escape"
+        },
+        {
+          "wait": 200
+        },
+        {
+          "click": "[data-testid=onboarding-reopen-button]"
+        },
+        {
+          "waitFor": "[data-testid=onboarding-wizard-dialog]"
+        },
+        {
+          "wait": 300
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
+        },
+        {
+          "wait": 600
+        }
+      ]
+    }
+  ],
+  "startCommand": "pnpm exec next dev -p {port}"
+}

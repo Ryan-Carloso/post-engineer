@@ -18,18 +18,20 @@ import {
   type OAuthProvider,
   type SocialProvider,
 } from '@/lib/providers/registry';
+import { META_PROVIDERS } from '@/lib/contracts/providers';
+import { whatsappUrl } from '@/lib/public-links';
 import type { AccountSyncStatus } from '@/lib/types';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
 import { INPUT_CLASS } from '@/lib/ui';
+import { cn } from '@/lib/utils';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
+import { WizardFooter } from './onboarding-steps';
 
-const STEP2_PROVIDERS: readonly SocialProvider[] = SOCIAL_PROVIDERS.flatMap((provider): SocialProvider[] => {
-  if (provider === 'fanvue') return [];
-  return provider === '3speak' ? ['fanvue', provider] : [provider];
-});
+const ONE_TAP_PROVIDERS: readonly SocialProvider[] = ['youtube', 'pinterest', 'linkedin'];
+const MORE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider) => !ONE_TAP_PROVIDERS.includes(provider));
 
 const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   youtube: 'accounts.youtubeDescription',
@@ -176,6 +178,15 @@ function connectedProviders(accounts: Array<{ provider: string; status?: Account
   return connected;
 }
 
+function isMetaProvider(provider: SocialProvider): boolean {
+  return (META_PROVIDERS as readonly string[]).includes(provider);
+}
+
+function providerHintKey(provider: SocialProvider): TranslationKey {
+  if (isMetaProvider(provider)) return 'onboarding.step2AskHint';
+  return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
+}
+
 export function WizardStepTwo() {
   const { t } = useI18n();
   const next = useOnboardingWizardStore((s) => s.next);
@@ -187,50 +198,97 @@ export function WizardStepTwo() {
     return <WizardStepTwoConnect provider={selected} onBack={() => setSelected(null)} />;
   }
 
+  const loading = accountsQuery.isPending;
   return (
     <>
       <DialogHeader>
-        <DialogTitle>{t('onboarding.step2Title')}</DialogTitle>
-        <DialogDescription>{t('onboarding.step2Body')}</DialogDescription>
+        <DialogTitle className="text-2xl">{t('onboarding.step2Title')}</DialogTitle>
+        <DialogDescription className="text-base leading-6">{t('onboarding.step2Body')}</DialogDescription>
       </DialogHeader>
       {accountsQuery.isError ? (
-        <p className="text-sm text-destructive">{t('accounts.loadError')}</p>
-      ) : null}
-      <div className="flex max-h-[50vh] flex-col gap-1 overflow-y-auto pr-1">
-        {STEP2_PROVIDERS.map((provider) => (
-          <button
-            key={provider}
+        <div className="flex items-center justify-between gap-2 rounded-xl bg-sunken px-3 py-2 text-sm text-ink-soft">
+          <span>{t('accounts.loadError')}</span>
+          <Button
             type="button"
-            data-testid={`onboarding-provider-${provider}`}
-            onClick={() => setSelected(provider)}
-            className="flex items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-sunken"
+            variant="ghost"
+            size="sm"
+            className="shrink-0"
+            onClick={() => void accountsQuery.refetch()}
           >
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
-              <ProviderIcon provider={provider} />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium text-ink">{PROVIDER_LABELS[provider]}</span>
-              <span className="block text-xs text-muted-text">
-                {t(isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint')}
-              </span>
-            </span>
-            {connected.has(provider) ? (
-              <span className="flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
-                <Check className="size-3.5" aria-hidden />
-                {t('onboarding.connected')}
-              </span>
-            ) : (
-              <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
-            )}
-          </button>
+            {t('accounts.tryAgain')}
+          </Button>
+        </div>
+      ) : null}
+      {loading ? (
+        <p className="text-sm text-muted-text" role="status">
+          {t('onboarding.step2Loading')}
+        </p>
+      ) : null}
+      <div className="flex flex-col gap-1" aria-busy={loading}>
+        {ONE_TAP_PROVIDERS.map((provider) => (
+          <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
+        ))}
+        <p className="mt-3 px-1 text-xs font-semibold tracking-[0.12em] text-muted-text uppercase">
+          {t('onboarding.step2MoreSection')}
+        </p>
+        <p className="rounded-xl bg-warning-soft px-3 py-2 text-xs leading-5 text-ink-soft">
+          {t('onboarding.step2MetaNotice')}{' '}
+          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {t('onboarding.step2MetaLink')}
+          </a>
+        </p>
+        {MORE_PROVIDERS.map((provider) => (
+          <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
         ))}
       </div>
-      <div className="flex justify-end">
-        <Button type="button" size="sm" variant="outline" onClick={next}>
-          {t('onboarding.skip')}
-        </Button>
-      </div>
+      <WizardFooter>
+        {connected.size > 0 ? (
+          <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
+            {t('onboarding.continue')}
+          </Button>
+        ) : (
+          <Button type="button" size="lg" variant="outline" className="h-12 w-full text-base" onClick={next}>
+            {t('onboarding.skip')}
+          </Button>
+        )}
+      </WizardFooter>
     </>
+  );
+}
+
+function ProviderRow({
+  provider,
+  connected,
+  onSelect,
+}: {
+  provider: SocialProvider;
+  connected: boolean;
+  onSelect: (provider: SocialProvider) => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      data-testid={`onboarding-provider-${provider}`}
+      onClick={() => onSelect(provider)}
+      className="flex min-h-14 w-full items-center gap-3 rounded-xl p-2 text-left transition-colors hover:bg-sunken focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+    >
+      <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
+        <ProviderIcon provider={provider} />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-base font-semibold text-ink">{PROVIDER_LABELS[provider]}</span>
+        <span className="block text-xs text-muted-text">{t(providerHintKey(provider))}</span>
+      </span>
+      {connected ? (
+        <span className="flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+          <Check className="size-3.5" aria-hidden />
+          {t('onboarding.connected')}
+        </span>
+      ) : (
+        <ChevronRight className="size-4 shrink-0 text-faint" aria-hidden />
+      )}
+    </button>
   );
 }
 
@@ -250,35 +308,48 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
             type="button"
             variant="ghost"
             size="icon"
-            className="size-8 shrink-0"
+            className="size-11 shrink-0"
             onClick={onBack}
-            aria-label={t('onboarding.backToProviders')}
+            aria-label={t('onboarding.back')}
             data-testid="onboarding-provider-back"
           >
             <ArrowLeft aria-hidden />
           </Button>
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-muted">
             <ProviderIcon provider={provider} />
           </span>
-          <DialogTitle>{PROVIDER_LABELS[provider]}</DialogTitle>
+          <DialogTitle className="text-xl">{PROVIDER_LABELS[provider]}</DialogTitle>
         </div>
-        <DialogDescription>{t(PROVIDER_DESCRIPTIONS[provider])}</DialogDescription>
+        <DialogDescription className="text-base leading-6">{t(PROVIDER_DESCRIPTIONS[provider])}</DialogDescription>
       </DialogHeader>
       {accountsQuery.isError ? (
-        <p className="text-sm text-destructive">{t('accounts.loadError')}</p>
+        <p role="alert" className="text-sm text-destructive">
+          {t('accounts.loadError')}
+        </p>
       ) : null}
       {isOAuthProvider(provider) ? (
         <OAuthConnectView provider={provider} connected={connected} />
       ) : (
         <CredentialConnectView provider={provider} connected={connected} />
       )}
-      {connected ? (
-        <div className="flex justify-end">
-          <Button type="button" size="sm" onClick={next}>
+      <WizardFooter showBack={false}>
+        {connected ? (
+          <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
             {t('onboarding.continue')}
           </Button>
-        </div>
-      ) : null}
+        ) : (
+          <Button
+            type="button"
+            size="lg"
+            variant="outline"
+            className="h-12 w-full text-base"
+            onClick={onBack}
+          >
+            <ArrowLeft aria-hidden />
+            {t('onboarding.backToProviders')}
+          </Button>
+        )}
+      </WizardFooter>
     </>
   );
 }
@@ -287,24 +358,48 @@ function OAuthConnectView({ provider, connected }: { provider: OAuthProvider; co
   const { t } = useI18n();
   const oauth = useOAuthFlow(ONBOARDING_OAUTH_CONFIG[provider]);
   return (
-    <div className="grid gap-2">
+    <div className="grid gap-3">
       <Button
         type="button"
-        size="sm"
+        size="lg"
+        className="h-12 w-full text-base"
         onClick={() => void oauth.startOAuth()}
         disabled={oauth.isLoading}
       >
         {t(connected ? 'accounts.connectAnother' : 'accounts.connectFirst')}
       </Button>
-      {oauth.error ? <p className="text-sm text-destructive">{oauth.error}</p> : null}
+      {oauth.error ? (
+        <p role="alert" className="text-sm text-destructive">
+          {oauth.error}
+        </p>
+      ) : null}
       {connected ? (
-        <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-success">
           <Check className="size-4" aria-hidden />
           {t('onboarding.connected')}
         </p>
       ) : null}
     </div>
   );
+}
+
+async function credentialErrorKey(
+  response: Response,
+  provider: CredentialProvider,
+  chatKind: TelegramChatKind,
+): Promise<TranslationKey> {
+  if (provider === 'telegram') {
+    const body: unknown = await response.json().catch(() => null);
+    const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
+    return telegramConnectErrorKey(code, chatKind);
+  }
+  const config = CREDENTIAL_CONFIG[provider];
+  if (config.credentialRejectedKey) {
+    const body: unknown = await response.json().catch(() => null);
+    const code = (body as { code?: unknown } | null)?.code;
+    return code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED ? config.credentialRejectedKey : config.errorKey;
+  }
+  return config.errorKey;
 }
 
 function useCredentialConnect(provider: CredentialProvider) {
@@ -317,8 +412,21 @@ function useCredentialConnect(provider: CredentialProvider) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const editHandle = (value: string): void => {
+    setHandle(value);
+    if (error !== null) setError(null);
+  };
+  const editPassword = (value: string): void => {
+    setAppPassword(value);
+    if (error !== null) setError(null);
+  };
+
   const connect = async (): Promise<void> => {
-    if (!handle.trim() || !appPassword.trim() || pending) return;
+    if (pending) return;
+    if (!handle.trim() || !appPassword.trim()) {
+      setError(t('onboarding.step2MissingFields'));
+      return;
+    }
     setPending(true);
     setError(null);
     try {
@@ -329,23 +437,7 @@ function useCredentialConnect(provider: CredentialProvider) {
       const response = await fetch(config.endpoint, { method: 'POST', body: formData });
       if (!response.ok) {
         notifyIfSessionExpired(response);
-        if (provider === 'telegram') {
-          const body: unknown = await response.json().catch(() => null);
-          const code = typeof body === 'object' && body !== null && 'code' in body ? body.code : undefined;
-          setError(t(telegramConnectErrorKey(code, chatKind)));
-        } else if (config.credentialRejectedKey) {
-          const body: unknown = await response.json().catch(() => null);
-          const code = (body as { code?: unknown } | null)?.code;
-          setError(
-            t(
-              code === ERROR_CODES.THREESPEAK_CREDENTIAL_REJECTED
-                ? config.credentialRejectedKey
-                : config.errorKey,
-            ),
-          );
-        } else {
-          setError(t(config.errorKey));
-        }
+        setError(t(await credentialErrorKey(response, provider, chatKind)));
         setAppPassword('');
         return;
       }
@@ -360,7 +452,18 @@ function useCredentialConnect(provider: CredentialProvider) {
     }
   };
 
-  return { config, handle, appPassword, pending, error, setHandle, setAppPassword, connect, chatKind, setChatKind };
+  return {
+    config,
+    handle,
+    appPassword,
+    pending,
+    error,
+    setHandle: editHandle,
+    setAppPassword: editPassword,
+    connect,
+    chatKind,
+    setChatKind,
+  };
 }
 
 function CredentialConnectView({ provider, connected }: { provider: CredentialProvider; connected: boolean }) {
@@ -368,7 +471,14 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
   const { config, handle, appPassword, pending, error, setHandle, setAppPassword, connect, chatKind, setChatKind } =
     useCredentialConnect(provider);
   return (
-    <div className="grid gap-4">
+    <form
+      className="grid gap-4"
+      noValidate
+      onSubmit={(event) => {
+        event.preventDefault();
+        void connect();
+      }}
+    >
       <p className="text-sm leading-5 text-muted-text">{t(config.hintKey)}</p>
       {provider === 'telegram' ? <TelegramSetupGuide kind={chatKind} onKindChange={setChatKind} /> : null}
       <label className="text-sm font-medium text-ink-soft">
@@ -379,7 +489,8 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           value={handle}
           onChange={(event) => setHandle(event.target.value)}
           autoComplete="off"
-          className={INPUT_CLASS}
+          required
+          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
       </label>
       <label className="text-sm font-medium text-ink-soft">
@@ -390,30 +501,31 @@ function CredentialConnectView({ provider, connected }: { provider: CredentialPr
           value={appPassword}
           onChange={(event) => setAppPassword(event.target.value)}
           autoComplete="off"
-          className={INPUT_CLASS}
+          required
+          className={cn(INPUT_CLASS, 'min-h-12 text-base')}
         />
       </label>
       <Button
-        type="button"
+        type="submit"
+        size="lg"
         data-testid={`${provider}-connect-button`}
-        onClick={() => void connect()}
-        disabled={!handle.trim() || !appPassword.trim() || pending}
-        className="w-full"
+        disabled={pending}
+        className="h-12 w-full text-base"
       >
         {t(config.submitLabelKey)}
       </Button>
       {error ? (
-        <p data-testid={`${provider}-connect-error`} className="text-sm text-destructive">
+        <p role="alert" data-testid={`${provider}-connect-error`} className="text-sm text-destructive">
           {error}
         </p>
       ) : null}
       {connected ? (
-        <p className="flex items-center gap-1.5 text-sm font-medium text-success">
+        <p className="flex items-center gap-1.5 text-sm font-semibold text-success">
           <Check className="size-4" aria-hidden />
           {t('onboarding.connected')}
         </p>
       ) : null}
       <p className="text-xs leading-4 text-faint">{t(config.securityHintKey)}</p>
-    </div>
+    </form>
   );
 }
