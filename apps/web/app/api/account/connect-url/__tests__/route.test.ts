@@ -90,6 +90,12 @@ describe('POST /api/account/connect-url', () => {
     const res2 = await POST(makeRequest({ provider: 'tiktok' }));
     expect(res2.status).toBe(400);
     expect(((await res2.json()) as { error: string }).error).toBe('invalid_provider');
+    const res3 = await POST(makeRequest({ provider: 42 }));
+    expect(res3.status).toBe(400);
+    expect(((await res3.json()) as { error: string }).error).toBe('invalid_provider');
+    const res4 = await POST(makeRequest(['instagram']));
+    expect(res4.status).toBe(400);
+    expect(((await res4.json()) as { error: string }).error).toBe('invalid_provider');
   });
 
   it('returns 400 + code for bluesky (has its own flow)', async () => {

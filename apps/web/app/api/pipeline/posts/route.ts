@@ -10,6 +10,29 @@ import { createPipelinePost, listPipelinePosts } from '@/lib/pipeline-posts';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { z } from 'zod';
+
+const createPipelinePostBodySchema = z.object({
+  personaId: z.uuid(),
+  title: z.string(),
+  description: z.string().refine((value) => value.trim() !== ''),
+  pinterestBoardId: z.string().nullable().optional(),
+});
+
+function parseCreatePipelinePostBody(body: unknown): { ok: true; value: z.infer<typeof createPipelinePostBodySchema> } | { ok: false; error: string } {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return { ok: false, error: 'Body must be a JSON object.' };
+  }
+  const parsed = createPipelinePostBodySchema.safeParse(body);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === 'title') return { ok: false, error: 'title is required.' };
+    if (field === 'description') return { ok: false, error: 'description is required.' };
+    if (field === 'pinterestBoardId') return { ok: false, error: 'pinterestBoardId must be text.' };
+    return { ok: false, error: 'personaId must be a persona id.' };
+  }
+  return { ok: true, value: parsed.data };
+}
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -45,22 +68,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
     logger.warn('[pipeline] create body was not JSON', { cause: serializeCause(error) });
     return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
   }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+  const parsedBody = parseCreatePipelinePostBody(body);
+  if (!parsedBody.ok) {
+    return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
   }
-  const input = body as Record<string, unknown>;
-  if (typeof input.personaId !== 'string' || !isPersonaUuid(input.personaId)) {
-    return NextResponse.json({ success: false, error: 'personaId must be a persona id.' }, { status: 400 });
-  }
-  if (typeof input.title !== 'string') {
-    return NextResponse.json({ success: false, error: 'title is required.' }, { status: 400 });
-  }
-  if (typeof input.description !== 'string' || input.description.trim() === '') {
-    return NextResponse.json({ success: false, error: 'description is required.' }, { status: 400 });
-  }
-  if (input.pinterestBoardId !== undefined && input.pinterestBoardId !== null && typeof input.pinterestBoardId !== 'string') {
-    return NextResponse.json({ success: false, error: 'pinterestBoardId must be text.' }, { status: 400 });
-  }
+  const input = parsedBody.value;
   const supabase = createSupabaseServiceClient();
   const caller = await pipelineCaller(supabase, auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);
@@ -68,7 +80,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     personaId: input.personaId,
     title: input.title,
     description: input.description,
-    pinterestBoardId: typeof input.pinterestBoardId === 'string' ? input.pinterestBoardId : null,
+    pinterestBoardId: input.pinterestBoardId ?? null,
   });
   if (!created.ok) return pipelineFailureResponse(created.failure);
   const response = NextResponse.json({ success: true, post: created.value }, { status: 201 });
