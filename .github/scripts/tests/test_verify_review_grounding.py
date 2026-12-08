@@ -134,6 +134,27 @@ def test_nothing_material_review_published_as_is(
     assert published == review
 
 
+def test_free_model_section_headings_are_not_findings(
+    verifier, repo, tmp_path, monkeypatch, capsys
+):
+    """OpenCode free models often use ### Section N instead of ### CRITICAL:."""
+    review = """\
+## OpenCode review — abc1234
+
+### Section 1: Telemetry, logs and alerts
+No issues.
+
+### Section 2: Edge cases
+Looks fine.
+
+Verdict: APPROVE
+"""
+    rc, published, out = run_main(verifier, monkeypatch, capsys, review, tmp_path)
+    assert rc == 0
+    assert published == review
+    assert "no findings" in out
+
+
 def test_unparseable_findings_format_is_not_published(
     verifier, repo, tmp_path, monkeypatch, capsys
 ):

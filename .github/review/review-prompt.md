@@ -90,7 +90,7 @@ Rules for `**Location:**`:
 
 After the findings, write one line: `Verdict: APPROVE | REQUEST_CHANGES`.
 
-- APPROVE only with zero `###` headings and the line `No material findings.`
+- APPROVE only with zero `### CRITICAL|MAJOR|MINOR` finding headings and the line `No material findings.`
 - If any `### CRITICAL|MAJOR|MINOR` exists, Verdict MUST be `REQUEST_CHANGES`.
   APPROVE plus a posted MINOR is a format bug. MINOR is a severity label, not
   a verdict.

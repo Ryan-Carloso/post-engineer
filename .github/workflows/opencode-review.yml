@@ -310,8 +310,12 @@ jobs:
           is_free() {
             [[ "$1" == *-free || "$1" == *:free ]]
           }
-          if [ -n "${MODAL_LLM_API_KEY:-}" ]; then
-            export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
+          if [ -n "${MODAL_LLM_API_KEY:-}" ] && [ -n "${MODAL_LLM_URL:-}" ]; then
+            if python3 .github/scripts/review-modal-health.py; then
+              export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
+            else
+              echo "Modal LLM unavailable (workspace disabled or endpoint down); racing free models only." >&2
+            fi
           fi
           .github/scripts/review-race.sh .github/review/review-prompt.md \
             "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
