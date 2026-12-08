@@ -297,7 +297,7 @@ describe('ApiKeysSection permissions dialog', () => {
   });
 
   describe('after creation', () => {
-    it('collapses the form into the created state with the key in its own box and a copy button', async () => {
+    it('shows the created key in a success dialog with a copy button', async () => {
       const onKeyCreated = vi.fn();
       render(<ApiKeysSection onKeyCreated={onKeyCreated} />);
       expect(onKeyCreated).not.toHaveBeenCalled();
@@ -308,14 +308,29 @@ describe('ApiKeysSection permissions dialog', () => {
 
       expect(onKeyCreated).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('create-api-key-form')).not.toBeInTheDocument();
-      const banner = screen.getByTestId('api-key-created-banner');
+      const dialog = screen.getByRole('dialog');
+      const banner = within(dialog).getByTestId('api-key-created-banner');
       expect(within(banner).getByText('apiKeys.keyCreatedTitle')).toBeInTheDocument();
+      expect(within(banner).getByText('apiKeys.keyCreatedSubtitle:{"name":"created"}')).toBeInTheDocument();
       expect(within(banner).getByText('apiKeys.warningCopyOnce')).toBeInTheDocument();
-      expect(screen.getByTestId('raw-api-key-value')).toHaveValue(SECRET);
+      expect(within(dialog).getByTestId('raw-api-key-value')).toHaveValue(SECRET);
 
       fireEvent.click(screen.getByTestId('copy-api-key-btn'));
       expect(window.navigator.clipboard.writeText).toHaveBeenCalledWith(SECRET);
       expect(await screen.findByText('apiKeys.copied')).toBeInTheDocument();
+    });
+
+    it('closes the success dialog on "done" and brings the create button back', () => {
+      render(<ApiKeysSection />);
+      openCreate();
+      fillName('Integração');
+      grantPersona('persona-a');
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(screen.queryByTestId('open-create-api-key')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('api-key-done-btn'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('raw-api-key-value')).not.toBeInTheDocument();
+      expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
     });
 
     it('does not hand the secret to the page callback', () => {

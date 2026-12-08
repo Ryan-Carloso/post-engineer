@@ -60,17 +60,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
         </div>
       </div>
       <div className="p-4 pt-0 lg:p-6 lg:pt-0">
-        {created ? (
-          <ApiKeyCreatedCard
-            name={created.name}
-            secret={created.key}
-            onCreateAnother={() => {
-              createMutation.reset();
-              setCreated(null);
-              setDialog('create');
-            }}
-          />
-        ) : (
+        {created === null ? (
           <Button
             type="button"
             data-testid="open-create-api-key"
@@ -79,7 +69,23 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
           >
             {t('apiKeys.openCreate')}
           </Button>
-        )}
+        ) : null}
+        <Dialog open={created !== null} onOpenChange={(open) => { if (!open) setCreated(null); }}>
+          <DialogContent className="max-w-lg border-line bg-card text-ink">
+            {created ? (
+              <ApiKeyCreatedCard
+                name={created.name}
+                secret={created.key}
+                onDone={() => setCreated(null)}
+                onCreateAnother={() => {
+                  setCreated(null);
+                  createMutation.reset();
+                  setDialog('create');
+                }}
+              />
+            ) : null}
+          </DialogContent>
+        </Dialog>
         <Dialog open={dialog !== null} onOpenChange={(open) => { if (!open) close(); }}>
           <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto border-line bg-card text-ink">
             <DialogHeader>
