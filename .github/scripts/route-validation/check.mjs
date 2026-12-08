@@ -1,32 +1,25 @@
 #!/usr/bin/env node
 
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
-import { dirname, join, normalize } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { scanSource, MUTATING_METHODS } from './scan.mjs';
 import { exemptionProblem, parseTypedAllowlist } from '../cli/allowlist.mjs';
+import {
+  SOURCE_ROOTS,
+  MIN_REASON_LENGTH,
+  MAX_IMPORT_DEPTH,
+  selectSources,
+  resolveImport,
+  runAllowlistScan,
+} from '../cli/source-scan.mjs';
 
-export const SOURCE_ROOTS = ['apps/web/app/', 'apps/web/lib/'];
+export { SOURCE_ROOTS, MIN_REASON_LENGTH, MAX_IMPORT_DEPTH, selectSources };
 export const ALLOWLIST_PATH = '.github/scripts/route-validation/allowlist.json';
 export const EXEMPTION_KINDS = {
   'multipart-validated-by-helper': 'multipart body validated inside a helper that reads the form data',
   'query-and-params-only': 'handler reads only query string and route params, never the request body',
   'webhook-signature-verified': 'webhook handler verifies the provider signature before acting on the payload',
 };
-export const MIN_REASON_LENGTH = 20;
-export const MAX_IMPORT_DEPTH = 3;
-
-const SOURCE_FILE = /\.(ts|tsx)$/;
-const NOT_PRODUCTION = /(^|\/)__tests__\/|\.test\.(ts|tsx)$|(^|\/)database\.gen\.ts$/;
-
-export function selectSources(paths) {
-  return paths.filter(
-    (path) =>
-      SOURCE_ROOTS.some((root) => path.startsWith(root)) && SOURCE_FILE.test(path) && !NOT_PRODUCTION.test(path),
-  );
-}
-
 export function isRouteFile(file) {
   return file.startsWith('apps/web/app/api/') && file.endsWith('/route.ts');
 }
@@ -48,21 +41,6 @@ export function parseAllowlist(data) {
     identity: (entry) => `${entry.file} ${entry.method}`,
     duplicateLabel: (entry) => `${entry.method} ${entry.file}`,
   });
-}
-
-function resolveImport(fromFile, specifier, knownFiles) {
-  let base = null;
-  if (specifier.startsWith('@/')) base = `apps/web/${specifier.slice(2)}`;
-  else if (specifier.startsWith('.')) base = normalize(join(dirname(fromFile), specifier));
-  else return null;
-  const candidates = [
-    base,
-    `${base}.ts`,
-    `${base}.tsx`,
-    join(base, 'index.ts'),
-    join(base, 'index.tsx'),
-  ].map((candidate) => normalize(candidate));
-  return candidates.find((candidate) => knownFiles.has(candidate)) ?? null;
 }
 
 export function validatedFiles(scans) {
@@ -154,14 +132,11 @@ export function findViolations(scans, entries) {
 }
 
 export function run(root) {
-  const tracked = execFileSync('git', ['ls-files', 'apps/web/app', 'apps/web/lib'], {
-    cwd: root,
-    encoding: 'utf8',
-  })
-    .split('\n')
-    .filter(Boolean);
-  const scans = selectSources(tracked).map((file) => scanSource(file, readFileSync(join(root, file), 'utf8')));
-  const { entries, errors } = parseAllowlist(JSON.parse(readFileSync(join(root, ALLOWLIST_PATH), 'utf8')));
+  const { scans, entries, errors } = runAllowlistScan(root, {
+    scanSource,
+    parseAllowlist,
+    allowlistPath: ALLOWLIST_PATH,
+  });
   const violations = [
     ...errors.map((message) => ({ file: ALLOWLIST_PATH, line: 1, message })),
     ...findViolations(scans, entries),

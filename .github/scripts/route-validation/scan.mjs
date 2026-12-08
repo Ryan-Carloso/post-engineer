@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { callName, importsOf } from '../cli/source-scan.mjs';
 
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
 const ts = require('typescript');
@@ -8,26 +9,6 @@ export const MUTATING_METHODS = ['POST', 'PATCH', 'PUT'];
 export const VALIDATION_CALL = /^(validate|parse|check)[A-Z]/;
 export const BODY_READ_CALLS = new Set(['json', 'formData']);
 export const PARSE_CALLS = new Set(['safeParse', 'parse']);
-
-function callName(node) {
-  if (!ts.isCallExpression(node)) return null;
-  if (ts.isIdentifier(node.expression)) return node.expression.text;
-  if (ts.isPropertyAccessExpression(node.expression)) return node.expression.name.text;
-  return null;
-}
-
-function importsOf(source) {
-  const imports = [];
-  for (const statement of source.statements) {
-    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-      imports.push(statement.moduleSpecifier.text);
-    }
-    if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier)) {
-      imports.push(statement.moduleSpecifier.text);
-    }
-  }
-  return imports;
-}
 
 export function scanSource(file, text) {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
@@ -55,7 +36,7 @@ export function scanSource(file, text) {
 
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
-      const name = callName(node);
+      const name = callName(ts, node);
       const isPropertyCall = ts.isPropertyAccessExpression(node.expression);
       if (name !== null && VALIDATION_CALL.test(name)) validated = true;
       if (isPropertyCall && name !== null && PARSE_CALLS.has(name)) validated = true;
@@ -65,5 +46,5 @@ export function scanSource(file, text) {
   };
   visit(source);
 
-  return { file, methods, validated, hasBodyRead, imports: importsOf(source) };
+  return { file, methods, validated, hasBodyRead, imports: importsOf(ts, source) };
 }

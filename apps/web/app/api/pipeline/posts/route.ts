@@ -15,11 +15,11 @@ import { z } from 'zod';
 const createPipelinePostBodySchema = z.object({
   personaId: z.uuid(),
   title: z.string(),
-  description: z.string().refine((value) => value.trim() !== ''),
+  description: z.string().refine((description) => description.trim() !== ''),
   pinterestBoardId: z.string().nullable().optional(),
 });
 
-function parseCreatePipelinePostBody(body: unknown): { ok: true; value: z.infer<typeof createPipelinePostBodySchema> } | { ok: false; error: string } {
+function parseCreatePipelinePostBody(body: unknown): { ok: true; body: z.infer<typeof createPipelinePostBodySchema> } | { ok: false; error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return { ok: false, error: 'Body must be a JSON object.' };
   }
@@ -31,7 +31,7 @@ function parseCreatePipelinePostBody(body: unknown): { ok: true; value: z.infer<
     if (field === 'pinterestBoardId') return { ok: false, error: 'pinterestBoardId must be text.' };
     return { ok: false, error: 'personaId must be a persona id.' };
   }
-  return { ok: true, value: parsed.data };
+  return { ok: true, body: parsed.data };
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -72,7 +72,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (!parsedBody.ok) {
     return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
   }
-  const input = parsedBody.value;
+  const input = parsedBody.body;
   const supabase = createSupabaseServiceClient();
   const caller = await pipelineCaller(supabase, auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);

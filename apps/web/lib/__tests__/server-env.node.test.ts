@@ -24,7 +24,7 @@ describe('assertServerEnv', () => {
   });
 
   it('throws naming all missing variables when any are absent', () => {
-    expect(() => assertServerEnv({ NEXT_PUBLIC_SUPABASE_URL: 'x' } as NodeJS.ProcessEnv)).toThrow(
+    expect(() => assertServerEnv({ NEXT_PUBLIC_SUPABASE_URL: 'x' } as unknown as NodeJS.ProcessEnv)).toThrow(
       /SUPABASE_SERVICE_ROLE_KEY.*TOKEN_ENCRYPTION_KEY.*NEXT_PUBLIC_APP_URL/,
     );
   });

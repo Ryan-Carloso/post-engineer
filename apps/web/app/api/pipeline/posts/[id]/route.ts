@@ -24,7 +24,7 @@ const updatePipelinePostBodySchema = z.object({
   publishNow: z.unknown().optional(),
 });
 
-function parseUpdatePipelinePostBody(body: unknown): { ok: true; value: z.infer<typeof updatePipelinePostBodySchema> } | { ok: false; error: string } {
+function parseUpdatePipelinePostBody(body: unknown): { ok: true; body: z.infer<typeof updatePipelinePostBodySchema> } | { ok: false; error: string } {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     return { ok: false, error: 'Body must be a JSON object.' };
   }
@@ -32,7 +32,7 @@ function parseUpdatePipelinePostBody(body: unknown): { ok: true; value: z.infer<
   if (!parsed.success) {
     return { ok: false, error: 'status is not a pipeline status.' };
   }
-  return { ok: true, value: parsed.data };
+  return { ok: true, body: parsed.data };
 }
 
 function decodePostId(raw: string): string | null {
@@ -67,7 +67,7 @@ async function patchHandler(
   if (!parsedBody.ok) {
     return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
   }
-  const input = parsedBody.value;
+  const input = parsedBody.body;
   const supabase = createSupabaseServiceClient();
   const caller = await pipelineCaller(supabase, auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);

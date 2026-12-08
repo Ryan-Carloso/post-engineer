@@ -18,7 +18,10 @@ const patchApiKeyBodySchema = z.object({
   personas: z.unknown().optional(),
 });
 
-function parsePatchApiKeyBody(input: Record<string, unknown>): Record<string, unknown> | NextResponse {
+function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextResponse {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+  }
   const parsed = patchApiKeyBodySchema.safeParse(input);
   if (parsed.success) return parsed.data as Record<string, unknown>;
   const field = parsed.error.issues[0]?.path[0];
@@ -97,10 +100,7 @@ async function patchHandler(
   } catch {
     return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
   }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
-  }
-  const parsedInput = parsePatchApiKeyBody(body as Record<string, unknown>);
+  const parsedInput = parsePatchApiKeyBody(body);
   if (parsedInput instanceof NextResponse) return parsedInput;
   const input = parsedInput;
 

@@ -18,8 +18,8 @@ create function pg_temp.slot(p_id uuid, p_user uuid, p_schedule uuid, p_status t
 returns void
 language sql
 as $$
-  insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, publish_not_before, title, media_kind, media_ref)
-  values (p_id, p_schedule, p_user, p_slot_at, p_status, p_not_before, 'title', 'upload', p_id::text);
+  insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, publish_not_before, title, description, media_kind, media_ref)
+  values (p_id, p_schedule, p_user, p_slot_at, p_status, p_not_before, 'title', 'description', 'upload', p_id::text);
 $$;
 
 insert into public.user_profiles (id, subscription_status, access_until)

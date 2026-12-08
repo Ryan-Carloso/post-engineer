@@ -38,6 +38,20 @@ function parseCreateApiKeyBody(rawBody: unknown): { ok: true; body: CreateKeyBod
   return { ok: true, body: parsed.data as CreateKeyBody };
 }
 
+async function readCreateApiKeyBody(request: Request): Promise<CreateKeyBody | NextResponse> {
+  let rawBody: unknown;
+  try {
+    rawBody = await request.json();
+  } catch {
+    return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
+  }
+  const parsedBody = parseCreateApiKeyBody(rawBody);
+  if (!parsedBody.ok) {
+    return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
+  }
+  return parsedBody.body;
+}
+
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -157,17 +171,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
     );
   }
 
-  let rawBody: unknown;
-  try {
-    rawBody = await request.json();
-  } catch {
-    return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
-  }
-  const parsedBody = parseCreateApiKeyBody(rawBody);
-  if (!parsedBody.ok) {
-    return NextResponse.json({ success: false, error: parsedBody.error }, { status: 400 });
-  }
-  const body = parsedBody.body;
+  const bodyOrError = await readCreateApiKeyBody(request);
+  if (bodyOrError instanceof NextResponse) return bodyOrError;
+  const body = bodyOrError;
 
   if (body.personas !== undefined) {
     return createWithGrants(auth.userId, body);
