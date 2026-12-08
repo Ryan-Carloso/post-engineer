@@ -45,15 +45,19 @@ export function WizardFinishStep() {
   const goTo = useOnboardingWizardStore((s) => s.goTo);
   const accountsQuery = useSocialAccountsQuery();
 
-  const labels = Array.from(
-    new Set(
-      (accountsQuery.data?.accounts ?? []).flatMap((account) =>
-        isSocialProvider(account.provider) && account.status !== 'error'
-          ? [PROVIDER_LABELS[account.provider]]
-          : [],
-      ),
-    ),
-  );
+  const accounts = accountsQuery.data?.accounts;
+  const labels =
+    accounts === undefined
+      ? []
+      : Array.from(
+          new Set(
+            accounts.flatMap((account) =>
+              isSocialProvider(account.provider) && account.status !== 'error'
+                ? [PROVIDER_LABELS[account.provider]]
+                : [],
+            ),
+          ),
+        );
   const hasAccount = labels.length > 0;
   const unknown = accountsQuery.isError && accountsQuery.data === undefined;
 

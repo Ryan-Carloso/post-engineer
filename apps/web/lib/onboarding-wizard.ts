@@ -29,7 +29,8 @@ export function readOnboardingWizardSeen(): boolean {
 function markOnboardingWizardSeenLocally(): void {
   try {
     window.localStorage.setItem(ONBOARDING_WIZARD_SEEN_KEY, '1');
-  } catch {
+  } catch (error) {
+    logClientError('[onboarding] seen-flag local write failed', error);
   }
 }
 
