@@ -333,6 +333,19 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
     });
 
+    it('closes the success dialog on escape so the secret does not stay on screen', () => {
+      render(<ApiKeysSection />);
+      openCreate();
+      fillName('Integração');
+      grantPersona('persona-a');
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('raw-api-key-value')).not.toBeInTheDocument();
+      expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
+    });
+
     it('does not hand the secret to the page callback', () => {
       const onKeyCreated = vi.fn();
       render(<ApiKeysSection onKeyCreated={onKeyCreated} />);
