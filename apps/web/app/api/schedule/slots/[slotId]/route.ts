@@ -114,17 +114,17 @@ async function deleteHandler(
   return NextResponse.json({ success: true });
 }
 
-type TextFieldResult = { ok: true; value: string } | { ok: false; error: string };
+type TextFieldResult = { ok: true; text: string } | { ok: false; error: string };
 
 function parseTextField(raw: unknown, field: string, maxLength: number): TextFieldResult | undefined {
   if (raw === undefined) return undefined;
   if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, error: `${field} must be a non-empty string.` };
-  const value = raw.trim();
-  if (value.length > maxLength) return { ok: false, error: `${field} must be at most ${maxLength} characters.` };
-  return { ok: true, value };
+  const text = raw.trim();
+  if (text.length > maxLength) return { ok: false, error: `${field} must be at most ${maxLength} characters.` };
+  return { ok: true, text };
 }
 
-type SlotAtResult = { ok: true; value: string } | { ok: false; status: number; error: string };
+type SlotAtResult = { ok: true; isoSlotAt: string } | { ok: false; status: number; error: string };
 
 function parseSlotAt(raw: unknown, publishMode: string): SlotAtResult | undefined {
   if (raw === undefined) return undefined;
@@ -137,7 +137,7 @@ function parseSlotAt(raw: unknown, publishMode: string): SlotAtResult | undefine
   }
   const window = validateScheduleWindow(raw);
   if (!window.ok) return { ok: false, status: 400, error: window.error };
-  return { ok: true, value: new Date(raw).toISOString() };
+  return { ok: true, isoSlotAt: new Date(raw).toISOString() };
 }
 
 type SlotUpdatePatch = {
@@ -254,19 +254,19 @@ async function patchHandler(
   if (parsedDescription !== undefined && !parsedDescription.ok) {
     return apiErrorResponse(400, parsedDescription.error, { route: 'PATCH /api/schedule/slots' });
   }
-  const description = parsedDescription?.value;
+  const description = parsedDescription?.text;
   if (description !== undefined) patch.description = description;
   const parsedTitle = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
   if (parsedTitle !== undefined && !parsedTitle.ok) {
     return apiErrorResponse(400, parsedTitle.error, { route: 'PATCH /api/schedule/slots' });
   }
-  const title = parsedTitle?.value;
+  const title = parsedTitle?.text;
   if (title !== undefined) patch.title = title;
   const parsedSlotAt = parseSlotAt(rawSlotAt, publishMode);
   if (parsedSlotAt !== undefined && !parsedSlotAt.ok) {
     return apiErrorResponse(parsedSlotAt.status, parsedSlotAt.error, { route: 'PATCH /api/schedule/slots' });
   }
-  const slotAt = parsedSlotAt?.value;
+  const slotAt = parsedSlotAt?.isoSlotAt;
   if (slotAt !== undefined) {
     patch.slot_at = slotAt;
     if (slot.status === 'failed' || slot.status === 'expired') {
