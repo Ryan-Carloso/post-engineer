@@ -45,6 +45,10 @@ vi.mock('@/lib/api-approval', () => ({
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
+vi.mock('@/lib/api-replace-media', () => ({
+  useReplaceSlotMediaMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+}));
+
 vi.mock('@/lib/access-query', () => ({
   useAccessQuery: vi.fn(() => ({ data: { active: true, endsAt: '2030-01-01T00:00:00.000Z', reason: 'beta' } })),
 }));
@@ -485,6 +489,32 @@ describe('PostDetailPage', () => {
 
     expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeDisabled();
+  });
+
+  it('offers replace media when the failure left expired media', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        title: 'Failed topic',
+        error: 'Media gone',
+        retry: 'media_expired',
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByTestId('detail-replace-media')).toBeInTheDocument();
+    expect(screen.queryByTestId('detail-retry')).not.toBeInTheDocument();
+  });
+
+  it('lets a failed slot edit title and first comment', () => {
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.editFirstComment' })).toBeInTheDocument();
   });
 
   it('redirects back to /posts after a successful deletion', async () => {

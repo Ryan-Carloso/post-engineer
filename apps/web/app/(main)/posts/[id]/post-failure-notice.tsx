@@ -3,8 +3,14 @@
 import Link from 'next/link';
 import { CalendarPlus, RotateCcw, TriangleAlert } from 'lucide-react';
 
+import { useRef, useState } from 'react';
+import { Upload } from 'lucide-react';
+
 import { Button } from '@/components/ui/button';
 import { useRetrySlotMutation } from '@/lib/api-approval';
+import { useReplaceSlotMediaMutation } from '@/lib/api-replace-media';
+import { resolveMediaContentType } from '@/lib/post-composer/compose';
+import { uploadMediaFile } from '@/lib/post-composer/request';
 import { useI18n } from '@/lib/i18n/provider';
 import { FAILED_MEDIA_RETENTION_DAYS } from '@/lib/publisher/media-retention';
 import type { PublishUserNotice } from '@/lib/publish-user-notice';
@@ -12,6 +18,71 @@ import { NEW_POST_HREF } from '../day-section';
 import { PublishAccountNotices } from '../publish-user-notice';
 
 type SlotRetry = 'available' | 'media_expired' | null;
+
+const ReplaceMediaControl = ({ slotId }: { slotId: string }) => {
+  const { t } = useI18n();
+  const replace = useReplaceSlotMediaMutation();
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [percent, setPercent] = useState<number | null>(null);
+  const [failed, setFailed] = useState(false);
+
+  const handleFile = async (file: File | undefined): Promise<void> => {
+    if (file === undefined) return;
+    const contentType = resolveMediaContentType(file);
+    if (contentType === null) {
+      setFailed(true);
+      return;
+    }
+    setFailed(false);
+    setPercent(0);
+    try {
+      const uploaded = await uploadMediaFile(file, contentType, setPercent);
+      replace.mutate(
+        { slotId, uploadId: uploaded.uploadId },
+        {
+          onError: () => setFailed(true),
+          onSettled: () => setPercent(null),
+        },
+      );
+    } catch {
+      setFailed(true);
+      setPercent(null);
+    }
+  };
+
+  return (
+    <div className="mt-3">
+      <input
+        ref={inputRef}
+        type="file"
+        accept="video/mp4,video/quicktime,image/jpeg,image/png"
+        className="hidden"
+        aria-label={t('posts.replaceMedia')}
+        onChange={(event) => {
+          void handleFile(event.target.files?.[0]);
+          event.target.value = '';
+        }}
+      />
+      <Button
+        type="button"
+        size="sm"
+        data-testid="detail-replace-media"
+        onClick={() => inputRef.current?.click()}
+        disabled={percent !== null || replace.isPending}
+      >
+        <Upload className="size-4" aria-hidden />
+        {percent !== null || replace.isPending
+          ? t('posts.replaceMediaUploading', { percent: percent ?? 100 })
+          : t('posts.replaceMedia')}
+      </Button>
+      {(failed || replace.isError) && (
+        <p className="mt-2 text-sm text-destructive" role="alert">
+          {t('posts.replaceMediaError')}
+        </p>
+      )}
+    </div>
+  );
+};
 
 export function PostFailureNotice({
   slotId,
@@ -76,11 +147,15 @@ export function PostFailureNotice({
           ) : (
             <>
               {retry === 'media_expired' && (
-                <p data-testid="detail-retry-expired" className="mt-2 text-xs text-ink-soft">
-                  {t('posts.retryMediaExpired')}
-                </p>
+                <>
+                  <p data-testid="detail-retry-expired" className="mt-2 text-xs text-ink-soft">
+                    {t('posts.retryMediaExpired')}
+                  </p>
+                  <p className="mt-2 text-xs text-ink-soft">{t('posts.replaceMediaHint')}</p>
+                  <ReplaceMediaControl slotId={slotId} />
+                </>
               )}
-              <Button asChild size="sm" className="mt-3">
+              <Button asChild size="sm" variant="outline" className="mt-3">
                 <Link href={NEW_POST_HREF}>
                   <CalendarPlus className="size-4" aria-hidden />
                   {t('posts.cardScheduleAgain')}

@@ -1,0 +1,122 @@
+import { NextResponse } from 'next/server';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { apiErrorResponse } from '@/lib/api-error';
+import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { personaScopeOf } from '@/lib/post-detail';
+import { resolveSlotUuid } from '@/lib/schedule-slot-id';
+import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { assertAccessActive } from '@/lib/access';
+import { logger } from '@/lib/logger';
+import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
+import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
+import { loadOwnedSlot, type SlotRouteContext } from '../owned-slot';
+
+const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function readUploadId(request: Request): Promise<string | NextResponse> {
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return apiErrorResponse(400, 'Request body must be valid JSON.', { route: ROUTE });
+  }
+  const uploadId = (body as { uploadId?: unknown } | null)?.uploadId;
+  if (typeof uploadId !== 'string' || !UUID_PATTERN.test(uploadId)) {
+    return apiErrorResponse(400, 'uploadId must be a UUID.', { route: ROUTE, field: 'uploadId' });
+  }
+  return uploadId;
+}
+
+function replacePatch(slot: { slot_at: string }, contentType: string, uploadId: string) {
+  return {
+    media_kind: 'upload',
+    media_ref: uploadId,
+    media_content_type: contentType,
+    thumbnail_upload_id: null,
+    status: 'ready',
+    error: null,
+    publish_attempts: 0,
+    media_claimed_at: null,
+    media_expires_at: null,
+    publish_not_before: null,
+    slot_at: slot.slot_at,
+  };
+}
+
+async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession(request);
+  if (authError || !auth) return authError;
+  const limited = await applyRateLimit(request, RATE_LIMITS.slotWrite, auth.userId);
+  if (limited) return limited;
+  const slotId = resolveSlotUuid((await context.params).slotId);
+  if (slotId === null) return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
+
+  const parsedUploadId = await readUploadId(request);
+  if (parsedUploadId instanceof NextResponse) return parsedUploadId;
+  const uploadId = parsedUploadId;
+
+  const supabase =
+    auth.isApiKey === true || auth.isOAuth === true ? createSupabaseServiceClient() : await createSupabaseServerClient();
+  const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
+  if ('error' in owned) return owned.error;
+  const { slot } = owned;
+  const replaceable = slot.status === 'failed' || slot.status === 'expired';
+  if (!replaceable) {
+    return apiErrorResponse(409, 'Only a failed or expired post can have its media replaced.', {
+      route: ROUTE,
+      metadata: { status: slot.status },
+    });
+  }
+  const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
+  if (blocked) return blocked;
+
+  const store = createSupabaseVideoUploadStore();
+  let uploadRow;
+  try {
+    uploadRow = await loadReadyVideoUpload(store, auth.userId, uploadId, new Date());
+  } catch (error) {
+    if (error instanceof ExistingMediaError) {
+      return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code, field: 'uploadId' });
+    }
+    throw error;
+  }
+  const extended = await store.updateUpload(uploadRow.id, 'ready', {
+    expires_at: new Date(Date.parse(slot.slot_at) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+  });
+  if (!extended) {
+    return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
+      route: ROUTE,
+      code: ERROR_CODES.VIDEO_UPLOAD_CONSUMED,
+      field: 'uploadId',
+    });
+  }
+
+  const contentType = uploadRow.declared_content_type ?? uploadRow.detected_content_type ?? 'video/mp4';
+  const { slot_at: _slotAt, ...patch } = replacePatch(slot, contentType, uploadRow.id);
+  const { error: updateError } = await createSupabaseServiceClient()
+    .from('scheduled_posts')
+    .update(patch)
+    .eq('id', slot.id)
+    .eq('user_id', auth.userId)
+    .in('status', [slot.status])
+    .select('id')
+    .single();
+  if (updateError) {
+    if ((updateError as { code?: string }).code === 'PGRST116') {
+      return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', { route: ROUTE });
+    }
+    logger.error('[api/schedule/slots] replace media failed', updateError, { slotId, userId: auth.userId });
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route: ROUTE,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+  return NextResponse.json({ success: true, status: 'ready' });
+}
+
+export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

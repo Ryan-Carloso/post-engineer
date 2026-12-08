@@ -265,7 +265,8 @@ export const SlotDetail = ({
   const [armed, setArmed] = useState(false);
   const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
 
-  const canEdit = slot.status === 'ready';
+  const canEdit =
+    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const canDelete =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
   const mutationError =
@@ -291,7 +292,7 @@ export const SlotDetail = ({
   const failureNode = (
     <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
   );
-  const descriptionNode = <DescriptionSection description={slot.description} />;
+  const descriptionNode = <DescriptionSection description={slot.description} slotId={slot.id} canEdit={canEdit} />;
   const firstCommentNode = (
     <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} />
   );

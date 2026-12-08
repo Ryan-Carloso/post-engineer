@@ -804,6 +804,64 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(response.status).toBe(404);
     expect(client.calls.some((call) => call.op === 'update')).toBe(false);
   });
+
+  const planValidFailedSlot = {
+    id: 'slot-1',
+    schedule_id: 's1',
+    status: 'failed',
+    title: 'Old',
+    description: 'D',
+    media_kind: 'upload',
+    media_ref: 'upload-1',
+    youtube_tags: null,
+    youtube_privacy: null,
+  };
+  const planValidSchedule = {
+    id: 's1',
+    user_id: USER_ID,
+    persona_id: null,
+    providers: ['youtube'],
+    youtube_account_ids: ['UC1'],
+    pinterest_board_id: null,
+  };
+
+  it('updates the title of a failed slot without changing its queue status', async () => {
+    const client = mockSlotsClient({
+      slot: planValidFailedSlot,
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { title: 'Fixed title' });
+
+    expect(response.status).toBe(200);
+    expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ title: 'Fixed title' });
+    expect(client.calls.find((c) => c.op === 'in')?.args?.[1]).toEqual(['failed']);
+  });
+
+  it('re-queues a failed slot when its scheduled time moves', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: planValidFailedSlot,
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(200);
+    expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({
+      slot_at: slotAt,
+      status: 'ready',
+      error: null,
+      publish_attempts: 0,
+      media_claimed_at: null,
+      media_expires_at: null,
+      publish_not_before: null,
+    });
+  });
 });
 
 const SLOT_DETAIL_ROW = {
