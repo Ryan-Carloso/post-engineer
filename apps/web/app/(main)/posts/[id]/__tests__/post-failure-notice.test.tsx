@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -13,8 +13,16 @@ const retryState = vi.hoisted(() => ({ isPending: false, isError: false, mutate:
 vi.mock('@/lib/api-approval', () => ({
   useRetrySlotMutation: () => retryState,
 }));
+const replaceState = vi.hoisted(() => ({ isPending: false, isError: false, mutate: vi.fn() }));
 vi.mock('@/lib/api-replace-media', () => ({
-  useReplaceSlotMediaMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+  useReplaceSlotMediaMutation: () => replaceState,
+}));
+const uploadState = vi.hoisted(() => ({ upload: vi.fn(), contentType: null as string | null }));
+vi.mock('@/lib/post-composer/request', () => ({
+  uploadMediaFile: (...args: unknown[]) => uploadState.upload(...args),
+}));
+vi.mock('@/lib/post-composer/compose', () => ({
+  resolveMediaContentType: () => uploadState.contentType,
 }));
 
 import { PostFailureNotice } from '../post-failure-notice';
@@ -24,6 +32,11 @@ describe('PostFailureNotice', () => {
     retryState.isPending = false;
     retryState.isError = false;
     retryState.mutate.mockReset();
+    replaceState.isPending = false;
+    replaceState.isError = false;
+    replaceState.mutate.mockReset();
+    uploadState.upload.mockReset();
+    uploadState.contentType = 'video/mp4';
   });
 
   it('offers Try again as the action of a failed post whose media is kept, with the retention days', () => {
@@ -92,5 +105,34 @@ describe('PostFailureNotice', () => {
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('posts.userNoticeReconnect');
+  });
+
+  it('uploads the picked file and binds the new upload to the slot', async () => {
+    uploadState.upload.mockResolvedValue({ uploadId: 'upload-1' });
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="media_expired" />);
+
+    const file = new File(['clip'], 'clip.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByLabelText('posts.replaceMedia'), { target: { files: [file] } });
+
+    await screen.findByRole('button', { name: /posts\.replaceMedia/ });
+    expect(uploadState.upload).toHaveBeenCalledWith(file, 'video/mp4', expect.any(Function));
+    await waitFor(() =>
+      expect(replaceState.mutate).toHaveBeenCalledWith(
+        { slotId: 'slot-1', uploadId: 'upload-1' },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('never uploads a file whose type is not media', () => {
+    uploadState.contentType = null;
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="media_expired" />);
+
+    const file = new File(['notes'], 'notes.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('posts.replaceMedia'), { target: { files: [file] } });
+
+    expect(uploadState.upload).not.toHaveBeenCalled();
+    expect(replaceState.mutate).not.toHaveBeenCalled();
+    expect(screen.getByText('posts.replaceMediaError')).toBeInTheDocument();
   });
 });
