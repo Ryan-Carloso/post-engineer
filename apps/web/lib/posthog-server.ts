@@ -1,4 +1,4 @@
-import { getTelemetryEnvironment, resolveHost } from './posthog-config';
+import { getTelemetryEnvironment, resolveHost, shouldSendTelemetry } from './posthog-config';
 
 const SERVER_DISTINCT_ID = 'post-engineer-server';
 
@@ -29,6 +29,7 @@ function warnOnce(message: string): void {
 
 function getConfig(): { key: string; host: string } | null {
   if (typeof window !== 'undefined') return null;
+  if (!shouldSendTelemetry()) return null;
   const key = process.env.POSTHOG_API_KEY ?? process.env.NEXT_PUBLIC_POSTHOG_KEY;
   if (!key) {
     warnOnce('[posthog] POSTHOG_API_KEY / NEXT_PUBLIC_POSTHOG_KEY not set — PostHog telemetry disabled');

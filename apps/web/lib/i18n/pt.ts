@@ -92,6 +92,7 @@ export const ptDictionary = {
     approvalApprove: 'Aprovar',
     approvalExpired: 'A hora marcada passou — escolhe uma nova hora e aprova depois.',
     approvalApproveError: 'Não foi possível aprovar esta publicação. Tenta novamente.',
+    approvalMediaGone: 'A mídia desta publicação não está mais disponível. Apaga-a e envia a mídia de novo.',
     approvalMediaVideo: 'Vídeo',
   },
   publishing: {

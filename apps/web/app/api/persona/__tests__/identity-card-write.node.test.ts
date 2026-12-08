@@ -1,6 +1,8 @@
 import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
   return { ...actual, after: (callback: () => unknown) => { void Promise.resolve().then(() => callback()); } };
@@ -51,23 +53,31 @@ function observedOutput(): string {
 
 const DB_ROW_SENTINEL = 'fake-row-sentinel-9c41';
 
-function dbFailure(): { message: string; details: string; hint: null; code: string } {
+function dbFailure(constraint = 'personas_identity_card_object_check', code = '23514'): {
+  message: string;
+  details: string;
+  hint: null;
+  code: string;
+} {
   return {
-    message: 'new row for relation "personas" violates check constraint "personas_identity_card_object_check"',
+    message: `new row for relation "personas" violates check constraint "${constraint}"`,
     details: `Failing row contains (persona-uuid-1, Maria, {"identity": {"face": {"eyes": "${DB_ROW_SENTINEL}"}}}).`,
     hint: null,
-    code: '23514',
+    code,
   };
 }
 
-function mockSupabase(options: { failWrite?: boolean } = {}) {
+function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?: string; message?: string | null } = {}) {
   const inserted: Array<Record<string, unknown>> = [];
   const updated: Array<Record<string, unknown>> = [];
+  const removed: string[][] = [];
+  const base = options.failWrite === true ? dbFailure(options.constraint, options.code) : null;
+  const failure = base !== null && options.message !== undefined ? { ...base, message: options.message } : base;
   const personas = {
     insert: vi.fn((values: Record<string, unknown>) => {
       inserted.push(values);
       return { select: vi.fn(() => ({ single: vi.fn(async () => (
-        options.failWrite === true ? { data: null, error: dbFailure() } : { data: { id: 'persona-uuid-1' }, error: null }
+        failure !== null ? { data: null, error: failure } : { data: { id: 'persona-uuid-1' }, error: null }
       )) })) };
     }),
     select: vi.fn(() => ({
@@ -83,7 +93,7 @@ function mockSupabase(options: { failWrite?: boolean } = {}) {
     })),
     update: vi.fn((values: Record<string, unknown>) => {
       updated.push(values);
-      return { eq: vi.fn(() => ({ eq: vi.fn(async () => ({ error: options.failWrite === true ? dbFailure() : null })) })) };
+      return { eq: vi.fn(() => ({ eq: vi.fn(async () => ({ error: failure })) })) };
     }),
   };
   const socialAccounts = {
@@ -97,7 +107,15 @@ function mockSupabase(options: { failWrite?: boolean } = {}) {
   };
   const client = {
     auth: { getUser: vi.fn(async () => ({ data: { user: { id: USER_ID } }, error: null })) },
-    storage: { from: vi.fn(() => ({ upload: vi.fn(async () => ({ data: {}, error: null })), remove: vi.fn(async () => ({ error: null })) })) },
+    storage: {
+      from: vi.fn(() => ({
+        upload: vi.fn(async () => ({ data: {}, error: null })),
+        remove: vi.fn(async (paths: string[]) => {
+          removed.push(paths);
+          return { error: null };
+        }),
+      })),
+    },
     from: vi.fn((table: string) => {
       if (table === 'personas') return personas;
       if (table === 'social_accounts') return socialAccounts;
@@ -107,18 +125,23 @@ function mockSupabase(options: { failWrite?: boolean } = {}) {
   vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
   vi.mocked(requireSupabaseSession).mockResolvedValue({ auth: { userId: USER_ID, accessToken: 't' }, error: null });
-  return { inserted, updated };
+  return { inserted, updated, removed };
 }
 
-function createRequest(card?: string): Request {
+function pngPhoto(): File {
+  return new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47])], 'face.png', { type: 'image/png' });
+}
+
+function createRequest(card?: string, photo?: File): Request {
   const formData = new FormData();
   formData.set('name', 'Maria');
   formData.set('publishingAccounts', JSON.stringify({ youtube: ['acct-1'] }));
   if (card !== undefined) formData.set('identityCard', card);
+  if (photo !== undefined) formData.set('photo', photo);
   return new Request('http://localhost/api/persona', { method: 'POST', body: formData });
 }
 
-function patchRequest(fields: Record<string, string>): Request {
+function patchRequest(fields: Record<string, string | File>): Request {
   const formData = new FormData();
   for (const [key, value] of Object.entries(fields)) formData.set(key, value);
   return new Request('http://localhost/api/persona?personaId=persona-uuid-1', { method: 'PATCH', body: formData });
@@ -239,25 +262,95 @@ describe('identity card privacy on the persona routes', () => {
 });
 
 describe('persona DB failures keep the failing row out of every sink', () => {
-  it('POST insert failure answers 500 and never emits the row details', async () => {
+  it('POST check violation answers 400 and never emits the row details', async () => {
     mockSupabase({ failWrite: true });
     const res = await POST(createRequest(JSON.stringify(cardWithSentinel())));
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
+    const body = await res.json() as { error: string; code: string };
+    expect(body.error).toBe('identityCard: must be an object');
+    expect(body.code).toBe('VALIDATION_FAILED');
     expect(spies.some((spy) => spy.mock.calls.length > 0)).toBe(true);
     expect(observedOutput()).toContain('23514');
     expect(observedOutput()).not.toContain(DB_ROW_SENTINEL);
     expect(observedOutput()).not.toContain('Failing row contains');
-    expect(JSON.stringify(await res.json())).not.toContain(DB_ROW_SENTINEL);
+    expect(JSON.stringify(body)).not.toContain(DB_ROW_SENTINEL);
+    expect(JSON.stringify(body)).not.toContain('violates check constraint');
   });
 
-  it('PATCH update failure answers 500 and never emits the row details', async () => {
+  it('PATCH check violation answers 400 and never emits the row details', async () => {
     mockSupabase({ failWrite: true });
     const res = await PATCH(patchRequest({ identityCard: JSON.stringify(cardWithSentinel()) }));
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(400);
+    const body = await res.json() as { error: string; code: string };
+    expect(body.error).toBe('identityCard: must be an object');
+    expect(body.code).toBe('VALIDATION_FAILED');
     expect(spies.some((spy) => spy.mock.calls.length > 0)).toBe(true);
     expect(observedOutput()).toContain('23514');
     expect(observedOutput()).not.toContain(DB_ROW_SENTINEL);
     expect(observedOutput()).not.toContain('Failing row contains');
-    expect(JSON.stringify(await res.json())).not.toContain(DB_ROW_SENTINEL);
+    expect(JSON.stringify(body)).not.toContain(DB_ROW_SENTINEL);
+    expect(JSON.stringify(body)).not.toContain('violates check constraint');
+  });
+});
+
+describe('persona check violations name the constraint that failed', () => {
+  it('rolls the uploaded photo back when a 23514 insert returns 400', async () => {
+    const { removed } = mockSupabase({ failWrite: true });
+    const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD), pngPhoto()));
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toBe('identityCard: must be an object');
+    expect(removed.some((paths) => paths.some((path) => path.endsWith('/photo.png')))).toBe(true);
+  });
+
+  it.each([
+    ['personas_visual_identity_check', 'A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.'],
+    ['personas_bible_object_check', 'bible: must be an object'],
+    ['personas_cta_type_check', 'A persona value is not allowed.'],
+  ])('POST 23514 on %s returns 400 with that constraint\'s message', async (constraint, message) => {
+    mockSupabase({ failWrite: true, constraint });
+    const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD)));
+    expect(res.status).toBe(400);
+    const body = JSON.stringify(await res.json());
+    expect(body).toContain(message);
+    expect(body).not.toContain('identityCard');
+    expect(body).not.toContain('violates check constraint');
+    expect(body).not.toContain(DB_ROW_SENTINEL);
+  });
+
+  it('PATCH 23514 on the visual identity check does not blame the identity card', async () => {
+    mockSupabase({ failWrite: true, constraint: 'personas_visual_identity_check' });
+    const res = await PATCH(patchRequest({ name: 'Nova' }));
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toBe('A persona cannot have both a photo and an avatar. Upload a new photo to replace the avatar.');
+  });
+
+  it.each([
+    ['names no constraint', 'check violation'],
+    ['has no message', null],
+  ])('answers the generic 400 when the database error %s', async (_case, message) => {
+    mockSupabase({ failWrite: true, message });
+    const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD)));
+    expect(res.status).toBe(400);
+    expect(await errorOf(res)).toBe('A persona value is not allowed.');
+    expect(observedOutput()).toContain('23514');
+  });
+
+  it('rolls the replacement photo back when a 23514 update returns 400', async () => {
+    const { removed } = mockSupabase({ failWrite: true });
+    const res = await PATCH(patchRequest({ photo: pngPhoto() }));
+    expect(res.status).toBe(400);
+    expect(removed.some((paths) => paths.some((path) => path.endsWith('.png')))).toBe(true);
+  });
+
+  it.each(['POST', 'PATCH'] as const)('a non-23514 %s failure stays 500', async (method) => {
+    mockSupabase({ failWrite: true, code: '23505' });
+    const res = method === 'POST'
+      ? await POST(createRequest(JSON.stringify(FIXTURE_CARD)))
+      : await PATCH(patchRequest({ name: 'Nova' }));
+    expect(res.status).toBe(500);
+    const body = await res.json() as { error: string };
+    expect(body.error).toBe(method === 'POST' ? 'Failed to create persona.' : 'Failed to update persona.');
+    expect(JSON.stringify(body)).not.toContain(DB_ROW_SENTINEL);
+    expect(JSON.stringify(body)).not.toContain('23505');
   });
 });

@@ -10,10 +10,12 @@ import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
 import { LOCALES } from '@/lib/i18n';
 import VersionBadge from '@/components/ui/version-badge';
+import { shouldSendTelemetry } from '@/lib/posthog-config';
 import { KeyIcon, ProfileIcon } from '@/lib/ui';
 import posthog from 'posthog-js';
 
 function resetBrowserIdentity(): void {
+  if (!shouldSendTelemetry()) return;
   try {
     posthog.reset();
   } catch (error: unknown) {

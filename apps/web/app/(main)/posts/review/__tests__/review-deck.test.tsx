@@ -2,6 +2,8 @@ import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ScheduledSlot } from '@/lib/api';
+import { HttpStatusError } from '@/lib/errors';
+import { enDictionary, ptDictionary } from '@/lib/i18n';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -99,6 +101,8 @@ describe('ReviewDeck', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     vi.clearAllMocks();
+    approveMutate.mockReset();
+    rejectMutate.mockReset();
     queueState.slots = [];
     queueState.count = 0;
     queueState.isLoading = false;
@@ -256,6 +260,125 @@ describe('ReviewDeck', () => {
 
     expect(screen.getByText('posts.loadError')).toBeInTheDocument();
     expect(screen.queryByTestId('review-card')).toBeNull();
+  });
+
+  function failMutation(mutate: typeof approveMutate, error: Error) {
+    mutate.mockImplementation((_slotId: string, options?: { onError?: (failure: Error) => void }) => {
+      options?.onError?.(error);
+    });
+  }
+
+  const MEDIA_GONE_CODES = ['VIDEO_UPLOAD_CONSUMED', 'VIDEO_UPLOAD_NOT_FOUND', 'VIDEO_UPLOAD_FILE_MISSING'] as const;
+  const RAW = 'RAW_SERVER_MESSAGE_SHOULD_NOT_RENDER';
+
+  it.each(MEDIA_GONE_CODES)('shows the reject hint when the failed approve for %s is the active card', (code) => {
+    queueState.slots = [slot({ id: 'slot-a' }), slot({ id: 'slot-b' })];
+    queueState.count = 2;
+    failMutation(approveMutate, new HttpStatusError(RAW, 409, code));
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(screen.getByTestId('review-card')).toHaveAttribute('data-slot-id', 'slot-a');
+    expect(screen.getByTestId('review-error').textContent).toBe('posts.reviewMediaGone');
+    expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+  });
+
+  it('shows the expired copy when the active card approve failed with SLOT_EXPIRED', () => {
+    queueState.slots = [slot({ id: 'slot-a' })];
+    queueState.count = 1;
+    failMutation(approveMutate, new HttpStatusError(RAW, 409, 'SLOT_EXPIRED'));
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(screen.getByTestId('review-error').textContent).toBe('posts.approvalExpired');
+    expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['an unknown code', new HttpStatusError(RAW, 500, 'INTERNAL_ERROR')],
+    ['no code', new HttpStatusError(RAW, 500)],
+    ['a TypeError', new TypeError('Failed to fetch')],
+  ])('shows the generic approve error when the active card fails with %s', (_name, error) => {
+    queueState.slots = [slot({ id: 'slot-a' })];
+    queueState.count = 1;
+    failMutation(approveMutate, error);
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(screen.getByTestId('review-error').textContent).toBe('posts.approvalApproveError');
+    expect(screen.queryByText(RAW)).not.toBeInTheDocument();
+    expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
+  });
+
+  it('keeps the generic review error when a rejection fails', () => {
+    queueState.slots = [slot({ id: 'slot-a' })];
+    queueState.count = 1;
+    failMutation(rejectMutate, new HttpStatusError(RAW, 409, 'VIDEO_UPLOAD_CONSUMED'));
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-reject'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(screen.getByTestId('review-card')).toHaveAttribute('data-slot-id', 'slot-a');
+    expect(screen.getByTestId('review-error').textContent).toBe('posts.reviewError');
+  });
+
+  it('does not show a later slot media-gone hint over the active card', () => {
+    queueState.slots = [slot({ id: 'slot-a', title: 'A' }), slot({ id: 'slot-b', title: 'B' })];
+    queueState.count = 2;
+    failMutation(approveMutate, new HttpStatusError(RAW, 409, 'VIDEO_UPLOAD_CONSUMED'));
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+    fireEvent.click(screen.getByTestId('review-approve'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+
+    expect(approveMutate).toHaveBeenCalledWith('slot-a', expect.anything());
+    expect(approveMutate).toHaveBeenCalledWith('slot-b', expect.anything());
+    expect(screen.getByTestId('review-card')).toHaveAttribute('data-slot-id', 'slot-a');
+    expect(screen.getByTestId('review-error').textContent).toBe('posts.reviewError');
+  });
+
+  it('clears the approve error when a new decision is staged', () => {
+    queueState.slots = [slot({ id: 'slot-a' }), slot({ id: 'slot-b' })];
+    queueState.count = 2;
+    failMutation(approveMutate, new HttpStatusError(RAW, 409, 'VIDEO_UPLOAD_CONSUMED'));
+    renderDeck();
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+    act(() => {
+      vi.advanceTimersByTime(5_000);
+    });
+    expect(screen.getByTestId('review-error').textContent).toBe('posts.reviewMediaGone');
+
+    fireEvent.click(screen.getByTestId('review-approve'));
+
+    expect(screen.queryByTestId('review-error')).not.toBeInTheDocument();
+  });
+
+  it('locks the review media-gone copy in EN and PT', () => {
+    expect(enDictionary.posts.reviewMediaGone).toBe(
+      "This post's media is no longer available. Reject it and upload the media again.",
+    );
+    expect(ptDictionary.posts.reviewMediaGone).toBe(
+      'A mídia deste post não está mais disponível. Rejeita-o e envia a mídia de novo.',
+    );
   });
 
   it('notes when the deck only shows part of a larger queue', () => {

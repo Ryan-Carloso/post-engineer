@@ -4,6 +4,11 @@ export function getTelemetryEnvironment(): TelemetryEnvironment {
   return process.env.NODE_ENV === 'production' ? 'production' : 'development';
 }
 
+export function shouldSendTelemetry(): boolean {
+  if (process.env.NODE_ENV !== 'development') return true;
+  return process.env.NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT === '1';
+}
+
 export const DEFAULT_POSTHOG_HOST = 'https://eu.i.posthog.com';
 
 const LOOPBACK_HOSTNAMES: ReadonlySet<string> = new Set([

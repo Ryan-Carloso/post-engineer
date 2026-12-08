@@ -10,10 +10,12 @@ describe('getPostHogServer', () => {
     delete process.env.POSTHOG_API_KEY;
     delete process.env.NEXT_PUBLIC_POSTHOG_KEY;
     delete process.env.NEXT_PUBLIC_POSTHOG_HOST;
+    delete process.env.NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT;
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     process.env = originalEnv;
     __resetPostHogServerForTests();
     vi.restoreAllMocks();
@@ -48,5 +50,29 @@ describe('getPostHogServer', () => {
     const c1 = getPostHogServer();
     const c2 = getPostHogServer();
     expect(c1).toBe(c2);
+  });
+
+  it('returns null in development when telemetry is not opted in', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test_key';
+    const { getPostHogServer } = await import('@/lib/posthog-server');
+    expect(getPostHogServer()).toBeNull();
+  });
+
+  it('returns a client in development when NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT=1', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    process.env.NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT = '1';
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test_key';
+    const { getPostHogServer } = await import('@/lib/posthog-server');
+    const client = getPostHogServer();
+    expect(client).not.toBeNull();
+    expect(typeof client?.capture).toBe('function');
+  });
+
+  it('still returns a client under NODE_ENV=test without the development opt-in', async () => {
+    vi.stubEnv('NODE_ENV', 'test');
+    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test_key';
+    const { getPostHogServer } = await import('@/lib/posthog-server');
+    expect(getPostHogServer()).not.toBeNull();
   });
 });
