@@ -93,6 +93,7 @@ export const enDictionary: Dictionary = {
     approvalApprove: 'Approve',
     approvalExpired: 'Scheduled time passed — pick a new time, then approve.',
     approvalApproveError: 'Could not approve this post. Please try again.',
+    approvalMediaGone: "This post's media is no longer available. Delete it and upload the media again.",
     approvalMediaVideo: 'Video',
   },
   publishing: {

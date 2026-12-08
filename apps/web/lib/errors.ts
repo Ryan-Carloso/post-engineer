@@ -269,7 +269,7 @@ export function getErrorSuggestions(error: Error): string[] {
   return suggestions;
 }
 export class HttpStatusError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(message: string, public status: number, public code?: string) {
     super(message);
     this.name = 'HttpStatusError';
   }

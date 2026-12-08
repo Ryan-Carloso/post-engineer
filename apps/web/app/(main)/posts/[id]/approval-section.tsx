@@ -2,6 +2,7 @@
 
 import { Check, TriangleAlert } from 'lucide-react';
 import { useApproveSlotMutation } from '@/lib/api-approval';
+import { approveFailureKey } from '@/lib/approval-approve-error';
 import { isSlotExpired } from '@/lib/approval-queue';
 import type { ScheduledSlot, SlotDetailPayload } from '@/lib/api';
 import { Button } from '@/components/ui/button';
@@ -46,8 +47,8 @@ export const ApprovalSection = ({
         </Button>
       </div>
       {approve.isError && (
-        <p className="mt-2 text-sm text-destructive" role="alert">
-          {t('posts.approvalApproveError')}
+        <p className="mt-2 text-sm text-destructive" role="alert" data-testid="detail-approval-error">
+          {t(approveFailureKey(approve.error, 'detail'))}
         </p>
       )}
     </section>
