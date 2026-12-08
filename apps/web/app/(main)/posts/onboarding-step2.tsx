@@ -18,7 +18,7 @@ import {
   type OAuthProvider,
   type SocialProvider,
 } from '@/lib/providers/registry';
-import { META_PROVIDERS } from '@/lib/contracts/providers';
+import { META_PROVIDERS, QUICK_CONNECT_PROVIDERS } from '@/lib/contracts/providers';
 import { whatsappUrl } from '@/lib/public-links';
 import type { AccountSyncStatus } from '@/lib/types';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
@@ -30,8 +30,7 @@ import { PROVIDER_LABELS } from '@/lib/account-options';
 import { TelegramSetupGuide, telegramConnectErrorKey, type TelegramChatKind } from '@/components/telegram-setup-guide';
 import { WizardFooter } from './onboarding-steps';
 
-const ONE_TAP_PROVIDERS: readonly SocialProvider[] = ['youtube', 'pinterest', 'linkedin'];
-const MORE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider) => !ONE_TAP_PROVIDERS.includes(provider));
+const MORE_PROVIDERS = SOCIAL_PROVIDERS.filter((provider) => !QUICK_CONNECT_PROVIDERS.includes(provider));
 
 const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
   youtube: 'accounts.youtubeDescription',
@@ -227,7 +226,7 @@ export function WizardConnectStep() {
       ) : null}
       <div className="flex flex-col gap-1" aria-busy={loading}>
         <p className="px-1 text-sm font-semibold text-ink">{t('onboarding.step2EasySection')}</p>
-        {ONE_TAP_PROVIDERS.map((provider) => (
+        {QUICK_CONNECT_PROVIDERS.map((provider) => (
           <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
         ))}
         <Button
