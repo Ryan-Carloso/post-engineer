@@ -6,9 +6,9 @@ const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.j
 const ts = require('typescript');
 
 export const MUTATING_METHODS = ['POST', 'PATCH', 'PUT'];
-export const VALIDATION_CALL = /^(validate|parse|check)[A-Z]/;
-export const BODY_READ_CALLS = new Set(['json', 'formData']);
-export const PARSE_CALLS = new Set(['safeParse', 'parse']);
+const VALIDATION_CALL = /^(validate|parse|check)[A-Z]/;
+const BODY_READ_CALLS = new Set(['json', 'formData']);
+const PARSE_CALLS = new Set(['safeParse', 'parse']);
 
 export function scanSource(file, text) {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;

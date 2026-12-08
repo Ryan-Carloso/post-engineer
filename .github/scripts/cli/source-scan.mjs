@@ -51,7 +51,7 @@ export function importsOf(ts, source) {
   return imports;
 }
 
-export function scanTrackedSources(root, scanSource) {
+function scanTrackedSources(root, scanSource) {
   const tracked = execFileSync('git', ['ls-files', 'apps/web/app', 'apps/web/lib'], {
     cwd: root,
     encoding: 'utf8',
