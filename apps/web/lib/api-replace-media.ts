@@ -3,7 +3,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 
-export async function replaceSlotMedia(slotId: string, uploadId: string): Promise<void> {
+async function replaceSlotMedia(slotId: string, uploadId: string): Promise<void> {
   const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}/replace-media`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },

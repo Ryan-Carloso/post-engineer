@@ -143,4 +143,56 @@ describe('Post details page', () => {
   });
 });
 
+function failedSlotDetailPayload() {
+  const payload = slotDetailPayload();
+  return {
+    ...payload,
+    slot: {
+      ...payload.slot,
+      status: 'failed',
+      error: 'Video tags are required',
+      retry: 'available',
+    },
+  };
+}
+
+describe('Failed post recovery', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+
+    cy.intercept('GET', '/api/posts/*', failedSlotDetailPayload()).as('slotDetail');
+    cy.intercept('GET', '/api/account', accountsPayload()).as('accounts');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@slotDetail');
+  });
+
+  it('lets the user fix a field and try the post again', () => {
+    cy.intercept('PATCH', '/api/schedule/slots/*', { success: true, firstComment: 'Fixed E2E comment' }).as(
+      'updateComment',
+    );
+    cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
+
+    cy.contains('button', /Tentar de novo|Try again/).scrollIntoView().should('be.visible');
+    cy.contains('button', /Editar primeiro comentário|Edit first comment/).scrollIntoView().click();
+    cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
+    cy.contains('button', /Salvar|Save/).click();
+    cy.wait('@updateComment').its('request.body').should('deep.equal', { firstComment: 'Fixed E2E comment' });
+
+    cy.contains('button', /Tentar de novo|Try again/).click();
+    cy.wait('@retry');
+  });
+
+  it('offers to upload new media when the failed media expired', () => {
+    cy.intercept('GET', '/api/posts/*', {
+      ...failedSlotDetailPayload(),
+      slot: { ...failedSlotDetailPayload().slot, retry: 'media_expired' },
+    }).as('expiredDetail');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@expiredDetail');
+
+    cy.contains(/A mídia desta publicação expirou|The media of this post expired/).scrollIntoView().should('be.visible');
+    cy.contains('button', /Enviar nova mídia|Upload new media/).scrollIntoView().should('be.visible');
+  });
+});
+
 export {};

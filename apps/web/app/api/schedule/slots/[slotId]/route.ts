@@ -145,7 +145,7 @@ type SlotUpdatePatch = {
   description?: string;
   slot_at?: string;
   first_comment?: string | null;
-  status?: string;
+  status?: 'ready';
   error?: null;
   publish_attempts?: number;
   media_claimed_at?: null;
@@ -153,7 +153,9 @@ type SlotUpdatePatch = {
   publish_not_before?: null;
 };
 
-function patchAllowedStatuses(status: string): string[] {
+type PatchableStatus = 'awaiting_approval' | 'failed' | 'expired' | 'ready';
+
+function patchAllowedStatuses(status: string): PatchableStatus[] {
   if (status === 'awaiting_approval') return ['awaiting_approval'];
   if (status === 'failed' || status === 'expired') return [status];
   return ['ready'];

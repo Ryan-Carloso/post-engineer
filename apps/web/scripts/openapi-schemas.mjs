@@ -112,6 +112,14 @@ export const operationSchemas = {
       410: 'MEDIA_EXPIRED: the media of this post expired. Schedule the post again.',
     },
   },
+  'POST /api/schedule/slots/[slotId]/replace-media': {
+    description: 'Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description and first comment stay.',
+    request: object({ uploadId: { type: 'string', format: 'uuid' } }),
+    response: success({ status: { type: 'string', enum: ['ready'] } }),
+    extraResponses: {
+      409: 'SLOT_NOT_REPLACEABLE or VIDEO_UPLOAD_CONSUMED: only a failed or expired post can be re-media\'d, and a finished upload can be used by one slot only.',
+    },
+  },
   'GET /api/account': {
     response: object({
       authenticated: { type: 'boolean' },

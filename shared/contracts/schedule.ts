@@ -214,6 +214,10 @@ export const RetrySlotResponseSchema = z.object({
   status: z.literal('ready'),
 });
 
+const ReplaceSlotMediaBodySchema = z.object({
+  uploadId: z.string().uuid('uploadId must be a UUID.'),
+});
+
 export const listSchedules = defineEndpoint({
   method: 'GET',
   path: '/api/schedule',
@@ -260,5 +264,12 @@ export const deleteSlot = defineEndpoint({
 export const retrySlot = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/retry',
+  response: RetrySlotResponseSchema,
+});
+
+export const replaceSlotMedia = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/replace-media',
+  body: ReplaceSlotMediaBodySchema,
   response: RetrySlotResponseSchema,
 });

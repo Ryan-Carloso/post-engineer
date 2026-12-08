@@ -13,6 +13,9 @@ const retryState = vi.hoisted(() => ({ isPending: false, isError: false, mutate:
 vi.mock('@/lib/api-approval', () => ({
   useRetrySlotMutation: () => retryState,
 }));
+vi.mock('@/lib/api-replace-media', () => ({
+  useReplaceSlotMediaMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+}));
 
 import { PostFailureNotice } from '../post-failure-notice';
 

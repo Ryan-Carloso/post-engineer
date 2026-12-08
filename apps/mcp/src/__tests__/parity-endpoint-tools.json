@@ -406,5 +406,11 @@
       "tool": "pipeline_posts",
       "action": "reject"
     }
+  ],
+  "POST /api/schedule/slots/[slotId]/replace-media": [
+    {
+      "tool": "schedules",
+      "action": "replace_media"
+    }
   ]
 }

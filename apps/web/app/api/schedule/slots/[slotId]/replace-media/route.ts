@@ -34,11 +34,11 @@ async function readUploadId(request: Request): Promise<string | NextResponse> {
 
 function replacePatch(slot: { slot_at: string }, contentType: string, uploadId: string) {
   return {
-    media_kind: 'upload',
+    media_kind: 'upload' as const,
     media_ref: uploadId,
     media_content_type: contentType,
     thumbnail_upload_id: null,
-    status: 'ready',
+    status: 'ready' as const,
     error: null,
     publish_attempts: 0,
     media_claimed_at: null,
@@ -65,7 +65,8 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
   if ('error' in owned) return owned.error;
   const { slot } = owned;
-  const replaceable = slot.status === 'failed' || slot.status === 'expired';
+  const currentStatus = slot.status;
+  const replaceable = currentStatus === 'failed' || currentStatus === 'expired';
   if (!replaceable) {
     return apiErrorResponse(409, 'Only a failed or expired post can have its media replaced.', {
       route: ROUTE,
@@ -103,7 +104,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     .update(patch)
     .eq('id', slot.id)
     .eq('user_id', auth.userId)
-    .in('status', [slot.status])
+    .in('status', [currentStatus])
     .select('id')
     .single();
   if (updateError) {

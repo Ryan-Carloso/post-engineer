@@ -10,6 +10,10 @@ vi.mock('@/lib/i18n/provider', () => ({
   }),
 }));
 
+vi.mock('@/lib/api', () => ({
+  useUpdateSlotMutation: () => ({ mutate: vi.fn(), isPending: false, isError: false }),
+}));
+
 import { DescriptionSection } from '../description-section';
 
 describe('DescriptionSection', () => {

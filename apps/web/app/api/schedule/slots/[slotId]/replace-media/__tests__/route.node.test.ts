@@ -82,10 +82,11 @@ function mockClient(options: { slot?: unknown; schedule?: unknown; updateConflic
         }
         return { data: null, error: { code: 'PGRST116' } };
       }),
-      maybeSingle: vi.fn(async () => ({
-        data: table === 'schedules' ? ('schedule' in options ? options.schedule : schedule) : null,
-        error: null,
-      })),
+      maybeSingle: vi.fn(async () => {
+        const scheduleRow = () => ('schedule' in options ? options.schedule : schedule);
+        const data = table === 'schedules' ? scheduleRow() : null;
+        return { data, error: null };
+      }),
     });
     return chain;
   };

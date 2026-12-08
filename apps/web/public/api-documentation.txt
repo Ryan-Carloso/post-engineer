@@ -107,6 +107,7 @@ GET    /api/schedule/slots/{slotId}                           get slot
 PATCH  /api/schedule/slots/{slotId}                           update slot title
 DELETE /api/schedule/slots/{slotId}                           delete slot
 POST   /api/schedule/slots/{slotId}/retry                     retry failed slot
+POST   /api/schedule/slots/{slotId}/replace-media             replace the media of a failed or expired slot
 GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours

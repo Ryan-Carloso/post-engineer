@@ -281,7 +281,7 @@ export async function updateSlotTitle(slotId: string, title: string): Promise<st
   return fields.title ?? title;
 }
 
-export async function updateSlotFields(
+async function updateSlotFields(
   slotId: string,
   fields: { title?: string; description?: string },
 ): Promise<{ title?: string; description?: string }> {

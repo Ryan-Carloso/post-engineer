@@ -825,5 +825,14 @@
         "id": "22222222-2222-4222-8222-222222222222"
       }
     }
+  ],
+  "schedules.replace_media": [
+    {
+      "args": {
+        "action": "replace_media",
+        "slotId": "sl1",
+        "uploadId": "22222222-2222-4222-8222-222222222222"
+      }
+    }
   ]
 }
