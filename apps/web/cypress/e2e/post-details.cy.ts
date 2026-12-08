@@ -10,6 +10,7 @@ function slotDetailPayload() {
       slotAt: '2030-06-01T10:00:00.000Z',
       status: 'ready',
       title: 'E2E caption for the post details page',
+      description: 'E2E description for the post details page',
       error: null,
       publishedAt: null,
       publishLinks: [],
@@ -107,20 +108,21 @@ describe('Post details page', () => {
     cy.contains('@e2e.insta').scrollIntoView().should('be.visible');
   });
 
-  it('shows the caption and saves an edited caption', () => {
+  it('shows the title and description and saves an edited title', () => {
     cy.intercept('PATCH', '/api/schedule/slots/*', {
       success: true,
-      title: 'Updated E2E caption',
-    }).as('updateCaption');
+      title: 'Updated E2E title',
+    }).as('updateTitle');
 
     cy.contains('E2E caption for the post details page').should('be.visible');
+    cy.contains('E2E description for the post details page').should('be.visible');
 
-    cy.contains('button', /Editar legenda|Edit caption/).click();
-    cy.get('textarea').clear().type('Updated E2E caption');
+    cy.contains('button', /Editar título|Edit title/).click();
+    cy.get('textarea').clear().type('Updated E2E title');
     cy.contains('button', /Salvar|Save/).click();
 
-    cy.wait('@updateCaption').its('request.body').should('deep.equal', {
-      title: 'Updated E2E caption',
+    cy.wait('@updateTitle').its('request.body').should('deep.equal', {
+      title: 'Updated E2E title',
     });
     cy.get('textarea').should('not.exist');
   });
