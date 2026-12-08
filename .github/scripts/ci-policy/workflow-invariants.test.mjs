@@ -138,6 +138,12 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(block.includes('UI files changed but the cypress job was skipped'));
   });
 
+  it('grants the Cypress screenshot publisher pull-requests write for the PR comment', () => {
+    const block = jobBlock(ci, 'publish-cypress-screenshots');
+    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: read\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
+    assert.ok(!block.includes('issues: write'), 'PR comments need pull-requests: write; issues: write returns 403');
+  });
+
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {
     const codecov = readFileSync(path.join(REPOSITORY_ROOT, 'codecov.yml'), 'utf8');
     for (const job of ['cypress']) {
