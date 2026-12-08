@@ -54,6 +54,7 @@ Compose reads `KEY= # note` as the value `# note`.
 | `NEXT_PUBLIC_POSTHOG_KEY` | Optional. Browser PostHog project key. Telemetry stays off when this is empty. |
 | `NEXT_PUBLIC_POSTHOG_HOST` | Optional. PostHog ingest host, for example https://eu.i.posthog.com. |
 | `POSTHOG_API_KEY` | Optional. Server PostHog key. Falls back to NEXT_PUBLIC_POSTHOG_KEY when unset. |
+| `NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT` | Optional. Set to `1` to send PostHog events during local `next dev`. Defaults to off. |
 | `MCP_OAUTH_PRIVATE_KEY_PEM` | Required for MCP OAuth. P-256 PKCS8 PEM with newlines written as \n. pnpm dev:setup generates one. |
 | `E2E_TEST_EMAIL` | Optional. Cypress-only local user email. pnpm dev:web does not read it. |
 | `E2E_TEST_PASSWORD` | Optional. Cypress-only local user password. pnpm dev:web does not read it. |

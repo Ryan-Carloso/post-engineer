@@ -33,6 +33,7 @@ function identifyAuthenticatedUser(userId: string): void {
 
 function forgetAuthenticatedUser(): void {
   if (identifiedUserId === undefined) return;
+  if (!shouldSendTelemetry()) return;
   try {
     posthog.reset();
   } catch (error: unknown) {
