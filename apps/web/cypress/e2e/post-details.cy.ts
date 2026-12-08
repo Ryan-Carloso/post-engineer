@@ -11,6 +11,9 @@ function slotDetailPayload() {
       status: 'ready',
       title: 'E2E caption for the post details page',
       description: 'E2E description for the post details page',
+      firstComment: 'E2E first comment',
+      media: { kind: 'upload', url: 'https://example.com/clip.mp4', contentType: 'video/mp4' },
+      customThumbnailUrl: 'https://example.com/thumb.jpg',
       error: null,
       publishedAt: null,
       publishLinks: [],
@@ -116,6 +119,8 @@ describe('Post details page', () => {
 
     cy.contains('E2E caption for the post details page').should('be.visible');
     cy.contains('E2E description for the post details page').should('be.visible');
+    cy.contains('E2E first comment').should('be.visible');
+    cy.contains('button', /Reproduzir vídeo|Play video/).should('be.visible');
 
     cy.contains('button', /Editar título|Edit title/).click();
     cy.get('textarea').clear().type('Updated E2E title');

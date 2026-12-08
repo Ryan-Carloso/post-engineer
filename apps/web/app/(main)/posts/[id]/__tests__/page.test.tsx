@@ -881,12 +881,13 @@ describe('PostDetailPage — first comment', () => {
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
   });
 
-  it('shows nothing for a published slot that had no first comment', () => {
-    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published' }) });
+  it('shows the first comment section on a published slot without one', () => {
+    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published', firstComment: null }) });
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    expect(screen.queryByText('posts.firstCommentLabel')).not.toBeInTheDocument();
+    expect(screen.getByText('posts.firstCommentNone')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
   });
 
   it('renders each comment warning amber with its own message and provider', () => {
