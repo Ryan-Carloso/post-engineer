@@ -42,6 +42,7 @@ function omitPostKeys(value: PipelinePostView, keys: Array<keyof PipelinePostVie
 function post(overrides: Partial<PipelinePostView> & { id: string }): PipelinePostView {
   return {
     title: 'Post',
+    description: 'Post description',
     pipelineStatus: 'script_awaiting_approval',
     pipelineError: null,
     script: 'Hello script.',

@@ -149,8 +149,9 @@ async function personaOfSchedule(
     return null;
   }
   if (!data) return null;
-  const providers = Array.isArray(data.providers) ? data.providers.filter((item: unknown): item is string => typeof item === 'string') : [];
-  return { personaId: typeof data.persona_id === 'string' ? data.persona_id : null, providers, row: data as Record<string, unknown> };
+  const row = data as unknown as Record<string, unknown>;
+  const providers = Array.isArray(row.providers) ? row.providers.filter((item: unknown): item is string => typeof item === 'string') : [];
+  return { personaId: typeof row.persona_id === 'string' ? row.persona_id : null, providers, row };
 }
 
 export async function createPipelinePost(
