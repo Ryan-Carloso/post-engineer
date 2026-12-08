@@ -651,7 +651,7 @@ describe('PATCH /api/persona', () => {
     expect(loggedWarnings()).toContain('[PATCH /api/persona] 400 Unsupported photo format.');
   });
 
-  it('retorna 500 quando o update falha', async () => {
+  it('returns 500 when update fails with a non-23514 error', async () => {
     mockSupabaseForPatch({ updateError: { message: 'rls blocked' } });
 
     const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Nova' }));

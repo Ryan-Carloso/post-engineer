@@ -18,7 +18,7 @@ interface WriteError {
 
 function constraintName(message: string | null | undefined): string | null {
   if (typeof message !== 'string') return null;
-  const match = /check constraint "([a-z0-9_]+)"/.exec(message);
+  const match = /check constraint\s+["']([a-z0-9_]+)["']/i.exec(message);
   return match?.[1] ?? null;
 }
 
