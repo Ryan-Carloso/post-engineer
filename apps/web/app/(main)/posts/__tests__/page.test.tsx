@@ -43,11 +43,6 @@ const pushMock = vi.fn();
 
 vi.mock('next/navigation', () => ({
   useRouter: vi.fn(() => ({ push: pushMock, replace: vi.fn() })),
-  usePathname: vi.fn(() => '/posts'),
-  useSearchParams: () => new URLSearchParams('tab=calendario'),
-}));
-vi.mock('@/lib/pipeline-client', () => ({
-  usePipelinePostsQuery: () => ({ data: { posts: [], truncated: false }, isLoading: false, isError: false, refetch: vi.fn() }),
 }));
 
 vi.mock('@/lib/logger', () => ({
@@ -246,6 +241,16 @@ describe('PostsPage', () => {
     expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
     expect(dayPanelCardText('posts.noPersona')).toBeInTheDocument();
     expect(screen.queryByText('posts.personaFallback')).not.toBeInTheDocument();
+  });
+
+  it('shows only the calendar, with no pipeline tab switcher', () => {
+    render(<PostsPage />);
+
+    expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('posts-tab-pipeline')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('posts-tab-calendar')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pipeline-board')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
   });
 
   it('draws one calendar only: no sidebar mini calendar beside the month grid', () => {
