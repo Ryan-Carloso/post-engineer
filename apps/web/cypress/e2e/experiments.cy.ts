@@ -94,6 +94,34 @@ describe('experiments page (prompt comparison)', () => {
     cy.contains('[role="tab"]', '28d').should('have.attr', 'data-state', 'active');
   });
 
+  it('keeps the chosen tab in the URL when switching between performance and experiments', () => {
+    cy.intercept('GET', '/api/metrics/last-24h**', {
+      statusCode: 200,
+      body: {
+        success: true,
+        totals: { views: 0, engagement: 0, videos: 0, measurements: 0 },
+        skipped: { noBaseline: 0, stale: 0 },
+        counterResets: 0,
+        truncated: false,
+        asOf: null,
+        rows: [],
+      },
+    }).as('getLast24h');
+    cy.intercept('GET', `/api/experiments?window=7d&personaId=${PERSONA_ID}`, { statusCode: 200, body: COMPARISON }).as('getComparison');
+    cy.visit(`/personas/${PERSONA_ID}/resultados`);
+    cy.wait('@getLast24h');
+
+    cy.contains('[role="tab"]', 'Experimentos').click();
+    cy.wait('@getComparison');
+    cy.location('search').should('eq', '?view=experiments');
+    cy.contains('Calm hook').scrollIntoView().should('be.visible');
+
+    cy.contains('[role="tab"]', 'Desempenho').click();
+    cy.location('search').should('eq', '');
+    cy.contains('[role="tab"]', 'Desempenho').should('have.attr', 'data-state', 'active');
+    cy.contains('Calm hook').should('not.exist');
+  });
+
   it('shows the empty state when no video names a prompt', () => {
     cy.intercept('GET', `/api/experiments?window=7d&personaId=${PERSONA_ID}`, { statusCode: 200, body: { ...COMPARISON, accounts: [] } }).as('getComparison');
     cy.visit(RESULTS_PATH);

@@ -45,8 +45,30 @@ function interceptShell(): void {
   });
 }
 
+function last24hPayload(rows: unknown[] = [], extras: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    success: true,
+    totals: { views: 0, engagement: 0, videos: rows.length, measurements: rows.length },
+    skipped: { noBaseline: 0, stale: 0 },
+    counterResets: 0,
+    truncated: false,
+    asOf: null,
+    ...extras,
+    rows,
+  };
+}
+
 function interceptMetrics(body: unknown, statusCode = 200): void {
-  cy.intercept('GET', '/api/metrics**', { statusCode, body }).as('getMetrics');
+  cy.intercept('GET', /\/api\/metrics\?/, { statusCode, body }).as('getMetrics');
+}
+
+function interceptLast24h(body: unknown, statusCode = 200): void {
+  cy.intercept('GET', '/api/metrics/last-24h**', { statusCode, body }).as('getLast24h');
+}
+
+function openFirstDay(): void {
+  cy.contains('button', 'Primeiras 24h').click();
+  cy.wait('@getMetrics');
 }
 
 function rowOnDay(publishedAt: string, views: number, likes: number): Record<string, unknown> {
@@ -74,12 +96,13 @@ describe('metrics dashboard', () => {
   beforeEach(() => {
     cy.loginE2EUser();
     interceptShell();
+    interceptLast24h(last24hPayload());
   });
 
   it('renders totals and rows sorted by views; filters through the Sheet and clears', () => {
     interceptMetrics({ success: true, truncated: true, rows: ROWS });
     cy.visit(RESULTS_PATH);
-    cy.wait('@getMetrics');
+    openFirstDay();
 
     cy.get('[data-testid="persona-metrics"]').should('be.visible');
     cy.contains('Medições').scrollIntoView().should('be.visible');
@@ -111,7 +134,7 @@ describe('metrics dashboard', () => {
   it('shows the three charts in the chart view; clicking a top bar scrolls to its row', () => {
     interceptMetrics({ success: true, truncated: true, rows: ROWS });
     cy.visit(RESULTS_PATH);
-    cy.wait('@getMetrics');
+    openFirstDay();
 
     cy.get('.recharts-wrapper').should('have.length', 3);
     cy.contains('Ao longo do tempo').scrollIntoView().should('be.visible');
@@ -137,7 +160,7 @@ describe('metrics dashboard', () => {
       rows: [ROWS[0], { ...ROWS[1], analyticsStatus: 'scope_missing' }],
     });
     cy.visit(RESULTS_PATH);
-    cy.wait('@getMetrics');
+    openFirstDay();
     cy.contains('button', 'Lista').click();
     cy.contains('641 views engajadas').scrollIntoView().should('be.visible');
     cy.contains('Ficaram para assistir (derivado: views engajadas / views)').scrollIntoView().should('be.visible');
@@ -168,7 +191,7 @@ describe('metrics dashboard', () => {
     }).as('getCurve');
 
     cy.visit(RESULTS_PATH);
-    cy.wait('@getMetrics');
+    openFirstDay();
     cy.contains('button', 'Lista').click();
     cy.get('.recharts-wrapper').should('have.length', 0);
     cy.get('@getCurve.all').should('have.length', 0);
@@ -194,7 +217,7 @@ describe('metrics dashboard', () => {
       ],
     });
     cy.visit(RESULTS_PATH);
-    cy.wait('@getMetrics');
+    openFirstDay();
 
     cy.contains('p', 'Medições').parent().within(() => {
       cy.get('svg[aria-hidden="true"]').find('path').should('have.length', 2);
@@ -218,14 +241,14 @@ describe('metrics dashboard', () => {
   it('shows the empty state when nothing was measured', () => {
     interceptMetrics({ success: true, truncated: false, rows: [] });
     cy.visit(RESULTS_PATH);
-    cy.wait('@getMetrics');
+    openFirstDay();
     cy.contains('button', 'Lista').click();
     cy.contains('Nenhum vídeo medido ainda').scrollIntoView().should('be.visible');
   });
 
   it('shows the error state and recovers on retry', () => {
     let fail = true;
-    cy.intercept('GET', '/api/metrics**', (req) => {
+    cy.intercept('GET', /\/api\/metrics\?/, (req) => {
       if (fail) {
         req.reply({ statusCode: 500, body: { success: false, error: 'boom' } });
       } else {
@@ -234,6 +257,7 @@ describe('metrics dashboard', () => {
     }).as('getMetricsFlaky');
 
     cy.visit(RESULTS_PATH);
+    cy.contains('button', 'Primeiras 24h').click();
     cy.contains('button', 'Lista').click();
     cy.contains('Não foi possível carregar as métricas', { timeout: 15_000 }).scrollIntoView().should('be.visible');
 
@@ -244,6 +268,140 @@ describe('metrics dashboard', () => {
     cy.wait('@getMetricsFlaky');
     cy.contains('Medições').scrollIntoView().should('be.visible');
     cy.contains('p', '1.200').scrollIntoView().should('be.visible');
+  });
+});
+
+function gainRow(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    postId: 'post-young',
+    personaId: PERSONA_ID,
+    provider: 'youtube',
+    accountId: 'UC1',
+    externalId: 'video-young',
+    publishedAt: '2026-12-07T12:00:00.000Z',
+    views: 42,
+    likes: 3,
+    comments: 1,
+    saves: 0,
+    baseline: 'lifetime',
+    collectedAt: '2026-12-07T15:00:00.000Z',
+    baselineCollectedAt: null,
+    ...overrides,
+  };
+}
+
+describe('last 24 hours', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+    interceptShell();
+  });
+
+  it('shows today\'s total and an older video\'s gain, with both counters', () => {
+    interceptLast24h(last24hPayload([
+      gainRow(),
+      gainRow({
+        postId: 'post-old',
+        externalId: 'video-old',
+        publishedAt: '2026-12-04T12:00:00.000Z',
+        views: 5,
+        likes: 1,
+        comments: 0,
+        saves: 0,
+        baseline: 'reading',
+        baselineCollectedAt: '2026-12-06T15:00:00.000Z',
+      }),
+    ], { asOf: '2026-12-07T15:00:00.000Z' }));
+    cy.visit(RESULTS_PATH);
+    cy.wait('@getLast24h');
+
+    cy.get('[data-testid="persona-metrics"]').should('exist');
+    cy.contains('button', 'Últimas 24 horas').should('have.attr', 'data-state', 'active');
+    cy.contains('Ganho das últimas ~24 horas').scrollIntoView().should('be.visible');
+    cy.contains('não é o que rolou').should('not.exist');
+    cy.contains('Vídeos únicos').scrollIntoView().should('be.visible');
+    cy.contains('Vídeos distintos').scrollIntoView().should('be.visible');
+    cy.contains('Medições').scrollIntoView().should('be.visible');
+    cy.contains('Uma por vídeo por rede').scrollIntoView().should('be.visible');
+    cy.contains('Total até agora').scrollIntoView().should('be.visible');
+    cy.contains('[data-testid="persona-metrics"] p', '42').scrollIntoView().should('be.visible');
+    cy.contains('Ganho das últimas ~24h').scrollIntoView().should('be.visible');
+    cy.contains('[data-testid="persona-metrics"] p', '5').scrollIntoView().should('be.visible');
+    cy.contains('[data-testid="persona-metrics"] p', '47').scrollIntoView().should('be.visible');
+    cy.contains('[data-testid="persona-metrics"] p', '2').scrollIntoView().should('be.visible');
+  });
+
+  it('shows the empty, truncated and unreported states without painting an unknown zero', () => {
+    interceptLast24h(last24hPayload());
+    cy.visit(RESULTS_PATH);
+    cy.wait('@getLast24h');
+    cy.contains('Nenhuma leitura ainda').scrollIntoView().should('be.visible');
+    cy.contains('Vídeos únicos').should('not.exist');
+
+    interceptLast24h(last24hPayload([
+      gainRow({ views: null, likes: null, comments: null, saves: null, baseline: 'reading' }),
+    ], { truncated: true, asOf: '2026-12-07T15:00:00.000Z' }));
+    cy.reload();
+    cy.wait('@getLast24h');
+    cy.contains('n/d').scrollIntoView().should('be.visible');
+    cy.contains('Lista parcial: a leitura atingiu o limite').scrollIntoView().should('be.visible');
+    cy.contains('não informaram todos os números').scrollIntoView().should('be.visible');
+    cy.contains('[data-testid="persona-metrics"] p', /^0$/).should('not.exist');
+  });
+
+  it('keeps all four period tabs inside the card on a phone', () => {
+    cy.viewport(390, 844);
+    interceptLast24h(last24hPayload([gainRow()]));
+    cy.visit(RESULTS_PATH);
+    cy.wait('@getLast24h');
+
+    cy.contains('[role="tab"]', 'Primeiros 28d').scrollIntoView().should(($tab) => {
+      const card = $tab.closest('section')[0];
+      expect($tab[0].getBoundingClientRect().right).to.be.at.most(card.getBoundingClientRect().right);
+    });
+  });
+
+  it('leaves the video title at least as wide as the numbers on a phone', () => {
+    cy.viewport(390, 844);
+    interceptLast24h(last24hPayload([gainRow({ likes: 2, comments: 1, saves: 1, baseline: 'reading' })]));
+    cy.visit(RESULTS_PATH);
+    cy.wait('@getLast24h');
+
+    cy.contains('[data-testid="persona-metrics"] li', 'salvamentos').scrollIntoView().should(($row) => {
+      const [title, numbers] = $row.find('> div').first().children('div').toArray();
+      expect(title.getBoundingClientRect().width).to.be.at.least(numbers.getBoundingClientRect().width * 0.9);
+    });
+  });
+
+  it('shows the load error and recovers on retry', () => {
+    let fail = true;
+    cy.intercept('GET', '/api/metrics/last-24h**', (req) => {
+      if (fail) req.reply({ statusCode: 500, body: { success: false, error: 'boom' } });
+      else req.reply({ statusCode: 200, body: last24hPayload([gainRow()]) });
+    }).as('getLast24hFlaky');
+    cy.visit(RESULTS_PATH);
+    cy.contains('Não foi possível carregar as métricas', { timeout: 15_000 }).scrollIntoView().should('be.visible');
+    cy.contains('Vídeos únicos').should('not.exist');
+    cy.then(() => {
+      fail = false;
+    });
+    cy.contains('button', 'Tentar de novo').click();
+    cy.wait('@getLast24hFlaky');
+    cy.contains('[data-testid="persona-metrics"] p', '42').scrollIntoView().should('be.visible');
+  });
+
+  it('keeps the persona on the last-24h route and adds the network filter', () => {
+    interceptLast24h(last24hPayload([gainRow()]));
+    cy.visit(RESULTS_PATH);
+    cy.wait('@getLast24h').its('request.url').should('include', `persona=${PERSONA_ID}`);
+
+    cy.contains('button', 'Filtros').scrollIntoView().click();
+    cy.get('button[aria-label="Rede"]').click();
+    cy.get('[role="option"]').contains('Instagram').click();
+    cy.contains('button', 'Aplicar filtros').click();
+    cy.wait('@getLast24h').its('request.url')
+      .should('include', '/api/metrics/last-24h')
+      .and('include', 'provider=instagram')
+      .and('include', `persona=${PERSONA_ID}`);
   });
 });
 
