@@ -77,6 +77,39 @@ describe('getSlotPost', () => {
     vi.unstubAllEnvs();
   });
 
+  it('fires the independent lookups together instead of one after another', async () => {
+    let releasePersona: (value: unknown) => void = () => {};
+    let releaseMetrics: (value: unknown) => void = () => {};
+    const personaGate = new Promise((resolve) => { releasePersona = resolve; });
+    const metricsGate = new Promise((resolve) => { releaseMetrics = resolve; });
+    let metricsStarted = false;
+
+    const from = vi.fn((table: string) => {
+      if (table === 'scheduled_posts') {
+        return { select: () => ({ eq: () => ({ eq: () => ({ single: async () => ({ data: { ...SLOT_ROW, status: 'published' }, error: null }) }) }) }) };
+      }
+      if (table === 'schedules') {
+        return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: SCHEDULE_ROW, error: null }) }) }) }) };
+      }
+      if (table === 'personas') {
+        return { select: () => ({ eq: () => ({ single: () => personaGate }) }) };
+      }
+      if (table === 'post_metrics') {
+        metricsStarted = true;
+        return { select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: () => metricsGate }) }) }) }) };
+      }
+      throw new Error(`unexpected table ${table}`);
+    });
+
+    const pending = getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1', null);
+    await vi.waitFor(() => expect(metricsStarted).toBe(true));
+    releasePersona({ data: { id: 'persona-1', name: 'Viva Leve' }, error: null });
+    releaseMetrics({ data: [], error: null });
+
+    const detail = await pending;
+    expect(detail?.persona?.name).toBe('Viva Leve');
+  });
+
   it('returns the full slot detail for the owner', async () => {
     const { supabase, chains } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },

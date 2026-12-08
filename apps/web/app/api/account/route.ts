@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { listSocialAccounts, deleteSocialAccount } from '@/lib/social-accounts';
+import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds } from '@/lib/social-accounts';
 import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from '@/lib/providers/registry';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -16,6 +16,26 @@ import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller, RATE_LIMITS } fro
 
 function isCredentialFailure(error: unknown): boolean {
   return error instanceof TokenDecryptError || isUnauthorizedError(error);
+}
+
+async function loadEncryptedTokens(
+  userId: string,
+  records: readonly { id: string }[],
+  forceRefresh: boolean,
+): Promise<ReadonlyMap<string, string> | undefined> {
+  if (forceRefresh || records.length === 0) return undefined;
+  try {
+    return await getEncryptedTokensByIds(
+      createSupabaseServiceClient(),
+      userId,
+      records.map((record) => record.id),
+    );
+  } catch (error) {
+    logger.warn('[ACCOUNT] Batch token read failed; probing accounts one by one', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return undefined;
+  }
 }
 
 async function getHandler(request: Request) {
@@ -47,12 +67,13 @@ async function getHandler(request: Request) {
   try {
     const listAbort = new AbortController();
     const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
+    const tokensById = await loadEncryptedTokens(userId, records, parsed.refresh);
     const failedRecordIds = new Set<string>();
     const effectiveRecords = await Promise.all(records.map(async (record) => {
       const syncAbort = new AbortController();
       try {
         return await withTimeout(
-          syncAccountProfile(supabase, userId, record, { force: parsed.refresh, signal: syncAbort.signal }),
+          syncAccountProfile(supabase, userId, record, { force: parsed.refresh, signal: syncAbort.signal, tokensById }),
           { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: syncAbort },
         );
       } catch (error) {

@@ -3,6 +3,7 @@ import {
   upsertSocialAccount,
   listSocialAccounts,
   getSocialAccountTokens,
+  getEncryptedTokensByIds,
   touchSocialAccount,
   deleteSocialAccount,
   updateSocialAccountTokens,
@@ -221,6 +222,58 @@ describe('social-accounts', () => {
         getSocialAccountTokens(mockSupabase as never, 'u1', 'instagram', 'ig-x')
       ).rejects.toThrow('Social account not found');
       expect(serviceFrom).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('getEncryptedTokensByIds', () => {
+    function batchChain(data: unknown, error: unknown = null) {
+      return {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        in: vi.fn().mockResolvedValue({ data, error }),
+      };
+    }
+
+    it('reads every requested ciphertext in a single query', async () => {
+      const chain = batchChain([
+        { id: 'a', encrypted_tokens: 'e1' },
+        { id: 'b', encrypted_tokens: 'e2' },
+        { id: 42, encrypted_tokens: 'e3' },
+      ]);
+      const caller = { from: vi.fn(() => chain) };
+
+      const map = await getEncryptedTokensByIds(caller as never, 'u1', ['a', 'b', 'a']);
+
+      expect(caller.from).toHaveBeenCalledTimes(1);
+      expect(chain.select).toHaveBeenCalledWith('id, encrypted_tokens');
+      expect(chain.eq).toHaveBeenCalledWith('user_id', 'u1');
+      expect(chain.in).toHaveBeenCalledWith('id', ['a', 'b']);
+      expect([...map.entries()]).toEqual([['a', 'e1'], ['b', 'e2']]);
+    });
+
+    it('skips the query when no account is requested', async () => {
+      const caller = { from: vi.fn() };
+      expect(await getEncryptedTokensByIds(caller as never, 'u1', [])).toEqual(new Map());
+      expect(caller.from).not.toHaveBeenCalled();
+    });
+
+    it('splits a very long account list into bounded queries', async () => {
+      const chain = batchChain([]);
+      const caller = { from: vi.fn(() => chain) };
+      const ids = Array.from({ length: 450 }, (_, index) => `id-${index}`);
+
+      await getEncryptedTokensByIds(caller as never, 'u1', ids);
+
+      expect(caller.from).toHaveBeenCalledTimes(3);
+      expect(chain.in).toHaveBeenNthCalledWith(1, 'id', ids.slice(0, 200));
+      expect(chain.in).toHaveBeenNthCalledWith(3, 'id', ids.slice(400));
+    });
+
+    it('throws when the batch read fails', async () => {
+      const caller = { from: vi.fn(() => batchChain(null, { message: 'db down' })) };
+      await expect(getEncryptedTokensByIds(caller as never, 'u1', ['a'])).rejects.toThrow(
+        'Failed to list social account tokens: db down',
+      );
     });
   });
 

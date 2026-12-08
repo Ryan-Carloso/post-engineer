@@ -7,6 +7,7 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/social-accounts', () => ({
   listSocialAccounts: vi.fn(),
   deleteSocialAccount: vi.fn(),
+  getEncryptedTokensByIds: vi.fn(),
 }));
 
 vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
@@ -27,7 +28,7 @@ import { GET, DELETE } from '@/app/api/account/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { resolveApiKey } from '@/lib/api-keys';
-import { listSocialAccounts, deleteSocialAccount, type SocialAccountRecord } from '@/lib/social-accounts';
+import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds, type SocialAccountRecord } from '@/lib/social-accounts';
 import { syncAccountProfile } from '@/lib/account-profile-sync';
 import { DisconnectAccountResponseSchema, ListSocialAccountsResponseSchema } from '@/lib/contracts/accounts';
 import { TokenDecryptError } from '@/lib/token-crypto';
@@ -48,6 +49,7 @@ describe('GET /api/account', () => {
     vi.mocked(createSupabaseServerClient).mockReset();
     vi.mocked(listSocialAccounts).mockReset();
     vi.mocked(syncAccountProfile).mockReset();
+    vi.mocked(getEncryptedTokensByIds).mockReset();
     vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => rec);
   });
 
@@ -130,6 +132,22 @@ describe('GET /api/account', () => {
     expect(body.accounts[0].provider).toBe('instagram');
     expect(body.accounts[0].username).toBe('instagram_user');
     expect(body.accounts[0].lastUsed).toBe(new Date('2024-01-01T00:00:00.000Z').getTime());
+  });
+
+  it('reads every account ciphertext once and hands it to the profile sync', async () => {
+    mockSession();
+    const one = { id: 'rec-1', provider: 'instagram', providerAccountId: 'ig-1', accountName: 'one', createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} };
+    const two = { id: 'rec-2', provider: 'youtube', providerAccountId: 'yt-1', accountName: 'two', createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} };
+    vi.mocked(listSocialAccounts).mockResolvedValue([one, two] as never);
+    const tokensById = new Map([['rec-1', 'e1'], ['rec-2', 'e2']]);
+    vi.mocked(getEncryptedTokensByIds).mockResolvedValue(tokensById);
+
+    await GET(new Request('http://localhost/api/account'));
+
+    expect(getEncryptedTokensByIds).toHaveBeenCalledTimes(1);
+    expect(vi.mocked(getEncryptedTokensByIds).mock.calls[0]?.[2]).toEqual(['rec-1', 'rec-2']);
+    expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', one, expect.objectContaining({ tokensById }));
+    expect(syncAccountProfile).toHaveBeenCalledTimes(2);
   });
 
   it('renders the synced Instagram profile, not the stored one', async () => {

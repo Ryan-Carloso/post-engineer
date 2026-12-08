@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   bucketByDay,
   buildMonthGrid,
@@ -40,6 +40,22 @@ describe('day bucketing timezone (viewer browser timezone)', () => {
     const date = new Date(2026, 0, 5, 12);
     const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
     expect(dayKey(date)).toBe(dayKey(date, zone));
+  });
+
+  it('builds local day keys without constructing a formatter', () => {
+    const spy = vi.spyOn(Intl, 'DateTimeFormat');
+    dayKey(new Date(2026, 0, 5, 12));
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
+  });
+
+  it('reuses one formatter per timezone across many days', () => {
+    const spy = vi.spyOn(Intl, 'DateTimeFormat');
+    for (let day = 0; day < 400; day += 1) {
+      dayKey(new Date(2026, 0, 1, 12 + (day % 12)), 'America/Sao_Paulo');
+    }
+    expect(spy.mock.calls.length).toBeLessThanOrEqual(1);
+    spy.mockRestore();
   });
 });
 
