@@ -171,6 +171,23 @@ function activateTab(label: string): void {
   fireEvent.click(trigger);
 }
 
+const LIFE_WINDOW_TAB = {
+  '24h': 'metrics.windowFirst24h',
+  '7d': 'metrics.windowFirst7d',
+  '28d': 'metrics.windowFirst28d',
+} as const;
+
+async function openLifeWindow(window: keyof typeof LIFE_WINDOW_TAB = '24h'): Promise<void> {
+  const label = LIFE_WINDOW_TAB[window];
+  activateTab(label);
+  await waitFor(() => expect(screen.getByText(label)).toHaveAttribute('data-state', 'active'));
+}
+
+async function renderLifeWindow(): Promise<void> {
+  renderPage();
+  await openLifeWindow();
+}
+
 async function openFiltersSheet(): Promise<void> {
   fireEvent.click(screen.getByText('metrics.filtersButton'));
   await waitFor(() => expect(screen.getByText('metrics.filtersTitle')).toBeInTheDocument());
@@ -216,10 +233,10 @@ afterEach(() => {
 describe('MetricsDashboard', () => {
   it('keeps every metrics request scoped to the selected persona', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
-    activateTab('metrics.window7d');
+    activateTab('metrics.windowFirst7d');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('window=7d'));
     expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
     expect(lastFetchUrl(fetchMock)).not.toContain(PERSONA_B);
@@ -228,7 +245,7 @@ describe('MetricsDashboard', () => {
 
   it('keeps the persona scope after the network filter is cleared', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     await applyProviderFilter('Instagram');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('provider=instagram'));
@@ -309,7 +326,7 @@ describe('MetricsDashboard', () => {
       }),
     ];
     stubMetricsFetch({ success: true, rows, truncated: false });
-    renderPage();
+    await renderLifeWindow();
 
     await waitFor(() => expect(screen.getByText('metrics.statMeasurements')).toBeInTheDocument());
     expect(screen.getByText('metrics.statMeasurements')).toBeInTheDocument();
@@ -335,7 +352,7 @@ describe('MetricsDashboard', () => {
       row({ postId: `post-${i}`, views, likes: 0, comments: 0, saves: 0 }),
     );
     stubMetricsFetch({ success: true, rows, truncated: false });
-    renderPage();
+    await renderLifeWindow();
 
     await waitFor(() => expect(screen.getByText('248')).toBeInTheDocument());
     expect(screen.getByText('8')).toBeInTheDocument();
@@ -347,7 +364,7 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('1,500')).toBeInTheDocument());
   });
 
@@ -358,13 +375,13 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('1.500')).toBeInTheDocument());
   });
 
   it('offers only the Network filter, because the persona is fixed', async () => {
     stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(screen.queryByText('metrics.filterPersona')).toBeNull();
     await openFiltersSheet();
@@ -381,7 +398,7 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
     expect(screen.queryByText('metrics.tableTitle')).toBeNull();
     expect(screen.getByText('metrics.chartsBreakdownTitle')).toBeInTheDocument();
@@ -402,7 +419,7 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
   });
 
@@ -413,12 +430,12 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(screen.queryByText('metrics.chartsOverTimeTitle')).toBeNull();
   });
 
-  it('server render uses the chart view even when list is stored', () => {
+  it('server render opens on the last 24 hours, not the life-window list or charts', () => {
     window.localStorage.setItem('metrics-view-mode', 'list');
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -427,8 +444,10 @@ describe('MetricsDashboard', () => {
         <MetricsDashboard personaId={PERSONA_A} />
       </QueryClientProvider>,
     );
-    expect(html).toContain('metrics.chartsOverTimeTitle');
+    expect(html).toContain('metrics.last24h');
+    expect(html).toContain('metrics.last24hCaption');
     expect(html).not.toContain('metrics.tableTitle');
+    expect(html).not.toContain('metrics.chartsOverTimeTitle');
   });
 
   it('shows the truncation caption in the chart view when the payload was truncated', async () => {
@@ -438,7 +457,7 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: true,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ })).toBeInTheDocument());
     expect(screen.getAllByText(/metrics\.chartsTruncated/)).toHaveLength(3);
   });
@@ -446,14 +465,14 @@ describe('MetricsDashboard', () => {
   it('shows the error state in the chart view when the metrics load fails', async () => {
     window.localStorage.clear();
     stubMetricsFetch({ success: false, error: 'nope' }, 500);
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getAllByText('metrics.loadError')).toHaveLength(3));
   });
 
   it('shows no truncation caption while the chart data is still loading', async () => {
     window.localStorage.clear();
     vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>(() => {})));
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getAllByText('metrics.chartsLoading')).toHaveLength(3));
     expect(screen.queryByText(/metrics\.chartsTruncated/)).toBeNull();
   });
@@ -464,14 +483,14 @@ describe('MetricsDashboard', () => {
       rows: [row({ postId: 'post-1' }), row({ postId: 'post-2', provider: 'instagram', accountId: 'ig1', externalId: 'v2' })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(document.getElementById('metric-row-post-1-youtube-v1')).toBeInTheDocument());
     expect(document.getElementById('metric-row-post-2-instagram-v2')).toBeInTheDocument();
   });
 
   it('shows no truncation caption in the list view when the payload was not truncated', async () => {
     stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(screen.queryByText(/metrics\.truncated/)).toBeNull();
   });
@@ -487,7 +506,7 @@ describe('MetricsDashboard', () => {
         rows: [row({ views: 1200 })],
         truncated: false,
       });
-      renderPage();
+      await renderLifeWindow();
       await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
     } finally {
       getItem.mockRestore();
@@ -506,7 +525,7 @@ describe('MetricsDashboard', () => {
       rows: [row({ views: 1200 }), row({ postId: 'post-2', views: 300 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.chartsOverTimeTitle')).toBeInTheDocument());
     await waitFor(() => expect(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ })).toBeInTheDocument());
     fireEvent.click(screen.getByRole('button', { name: /YouTube · Oct 21, 2026 1200/ }));
@@ -532,7 +551,7 @@ describe('MetricsDashboard', () => {
       ],
       coverageTruncated: true, asOf: '2026-10-21T12:00:00Z',
     });
-    renderPage();
+    await renderLifeWindow();
 
     await waitFor(() => expect(screen.getByText('metrics.coverageTitle')).toBeInTheDocument());
     expect(screen.getByText('metrics.coverageSummary {"count":3,"window":"24h"}')).toBeInTheDocument();
@@ -560,14 +579,14 @@ describe('MetricsDashboard', () => {
       coverage: [coverageItem({ reason: 'retrying' })],
       coverageTruncated: false, asOf: '2026-10-21T12:00:00Z',
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.coverageTitle')).toBeInTheDocument());
     expect(screen.getAllByText(/21 de out\. de 2026/).length).toBe(3);
   });
 
   it('shows empty coverage states when the window has no published videos', async () => {
     stubMetricsFetch({ success: true, rows: [row()], truncated: false, coverage: [], coverageByNetwork: [], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z' });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.coverageTitle')).toBeInTheDocument());
     expect(screen.getByText('metrics.coverageChartEmpty')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageListEmpty')).toBeInTheDocument();
@@ -586,7 +605,7 @@ describe('MetricsDashboard', () => {
       coverageTruncated: true,
       asOf: '2026-10-21T12:00:00Z',
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('YouTube')).toBeInTheDocument());
     expect(screen.getByText('Instagram')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageCollectedShare {"pct":80,"count":10}')).toBeInTheDocument();
@@ -598,13 +617,13 @@ describe('MetricsDashboard', () => {
 
   it('notes when the row cap truncated the result', async () => {
     stubMetricsFetch({ success: true, rows: [row()], truncated: true });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.truncated {"limit":500}')).toBeInTheDocument());
   });
 
   it('labels the three total tiles and dates the data only when an as-of time exists', async () => {
     stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.statMeasurements')).toBeInTheDocument());
     expect(screen.getByText('metrics.statTotalViews')).toBeInTheDocument();
     expect(screen.getByText('metrics.statEngagement')).toBeInTheDocument();
@@ -628,7 +647,7 @@ describe('MetricsDashboard', () => {
       ],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.statMeasurements')).toBeInTheDocument());
     expect(screen.getByText('metrics.statMeasurements').parentElement?.parentElement).toHaveClass('grid-cols-1', 'sm:grid-cols-3');
     for (const label of ['metrics.statMeasurements', 'metrics.statTotalViews', 'metrics.statEngagement']) {
@@ -659,7 +678,7 @@ describe('MetricsDashboard', () => {
       ],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.sparklineFalling')).toBeInTheDocument());
     expect(screen.getAllByText('metrics.sparklineFlat')).toHaveLength(2);
     expect(screen.getByText('metrics.statTotalViews').parentElement?.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
@@ -667,14 +686,14 @@ describe('MetricsDashboard', () => {
 
   it('hides the total tiles when no videos were measured', async () => {
     stubMetricsFetch({ success: true, rows: [], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.empty')).toBeInTheDocument());
     expect(screen.queryByText('metrics.statMeasurements')).toBeNull();
   });
 
   it('shows the applied provider as a chip with the active-count badge, and removes it from the chip', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     await applyProviderFilter('Instagram');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('provider=instagram'));
@@ -686,13 +705,13 @@ describe('MetricsDashboard', () => {
 
   it('falls back to the unknown-persona copy for a persona id it does not know', async () => {
     stubMetricsFetch({ success: true, rows: [row({ personaId: 'unknown-persona' })], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText(/metrics\.unknownPersona/)).toBeInTheDocument());
   });
 
   it('shows the filtered empty state for a provider-only filter', async () => {
     stubMetricsFetch({ success: true, rows: [], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.empty')).toBeInTheDocument());
     await applyProviderFilter('Instagram');
     await waitFor(() => expect(screen.getByText('metrics.emptyFiltered')).toBeInTheDocument());
@@ -700,18 +719,18 @@ describe('MetricsDashboard', () => {
 
   it('switches back to the 24h window', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
-    activateTab('metrics.window7d');
+    activateTab('metrics.windowFirst7d');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=7d&persona=${PERSONA_A}`));
-    activateTab('metrics.window24h');
-    await waitFor(() => expect(screen.getByText('metrics.window24h')).toHaveAttribute('data-state', 'active'));
-    expect(screen.getByText('metrics.window7d')).toHaveAttribute('data-state', 'inactive');
+    activateTab('metrics.windowFirst24h');
+    await waitFor(() => expect(screen.getByText('metrics.windowFirst24h')).toHaveAttribute('data-state', 'active'));
+    expect(screen.getByText('metrics.windowFirst7d')).toHaveAttribute('data-state', 'inactive');
   });
 
   it('shows an error panel and retries on demand', async () => {
     const fetchMock = stubMetricsFetch({ success: false, error: 'nope' }, 500);
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.loadError')).toBeInTheDocument());
     expect(screen.getByRole('alert')).toBeInTheDocument();
 
@@ -729,11 +748,11 @@ describe('MetricsDashboard', () => {
       rows: [row(), row({ postId: 'post-2', views: 50 })],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=24h&persona=${PERSONA_A}`);
 
-    activateTab('metrics.window7d');
+    activateTab('metrics.windowFirst7d');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=7d&persona=${PERSONA_A}`));
 
     await applyProviderFilter('Instagram');
@@ -746,9 +765,9 @@ describe('MetricsDashboard', () => {
 
   it('offers the 28d window and fetches it', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
-    activateTab('metrics.window28d');
+    activateTab('metrics.windowFirst28d');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=28d&persona=${PERSONA_A}`));
   });
 
@@ -761,7 +780,7 @@ describe('MetricsDashboard', () => {
       ],
       truncated: false,
     });
-    renderPage();
+    await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.reconnectTitle')).toBeInTheDocument());
     expect(screen.getAllByText('metrics.reconnectTitle')).toHaveLength(1);
     expect(screen.getByRole('link', { name: 'metrics.reconnectAction' })).toHaveAttribute('href', '/accounts');
@@ -769,4 +788,20 @@ describe('MetricsDashboard', () => {
     expect(screen.queryByText('0%')).toBeNull();
   });
 
+  it('requests the last 24 hours by default and keeps persona and provider on that route', async () => {
+    const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
+    renderPage();
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics/last-24h?persona=${PERSONA_A}`));
+    expect(screen.getByText('metrics.last24h')).toHaveAttribute('data-state', 'active');
+    expect(screen.getByText('metrics.last24hCaption')).toBeInTheDocument();
+    expect(screen.queryByText('metrics.windowCaption')).toBeNull();
+
+    await applyProviderFilter('Instagram');
+    await waitFor(() => expect(lastFetchUrl(fetchMock)).toContain('provider=instagram'));
+    expect(lastFetchUrl(fetchMock)).toContain('/api/metrics/last-24h');
+    expect(lastFetchUrl(fetchMock)).toContain(`persona=${PERSONA_A}`);
+    expect(lastFetchUrl(fetchMock)).not.toContain(PERSONA_B);
+    expect(lastFetchUrl(fetchMock)).not.toContain('window=');
+    expect(lastFetchUrl(fetchMock)).not.toContain('account=');
+  });
 });

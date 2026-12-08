@@ -7,7 +7,6 @@
   "apps/mcp/src/errors.ts": 18,
   "apps/mcp/src/http-transport.ts": 26,
   "apps/mcp/src/tools-prompts.ts": 22,
-  "apps/web/app/(main)/metrics/metrics-dashboard.tsx": 37,
   "apps/web/app/(main)/persona/persona-submit.tsx": 19,
   "apps/web/app/(main)/posts/new/post-composer.tsx": 30,
   "apps/web/app/(main)/posts/page.tsx": 48,

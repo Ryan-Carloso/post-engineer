@@ -19,9 +19,10 @@ interface MetricsRowProps {
   formatNumber: (value: number) => string;
   formatDate: (iso: string) => string;
   id?: string;
+  note?: string;
 }
 
-export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id }: MetricsRowProps): React.ReactElement {
+export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id, note }: MetricsRowProps): React.ReactElement {
   const { t } = useI18n();
   const engagement = [
     row.likes === null ? null : t('metrics.likesValue', { count: formatNumber(row.likes) }),
@@ -41,7 +42,7 @@ export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id 
             {t('metrics.tableCollected')} {formatDate(row.collectedAt)}
           </p>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="max-w-[40%] shrink-0 text-right sm:max-w-none">
           <p className="text-base font-bold text-ink tabular-nums">
             {row.views === null ? t('metrics.notReported') : formatNumber(row.views)}
           </p>
@@ -49,6 +50,7 @@ export function MetricsRow({ row, title, subtitle, formatNumber, formatDate, id 
           {engagement.length > 0 && (
             <p className="mt-0.5 text-[11px] text-muted-text tabular-nums">{engagement.join(' · ')}</p>
           )}
+          {note !== undefined && <p className="text-[11px] text-muted-text">{note}</p>}
         </div>
       </div>
       {row.provider === 'youtube' && row.analyticsStatus !== null && <RetentionLine row={row} formatNumber={formatNumber} />}
