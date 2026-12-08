@@ -336,8 +336,6 @@ jobs:
     permissions:
       actions: read
       contents: read
-      # Commenting on a pull request uses the issues endpoint but only the
-      # pull request write scope is accepted; without it the API returns 403.
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
