@@ -20,7 +20,7 @@ import {
   type PipelineStatus,
 } from '@/lib/pipeline-contract';
 import type { PersonaGrant } from '@/lib/pipeline-permissions';
-import { missingScope } from '@/lib/pipeline-permissions';
+import { grantRequiresApproval, missingScope } from '@/lib/pipeline-permissions';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
 import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
@@ -285,11 +285,6 @@ export interface StatusMove {
   publishNow?: unknown;
 }
 
-function requiresApprovalFor(caller: PipelineCaller, personaId: string): boolean {
-  if (caller.grants === 'all') return false;
-  return caller.grants.find((item) => item.personaId === personaId)?.requiresApproval === true;
-}
-
 async function scheduledPatch(
   supabase: SupabaseClient,
   current: { row: StoredPost; scheduleRow: Record<string, unknown> },
@@ -363,7 +358,7 @@ export async function updatePipelinePost(
     patch.thumbnail_upload_id = thumbnail.uploadId;
   }
   if (move.status === 'scheduled') {
-    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, requiresApprovalFor(caller, personaId));
+    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, grantRequiresApproval(caller.grants, personaId));
     if (!scheduled.ok) return scheduled;
     Object.assign(patch, scheduled.value);
   }

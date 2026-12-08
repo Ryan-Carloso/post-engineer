@@ -99,6 +99,10 @@ export function grantsFromRows(rows: readonly PermissionRow[]): Map<string, Pers
   return byKey;
 }
 
+export function grantRequiresApproval(grants: readonly PersonaGrant[] | 'all', personaId: string): boolean {
+  return grants !== 'all' && grants.some((item) => item.personaId === personaId && item.requiresApproval);
+}
+
 export function missingScope(grants: readonly PersonaGrant[] | null, personaId: string, scope: PipelineScope): boolean {
   if (grants === null) return true;
   const grant = grants.find((item) => item.personaId === personaId);
