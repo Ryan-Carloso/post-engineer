@@ -15,3 +15,6 @@ Publish-required fields (description/copy, providers, an account per provider, P
 ## Approval is a switch, not a scope
 
 API key action scopes (`scripts:create`, `videos:upload`, `approve`, `schedule`, `publish`) say what an agent may do; `requires_approval` on the persona grant alone decides whether a human must approve before publishing. Never derive approval mode from the presence or absence of a scope (publish scope once secretly meant yolo, issue #962). The MCP surface does not change between modes.
+## Global fail fast
+
+Every POST/PATCH/PUT route that reads a body validates it at entry (zod schema `safeParse` or a `validate*`/`parse*` helper reachable in its import closure) or carries a typed exemption in `.github/scripts/route-validation/allowlist.json`; the `route-validation` lint fails otherwise. Required fields are never silently defaulted: new `?? ''` / `?? ""` / `?? []` or empty catch blocks fail the `no-masking` lint, whose baseline in `.github/scripts/no-masking/baseline.json` only ever goes down. The web server refuses to boot when a required env var (`apps/web/lib/server-env.ts`) is missing.

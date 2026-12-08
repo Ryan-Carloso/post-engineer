@@ -102,6 +102,38 @@ describe('POST /api/videos/upload-url', () => {
     expect(vi.mocked(mintVideoUpload)).not.toHaveBeenCalled();
   });
 
+  it('rejects a missing sizeBytes with a stable code', async () => {
+    const response = await POST(jsonRequest({ contentType: 'video/mp4' }));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VIDEO_UPLOAD_INVALID_SIZE');
+    expect(vi.mocked(mintVideoUpload)).not.toHaveBeenCalled();
+  });
+
+  it('rejects a fractional sizeBytes with a stable code', async () => {
+    const response = await POST(jsonRequest({ contentType: 'video/mp4', sizeBytes: 1.5 }));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VIDEO_UPLOAD_INVALID_SIZE');
+    expect(vi.mocked(mintVideoUpload)).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing contentType with a stable code', async () => {
+    const response = await POST(jsonRequest({ sizeBytes: 1 }));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VIDEO_UPLOAD_INVALID_CONTENT_TYPE');
+    expect(vi.mocked(mintVideoUpload)).not.toHaveBeenCalled();
+  });
+
+  it('rejects a non-object JSON body with a stable code', async () => {
+    const response = await POST(jsonRequest(['video/mp4', 1]));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VIDEO_UPLOAD_INVALID_BODY');
+    expect(vi.mocked(mintVideoUpload)).not.toHaveBeenCalled();
+  });
+
   it('rejects a malformed JSON body', async () => {
     const response = await POST(
       new Request('https://post-engineer.com/api/videos/upload-url', { method: 'POST', body: 'not json' }),

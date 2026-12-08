@@ -11,7 +11,7 @@ interface Snapshot {
 }
 
 const root = findRepoRoot(import.meta.url);
-const migration = readFileSync(join(root, 'supabase/migrations/115_api-key-requires-approval.sql'), 'utf8');
+const migration = readFileSync(join(root, 'supabase/migrations/116_api-key-requires-approval.sql'), 'utf8');
 const snapshot = JSON.parse(readFileSync(join(root, 'supabase/schema.snapshot.json'), 'utf8')) as Snapshot;
 const readme = readFileSync(join(root, 'supabase/README.md'), 'utf8');
 
@@ -35,6 +35,6 @@ describe('api_key_persona_permissions.requires_approval migration', () => {
   });
 
   it('is listed in the supabase README', () => {
-    expect(readme).toContain('`migrations/115_api-key-requires-approval.sql`');
+    expect(readme).toContain('`migrations/116_api-key-requires-approval.sql`');
   });
 });

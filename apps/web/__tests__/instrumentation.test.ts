@@ -19,6 +19,7 @@ vi.mock('@/lib/scheduler-jobs', () => schedulerJobsMock);
 vi.mock('@/lib/schema-drift', () => ({ reportSchemaDrift: vi.fn().mockResolvedValue(undefined) }));
 
 import { register, onRequestError } from '@/instrumentation';
+import { REQUIRED_SERVER_ENV } from '@/lib/server-env';
 import { getPostHogServer } from '@/lib/posthog-server';
 import { reportSchemaDrift } from '@/lib/schema-drift';
 
@@ -93,9 +94,11 @@ describe('register() scheduler startup', () => {
   beforeEach(() => {
     schedulerJobsMock.isSchedulerEnabled.mockReset().mockReturnValue(false);
     schedulerJobsMock.startInternalScheduler.mockReset().mockReturnValue(null);
+    for (const name of REQUIRED_SERVER_ENV) vi.stubEnv(name, 'test-env-value');
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (REAL_NEXT_RUNTIME === undefined) {
       delete (process.env as Record<string, unknown>).NEXT_RUNTIME;
     } else {
@@ -149,6 +152,13 @@ describe('register() scheduler startup', () => {
     schedulerJobsMock.isSchedulerEnabled.mockReturnValue(true);
     await register();
     expect(schedulerJobsMock.isSchedulerEnabled).not.toHaveBeenCalled();
+    expect(schedulerJobsMock.startInternalScheduler).not.toHaveBeenCalled();
+  });
+
+  it('refuses to boot in the nodejs runtime when a required env var is missing', async () => {
+    (process.env as Record<string, string>).NEXT_RUNTIME = 'nodejs';
+    delete (process.env as Record<string, unknown>).SUPABASE_SERVICE_ROLE_KEY;
+    await expect(register()).rejects.toThrow(/SUPABASE_SERVICE_ROLE_KEY/);
     expect(schedulerJobsMock.startInternalScheduler).not.toHaveBeenCalled();
   });
 });

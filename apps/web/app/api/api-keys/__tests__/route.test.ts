@@ -699,12 +699,31 @@ describe('/api/api-keys endpoints', () => {
       );
     }
 
-    it('creates the default key when the body is not JSON', async () => {
+    it('rejects a body that is not JSON with 400 and creates no key', async () => {
       session();
       const { insert } = mockLegacy();
       const response = await postRaw('not json');
-      expect(response.status).toBe(201);
-      expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Default API Key' }));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe('Body must be valid JSON.');
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it('rejects a non-object JSON body with 400', async () => {
+      session();
+      const { insert } = mockLegacy();
+      const response = await postRaw(JSON.stringify(['Default API Key']));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe('Body must be a JSON object.');
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it('rejects a non-string name with 400', async () => {
+      session();
+      const { insert } = mockLegacy();
+      const response = await postRaw(JSON.stringify({ name: 42 }));
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe('name must be text.');
+      expect(insert).not.toHaveBeenCalled();
     });
 
     it('rejects an over-long legacy name', async () => {

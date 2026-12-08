@@ -3,6 +3,10 @@ import { toError } from "./lib/logger";
 import { flushPostHog, getPostHogServer } from "./lib/posthog-server";
 
 export async function register() {
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { assertServerEnv } = await import('./lib/server-env');
+    assertServerEnv();
+  }
   const build = getBuildInfo();
   const commitSuffix = build.commit ? ` ${build.commit}` : '';
   console.log(`[web] starting version ${formatBuildInfo(build)}${commitSuffix}`);

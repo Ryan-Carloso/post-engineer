@@ -250,6 +250,9 @@ describe('PATCH /api/api-keys/[id]', () => {
   it.each([
     ['an unknown approvalMode', { approvalMode: 'sometimes' }],
     ['a null approvalMode', { approvalMode: null }],
+    ['a non-string approvalMode', { approvalMode: 42 }],
+    ['a non-string name', { name: 42 }],
+    ['a blank name', { name: '   ' }],
     ['a non-array personaIds', { personaIds: PERSONA_A }],
     ['malformed persona ids', { personaIds: ['not-a-uuid'] }],
     ['an empty personaIds array', { personaIds: [] }],
