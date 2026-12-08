@@ -654,7 +654,7 @@ describe('OnboardingWizard connect screen', () => {
       expect(within(dialog).getByText('Connected')).toBeInTheDocument();
     });
     await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(within(dialog).getByText('Your AI assistant (optional)')).toBeInTheDocument();
+    expect(within(dialog).getByText('AI assistant (optional)')).toBeInTheDocument();
   });
 
   it('connects Telegram inline with the setup guide, sending the picked kind', async () => {
@@ -763,14 +763,14 @@ describe('OnboardingWizard finish screen', () => {
     expect(within(dialog).getByText('We could not load the accounts.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Start publishing' })).toBeInTheDocument();
-    expect(within(dialog).getByRole('button', { name: 'Close for now' })).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Connect an account now' })).not.toBeInTheDocument();
   });
 
   it('goes back to connect an account', async () => {
     const user = userEvent.setup();
     renderWizard({ accounts: [YOUTUBE_ACCOUNT as unknown as Record<string, unknown>] });
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByTestId('onboarding-back'));
+    await user.click(await within(dialog).findByTestId('onboarding-back'));
     expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
   });
 });
@@ -783,16 +783,21 @@ describe('OnboardingWizardButton', () => {
 
   afterEach(() => {
     vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
 
   it('reopens the wizard from step 1', async () => {
     const user = userEvent.setup();
     window.localStorage.setItem(ONBOARDING_WIZARD_SEEN_KEY, '1');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => ({ ok: true, json: async () => ({ authenticated: true, accounts: [] }) }) as Response),
+    );
     render(
-      <>
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
         <OnboardingWizardButton testId="onboarding-reopen-button" />
         <OnboardingWizard />
-      </>,
+      </QueryClientProvider>,
     );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('onboarding-reopen-button'));

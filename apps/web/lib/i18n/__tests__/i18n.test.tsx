@@ -105,8 +105,8 @@ describe('i18n dictionaries', () => {
     expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 2');
     expect(ptDictionary.onboarding.skip).toBe('Faço isso depois');
     expect(enDictionary.onboarding.skip).toBe("I'll do this later");
-    expect(ptDictionary.onboarding.step4MissingTitle).toBeTruthy();
-    expect(enDictionary.onboarding.step4MissingTitle).toBeTruthy();
+    expect(ptDictionary.onboarding.step4MissingTitle).toBe('Você pode conectar depois');
+    expect(enDictionary.onboarding.step4MissingTitle).toBe('You can connect later');
   });
 });
 
