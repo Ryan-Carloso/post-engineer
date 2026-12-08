@@ -23,8 +23,9 @@ import {
   monthKey,
 } from './calendar-days';
 import { AccountEmptyState, DayEmptyState, NewPostButton } from './day-section';
-import { CalendarLoadingSkeleton } from './loading-skeleton';
-import { PostFiltersBar, SlotCard, useJoinsCoverSlots, usePostFilters, usePostJoins } from './post-joins';
+import { CalendarLoadingSkeleton, DayCardsSkeleton } from './loading-skeleton';
+import { PostFiltersBar, SlotCard, useJoinsCoverSlots, usePostFilters, usePostJoins, type PostJoins } from './post-joins';
+import type { ScheduledSlot } from '@/lib/api';
 import { PageHeader } from '@/components/ui/page-header';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
@@ -43,6 +44,30 @@ function useIsMobile(): boolean {
   return isMobile;
 }
 
+function DayCards({
+  slots,
+  joins,
+  joinsReady,
+  hasAccess,
+  empty,
+}: {
+  slots: ScheduledSlot[];
+  joins: PostJoins;
+  joinsReady: boolean;
+  hasAccess: boolean;
+  empty: React.JSX.Element;
+}): React.JSX.Element {
+  if (slots.length === 0) return empty;
+  if (!joinsReady) return <DayCardsSkeleton count={slots.length} />;
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
+      {slots.map((slot) => (
+        <SlotCard key={slot.id} slot={slot} joins={joins} timeOnly hasAccess={hasAccess} />
+      ))}
+    </div>
+  );
+}
+
 export default function PostsPage() {
   const { t, locale } = useI18n();
   const todayKey = dayKey(new Date());
@@ -58,6 +83,7 @@ export default function PostsPage() {
   const accessQuery = useAccessQuery();
   const hasAccess = accessQuery.data?.active ?? true;
   const filters = usePostFilters(joins, hasAccess);
+  const joinsReady = !joins.isLoading && !joins.isError;
   const prevActiveRef = useRef<boolean | undefined>(undefined);
 
   const firstWeekday = FIRST_WEEKDAY[locale];
@@ -73,8 +99,9 @@ export default function PostsPage() {
     }
     prevActiveRef.current = active;
   }, [accessQuery.data?.active, rangeRefetch]);
-  useJoinsCoverSlots(rangeQuery.data?.slots, joins);
-  const passes = filters.passes;
+  const showingPreviousMonth = rangeQuery.isPlaceholderData === true;
+  useJoinsCoverSlots(showingPreviousMonth ? undefined : rangeQuery.data?.slots, joins);
+  const passes = useMemo(() => (joinsReady ? filters.passes : () => true), [joinsReady, filters.passes]);
   const slotsByDay = useMemo(
     () => bucketByDay((rangeQuery.data?.slots ?? []).filter(passes)),
     [rangeQuery.data, passes],
@@ -90,15 +117,19 @@ export default function PostsPage() {
   );
 
   const showsTodayMonth = todayKey.startsWith(`${monthKey(cursor.year, cursor.month)}-`);
-  const joinsReady = !joins.isLoading && !joins.isError;
   const askHasAnyPost =
-    joinsReady && joins.scheduleById.size > 0 && showsTodayMonth && rangeQuery.data !== undefined && rangeQuery.data.slots.length === 0;
+    joinsReady &&
+    !showingPreviousMonth &&
+    joins.scheduleById.size > 0 &&
+    showsTodayMonth &&
+    rangeQuery.data !== undefined &&
+    rangeQuery.data.slots.length === 0;
   const hasAnyPostQuery = useHasAnyPostQuery(askHasAnyPost);
   const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
 
-  const isLoading = rangeQuery.isLoading || joins.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
+  const isLoading = rangeQuery.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
   const isError = rangeQuery.isError || joins.isError;
-  const isAccountEmpty = !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
+  const isAccountEmpty = joinsReady && !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
   const loadErrorKey: TranslationKey = rangeQuery.isError ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting';
   const handleSelect = useCallback((key: string) => {
     setPickedKey(key);
@@ -160,7 +191,7 @@ export default function PostsPage() {
       : t('posts.calendarDayPostCountMany', { count: selectedSlots.length });
   const showInlineSection = isMobile || isAccountEmpty;
   const monthNoteKey: TranslationKey | null =
-    isMobile || isAccountEmpty || !monthIsEmpty
+    isMobile || isAccountEmpty || showingPreviousMonth || !monthIsEmpty
       ? null
       : hasActiveFilter
         ? 'posts.filterMonthEmptyTitle'
@@ -168,16 +199,9 @@ export default function PostsPage() {
   const selectedDayHeading =
     selectedKey === null ? null : t('posts.calendarDayHeading', { date: dayFormat.format(dateFromKey(selectedKey)) });
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
-  const dayCards =
-    selectedSlots.length === 0 ? (
-      dayEmptyState
-    ) : (
-      <div className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
-        {selectedSlots.map((slot) => (
-          <SlotCard key={slot.id} slot={slot} joins={joins} timeOnly hasAccess={hasAccess} />
-        ))}
-      </div>
-    );
+  const dayCards = (
+    <DayCards slots={selectedSlots} joins={joins} joinsReady={joinsReady} hasAccess={hasAccess} empty={dayEmptyState} />
+  );
   const monthWeeks = gridDays.filter((week) => week.some((day) => day.inMonth)).length;
 
   return (
@@ -194,7 +218,7 @@ export default function PostsPage() {
       />
       <PostFiltersBar
         filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
-        disabled={isLoading || isAccountEmpty || isError}
+        disabled={isLoading || isAccountEmpty || isError || !joinsReady}
         unavailable={isError}
       />
 

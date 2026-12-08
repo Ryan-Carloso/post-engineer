@@ -12,7 +12,7 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n, I18nProvider };
 });
 
-import { CalendarLoadingSkeleton } from '../loading-skeleton';
+import { CalendarLoadingSkeleton, DayCardsSkeleton } from '../loading-skeleton';
 
 describe('CalendarLoadingSkeleton', () => {
   it('renders the 5-week grid with the month shape and a phone-only day list', () => {
@@ -54,5 +54,15 @@ describe('CalendarLoadingSkeleton', () => {
     expect(container.querySelectorAll('[data-skeleton-day]')).toHaveLength(42);
     expect(container.querySelectorAll('[data-skeleton-day-number]')).toHaveLength(42);
     expect(container.querySelectorAll('.animate-pulse')).toHaveLength(56);
+  });
+});
+
+describe('DayCardsSkeleton', () => {
+  it('draws one placeholder per visible card, capped at four', () => {
+    const { container, rerender } = render(<DayCardsSkeleton count={2} />);
+    expect(container.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(2);
+
+    rerender(<DayCardsSkeleton count={9} />);
+    expect(container.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(4);
   });
 });

@@ -27,6 +27,9 @@ import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbn
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
+import { mapWithConcurrency } from '@/lib/concurrency';
+
+const PIPELINE_MEDIA_CONCURRENCY = 8;
 
 export interface PipelineCaller {
   userId: string;
@@ -455,27 +458,32 @@ export async function listPipelinePosts(
   const truncated = rows.length > PIPELINE_LIST_LIMIT;
   const page = rows.slice(0, PIPELINE_LIST_LIMIT);
   const scheduleIds = [...new Set(page.map((row) => row.schedule_id))];
-  const schedules = await loadSchedules(supabase, caller.userId, scheduleIds);
+  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
+  const [schedules, keyNames] = await Promise.all([
+    loadSchedules(supabase, caller.userId, scheduleIds),
+    loadKeyNames(supabase, caller.userId, keyIds),
+  ]);
   if (!schedules.ok) return schedules;
   const personaIds = [...new Set([...schedules.value.values()].flatMap((item) => (item.personaId === null ? [] : [item.personaId])))];
   const names = await loadNames(supabase, caller.userId, personaIds);
-  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
-  const keyNames = await loadKeyNames(supabase, caller.userId, keyIds);
-  const posts: PipelinePost[] = [];
-  for (const row of page) {
-    if (!isPipelineStatus(row.pipeline_status)) continue;
-    const schedule = schedules.value.get(row.schedule_id);
-    const personaId = schedule?.personaId ?? null;
-    if (caller.isApiKey && caller.grants !== 'all') {
-      if (personaId === null || !caller.grants.some((grant) => grant.personaId === personaId)) continue;
-    }
-    if (filter.personaId !== undefined && personaId !== filter.personaId) continue;
-    const providers = schedule?.providers ?? [];
-    if (filter.provider !== undefined && !providers.includes(filter.provider)) continue;
-    const media = await resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl));
-  }
+  const posts = (
+    await mapWithConcurrency(page, PIPELINE_MEDIA_CONCURRENCY, async (row) => {
+      if (!isPipelineStatus(row.pipeline_status)) return null;
+      const schedule = schedules.value.get(row.schedule_id);
+      const personaId = schedule?.personaId ?? null;
+      if (caller.isApiKey && caller.grants !== 'all') {
+        if (personaId === null || !caller.grants.some((grant) => grant.personaId === personaId)) return null;
+      }
+      if (filter.personaId !== undefined && personaId !== filter.personaId) return null;
+      const providers = schedule?.providers ?? [];
+      if (filter.provider !== undefined && !providers.includes(filter.provider)) return null;
+      const [media, thumbnailUrl] = await Promise.all([
+        resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES),
+        thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES),
+      ]);
+      return toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl);
+    })
+  ).filter((post): post is PipelinePost => post !== null);
   return { ok: true, value: { posts, truncated } };
 }
 

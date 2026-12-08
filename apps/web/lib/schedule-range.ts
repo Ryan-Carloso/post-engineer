@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { HttpStatusError } from '@/lib/errors';
 import { fetchScheduleStatus, mapSlot, type ScheduledSlot, type SlotRow } from '@/lib/api';
 
@@ -30,6 +30,7 @@ export function useScheduleRangeQuery(monthKey: string, from: string, to: string
     queryKey: ['schedule-range', monthKey, from, to],
     queryFn: () => fetchScheduleRange(from, to),
     enabled,
+    placeholderData: keepPreviousData,
     refetchInterval: 60_000,
   });
 }

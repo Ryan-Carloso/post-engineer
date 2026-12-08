@@ -563,6 +563,46 @@ describe('PostsPage', () => {
     expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(42);
   });
 
+  it('paints the calendar as soon as the range arrives, without waiting for schedules, personas and accounts', () => {
+    mockQueries();
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(useSocialAccountsQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+
+    expect(screen.queryByText('posts.loadingPosts')).not.toBeInTheDocument();
+    expect(calendarCard()).not.toBeNull();
+  });
+
+  it('shows post card placeholders in the open day while the supporting joins load', async () => {
+    mockQueries();
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+    await openDay('Saturday, June 1');
+
+    expect(document.querySelectorAll('[data-skeleton-day-card]').length).toBeGreaterThan(0);
+  });
+
+  it('keeps the calendar up instead of claiming an empty month while the next month loads', () => {
+    mockQueries({ range: [] });
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [], truncated: false },
+      isLoading: false,
+      isFetching: true,
+      isPlaceholderData: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    render(<PostsPage />);
+
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByText('posts.loadingPosts')).not.toBeInTheDocument();
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
   it('shows only the calendar until a day is clicked on a wide screen', () => {
     render(<PostsPage />);
     expect(calendarCard()).not.toBeNull();
