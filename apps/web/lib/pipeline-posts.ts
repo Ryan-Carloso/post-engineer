@@ -20,7 +20,7 @@ import {
   type PipelineStatus,
 } from '@/lib/pipeline-contract';
 import type { PersonaGrant } from '@/lib/pipeline-permissions';
-import { missingScope } from '@/lib/pipeline-permissions';
+import { grantRequiresApproval, missingScope } from '@/lib/pipeline-permissions';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
 import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
@@ -127,7 +127,7 @@ interface StoredPost {
   thumbnail_upload_id: string | null;
 }
 
-const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
+const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready', 'awaiting_approval']);
 
 const POST_COLUMNS =
   'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';
@@ -290,6 +290,7 @@ async function scheduledPatch(
   current: { row: StoredPost; scheduleRow: Record<string, unknown> },
   publishAt: unknown,
   publishNow: boolean,
+  requiresApproval: boolean,
 ): Promise<PipelineResult<Record<string, unknown>>> {
   const when = resolvePublishInstant(current.row.slot_at, publishAt, publishNow, new Date());
   if (!when.ok) return fail({ status: 400, error: when.error });
@@ -300,7 +301,7 @@ async function scheduledPatch(
     logger.error('[pipeline] scheduled validation failed', error instanceof Error ? error : new Error('validation failed'));
     return fail({ status: 500, error: 'Failed to update the pipeline post.' });
   }
-  return { ok: true, value: { status: 'ready', slot_at: when.value } };
+  return { ok: true, value: { status: requiresApproval ? 'awaiting_approval' : 'ready', slot_at: when.value } };
 }
 
 export async function updatePipelinePost(
@@ -357,7 +358,7 @@ export async function updatePipelinePost(
     patch.thumbnail_upload_id = thumbnail.uploadId;
   }
   if (move.status === 'scheduled') {
-    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow);
+    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, grantRequiresApproval(caller.grants, personaId));
     if (!scheduled.ok) return scheduled;
     Object.assign(patch, scheduled.value);
   }
