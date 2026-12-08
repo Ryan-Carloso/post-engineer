@@ -1,5 +1,5 @@
 import posthog from 'posthog-js';
-import { getTelemetryEnvironment } from './posthog-config';
+import { getTelemetryEnvironment, shouldSendTelemetry } from './posthog-config';
 
 export function logClientError(
   message: string,
@@ -9,6 +9,7 @@ export function logClientError(
   console.error(message, metadata ?? {}, error ?? '');
 
   try {
+    if (!shouldSendTelemetry()) return;
     if (error === undefined || error === null) return;
     const exception = error instanceof Error ? error : new Error(`${message}: ${String(error)}`);
     posthog.captureException(exception, {

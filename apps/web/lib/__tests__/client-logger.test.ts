@@ -15,6 +15,7 @@ describe('logClientError', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.unstubAllEnvs();
   });
 
   it('writes to console.error and reports the Error to browser PostHog', () => {
@@ -59,5 +60,13 @@ describe('logClientError', () => {
     });
     expect(() => logClientError('boom', new Error('x'))).not.toThrow();
     expect(console.error).toHaveBeenCalled();
+  });
+
+  it('still logs to the console and does not report to PostHog in development without the opt-in', () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', undefined);
+    logClientError('render boom', new Error('x'));
+    expect(console.error).toHaveBeenCalled();
+    expect(posthog.captureException).not.toHaveBeenCalled();
   });
 });

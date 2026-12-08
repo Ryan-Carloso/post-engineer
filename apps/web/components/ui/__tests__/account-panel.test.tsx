@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest';
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
@@ -102,6 +102,10 @@ beforeEach(() => {
   } as never);
 });
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 describe('AccountPanel', () => {
   it("renders the user's name and avatar image", () => {
     render(<AccountPanel />, { wrapper: createWrapper() });
@@ -192,6 +196,17 @@ describe('AccountPanel', () => {
     expect(resetMock).toHaveBeenCalledTimes(1);
     expect(signOutMock.mock.invocationCallOrder[0]).toBeLessThan(resetMock.mock.invocationCallOrder[0] ?? 0);
     expect(pushMock).toHaveBeenCalledWith('/login');
+  });
+
+  it('does not reset PostHog on sign-out in development without the opt-in', async () => {
+    vi.stubEnv('NODE_ENV', 'development');
+    vi.stubEnv('NEXT_PUBLIC_POSTHOG_SEND_IN_DEVELOPMENT', undefined);
+    render(<AccountPanel />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByTitle('nav.signOut'));
+    await waitFor(() => {
+      expect(pushMock).toHaveBeenCalledWith('/login');
+    });
+    expect(resetMock).not.toHaveBeenCalled();
   });
 
   it('does not reset PostHog when local sign-out fails', async () => {
