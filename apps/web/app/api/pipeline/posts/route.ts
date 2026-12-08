@@ -55,10 +55,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (typeof input.title !== 'string') {
     return NextResponse.json({ success: false, error: 'title is required.' }, { status: 400 });
   }
+  if (typeof input.description !== 'string' || input.description.trim() === '') {
+    return NextResponse.json({ success: false, error: 'description is required.' }, { status: 400 });
+  }
+  if (input.pinterestBoardId !== undefined && input.pinterestBoardId !== null && typeof input.pinterestBoardId !== 'string') {
+    return NextResponse.json({ success: false, error: 'pinterestBoardId must be text.' }, { status: 400 });
+  }
   const supabase = createSupabaseServiceClient();
   const caller = await pipelineCaller(supabase, auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);
-  const created = await createPipelinePost(supabase, caller.value, { personaId: input.personaId, title: input.title });
+  const created = await createPipelinePost(supabase, caller.value, {
+    personaId: input.personaId,
+    title: input.title,
+    description: input.description,
+    pinterestBoardId: typeof input.pinterestBoardId === 'string' ? input.pinterestBoardId : null,
+  });
   if (!created.ok) return pipelineFailureResponse(created.failure);
   const response = NextResponse.json({ success: true, post: created.value }, { status: 201 });
   await attachCreationTotal(response, supabase, 'scheduled_posts', 'posts_total', caller.value.userId, 1);

@@ -34,6 +34,8 @@ import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resol
 import { readMedia } from '@/lib/storage/media-store';
 import type { PublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 
 const HELD_PUBLISH_LEASE_MS = 30 * 60 * 1000;
 
@@ -176,6 +178,9 @@ async function resolveHeldThumbnail(
 }
 
 function mediaErrorResponse(error: unknown, route: string): NextResponse {
+  if (error instanceof PublishPlanError) {
+    return apiErrorResponse(409, error.message, { route, code: ERROR_CODES.VALIDATION_FAILED });
+  }
   if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
     return apiErrorResponse(error.status, error.message, { route, code: error.code });
   }
@@ -189,6 +194,28 @@ function heldYoutubeOptions(slot: HeldSlot): { tags: string[]; privacyStatus: st
   return youtubePublishOptions(slot.title ?? '', slot.youtube_tags, slot.youtube_privacy);
 }
 
+async function validateHeldPlan(
+  serviceClient: SupabaseClient,
+  slot: HeldSlot,
+  schedule: PublishScheduleRow,
+  userId: string,
+  route: string,
+): Promise<NextResponse | null> {
+  try {
+    await validateStoredPublishSlot(serviceClient, slot, schedule);
+    return null;
+  } catch (error) {
+    if (error instanceof PublishPlanError) {
+      return apiErrorResponse(409, error.message, { route, code: ERROR_CODES.VALIDATION_FAILED });
+    }
+    logger.error('[api/schedule/slots] held publish plan validation failed', error, { slotId: slot.id, userId });
+    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
+      route,
+      code: ERROR_CODES.INTERNAL_ERROR,
+    });
+  }
+}
+
 export async function publishHeldSlot(options: {
   request: Request;
   serviceClient: SupabaseClient;
@@ -200,14 +227,10 @@ export async function publishHeldSlot(options: {
   const scheduleOrError = await loadPublishSchedule(serviceClient, slot.schedule_id, userId, route);
   if (scheduleOrError instanceof NextResponse) return scheduleOrError;
   const schedule = scheduleOrError;
+  const planFailure = await validateHeldPlan(serviceClient, slot, schedule, userId, route);
+  if (planFailure !== null) return planFailure;
   const knownProviders = SOCIAL_PROVIDERS as ReadonlyArray<string>;
   const providers = (schedule.providers ?? []).filter((provider): provider is Provider => knownProviders.includes(provider));
-  if (providers.length === 0) {
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-      route,
-      code: ERROR_CODES.INTERNAL_ERROR,
-    });
-  }
   const accountIds = {} as Record<Provider, string[]>;
   for (const [provider, column] of Object.entries(SCHEDULE_ACCOUNT_COLUMNS) as Array<[Provider, string]>) {
     const value = schedule[column];

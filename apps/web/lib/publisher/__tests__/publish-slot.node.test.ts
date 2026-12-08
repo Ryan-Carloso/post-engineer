@@ -338,11 +338,27 @@ describe('publishSlot', () => {
     });
   });
 
-  it('skips the binding read and plan check for a slot without a persona', async () => {
+  it('skips the binding read for a slot without a persona but still checks the plan', async () => {
     const slot = makeSlot({ schedule: makeSchedule({ personaId: null }) });
     const { deps, store } = build(publishedOk());
     expect(await publishSlot(deps, slot)).toBe(true);
     expect(store.personaBoundAccounts).not.toHaveBeenCalled();
+  });
+
+  it('fails a faceless slot with a blank description instead of publishing it', async () => {
+    const slot = makeSlot({ description: '   ', schedule: makeSchedule({ personaId: null }) });
+    const { deps, store } = build(vi.fn<PublishFn>());
+    expect(await publishSlot(deps, slot)).toBe(false);
+    expect(store.updates[0]).toMatchObject({
+      status: 'failed',
+      error: 'slot has no video description: the agent must send one',
+    });
+  });
+
+  it('fails a youtube slot with no title instead of inventing one', async () => {
+    const { deps, store } = build(vi.fn<PublishFn>());
+    expect(await publishSlot(deps, makeSlot({ title: null }))).toBe(false);
+    expect(store.updates[0]).toMatchObject({ status: 'failed', error: 'youtube publish requires a non-empty title' });
   });
 
   it('fails a slot without uploaded media', async () => {
@@ -510,7 +526,10 @@ describe('publishSlot', () => {
 
   it('defaults the title and the persona name in the alerts', async () => {
     const { deps } = build(publishedOk());
-    await publishSlot(deps, makeSlot({ title: null, schedule: makeSchedule({ personaName: null }) }));
+    await publishSlot(deps, makeSlot({
+      title: null,
+      schedule: makeSchedule({ personaName: null, providers: ['bluesky'], accountIds: { ...emptyAccountIds(), bluesky: ['bs-1'] } }),
+    }));
     expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('persona: Persona | title: Scheduled post'));
   });
 });

@@ -310,7 +310,7 @@ export class PostEngineerClient {
     );
   }
 
-  async createPipelinePost(body: { personaId: string; title: string }): Promise<unknown> {
+  async createPipelinePost(body: { personaId: string; title: string; description: string; pinterestBoardId?: string }): Promise<unknown> {
     return this.request(
       '/api/pipeline/posts',
       { method: 'POST', headers: this.getHeaders(), body: JSON.stringify(body) },

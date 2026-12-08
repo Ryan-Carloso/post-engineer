@@ -55,6 +55,7 @@ export async function handlePinterestUpload(
   }
   const boardId = boardIdRaw.trim();
   const title = typeof titleRaw === 'string' ? titleRaw.trim() : '';
+  if (title === '') return rejected('A title is required');
   if (title.length > PINTEREST_TITLE_MAX_CHARS) {
     return rejected(`Title exceeds the Pinterest ${PINTEREST_TITLE_MAX_CHARS}-character limit`);
   }
@@ -64,6 +65,7 @@ export async function handlePinterestUpload(
       : typeof captionRaw === 'string'
         ? captionRaw.trim()
         : '';
+  if (description === '') return rejected('A description is required');
   if (description.length > PINTEREST_DESCRIPTION_MAX_CHARS) {
     return rejected(`Description exceeds the Pinterest ${PINTEREST_DESCRIPTION_MAX_CHARS}-character limit`);
   }
@@ -86,7 +88,7 @@ export async function handlePinterestUpload(
     try {
       const accessToken = await getValidPinterestAccessToken(supabase, ownerUserId, accountId);
 
-      const text = { ...(title === '' ? {} : { title }), ...(description === '' ? {} : { description }) };
+      const text = { title, description };
       const published = media.kind === 'image'
         ? await publishPinterestImage({ accessToken, boardId, image: media.buffer, contentType: media.contentType, aiLabel: aiLabelRaw === 'true', ...text })
         : await publishPinterestVideo({

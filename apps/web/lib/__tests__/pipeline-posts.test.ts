@@ -197,6 +197,9 @@ function postRow(overrides: Row = {}): Row {
   return {
     id: 'post-1',
     title: 'Video post',
+    description: 'Video description',
+    youtube_tags: null,
+    youtube_privacy: null,
     pipeline_status: 'video_awaiting_approval',
     pipeline_error: null,
     script: 'Hello.',
@@ -219,8 +222,8 @@ function tables(posts: Row[] = [postRow()]): Record<string, Row[]> {
   return {
     scheduled_posts: posts,
     schedules: [
-      { id: 'sched-1', persona_id: 'persona-1', providers: ['youtube'], user_id: 'user-1' },
-      { id: 'sched-2', persona_id: 'persona-2', providers: ['instagram'], user_id: 'user-1' },
+      { id: 'sched-1', persona_id: 'persona-1', providers: ['youtube'], user_id: 'user-1', youtube_account_ids: ['UC1'], pinterest_board_id: null },
+      { id: 'sched-2', persona_id: 'persona-2', providers: ['instagram'], user_id: 'user-1', instagram_account_ids: ['ig-1'], pinterest_board_id: null },
     ],
     personas: [
       { id: 'persona-1', name: 'Persona', user_id: 'user-1' },
@@ -420,11 +423,13 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(makeSupabase(tables(), { journal: log }), SESSION_CALLER, {
       personaId: 'persona-1',
       title: '  Morning routine  ',
+      description: '  Morning copy  ',
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.pipelineStatus).toBe('prompt');
     expect(result.value.title).toBe('Morning routine');
+    expect(result.value.description).toBe('Morning copy');
     expect(result.value.personaId).toBe('persona-1');
     expect(result.value.personaName).toBe('Persona');
     expect(result.value.providers).toEqual(['youtube']);
@@ -443,6 +448,7 @@ describe('createPipelinePost', () => {
       user_id: 'user-1',
       status: 'pending',
       title: 'Morning routine',
+      description: 'Morning copy',
       pipeline_status: 'prompt',
       created_by_api_key_id: null,
     });
@@ -457,14 +463,77 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(makeSupabase(tables()), SESSION_CALLER, {
       personaId: 'persona-1',
       title: title as string,
+      description: 'Morning copy',
     });
     expect(result).toEqual({ ok: false, failure: { status: 400, error } });
+  });
+
+  it.each([
+    ['a blank description', '   ', 'description is required.'],
+    ['a missing description', undefined, 'description is required.'],
+    ['a description over 5000 characters', 'x'.repeat(5001), 'description is too long.'],
+    ['a non-string description', 42, 'description must be text.'],
+  ])('answers 400 on %s and creates nothing', async (_label, description, error) => {
+    const log = journal();
+    const result = await createPipelinePost(makeSupabase(tables(), { journal: log }), SESSION_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: description as string,
+    });
+    expect(result).toEqual({ ok: false, failure: { status: 400, error } });
+    expect(log.inserts).toEqual([]);
+  });
+
+  it('answers 400 when the persona has no bound account to publish to', async () => {
+    const store = tables();
+    store.persona_default_accounts = [];
+    const log = journal();
+    const result = await createPipelinePost(makeSupabase(store, { journal: log }), SESSION_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+    });
+    expect(result).toEqual({
+      ok: false,
+      failure: { status: 400, error: 'at least one publish provider is required' },
+    });
+    expect(log.inserts).toEqual([]);
+  });
+
+  it('answers 400 when the persona publishes to pinterest without a board', async () => {
+    const store = tables();
+    store.persona_default_accounts = [{ persona_id: 'persona-1', provider: 'pinterest', provider_account_id: 'pin-1' }];
+    const result = await createPipelinePost(makeSupabase(store), SESSION_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+    });
+    expect(result).toEqual({
+      ok: false,
+      failure: { status: 400, error: 'pinterest publish requires a board id' },
+    });
+  });
+
+  it('stores the pinterest board when the persona publishes to pinterest', async () => {
+    const store = tables();
+    store.persona_default_accounts = [{ persona_id: 'persona-1', provider: 'pinterest', provider_account_id: 'pin-1' }];
+    const log = journal();
+    const result = await createPipelinePost(makeSupabase(store, { journal: log }), SESSION_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+      pinterestBoardId: 'board-1',
+    });
+    expect(result.ok).toBe(true);
+    const scheduleInsert = log.inserts.find((entry) => entry.table === 'schedules');
+    expect(scheduleInsert?.values).toMatchObject({ pinterest_board_id: 'board-1', providers: ['pinterest'] });
   });
 
   it('answers 403 naming persona and scope when the key lacks scripts:create', async () => {
     const result = await createPipelinePost(makeSupabase(tables()), NO_SCOPE_CALLER, {
       personaId: 'persona-1',
       title: 'Morning routine',
+      description: 'Morning copy',
     });
     expect(result).toEqual({
       ok: false,
@@ -482,6 +551,7 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(makeSupabase(tables()), SESSION_CALLER, {
       personaId: 'persona-9',
       title: 'Morning routine',
+      description: 'Morning copy',
     });
     expect(result).toEqual({ ok: false, failure: { status: 404, error: 'Persona not found.' } });
   });
@@ -490,7 +560,7 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { personas: { message: 'db down' } } }),
       SESSION_CALLER,
-      { personaId: 'persona-1', title: 'Morning routine' },
+      { personaId: 'persona-1', title: 'Morning routine', description: 'Morning copy' },
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
   });
@@ -499,7 +569,7 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { persona_default_accounts: { message: 'db down' } } }),
       SESSION_CALLER,
-      { personaId: 'persona-1', title: 'Morning routine' },
+      { personaId: 'persona-1', title: 'Morning routine', description: 'Morning copy' },
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
   });
@@ -509,7 +579,7 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { schedules: { message: 'db down' } }, journal: log }),
       SESSION_CALLER,
-      { personaId: 'persona-1', title: 'Morning routine' },
+      { personaId: 'persona-1', title: 'Morning routine', description: 'Morning copy' },
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
     expect(log.inserts.some((entry) => entry.table === 'scheduled_posts')).toBe(false);
@@ -520,7 +590,7 @@ describe('createPipelinePost', () => {
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { scheduled_posts: { message: 'db down' } }, journal: log }),
       SESSION_CALLER,
-      { personaId: 'persona-1', title: 'Morning routine' },
+      { personaId: 'persona-1', title: 'Morning routine', description: 'Morning copy' },
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
     expect(log.deletes).toEqual([{ table: 'schedules' }]);
@@ -712,6 +782,33 @@ describe('updatePipelinePost transitions', () => {
     });
   });
 
+  it.each([
+    ['a legacy post with no description', { description: null }, 'slot has no video description'],
+    ['a post with no media', { media_kind: null, media_ref: null }, 'media is required'],
+    ['a youtube title deriving zero tags', { title: '!!!' }, 'youtube publish requires at least one tag'],
+  ])('answers 409 and keeps %s in video_awaiting_approval when scheduling', async (_label, overrides, error) => {
+    const store = tables([postRow(overrides)]);
+    const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', { status: 'scheduled' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.failure.status).toBe(409);
+      expect(result.failure.error).toContain(error);
+    }
+    expect(store.scheduled_posts[0]?.pipeline_status).toBe('video_awaiting_approval');
+    expect(store.scheduled_posts[0]?.status).toBe('pending');
+  });
+
+  it('answers 409 when scheduling a post whose schedule has no provider account', async () => {
+    const store = tables();
+    store.schedules[0] = { ...store.schedules[0], youtube_account_ids: [] };
+    const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', { status: 'scheduled' });
+    expect(result).toEqual({
+      ok: false,
+      failure: { status: 409, error: 'youtube publish requires at least one account id' },
+    });
+    expect(store.scheduled_posts[0]?.status).toBe('pending');
+  });
+
   it('answers 403 when publish-now lacks the publish scope', async () => {
     const result = await updatePipelinePost(makeSupabase(tables()), KEY_CALLER, 'post-1', {
       status: 'scheduled',
@@ -896,6 +993,7 @@ describe('legacy key callers with grants all', () => {
   it('allows a legacy key with no stored scopes to create', async () => {
     const result = await createPipelinePost(makeSupabase(tables()), legacyCaller(null), {
       title: 'Legacy post',
+      description: 'Legacy copy',
       personaId: 'persona-1',
     });
     expect(result.ok).toBe(true);
@@ -935,7 +1033,7 @@ describe('pipeline error branches', () => {
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { scheduled_posts: { message: 'db down' } }, failDelete: true, journal }),
       ALL_SCOPES_CALLER,
-      { title: 'Cleanup post', personaId: 'persona-1' },
+      { title: 'Cleanup post', description: 'Cleanup copy', personaId: 'persona-1' },
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
     expect(journal.deletes).toEqual([{ table: 'schedules' }]);

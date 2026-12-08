@@ -323,8 +323,8 @@ export const operationSchemas = {
     extraResponses: { 403: 'Missing scope for the persona.' },
   },
   'POST /api/pipeline/posts': {
-    description: 'Create a pipeline post in the prompt stage. Requires scripts:create on the persona.',
-    request: object({ personaId: str, title: str }, ['personaId', 'title']),
+    description: 'Create a pipeline post in the prompt stage. Requires scripts:create on the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest.',
+    request: object({ personaId: str, title: str, description: str, pinterestBoardId: str }, ['personaId', 'title', 'description']),
     response: success({ post: anyObject }),
     extraResponses: { 403: 'Missing scope scripts:create for the persona.' },
   },

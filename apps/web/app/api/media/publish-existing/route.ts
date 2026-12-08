@@ -59,6 +59,7 @@ import { verifyThumbnailUpload } from './thumbnail-media';
 import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
+import { publishExistingInputPlanFailure } from './plan-validation';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -155,6 +156,24 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   return response;
 }
 
+async function replayExisting(
+  supabase: PublishExistingContext['supabase'],
+  input: PublishExistingContext['input'],
+  approvalMode: PublishExistingContext['approvalMode'],
+  scheduleId: string,
+  userId: string,
+  reconnectWarning: PublishExistingContext['reconnectWarning'],
+  copyWarning: PublishExistingContext['copyWarning'],
+): Promise<NextResponse | null> {
+  if (input.publishing.mode === 'scheduled') {
+    return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
+  }
+  if (input.publishing.mode === 'asap' && approvalMode === 'approval') {
+    return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning);
+  }
+  return null;
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -245,16 +264,12 @@ async function postHandler(request: Request): Promise<NextResponse> {
     description: input.description,
     excludeScheduleId: idem.scheduleId,
   });
-  if (input.publishing.mode === 'scheduled') {
-    const replay = await replaySchedule(supabase, idem.scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
-    if (replay !== null) return replay;
-  }
-  if (input.publishing.mode === 'asap' && gate.approvalMode === 'approval') {
-    const holdReplay = await replayAsapHold(supabase, idem.scheduleId, userId, ROUTE, copyWarning);
-    if (holdReplay !== null) return holdReplay;
-  }
+  const replay = await replayExisting(supabase, input, gate.approvalMode, idem.scheduleId, userId, reconnectWarning, copyWarning);
+  if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
+  const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
+  if (planFailure !== null) return planFailure;
 
   let ledger: AsapLedger | null = null;
   if (input.publishing.mode === 'asap' && idem.clientSupplied && gate.approvalMode !== 'approval') {

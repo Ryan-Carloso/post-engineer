@@ -48,11 +48,14 @@ export async function handleTelegramUpload(
   const accountIds = getAccountIdsFromFormData(formData, 'telegramAccountIds');
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) return rejected(firstComment.error);
-  const captionRaw = formData.get('caption') ?? formData.get('description') ?? formData.get('title');
-  const caption = typeof captionRaw === 'string' ? captionRaw.trim() : '';
+  const caption =
+    [formData.get('caption'), formData.get('description'), formData.get('title')]
+      .find((value): value is string => typeof value === 'string' && value.trim() !== '')
+      ?.trim() ?? '';
   const rawFile = formData.get('video') ?? formData.get('image') ?? formData.get('audio');
 
   if (accountIds.length === 0) return rejected('At least one Telegram chat ID is required');
+  if (caption === '') return rejected('A caption is required');
   if (!(rawFile instanceof File)) return rejected('Video, image or audio file is required');
   const media = mediaOf(rawFile);
   if (media === null) return rejected('File must be a video, a JPEG/PNG image or an audio file');

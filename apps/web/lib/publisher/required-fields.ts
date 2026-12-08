@@ -1,0 +1,124 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
+import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
+import { isRecord, optionalString, type PublishSchedule } from '@/lib/publisher/types';
+
+export interface RequiredPublishFields {
+  schedule: PublishSchedule;
+  title: string | null;
+  description: string | null;
+  boundAccounts: Record<string, string[]> | null;
+  youtubeTags?: readonly string[] | null;
+  youtubePrivacy?: string | null;
+  mediaKind?: string | null;
+  mediaRef?: string | null;
+  requireMedia?: boolean;
+}
+
+export interface StoredPublishSlot {
+  title: string | null;
+  description: string | null;
+  media_kind: string | null;
+  media_ref: string | null;
+  youtube_tags: string[] | null;
+  youtube_privacy: string | null;
+}
+
+function stringList(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string' && item !== '');
+}
+
+export function publishScheduleFromRow(raw: unknown): PublishSchedule {
+  const row = isRecord(raw) ? raw : {};
+  const accountIds = {} as Record<SocialProvider, string[]>;
+  for (const provider of SOCIAL_PROVIDERS) {
+    accountIds[provider] = stringList(row[SCHEDULE_ACCOUNT_COLUMNS[provider]]);
+  }
+  return {
+    id: optionalString(row.id),
+    userId: optionalString(row.user_id),
+    personaId: optionalString(row.persona_id),
+    providers: stringList(row.providers),
+    accountIds,
+    pinterestBoardId: optionalString(row.pinterest_board_id),
+    personaName: null,
+    aiLabel: false,
+  };
+}
+
+export function validateRequiredPublishFields(fields: RequiredPublishFields): void {
+  validatePublishPlan(fields.schedule, fields.title ?? '', fields.description ?? '', fields.boundAccounts, {
+    tags: fields.youtubeTags ?? null,
+    privacy: fields.youtubePrivacy ?? null,
+  });
+  if (fields.requireMedia === true && (fields.mediaKind !== 'upload' && fields.mediaKind !== 'image' || !fields.mediaRef)) {
+    throw new PublishPlanError('media is required: attach a video or image upload before publishing');
+  }
+}
+
+export async function loadPersonaBoundAccounts(
+  supabase: SupabaseClient,
+  personaId: string,
+): Promise<Record<string, string[]>> {
+  const { data, error } = await supabase
+    .from('persona_default_accounts')
+    .select('provider, provider_account_id')
+    .eq('persona_id', personaId);
+  if (error) throw new Error(`Failed to list persona default accounts: ${error.message}`);
+  const bound: Record<string, string[]> = {};
+  for (const row of data ?? []) {
+    if (typeof row.provider !== 'string' || typeof row.provider_account_id !== 'string') continue;
+    if (row.provider_account_id === '') continue;
+    const accounts = bound[row.provider] ?? [];
+    accounts.push(row.provider_account_id);
+    bound[row.provider] = accounts;
+  }
+  return bound;
+}
+
+export async function validateStoredPublishSlot(
+  supabase: SupabaseClient,
+  slot: StoredPublishSlot,
+  scheduleRow: unknown,
+): Promise<void> {
+  const schedule = publishScheduleFromRow(scheduleRow);
+  const boundAccounts = schedule.personaId === null ? null : await loadPersonaBoundAccounts(supabase, schedule.personaId);
+  validateRequiredPublishFields({
+    schedule,
+    title: slot.title,
+    description: slot.description,
+    boundAccounts,
+    youtubeTags: slot.youtube_tags,
+    youtubePrivacy: slot.youtube_privacy,
+    mediaKind: slot.media_kind,
+    mediaRef: slot.media_ref,
+    requireMedia: true,
+  });
+}
+
+export function validateRequiredAccountFields(fields: {
+  userId: string;
+  personaId: string;
+  accountIds: Record<SocialProvider, string[]>;
+  pinterestBoardId: string | null;
+  title: string;
+  description: string;
+}): void {
+  const providers = SOCIAL_PROVIDERS.filter((provider) => fields.accountIds[provider].length > 0);
+  validateRequiredPublishFields({
+    schedule: {
+      id: null,
+      userId: fields.userId,
+      personaId: fields.personaId,
+      providers,
+      accountIds: fields.accountIds,
+      pinterestBoardId: fields.pinterestBoardId,
+      personaName: null,
+      aiLabel: false,
+    },
+    title: fields.title,
+    description: fields.description,
+    boundAccounts: fields.accountIds,
+  });
+}

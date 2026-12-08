@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { HTTP_METHODS, scanRoute } from './scan.mjs';
+import { exemptionProblem, parseTypedAllowlist } from '../cli/allowlist.mjs';
 
 export const ROUTE_ROOT = 'apps/web/app/';
 export const ALLOWLIST_PATH = '.github/scripts/rate-limits/allowlist.json';
@@ -25,38 +26,23 @@ export function selectRoutes(paths) {
   return paths.filter((path) => path.startsWith(ROUTE_ROOT) && ROUTE_FILE.test(path) && !NOT_PRODUCTION.test(path));
 }
 
-function isPlainObject(value) {
-  return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export function parseAllowlist(data) {
-  const errors = [];
-  const entries = [];
-  if (!Array.isArray(data)) return { entries, errors: [`${ALLOWLIST_PATH} must be a JSON array`] };
-  const seen = new Set();
-  data.forEach((entry, index) => {
-    const at = `${ALLOWLIST_PATH}[${index}]`;
-    if (!isPlainObject(entry)) {
-      errors.push(`${at} must be an object`);
-      return;
-    }
-    const keys = Object.keys(entry).sort().join(',');
-    if (keys !== 'file,kind,method,reason') {
-      errors.push(`${at} must have exactly the keys file, kind, method, reason (got ${keys})`);
-      return;
-    }
-    const { file, method, kind, reason } = entry;
-    if (typeof file !== 'string' || selectRoutes([file]).length !== 1) errors.push(`${at}.file must be a route.ts under ${ROUTE_ROOT}`);
-    else if (typeof method !== 'string' || !HTTP_METHODS.includes(method)) errors.push(`${at}.method must be one of ${HTTP_METHODS.join(', ')}`);
-    else if (typeof kind !== 'string' || !Object.hasOwn(EXEMPTION_KINDS, kind)) errors.push(`${at}.kind must be one of ${Object.keys(EXEMPTION_KINDS).join(', ')}`);
-    else if (typeof reason !== 'string' || reason.trim().length < MIN_REASON_LENGTH) errors.push(`${at}.reason must explain the exemption in at least ${MIN_REASON_LENGTH} characters`);
-    else if (seen.has(`${file} ${method}`)) errors.push(`${at} duplicates ${method} ${file}`);
-    else {
-      seen.add(`${file} ${method}`);
-      entries.push({ file, method, kind, reason });
-    }
+  return parseTypedAllowlist(data, {
+    path: ALLOWLIST_PATH,
+    keys: 'file,kind,method,reason',
+    keyLabel: 'file, method, kind, reason',
+    validateEntry: (entry, at) => {
+      if (typeof entry.file !== 'string' || selectRoutes([entry.file]).length !== 1) {
+        return `${at}.file must be a route.ts under ${ROUTE_ROOT}`;
+      }
+      if (typeof entry.method !== 'string' || !HTTP_METHODS.includes(entry.method)) {
+        return `${at}.method must be one of ${HTTP_METHODS.join(', ')}`;
+      }
+      return exemptionProblem(entry, at, EXEMPTION_KINDS, MIN_REASON_LENGTH);
+    },
+    identity: (entry) => `${entry.file} ${entry.method}`,
+    duplicateLabel: (entry) => `${entry.method} ${entry.file}`,
   });
-  return { entries, errors };
 }
 
 export function findViolations(handlers, entries) {

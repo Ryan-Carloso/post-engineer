@@ -10,6 +10,7 @@ import {
   PIPELINE_ERROR_MAX,
   PIPELINE_LIST_LIMIT,
   PIPELINE_REASON_MAX,
+  PIPELINE_DESCRIPTION_MAX,
   PIPELINE_SCRIPT_MAX,
   PIPELINE_TITLE_MAX,
   isPipelineStatus,
@@ -20,9 +21,12 @@ import {
 } from '@/lib/pipeline-contract';
 import type { PersonaGrant } from '@/lib/pipeline-permissions';
 import { missingScope } from '@/lib/pipeline-permissions';
-import { loadKeyNames, loadNames } from '@/lib/pipeline-lookups';
+import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
 import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import { PublishPlanError } from '@/lib/publisher/plan';
+import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 
 export interface PipelineCaller {
   userId: string;
@@ -35,6 +39,7 @@ export interface PipelineCaller {
 export interface PipelinePost {
   id: string;
   title: string | null;
+  description: string | null;
   pipelineStatus: PipelineStatus;
   pipelineError: string | null;
   script: string | null;
@@ -104,6 +109,9 @@ function boundedText(value: unknown, max: number, label: string, required: boole
 interface StoredPost {
   id: string;
   title: string | null;
+  description: string | null;
+  youtube_tags: string[] | null;
+  youtube_privacy: string | null;
   pipeline_status: string | null;
   pipeline_error: string | null;
   script: string | null;
@@ -122,16 +130,17 @@ interface StoredPost {
 const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
 
 const POST_COLUMNS =
-  'id, title, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id';
+  'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';
 
 async function personaOfSchedule(
   supabase: SupabaseClient,
   userId: string,
   scheduleId: string,
-): Promise<{ personaId: string | null; providers: string[] } | null> {
+): Promise<{ personaId: string | null; providers: string[]; row: Record<string, unknown> } | null> {
+  const columns = ['id', 'persona_id', 'providers', 'pinterest_board_id', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
   const { data, error } = await supabase
     .from('schedules')
-    .select('id, persona_id, providers')
+    .select(columns)
     .eq('id', scheduleId)
     .eq('user_id', userId)
     .maybeSingle();
@@ -140,17 +149,24 @@ async function personaOfSchedule(
     return null;
   }
   if (!data) return null;
-  const providers = Array.isArray(data.providers) ? data.providers.filter((item: unknown): item is string => typeof item === 'string') : [];
-  return { personaId: typeof data.persona_id === 'string' ? data.persona_id : null, providers };
+  const row = data as unknown as Record<string, unknown>;
+  const providers = Array.isArray(row.providers) ? row.providers.filter((item: unknown): item is string => typeof item === 'string') : [];
+  return { personaId: typeof row.persona_id === 'string' ? row.persona_id : null, providers, row };
 }
 
 export async function createPipelinePost(
   supabase: SupabaseClient,
   caller: PipelineCaller,
-  input: { personaId: string; title: string },
+  input: { personaId: string; title: string; description: string; pinterestBoardId?: string | null },
 ): Promise<PipelineResult<PipelinePost>> {
   const title = boundedText(input.title, PIPELINE_TITLE_MAX, 'title', true);
   if (!title.ok || title.value === null) return fail({ status: 400, error: title.ok ? 'title is required.' : title.error });
+  const description = boundedText(input.description, PIPELINE_DESCRIPTION_MAX, 'description', true);
+  if (!description.ok || description.value === null) {
+    return fail({ status: 400, error: description.ok ? 'description is required.' : description.error });
+  }
+  const board = boundedText(input.pinterestBoardId, 100, 'pinterestBoardId', false);
+  if (!board.ok) return fail({ status: 400, error: board.error });
   const denied = assertScopes(caller, input.personaId, ['scripts:create']);
   if (denied) return fail(denied);
   const owned = await supabase.from('personas').select('id, name').eq('id', input.personaId).eq('user_id', caller.userId).maybeSingle();
@@ -167,12 +183,22 @@ export async function createPipelinePost(
     logger.error('[pipeline] persona accounts failed', error instanceof Error ? error : new Error('persona accounts failed'));
     return fail({ status: 500, error: 'Failed to create the pipeline post.' });
   }
+  try {
+    validateRequiredAccountFields({
+      userId: caller.userId, personaId: input.personaId, accountIds: accounts,
+      pinterestBoardId: board.value, title: title.value, description: description.value,
+    });
+  } catch (error) {
+    if (error instanceof PublishPlanError) return fail({ status: 400, error: error.message });
+    throw error;
+  }
   const scheduleInsert = await supabase
     .from('schedules')
     .insert({
       user_id: caller.userId,
       persona_id: input.personaId,
       publish_mode: 'scheduled',
+      pinterest_board_id: board.value,
       ...scheduleAccountFields(accounts),
     })
     .select('id')
@@ -191,6 +217,7 @@ export async function createPipelinePost(
       slot_at: now,
       status: 'pending',
       title: title.value,
+      description: description.value,
       pipeline_status: 'prompt',
       created_by_api_key_id: caller.isApiKey ? caller.keyId : null,
     })
@@ -226,6 +253,7 @@ function toPost(
   return {
     id: row.id,
     title: row.title,
+    description: row.description ?? null,
     pipelineStatus: status,
     pipelineError: row.pipeline_error,
     script: row.script,
@@ -255,6 +283,24 @@ export interface StatusMove {
   thumbnailUploadId?: unknown;
   publishAt?: unknown;
   publishNow?: unknown;
+}
+
+async function scheduledPatch(
+  supabase: SupabaseClient,
+  current: { row: StoredPost; scheduleRow: Record<string, unknown> },
+  publishAt: unknown,
+  publishNow: boolean,
+): Promise<PipelineResult<Record<string, unknown>>> {
+  const when = resolvePublishInstant(current.row.slot_at, publishAt, publishNow, new Date());
+  if (!when.ok) return fail({ status: 400, error: when.error });
+  try {
+    await validateStoredPublishSlot(supabase, current.row, current.scheduleRow);
+  } catch (error) {
+    if (error instanceof PublishPlanError) return fail({ status: 409, error: error.message });
+    logger.error('[pipeline] scheduled validation failed', error instanceof Error ? error : new Error('validation failed'));
+    return fail({ status: 500, error: 'Failed to update the pipeline post.' });
+  }
+  return { ok: true, value: { status: 'ready', slot_at: when.value } };
 }
 
 export async function updatePipelinePost(
@@ -311,10 +357,9 @@ export async function updatePipelinePost(
     patch.thumbnail_upload_id = thumbnail.uploadId;
   }
   if (move.status === 'scheduled') {
-    const when = resolvePublishInstant(current.row.slot_at, move.publishAt, publishNow, new Date());
-    if (!when.ok) return fail({ status: 400, error: when.error });
-    patch.status = 'ready';
-    patch.slot_at = when.value;
+    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow);
+    if (!scheduled.ok) return scheduled;
+    Object.assign(patch, scheduled.value);
   }
   const updated = await supabase
     .from('scheduled_posts')
@@ -332,7 +377,7 @@ export async function updatePipelinePost(
   const updatedRow = updated.data as StoredPost;
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
-  const movedByKeyName = caller.isApiKey ? await keyNameOf(supabase, caller.userId, caller.keyId) : null;
+  const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;
   return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null, thumbnailUrl) };
 }
 
@@ -364,7 +409,7 @@ async function loadOwned(
   supabase: SupabaseClient,
   userId: string,
   postId: string,
-): Promise<PipelineResult<{ row: StoredPost; personaId: string | null; personaName: string | null; providers: string[]; keyName: string | null }>> {
+): Promise<PipelineResult<{ row: StoredPost; personaId: string | null; personaName: string | null; providers: string[]; keyName: string | null; scheduleRow: Record<string, unknown> }>> {
   const { data, error } = await supabase
     .from('scheduled_posts')
     .select(POST_COLUMNS)
@@ -378,32 +423,12 @@ async function loadOwned(
   if (!data || !isPipelineStatus(data.pipeline_status)) return fail({ status: 404, error: 'Pipeline post not found.' });
   const schedule = await personaOfSchedule(supabase, userId, data.schedule_id as string);
   if (schedule === null) return fail({ status: 500, error: 'Failed to load the pipeline post.' });
-  const personaName = await personaNameOf(supabase, userId, schedule.personaId);
-  const keyName = await keyNameOf(supabase, userId, typeof data.created_by_api_key_id === 'string' ? data.created_by_api_key_id : null);
+  const personaName = await loadPersonaName(supabase, userId, schedule.personaId);
+  const keyName = await loadKeyName(supabase, userId, typeof data.created_by_api_key_id === 'string' ? data.created_by_api_key_id : null);
   return {
     ok: true,
-    value: { row: data as StoredPost, personaId: schedule.personaId, personaName, providers: schedule.providers, keyName },
+    value: { row: data as StoredPost, personaId: schedule.personaId, personaName, providers: schedule.providers, keyName, scheduleRow: schedule.row },
   };
-}
-
-async function personaNameOf(supabase: SupabaseClient, userId: string, personaId: string | null): Promise<string | null> {
-  if (personaId === null) return null;
-  const { data, error } = await supabase.from('personas').select('name').eq('id', personaId).eq('user_id', userId).maybeSingle();
-  if (error) {
-    logger.error('[pipeline] persona name failed', error);
-    return null;
-  }
-  return typeof data?.name === 'string' ? data.name : null;
-}
-
-async function keyNameOf(supabase: SupabaseClient, userId: string, keyId: string | null): Promise<string | null> {
-  if (keyId === null) return null;
-  const { data, error } = await supabase.from('user_api_keys').select('name').eq('id', keyId).eq('user_id', userId).maybeSingle();
-  if (error) {
-    logger.error('[pipeline] key name failed', error);
-    return null;
-  }
-  return typeof data?.name === 'string' ? data.name : null;
 }
 
 export async function listPipelinePosts(

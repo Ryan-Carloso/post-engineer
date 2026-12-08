@@ -45,9 +45,10 @@ export async function handleFanvueUpload(
       : typeof captionRaw === 'string'
         ? captionRaw.trim()
         : '';
+  if (description === '') return rejected('A description is required');
   if (!(rawFile instanceof File)) return rejected('Video file is required');
 
-  const content = description === '' ? title : `${title}\n\n${description}`;
+  const content = `${title}\n\n${description}`;
   if (content.length > FANVUE_POST_TEXT_MAX_LENGTH) {
     return rejected(`Post text exceeds ${FANVUE_POST_TEXT_MAX_LENGTH} characters`);
   }

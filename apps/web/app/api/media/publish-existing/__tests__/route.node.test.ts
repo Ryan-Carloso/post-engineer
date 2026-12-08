@@ -674,6 +674,33 @@ describe('POST /api/media/publish-existing', () => {
     );
   });
 
+  it('answers 400 and creates nothing when a scheduled youtube title derives zero tags', async () => {
+    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: '!!!',
+        description: 'Edited outside.',
+        publishing: {
+          mode: 'scheduled',
+          providers: ['youtube'],
+          accounts: { youtube: ['UC1'] },
+          schedule: { publishAt: futurePublishAt(48), timezone: 'UTC' },
+        },
+        idempotencyKey: 'key-zero-tags',
+      }),
+    );
+    expect(response.status).toBe(400);
+    const body = await response.json();
+    expect(body).toMatchObject({ success: false, code: 'VALIDATION_FAILED', field: 'tags' });
+    expect(body.error).toContain('at least one tag');
+    expect(client.__insertedSchedules).toEqual([]);
+    expect(client.__insertedSlots).toEqual([]);
+    expect(claimUploadForPublish).not.toHaveBeenCalled();
+  });
+
   it('stores the first comment on the scheduled slot', async () => {
     const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);

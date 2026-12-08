@@ -73,9 +73,11 @@ describe('handleFanvueUpload', () => {
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', 'fanvue', 'fan-9');
   });
 
-  it('posts the title alone when no description is sent', async () => {
-    await handleFanvueUpload(formData({ description: null }), 'user-1');
-    expect(vi.mocked(createFanvuePost).mock.calls[0][0]).toMatchObject({ text: 'My post' });
+  it('rejects a missing description instead of posting the title alone', async () => {
+    const result = await handleFanvueUpload(formData({ description: null }), 'user-1');
+    expect(result.success).toBe(false);
+    expect(result.results[0].error).toContain('description is required');
+    expect(createFanvuePost).not.toHaveBeenCalled();
   });
 
   it('uses the caption as the post description when no description is sent', async () => {
@@ -98,6 +100,7 @@ describe('handleFanvueUpload', () => {
     ['no account', { ids: [] as string[] }, 'At least one Fanvue account ID'],
     ['missing title', { title: null }, 'title is required'],
     ['blank title', { title: '   ' }, 'title is required'],
+    ['blank description', { description: '   ' }, 'description is required'],
     ['over-length text', { description: 'a'.repeat(5000) }, 'Post text exceeds 5000 characters'],
     ['missing video', { video: null }, 'Video file is required'],
     ['non-video bytes', { video: new File(['not a video!'], 'x.mp4', { type: 'video/mp4' }) }, 'MP4'],
