@@ -146,7 +146,7 @@ describe('resolveDirectPublishGate', () => {
       'youtube',
       ['ch-manual'],
     );
-expect(gate).toEqual({ ok: true, approvalMode: 'approval' });
+    expect(gate).toEqual({ ok: true, approvalMode: 'approval' });
   });
 
   it('falls back to the key-wide mode when no account belongs to a granted persona', async () => {
