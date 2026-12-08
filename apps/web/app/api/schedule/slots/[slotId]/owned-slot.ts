@@ -28,7 +28,7 @@ interface SlotRow {
   script_id: string | null;
 }
 
-export interface ScheduleRow {
+interface ScheduleRow {
   id: string;
   user_id: string;
   persona_id: string | null;

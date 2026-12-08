@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
 const ts = require('typescript');
 
-export const VALIDATION_MARKERS = new Set([
+const VALIDATION_MARKERS = new Set([
   'validatePublishPlan',
   'buildProviderPlan',
   'validateRequiredPublishFields',
