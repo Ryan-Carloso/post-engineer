@@ -1,5 +1,6 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { callName, importsOf } from '../cli/source-scan.mjs';
 
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
 const ts = require('typescript');
@@ -22,13 +23,6 @@ const VALIDATION_MARKERS = new Set([
 const DANGEROUS_STATUSES = new Set(['ready', 'awaiting_approval', 'publishing']);
 const DANGEROUS_STATUS_IDENTIFIERS = new Set(['SLOT_PUBLISHING']);
 
-function callName(node) {
-  if (!ts.isCallExpression(node)) return null;
-  if (ts.isIdentifier(node.expression)) return node.expression.text;
-  if (ts.isPropertyAccessExpression(node.expression)) return node.expression.name.text;
-  return null;
-}
-
 function stringArg(node, index = 0) {
   const arg = node.arguments[index];
   return arg !== undefined && ts.isStringLiteral(arg) ? arg.text : null;
@@ -37,7 +31,7 @@ function stringArg(node, index = 0) {
 function chainHasScheduledPosts(node) {
   let current = node;
   while (current !== undefined) {
-    if (ts.isCallExpression(current) && callName(current) === 'from' && stringArg(current) === 'scheduled_posts') {
+    if (ts.isCallExpression(current) && callName(ts, current) === 'from' && stringArg(current) === 'scheduled_posts') {
       return true;
     }
     if (ts.isCallExpression(current) || ts.isPropertyAccessExpression(current)) {
@@ -72,19 +66,6 @@ function updateArgIsDangerous(node) {
   return ts.isIdentifier(arg) && (arg.text === 'patch' || arg.text === 'fields');
 }
 
-function importsOf(source) {
-  const imports = [];
-  for (const statement of source.statements) {
-    if (ts.isImportDeclaration(statement) && ts.isStringLiteral(statement.moduleSpecifier)) {
-      imports.push(statement.moduleSpecifier.text);
-    }
-    if (ts.isExportDeclaration(statement) && statement.moduleSpecifier !== undefined && ts.isStringLiteral(statement.moduleSpecifier)) {
-      imports.push(statement.moduleSpecifier.text);
-    }
-  }
-  return imports;
-}
-
 export function scanSource(file, text) {
   const kind = file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS;
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true, kind);
@@ -96,7 +77,7 @@ export function scanSource(file, text) {
 
   const visit = (node) => {
     if (ts.isCallExpression(node)) {
-      const name = callName(node);
+      const name = callName(ts, node);
       if (name !== null && VALIDATION_MARKERS.has(name)) validated = true;
 
       if (name === 'insert' && chainHasScheduledPosts(node.expression)) {
@@ -136,5 +117,5 @@ export function scanSource(file, text) {
   };
   visit(source);
 
-  return { file, sinks, validated, imports: importsOf(source) };
+  return { file, sinks, validated, imports: importsOf(ts, source) };
 }

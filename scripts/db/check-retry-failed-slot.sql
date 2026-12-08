@@ -24,19 +24,19 @@ values
   ('73333333-3333-3333-3333-333333333333', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'u/a/3.jpg', 'consumed', now() - interval '1 minute', now() - interval '5 minutes'),
   ('74444444-4444-4444-4444-444444444444', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'u/a/4.jpg', 'ready', now() + interval '1 hour', null);
 
-insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, media_kind, media_ref, error, publish_attempts, media_claimed_at, publish_outcomes, thumbnail_upload_id)
+insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, description, media_kind, media_ref, error, publish_attempts, media_claimed_at, publish_outcomes, thumbnail_upload_id)
 values
-  ('20000000-0000-0000-0000-000000000001', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'failed', 't', 'upload', '71111111-1111-1111-1111-111111111111',
+  ('20000000-0000-0000-0000-000000000001', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'failed', 't', 'description', 'upload', '71111111-1111-1111-1111-111111111111',
    'publish failed: Video tags are required', 3, now() - interval '5 minutes',
    '[{"provider":"youtube","accountId":"yt-1","status":"failed"},{"provider":"instagram","accountId":"ig-1","status":"failed"}]',
    '73333333-3333-3333-3333-333333333333'),
-  ('20000000-0000-0000-0000-000000000002', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'published', 't', 'image', 'scheduled-media/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/x.jpg',
+  ('20000000-0000-0000-0000-000000000002', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'published', 't', 'description', 'image', 'scheduled-media/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/x.jpg',
    null, 1, null,
    '[{"provider":"youtube","accountId":"yt-1","status":"published"},{"provider":"instagram","accountId":"ig-1","status":"failed"}]',
    '74444444-4444-4444-4444-444444444444'),
-  ('20000000-0000-0000-0000-000000000003', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'published', 't', 'image', 'scheduled-media/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/y.jpg',
+  ('20000000-0000-0000-0000-000000000003', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'published', 't', 'description', 'image', 'scheduled-media/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa/y.jpg',
    null, 1, null, '[{"provider":"youtube","accountId":"yt-1","status":"published"}]', null),
-  ('20000000-0000-0000-0000-000000000004', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'failed', 't', 'upload', '72222222-2222-2222-2222-222222222222',
+  ('20000000-0000-0000-0000-000000000004', '61111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '1 hour', 'failed', 't', 'description', 'upload', '72222222-2222-2222-2222-222222222222',
    'gone', 1, null, '[]', null);
 
 select public.retain_slot_media('20000000-0000-0000-0000-000000000001', now() + interval '7 days');

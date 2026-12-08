@@ -18,8 +18,8 @@ create function pg_temp.slot(p_id uuid, p_user uuid, p_schedule uuid, p_status t
 returns void
 language sql
 as $$
-  insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, publish_not_before, title, media_kind, media_ref)
-  values (p_id, p_schedule, p_user, p_slot_at, p_status, p_not_before, 'title', 'upload', p_id::text);
+  insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, publish_not_before, title, description, media_kind, media_ref)
+  values (p_id, p_schedule, p_user, p_slot_at, p_status, p_not_before, 'title', 'description', 'upload', p_id::text);
 $$;
 
 insert into public.user_profiles (id, subscription_status, access_until)
@@ -53,8 +53,8 @@ select pg_temp.slot('10000000-0000-0000-0000-000000000007', 'bbbbbbbb-bbbb-bbbb-
 select pg_temp.slot('10000000-0000-0000-0000-000000000008', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '52222222-2222-2222-2222-222222222222', 'publishing', now() - interval '1 hour', null);
 select pg_temp.expect_value($$select public.claim_next_publish_slot(now(), interval '30 minutes')::text$$, null, 'an owner without access is never a candidate');
 
-insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title)
-values ('10000000-0000-0000-0000-000000000009', '51111111-1111-1111-1111-111111111111', 'cccccccc-cccc-cccc-cccc-cccccccccccc', now() - interval '1 hour', 'ready', 'unknown owner');
+insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, description)
+values ('10000000-0000-0000-0000-000000000009', '51111111-1111-1111-1111-111111111111', 'cccccccc-cccc-cccc-cccc-cccccccccccc', now() - interval '1 hour', 'ready', 'unknown owner', 'description');
 select pg_temp.expect_value($$select public.claim_next_publish_slot(now(), interval '30 minutes')::text$$, null, 'an owner with no profile row is never a candidate');
 
 select pg_temp.slot('10000000-0000-0000-0000-000000000010', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', '51111111-1111-1111-1111-111111111111', 'publishing', now() - interval '2 hours', now() + interval '10 minutes');

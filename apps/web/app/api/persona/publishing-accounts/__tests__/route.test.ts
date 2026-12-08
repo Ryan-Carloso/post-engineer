@@ -1,0 +1,91 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+
+vi.mock('@/lib/request-auth', () => ({
+  requireSupabaseSession: vi.fn(),
+}));
+vi.mock('@/lib/supabase/server', () => ({
+  createSupabaseServerClient: vi.fn(async () => ({})),
+}));
+vi.mock('@/lib/supabase/service', () => ({
+  createSupabaseServiceClient: vi.fn(() => ({})),
+}));
+vi.mock('@/lib/rate-limit', () => ({
+  applyRateLimit: vi.fn(async () => null),
+  RATE_LIMITS: { publishingAccounts: {} },
+}));
+vi.mock('@/lib/persona-publishing-accounts', () => ({
+  getPersonaDefaultAccounts: vi.fn(),
+  setPersonaDefaultAccounts: vi.fn(),
+}));
+vi.mock('@/lib/logger', () => ({
+  logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn(), generateLogId: vi.fn(() => 'log-1') },
+}));
+
+import { PUT } from '../route';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { setPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
+
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+
+function putRequest(body: unknown): Request {
+  return new Request(`https://post-engineer.com/api/persona/publishing-accounts?personaId=${PERSONA_ID}`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireSupabaseSession).mockResolvedValue({
+    auth: { userId: 'user-1', accessToken: 'token' },
+    error: null,
+  } as never);
+});
+
+describe('PUT /api/persona/publishing-accounts', () => {
+  it('answers 400 VALIDATION_FAILED when accounts is missing', async () => {
+    const response = await PUT(putRequest({}));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VALIDATION_FAILED');
+    expect(payload.field).toBe('accounts');
+    expect(vi.mocked(setPersonaDefaultAccounts)).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 when the body is not a JSON object', async () => {
+    const response = await PUT(putRequest(['youtube']));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VALIDATION_FAILED');
+    expect(vi.mocked(setPersonaDefaultAccounts)).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 when a provider value is not an array', async () => {
+    const response = await PUT(putRequest({ accounts: { youtube: 'acc-1' } }));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VALIDATION_FAILED');
+    expect(payload.field).toBe('accounts');
+    expect(String(payload.error)).toContain('Accounts for youtube must be an array of account ids.');
+    expect(vi.mocked(setPersonaDefaultAccounts)).not.toHaveBeenCalled();
+  });
+
+  it('answers 400 when account ids are not strings', async () => {
+    const response = await PUT(putRequest({ accounts: { youtube: [42] } }));
+    expect(response.status).toBe(400);
+    const payload = (await response.json()) as Record<string, unknown>;
+    expect(payload.code).toBe('VALIDATION_FAILED');
+    expect(vi.mocked(setPersonaDefaultAccounts)).not.toHaveBeenCalled();
+  });
+
+  it('saves valid accounts and answers 200 with the defaults', async () => {
+    vi.mocked(setPersonaDefaultAccounts).mockResolvedValue({ youtube: ['acc-1'] } as never);
+    const response = await PUT(putRequest({ accounts: { youtube: ['acc-1'] } }));
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ success: true, defaults: { youtube: ['acc-1'] } });
+    expect(vi.mocked(setPersonaDefaultAccounts)).toHaveBeenCalledWith(
+      expect.objectContaining({ personaId: PERSONA_ID, userId: 'user-1', accounts: { youtube: ['acc-1'] } }),
+    );
+  });
+});

@@ -12,6 +12,40 @@ import {
   parseMintBody,
 } from '@/lib/videos/signed-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { UPLOAD_CONTENT_TYPES, UPLOAD_CONTENT_TYPE_MESSAGE } from '@/lib/contracts/videos';
+import { z } from 'zod';
+
+const mintUploadBodySchema = z.object({
+  contentType: z.enum(UPLOAD_CONTENT_TYPES),
+  sizeBytes: z.number().int().positive(),
+});
+
+function parseMintUploadBody(body: unknown): { contentType: string; sizeBytes: number } | NextResponse {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    return apiErrorResponse(400, 'A JSON body with contentType and sizeBytes is required.', {
+      route: ROUTE,
+      code: 'VIDEO_UPLOAD_INVALID_BODY',
+      field: 'contentType',
+    });
+  }
+  const parsed = mintUploadBodySchema.safeParse(body);
+  if (!parsed.success) {
+    const field = parsed.error.issues[0]?.path[0];
+    if (field === 'sizeBytes') {
+      return apiErrorResponse(400, 'sizeBytes must be a positive integer.', {
+        route: ROUTE,
+        code: 'VIDEO_UPLOAD_INVALID_SIZE',
+        field: 'sizeBytes',
+      });
+    }
+    return apiErrorResponse(400, UPLOAD_CONTENT_TYPE_MESSAGE, {
+      route: ROUTE,
+      code: 'VIDEO_UPLOAD_INVALID_CONTENT_TYPE',
+      field: 'contentType',
+    });
+  }
+  return parsed.data;
+}
 
 const ROUTE = 'POST /api/videos/upload-url';
 
@@ -35,8 +69,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
+  const validatedBody = parseMintUploadBody(body);
+  if (validatedBody instanceof NextResponse) return validatedBody;
+
   try {
-    const input = parseMintBody(body);
+    const input = parseMintBody(validatedBody);
     const minted = await mintVideoUpload(
       createSupabaseVideoUploadStore(),
       createVideoUploadStorage(),

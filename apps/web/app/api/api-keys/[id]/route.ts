@@ -9,6 +9,30 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { approvalModeForGrants, parsePersonaGrants, replaceKeyGrants, type PersonaGrant } from '@/lib/pipeline-permissions';
 import { isUuid, listOwnedPersonaIds, parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from '../key-input';
+import { z } from 'zod';
+
+const patchApiKeyBodySchema = z.object({
+  name: z.string().optional(),
+  approvalMode: z.enum(['approval', 'yolo']).optional(),
+  personaIds: z.union([z.null(), z.array(z.string())]).optional(),
+  personas: z.unknown().optional(),
+});
+
+function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextResponse {
+  if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+  }
+  const parsed = patchApiKeyBodySchema.safeParse(input);
+  if (parsed.success) return parsed.data as Record<string, unknown>;
+  const field = parsed.error.issues[0]?.path[0];
+  if (field === 'approvalMode') {
+    return NextResponse.json({ success: false, error: 'approvalMode must be "yolo" or "approval".' }, { status: 400 });
+  }
+  if (field === 'personaIds') {
+    return NextResponse.json({ success: false, error: 'personaIds must be an array of persona IDs.' }, { status: 400 });
+  }
+  return NextResponse.json({ success: false, error: 'name is required.' }, { status: 400 });
+}
 
 async function deleteHandler(
   request: Request,
@@ -76,10 +100,9 @@ async function patchHandler(
   } catch {
     return NextResponse.json({ success: false, error: 'Body must be valid JSON.' }, { status: 400 });
   }
-  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
-    return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
-  }
-  const input = body as Record<string, unknown>;
+  const parsedInput = parsePatchApiKeyBody(body);
+  if (parsedInput instanceof NextResponse) return parsedInput;
+  const input = parsedInput;
 
   const grantUpdate = input.personas !== undefined ? parsePersonaGrants(input.personas) : null;
   if (grantUpdate !== null && !grantUpdate.ok) {
