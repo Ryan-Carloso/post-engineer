@@ -82,6 +82,8 @@ describe('handleTelegramUpload', () => {
 
   it.each([
     ['no chat', { ids: [] as string[] }, 'At least one Telegram chat ID'],
+    ['missing caption', { caption: null }, 'caption is required'],
+    ['blank caption', { caption: '   ' }, 'caption is required'],
     ['missing file', { file: null }, 'Video, image or audio file is required'],
     ['unsupported type', { file: new File(['x'], 'a.gif', { type: 'image/gif' }) }, 'video, a JPEG/PNG image or an audio file'],
     ['over-long caption', { caption: 'a'.repeat(TELEGRAM_CAPTION_MAX_LENGTH + 1) }, '1024-character'],

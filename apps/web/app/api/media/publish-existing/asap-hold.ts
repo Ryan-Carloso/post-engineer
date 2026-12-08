@@ -14,6 +14,7 @@ import type { PublishExistingContext } from './context';
 import { buildSlotRows } from './slot-rows';
 import { loadReplaySlots } from './replay';
 import { warningsField } from './warnings-field';
+import { publishExistingContextFailure } from './plan-validation';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 
 function holdResponse(
@@ -54,6 +55,8 @@ export async function replayAsapHold(
 }
 
 export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: string): Promise<NextResponse> {
+  const planFailure = publishExistingContextFailure(ctx);
+  if (planFailure !== null) return planFailure;
   const { supabase, userId, input, accountIds } = ctx;
   const route = ctx.route;
   const slotAtISO = new Date().toISOString();
