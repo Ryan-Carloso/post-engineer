@@ -10,6 +10,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/database.gen';
 import { accessReasonOf, computeAccessStatus, type AccessReason } from '@/lib/access-status';
 import { betaMonthlyPostLimit, nextUtcMonthStart } from '@/lib/beta-limits';
+import { isSelfHosted } from '@/lib/self-hosted';
 
 export interface AccessGateOptions {
   route: string;
@@ -91,6 +92,7 @@ export async function assertAccessActive(
       cause: error,
     });
   }
+  if (isSelfHosted()) return null;
   const current = now();
   const status = computeAccessStatus(window, current);
   if (status.active) {

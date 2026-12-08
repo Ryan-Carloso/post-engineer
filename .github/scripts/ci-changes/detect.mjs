@@ -6,6 +6,7 @@ const CYPRESS_PREFIXES = [
   'apps/web/',
   'shared/',
   '.github/actions/local-supabase/',
+  'scripts/dev/',
   '.github/scripts/ci-changes/',
   'supabase/migrations/',
 ];

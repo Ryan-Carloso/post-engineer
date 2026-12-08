@@ -38,6 +38,7 @@ interface ProviderAccountsSectionProps<Account> {
   onConnect: () => void;
   connectError?: string | null;
   connectDisabled?: boolean;
+  unavailableMessage?: string | null;
   dialog?: ReactNode;
 }
 
@@ -50,6 +51,7 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
   onConnect,
   connectError = null,
   connectDisabled = false,
+  unavailableMessage = null,
   dialog = null,
 }: ProviderAccountsSectionProps<Account>): ReactNode {
   const { t } = useI18n();
@@ -71,6 +73,7 @@ export function ProviderAccountsSection<Account extends { status?: string }>({
       connectError={connectError}
       disconnectError={flow.disconnectError}
       connectDisabled={connectDisabled}
+      unavailableMessage={unavailableMessage}
       retryLabel={t('accounts.tryAgain')}
       onConnect={onConnect}
       onRetry={() => void query.refetch()}

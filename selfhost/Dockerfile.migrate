@@ -1,0 +1,25 @@
+FROM debian:bookworm-slim
+
+ARG SUPABASE_VERSION=2.119.0
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates curl postgresql-client \
+    && arch="$(dpkg --print-architecture)" \
+    && case "$arch" in \
+         amd64|arm64) ;; \
+         *) printf '%s\n' "unsupported architecture: $arch" >&2; exit 1 ;; \
+       esac \
+    && curl -fsSL -o /tmp/supabase.tar.gz \
+         "https://github.com/supabase/cli/releases/download/v${SUPABASE_VERSION}/supabase_linux_${arch}.tar.gz" \
+    && tar -xzf /tmp/supabase.tar.gz -C /usr/local/bin supabase \
+    && chmod 755 /usr/local/bin/supabase \
+    && rm /tmp/supabase.tar.gz \
+    && supabase --version \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /repo
+COPY supabase /repo/supabase
+COPY selfhost/migrate.sh /usr/local/bin/migrate.sh
+RUN chmod 755 /usr/local/bin/migrate.sh
+
+ENTRYPOINT ["/usr/local/bin/migrate.sh"]

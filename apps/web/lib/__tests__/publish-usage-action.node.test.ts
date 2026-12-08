@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const getUser = vi.fn();
 const readAccessWindow = vi.fn();
@@ -19,9 +19,14 @@ import { logger } from '@/lib/logger';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.stubEnv('SELF_HOSTED', '');
   getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
   readAccessWindow.mockResolvedValue({ accessUntil: '2099-01-01T00:00:00+00:00', subscriptionStatus: 'beta' });
   readMonthlyPublishedPosts.mockResolvedValue(37);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
 });
 
 describe('readPublishUsage', () => {
@@ -32,6 +37,22 @@ describe('readPublishUsage', () => {
     });
     expect(readAccessWindow).toHaveBeenCalledWith(serviceClient, 'user-1');
     expect(readMonthlyPublishedPosts).toHaveBeenCalledWith(serviceClient, 'user-1');
+  });
+
+  it('reports no monthly limit when SELF_HOSTED is exactly true', async () => {
+    vi.stubEnv('SELF_HOSTED', 'true');
+    await expect(readPublishUsage()).resolves.toMatchObject({
+      success: true,
+      usage: { publishedThisMonth: 37, monthlyLimit: null },
+    });
+  });
+
+  it('keeps the beta limit when SELF_HOSTED is anything else', async () => {
+    vi.stubEnv('SELF_HOSTED', 'false');
+    await expect(readPublishUsage()).resolves.toMatchObject({
+      success: true,
+      usage: { monthlyLimit: 200 },
+    });
   });
 
   it('returns no usage and reads nothing without a session', async () => {

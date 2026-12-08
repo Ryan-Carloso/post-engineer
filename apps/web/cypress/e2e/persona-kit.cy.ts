@@ -147,15 +147,32 @@ describe('Personas list and create page', () => {
   });
 
   it('shows a skeleton while loading, then an error with retry that recovers', () => {
-    cy.intercept('GET', '/api/persona/list', { statusCode: 500, body: { success: false }, delay: 1200 });
+    let fail = true;
+    cy.intercept('GET', '/api/persona/list', (req) => {
+      if (fail) {
+        req.reply({ statusCode: 500, body: { success: false } });
+      } else {
+        req.reply({
+          statusCode: 200,
+          body: {
+            authenticated: true,
+            personas: [{ id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString() }],
+          },
+        });
+      }
+    }).as('personaList');
+
     cy.visit('/personas');
     cy.get('[aria-busy="true"]').should('exist');
+    cy.wait('@personaList');
+    cy.wait('@personaList');
     cy.contains('Não foi possível carregar suas personas.', { timeout: 15_000 }).should('be.visible');
-    cy.intercept('GET', '/api/persona/list', {
-      statusCode: 200,
-      body: { authenticated: true, personas: [{ id: PERSONA_ID, name: 'Emma Kit', createdAt: new Date().toISOString() }] },
+
+    cy.then(() => {
+      fail = false;
     });
     cy.contains('button', 'Tentar novamente').click();
+    cy.wait('@personaList');
     cy.contains('Emma Kit', { timeout: 15_000 }).should('be.visible');
   });
 });

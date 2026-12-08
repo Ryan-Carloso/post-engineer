@@ -1,0 +1,17 @@
+{$APP_DOMAIN} {
+	request_body {
+		max_size 6GB
+	}
+
+	handle /mcp* {
+		reverse_proxy mcp:8081 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000 {
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+}

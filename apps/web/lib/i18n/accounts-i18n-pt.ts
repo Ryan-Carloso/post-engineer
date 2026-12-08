@@ -28,6 +28,7 @@ export const accountsI18nPt = {
   tokenInvalid: 'Token inválido — volta a ligar.',
   reconnect: 'Voltar a ligar',
   connectFirst: 'Conectar uma conta',
+  notConfigured: 'Não configurado neste servidor',
   connectAnother: '+ Conectar outra conta',
   closeDialog: 'Fechar janela',
   connectedAccount: 'Conta conectada',

@@ -2,6 +2,7 @@ import type { NextConfig } from "next";
 import fs from "node:fs";
 import path from "node:path";
 import { EMBED_FRAME_ORIGINS } from "./lib/embed-frame-origins";
+import { r2EndpointOrigin } from "./lib/storage/r2-endpoint";
 
 function readPlatformVersion(): string {
   const injected = process.env.VERSION?.trim();
@@ -14,6 +15,29 @@ function readPlatformVersion(): string {
 }
 
 const SERVER_ONLY_PACKAGES = ['posthog-node'];
+
+function storageRemotePatterns(): NonNullable<NonNullable<NextConfig["images"]>["remotePatterns"]> {
+  const origin = r2EndpointOrigin(process.env.R2_ENDPOINT);
+  if (origin === null) return [];
+  const url = new URL(origin);
+  const protocol = url.protocol === "http:" ? "http" : "https";
+  return [{
+    protocol,
+    hostname: url.hostname,
+    ...(url.port === "" ? {} : { port: url.port }),
+    pathname: "/**",
+  }];
+}
+
+function plainHttpOrigin(raw: string | undefined): string | null {
+  const origin = r2EndpointOrigin(raw);
+  return origin !== null && origin.startsWith("http://") ? origin : null;
+}
+
+function withConfiguredOrigins(sources: string): string {
+  const origins = [r2EndpointOrigin(process.env.R2_ENDPOINT), plainHttpOrigin(process.env.NEXT_PUBLIC_SUPABASE_URL)];
+  return [sources, ...origins.filter((origin) => origin !== null)].join(" ");
+}
 const SERVER_ONLY_BROWSER_STUB = './lib/server-only-browser-stub.ts';
 
 export function emptyServerOnlyPackages(alias: Record<string, unknown> | undefined): Record<string, unknown> {
@@ -92,6 +116,7 @@ const nextConfig: NextConfig = {
         protocol: 'https',
         hostname: 'media.fanvue.com',
       },
+      ...storageRemotePatterns(),
     ],
   },
   async redirects() {
@@ -119,10 +144,10 @@ const nextConfig: NextConfig = {
       `script-src 'self' 'unsafe-inline'${evalException} https://*.posthog.com`,
       "worker-src 'self' blob:",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https:",
-      "media-src 'self' data: blob: https:",
+      withConfiguredOrigins("img-src 'self' data: blob: https:"),
+      withConfiguredOrigins("media-src 'self' data: blob: https:"),
       "font-src 'self' data:",
-      "connect-src 'self' https: wss:",
+      withConfiguredOrigins("connect-src 'self' https: wss:"),
       `frame-src 'self' ${EMBED_FRAME_ORIGINS.join(' ')}`,
       "object-src 'none'",
       "base-uri 'self'",

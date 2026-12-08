@@ -23,7 +23,8 @@ ARG PR_NUMBER=""
 ARG BUILD=""
 ARG COMMIT=""
 RUN date -u +"%Y-%m-%dT%H:%M:%SZ" > apps/web/.built-at \
-    && cd apps/web && pnpm build
+    && cd apps/web && pnpm build \
+    && find .next/standalone -type f -name '.env*' -delete
 
 FROM node:22-alpine AS runner
 ENV NODE_ENV=production TZ=UTC PORT=3000 HOSTNAME=0.0.0.0

@@ -14,19 +14,11 @@ runs:
       with:
         version: '2.119.0'
 
-    - name: Start local Supabase
+    - name: Start local Supabase and apply migrations
       shell: bash
       run: |
         set -euo pipefail
-        supabase start --workdir "$GITHUB_WORKSPACE/apps/web/cypress" \
-          -x realtime,imgproxy,mailpit,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-
-    - name: Apply the migration chain
-      shell: bash
-      working-directory: ${{ github.workspace }}
-      run: |
-        set -euo pipefail
-        supabase db push --yes --db-url "postgresql://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable"
+        node "$GITHUB_WORKSPACE/scripts/dev/supabase-stack.mjs"
 
     - name: Export the local Supabase URL and keys
       shell: bash
