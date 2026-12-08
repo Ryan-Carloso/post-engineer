@@ -57,9 +57,9 @@ describe('GitHub star prompt', () => {
     );
     cy.contains('[role="dialog"] button', 'Agora não').click();
     cy.get('[role="dialog"]').should('not.exist');
-    cy.window().then((win) => {
+    cy.window().should((win) => {
       expect(win.localStorage.getItem('github-star-prompt-seen')).to.eq('1');
-      expect(win.sessionStorage.getItem('github-star-prompt-pending')).to.be.null;
+      assert.isNull(win.sessionStorage.getItem('github-star-prompt-pending'));
     });
     cy.reload();
     cy.contains('Emma Kit', { timeout: 15_000 }).should('be.visible');
