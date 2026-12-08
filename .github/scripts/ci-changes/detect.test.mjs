@@ -23,6 +23,7 @@ const CYPRESS_PATHS = [
   'shared/contracts/providers.ts',
   '.github/workflows/ci.yml',
   '.github/actions/local-supabase/action.yml',
+  'scripts/dev/supabase-stack.mjs',
   '.github/scripts/ci-changes/detect.mjs',
   'supabase/migrations/001_new.sql',
   'supabase/config.toml',
@@ -96,6 +97,7 @@ describe('classifyChangedPaths', () => {
       'supabase/README.md',
       '.github/workflows/mutation.yml',
       'package.json',
+      'scripts/dev/supabase-stack.mjs',
     ]) {
       assert.equal(classifyChangedPaths([file]).migrations, false, file);
     }

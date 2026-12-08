@@ -36,14 +36,14 @@ function isNavActive(href: string, pathname: string): boolean {
   return onRoute(href, pathname);
 }
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({ children, selfHosted = false }: { children: React.ReactNode; selfHosted?: boolean }) {
   return (
     <div className="flex h-dvh overflow-hidden bg-surface">
-      <MainSidebar />
+      <MainSidebar selfHosted={selfHosted} />
       <main className="min-w-0 flex-1 overflow-y-auto bg-surface">
         <MobileHeader />
         <div className="w-full px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10">
-          <AccessNotice />
+          {selfHosted ? null : <AccessNotice />}
           {children}
         </div>
       </main>
@@ -52,7 +52,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   );
 }
 
-const MainSidebar = () => {
+const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
   const pathname = usePathname();
   const { t } = useI18n();
   const mounted = useMounted();
@@ -94,7 +94,7 @@ const MainSidebar = () => {
       </nav>
 
       <div data-sidebar-footer className="max-h-[62%] min-h-0 shrink overflow-y-auto border-t border-hairline bg-card px-4 py-3 lg:px-5">
-        <div className="mb-3"><BetaUsage /></div>
+        {selfHosted ? null : <div className="mb-3"><BetaUsage /></div>}
         <AccountPanel hideSidebarApiKeysRow compact />
         <div className="mt-3"><SidebarLegalLinks /></div>
       </div>

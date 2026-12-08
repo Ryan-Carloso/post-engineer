@@ -66,13 +66,13 @@ beforeEach(() => {
 });
 
 describe('app/(main)/personas/page — PersonasPage', () => {
-  it('mostra skeleton enquanto a lista carrega', () => {
+  it('shows skeleton while the list is loading', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true } as never);
     const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
     expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThan(0);
   });
 
-  it('não mostra empty state enquanto a lista ainda não entregou dados', () => {
+  it('does not show the empty state before the list has delivered data', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: false } as never);
     const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
 
@@ -80,7 +80,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(screen.queryByText('personas.emptyTitle')).toBeNull();
   });
 
-  it('mostra recuperação quando a lista falha', () => {
+  it('shows recovery UI when the list fails', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({
       data: undefined,
       isLoading: false,
@@ -95,21 +95,21 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(screen.getByRole('button', { name: 'personas.tryAgain' })).toBeVisible();
   });
 
-  it('sem personas mostra empty state com convite para criar', () => {
+  it('shows empty state with create invitation when there are no personas', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: [], isLoading: false } as never);
     render(<PersonasPage />, { wrapper: createWrapper() });
     expect(screen.getByText('personas.emptyTitle')).toBeTruthy();
     expect(screen.getByText('personas.emptyHint')).toBeTruthy();
   });
 
-  it('empty state tem call-to-action que leva para a criação de persona', () => {
+  it('empty state CTA links to persona creation', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({ data: [], isLoading: false } as never);
     render(<PersonasPage />, { wrapper: createWrapper() });
     const cta = screen.getByRole('link', { name: 'personas.createFirst' });
     expect(cta.getAttribute('href')).toBe('/persona');
   });
 
-  it('com personas mostra o nome de cada uma', () => {
+  it('shows each persona name when personas exist', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     expect(screen.getByText('Ana Voyeur')).toBeTruthy();
     expect(screen.getByText('Bruno Grave')).toBeTruthy();
@@ -121,13 +121,13 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(screen.getAllByText('persona.photoLabel')).toHaveLength(2);
   });
 
-  it('lista tem botão para criar outras personas', () => {
+  it('list includes a button to create more personas', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     const cta = screen.getByRole('link', { name: 'personas.createNew' });
     expect(cta.getAttribute('href')).toBe('/persona');
   });
 
-  it('cartão inteiro é clicável e abre a edição', () => {
+  it('whole card is clickable and opens editing', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     const editLinks = screen.getAllByRole('link', { name: 'personas.details' });
     expect(editLinks).toHaveLength(2);
@@ -135,14 +135,14 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(editLinks[1].getAttribute('href')).toBe('/personas/p-2/pipeline');
   });
 
-  it('cartão não tem botões de editar nem olho (edição fica nos detalhes)', () => {
+  it('card has no edit or eye buttons (editing lives in details)', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });
     expect(screen.queryByRole('link', { name: 'personas.edit' })).toBeNull();
     expect(screen.queryByTestId('icon-eye')).toBeNull();
     expect(screen.queryByTestId('icon-pencil')).toBeNull();
   });
 
-  it('cartão tem botão de deletar que abre o modal de confirmação', async () => {
+  it('card delete button opens the confirmation modal', async () => {
     vi.mocked(fetchDeletePreview).mockResolvedValue({
       success: true,
       counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 },
@@ -160,7 +160,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(screen.getByText('personas.deleteDialogTypeName')).toBeInTheDocument();
   });
 
-  it('deleta após digitar o nome e fecha o modal', async () => {
+  it('deletes after typing the name and closes the modal', async () => {
     vi.mocked(fetchDeletePreview).mockResolvedValue({
       success: true,
       counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 },
@@ -183,7 +183,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     });
   });
 
-  it('não deleta quando o usuário fecha o modal sem confirmar', async () => {
+  it('does not delete when the user closes the modal without confirming', async () => {
     vi.mocked(fetchDeletePreview).mockResolvedValue({
       success: true,
       counts: { schedules: 0, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 },

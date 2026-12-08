@@ -1,0 +1,52 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+vi.mock('server-only', () => ({}));
+
+import { OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
+import { oauthProviderConfigured } from '@/lib/oauth-provider-configured';
+
+const PREFIX: Record<OAuthConnectProvider, string> = {
+  youtube: 'GOOGLE',
+  instagram: 'INSTAGRAM',
+  linkedin: 'LINKEDIN',
+  threads: 'THREADS',
+  facebook: 'FACEBOOK',
+  pinterest: 'PINTEREST',
+  fanvue: 'FANVUE',
+};
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('oauthProviderConfigured', () => {
+  it('returns only booleans and never the credential values', () => {
+    vi.stubEnv('GOOGLE_CLIENT_ID', 'super-secret-client');
+    vi.stubEnv('GOOGLE_CLIENT_SECRET', 'super-secret-value');
+    const flags = oauthProviderConfigured();
+    expect(Object.keys(flags).sort()).toEqual([...OAUTH_CONNECT_PROVIDERS].sort());
+    expect(Object.values(flags).every((value) => typeof value === 'boolean')).toBe(true);
+    expect(JSON.stringify(flags)).not.toContain('super-secret');
+    expect(flags.youtube).toBe(true);
+    expect(flags.instagram).toBe(false);
+    expect(flags).not.toHaveProperty('bluesky');
+    expect(flags).not.toHaveProperty('telegram');
+  });
+
+  it('requires both the client id and the client secret', () => {
+    for (const provider of OAUTH_CONNECT_PROVIDERS) {
+      vi.stubEnv(`${PREFIX[provider]}_CLIENT_ID`, `${provider}-id`);
+      vi.stubEnv(`${PREFIX[provider]}_CLIENT_SECRET`, `${provider}-secret`);
+    }
+    vi.stubEnv('PINTEREST_CLIENT_SECRET', '   ');
+    vi.stubEnv('FANVUE_CLIENT_ID', '');
+    const flags = oauthProviderConfigured();
+    expect(flags.youtube).toBe(true);
+    expect(flags.linkedin).toBe(true);
+    expect(flags.threads).toBe(true);
+    expect(flags.facebook).toBe(true);
+    expect(flags.instagram).toBe(true);
+    expect(flags.pinterest).toBe(false);
+    expect(flags.fanvue).toBe(false);
+  });
+});

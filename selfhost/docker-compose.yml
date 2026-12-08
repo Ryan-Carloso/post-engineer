@@ -1,0 +1,105 @@
+name: post-engineer-selfhost
+
+services:
+  migrate:
+    build:
+      context: ..
+      dockerfile: selfhost/Dockerfile.migrate
+    image: post-engineer-selfhost-migrate:latest
+    env_file:
+      - .env
+    restart: "no"
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  web:
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        VERSION: ${VERSION:-}
+        PR_NUMBER: ${PR_NUMBER:-}
+        BUILD: ${BUILD:-}
+        COMMIT: ${COMMIT:-}
+    image: post-engineer-selfhost-web:latest
+    restart: unless-stopped
+    env_file:
+      - ../apps/web/.env
+    environment:
+      TZ: UTC
+      REQUIRED_MCP_VERSION: ${REQUIRED_MCP_VERSION:?REQUIRED_MCP_VERSION is required}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    expose:
+      - "3000"
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/login').then((response) => process.exit(response.ok ? 0 : 1)).catch(() => process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  caddy:
+    image: caddy:2.11.9-alpine
+    restart: unless-stopped
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?APP_DOMAIN is required}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+  mcp:
+    profiles: ["mcp"]
+    build:
+      context: ..
+      dockerfile: apps/mcp/Dockerfile
+    image: post-engineer-selfhost-mcp:latest
+    restart: unless-stopped
+    environment:
+      TZ: UTC
+      MCP_OAUTH_ISSUER: ${MCP_OAUTH_ISSUER:?MCP_OAUTH_ISSUER is required}
+      MCP_RESOURCE: ${MCP_RESOURCE:?MCP_RESOURCE is required}
+      POST_ENGINEER_API_URL: ${POST_ENGINEER_API_URL:?POST_ENGINEER_API_URL is required}
+    expose:
+      - "8081"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/health"]
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  caddy_data:
+  caddy_config:

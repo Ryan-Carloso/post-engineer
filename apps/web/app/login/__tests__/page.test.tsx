@@ -11,11 +11,17 @@ vi.mock('next/image', () => ({
 }));
 
 const mockSignInWithOAuth = vi.fn();
+const mockSignInWithPassword = vi.fn();
+const mockSignUp = vi.fn();
+const mockPush = vi.fn();
+const mockRefresh = vi.fn();
 
 vi.mock('@/lib/supabase/client', () => ({
   createSupabaseClient: () => ({
     auth: {
       signInWithOAuth: mockSignInWithOAuth,
+      signInWithPassword: mockSignInWithPassword,
+      signUp: mockSignUp,
     },
   }),
 }));
@@ -32,10 +38,15 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 let mockErrorParam: string | null = null;
+let mockNextParam: string | null = null;
 
 vi.mock('next/navigation', () => ({
-  useSearchParams: () =>
-    new URLSearchParams(mockErrorParam === null ? '' : `error=${mockErrorParam}`),
+  useSearchParams: () => {
+    const params = new URLSearchParams(mockErrorParam === null ? '' : `error=${mockErrorParam}`);
+    if (mockNextParam !== null) params.set('next', mockNextParam);
+    return params;
+  },
+  useRouter: () => ({ push: mockPush, refresh: mockRefresh }),
 }));
 
 import Login from '../page';
@@ -53,7 +64,11 @@ function createWrapper() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockErrorParam = null;
+  mockNextParam = null;
+  vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', '');
+  vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', '');
   mockSignInWithOAuth.mockResolvedValue({ error: null });
+  mockSignInWithPassword.mockResolvedValue({ error: null });
   window.localStorage.setItem(GITHUB_STAR_SEEN_KEY, '1');
 });
 
@@ -216,31 +231,42 @@ describe('app/login/page — Login', () => {
 describe('app/login/page — resolveLoginRedirectUrl', () => {
   const PROD = 'https://post-engineer.com/auth/callback';
 
-  it('localhost relays through production back to the local callback', async () => {
+  it('localhost without a relay goes straight to its own callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:3434', null)).toBe(
-      `${PROD}?next=${encodeURIComponent('http://localhost:3434/auth/callback')}`,
+    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:9999', null)).toBe(
+      'http://localhost:9999/auth/callback',
     );
   });
 
-  it('127.0.0.1 relays through production back to the local callback', async () => {
+  it('127.0.0.1 keeps a safe next on its own origin callback', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('127.0.0.1', 'http://127.0.0.1:3434', '/dashboard')).toBe(
-      `${PROD}?next=${encodeURIComponent('http://localhost:3434/auth/callback')}`,
+    expect(resolveLoginRedirectUrl('127.0.0.1', 'http://127.0.0.1:8787', '/dashboard')).toBe(
+      `http://127.0.0.1:8787/auth/callback?next=${encodeURIComponent('/dashboard')}`,
+    );
+  });
+
+  it('localhost relays through NEXT_PUBLIC_AUTH_RELAY_URL when that var is set', async () => {
+    vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', 'https://post-engineer.com/auth/callback');
+    const { resolveLoginRedirectUrl } = await import('../page');
+    expect(resolveLoginRedirectUrl('localhost', 'http://localhost:9999', '/dashboard')).toBe(
+      `${PROD}?next=${encodeURIComponent('http://localhost:9999/auth/callback')}`,
     );
   });
 
   it('vercel preview relays through production back to the preview origin', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
     const origin = 'https://post-enginner-git-fix-abc123-ryan-carlosos-projects.vercel.app';
+    const previewCallback = `${origin}/auth/callback`;
     expect(resolveLoginRedirectUrl('post-enginner-git-fix-abc123-ryan-carlosos-projects.vercel.app', origin, null)).toBe(
-      `${PROD}?next=${encodeURIComponent(`${origin}/auth/callback`)}`,
+      `${PROD}?next=${encodeURIComponent(previewCallback)}`,
     );
   });
 
-  it('third-party vercel.app host does NOT get the preview relay', async () => {
+  it('third-party vercel.app host uses its own callback instead of the preview relay', async () => {
     const { resolveLoginRedirectUrl } = await import('../page');
-    expect(resolveLoginRedirectUrl('attacker-app.vercel.app', 'https://attacker-app.vercel.app', null)).toBe(PROD);
+    expect(resolveLoginRedirectUrl('attacker-app.vercel.app', 'https://attacker-app.vercel.app', null)).toBe(
+      'https://attacker-app.vercel.app/auth/callback',
+    );
   });
 
   it('opaque origin (hostname "", origin "null") falls through to the production callback', async () => {
@@ -263,19 +289,29 @@ describe('app/login/page — resolveLoginRedirectUrl', () => {
     );
   });
 
-  it('shows the oauth debug line on localhost', () => {
+  it('shows the oauth debug line on localhost as a direct callback', () => {
     render(<Login />, { wrapper: createWrapper() });
     const debug = screen.getByTestId('oauth-redirect-debug');
-    expect(debug.textContent).toContain('https://post-engineer.com/auth/callback?next=');
-    expect(debug.textContent).toContain(encodeURIComponent('http://localhost:3434/auth/callback'));
+    expect(debug.textContent).toContain(`${window.location.origin}/auth/callback`);
+    expect(debug.textContent).not.toContain('post-engineer.com');
   });
 
-  it('clicking login on localhost uses the relay redirect', async () => {
+  it('clicking login on localhost uses the origin callback', async () => {
     render(<Login />, { wrapper: createWrapper() });
     fireEvent.click(screen.getByText('login.githubButton'));
     await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalled());
     const options = mockSignInWithOAuth.mock.calls[0][0].options as { redirectTo: string };
-    expect(options.redirectTo).toContain('https://post-engineer.com/auth/callback?next=');
+    expect(options.redirectTo).toBe(`${window.location.origin}/auth/callback`);
+  });
+
+  it('clicking login on localhost relays when NEXT_PUBLIC_AUTH_RELAY_URL is set', async () => {
+    vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', 'https://post-engineer.com/auth/callback');
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.click(screen.getByText('login.githubButton'));
+    await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalled());
+    const options = mockSignInWithOAuth.mock.calls[0][0].options as { redirectTo: string };
+    const localCallback = `${window.location.origin}/auth/callback`;
+    expect(options.redirectTo).toBe(`${PROD}?next=${encodeURIComponent(localCallback)}`);
   });
 });
 
@@ -313,7 +349,7 @@ describe('app/login/page — hydration', () => {
 
       expect(recoverableErrors).toEqual([]);
       expect(screen.getByTestId('oauth-redirect-debug').textContent).toContain(
-        encodeURIComponent('http://localhost:3434/auth/callback'),
+        `${window.location.origin}/auth/callback`,
       );
       fireEvent.click(screen.getByText('login.githubButton'));
       await waitFor(() => expect(mockSignInWithOAuth).toHaveBeenCalled());
@@ -356,5 +392,61 @@ describe('app/login/page — hostnameFromOrigin', () => {
   it('returns null for a malformed origin instead of throwing', async () => {
     const { hostnameFromOrigin } = await import('../page');
     expect(hostnameFromOrigin('not a url')).toBeNull();
+  });
+});
+
+describe('app/login/page — password login', () => {
+  it('hides the email form unless NEXT_PUBLIC_PASSWORD_LOGIN is exactly true', () => {
+    render(<Login />, { wrapper: createWrapper() });
+    expect(screen.queryByLabelText('login.emailLabel')).not.toBeInTheDocument();
+    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'yes');
+    render(<Login />, { wrapper: createWrapper() });
+    expect(screen.queryByLabelText('login.emailLabel')).not.toBeInTheDocument();
+  });
+
+  it('signs in with the password and follows a safe next path', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
+    mockNextParam = '/oauth/authorize?x=1';
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 'correct horse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.passwordButton' }));
+    await waitFor(() => expect(mockSignInWithPassword).toHaveBeenCalledWith({
+      email: 'ada@example.com',
+      password: 'correct horse',
+    }));
+    expect(mockSignUp).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/oauth/authorize?x=1'));
+    expect(mockRefresh).toHaveBeenCalled();
+  });
+
+  it('shows an accessible error and does not log the email or password', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
+    mockSignInWithPassword.mockResolvedValueOnce({
+      error: { message: 'Invalid login credentials for ada@example.com password s3cret-pass' },
+    });
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 's3cret-pass' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.passwordButton' }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('login.passwordError');
+    expect(mockPush).not.toHaveBeenCalled();
+    expect(mockSignUp).not.toHaveBeenCalled();
+    const dumped = consoleSpy.mock.calls.flat().map((part) => String(part)).join('\n');
+    expect(dumped).not.toContain('ada@example.com');
+    expect(dumped).not.toContain('s3cret-pass');
+    consoleSpy.mockRestore();
+  });
+
+  it('drops an unsafe next path and lands on the home page', async () => {
+    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
+    mockNextParam = 'https://evil.example/phish';
+    render(<Login />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 'secret' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.passwordButton' }));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/'));
   });
 });

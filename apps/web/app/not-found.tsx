@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { AppShell } from '@/components/ui/app-shell';
 import { NotFoundView } from '@/components/not-found-view';
+import { isSelfHosted } from '@/lib/self-hosted';
 import { authErrorLogFields, isTransientAuthError } from '@/lib/auth-error';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 
@@ -21,7 +22,7 @@ export default async function NotFound() {
 
   if (signedIn) {
     return (
-      <AppShell>
+      <AppShell selfHosted={isSelfHosted()}>
         <NotFoundView signedIn />
       </AppShell>
     );

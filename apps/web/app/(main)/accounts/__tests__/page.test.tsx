@@ -166,6 +166,8 @@ vi.mock('@/components/account-card', () => ({
 
 import AccountsPage from '../page';
 import { ProviderAccountsSection } from '../provider-accounts-section';
+import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
+import { DIRECT_CONNECT_PROVIDERS, OAUTH_CONNECT_PROVIDERS, type OAuthConnectProvider } from '@/lib/contracts/providers';
 import { reportAccountDisconnectFailed } from '@/lib/account-card-telemetry';
 import { ACCOUNT_LIST_FAILED_EVENT } from '@/lib/account-display-diagnostics';
 import { trackClientEvent } from '@/lib/client-analytics';
@@ -1770,5 +1772,48 @@ describe('disconnect dialog names the account', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     const dialog = await openDisconnect('3speak-disconnect-button');
     expect(dialogAccount(dialog)).toBe('Alice in Hive');
+  });
+});
+
+function connectButton(provider: string): HTMLElement {
+  const section = screen.getByTestId(`provider-brand-${provider}`).closest('section');
+  if (section === null) throw new Error(`missing section for ${provider}`);
+  return within(section).getByRole('button', { name: 'accounts.connectFirst' });
+}
+
+describe('app/(main)/accounts/page — unconfigured OAuth networks', () => {
+  function flags(off: ReadonlySet<OAuthConnectProvider>): Record<OAuthConnectProvider, boolean> {
+    return Object.fromEntries(OAUTH_CONNECT_PROVIDERS.map((provider) => [provider, !off.has(provider)])) as Record<OAuthConnectProvider, boolean>;
+  }
+
+  it('leaves every connect button enabled when no configuration map is provided', () => {
+    render(<AccountsPage />, { wrapper: createWrapper() });
+    expect(screen.queryByTestId('provider-not-configured')).not.toBeInTheDocument();
+    expect(connectButton('youtube')).toBeEnabled();
+    expect(connectButton('bluesky')).toBeEnabled();
+    expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
+  });
+
+  it('disables an OAuth network that is not configured and keeps key-based networks enabled', () => {
+    const startOAuth = vi.fn();
+    vi.mocked(useYouTubeOAuth).mockReturnValue({ startOAuth, isLoading: false, error: null });
+    render(
+      <OAuthConfiguredProvider configured={flags(new Set(['youtube']))}>
+        <AccountsPage />
+      </OAuthConfiguredProvider>,
+      { wrapper: createWrapper() },
+    );
+    const youtube = connectButton('youtube');
+    expect(youtube).toBeDisabled();
+    expect(within(youtube.closest('section') as HTMLElement).getByTestId('provider-not-configured')).toHaveTextContent('accounts.notConfigured');
+    expect(within(youtube.closest('section') as HTMLElement).queryByTestId('icon-spinner')).not.toBeInTheDocument();
+    fireEvent.click(youtube);
+    expect(startOAuth).not.toHaveBeenCalled();
+    expect(connectButton('instagram')).toBeEnabled();
+    for (const provider of DIRECT_CONNECT_PROVIDERS) {
+      expect(connectButton(provider)).toBeEnabled();
+      expect(within(connectButton(provider).closest('section') as HTMLElement).queryByTestId('provider-not-configured')).not.toBeInTheDocument();
+    }
+    expect(screen.getByTestId('meta-restricted-notice')).toBeInTheDocument();
   });
 });

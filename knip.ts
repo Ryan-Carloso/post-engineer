@@ -22,6 +22,7 @@ const config: KnipConfig = {
         '.github/scripts/public-copy/generate.mjs',
         'scripts/*.mjs',
         'scripts/db/*.mjs',
+        'scripts/dev/**/*.mjs',
       ],
       project: ['.github/scripts/**/*.{mjs,ts}', 'scripts/**/*.mjs'],
     },

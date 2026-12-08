@@ -24,7 +24,7 @@ export default function PersonasPage() {
   const personasQuery = usePersonaListQuery();
 
   if (personasQuery.isError) {
-    return <PersonasPageError />;
+    return <PersonasPageError personasQuery={personasQuery} />;
   }
 
   if (personasQuery.isPending || personasQuery.isLoading || personasQuery.data === undefined) {
@@ -80,9 +80,12 @@ const PersonasEmptyState = () => {
   );
 };
 
-const PersonasPageError = () => {
+const PersonasPageError = ({
+  personasQuery,
+}: {
+  personasQuery: ReturnType<typeof usePersonaListQuery>;
+}) => {
   const { t } = useI18n();
-  const personasQuery = usePersonaListQuery();
 
   return (
     <section className="rounded-2xl border border-destructive/30 bg-card p-6 text-center sm:p-8">
