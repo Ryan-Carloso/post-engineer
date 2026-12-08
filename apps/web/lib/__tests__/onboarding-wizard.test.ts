@@ -120,26 +120,26 @@ describe('useOnboardingWizardStore', () => {
   });
 
   it('never advances past the last step', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 4 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
     useOnboardingWizardStore.getState().next();
-    expect(useOnboardingWizardStore.getState().step).toBe(4);
+    expect(useOnboardingWizardStore.getState().step).toBe(2);
   });
 
   it('goes back without leaving the wizard or going below step 1', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 3 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
     useOnboardingWizardStore.getState().back();
-    expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 2 });
+    expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 1 });
     useOnboardingWizardStore.getState().back();
     useOnboardingWizardStore.getState().back();
     expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 1 });
   });
 
   it('jumps to a step and clamps nonsense values', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 4 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
     useOnboardingWizardStore.getState().goTo(2);
     expect(useOnboardingWizardStore.getState().step).toBe(2);
     useOnboardingWizardStore.getState().goTo(99);
-    expect(useOnboardingWizardStore.getState().step).toBe(4);
+    expect(useOnboardingWizardStore.getState().step).toBe(2);
     useOnboardingWizardStore.getState().goTo(0);
     expect(useOnboardingWizardStore.getState().step).toBe(1);
     useOnboardingWizardStore.getState().goTo(Number.NaN);
@@ -147,7 +147,7 @@ describe('useOnboardingWizardStore', () => {
   });
 
   it('close closes and resets to step 1 without touching the seen flag', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 3 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
     useOnboardingWizardStore.getState().close();
     expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: false, step: 1 });
     expect(readOnboardingWizardSeen()).toBe(false);

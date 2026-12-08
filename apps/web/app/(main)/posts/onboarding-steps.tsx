@@ -2,12 +2,11 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, ExternalLink, Sparkles } from 'lucide-react';
+import { ArrowLeft, Check, ExternalLink } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { CommunityLinks } from '@/components/ui/community-links';
-import { useApiKeysQuery } from '@/lib/api';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
@@ -40,77 +39,11 @@ export function WizardFooter({ children, showBack = true }: { children: ReactNod
   );
 }
 
-export function WizardStepOne() {
-  const { t } = useI18n();
-  const next = useOnboardingWizardStore((s) => s.next);
-  return (
-    <>
-      <span className="flex size-12 items-center justify-center rounded-full bg-brand-soft text-brand">
-        <Sparkles className="size-6" aria-hidden />
-      </span>
-      <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step1Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step1Body')}</DialogDescription>
-      </DialogHeader>
-      <WizardFooter>
-        <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
-          {t('onboarding.step1Continue')}
-        </Button>
-      </WizardFooter>
-    </>
-  );
-}
-
-const AGENT_STEP_KEYS = ['onboarding.step3Step1', 'onboarding.step3Step2', 'onboarding.step3Step3'] as const;
-
-export function WizardStepThree() {
-  const { t } = useI18n();
-  const next = useOnboardingWizardStore((s) => s.next);
-  const keysQuery = useApiKeysQuery();
-  const hasKey = (keysQuery.data ?? []).some((key) => key.revokedAt === null);
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step3Title')}</DialogTitle>
-        <DialogDescription className="text-base leading-6">{t('onboarding.step3Body')}</DialogDescription>
-      </DialogHeader>
-      <ol className="space-y-3">
-        {AGENT_STEP_KEYS.map((key, index) => (
-          <li key={key} className="flex gap-3 text-base text-primary">
-            <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-sunken text-xs font-semibold">
-              {index + 1}
-            </span>
-            <span>{t(key)}</span>
-          </li>
-        ))}
-      </ol>
-      <Button asChild size="lg" variant="outline" className="h-12 w-full text-base">
-        <Link href={CREATE_POSTS_HREF} target="_blank" rel="noreferrer">
-          {t('onboarding.step3SetupLink')}
-          <ExternalLink aria-hidden />
-        </Link>
-      </Button>
-      {hasKey ? (
-        <p className="flex items-center gap-1.5 text-sm font-semibold text-success">
-          <Check className="size-4" aria-hidden />
-          {t('onboarding.step3KeyReady')}
-        </p>
-      ) : null}
-      <WizardFooter>
-        <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
-          {t('onboarding.continue')}
-        </Button>
-      </WizardFooter>
-    </>
-  );
-}
-
-export function WizardStepFour() {
+export function WizardFinishStep() {
   const { t } = useI18n();
   const close = useOnboardingWizardStore((s) => s.close);
   const goTo = useOnboardingWizardStore((s) => s.goTo);
   const accountsQuery = useSocialAccountsQuery();
-  const keysQuery = useApiKeysQuery();
 
   const labels = Array.from(
     new Set(
@@ -122,7 +55,6 @@ export function WizardStepFour() {
     ),
   );
   const hasAccount = labels.length > 0;
-  const hasKey = (keysQuery.data ?? []).some((key) => key.revokedAt === null);
   const unknown = accountsQuery.isError && accountsQuery.data === undefined;
 
   let title = t('onboarding.step4MissingTitle');
@@ -139,7 +71,9 @@ export function WizardStepFour() {
   return (
     <>
       <DialogHeader>
-        <DialogTitle className="text-2xl">{title}</DialogTitle>
+        <DialogTitle className="text-2xl" data-testid="onboarding-finish-title">
+          {title}
+        </DialogTitle>
         <DialogDescription className="text-base leading-6">{body}</DialogDescription>
       </DialogHeader>
       {hasAccount ? (
@@ -148,26 +82,16 @@ export function WizardStepFour() {
             <Check className="size-4 shrink-0" aria-hidden />
             {t('onboarding.step4AccountReady', { providers: labels.join(', ') })}
           </li>
-          {hasKey ? (
-            <li className="flex items-center gap-1.5 font-semibold text-success">
-              <Check className="size-4 shrink-0" aria-hidden />
-              {t('onboarding.step4AssistantReady')}
-            </li>
-          ) : (
-            <li className="text-muted-text">
-              {t('onboarding.step4AssistantLater')}{' '}
-              <Link
-                href={CREATE_POSTS_HREF}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 font-semibold underline"
-              >
-                {t('onboarding.step4AssistantSetup')}
-                <span aria-hidden>↗</span>
-              </Link>
-            </li>
-          )}
         </ul>
+      ) : null}
+      {hasAccount ? (
+        <p className="text-sm text-muted-text">
+          {t('onboarding.step4AssistantLater')}{' '}
+          <Link href={CREATE_POSTS_HREF} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {t('onboarding.step4AssistantSetup')}
+            <ExternalLink className="ml-1 inline size-3.5" aria-hidden />
+          </Link>
+        </p>
       ) : null}
       {unknown ? (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-sunken px-3 py-2 text-sm text-ink-soft">
@@ -190,21 +114,27 @@ export function WizardStepFour() {
           githubUrl={GITHUB_URL}
         />
       ) : null}
-      <WizardFooter>
+      <WizardFooter showBack={hasAccount || unknown}>
         {hasAccount || unknown ? (
           <Button type="button" size="lg" className="h-12 w-full text-base" onClick={close}>
             {t('onboarding.startPublishing')}
           </Button>
         ) : (
-          <Button
-            type="button"
-            size="lg"
-            className="h-12 w-full text-base"
-            onClick={() => goTo(2)}
-            data-testid="onboarding-connect-account-again"
-          >
-            {t('onboarding.step4ConnectAccount')}
-          </Button>
+          <>
+            <Button type="button" size="lg" className="h-12 w-full text-base" onClick={close}>
+              {t('onboarding.step4DoLater')}
+            </Button>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="mt-1 h-10 w-full text-muted-text"
+              onClick={() => goTo(1)}
+              data-testid="onboarding-connect-account-again"
+            >
+              {t('onboarding.step4ConnectAccount')}
+            </Button>
+          </>
         )}
       </WizardFooter>
     </>

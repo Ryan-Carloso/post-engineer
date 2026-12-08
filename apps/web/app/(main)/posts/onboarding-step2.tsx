@@ -187,10 +187,11 @@ function providerHintKey(provider: SocialProvider): TranslationKey {
   return isOAuthProvider(provider) ? 'onboarding.step2OAuthHint' : 'onboarding.step2KeyHint';
 }
 
-export function WizardStepTwo() {
+export function WizardConnectStep() {
   const { t } = useI18n();
   const next = useOnboardingWizardStore((s) => s.next);
   const [selected, setSelected] = useState<SocialProvider | null>(null);
+  const [showMore, setShowMore] = useState(false);
   const accountsQuery = useSocialAccountsQuery();
   const connected = connectedProviders(accountsQuery.data?.accounts ?? []);
 
@@ -225,21 +226,34 @@ export function WizardStepTwo() {
         </p>
       ) : null}
       <div className="flex flex-col gap-1" aria-busy={loading}>
+        <p className="px-1 text-sm font-semibold text-ink">{t('onboarding.step2EasySection')}</p>
         {ONE_TAP_PROVIDERS.map((provider) => (
           <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
         ))}
-        <p className="mt-3 px-1 text-xs font-semibold tracking-[0.12em] text-muted-text uppercase">
+        <Button
+          type="button"
+          variant="ghost"
+          className="mt-2 h-11 w-full justify-between px-3 text-base"
+          aria-expanded={showMore}
+          onClick={() => setShowMore((value) => !value)}
+          data-testid="onboarding-more-networks"
+        >
           {t('onboarding.step2MoreSection')}
-        </p>
-        <p className="rounded-xl bg-warning-soft px-3 py-2 text-xs leading-5 text-ink-soft">
-          {t('onboarding.step2MetaNotice')}{' '}
-          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-            {t('onboarding.step2MetaLink')}
-          </a>
-        </p>
-        {MORE_PROVIDERS.map((provider) => (
-          <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
-        ))}
+          <ChevronRight className={cn('size-4 transition-transform', showMore && 'rotate-90')} aria-hidden />
+        </Button>
+        {showMore ? (
+          <>
+            <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
+              {t('onboarding.step2MetaNotice')}{' '}
+              <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+                {t('onboarding.step2MetaLink')}
+              </a>
+            </p>
+            {MORE_PROVIDERS.map((provider) => (
+              <ProviderRow key={provider} provider={provider} connected={connected.has(provider)} onSelect={setSelected} />
+            ))}
+          </>
+        ) : null}
       </div>
       <WizardFooter>
         {connected.size > 0 ? (
@@ -343,10 +357,9 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
             size="lg"
             variant="outline"
             className="h-12 w-full text-base"
-            onClick={onBack}
+            onClick={next}
           >
-            <ArrowLeft aria-hidden />
-            {t('onboarding.backToProviders')}
+            {t('onboarding.skip')}
           </Button>
         )}
       </WizardFooter>

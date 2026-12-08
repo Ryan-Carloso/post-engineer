@@ -95,16 +95,16 @@ describe('i18n dictionaries', () => {
   });
 
   it('carries the onboarding wizard copy in both locales, in plain language', () => {
-    expect(ptDictionary.onboarding.step1Body).toMatch(/assistente de IA/);
-    expect(enDictionary.onboarding.step1Body).toMatch(/AI assistant/);
-    expect(ptDictionary.onboarding.step1Body).not.toMatch(/MCP/);
-    expect(enDictionary.onboarding.step1Body).not.toMatch(/MCP/);
+    expect(ptDictionary.onboarding.step2Body).toMatch(/uma rede/);
+    expect(enDictionary.onboarding.step2Body).toMatch(/one network/);
+    expect(ptDictionary.onboarding.step2Body).not.toMatch(/MCP/);
+    expect(enDictionary.onboarding.step2Body).not.toMatch(/MCP/);
     expect(ptDictionary.onboarding.step4Body).toMatch(/estrela no GitHub/);
     expect(enDictionary.onboarding.step4Body).toMatch(/star on GitHub/);
-    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 4');
-    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 4');
-    expect(ptDictionary.onboarding.skip).toBe('Conecto depois');
-    expect(enDictionary.onboarding.skip).toBe("I'll connect later");
+    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 2');
+    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 2');
+    expect(ptDictionary.onboarding.skip).toBe('Faço isso depois');
+    expect(enDictionary.onboarding.skip).toBe("I'll do this later");
     expect(ptDictionary.onboarding.step4MissingTitle).toBeTruthy();
     expect(enDictionary.onboarding.step4MissingTitle).toBeTruthy();
   });

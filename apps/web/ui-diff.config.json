@@ -77,7 +77,7 @@
     },
     {
       "path": "/posts",
-      "name": "onboarding-step-1",
+      "name": "onboarding-connect-account",
       "actions": [
         {
           "press": "Escape"
@@ -99,7 +99,7 @@
     },
     {
       "path": "/posts",
-      "name": "onboarding-step-2",
+      "name": "onboarding-finish",
       "actions": [
         {
           "press": "Escape"
@@ -123,105 +123,7 @@
           "wait": 600
         }
       ],
-      "waitFor": "[data-testid=onboarding-provider-youtube]"
-    },
-    {
-      "path": "/posts",
-      "name": "onboarding-connect-youtube",
-      "actions": [
-        {
-          "press": "Escape"
-        },
-        {
-          "wait": 200
-        },
-        {
-          "click": "[data-testid=onboarding-reopen-button]"
-        },
-        {
-          "waitFor": "[data-testid=onboarding-wizard-dialog]"
-        },
-        {
-          "wait": 300
-        },
-        {
-          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
-        },
-        {
-          "wait": 300
-        },
-        {
-          "click": "[data-testid=onboarding-provider-youtube]"
-        },
-        {
-          "wait": 300
-        }
-      ],
-      "waitFor": "[data-testid=onboarding-provider-back]"
-    },
-    {
-      "path": "/posts",
-      "name": "onboarding-step-3",
-      "actions": [
-        {
-          "press": "Escape"
-        },
-        {
-          "wait": 200
-        },
-        {
-          "click": "[data-testid=onboarding-reopen-button]"
-        },
-        {
-          "waitFor": "[data-testid=onboarding-wizard-dialog]"
-        },
-        {
-          "wait": 300
-        },
-        {
-          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
-        },
-        {
-          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
-        },
-        {
-          "wait": 600
-        }
-      ],
-      "waitFor": "a[href=\"/recipes\"]"
-    },
-    {
-      "path": "/posts",
-      "name": "onboarding-step-4",
-      "actions": [
-        {
-          "press": "Escape"
-        },
-        {
-          "wait": 200
-        },
-        {
-          "click": "[data-testid=onboarding-reopen-button]"
-        },
-        {
-          "waitFor": "[data-testid=onboarding-wizard-dialog]"
-        },
-        {
-          "wait": 300
-        },
-        {
-          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
-        },
-        {
-          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
-        },
-        {
-          "click": "[data-testid=onboarding-wizard-dialog] > div:last-of-type > button"
-        },
-        {
-          "wait": 600
-        }
-      ]
+      "waitFor": "[data-testid=onboarding-finish-title]"
     }
   ],
   "startCommand": "pnpm exec next dev -p {port}"

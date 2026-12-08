@@ -8,16 +8,13 @@ vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
     t: (key: string, vars?: Record<string, string | number>) => {
       const dict: Record<string, string> = {
-        'onboarding.stepOf': 'Step {step} of 4',
+        'onboarding.stepOf': 'Step {step} of 2',
         'onboarding.reopen': 'Getting started',
-        'onboarding.step1Title': 'Welcome to Post Engineer',
-        'onboarding.step1Body':
-          'Post Engineer publishes your videos and images to your social accounts. You can post yourself, or let an AI assistant do it for you.',
-        'onboarding.step1Continue': 'Get started',
         'onboarding.continue': 'Continue',
         'onboarding.back': 'Back',
-        'onboarding.step2Title': 'Where do you want to publish?',
-        'onboarding.step2Body': "Pick a network. We open its sign-in page, you approve, and it's connected.",
+        'onboarding.step2Title': 'Let’s connect one account',
+        'onboarding.step2Body': 'Choose where you want to post. Start with one network. You can add more later.',
+        'onboarding.step2EasySection': 'Easy to connect',
         'onboarding.step2MoreSection': 'More networks',
         'onboarding.step2OAuthHint': 'Connect in one tap',
         'onboarding.step2KeyHint': 'Connect with a key',
@@ -27,8 +24,7 @@ vi.mock('@/lib/i18n/provider', () => ({
         'onboarding.step2Loading': 'Loading your accounts…',
         'onboarding.step2MissingFields': 'Fill in both boxes, then tap Connect.',
         'onboarding.connected': 'Connected',
-        'onboarding.backToProviders': 'Back to providers',
-        'onboarding.skip': "I'll connect later",
+        'onboarding.skip': "I'll do this later",
         'accounts.connectFirst': 'Connect an account',
         'accounts.connectAnother': '+ Connect another account',
         'accounts.loadError': 'We could not load the accounts.',
@@ -72,24 +68,16 @@ vi.mock('@/lib/i18n/provider', () => ({
           'The access token is like a password for your Rumble account: anyone with it can upload as you. Keep it private — if it leaks, email Rumble to revoke it.',
         'accounts.rumbleConnectError': 'Could not connect Rumble. Check the channel ID and the 40-character access token.',
         'accounts.telegramErrorIsGroup': 'That chat is a group, not a channel. Pick Group above and try again.',
-        'onboarding.step3Title': 'Your AI assistant (optional)',
-        'onboarding.step3Body':
-          'Want an assistant to write and publish for you? Set it up here. You can skip this and post yourself.',
-        'onboarding.step3Step1': 'Create a key.',
-        'onboarding.step3Step2': 'Give the setup guide to your assistant.',
-        'onboarding.step3Step3': 'Tell it what to post and when.',
-        'onboarding.step3SetupLink': 'Open the setup guide',
-        'onboarding.step3KeyReady': 'Your assistant is set up.',
         'onboarding.step4Title': 'All set',
         'onboarding.step4Body': 'Questions? Message us on WhatsApp or Discord. Enjoying Post Engineer? Leave a star on GitHub.',
-        'onboarding.step4MissingTitle': 'One last step',
-        'onboarding.step4MissingBody': "You haven't connected an account yet. Without one, there's nowhere to publish.",
-        'onboarding.step4ConnectAccount': 'Connect an account',
+        'onboarding.step4MissingTitle': 'You can connect later',
+        'onboarding.step4MissingBody': "You haven't connected an account, so you can't publish yet. You can connect one now or later.",
+        'onboarding.step4ConnectAccount': 'Connect an account now',
+        'onboarding.step4DoLater': 'Close for now',
         'onboarding.step4UnknownTitle': "We couldn't check your account",
         'onboarding.step4UnknownBody':
           "We couldn't load your accounts just now. Try again, or start publishing and check the calendar.",
         'onboarding.step4AccountReady': 'Connected: {providers}',
-        'onboarding.step4AssistantReady': 'AI assistant connected',
         'onboarding.step4AssistantLater': 'AI assistant (optional)',
         'onboarding.step4AssistantSetup': 'Set it up',
         'onboarding.startPublishing': 'Start publishing',
@@ -191,8 +179,8 @@ describe('OnboardingWizard first visit', () => {
   it('opens on the first visit at step 1', async () => {
     renderWizard();
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Welcome to Post Engineer')).toBeInTheDocument();
-    expect(within(dialog).getByText('Step 1 of 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 2')).toBeInTheDocument();
   });
 
   it('stays closed once the visit was seen', () => {
@@ -231,21 +219,12 @@ describe('OnboardingWizard first visit', () => {
     expect(mockUpdateUser).not.toHaveBeenCalled();
   });
 
-  it('walks all four steps and finishes when an account is connected', async () => {
+  it('connects an account and finishes in two steps', async () => {
     const user = userEvent.setup();
     renderWizard({ accounts: [YOUTUBE_ACCOUNT as unknown as Record<string, unknown>] });
     const dialog = await screen.findByRole('dialog');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Get started' }));
-    expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
     await user.click(await within(dialog).findByRole('button', { name: 'Continue' }));
-
-    expect(within(dialog).getByText('Your AI assistant (optional)')).toBeInTheDocument();
-    expect(within(dialog).getByText('Create a key.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Give the setup guide to your assistant.')).toBeInTheDocument();
-    expect(within(dialog).getByText('Tell it what to post and when.')).toBeInTheDocument();
-
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
     expect(within(dialog).getByText('All set')).toBeInTheDocument();
     expect(within(dialog).getByText('Connected: YouTube')).toBeInTheDocument();
     expect(within(dialog).getByText('Questions? Message us on WhatsApp or Discord. Enjoying Post Engineer? Leave a star on GitHub.')).toBeInTheDocument();
@@ -257,21 +236,22 @@ describe('OnboardingWizard first visit', () => {
     expect(window.localStorage.getItem(ONBOARDING_WIZARD_SEEN_KEY)).toBe('1');
   });
 
-  it('never claims all set when no account is connected, and loops back to connect one', async () => {
+  it('lets a person finish without connecting, or return to connect', async () => {
     const user = userEvent.setup();
     renderWizard();
     const dialog = await screen.findByRole('dialog');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Get started' }));
-    await user.click(within(dialog).getByRole('button', { name: "I'll connect later" }));
-    await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
+    await user.click(within(dialog).getByRole('button', { name: "I'll do this later" }));
 
-    expect(within(dialog).getByText('One last step')).toBeInTheDocument();
+    expect(within(dialog).getByText('You can connect later')).toBeInTheDocument();
     expect(within(dialog).queryByText('All set')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Start publishing' })).not.toBeInTheDocument();
 
-    await user.click(within(dialog).getByRole('button', { name: 'Connect an account' }));
-    expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Connect an account now' }));
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: "I'll do this later" }));
+    await user.click(within(dialog).getByRole('button', { name: 'Close for now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('closes with Escape', async () => {
@@ -372,7 +352,8 @@ function renderWizardWithClient() {
 async function openStep2List() {
   renderWizardWithClient();
   const dialog = await screen.findByRole('dialog');
-  expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
+  expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
+  await userEvent.setup().click(within(dialog).getByTestId('onboarding-more-networks'));
   return dialog;
 }
 
@@ -382,10 +363,10 @@ function dispatchOAuthMessage(type: string, error?: string) {
   );
 }
 
-describe('OnboardingWizard step 2', () => {
+describe('OnboardingWizard connect screen', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    openAtStep(2);
+    openAtStep(1);
     installStep2Mocks();
     vi.mocked(notifyIfSessionExpired).mockClear();
   });
@@ -417,9 +398,19 @@ describe('OnboardingWizard step 2', () => {
     expect(screen.getByTestId('onboarding-provider-instagram')).toHaveTextContent('Ask us to enable');
   });
 
-  it('offers only "I\'ll connect later" until an account is connected', async () => {
+  it('hides less common networks until requested', async () => {
+    renderWizardWithClient();
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).queryByTestId('onboarding-provider-bluesky')).not.toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByTestId('onboarding-more-networks'));
+    expect(screen.getByTestId('onboarding-provider-bluesky')).toBeInTheDocument();
+    await userEvent.setup().click(within(dialog).getByTestId('onboarding-more-networks'));
+    expect(screen.queryByTestId('onboarding-provider-bluesky')).not.toBeInTheDocument();
+  });
+
+  it('offers only "I\'ll do this later" until an account is connected', async () => {
     await openStep2List();
-    expect(screen.getByRole('button', { name: "I'll connect later" })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: "I'll do this later" })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Continue' })).not.toBeInTheDocument();
   });
 
@@ -445,7 +436,7 @@ describe('OnboardingWizard step 2', () => {
       expect(within(screen.getByTestId('onboarding-provider-youtube')).getByText('Connected')).toBeInTheDocument();
     });
     expect(within(screen.getByTestId('onboarding-provider-instagram')).queryByText('Connected')).not.toBeInTheDocument();
-    expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
   });
 
   it('does not show Connected for an account whose sync status is error', async () => {
@@ -490,10 +481,12 @@ describe('OnboardingWizard step 2', () => {
     const user = userEvent.setup();
     const dialog = await openStep2List();
     await user.click(screen.getByTestId('onboarding-provider-youtube'));
-    expect(within(dialog).getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 2')).toBeInTheDocument();
     expect(within(dialog).getByTestId('onboarding-provider-back')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Connect an account' })).toBeInTheDocument();
     expect(within(dialog).queryByRole('link')).not.toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: "I'll do this later" }));
+    expect(within(dialog).getByText('You can connect later')).toBeInTheDocument();
   });
 
   it('returns to the provider list from the back button', async () => {
@@ -501,7 +494,7 @@ describe('OnboardingWizard step 2', () => {
     const dialog = await openStep2List();
     await user.click(screen.getByTestId('onboarding-provider-youtube'));
     await user.click(within(dialog).getByTestId('onboarding-provider-back'));
-    expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
     expect(screen.getByTestId('onboarding-provider-instagram')).toBeInTheDocument();
   });
 
@@ -525,7 +518,7 @@ describe('OnboardingWizard step 2', () => {
     });
     expect(within(dialog).getByRole('button', { name: 'Continue' })).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(within(dialog).getByText('Your AI assistant (optional)')).toBeInTheDocument();
+    expect(within(dialog).getByText('All set')).toBeInTheDocument();
   });
 
   it('shows the OAuth error inline and stays on step 2', async () => {
@@ -540,7 +533,7 @@ describe('OnboardingWizard step 2', () => {
     await waitFor(() => {
       expect(within(dialog).getByText('YouTube refused the connection.')).toBeInTheDocument();
     });
-    expect(within(dialog).getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 2')).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).toBeInTheDocument();
   });
 
@@ -563,7 +556,7 @@ describe('OnboardingWizard step 2', () => {
       expect(within(dialog).getByText('Connected')).toBeInTheDocument();
     });
     await user.click(within(dialog).getByRole('button', { name: 'Continue' }));
-    expect(within(dialog).getByText('Your AI assistant (optional)')).toBeInTheDocument();
+    expect(within(dialog).getByText('All set')).toBeInTheDocument();
   });
 
   it('explains missing key fields instead of doing nothing', async () => {
@@ -602,7 +595,7 @@ describe('OnboardingWizard step 2', () => {
     });
     expect(passwordInput).toHaveValue('');
     expect(screen.getByTestId('bluesky-handle-input')).toHaveValue('alice.bsky.social');
-    expect(within(dialog).getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 2')).toBeInTheDocument();
     expect(notifyIfSessionExpired).toHaveBeenCalledTimes(1);
     expect(notifyIfSessionExpired).toHaveBeenCalledWith(expect.objectContaining({ ok: false }));
   });
@@ -620,7 +613,7 @@ describe('OnboardingWizard step 2', () => {
     });
     expect(notifyIfSessionExpired).toHaveBeenCalledTimes(1);
     expect(notifyIfSessionExpired).toHaveBeenCalledWith(expect.objectContaining({ status: 401 }));
-    expect(within(dialog).getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(within(dialog).getByText('Step 1 of 2')).toBeInTheDocument();
   });
 
   it('maps a rejected 3Speak key to the specific error', async () => {
@@ -704,64 +697,19 @@ describe('OnboardingWizard step 2', () => {
   it('keeps step 2 across unmount and remount', async () => {
     const first = renderWizardWithClient();
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
     first.unmount();
     renderWizardWithClient();
     const reopened = await screen.findByRole('dialog');
-    expect(within(reopened).getByText('Where do you want to publish?')).toBeInTheDocument();
-    expect(within(reopened).getByText('Step 2 of 4')).toBeInTheDocument();
+    expect(within(reopened).getByText('Let’s connect one account')).toBeInTheDocument();
+    expect(within(reopened).getByText('Step 1 of 2')).toBeInTheDocument();
   });
 });
 
-describe('OnboardingWizard step 3', () => {
+describe('OnboardingWizard finish screen', () => {
   beforeEach(() => {
     window.localStorage.clear();
-    openAtStep(3);
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it('links the setup guide to /recipes in a new tab', async () => {
-    renderWizard();
-    await screen.findByRole('dialog');
-    const link = screen.getByRole('link', { name: 'Open the setup guide' });
-    expect(link).toHaveAttribute('href', '/recipes');
-    expect(link).toHaveAttribute('target', '_blank');
-  });
-
-  it('marks the assistant as set up when an active API key exists', async () => {
-    renderWizard({
-      keys: [
-        {
-          id: 'key-1',
-          name: 'Agent',
-          keyPrefix: 'pe_live_',
-          personaIds: null,
-          approvalMode: 'approval',
-          createdAt: '2026-12-01T00:00:00.000Z',
-          lastUsedAt: null,
-          revokedAt: null,
-        },
-      ],
-    });
-    await screen.findByRole('dialog');
-    expect(await screen.findByText('Your assistant is set up.')).toBeInTheDocument();
-  });
-
-  it('does not ask the person to claim an agent they may not have connected', async () => {
-    renderWizard();
-    await screen.findByRole('dialog');
-    expect(screen.queryByRole('button', { name: /I connected my agent/i })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Continue' })).toBeInTheDocument();
-  });
-});
-
-describe('OnboardingWizard step 4', () => {
-  beforeEach(() => {
-    window.localStorage.clear();
-    openAtStep(4);
+    openAtStep(2);
   });
 
   afterEach(() => {
@@ -769,7 +717,7 @@ describe('OnboardingWizard step 4', () => {
     vi.unstubAllGlobals();
   });
 
-  it('sends questions to WhatsApp or Discord and asks for a GitHub star after connecting', async () => {
+  it('shows the connected account and keeps AI setup optional', async () => {
     renderWizard({ accounts: [YOUTUBE_ACCOUNT as unknown as Record<string, unknown>] });
     await screen.findByRole('dialog');
     expect(await screen.findByText('All set')).toBeInTheDocument();
@@ -784,36 +732,15 @@ describe('OnboardingWizard step 4', () => {
     expect(screen.getByRole('link', { name: 'Set it up' })).toHaveAttribute('href', '/recipes');
   });
 
-  it('shows the assistant line as connected when an active key exists', async () => {
-    renderWizard({
-      accounts: [YOUTUBE_ACCOUNT as unknown as Record<string, unknown>],
-      keys: [
-        {
-          id: 'key-1',
-          name: 'Agent',
-          keyPrefix: 'pe_live_',
-          personaIds: null,
-          approvalMode: 'approval',
-          createdAt: '2026-12-01T00:00:00.000Z',
-          lastUsedAt: null,
-          revokedAt: null,
-        },
-      ],
-    });
-    await screen.findByRole('dialog');
-    expect(await screen.findByText('AI assistant connected')).toBeInTheDocument();
-    expect(screen.queryByText('AI assistant (optional)')).not.toBeInTheDocument();
-  });
-
-  it('asks for an account instead of claiming all set when none is connected', async () => {
+  it('lets the person close the wizard or return to connect when no account is connected', async () => {
     const user = userEvent.setup();
     renderWizard();
     const dialog = await screen.findByRole('dialog');
-    expect(await within(dialog).findByText('One last step')).toBeInTheDocument();
+    expect(await within(dialog).findByText('You can connect later')).toBeInTheDocument();
     expect(within(dialog).queryByText('All set')).not.toBeInTheDocument();
     expect(within(dialog).queryByTestId('community-whatsapp')).not.toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Connect an account' }));
-    expect(within(dialog).getByText('Where do you want to publish?')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Connect an account now' }));
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
   });
 
   it('does not send the person back to connect when the account read fails', async () => {
@@ -836,15 +763,15 @@ describe('OnboardingWizard step 4', () => {
     expect(within(dialog).getByText('We could not load the accounts.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Start publishing' })).toBeInTheDocument();
-    expect(within(dialog).queryByRole('button', { name: 'Connect an account' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Close for now' })).toBeInTheDocument();
   });
 
-  it('goes back to the assistant step', async () => {
+  it('goes back to connect an account', async () => {
     const user = userEvent.setup();
     renderWizard({ accounts: [YOUTUBE_ACCOUNT as unknown as Record<string, unknown>] });
     const dialog = await screen.findByRole('dialog');
     await user.click(within(dialog).getByTestId('onboarding-back'));
-    expect(within(dialog).getByText('Your AI assistant (optional)')).toBeInTheDocument();
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
   });
 });
 
@@ -870,6 +797,6 @@ describe('OnboardingWizardButton', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await user.click(screen.getByTestId('onboarding-reopen-button'));
     const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Welcome to Post Engineer')).toBeInTheDocument();
+    expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
   });
 });

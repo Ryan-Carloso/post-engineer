@@ -5,7 +5,7 @@ import { create } from 'zustand';
 import { logClientError } from '@/lib/client-logger';
 import { ONBOARDING_WIZARD_SEEN_KEY, ONBOARDING_WIZARD_SEEN_METADATA_KEY } from '@/lib/onboarding-wizard-keys';
 
-export const ONBOARDING_WIZARD_STEPS = 4;
+export const ONBOARDING_WIZARD_STEPS = 2;
 
 export interface OnboardingAuthClient {
   auth: {
