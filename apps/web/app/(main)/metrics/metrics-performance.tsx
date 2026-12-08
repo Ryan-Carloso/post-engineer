@@ -1,0 +1,418 @@
+'use client';
+
+import Link from 'next/link';
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useMounted } from '@/hooks/use-mounted';
+import { usePersonasQuery, useSocialAccountsQuery } from '@/lib/api';
+import { useI18n } from '@/lib/i18n/provider';
+import type { TranslationKey } from '@/lib/i18n';
+import { SpinnerIcon } from '@/lib/ui';
+import { cn } from '@/lib/utils';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { CARD_CLASS, StatTile } from '@/components/ui/stat-tile';
+import { PROVIDER_LABELS, accountOption } from '@/lib/account-options';
+import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
+import {
+  METRICS_NONE,
+  METRICS_ROW_LIMIT,
+  type Last24hResponse,
+  type MetricsQuery,
+  type MetricsRowView,
+} from '@/lib/metrics/metrics-query';
+import { sortByViews, summarize, useMetricsQuery, type MetricsFetchResult } from '@/lib/metrics/metrics-dashboard';
+import { sparkline, type SparklineTrend } from '@/lib/metrics/metrics-sparkline-data';
+import { toLast24hQuery, useLast24hQuery, type Last24hFetchResult } from '@/lib/metrics/last-24h-query';
+import { MetricsRow } from './metrics-row';
+import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, writeMetricsView, type MetricsView } from './metrics-charts';
+import { MetricsCoverageCard } from './metrics-coverage-card';
+import {
+  ActiveFilterChips,
+  EMPTY_FILTERS,
+  MetricsFilterSheet,
+  type MetricsFilterPatch,
+} from './metrics-filters';
+import { Last24hView } from './last-24h-view';
+import { MetricsStatePanel } from './metrics-state-panel';
+
+type MetricsPeriod = 'last24h' | MetricsQuery['window'];
+
+const PERIODS: readonly MetricsPeriod[] = ['last24h', '24h', '7d', '28d'];
+
+const PERIOD_LABEL: Record<MetricsPeriod, TranslationKey> = {
+  last24h: 'metrics.last24h',
+  '24h': 'metrics.windowFirst24h',
+  '7d': 'metrics.windowFirst7d',
+  '28d': 'metrics.windowFirst28d',
+};
+
+const TREND_HINT_KEYS: Record<SparklineTrend, TranslationKey> = {
+  rising: 'metrics.sparklineRising',
+  flat: 'metrics.sparklineFlat',
+  falling: 'metrics.sparklineFalling',
+};
+
+function isMetricsPeriod(value: string): value is MetricsPeriod {
+  return (PERIODS as readonly string[]).includes(value);
+}
+
+function metricsSuccess(result: MetricsFetchResult | undefined): Extract<MetricsFetchResult, { success: true }> | null {
+  if (result === undefined || !result.success) return null;
+  return result;
+}
+
+function metricsFailed(isError: boolean, result: MetricsFetchResult | undefined): boolean {
+  return isError || (result !== undefined && !result.success);
+}
+
+function last24hFailed(isError: boolean, result: Last24hFetchResult | undefined): boolean {
+  return isError || result?.success === false;
+}
+
+function last24hData(result: Last24hFetchResult | undefined): Last24hResponse | null {
+  if (result === undefined || !result.success) return null;
+  return result;
+}
+
+function queryPending(isLoading: boolean, isError: boolean, data: unknown): boolean {
+  return isLoading || (data === undefined && !isError);
+}
+
+function hasMetricFilter(query: MetricsQuery): boolean {
+  return query.accountId !== null || query.provider !== null;
+}
+
+function personaText(id: string | null, names: ReadonlyMap<string, string>, missing: string, unknown: string): string {
+  if (id === null || id === METRICS_NONE) return missing;
+  return names.get(id) ?? unknown;
+}
+
+function localeTag(locale: string): string {
+  if (locale === 'pt') return 'pt-BR';
+  return 'en-US';
+}
+
+function formatMetricNumber(value: number, locale: string): string {
+  return value.toLocaleString(localeTag(locale));
+}
+
+function formatMetricDate(iso: string, locale: string): string {
+  return new Date(iso).toLocaleDateString(localeTag(locale), { dateStyle: 'medium' });
+}
+
+function formatMetricDateTime(iso: string, locale: string): string {
+  return new Date(iso).toLocaleString(localeTag(locale), { dateStyle: 'medium', timeStyle: 'short' });
+}
+
+function metricRowTitle(row: MetricsRowView, formatDate: (iso: string) => string): string {
+  return `${PROVIDER_LABELS[row.provider]} · ${formatDate(row.collectedAt)}`;
+}
+
+function trendText(trend: SparklineTrend | null, t: (key: TranslationKey) => string): string | undefined {
+  if (trend === null) return undefined;
+  return t(TREND_HINT_KEYS[trend]);
+}
+
+function periodCaption(period: MetricsPeriod): TranslationKey {
+  if (period === 'last24h') return 'metrics.last24hCaption';
+  return 'metrics.windowCaption';
+}
+
+function scrollToMetricRow(row: MetricsRowView, setView: (view: MetricsView) => void): void {
+  setView('list');
+  window.requestAnimationFrame(() => {
+    document.getElementById(rowElementId(row))?.scrollIntoView({ block: 'center' });
+  });
+}
+
+function rememberView(next: MetricsView, setView: (view: MetricsView) => void): void {
+  setView(next);
+  writeMetricsView(next);
+}
+
+function selectPeriod(
+  value: string,
+  setPeriod: (period: MetricsPeriod) => void,
+  setQuery: Dispatch<SetStateAction<MetricsQuery>>,
+): void {
+  if (!isMetricsPeriod(value)) return;
+  setPeriod(value);
+  if (value === 'last24h') return;
+  setQuery((current) => ({ ...current, window: value }));
+}
+
+function applyMetricFilters(setQuery: Dispatch<SetStateAction<MetricsQuery>>, filters: MetricsFilterPatch): void {
+  setQuery((current) => ({ ...current, ...filters, accountId: null }));
+}
+
+function listedFilters(query: MetricsQuery): Array<{ key: keyof MetricsFilterPatch; label: string }> {
+  if (query.provider === null) return [];
+  return [{ key: 'provider', label: PROVIDER_LABELS[query.provider] }];
+}
+
+function useMetricsPerformance(personaId: string) {
+  const { t, locale } = useI18n();
+  const [query, setQuery] = useState<MetricsQuery>({ window: '24h', personaId, accountId: null, provider: null });
+  const [period, setPeriod] = useState<MetricsPeriod>('last24h');
+  const mounted = useMounted();
+  const [view, setView] = useState<MetricsView>(() => readMetricsView());
+  const metricsQuery = useMetricsQuery(query, { enabled: period !== 'last24h' });
+  const last24hQuery = useLast24hQuery(toLast24hQuery(query), { enabled: period === 'last24h' });
+  const personasQuery = usePersonasQuery();
+  const accountsQuery = useSocialAccountsQuery();
+
+  const personaNames = useMemo(
+    () => new Map((personasQuery.data ?? []).map((persona) => [persona.id, persona.name])),
+    [personasQuery.data],
+  );
+  const accounts = useMemo(() => (accountsQuery.data?.accounts ?? []).map(accountOption), [accountsQuery.data]);
+  const accountLabels = useMemo(() => new Map(accounts.map((account) => [account.id, account.label])), [accounts]);
+  const result = metricsQuery.data;
+  const data = metricsSuccess(result);
+  const rows = useMemo(() => (data === null ? [] : data.rows), [data]);
+  const sorted = useMemo(() => sortByViews(rows), [rows]);
+  const tiles = useMemo(() => ({
+    measurements: sparkline(rows, 'measurements'),
+    views: sparkline(rows, 'views'),
+    engagement: sparkline(rows, 'engagement'),
+  }), [rows]);
+  const providerOptions = useMemo(
+    () => SOCIAL_PROVIDERS.map((provider) => ({ value: provider, label: PROVIDER_LABELS[provider] })),
+    [],
+  );
+  const formatNumber = (value: number): string => formatMetricNumber(value, locale);
+  const formatDate = (iso: string): string => formatMetricDate(iso, locale);
+  const formatDateTime = (iso: string): string => formatMetricDateTime(iso, locale);
+
+  return {
+    t,
+    query,
+    setQuery,
+    period,
+    setPeriod,
+    effectiveView: mounted ? view : 'chart',
+    setView,
+    metricsQuery,
+    last24hQuery,
+    data,
+    rows,
+    sorted,
+    summary: summarize(rows),
+    tiles,
+    coverage: data === null ? [] : data.coverage,
+    coverageByNetwork: data === null ? [] : data.coverageByNetwork,
+    coverageTruncated: data !== null && data.coverageTruncated,
+    asOf: data === null ? null : data.asOf,
+    failed: metricsFailed(metricsQuery.isError, result),
+    last24hFailed: last24hFailed(last24hQuery.isError, last24hQuery.data),
+    last24h: last24hData(last24hQuery.data),
+    last24hLoading: queryPending(last24hQuery.isLoading, last24hQuery.isError, last24hQuery.data),
+    accountLabels,
+    providerOptions,
+    filters: listedFilters(query),
+    filtered: hasMetricFilter(query),
+    formatNumber,
+    formatDate,
+    formatDateTime,
+    labelPersona: (id: string | null): string => personaText(id, personaNames, t('metrics.noPersona'), t('metrics.unknownPersona')),
+    needsReconnect: rows.some((row) => row.analyticsStatus === 'scope_missing'),
+  };
+}
+
+type PerformanceModel = ReturnType<typeof useMetricsPerformance>;
+
+export function MetricsPerformance({ personaId }: { personaId: string }): React.ReactElement {
+  const model = useMetricsPerformance(personaId);
+  return (
+    <>
+      <PerformanceToolbar model={model} />
+      {model.period === 'last24h' ? <Last24hSection model={model} /> : <LifeWindowSection model={model} />}
+    </>
+  );
+}
+
+function PerformanceToolbar({ model }: { model: PerformanceModel }): React.ReactElement {
+  return (
+    <section className={cn(CARD_CLASS, 'flex flex-col gap-4 p-4 lg:p-5')}>
+      <div className="flex flex-wrap items-center gap-3">
+        <Tabs
+          className="w-full sm:w-auto"
+          value={model.period}
+          onValueChange={(value) => selectPeriod(value, model.setPeriod, model.setQuery)}
+        >
+          <TabsList className="grid h-auto w-full grid-cols-2 sm:inline-flex sm:h-10 sm:w-auto">
+            {PERIODS.map((value) => (
+              <TabsTrigger key={value} value={value}>{model.t(PERIOD_LABEL[value])}</TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+        <MetricsFilterSheet
+          filters={{ provider: model.query.provider }}
+          onApply={(filters) => applyMetricFilters(model.setQuery, filters)}
+          providerOptions={model.providerOptions}
+        />
+        {model.period !== 'last24h' && (
+          <MetricsViewToggle value={model.effectiveView} onChange={(next) => rememberView(next, model.setView)} />
+        )}
+      </div>
+      <p className="text-xs text-muted-text">{model.t(periodCaption(model.period))}</p>
+      {model.filters.length > 0 && (
+        <ActiveFilterChips
+          filters={model.filters}
+          onRemove={() => model.setQuery((current) => ({ ...current, provider: null }))}
+          onClearAll={() => applyMetricFilters(model.setQuery, EMPTY_FILTERS)}
+        />
+      )}
+    </section>
+  );
+}
+
+function Last24hSection({ model }: { model: PerformanceModel }): React.ReactElement {
+  return (
+    <Last24hView
+      isLoading={model.last24hLoading}
+      failed={model.last24hFailed}
+      data={model.last24h}
+      filtered={model.filtered}
+      onRetry={() => void model.last24hQuery.refetch()}
+      retrying={model.last24hQuery.isFetching}
+      personaLabel={model.labelPersona}
+      accountLabel={(id) => model.accountLabels.get(id) ?? id}
+      formatNumber={model.formatNumber}
+      formatDate={model.formatDate}
+      formatDateTime={model.formatDateTime}
+    />
+  );
+}
+
+function LifeWindowSection({ model }: { model: PerformanceModel }): React.ReactElement {
+  return (
+    <>
+      {model.needsReconnect && <ReconnectBanner />}
+      {model.rows.length > 0 && <LifeWindowTotals model={model} />}
+      {model.effectiveView === 'chart' ? <LifeWindowCharts model={model} /> : <LifeWindowList model={model} />}
+      {model.data !== null && (
+        <MetricsCoverageCard
+          items={model.coverage}
+          networks={model.coverageByNetwork}
+          truncated={model.coverageTruncated}
+          window={model.query.window}
+          personaLabel={model.labelPersona}
+          accountLabel={(id) => model.accountLabels.get(id) ?? id}
+          formatDateTime={model.formatDateTime}
+        />
+      )}
+    </>
+  );
+}
+
+function LifeWindowCharts({ model }: { model: PerformanceModel }): React.ReactElement {
+  return (
+    <MetricsCharts
+      rows={model.rows}
+      isLoading={model.metricsQuery.isLoading}
+      isError={model.failed}
+      truncated={model.data !== null && model.data.truncated}
+      personaLabel={model.labelPersona}
+      rowTitle={(row) => metricRowTitle(row, model.formatDate)}
+      onSelectRow={(row) => scrollToMetricRow(row, model.setView)}
+    />
+  );
+}
+
+function LifeWindowTotals({ model }: { model: PerformanceModel }): React.ReactElement {
+  return (
+    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <StatTile
+        label={model.t('metrics.statMeasurements')}
+        value={model.formatNumber(model.summary.measurements)}
+        hint={trendText(model.tiles.measurements.trend, model.t) ?? model.t('metrics.statMeasurementsHint')}
+        series={model.tiles.measurements.points}
+      />
+      <StatTile
+        label={model.t('metrics.statTotalViews')}
+        value={model.formatNumber(model.summary.views)}
+        hint={trendText(model.tiles.views.trend, model.t)}
+        series={model.tiles.views.points}
+      />
+      <StatTile
+        label={model.t('metrics.statEngagement')}
+        value={model.formatNumber(model.summary.engagement)}
+        hint={trendText(model.tiles.engagement.trend, model.t) ?? model.t('metrics.statEngagementHint')}
+        series={model.tiles.engagement.points}
+      />
+    </div>
+  );
+}
+
+function LifeWindowList({ model }: { model: PerformanceModel }): React.ReactElement {
+  return (
+    <section className={cn(CARD_CLASS, 'p-4 lg:p-6')}>
+      <h2 className="mb-2 text-lg font-semibold tracking-[-0.02em] text-ink">{model.t('metrics.tableTitle')}</h2>
+      {model.asOf !== null && (
+        <p className="mb-2 text-xs text-muted-text">{model.t('metrics.asOf', { date: model.formatDateTime(model.asOf) })}</p>
+      )}
+      <LifeWindowListBody model={model} />
+      {model.data !== null && model.data.truncated && (
+        <p className="mt-3 text-xs text-muted-text">{model.t('metrics.truncated', { limit: METRICS_ROW_LIMIT })}</p>
+      )}
+    </section>
+  );
+}
+
+function LifeWindowListBody({ model }: { model: PerformanceModel }): React.ReactElement {
+  if (model.metricsQuery.isLoading) {
+    return <div className="flex items-center justify-center py-20 text-muted-text"><SpinnerIcon /></div>;
+  }
+  if (model.failed) {
+    return (
+      <MetricsStatePanel
+        tone="error"
+        message={model.t('metrics.loadError')}
+        action={(
+          <button
+            type="button"
+            onClick={() => void model.metricsQuery.refetch()}
+            disabled={model.metricsQuery.isFetching}
+            className="rounded-xl border border-line bg-card px-4 py-2 text-sm font-semibold text-ink hover:bg-surface disabled:opacity-50"
+          >
+            {model.t('metrics.retry')}
+          </button>
+        )}
+      />
+    );
+  }
+  if (model.rows.length === 0) {
+    const key = model.filtered ? 'metrics.emptyFiltered' : 'metrics.empty';
+    return <MetricsStatePanel tone="empty" message={model.t(key)} />;
+  }
+  return (
+    <ul className="divide-y divide-hairline">
+      {model.sorted.map((row) => (
+        <MetricsRow
+          key={`${row.postId}:${row.provider}:${row.externalId}`}
+          id={rowElementId(row)}
+          row={row}
+          title={metricRowTitle(row, model.formatDate)}
+          subtitle={`${model.labelPersona(row.personaId)} · ${model.accountLabels.get(row.accountId) ?? row.accountId}`}
+          formatNumber={model.formatNumber}
+          formatDate={model.formatDate}
+        />
+      ))}
+    </ul>
+  );
+}
+
+function ReconnectBanner(): React.ReactElement {
+  const { t } = useI18n();
+  return (
+    <section role="status" className="flex flex-col gap-3 rounded-2xl border border-warning/30 bg-warning-soft p-4 sm:flex-row sm:items-center sm:justify-between">
+      <div>
+        <p className="text-sm font-semibold text-warning">{t('metrics.reconnectTitle')}</p>
+        <p className="mt-0.5 text-xs text-warning">{t('metrics.reconnectBody')}</p>
+      </div>
+      <Link href="/accounts" className="shrink-0 rounded-xl bg-card px-4 py-2 text-center text-sm font-semibold text-warning shadow-sm hover:bg-warning-soft">
+        {t('metrics.reconnectAction')}
+      </Link>
+    </section>
+  );
+}
