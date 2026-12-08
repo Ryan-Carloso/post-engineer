@@ -103,10 +103,9 @@ async function validateBoundPlan(
   now: Date,
 ): Promise<'ok' | 'deferred' | { failure: string }> {
   const personaId = slot.schedule.personaId;
-  if (personaId === null) return 'ok';
-  let bound: Record<string, string[]>;
+  let bound: Record<string, string[]> | null = null;
   try {
-    bound = await deps.store.personaBoundAccounts(personaId);
+    if (personaId !== null) bound = await deps.store.personaBoundAccounts(personaId);
   } catch (error) {
     logger.warn('[publisher] binding read failed, leaving the slot for the next tick', {
       slotId: slot.id,
@@ -135,7 +134,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const resumed = slot.resumed;
   let mediaCleanup: MediaCleanup = imageCleanup(slot) ?? (await claimedUploadCleanup(store, slot, resumed));
 
-  const plan = await validateBoundPlan(deps, slot, title, description, now);
+  const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now);
   if (plan === 'deferred') return false;
   if (plan !== 'ok') {
     await failSlotPermanently(deps, slot, plan.failure);
