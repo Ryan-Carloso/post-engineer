@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useEffect } from 'react';
 import { ArrowLeft, Check, CheckCircle2, Inbox, X } from 'lucide-react';
+import { reviewCardFailureKey } from '@/lib/approval-approve-error';
 import { isSlotExpired } from '@/lib/approval-queue';
 import { useApprovalReview, reviewSecondsLeft, type ReviewDecision } from '@/lib/approval-review';
 import { useMounted } from '@/hooks/use-mounted';
@@ -38,7 +39,8 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
   const { t } = useI18n();
   const mounted = useMounted();
   const review = useApprovalReview();
-  const { active, remaining, pending, stage, undo, skip, failed } = review;
+  const { active, remaining, pending, stage, undo, skip, failure } = review;
+  const failureKey = active === null ? null : reviewCardFailureKey(failure, active.id);
   const schedule = active === null ? undefined : joins.scheduleById.get(active.scheduleId);
   const personaId = schedule?.personaId ?? null;
   const personaName =
@@ -116,9 +118,9 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
               {t('posts.reviewTruncated', { shown: remaining.length, count: review.total })}
             </p>
           )}
-          {failed && (
+          {failureKey !== null && (
             <p role="alert" data-testid="review-error" className="mb-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
-              {t('posts.reviewError')}
+              {t(failureKey)}
             </p>
           )}
           <div className="relative pb-2">

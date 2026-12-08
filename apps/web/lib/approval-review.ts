@@ -33,6 +33,12 @@ export function reviewSecondsLeft(deadline: number, now: number): number {
   return Math.max(0, Math.ceil((deadline - now) / 1000));
 }
 
+interface ReviewFailure {
+  slotId: string;
+  decision: ReviewDecision;
+  error: unknown;
+}
+
 export interface ApprovalReviewState {
   active: ScheduledSlot | null;
   remaining: ScheduledSlot[];
@@ -44,7 +50,7 @@ export interface ApprovalReviewState {
   truncated: boolean;
   isLoading: boolean;
   isError: boolean;
-  failed: boolean;
+  failure: ReviewFailure | null;
   stage: (slotId: string, decision: ReviewDecision) => void;
   undo: (slotId: string) => void;
   skip: () => void;
@@ -56,7 +62,7 @@ export function useApprovalReview(): ApprovalReviewState {
   const reject = useRejectSlotMutation();
   const [staged, setStaged] = useState<StagedReviewDecision[]>([]);
   const [skippedIds, setSkippedIds] = useState<string[]>([]);
-  const [failed, setFailed] = useState(false);
+  const [failure, setFailure] = useState<ReviewFailure | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const commitRef = useRef<(slotId: string, decision: ReviewDecision) => void>(() => undefined);
@@ -69,9 +75,9 @@ export function useApprovalReview(): ApprovalReviewState {
       );
       const mutation = decision === 'approve' ? approve : reject;
       mutation.mutate(slotId, {
-        onError: () => {
+        onError: (error: unknown) => {
           setStaged((previous) => previous.filter((item) => item.slotId !== slotId));
-          setFailed(true);
+          setFailure({ slotId, decision, error });
         },
       });
     },
@@ -122,7 +128,7 @@ export function useApprovalReview(): ApprovalReviewState {
       { slotId, decision, deadline, status: 'pending' },
     ]);
     setNow(Date.now());
-    setFailed(false);
+    setFailure(null);
     timers.current.set(
       slotId,
       setTimeout(() => commitRef.current(slotId, decision), REVIEW_UNDO_WINDOW_MS),
@@ -156,7 +162,7 @@ export function useApprovalReview(): ApprovalReviewState {
     truncated: queue.count > queue.slots.length,
     isLoading: queue.isLoading,
     isError: queue.isError,
-    failed,
+    failure,
     stage,
     undo,
     skip,
