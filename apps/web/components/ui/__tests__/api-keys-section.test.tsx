@@ -294,6 +294,18 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.queryByTestId('create-api-key-form')).not.toBeInTheDocument();
       expect(mutate).not.toHaveBeenCalled();
     });
+
+    it('closes the dialog on escape without creating', () => {
+      const mutate = mockCreate();
+      render(<ApiKeysSection />);
+      openCreate();
+      fillName('Esc');
+      grantPersona('persona-a');
+      fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
+      expect(screen.queryByTestId('create-api-key-form')).not.toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+      expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
+    });
   });
 
   describe('after creation', () => {
