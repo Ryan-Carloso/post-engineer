@@ -88,9 +88,6 @@
   "apps/web/app/(main)/metrics/metrics-charts.tsx": {
     "sonarjs/no-nested-conditional": 2
   },
-  "apps/web/app/(main)/metrics/metrics-dashboard.tsx": {
-    "sonarjs/no-nested-conditional": 2
-  },
   "apps/web/app/(main)/persona/persona-publishing-accounts-section.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
