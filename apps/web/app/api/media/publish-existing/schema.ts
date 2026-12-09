@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { detectMagicMimeType } from '@/lib/media/magic-bytes';
-import { checkFirstComment } from '@/lib/contracts/first-comment';
-import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
+import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
+import { IMAGE_PROVIDERS, isCommentProvider, isImageProvider } from '@/lib/contracts/providers';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
@@ -134,6 +134,30 @@ function resolveDescription(description: string): Checked<string> {
   return { ok: true, value: trimmed };
 }
 
+function firstCommentRequiredIssue(
+  providers: Checked<Provider[]>,
+  firstComment: FirstCommentCheck,
+): ValidationIssue | null {
+  if (!providers.ok || !firstComment.ok) return null;
+  const needsOne = providers.value.some((provider) => isCommentProvider(provider));
+  if (!needsOne || firstComment.value !== null) return null;
+  return invalid('firstComment is required: the selected networks post a first comment.', 'firstComment');
+}
+
+function youtubeAsapMetadataIssues(
+  input: z.infer<typeof BodySchema>,
+  youtubeAsap: boolean,
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
+  const needsTags = youtubeAsap && (input.tags === undefined || input.tags.length === 0);
+  if (needsTags) issues.push(invalid('Video tags are required', 'tags'));
+  const needsPrivacy = youtubeAsap || input.privacyStatus !== undefined;
+  if (needsPrivacy && !isPrivacyStatus(input.privacyStatus)) {
+    issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
+  }
+  return issues;
+}
+
 export function checkPublishExistingSemantics(
   input: z.infer<typeof BodySchema>,
 ): Checked<PublishExistingRequest> {
@@ -148,6 +172,8 @@ export function checkPublishExistingSemantics(
 
   const providers = validateProviders(input.publishing.providers);
   if (!providers.ok) issues.push(...providers.issues);
+  const firstCommentIssue = firstCommentRequiredIssue(providers, firstComment);
+  if (firstCommentIssue !== null) issues.push(firstCommentIssue);
   const board = validatePinterestBoard(input.publishing.providers, input.publishing.pinterestBoardId);
   if (!board.ok) issues.push(...board.issues);
 
@@ -178,12 +204,7 @@ export function checkPublishExistingSemantics(
   }
 
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
-  if (youtubeAsap && (input.tags === undefined || input.tags.length === 0)) {
-    issues.push(invalid('Video tags are required', 'tags'));
-  }
-  if ((youtubeAsap || input.privacyStatus !== undefined) && !isPrivacyStatus(input.privacyStatus)) {
-    issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
-  }
+  issues.push(...youtubeAsapMetadataIssues(input, youtubeAsap));
 
   if (issues.length > 0 || !title.ok || !description.ok || !providers.ok || !board.ok || !firstComment.ok) {
     return { ok: false, issues };

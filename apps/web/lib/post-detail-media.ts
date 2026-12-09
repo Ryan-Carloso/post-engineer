@@ -7,13 +7,21 @@ import { signVideoUploadReadUrl } from './videos/upload-storage';
 import { displayMediaKind } from './slot-detail';
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
-const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval']);
+const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval', 'failed']);
 
 export interface SlotMediaRow {
   media_kind: string | null;
   media_ref: string | null;
   media_content_type: string | null;
   status: string;
+  media_expires_at?: string | null;
+}
+
+function failedMediaRetained(row: SlotMediaRow): boolean {
+  if (row.status !== 'failed') return true;
+  if (typeof row.media_expires_at !== 'string') return false;
+  const expires = Date.parse(row.media_expires_at);
+  return !Number.isNaN(expires) && expires > Date.now();
 }
 
 interface UploadRow {
@@ -59,6 +67,7 @@ export async function signUploadPreviewUrl(
   slotId: string,
   userId: string,
   uploadId: string,
+  options: { allowConsumed?: boolean } = {},
 ): Promise<string | null> {
   const { data, error } = await service
     .from('video_uploads')
@@ -69,7 +78,8 @@ export async function signUploadPreviewUrl(
     logger.warn('[post-detail] media upload lookup failed', { slotId, error: error.message });
     return null;
   }
-  if (!isUploadRow(data) || data.user_id !== userId || data.status === 'consumed') return null;
+  if (!isUploadRow(data) || data.user_id !== userId) return null;
+  if (data.status === 'consumed' && options.allowConsumed !== true) return null;
   return signUploadObjectUrl(service, data.storage_path, slotId);
 }
 
@@ -105,7 +115,7 @@ export async function resolveSlotMedia(
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return null;
   const media: SlotMedia = { kind, url: null, contentType: row.media_content_type ?? null };
-  if (!previewStatuses.has(row.status)) return media;
+  if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) return media;
   try {
     if (storageKind === 'image') {
       const prefix = `scheduled-media/${userId}/`;
@@ -115,7 +125,9 @@ export async function resolveSlotMedia(
       media.url = await signScheduledImageUrl(service, row.media_ref, slotId);
       return media;
     }
-    media.url = await signUploadPreviewUrl(service, slotId, userId, row.media_ref);
+    media.url = await signUploadPreviewUrl(service, slotId, userId, row.media_ref, {
+      allowConsumed: row.status === 'failed',
+    });
     return media;
   } catch (error) {
     logger.warn('[post-detail] media preview lookup failed', {

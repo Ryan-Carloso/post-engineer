@@ -112,6 +112,14 @@ export const operationSchemas = {
       410: 'MEDIA_EXPIRED: the media of this post expired. Schedule the post again.',
     },
   },
+  'POST /api/schedule/slots/[slotId]/replace-media': {
+    description: 'Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description, first comment and the custom thumbnail stay.',
+    request: object({ uploadId: { type: 'string', format: 'uuid' } }),
+    response: success({ status: { type: 'string', enum: ['ready'] } }),
+    extraResponses: {
+      409: 'SLOT_NOT_REPLACEABLE or VIDEO_UPLOAD_CONSUMED: only a failed or expired post can be re-media\'d, and a finished upload can be used by one slot only.',
+    },
+  },
   'GET /api/account': {
     response: object({
       authenticated: { type: 'boolean' },
@@ -236,8 +244,9 @@ export const operationSchemas = {
         caption: str,
         firstComment: {
           type: 'string',
+          minLength: 1,
           maxLength: 1000,
-          description: 'Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
         },
         thumbnailUploadId: {
           type: 'string',

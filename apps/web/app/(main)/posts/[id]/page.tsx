@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
-import { ArrowLeft } from 'lucide-react';
+import Image from 'next/image';
+import { ArrowLeft, Play } from 'lucide-react';
 import {
   usePostDetailQuery,
   useUpdateSlotMutation,
@@ -18,6 +19,7 @@ import { ScheduleSection } from './schedule-section';
 import { PostAccountsSection } from './post-accounts-section';
 import { SlotImagePreview } from './slot-image-preview';
 import { PublishedEmbed } from './published-embed';
+import { MediaUnavailable } from './media-unavailable';
 import { YoutubeThumbnail } from './youtube-thumbnail';
 import { ScriptSection } from './script-section';
 import { PostMetricsSection } from './post-metrics-section';
@@ -36,6 +38,8 @@ import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
+import { DescriptionSection } from './description-section';
+import { resolvePublishEmbed, youtubeThumbnailUrl } from '@/lib/publish-embed';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -74,7 +78,7 @@ export default function PostDetailPage() {
   if (!post) return <DetailNotFound />;
 
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-6xl">
       <DetailHeader
         title={personaName}
         statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
@@ -136,6 +140,40 @@ const DetailHeader = ({
   );
 };
 
+export const MediaFacade = ({ src, posterUrl }: { src: string; posterUrl: string | null }) => {
+  const { t } = useI18n();
+  const [playing, setPlaying] = useState(false);
+  if (posterUrl === null || playing) {
+    return (
+      <div className="mt-4 overflow-hidden rounded-2xl bg-black">
+        <video src={src} controls autoPlay={playing} className="mx-auto h-auto max-h-[70vh] w-full" />
+      </div>
+    );
+  }
+  return (
+    <div className="relative mt-4 overflow-hidden rounded-2xl bg-black">
+      <Image
+        src={posterUrl}
+        alt={t('posts.youtubeThumbnailTitle')}
+        width={1280}
+        height={720}
+        unoptimized
+        className="aspect-video w-full object-cover opacity-90"
+      />
+      <button
+        type="button"
+        aria-label={t('posts.playVideo')}
+        onClick={() => setPlaying(true)}
+        className="absolute inset-0 flex items-center justify-center"
+      >
+        <span className="flex size-16 items-center justify-center rounded-full bg-black/65 text-white">
+          <Play className="size-7 fill-current" aria-hidden />
+        </span>
+      </button>
+    </div>
+  );
+};
+
 export const PostIdSection = ({ postId }: { postId: string }) => {
   const { t } = useI18n();
   const { copied, copy } = useCopyText();
@@ -187,6 +225,21 @@ const PublishLinks = ({ links }: { links: PublishLink[] }) => {
   );
 };
 
+function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLink[]): React.JSX.Element {
+  const posterUrl = slot.customThumbnailUrl ?? youtubeThumbnailUrl(publishLinks);
+  const published = slot.status === 'published';
+  if (!published && slot.media !== null && slot.media !== undefined) {
+    if (slot.media.url === null) return <MediaUnavailable posterUrl={slot.customThumbnailUrl} />;
+    if (slot.media.kind === 'image') return <SlotImagePreview src={slot.media.url} />;
+    return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;
+  }
+  if (resolvePublishEmbed(publishLinks) !== null) return <PublishedEmbed links={publishLinks} />;
+  if (slot.customThumbnailUrl !== null) {
+    return <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />;
+  }
+  return <PublishedEmbed links={publishLinks} />;
+}
+
 export const SlotDetail = ({
   slot,
   accounts,
@@ -217,7 +270,14 @@ export const SlotDetail = ({
   const [armed, setArmed] = useState(false);
   const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
 
-  const canEdit = slot.status === 'ready';
+  useEffect(() => {
+    const openEditor = (): void => setEditing(true);
+    document.addEventListener('post:edit-request', openEditor);
+    return () => document.removeEventListener('post:edit-request', openEditor);
+  }, []);
+
+  const canEdit =
+    slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const canDelete =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
   const mutationError =
@@ -239,89 +299,87 @@ export const SlotDetail = ({
     deleteSlot.mutate(slot.id, { onSuccess: () => router.push('/posts') });
   };
 
-  return (
-    <section aria-label={t('posts.detailsTitle')} className="mt-6">
-      {slot.media?.kind === 'image' && slot.media.url ? (
-        <SlotImagePreview src={slot.media.url} />
-      ) : slot.media?.kind === 'upload' && slot.media.url ? (
-        <div className="mt-4 overflow-hidden rounded-2xl bg-black">
-          <video src={slot.media.url} controls className="mx-auto h-auto max-h-[70vh] w-full" />
+  const mediaNode = slotMediaNode(slot, publishLinks);
+  const failureNode = (
+    <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
+  );
+  const descriptionNode = <DescriptionSection description={slot.description} slotId={slot.id} canEdit={canEdit} />;
+  const firstCommentNode = (
+    <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} />
+  );
+  const metricsNode = slot.status === 'published' ? <PostMetricsSection windows={metrics} accounts={accounts} /> : null;
+  const scriptNode = <ScriptSection script={script} />;
+  const promptNode = <PromptSection prompt={prompt} />;
+  const scheduleNode = <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />;
+  const rescheduleNode = <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />;
+  const accountsNode = <PostAccountsSection accounts={accounts} />;
+  const technicalNode = (
+    <details className="mt-6">
+      <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.technicalTitle')}</summary>
+      <PostIdSection postId={slot.id} />
+    </details>
+  );
+  const captionNode = (
+    <div className="mt-6">
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.titleLabel')}</p>
+      {editing ? (
+        <div className="mt-2">
+          <label className="sr-only" htmlFor="slot-title">{t('posts.titleLabel')}</label>
+          <textarea
+            id="slot-title"
+            value={titleDraft}
+            onChange={(event) => setTitleDraft(event.target.value)}
+            rows={3}
+            className="w-full rounded-xl border border-input px-3 py-2 text-sm text-primary focus:border-primary focus:outline-none"
+          />
+          <div className="mt-2 flex gap-2">
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleSave}
+              disabled={updateTitle.isPending || titleDraft.trim() === ''}
+            >
+              {t('posts.save')}
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => { setEditing(false); setTitleDraft(slot.title ?? ''); }}
+              disabled={updateTitle.isPending}
+            >
+              {t('posts.cancel')}
+            </Button>
+          </div>
         </div>
       ) : (
-        <PublishedEmbed links={publishLinks} />
+        <p className="mt-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-relaxed text-primary">
+          {slot.title ?? t('posts.unknownTitle')}
+        </p>
       )}
-      <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />
-      <PostFailureNotice
-        slotId={slot.id}
-        status={slot.status}
-        error={slot.error}
-        retry={slot.retry}
-        userNotices={slot.userNotices}
-      />
-      <div className="mt-6">
-        <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.captionLabel')}</p>
-        {editing ? (
-          <div className="mt-2">
-            <label className="sr-only" htmlFor="slot-title">{t('posts.captionLabel')}</label>
-            <textarea
-              id="slot-title"
-              value={titleDraft}
-              onChange={(event) => setTitleDraft(event.target.value)}
-              rows={3}
-              className="w-full rounded-xl border border-input px-3 py-2 text-sm text-primary focus:border-primary focus:outline-none"
-            />
-            <div className="mt-2 flex gap-2">
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSave}
-                disabled={updateTitle.isPending || titleDraft.trim() === ''}
-              >
-                {t('posts.save')}
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => { setEditing(false); setTitleDraft(slot.title ?? ''); }}
-                disabled={updateTitle.isPending}
-              >
-                {t('posts.cancel')}
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <p className="mt-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-relaxed text-primary">
-            {slot.title ?? t('posts.unknownCaption')}
-          </p>
-        )}
+    </div>
+  );
+
+  return (
+    <section aria-label={t('posts.detailsTitle')} className="mt-6">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <div className="min-w-0">
+          {mediaNode}
+          {failureNode}
+          {descriptionNode}
+        </div>
+        <aside id="post-editor" className="min-w-0 rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">
+          {captionNode}
+          {firstCommentNode}
+          {metricsNode}
+          {scheduleNode}
+          {rescheduleNode}
+          {accountsNode}
+          {scriptNode}
+          {promptNode}
+          {technicalNode}
+        </aside>
       </div>
-
-      <FirstCommentSection
-        slotId={slot.id}
-        firstComment={slot.firstComment}
-        warnings={slot.commentWarnings}
-        canEdit={canEdit}
-      />
-
-      {slot.status === 'published' && <PostMetricsSection windows={metrics} accounts={accounts} />}
-
-      <ScriptSection script={script} />
-
-      <PromptSection prompt={prompt} />
-
-      <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />
-
-      <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />
-
-      <PostAccountsSection accounts={accounts} />
-
-      <details className="mt-6">
-        <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-          {t('posts.technicalTitle')}
-        </summary>
-        <PostIdSection postId={slot.id} />
-      </details>
 
       {mutationError && (
         <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">
@@ -338,7 +396,7 @@ export const SlotDetail = ({
               disabled={deleteSlot.isPending}
               className="rounded-xl border border-input px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
             >
-              {t('posts.editCaption')}
+              {t('posts.editTitle')}
             </button>
           )}
           {canDelete && (
