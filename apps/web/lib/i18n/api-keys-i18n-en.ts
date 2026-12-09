@@ -9,7 +9,7 @@ export const apiKeysI18nEn = {
   personasSelectedHint: 'Choose at least one persona.',
   personasSearch: 'Search personas',
   personasSearchEmpty: 'No persona matches this search.',
-  personasNone: 'You have no persona yet. Your agent creates it after the setup, so this key reaches every persona.',
+  personasNone: 'You have no persona yet. Your agent creates it after the setup, so turn on all personas for this key to reach it.',
   personasLoadError: 'Could not load your personas. Try again before saving this key.',
   colPersonas: 'Personas',
   scopeAll: 'All personas',

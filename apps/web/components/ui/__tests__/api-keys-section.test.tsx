@@ -233,13 +233,15 @@ describe('ApiKeysSection permissions dialog', () => {
       );
     });
 
-    it('creates with only a name when the user has no persona', () => {
+    it('creates an every-persona key with no persona only after the all-personas toggle', () => {
       const mutate = mockCreate();
       mockPersonas([]);
       render(<ApiKeysSection />);
       openCreate();
       expect(screen.getByTestId('api-key-personas-none')).toHaveTextContent('apiKeys.personasNone');
       fillName('Sem persona');
+      expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('api-key-all-personas'));
       fireEvent.click(screen.getByTestId('submit-create-key-btn'));
       expect(mutate).toHaveBeenCalledWith(
         { name: 'Sem persona', personaIds: null, approvalMode: 'approval' },

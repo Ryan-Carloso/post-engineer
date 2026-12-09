@@ -74,6 +74,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.get('[data-testid="create-api-key-form"]').should('be.visible');
 
     cy.get('[data-testid="api-key-name-input"]').type('MCP Automation');
+    cy.get('[data-testid="api-key-all-personas"]').click();
     cy.get('[data-testid="submit-create-key-btn"]').click();
 
     cy.wait('@createApiKey');

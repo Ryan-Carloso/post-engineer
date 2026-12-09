@@ -58,13 +58,29 @@ export default function ApiKeyPermissionsForm({
     !pending &&
     trimmed.length > 0 &&
     (mode === 'edit' || !personasLoadFailed) &&
-    (personas.length === 0 || allPersonas || personaIds.length > 0);
+    (allPersonas || personaIds.length > 0 || (mode === 'edit' && personas.length === 0));
 
   const submitPersonaIds = (): string[] | null => {
+    if (mode === 'create') return allPersonas ? null : personaIds;
     if (personas.length > 0) return allPersonas ? null : personaIds;
-    if (mode === 'create') return personasLoadFailed ? [] : null;
     return initialPersonaIds;
   };
+
+  const allPersonasToggle = (
+    <div data-testid="api-key-all-personas-row" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2">
+      <span className="min-w-0 flex-1">
+        <span className="block text-sm font-medium text-ink">{t('apiKeys.scopeAll')}</span>
+        <span className="block text-xs text-muted-text">{t('apiKeys.personasAllHint')}</span>
+      </span>
+      <Switch
+        data-testid="api-key-all-personas"
+        checked={allPersonas}
+        disabled={pending}
+        onCheckedChange={setAllPersonas}
+        aria-label={t('apiKeys.scopeAll')}
+      />
+    </div>
+  );
 
   const togglePersona = (personaId: string, on: boolean): void => {
     setAllPersonas(false);
@@ -101,26 +117,17 @@ export default function ApiKeyPermissionsForm({
         />
       </div>
       {personas.length === 0 ? (
-        <p data-testid="api-key-personas-none" className="text-sm text-muted-text">
-          {personasLoadFailed ? t('apiKeys.personasLoadError') : t('apiKeys.personasNone')}
-        </p>
+        <div className="flex flex-col gap-2">
+          <p data-testid="api-key-personas-none" className="text-sm text-muted-text">
+            {personasLoadFailed ? t('apiKeys.personasLoadError') : t('apiKeys.personasNone')}
+          </p>
+          {personasLoadFailed ? null : allPersonasToggle}
+        </div>
       ) : (
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-text">{t('apiKeys.personasLabel')}</p>
           <p className="text-xs text-muted-text">{t('apiKeys.personasHelp')}</p>
-          <div data-testid="api-key-all-personas-row" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2">
-            <span className="min-w-0 flex-1">
-              <span className="block text-sm font-medium text-ink">{t('apiKeys.scopeAll')}</span>
-              <span className="block text-xs text-muted-text">{t('apiKeys.personasAllHint')}</span>
-            </span>
-            <Switch
-              data-testid="api-key-all-personas"
-              checked={allPersonas}
-              disabled={pending}
-              onCheckedChange={setAllPersonas}
-              aria-label={t('apiKeys.scopeAll')}
-            />
-          </div>
+          {allPersonasToggle}
           <div data-testid="api-key-persona-list" className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
             {personas.map((persona) => {
               const checked = personaIds.includes(persona.id);
