@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { resolveLegacyPublishGate } from '@/lib/pipeline-legacy-publish';
+import { resolveDirectPublishGate, resolveLegacyPublishGate } from '@/lib/pipeline-legacy-publish';
 
 const KEY_ID = 'key-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -79,5 +79,66 @@ describe('resolveLegacyPublishGate', () => {
         ).toEqual({ ok: true, approvalMode });
       }
     }
+  });
+});
+
+describe('resolveDirectPublishGate', () => {
+  const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
+
+  function fakeSupabase(defaults: { persona_id: string }[], error: { message: string } | null = null) {
+    const chain = (result: unknown) => {
+      const builder: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'in']) builder[method] = () => builder;
+      builder.then = (resolve: (value: unknown) => void) => resolve(result);
+      return builder;
+    };
+    return {
+      from: (table: string) =>
+        table === 'personas'
+          ? chain({ data: [{ id: PERSONA_ID }, { id: OTHER_PERSONA_ID }], error: null })
+          : chain({ data: defaults, error }),
+    } as never;
+  }
+
+  const scoped = { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' as const };
+
+  it('denies a key scoped to no persona', async () => {
+    await expect(
+      resolveDirectPublishGate(fakeSupabase([]), { ...scoped, personaIds: [] }, 'youtube', ['UC1']),
+    ).resolves.toEqual({
+      ok: false,
+      failure: { status: 403, error: 'API key has no persona permissions.' },
+    });
+  });
+
+  it('denies publishing to an account bound to a persona outside the scope', async () => {
+    await expect(
+      resolveDirectPublishGate(fakeSupabase([{ persona_id: OTHER_PERSONA_ID }]), scoped, 'youtube', ['UC2']),
+    ).resolves.toEqual({
+      ok: false,
+      failure: { status: 403, error: 'API key is not scoped to the persona bound to this account.' },
+    });
+  });
+
+  it('allows publishing to an account bound to a scoped persona', async () => {
+    await expect(
+      resolveDirectPublishGate(fakeSupabase([{ persona_id: PERSONA_ID }]), scoped, 'youtube', ['UC1']),
+    ).resolves.toEqual({ ok: true, approvalMode: 'yolo' });
+  });
+
+  it('allows an unrestricted key without reading persona bindings', async () => {
+    const supabase = { from: () => { throw new Error('must not query'); } } as never;
+    await expect(
+      resolveDirectPublishGate(supabase, { ...scoped, personaIds: null }, 'youtube', ['UC2']),
+    ).resolves.toEqual({ ok: true, approvalMode: 'yolo' });
+  });
+
+  it('fails closed when persona bindings cannot be read', async () => {
+    await expect(
+      resolveDirectPublishGate(fakeSupabase([], { message: 'db down' }), scoped, 'youtube', ['UC1']),
+    ).resolves.toEqual({
+      ok: false,
+      failure: { status: 500, error: 'Failed to read persona permissions.' },
+    });
   });
 });

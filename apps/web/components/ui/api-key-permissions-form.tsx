@@ -51,11 +51,19 @@ export default function ApiKeyPermissionsForm({
   const { t } = useI18n();
   const [name, setName] = useState(initialName);
   const [personaIds, setPersonaIds] = useState<string[]>(initialPersonaIds ?? []);
+  const [allPersonas, setAllPersonas] = useState(mode === 'create' || initialPersonaIds === null);
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(initialApprovalMode);
   const trimmed = name.trim();
-  const canSubmit = !pending && trimmed.length > 0;
+  const canSubmit =
+    !pending && trimmed.length > 0 && (personas.length === 0 || allPersonas || personaIds.length > 0);
+
+  const submitPersonaIds = (): string[] | null => {
+    if (personas.length === 0) return personasLoadFailed ? initialPersonaIds : null;
+    return allPersonas ? null : personaIds;
+  };
 
   const togglePersona = (personaId: string, on: boolean): void => {
+    setAllPersonas(false);
     setPersonaIds((current) =>
       on ? [...current, personaId] : current.filter((id) => id !== personaId),
     );
@@ -70,7 +78,7 @@ export default function ApiKeyPermissionsForm({
         if (!canSubmit) return;
         onSubmit({
           name: trimmed,
-          personaIds: personaIds.length === 0 ? null : personaIds,
+          personaIds: submitPersonaIds(),
           approvalMode,
         });
       }}
@@ -96,6 +104,19 @@ export default function ApiKeyPermissionsForm({
         <div className="flex flex-col gap-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted-text">{t('apiKeys.personasLabel')}</p>
           <p className="text-xs text-muted-text">{t('apiKeys.personasHelp')}</p>
+          <div data-testid="api-key-all-personas-row" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2">
+            <span className="min-w-0 flex-1">
+              <span className="block text-sm font-medium text-ink">{t('apiKeys.scopeAll')}</span>
+              <span className="block text-xs text-muted-text">{t('apiKeys.personasAllHint')}</span>
+            </span>
+            <Switch
+              data-testid="api-key-all-personas"
+              checked={allPersonas}
+              disabled={pending}
+              onCheckedChange={setAllPersonas}
+              aria-label={t('apiKeys.scopeAll')}
+            />
+          </div>
           <div data-testid="api-key-persona-list" className="flex max-h-80 flex-col gap-2 overflow-y-auto pr-1">
             {personas.map((persona) => {
               const checked = personaIds.includes(persona.id);

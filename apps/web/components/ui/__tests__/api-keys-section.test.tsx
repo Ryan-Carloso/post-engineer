@@ -187,13 +187,17 @@ describe('ApiKeysSection permissions dialog', () => {
       );
     });
 
-    it('unticking every persona falls back to every persona', () => {
+    it('blocks submit when every persona is unticked instead of widening to every persona', () => {
       const mutate = mockCreate();
       render(<ApiKeysSection />);
       openCreate();
       fillName('Integração');
       grantPersona('persona-a');
       grantPersona('persona-a');
+      expect(screen.getByTestId('api-key-all-personas')).not.toBeChecked();
+      expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('api-key-all-personas'));
+      expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
       fireEvent.click(screen.getByTestId('submit-create-key-btn'));
       expect(mutate).toHaveBeenCalledWith(
         { name: 'Integração', personaIds: null, approvalMode: 'approval' },
@@ -532,13 +536,15 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.queryByTestId('edit-api-key-form')).not.toBeInTheDocument();
     });
 
-    it('saves a blank persona selection as every persona', () => {
+    it('blocks saving a blank persona selection until all personas is turned on', () => {
       const mutate = mockUpdate();
       mockKeys([keyItem('key-1', 'Agente')]);
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
       grantPersona('persona-a');
       grantPersona('persona-b');
+      expect(screen.getByTestId('save-api-key-btn')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('api-key-all-personas'));
       fireEvent.click(screen.getByTestId('save-api-key-btn'));
       expect(mutate).toHaveBeenCalledWith(
         { id: 'key-1', name: 'Agente', personaIds: null, approvalMode: 'approval' },

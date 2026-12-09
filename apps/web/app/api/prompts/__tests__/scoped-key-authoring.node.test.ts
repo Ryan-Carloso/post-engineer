@@ -115,6 +115,21 @@ describe('API key without personas', () => {
   });
 });
 
+describe('unrestricted API key', () => {
+  beforeEach(() => {
+    loggerError.mockReset();
+  });
+
+  it('authors prompts like a persona-scoped key', async () => {
+    const { db } = setup(null, [mine]);
+    expect((await create()).status).toBe(201);
+    expect(db.rows).toEqual(
+      expect.arrayContaining([expect.objectContaining({ owner_id: ALICE, slug: 'new-prompt' })]),
+    );
+    expect((await getPrompt(request('/api/prompts/mine'), slug('mine'))).status).toBe(200);
+  });
+});
+
 describe('prompt authoring validation', () => {
   beforeEach(() => {
     loggerError.mockReset();

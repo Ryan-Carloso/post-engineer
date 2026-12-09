@@ -22,6 +22,10 @@ describe('api key persona scope only migration', () => {
     expect(migration).toContain('set persona_ids = array_append(key.persona_ids, p_persona_id)');
     expect(migration).not.toContain('insert into public.api_key_persona_permissions');
   });
+
+  it('leaves an unrestricted key unrestricted when a persona is created', () => {
+    expect(migration).toContain('and key.persona_ids is not null');
+  });
 });
 
 describe('schema after the persona-scope migration', () => {

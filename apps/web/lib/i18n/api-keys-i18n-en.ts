@@ -38,7 +38,7 @@ export const apiKeysI18nEn = {
   nameLabel: 'Name',
   namePlaceholder: 'E.g. CheckTheFilings integration',
   personasHelp:
-    'The key can do everything in the personas you tick. Leave every box empty and it reaches all personas, including the ones you create later.',
+    'The key can do everything in the personas you tick, or turn on all personas to reach every persona, including the ones you create later.',
   approvalModeTitle: 'Needs my approval',
   approvalModeHint: 'The key does everything in its personas, but nothing publishes until you approve it here.',
   autopilotWarning: 'The agent publishes on these personas without going through you.',

@@ -1,6 +1,8 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ApprovalMode } from '@/lib/api-keys';
 import type { PipelineAuth } from '@/lib/pipeline-caller';
 import { pipelineCaller } from '@/lib/pipeline-caller';
+import type { SocialProvider } from '@/lib/providers/registry';
 
 export type LegacyPublishGate =
   | { ok: true; approvalMode: ApprovalMode }
@@ -14,4 +16,51 @@ export function resolveLegacyPublishGate(auth: PipelineAuth): LegacyPublishGate 
     return { ok: false, failure: { status, error: caller.failure.error } };
   }
   return { ok: true, approvalMode: caller.value.approvalMode };
+}
+
+export async function resolveDirectPublishGate(
+  supabase: SupabaseClient,
+  auth: PipelineAuth,
+  provider: SocialProvider,
+  accountIds: readonly string[],
+): Promise<LegacyPublishGate> {
+  const gate = resolveLegacyPublishGate(auth);
+  if (!gate.ok || auth.isApiKey !== true) return gate;
+  if (auth.personaIds === null || auth.personaIds === undefined) return gate;
+  if (auth.personaIds.length === 0) {
+    return { ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } };
+  }
+  if (accountIds.length === 0) return gate;
+  const { data: personas, error: personasError } = await supabase
+    .from('personas')
+    .select('id')
+    .eq('user_id', auth.userId);
+  if (personasError) {
+    return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
+  }
+  const ownedPersonaIds = (personas ?? [])
+    .map((row) => (row as { id: unknown }).id)
+    .filter((id): id is string => typeof id === 'string');
+  if (ownedPersonaIds.length === 0) return gate;
+  const { data: defaults, error: defaultsError } = await supabase
+    .from('persona_default_accounts')
+    .select('persona_id')
+    .in('persona_id', ownedPersonaIds)
+    .eq('provider', provider)
+    .in('provider_account_id', [...accountIds]);
+  if (defaultsError) {
+    return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
+  }
+  const scope = new Set(auth.personaIds);
+  const outside = (defaults ?? []).some((row) => {
+    const personaId = (row as { persona_id: unknown }).persona_id;
+    return typeof personaId === 'string' && !scope.has(personaId);
+  });
+  if (outside) {
+    return {
+      ok: false,
+      failure: { status: 403, error: 'API key is not scoped to the persona bound to this account.' },
+    };
+  }
+  return gate;
 }
