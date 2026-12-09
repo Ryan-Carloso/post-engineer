@@ -21,29 +21,39 @@ describe('Cypress CI screenshot mode', () => {
   });
 
   it('normalizes window and app-shell scroll positions before capturing', () => {
-    const main = { scrollTop: 640, scrollLeft: 12 };
-    const nav = { scrollTop: 120, scrollLeft: 0 };
-    const footer = { scrollTop: 80, scrollLeft: 4 };
-    const dialog = { scrollTop: 300, scrollLeft: 0 };
+    const element = (tag: string, attrs: Record<string, string>, scrollTop: number, scrollLeft: number) => ({
+      tag,
+      attrs,
+      scrollTop,
+      scrollLeft,
+    });
+    const main = element('main', {}, 640, 12);
+    const nav = element('nav', {}, 120, 0);
+    const footer = element('div', { 'data-sidebar-footer': '' }, 80, 4);
+    const dialog = element('div', { role: 'dialog' }, 300, 0);
+    const elements = [main, nav, footer, dialog];
+    const matches = (candidate: (typeof elements)[number], part: string) => {
+      const selector = part.trim();
+      if (selector === '*') return true;
+      const attr = selector.match(/^\[([a-z-]+)(?:="([^"]*)")?\]$/);
+      if (attr) return attr[2] === undefined ? attr[1] in candidate.attrs : candidate.attrs[attr[1]] === attr[2];
+      return candidate.tag === selector;
+    };
     const scrollToCalls: Array<[number, number]> = [];
-    const selectors: string[] = [];
     const win = {
       scrollTo: (x: number, y: number) => scrollToCalls.push([x, y]),
       document: {
-        querySelectorAll: (selector: string) => {
-          selectors.push(selector);
-          return [main, nav, footer];
-        },
+        querySelectorAll: (selector: string) =>
+          elements.filter((candidate) => selector.split(',').some((part) => matches(candidate, part))),
       },
     };
     normalizeScrollForScreenshot(win as unknown as Window);
     expect(scrollToCalls).toEqual([[0, 0]]);
-    expect(selectors[0]).toContain('main');
-    expect(selectors[0]).toContain('nav');
-    expect(selectors[0]).toContain('[data-sidebar-footer]');
-    expect(main).toEqual({ scrollTop: 0, scrollLeft: 0 });
+    expect(main.scrollTop).toBe(0);
+    expect(main.scrollLeft).toBe(0);
     expect(nav.scrollTop).toBe(0);
     expect(footer.scrollTop).toBe(0);
+    expect(footer.scrollLeft).toBe(0);
     expect(dialog.scrollTop).toBe(300);
   });
 });
