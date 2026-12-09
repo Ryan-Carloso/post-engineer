@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import { crc32 } from 'node:zlib';
 import assert from 'node:assert/strict';
 
-import { buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact, validateScreenshotBytes } from './comment.mjs';
+import { buildMissingSection, buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact, validateScreenshotBytes } from './comment.mjs';
 
 const entry = (path, bytes, sha256) => ({ path, bytes, sha256 });
 
@@ -189,5 +189,14 @@ describe('validateScreenshotBytes', () => {
   it('rejects screenshots larger than the limit', () => {
     const oversized = Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)]);
     assert.throws(() => validateScreenshotBytes(oversized), /Rejected screenshot/);
+  });
+});
+
+describe('buildMissingSection', () => {
+  it('names the head sha so a stale comparison cannot pass as current', () => {
+    const section = buildMissingSection('a'.repeat(40));
+    assert.match(section, /Sem artefato de screenshots para o head `aaaaaaa`/);
+    assert.ok(section.startsWith('<!-- cypress-ui-screenshots:start -->'));
+    assert.ok(section.endsWith('<!-- cypress-ui-screenshots:end -->'));
   });
 });

@@ -14,7 +14,7 @@ const assetsBranch = 'ui-diff-assets';
 const maxPairs = 8;
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const maxScreenshotBytes = 10 * 1024 * 1024;
-const allowedChunkTypes = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'pHYs', 'bKGD', 'sBIT', 'tIME']);
+const allowedChunkTypes = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'pHYs', 'bKGD', 'sBIT', 'tIME']);
 
 export function validateScreenshotBytes(bytes) {
   if (bytes.length < 45 || bytes.length > maxScreenshotBytes) {
@@ -119,7 +119,8 @@ async function main() {
 
   const headArtifact = selectScreenshotArtifact(await listArtifacts(api, repository, headRunId));
   if (headArtifact === null) {
-    console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; the screenshot section was left unchanged.`);
+    console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; writing the empty section.`);
+    await upsertPullRequestBody(api, repository, pullNumber, buildMissingSection(headSha));
     return;
   }
 
@@ -296,8 +297,22 @@ async function removeLegacyComment(api, repository, number) {
   const comments = await api(`/repos/${repository}/issues/${number}/comments?per_page=100`);
   for (const comment of comments) {
     if (comment.user?.type !== 'Bot' || !comment.body?.includes(marker)) continue;
-    await api(`/repos/${repository}/issues/comments/${comment.id}`, { method: 'DELETE' }).catch(() => undefined);
+    try {
+      await api(`/repos/${repository}/issues/comments/${comment.id}`, { method: 'DELETE' });
+    } catch (error) {
+      console.error(`Could not delete legacy screenshot comment ${comment.id}: ${String(error.message)}`);
+    }
   }
+}
+
+export function buildMissingSection(headSha) {
+  return [
+    sectionStart,
+    '### Screenshots (antes/depois)',
+    '',
+    `Sem artefato de screenshots para o head \`${shortSha(headSha)}\`; o Cypress pode ter sido pulado ou não ter gerado capturas neste run.`,
+    sectionEnd,
+  ].join('\n');
 }
 
 export function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery, uiChanged, publishFailed }) {
