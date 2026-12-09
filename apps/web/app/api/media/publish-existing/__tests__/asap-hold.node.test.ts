@@ -159,7 +159,7 @@ function holdContext(client: unknown): PublishExistingContext {
     input: {
       title: 'Hold video',
       description: 'Approve it later.',
-      personaId: null,
+      personaId: '33333333-3333-4333-8333-333333333333',
       publishing: { mode: 'asap', providers: ['youtube'], pinterestBoardId: null },
       promptVersionId: undefined,
     } as unknown as PublishExistingContext['input'],

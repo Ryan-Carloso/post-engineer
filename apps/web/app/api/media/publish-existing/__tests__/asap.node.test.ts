@@ -92,7 +92,7 @@ function imageCtx(): PublishExistingContext {
       media: { kind: 'image', imageData: '', contentType: 'image/jpeg' },
       title: 'Held image',
       description: 'Edited outside.',
-      personaId: null,
+      personaId: '33333333-3333-4333-8333-333333333333',
       publishing: {
         mode: 'asap',
         providers: ['youtube', 'instagram'],

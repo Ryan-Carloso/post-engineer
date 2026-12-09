@@ -9,13 +9,13 @@ import { loadPublishBinding } from './bound-accounts';
 
 async function resolvePublishingAccounts(
   supabase: SupabaseClient,
-  personaId: string | null,
+  personaId: string,
   explicitAccounts: Record<string, string[] | undefined> | undefined,
   bound: PersonaDefaultAccounts | undefined,
   userId: string,
 ): Promise<Record<string, string[] | undefined>> {
   const accounts = explicitAccounts ?? {};
-  if (Object.keys(accounts).length === 0 && personaId !== null) {
+  if (Object.keys(accounts).length === 0) {
     if (bound !== undefined) return bound;
     return getPersonaDefaultAccounts(supabase, personaId, userId);
   }
@@ -25,7 +25,7 @@ async function resolvePublishingAccounts(
 export async function resolvePublishAccounts(
   supabase: SupabaseClient,
   userId: string,
-  personaId: string | null,
+  personaId: string,
   providers: Provider[],
   accounts: Record<string, string[] | undefined> | undefined,
   route: string,
@@ -35,6 +35,6 @@ export async function resolvePublishAccounts(
 > {
   const bound = await loadPublishBinding(supabase, personaId, userId, route);
   if (bound instanceof NextResponse) return bound;
-  const resolved = await resolvePublishingAccounts(supabase, personaId, accounts, bound ?? undefined, userId);
+  const resolved = await resolvePublishingAccounts(supabase, personaId, accounts, bound, userId);
   return validateAccounts(supabase, userId, providers, resolved, bound);
 }

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ApprovalMode } from '@/lib/api-keys';
-import { getPersonaDefaultAccountsForPersonas } from '@/lib/persona-publishing-accounts';
+import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { PipelineAuth } from '@/lib/pipeline-caller';
 import { pipelineCaller } from '@/lib/pipeline-caller';
 import type { PipelineScope } from '@/lib/pipeline-contract';
@@ -13,9 +14,10 @@ export type LegacyPublishGate =
   | {
       ok: false;
       failure: {
-        status: 403 | 500;
+        status: 400 | 403 | 404 | 500;
         error: string;
-        code?: 'missing_scope';
+        code?: string;
+        field?: string;
         personaId?: string;
         scope?: PipelineScope;
       };
@@ -47,7 +49,7 @@ async function loadCaller(
 export async function resolvePublishExistingGate(
   supabase: SupabaseClient,
   auth: PipelineAuth,
-  personaId: string | null,
+  personaId: string,
   mode: 'asap' | 'scheduled',
 ): Promise<LegacyPublishGate> {
   if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
@@ -56,7 +58,6 @@ export async function resolvePublishExistingGate(
   const caller = loaded;
   if (caller.grants === 'all') return { ok: true, approvalMode: auth.approvalMode ?? 'yolo' };
   if (caller.grants.length === 0) return noPermissionsFailure();
-  if (personaId === null) return { ok: true, approvalMode: auth.approvalMode ?? 'yolo' };
   if (mode === 'scheduled') {
     if (missingScope(caller.grants, personaId, 'schedule')) return missingScopeFailure(personaId, 'schedule');
     const grant = caller.grants.find((item) => item.personaId === personaId);
@@ -72,8 +73,7 @@ export async function resolvePublishExistingGate(
 export async function resolveDirectPublishGate(
   supabase: SupabaseClient,
   auth: PipelineAuth,
-  provider: SocialProvider,
-  accountIds: readonly string[],
+  personaId: string,
 ): Promise<LegacyPublishGate> {
   if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
   const loaded = await loadCaller(supabase, auth);
@@ -81,22 +81,45 @@ export async function resolveDirectPublishGate(
   const caller = loaded;
   if (caller.grants === 'all') return { ok: true, approvalMode: auth.approvalMode ?? 'yolo' };
   if (caller.grants.length === 0) return noPermissionsFailure();
-  let accounts: Awaited<ReturnType<typeof getPersonaDefaultAccountsForPersonas>>;
+  if (missingScope(caller.grants, personaId, 'publish')) return missingScopeFailure(personaId, 'publish');
+  const grant = caller.grants.find((item) => item.personaId === personaId);
+  return { ok: true, approvalMode: grant?.requiresApproval === false ? 'yolo' : 'approval' };
+}
+
+export async function validateDirectPersonaBinding(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string,
+  provider: SocialProvider,
+  accountIds: readonly string[],
+): Promise<Extract<LegacyPublishGate, { ok: false }> | null> {
+  let bound;
   try {
-    accounts = await getPersonaDefaultAccountsForPersonas(
-      supabase,
-      caller.grants.map((grant) => grant.personaId),
-    );
-  } catch {
-    return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
+    bound = await getPersonaDefaultAccounts(supabase, personaId, userId);
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === ERROR_CODES.PERSONA_NOT_FOUND) {
+      return {
+        ok: false,
+        failure: {
+          status: 404,
+          error: formatErrorMessage(ERROR_CODES.PERSONA_NOT_FOUND),
+          code: ERROR_CODES.PERSONA_NOT_FOUND,
+          field: 'personaId',
+        },
+      };
+    }
+    return { ok: false, failure: { status: 500, error: formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), code: ERROR_CODES.INTERNAL_ERROR } };
   }
-  const owners = caller.grants.filter((grant) => {
-    const defaults = accounts.get(grant.personaId);
-    return defaults !== undefined && accountIds.some((accountId) => defaults[provider].includes(accountId));
-  });
-  if (owners.length === 0) return { ok: true, approvalMode: auth.approvalMode ?? 'yolo' };
-  for (const owner of owners) {
-    if (missingScope(caller.grants, owner.personaId, 'publish')) return missingScopeFailure(owner.personaId, 'publish');
+  if (accountIds.length === 0 || accountIds.some((accountId) => !bound[provider].includes(accountId))) {
+    return {
+      ok: false,
+      failure: {
+        status: 400,
+        error: formatErrorMessage(ERROR_CODES.ACCOUNT_NOT_BOUND_TO_PERSONA, { provider }),
+        code: ERROR_CODES.ACCOUNT_NOT_BOUND_TO_PERSONA,
+        field: 'personaId',
+      },
+    };
   }
-  return { ok: true, approvalMode: owners.some((owner) => owner.requiresApproval) ? 'approval' : 'yolo' };
+  return null;
 }

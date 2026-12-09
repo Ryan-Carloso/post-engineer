@@ -9,7 +9,7 @@ export async function validatePublishScript(
   supabase: SupabaseClient,
   userId: string,
   scriptId: string,
-  personaId: string | null,
+  personaId: string,
   route: string,
 ): Promise<NextResponse | null> {
   const { data, error } = await supabase
@@ -32,7 +32,7 @@ export async function validatePublishScript(
       field: 'scriptId',
     });
   }
-  if (personaId === null || row.persona_id !== personaId) {
+  if (row.persona_id !== personaId) {
     return apiErrorResponse(400, 'scriptId belongs to another persona: pass the personaId of the script.', {
       route,
       code: ERROR_CODES.VALIDATION_FAILED,

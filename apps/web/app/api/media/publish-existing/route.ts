@@ -201,7 +201,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const supabase = createSupabaseServiceClient();
   const { personaId } = input;
-  if (personaId !== null && !isPersonaAllowed(auth.personaIds, personaId)) {
+  if (!isPersonaAllowed(auth.personaIds, personaId)) {
     return apiErrorResponse(403, formatErrorMessage(ERROR_CODES.PERSONA_SCOPE_DENIED), {
       route: ROUTE,
       code: ERROR_CODES.PERSONA_SCOPE_DENIED,
@@ -292,7 +292,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 
   let aiLabel = false;
-  if (personaId !== null && input.publishing.mode === 'asap') {
+  if (input.publishing.mode === 'asap') {
     const { data: personaRow, error: personaError } = await supabase
       .from('personas')
       .select('ai_label')

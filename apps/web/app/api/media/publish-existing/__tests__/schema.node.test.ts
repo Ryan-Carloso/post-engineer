@@ -8,7 +8,9 @@ import {
   parsePublishExistingBody,
 } from '../schema';
 
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 const ASAP_BODY = {
+  personaId: PERSONA_ID,
   media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
   title: 'A walk in Porto',
   description: 'Walking the riverside at sunset.',
@@ -29,6 +31,7 @@ const JPEG_BASE64 = JPEG_BYTES.toString('base64');
 
 function scheduledBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
+    personaId: PERSONA_ID,
     media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
     title: 'Ready video',
     description: 'Edited outside, scheduled here.',
@@ -58,6 +61,19 @@ describe('parsePublishExistingBody', () => {
   it('parses an upload scheduled body', () => {
     const parsed = parsePublishExistingBody(scheduledBody());
     expect(parsed.ok).toBe(true);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['blank', '   '],
+    ['not a UUID', 'not-a-uuid'],
+  ])('rejects personaId when %s, naming personaId', (_label, personaId) => {
+    const parsed = parsePublishExistingBody({ ...ASAP_BODY, personaId });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.issues).toContainEqual(expect.objectContaining({ field: 'personaId' }));
+      expect(parsed.issues.find((issue) => issue.field === 'personaId')?.message).toContain('personaId');
+    }
   });
 
   it('requires publishing.mode: a publish call never defaults to now or to later', () => {
@@ -169,6 +185,7 @@ describe('checkPublishExistingSemantics', () => {
 
   it('rejects an image for a video-only network, naming it', () => {
     const parsed = parsePublishExistingBody({
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       title: 'Sunset photo',
       description: 'Edited photo, straight to the feed.',
@@ -189,6 +206,7 @@ describe('checkPublishExistingSemantics', () => {
 
   it('refuses an image for YouTube, which takes video only', () => {
     const parsed = parsePublishExistingBody({
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       title: 'Sunset photo',
       description: 'Edited photo, straight to the feed.',
@@ -207,6 +225,7 @@ describe('checkPublishExistingSemantics', () => {
 
   it('accepts an image for every image network at once', () => {
     const parsed = parsePublishExistingBody({
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       title: 'Sunset photo',
       description: 'Edited photo, straight to the feed.',
@@ -456,6 +475,7 @@ describe('scriptId', () => {
   it('rejects a script for an image post, which has no video from a script', () => {
     const result = checked({
       ...ASAP_BODY,
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
       scriptId: SCRIPT_ID,
@@ -508,6 +528,7 @@ describe('thumbnailUploadId', () => {
   it('rejects a thumbnail for an image post, which has no video to dress', () => {
     const result = checked({
       ...ASAP_BODY,
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
       thumbnailUploadId: THUMBNAIL_ID,

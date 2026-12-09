@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { describe, expect, it, vi } from 'vitest';
-import { resolveDirectPublishGate, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { resolveDirectPublishGate, resolvePublishExistingGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
 
 const KEY_ID = 'key-1';
 const PERSONA_AUTO = '11111111-1111-4111-8111-111111111111';
@@ -19,9 +19,26 @@ function supabaseMock(grants: Record<string, { scopes: string[]; requiresApprova
           }),
         };
       }
+      if (table === 'personas') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                maybeSingle: async () => ({ data: { id: PERSONA_AUTO }, error: null }),
+              }),
+            }),
+          }),
+        };
+      }
       if (table === 'persona_default_accounts') {
         return {
           select: () => ({
+            eq: async (_column: string, personaId: string) => ({
+              data: Object.entries(accounts[personaId] ?? {}).flatMap(([provider, ids]) =>
+                ids.map((provider_account_id) => ({ provider, provider_account_id })),
+              ),
+              error: null,
+            }),
             in: async () => ({
               data: Object.entries(accounts).flatMap(([personaId, byProvider]) =>
                 Object.entries(byProvider).flatMap(([provider, ids]) =>
@@ -125,47 +142,56 @@ describe('resolvePublishExistingGate', () => {
 
 describe('resolveDirectPublishGate', () => {
   it('lets a web session publish as yolo', async () => {
-    const gate = await resolveDirectPublishGate(supabaseMock({}, {}), { userId: 'user-1' }, 'youtube', ['ch-auto']);
+    const gate = await resolveDirectPublishGate(supabaseMock({}, {}), { userId: 'user-1' }, PERSONA_AUTO);
     expect(gate).toEqual({ ok: true, approvalMode: 'yolo' });
   });
 
-  it('lets a mixed key publish to the account of its automatic persona', async () => {
+  it('lets a mixed key publish under its automatic persona', async () => {
     const gate = await resolveDirectPublishGate(
       supabaseMock(MIXED_GRANTS, { ...AUTO_ACCOUNTS, ...MANUAL_ACCOUNTS }),
       { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'approval' },
-      'youtube',
-      ['ch-auto'],
+      PERSONA_AUTO,
     );
     expect(gate).toEqual({ ok: true, approvalMode: 'yolo' });
   });
 
-  it('holds direct publish for approval on the manual persona account', async () => {
+  it('holds direct publish for approval under the manual persona', async () => {
     const gate = await resolveDirectPublishGate(
       supabaseMock(MIXED_GRANTS, { ...AUTO_ACCOUNTS, ...MANUAL_ACCOUNTS }),
       { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'approval' },
-      'youtube',
-      ['ch-manual'],
+      PERSONA_MANUAL,
     );
     expect(gate).toEqual({ ok: true, approvalMode: 'approval' });
   });
 
-  it('falls back to the key-wide mode when no account belongs to a granted persona', async () => {
+  it('denies a persona the key has no publish grant for', async () => {
     const gate = await resolveDirectPublishGate(
       supabaseMock(MANUAL_GRANTS, MANUAL_ACCOUNTS),
-      { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'approval' },
-      'youtube',
-      ['ch-unbound'],
+      { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'yolo' },
+      PERSONA_AUTO,
     );
-    expect(gate).toEqual({ ok: true, approvalMode: 'approval' });
+    expect(gate).toMatchObject({ ok: false, failure: { status: 403, code: 'missing_scope', personaId: PERSONA_AUTO, scope: 'publish' } });
   });
 
   it('denies a key with no permission rows', async () => {
     const gate = await resolveDirectPublishGate(
       supabaseMock({}, {}),
       { userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'yolo' },
-      'youtube',
-      ['ch-auto'],
+      PERSONA_AUTO,
     );
     expect(gate).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } });
+  });
+
+  it('accepts only accounts bound to the named persona', async () => {
+    const supabase = supabaseMock({}, AUTO_ACCOUNTS);
+    await expect(validateDirectPersonaBinding(supabase, 'user-1', PERSONA_AUTO, 'youtube', ['ch-auto'])).resolves.toBeNull();
+    await expect(validateDirectPersonaBinding(supabase, 'user-1', PERSONA_AUTO, 'youtube', ['ch-unbound'])).resolves.toMatchObject({
+      ok: false,
+      failure: { status: 400, field: 'personaId' },
+    });
+    await expect(validateDirectPersonaBinding(supabase, 'user-1', PERSONA_AUTO, 'youtube', [])).resolves.toMatchObject({
+      ok: false,
+      failure: { status: 400, field: 'personaId' },
+    });
   });
 });

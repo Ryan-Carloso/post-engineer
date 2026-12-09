@@ -3,7 +3,7 @@ import 'server-only';
 import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
-import { PUBLISH_ACCOUNT_FIELDS, isTitleProvider } from '@/lib/contracts/providers';
+import { PUBLISH_ACCOUNT_FIELDS, isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { appendFirstComment, narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
@@ -15,6 +15,7 @@ import {
 } from './signed-upload';
 
 export interface PublishUploadedInput {
+  personaId: string;
   uploadId: string;
   provider: SocialProvider;
   accountIds: string[];
@@ -66,9 +67,17 @@ export function parsePublishBody(body: unknown): PublishUploadedInput {
   if (tags !== undefined && (!Array.isArray(tags) || tags.some((tag) => typeof tag !== 'string'))) {
     throw new ValidationError('tags must be a list of strings.', 'tags');
   }
+  const personaId = body.personaId;
+  if (typeof personaId !== 'string' || !UUID_PATTERN.test(personaId.trim())) {
+    throw new ValidationError('personaId is required: publish under a persona.', 'personaId');
+  }
   const firstComment = checkFirstComment(body.firstComment);
   if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
+  if (isCommentProvider(provider) && firstComment.value === null) {
+    throw new ValidationError('firstComment is required: the selected network posts a first comment.', 'firstComment');
+  }
   const input: PublishUploadedInput = {
+    personaId: personaId.trim(),
     uploadId,
     provider,
     accountIds: rawIds.map((id) => (id as string).trim()),
@@ -129,6 +138,7 @@ export function buildPublishForm(
   const file = new File([media], `upload.${extension}`, { type: contentType });
   const formData = new FormData();
   formData.append('provider', input.provider);
+  formData.append('personaId', input.personaId);
   appendFirstComment(formData, input.provider, input.firstComment);
   if (input.provider === 'youtube') {
     formData.append('video', file);

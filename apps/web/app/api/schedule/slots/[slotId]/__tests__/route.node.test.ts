@@ -696,9 +696,22 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ first_comment: 'Link in bio' });
     });
 
-    it.each([null, '', '   '])('clears the first comment for %j', async (value) => {
+    it.each([null, '', '   '])('rejects clearing the first comment for %j on a comment network', async (value) => {
       const client = readySlot();
       const response = await patchSlot(SLOT_ID, { firstComment: value });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ field: 'firstComment' });
+      expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+    });
+
+    it('clears the first comment when no selected network posts one', async () => {
+      const client = mockSlotsClient({
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['pinterest'], pinterest_account_ids: ['p1'], pinterest_board_id: 'board-1' },
+      });
+      mockAuth();
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+      const response = await patchSlot(SLOT_ID, { firstComment: null });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ success: true, firstComment: null });
       expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ first_comment: null });
@@ -1319,8 +1332,8 @@ describe('GET /api/schedule/slots/[slotId] published links', () => {
 
     const body = await getBody();
     expect(body.slot.publishLinks).toEqual([
-      { provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc' },
-      { provider: 'instagram', url: 'https://www.instagram.com/p/xyz/' },
+      { provider: 'youtube', accountId: 'ch1', url: 'https://www.youtube.com/watch?v=abc' },
+      { provider: 'instagram', accountId: 'ig1', url: 'https://www.instagram.com/p/xyz/' },
     ]);
   });
 
@@ -1331,7 +1344,7 @@ describe('GET /api/schedule/slots/[slotId] published links', () => {
 
     const body = await getBody();
     expect(body.slot.publishLinks).toEqual([
-      { provider: 'bluesky', url: 'https://bsky.app/profile/did:plc:abc/post/xyz' },
+      { provider: 'bluesky', accountId: 'bsky1', url: 'https://bsky.app/profile/did:plc:abc/post/xyz' },
     ]);
   });
 

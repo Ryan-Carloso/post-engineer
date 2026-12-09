@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { UploadContentResponseSchema } from './media.js';
 import { UUID } from './metrics.js';
-import { SOCIAL_PROVIDERS } from './providers.js';
+import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS } from './providers.js';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES, VIDEO_TOO_LARGE_MESSAGE, UPLOAD_CONTENT_TYPE_MESSAGE, isImageUploadContentType } from './upload-types.js';
 
 export const MAX_REPORTED_ISSUES = 20;
@@ -37,6 +37,11 @@ function optionalContractString(field: string) {
 }
 
 const PublishByIdBodySchema = z.object({
+  personaId: z
+    .string({ error: () => 'personaId is required: publish under a persona.' })
+    .refine((value) => UUID.test(value.trim()), {
+      message: 'personaId is required: publish under a persona.',
+    }),
   uploadId: z
     .string({
       error: () => 'uploadId must be the id returned by the signed-upload mint step.',
@@ -73,6 +78,17 @@ const PublishByIdBodySchema = z.object({
   caption: optionalContractString('caption'),
   boardId: optionalContractString('boardId'),
   firstComment: optionalContractString('firstComment'),
+}).superRefine((body, ctx) => {
+  if (
+    (COMMENT_PROVIDERS as readonly string[]).includes(body.provider) &&
+    (body.firstComment === undefined || body.firstComment.trim() === '')
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['firstComment'],
+      message: 'firstComment is required: the selected network posts a first comment.',
+    });
+  }
 });
 
 export const mintVideoUpload = defineEndpoint({

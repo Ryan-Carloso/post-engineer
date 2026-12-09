@@ -8,7 +8,7 @@ function request(overrides: Partial<PublishExistingRequest> = {}): PublishExisti
     media: { kind: 'upload', uploadId: '11111111-1111-4111-8111-111111111111' },
     title: 'Porto walk',
     description: 'Walking the riverside at sunset.',
-    personaId: null,
+    personaId: '33333333-3333-4333-8333-333333333333',
     publishing: {
       mode: 'asap',
       providers: ['youtube'],
