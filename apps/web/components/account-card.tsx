@@ -27,7 +27,7 @@ export interface AccountCardProps {
   onReconnect?: () => void;
 }
 
-export const ACCOUNT_LABEL_MIN_WIDTH_PX = 88;
+const ACCOUNT_LABEL_MIN_WIDTH_PX = 88;
 
 function nameInitials(name: string): string {
   const cleaned = name.trim().replace(/^@+/, '');

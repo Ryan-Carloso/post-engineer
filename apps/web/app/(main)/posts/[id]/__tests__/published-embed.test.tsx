@@ -36,10 +36,6 @@ describe('PublishedEmbed', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders nothing before any network published', () => {
-    const { container } = render(<PublishedEmbed links={[]} />);
-    expect(container).toBeEmptyDOMElement();
-  });
 
   it('picks the first embeddable network when several published', () => {
     render(

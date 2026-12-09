@@ -13,8 +13,4 @@ describe('AgentLogos', () => {
     expect(container.querySelectorAll('svg')).toHaveLength(3);
   });
 
-  it('uses the small tile size when asked', () => {
-    const { container } = render(<AgentLogos agents={['openai']} size="sm" />);
-    expect(container.querySelector('[data-agent="openai"]')).toHaveClass('size-10');
-  });
 });

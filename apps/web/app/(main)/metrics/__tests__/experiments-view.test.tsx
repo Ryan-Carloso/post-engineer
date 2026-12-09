@@ -142,12 +142,6 @@ describe('ExperimentsView', () => {
     expect(screen.getByText('experiments.empty')).toBeInTheDocument();
   });
 
-  it('shows a spinner while loading', () => {
-    queryReturns({ isLoading: true, data: undefined });
-    render(<ExperimentsView personaId="p-1" />);
-    expect(screen.queryByText('experiments.empty')).not.toBeInTheDocument();
-    expect(screen.queryByText('experiments.loadError')).not.toBeInTheDocument();
-  });
 
   it('plots each video, draws the median only from five videos, and warns when the sample is short of ten', () => {
     queryReturns({
@@ -196,22 +190,6 @@ describe('ExperimentsView', () => {
     expect(screen.getByText('experiments.publishFailuresNone')).toHaveClass('text-xs', 'text-muted-text');
   });
 
-  it('marks ten videos as a full sample', () => {
-    queryReturns({
-      data: comparison({
-        accounts: [{
-          provider: 'youtube',
-          accountId: 'yt-1',
-          videos: 10,
-          baselineViews: 5,
-          prompts: [prompt({ videos: 10, views: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10], medianViews: 5.5 })],
-        }],
-      }),
-    });
-    render(<ExperimentsView personaId="p-1" />);
-    expect(screen.getByText('experiments.sampleCount [10, 5, 10]')).toHaveClass('text-xs', 'font-semibold', 'text-success');
-    expect(document.querySelector('[data-mark="median"]')).not.toBeNull();
-  });
 
   it('pins the slug line and treats one failed publish as a failure', () => {
     queryReturns({

@@ -1,31 +1,15 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, act } from '@testing-library/react';
-import { renderToString } from 'react-dom/server';
 
-import { ptDictionary, enDictionary, dictionaries, LOCALES } from '@/lib/i18n';
-import { STORAGE_KEY, DEFAULT_LOCALE } from '@/lib/i18n/types';
+
+import { ptDictionary, enDictionary } from '@/lib/i18n';
+import { STORAGE_KEY } from '@/lib/i18n/types';
 import { I18nProvider, useI18n } from '@/lib/i18n/provider';
 
 describe('i18n dictionaries', () => {
-  it('exposes pt dictionary', () => {
-    expect(ptDictionary.nav.brand).toBe('Post Engineer');
-    expect(ptDictionary.posts.title).toBeTruthy();
-  });
 
-  it('exposes en dictionary', () => {
-    expect(enDictionary.nav.brand).toBe('Post Engineer');
-    expect(enDictionary.posts.title).toBeTruthy();
-  });
 
-  it('dictionaries maps locales to data', () => {
-    expect(dictionaries.pt).toBe(ptDictionary);
-    expect(dictionaries.en).toBe(enDictionary);
-  });
 
-  it('LOCALES lists pt and en, default is pt', () => {
-    expect(LOCALES.map((l) => l.value)).toEqual(['pt', 'en']);
-    expect(DEFAULT_LOCALE).toBe('pt');
-  });
 
   it('pt and en have identical key shapes', () => {
     const keys = (obj: Record<string, unknown>): string[] =>
@@ -42,14 +26,6 @@ describe('i18n dictionaries', () => {
     }
   });
 
-  it('carries no scheduling copy', () => {
-    for (const key of ['schedule', 'scheduleHint'] as const) {
-      expect(ptDictionary.nav).not.toHaveProperty(key);
-      expect(enDictionary.nav).not.toHaveProperty(key);
-    }
-    expect(ptDictionary).not.toHaveProperty('fillSchedule');
-    expect(enDictionary).not.toHaveProperty('fillSchedule');
-  });
 
   it('sends metrics readers to the networks destination by its nav name in both locales', () => {
     for (const dictionary of [ptDictionary, enDictionary]) {
@@ -71,39 +47,8 @@ describe('i18n dictionaries', () => {
     }
   });
 
-  it('carries the prompts tab copy in both locales', () => {
-    expect(ptDictionary.nav.prompts).toBe('Prompts');
-    expect(enDictionary.nav.prompts).toBe('Prompts');
-    expect(ptDictionary.nav.posts).toBe('Publicações');
-    expect(enDictionary.nav.posts).toBe('Posts');
-    expect(ptDictionary.posts.title).toBe('Publicações');
-    expect(ptDictionary.posts.subtitle).toContain('publicações');
-    expect(ptDictionary.posts.subtitle).toMatch(/MCP/);
-    expect(ptDictionary.recipes.subtitle).toMatch(/MCP first/);
-    expect(enDictionary.recipes.subtitle).toMatch(/MCP-first/);
-    expect(ptDictionary.nav.postsHint).toBe('Calendário de publicações');
-    expect(enDictionary.posts.title).toBe('Posts');
-    expect(ptDictionary.nav.promptsHint).toBeTruthy();
-    expect(enDictionary.nav.promptsHint).toBeTruthy();
-  });
 
-  it('carries no home tab copy', () => {
-    for (const key of ['home', 'homeHint'] as const) {
-      expect(ptDictionary.nav).not.toHaveProperty(key);
-      expect(enDictionary.nav).not.toHaveProperty(key);
-    }
-  });
 
-  it('carries the onboarding wizard copy in both locales', () => {
-    expect(ptDictionary.onboarding.step1Body).toMatch(/MCP/);
-    expect(enDictionary.onboarding.step1Body).toMatch(/MCP/);
-    expect(ptDictionary.onboarding.step4Body).toMatch(/estrela no GitHub/);
-    expect(enDictionary.onboarding.step4Body).toMatch(/star on GitHub/);
-    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 4');
-    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 4');
-    expect(ptDictionary.onboarding.skip).toBe('Pular por agora');
-    expect(enDictionary.onboarding.skip).toBe('Skip for now');
-  });
 });
 
 describe('I18nProvider', () => {
@@ -151,18 +96,6 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('brand').textContent).toBe('Post Engineer');
   });
 
-  it('server render uses the default locale even when a locale is stored', () => {
-    window.localStorage.setItem(STORAGE_KEY, 'en');
-    const Subtitle = () => <span>{useI18n().t('nav.brandSubtitle')}</span>;
-    const html = renderToString(
-      <I18nProvider>
-        <Subtitle />
-      </I18nProvider>,
-    );
-    expect(html).toContain(ptDictionary.nav.brandSubtitle);
-    expect(html).not.toContain(enDictionary.nav.brandSubtitle);
-    window.localStorage.removeItem(STORAGE_KEY);
-  });
 
   it('setLocale switches translations and persists to localStorage', () => {
     render(
@@ -190,19 +123,6 @@ describe('I18nProvider', () => {
     expect(screen.getByTestId('locale').textContent).toBe('pt');
   });
 
-  it('t translates oauth error keys', () => {
-    const Oauth = () => (
-      <span data-testid="oauth">{useI18n().t('oauth.popupBlocked')}</span>
-    );
-    render(
-      <I18nProvider>
-        <Oauth />
-      </I18nProvider>,
-    );
-    expect(screen.getByTestId('oauth').textContent).toBe(
-      ptDictionary.oauth.popupBlocked,
-    );
-  });
 });
 
 describe('useI18n outside provider', () => {

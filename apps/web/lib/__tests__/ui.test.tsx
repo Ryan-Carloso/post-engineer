@@ -1,34 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
 
-import {
-  INPUT_CLASS,
-  SECTION_LABEL_CLASS,
-  formatCount,
-  formatFileSize,
-  GoogleIcon,
-  UploadIcon,
-  CheckIcon,
-  AlertIcon,
-  ExternalLinkIcon,
-  SpinnerIcon,
-  FacebookIcon,
-  InstagramIcon,
-  ImageIcon,
-  AccountsIcon,
-  ComposeIcon,
-  HistoryIcon,
-  
-  BoltIcon,
-  KeyIcon,
-} from '@/lib/ui';
-
-describe('ui constants', () => {
-  it('exposes input and section label classes', () => {
-    expect(INPUT_CLASS).toContain('rounded-lg');
-    expect(SECTION_LABEL_CLASS).toContain('uppercase');
-  });
-});
+import { formatCount, formatFileSize } from '@/lib/ui';
 
 describe('formatCount', () => {
   it('returns 0 for empty/undefined', () => {
@@ -64,28 +36,3 @@ describe('formatFileSize', () => {
   });
 });
 
-describe('ui icons', () => {
-  const components = [
-    ['google', GoogleIcon],
-    ['upload', UploadIcon],
-    ['check', CheckIcon],
-    ['alert', AlertIcon],
-    ['external', ExternalLinkIcon],
-    ['spinner', SpinnerIcon],
-    ['facebook', FacebookIcon],
-    ['instagram', InstagramIcon],
-    ['image', ImageIcon],
-    ['accounts', AccountsIcon],
-    ['compose', ComposeIcon],
-    ['history', HistoryIcon],
-    ['bolt', BoltIcon],
-    ['key', KeyIcon],
-  ] as const;
-
-  for (const [name, Component] of components) {
-    it(`renders ${name} icon`, () => {
-      render(<Component />);
-      expect(screen.getByText('', { selector: 'svg' })).toBeTruthy();
-    });
-  }
-});

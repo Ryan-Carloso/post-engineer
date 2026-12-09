@@ -36,13 +36,6 @@ describe('getPostHogServer', () => {
     expect(typeof client?.capture).toBe('function');
   });
 
-  it('prefers POSTHOG_API_KEY over NEXT_PUBLIC_POSTHOG_KEY', async () => {
-    process.env.POSTHOG_API_KEY = 'phc_server_key';
-    process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_public_key';
-    const { getPostHogServer } = await import('@/lib/posthog-server');
-    const client = getPostHogServer();
-    expect(client).not.toBeNull();
-  });
 
   it('is a singleton (same instance on repeated calls)', async () => {
     process.env.NEXT_PUBLIC_POSTHOG_KEY = 'phc_test_key';

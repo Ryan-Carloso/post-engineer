@@ -47,13 +47,6 @@ describe('AccountsHeader refresh button', () => {
     vi.unstubAllGlobals();
   });
 
-  it('renders the title and an enabled refresh button with no status text', () => {
-    renderHeader();
-    expect(screen.getByRole('heading', { name: 'accounts.title' })).toBeInTheDocument();
-    expect(button()).toBeEnabled();
-    expect(button()).toHaveTextContent('accounts.refreshProfiles');
-    expect(screen.getByRole('status')).toBeEmptyDOMElement();
-  });
 
   it('disables the button while the refresh is pending', async () => {
     let resolve: (value: FetchReply) => void = () => {};

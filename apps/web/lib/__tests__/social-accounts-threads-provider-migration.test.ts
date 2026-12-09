@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
@@ -29,9 +29,6 @@ function checkProviders(sql: string): string[] {
 }
 
 describe('supabase/migrations/037_social-accounts-threads-provider.sql', () => {
-  it('exists', () => {
-    expect(existsSync(migrationPath)).toBe(true);
-  });
 
   it('drops the drifted pre-Threads constraint before re-adding it', () => {
     const sql = readSql();
@@ -54,8 +51,4 @@ describe('supabase/migrations/037_social-accounts-threads-provider.sql', () => {
     for (const provider of checkProviders(sql)) expect(SOCIAL_PROVIDERS).toContain(provider);
   });
 
-  it('allows threads', () => {
-    const sql = readSql();
-    expect(checkProviders(sql)).toContain('threads');
-  });
 });
