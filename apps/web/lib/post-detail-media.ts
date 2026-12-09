@@ -102,6 +102,48 @@ export async function resolveCustomThumbnailUrl(
   }
 }
 
+export interface SlotMediaBatchItem {
+  slotId: string;
+  row: SlotMediaRow;
+}
+
+interface PreparedSlotMedia {
+  slotId: string;
+  row: SlotMediaRow;
+  media: SlotMedia | null;
+  uploadId: string | null;
+  imageRef: string | null;
+}
+
+function prepareSlotMedia(
+  item: SlotMediaBatchItem,
+  userId: string,
+  previewStatuses: ReadonlySet<string>,
+): PreparedSlotMedia {
+  const { slotId, row } = item;
+  const storageKind: SlotMediaKind | null =
+    row.media_kind === 'upload' || row.media_kind === 'image' ? row.media_kind : null;
+  if (storageKind === null || typeof row.media_ref !== 'string' || row.media_ref.length === 0) {
+    return { slotId, row, media: null, uploadId: null, imageRef: null };
+  }
+  const kind = displayMediaKind(storageKind, row.media_content_type);
+  if (kind === null) return { slotId, row, media: null, uploadId: null, imageRef: null };
+  const media: SlotMedia = { kind, url: null, contentType: row.media_content_type ?? null };
+  if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) {
+    return { slotId, row, media, uploadId: null, imageRef: null };
+  }
+  if (storageKind === 'image') {
+    const prefix = `scheduled-media/${userId}/`;
+    if (!row.media_ref.startsWith(prefix)) return { slotId, row, media, uploadId: null, imageRef: null };
+    const rest = row.media_ref.slice(prefix.length);
+    if (rest.includes('..') || rest.includes('\\')) {
+      return { slotId, row, media, uploadId: null, imageRef: null };
+    }
+    return { slotId, row, media, uploadId: null, imageRef: row.media_ref };
+  }
+  return { slotId, row, media, uploadId: row.media_ref, imageRef: null };
+}
+
 export async function resolveSlotMedia(
   service: SupabaseClient,
   slotId: string,
@@ -136,4 +178,110 @@ export async function resolveSlotMedia(
     });
     return media;
   }
+}
+
+function cachedSign(
+  cache: Map<string, Promise<string | null>>,
+  key: string,
+  sign: () => Promise<string | null>,
+): Promise<string | null> {
+  const cached = cache.get(key);
+  if (cached !== undefined) return cached;
+  const signing = sign();
+  cache.set(key, signing);
+  return signing;
+}
+
+async function loadBatchUploads(
+  service: SupabaseClient,
+  prepared: PreparedSlotMedia[],
+  uploadIds: string[],
+): Promise<{ uploadsById: Map<string, UploadRow>; lookupFailed: boolean }> {
+  const uploadsById = new Map<string, UploadRow>();
+  if (uploadIds.length === 0) return { uploadsById, lookupFailed: false };
+  const firstUploadSlotId = prepared.find((entry) => entry.uploadId !== null)?.slotId;
+  try {
+    const { data, error } = await service
+      .from('video_uploads')
+      .select('id, storage_path, user_id, status')
+      .in('id', uploadIds);
+    if (error !== null) {
+      logger.warn('[post-detail] media upload lookup failed', {
+        slotId: firstUploadSlotId,
+        error: error.message,
+      });
+      return { uploadsById, lookupFailed: true };
+    }
+    if (Array.isArray(data)) {
+      for (const entry of data) {
+        if (typeof entry !== 'object' || entry === null) continue;
+        const record: Record<string, unknown> = { ...entry };
+        if (typeof record.id !== 'string' || !isUploadRow(entry)) continue;
+        uploadsById.set(record.id, entry);
+      }
+    }
+    return { uploadsById, lookupFailed: false };
+  } catch (error) {
+    logger.warn('[post-detail] media preview lookup failed', {
+      slotId: firstUploadSlotId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return { uploadsById, lookupFailed: true };
+  }
+}
+
+async function resolvePreparedSlotMedia(
+  service: SupabaseClient,
+  userId: string,
+  entry: PreparedSlotMedia,
+  uploadsById: Map<string, UploadRow>,
+  uploadLookupFailed: boolean,
+  imageSignCache: Map<string, Promise<string | null>>,
+  uploadSignCache: Map<string, Promise<string | null>>,
+): Promise<SlotMedia | null> {
+  if (entry.media === null) return null;
+  const media = entry.media;
+  try {
+    const imageRef = entry.imageRef;
+    if (imageRef !== null) {
+      media.url = await cachedSign(imageSignCache, imageRef, () =>
+        signScheduledImageUrl(service, imageRef, entry.slotId),
+      );
+      return media;
+    }
+    if (entry.uploadId === null || uploadLookupFailed) return media;
+    const upload = uploadsById.get(entry.uploadId);
+    if (upload === undefined || upload.user_id !== userId) return media;
+    if (upload.status === 'consumed' && entry.row.status !== 'failed') return media;
+    media.url = await cachedSign(uploadSignCache, upload.storage_path, () =>
+      signUploadObjectUrl(service, upload.storage_path, entry.slotId),
+    );
+    return media;
+  } catch (error) {
+    logger.warn('[post-detail] media preview lookup failed', {
+      slotId: entry.slotId,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return media;
+  }
+}
+
+export async function resolveSlotMediaBatch(
+  service: SupabaseClient,
+  userId: string,
+  items: SlotMediaBatchItem[],
+  previewStatuses: ReadonlySet<string> = PREVIEW_STATUSES,
+): Promise<(SlotMedia | null)[]> {
+  const prepared = items.map((item) => prepareSlotMedia(item, userId, previewStatuses));
+
+  const uploadIds = [...new Set(prepared.flatMap((entry) => (entry.uploadId !== null ? [entry.uploadId] : [])))];
+  const { uploadsById, lookupFailed } = await loadBatchUploads(service, prepared, uploadIds);
+  const imageSignCache = new Map<string, Promise<string | null>>();
+  const uploadSignCache = new Map<string, Promise<string | null>>();
+
+  return Promise.all(
+    prepared.map((entry) =>
+      resolvePreparedSlotMedia(service, userId, entry, uploadsById, lookupFailed, imageSignCache, uploadSignCache),
+    ),
+  );
 }

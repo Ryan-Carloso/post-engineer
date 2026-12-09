@@ -39,6 +39,16 @@ export interface AccountProfileSyncOptions {
   tokensById?: ReadonlyMap<string, string>;
 }
 
+function preloadedAccessToken(encrypted: string | undefined): string | undefined {
+  if (encrypted === undefined) return undefined;
+  try {
+    const token = decryptTokens(encrypted).access_token;
+    return typeof token === 'string' && token !== '' ? token : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 function failureCooldownActive(record: SocialAccountRecord, now: Date): boolean {
   const failedAt = record.accountMetadata.profileSyncFailedAt;
   if (typeof failedAt !== 'string') return false;
@@ -165,7 +175,10 @@ export async function syncAccountProfile(
 
   let fetched: FetchedProfile;
   try {
-    fetched = await source.fetch(supabase, userId, record);
+    const preloaded = preloadedAccessToken(options.tokensById?.get(record.id));
+    fetched = preloaded === undefined
+      ? await source.fetch(supabase, userId, record)
+      : await source.fetch(supabase, userId, record, preloaded);
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
     reportOwnerAccountBreak(record, error);

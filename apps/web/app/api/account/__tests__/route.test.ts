@@ -150,7 +150,7 @@ describe('GET /api/account', () => {
     expect(syncAccountProfile).toHaveBeenCalledTimes(2);
   });
 
-  it('renders the synced Instagram profile, not the stored one', async () => {
+  it('returns the stored Instagram profile and syncs it in the background', async () => {
     mockSession();
     const stored = {
       id: 'rec-3', provider: 'instagram', providerAccountId: 'ig-3', accountName: 'old_handle',
@@ -163,9 +163,11 @@ describe('GET /api/account', () => {
 
     const res = await GET(new Request('http://localhost/api/account'));
     const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
-    expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, { force: false, signal: expect.any(AbortSignal) });
-    expect(body.accounts[0].username).toBe('new_handle');
-    expect(body.accounts[0].profilePictureUrl).toBe('https://x.test/new.jpg');
+    expect(body.accounts[0].username).toBe('old_handle');
+    expect(body.accounts[0].profilePictureUrl).toBe('https://x.test/old.jpg');
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, expect.objectContaining({ force: false }));
+    });
   });
 
   it('keeps the stored Instagram profile when the sync fails', async () => {
@@ -182,7 +184,7 @@ describe('GET /api/account', () => {
     expect(body.accounts[0].username).toBe('kept_handle');
   });
 
-  it('marks the account whose profile sync failed with status error and keeps the others ok', async () => {
+  it('keeps the first response ok when the background sync fails with a credential error', async () => {
     mockSession();
     const broken = {
       id: 'rec-broken', provider: 'youtube', providerAccountId: 'chan-broken', accountName: 'Broken Channel',
@@ -202,11 +204,14 @@ describe('GET /api/account', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
     expect(body.accounts).toHaveLength(2);
-    expect(body.accounts.find((account) => account.recordId === 'rec-broken')?.status).toBe('error');
+    expect(body.accounts.find((account) => account.recordId === 'rec-broken')?.status).toBe('ok');
     expect(body.accounts.find((account) => account.recordId === 'rec-ok')?.status).toBe('ok');
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
+    });
   });
 
-  it('marks Rumble, 3Speak and LinkedIn-org rows with status error when their sync fails', async () => {
+  it('keeps Rumble, 3Speak and LinkedIn-org rows ok on the first response when their background sync fails', async () => {
     mockSession();
     const rumble = {
       id: 'rec-rumble', provider: 'rumble', providerAccountId: 'chan-1', accountName: 'chan-1',
@@ -230,12 +235,12 @@ describe('GET /api/account', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
     expect(body.accounts).toHaveLength(3);
-    expect(body.accounts.find((account) => account.recordId === 'rec-rumble')?.status).toBe('error');
-    expect(body.accounts.find((account) => account.recordId === 'rec-3speak')?.status).toBe('error');
+    expect(body.accounts.find((account) => account.recordId === 'rec-rumble')?.status).toBe('ok');
+    expect(body.accounts.find((account) => account.recordId === 'rec-3speak')?.status).toBe('ok');
     expect(body.accounts.find((account) => account.recordId === 'rec-li-org')?.status).toBe('ok');
   });
 
-  it('marks revoked credentials as error: a provider 401 and a Bluesky invalid_credentials', async () => {
+  it('keeps revoked credentials ok on the first response while the background sync runs', async () => {
     mockSession();
     const revoked401 = {
       id: 'rec-401', provider: 'youtube', providerAccountId: 'chan-401', accountName: 'Revoked 401',
@@ -254,8 +259,8 @@ describe('GET /api/account', () => {
     const res = await GET(new Request('http://localhost/api/account'));
     expect(res.status).toBe(200);
     const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
-    expect(body.accounts.find((account) => account.recordId === 'rec-401')?.status).toBe('error');
-    expect(body.accounts.find((account) => account.recordId === 'rec-bsky')?.status).toBe('error');
+    expect(body.accounts.find((account) => account.recordId === 'rec-401')?.status).toBe('ok');
+    expect(body.accounts.find((account) => account.recordId === 'rec-bsky')?.status).toBe('ok');
   });
 
   it('keeps a row flagged while the failure cooldown holds a dead credential, and only then', async () => {
@@ -361,11 +366,13 @@ describe('GET /api/account', () => {
     try {
       const res = await GET(new Request('http://localhost/api/account'));
       expect(res.status).toBe(200);
-      expect(errorSpy).toHaveBeenCalledWith(
-        '[ACCOUNT] Profile sync failed, keeping the stored profile',
-        syncError,
-        { recordId: 'rec-yt', provider: 'youtube' },
-      );
+      await vi.waitFor(() => {
+        expect(errorSpy).toHaveBeenCalledWith(
+          '[ACCOUNT] Profile sync failed, keeping the stored profile',
+          syncError,
+          { recordId: 'rec-yt', provider: 'youtube' },
+        );
+      });
     } finally {
       errorSpy.mockRestore();
     }
@@ -557,7 +564,7 @@ describe('GET /api/account', () => {
     }
   });
 
-  it('keeps the stuck sync stored while returning the fresh profile of a fast one', async () => {
+  it('returns both stored profiles at once while the stuck sync times out in the background', async () => {
     mockSession();
     const stuck = {
       id: 'rec-stuck', provider: 'instagram', providerAccountId: 'ig-stuck', accountName: 'stuck_handle',
@@ -585,7 +592,8 @@ describe('GET /api/account', () => {
       const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
       expect(body.accounts).toHaveLength(2);
       expect(body.accounts.find((account) => account.username === 'stuck_handle')).toBeDefined();
-      expect(body.accounts.find((account) => account.username === 'fresh_handle')?.profilePictureUrl).toBe('https://x.test/fresh.jpg');
+      expect(body.accounts.find((account) => account.username === 'old_handle')).toBeDefined();
+      expect(body.accounts.find((account) => account.username === 'fresh_handle')).toBeUndefined();
       expect(errorSpy).toHaveBeenCalledWith(
         '[ACCOUNT] Profile sync failed, keeping the stored profile',
         expect.objectContaining({ name: 'TimeoutError', timeoutMs: 15_000 }),

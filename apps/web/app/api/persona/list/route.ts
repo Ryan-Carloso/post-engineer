@@ -50,11 +50,24 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const records = data === null || data === undefined ? [] : data;
   const personaIds = records.map((record) => record.id);
 
+  const photoUrlByPath = new Map<string, Promise<string | undefined>>();
+  const photoUrlPromises = records.map((record) => {
+    const path = record.photo_path;
+    if (path === null || path === '') return Promise.resolve(undefined);
+    let promise = photoUrlByPath.get(path);
+    if (!promise) {
+      promise = signedPhotoUrl(supabase, path);
+      photoUrlByPath.set(path, promise);
+    }
+    return promise;
+  });
+
   let bindingsByPersona: Map<string, PersonaDefaultAccounts> = new Map();
   if (personaIds.length > 0) {
     try {
       bindingsByPersona = await getPersonaDefaultAccountsForPersonas(supabase, personaIds);
     } catch (error) {
+      void Promise.allSettled(photoUrlPromises);
       logger.error('[api/persona/list] persona_default_accounts query failed', error);
       return NextResponse.json(
         { success: false, error: 'Failed to list personas.' },
@@ -64,12 +77,12 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
 
   const personas = await Promise.all(
-    records.map(async (record) => ({
+    records.map(async (record, index) => ({
       id: record.id,
       name: record.name,
       createdAt: record.created_at,
       avatarUrl: toSameOriginAssetPath(record.avatar_url) ?? undefined,
-      photoUrl: await signedPhotoUrl(supabase, record.photo_path),
+      photoUrl: await photoUrlPromises[index],
       aiLabel: record.ai_label === true,
       boundAccounts: bindingsByPersona.get(record.id) ?? emptyPersonaDefaultAccounts(),
     })),

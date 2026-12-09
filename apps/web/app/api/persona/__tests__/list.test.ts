@@ -331,4 +331,101 @@ describe('GET /api/persona/list', () => {
     expect((call?.[1] as Error).message).toBe('no url');
   });
 
+  it('signs a photo_path shared by multiple personas only once', async () => {
+    const sharedPath = `${USER_ID}/shared.png`;
+    const { signed } = mockSupabase({
+      personas: [
+        {
+          id: 'p-1',
+          name: 'Ana',
+          photo_path: sharedPath,
+          avatar_url: null,
+          created_at: '2026-08-29T00:00:00Z',
+        },
+        {
+          id: 'p-2',
+          name: 'Robo',
+          photo_path: sharedPath,
+          avatar_url: null,
+          created_at: '2026-08-29T01:00:00Z',
+        },
+      ],
+      bindings: [],
+    });
+
+    const res = await GET(new Request('http://localhost:3434/api/persona/list'));
+    const body = (await res.json()) as { personas: Array<{ photoUrl?: string }> };
+
+    expect(res.status).toBe(200);
+    expect(signed).toEqual([sharedPath]);
+    expect(body.personas.map((p) => p.photoUrl)).toEqual([
+      `https://supabase.test/signed/${sharedPath}`,
+      `https://supabase.test/signed/${sharedPath}`,
+    ]);
+  });
+
+  it('starts photo signing before the bindings query resolves', async () => {
+    mockAuth();
+    const events: string[] = [];
+    let releaseBindings: () => void = () => undefined;
+    const bindingsGate = new Promise<void>((resolve) => {
+      releaseBindings = resolve;
+    });
+    const photoPath = `${USER_ID}/foto.png`;
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === 'persona_default_accounts') {
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn(async () => {
+                await bindingsGate;
+                events.push('bindings');
+                return { data: [], error: null };
+              }),
+            })),
+          };
+        }
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              order: vi.fn(async () => ({
+                data: [
+                  {
+                    id: 'p-1',
+                    name: 'Ana',
+                    photo_path: photoPath,
+                    avatar_url: null,
+                    created_at: '2026-08-29T00:00:00Z',
+                  },
+                ],
+                error: null,
+              })),
+            })),
+          })),
+        };
+      }),
+      storage: {
+        from: vi.fn(() => ({
+          createSignedUrl: vi.fn(async (path: string) => {
+            events.push('sign');
+            return { data: { signedUrl: `https://supabase.test/signed/${path}` }, error: null };
+          }),
+        })),
+      },
+    };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const responsePromise = GET(new Request('http://localhost:3434/api/persona/list'));
+    await vi.waitFor(() => {
+      expect(events).toContain('sign');
+    });
+    expect(events).not.toContain('bindings');
+
+    releaseBindings();
+    const res = await responsePromise;
+
+    expect(res.status).toBe(200);
+    expect(events.indexOf('sign')).toBeLessThan(events.indexOf('bindings'));
+  });
+
 });

@@ -563,6 +563,14 @@ describe('PostsPage', () => {
     expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(42);
   });
 
+  it('shows the calendar while the schedule and account joins are still loading', () => {
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+    expect(calendarCard()).not.toBeNull();
+    expect(document.querySelector('[data-skeleton-calendar]')).toBeNull();
+  });
+
   it('shows only the calendar until a day is clicked on a wide screen', () => {
     render(<PostsPage />);
     expect(calendarCard()).not.toBeNull();

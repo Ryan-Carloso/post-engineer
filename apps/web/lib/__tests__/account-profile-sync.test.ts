@@ -238,6 +238,15 @@ describe('syncAccountProfile', () => {
     expect(sources.instagram.fetch).not.toHaveBeenCalled();
   });
 
+  it('passes the batched access token to the profile fetch on a stale row', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'new_handle', pictureUrl: null, metadata: {} });
+    const rec = record({}, { profileSyncedAt: STALE });
+    const encrypted = encryptTokens({ access_token: 'batched-token' });
+    await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, tokensById: new Map([[rec.id, encrypted]]) });
+    expect(sources.instagram.fetch).toHaveBeenCalledWith(supabase, 'u1', rec, 'batched-token');
+  });
+
   it('persists a rename and a new picture on a stale row and reports the change', async () => {
     sources.instagram.fetch.mockResolvedValue({
       accountName: 'new_handle',

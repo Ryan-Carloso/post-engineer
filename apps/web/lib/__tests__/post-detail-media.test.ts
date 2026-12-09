@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { resolveCustomThumbnailUrl, resolveSlotMedia, signUploadPreviewUrl } from '../post-detail-media';
+import { resolveCustomThumbnailUrl, resolveSlotMedia, resolveSlotMediaBatch, signUploadPreviewUrl } from '../post-detail-media';
 import { logger } from '../logger';
 import { headR2Object } from '@/lib/storage/r2-objects';
 
@@ -33,6 +33,35 @@ function fakeService(options: { upload?: unknown; signedUrl?: string | null; loo
 }
 
 const UPLOAD_ROW = { media_kind: 'upload', media_ref: 'upload-1', media_content_type: 'video/mp4', status: 'ready' };
+
+function fakeBatchService(options: {
+  uploads?: unknown[];
+  signedUrl?: string;
+  lookupError?: { message: string };
+  throwOnFrom?: boolean;
+} = {}) {
+  const createSignedUrl = vi.fn(async () => ({
+    data: { signedUrl: options.signedUrl ?? 'https://signed.test/video.mp4' },
+    error: null,
+  }));
+  const inFn = vi.fn(async () =>
+    options.lookupError
+      ? { data: null, error: options.lookupError }
+      : { data: options.uploads ?? [], error: null },
+  );
+  const select = vi.fn(() => ({ in: inFn }));
+  const from = vi.fn(() => {
+    if (options.throwOnFrom) throw new Error('boom');
+    return { select };
+  });
+  const storageFrom = vi.fn(() => ({ createSignedUrl }));
+  const service = { from, storage: { from: storageFrom } } as unknown as SupabaseClient;
+  return { service, createSignedUrl, storageFrom, from, select, inFn };
+}
+
+function batchUploadRow(ref: string, status = 'awaiting_approval') {
+  return { media_kind: 'upload', media_ref: ref, media_content_type: 'video/mp4', status };
+}
 
 describe('resolveSlotMedia', () => {
   it('signs the stored file of a ready upload slot for its owner', async () => {
@@ -299,5 +328,129 @@ describe('signUploadPreviewUrl', () => {
   it('returns null for an unknown upload', async () => {
     const { service } = fakeService({});
     expect(await signUploadPreviewUrl(service, 'slot-1', 'user-1', 'missing')).toBeNull();
+  });
+});
+
+describe('resolveSlotMediaBatch', () => {
+  it('fetches unique uploads in one query and signs identical storage paths once', async () => {
+    const { service, from, select, inFn, createSignedUrl } = fakeBatchService({
+      uploads: [
+        { id: 'upload-1', storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'ready' },
+        { id: 'upload-2', storage_path: 'user-1/direct-uploads/upload-2.mp4', user_id: 'user-1', status: 'ready' },
+      ],
+    });
+    const media = await resolveSlotMediaBatch(service, 'user-1', [
+      { slotId: 'slot-1', row: batchUploadRow('upload-1') },
+      { slotId: 'slot-2', row: batchUploadRow('upload-2') },
+      { slotId: 'slot-3', row: batchUploadRow('upload-1') },
+    ]);
+    expect(media).toEqual([
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
+    ]);
+    expect(from).toHaveBeenCalledTimes(1);
+    expect(from).toHaveBeenCalledWith('video_uploads');
+    expect(select).toHaveBeenCalledWith('id, storage_path, user_id, status');
+    expect(inFn).toHaveBeenCalledTimes(1);
+    expect(inFn).toHaveBeenCalledWith('id', ['upload-1', 'upload-2']);
+    expect(createSignedUrl).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves ownership, consumed, missing, invalid and preview-status checks', async () => {
+    const { service, inFn, createSignedUrl } = fakeBatchService({
+      uploads: [
+        { id: 'foreign-1', storage_path: 'other/direct-uploads/x.mp4', user_id: 'someone-else', status: 'ready' },
+        { id: 'consumed-1', storage_path: 'user-1/direct-uploads/c.mp4', user_id: 'user-1', status: 'consumed' },
+        { id: 'failed-consumed-1', storage_path: 'user-1/direct-uploads/f.mp4', user_id: 'user-1', status: 'consumed' },
+        { id: 'invalid-1', user_id: 'user-1', status: 'ready' },
+        { id: 'expired-1', storage_path: 'user-1/direct-uploads/e.mp4', user_id: 'user-1', status: 'ready' },
+      ],
+    });
+    const media = await resolveSlotMediaBatch(service, 'user-1', [
+      { slotId: 'slot-foreign', row: batchUploadRow('foreign-1') },
+      { slotId: 'slot-consumed', row: batchUploadRow('consumed-1') },
+      {
+        slotId: 'slot-failed',
+        row: { ...batchUploadRow('failed-consumed-1', 'failed'), media_expires_at: '2030-01-01T00:00:00.000Z' },
+      },
+      { slotId: 'slot-invalid', row: batchUploadRow('invalid-1') },
+      { slotId: 'slot-missing', row: batchUploadRow('missing-1') },
+      { slotId: 'slot-expired', row: batchUploadRow('expired-1', 'expired') },
+      {
+        slotId: 'slot-traversal',
+        row: {
+          media_kind: 'image',
+          media_ref: 'scheduled-media/user-1/../user-2/x.jpg',
+          media_content_type: 'image/jpeg',
+          status: 'awaiting_approval',
+        },
+      },
+    ]);
+    expect(media?.map((entry) => entry?.url)).toEqual([
+      null,
+      null,
+      'https://signed.test/video.mp4',
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(inFn).toHaveBeenCalledWith('id', ['foreign-1', 'consumed-1', 'failed-consumed-1', 'invalid-1', 'missing-1']);
+    expect(createSignedUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('signs duplicate image refs once and skips the upload query when there are no uploads', async () => {
+    const { service, from, createSignedUrl, storageFrom } = fakeBatchService({});
+    const imageRow = {
+      media_kind: 'image',
+      media_ref: 'scheduled-media/user-1/pic.jpg',
+      media_content_type: 'image/jpeg',
+      status: 'awaiting_approval',
+    };
+    const media = await resolveSlotMediaBatch(service, 'user-1', [
+      { slotId: 'slot-1', row: imageRow },
+      { slotId: 'slot-2', row: { ...imageRow } },
+      { slotId: 'slot-3', row: { media_kind: null, media_ref: null, media_content_type: null, status: 'awaiting_approval' } },
+    ]);
+    expect(media).toEqual([
+      { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' },
+      { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' },
+      null,
+    ]);
+    expect(from).not.toHaveBeenCalled();
+    expect(storageFrom).toHaveBeenCalledTimes(1);
+    expect(storageFrom).toHaveBeenCalledWith('uploads');
+    expect(createSignedUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('returns url-null media instead of throwing when the batched lookup fails', async () => {
+    vi.mocked(logger.warn).mockClear();
+    const failing = fakeBatchService({ lookupError: { message: 'db down' } });
+    const failed = await resolveSlotMediaBatch(failing.service, 'user-1', [
+      { slotId: 'slot-1', row: batchUploadRow('upload-1') },
+      { slotId: 'slot-2', row: batchUploadRow('upload-2') },
+    ]);
+    expect(failed).toEqual([
+      { kind: 'upload', url: null, contentType: 'video/mp4' },
+      { kind: 'upload', url: null, contentType: 'video/mp4' },
+    ]);
+    expect(failing.inFn).toHaveBeenCalledTimes(1);
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] media upload lookup failed', {
+      slotId: 'slot-1',
+      error: 'db down',
+    });
+
+    vi.mocked(logger.warn).mockClear();
+    const throwing = fakeBatchService({ throwOnFrom: true });
+    const thrown = await resolveSlotMediaBatch(throwing.service, 'user-1', [
+      { slotId: 'slot-1', row: batchUploadRow('upload-1') },
+    ]);
+    expect(thrown).toEqual([{ kind: 'upload', url: null, contentType: 'video/mp4' }]);
+    expect(throwing.createSignedUrl).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] media preview lookup failed', {
+      slotId: 'slot-1',
+      error: 'boom',
+    });
   });
 });
