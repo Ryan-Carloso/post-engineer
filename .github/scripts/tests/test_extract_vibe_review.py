@@ -51,3 +51,21 @@ def test_normalizes_bold_verdict(tmp_path):
     assert result.returncode == 0
     assert dest.read_text().endswith("\nVerdict: REQUEST_CHANGES\n")
     assert "**Verdict" not in dest.read_text()
+
+
+def test_skips_tool_call_turn_with_null_content(tmp_path):
+    payload = [
+        message("user", "prompt"),
+        {"role": "assistant", "content": None},
+        {"role": "assistant", "content": [{"type": "tool_use", "name": "read_file"}]},
+        message("assistant", "review body\n\nVerdict: APPROVE"),
+    ]
+    result, dest = run(payload, tmp_path)
+    assert result.returncode == 0
+    assert dest.read_text().endswith("Verdict: APPROVE\n")
+
+
+def test_empty_message_list_is_value_error_not_type_error(tmp_path):
+    result, dest = run([], tmp_path)
+    assert result.returncode == 1
+    assert not dest.exists()

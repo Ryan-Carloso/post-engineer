@@ -13,10 +13,16 @@ def extract(payload: object) -> str:
     for entry in payload:
         if not isinstance(entry, dict) or entry.get("role") != "assistant":
             continue
+        content = entry.get("content") or []
+        if not isinstance(content, list):
+            continue
         parts = [
             part["text"]
-            for part in entry.get("content", [])
-            if isinstance(part, dict) and part.get("type") == "text" and part.get("text")
+            for part in content
+            if isinstance(part, dict)
+            and part.get("type") == "text"
+            and isinstance(part.get("text"), str)
+            and part["text"]
         ]
         if parts:
             texts.append("\n".join(parts))
