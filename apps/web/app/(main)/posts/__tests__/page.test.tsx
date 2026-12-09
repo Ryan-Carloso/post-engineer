@@ -517,12 +517,13 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.accountEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows the skeleton, not a flash of the month state, while the "any post" read loads', () => {
+  it('keeps the calendar up instead of a blank month while the "any post" read loads', () => {
     mockQueries({ range: [] });
     vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, refetch: vi.fn() } as never);
     render(<PostsPage />);
 
-    expect(document.querySelector('[data-boneyard="posts-calendar"]')).toHaveAttribute('aria-busy', 'true');
+    expect(document.querySelector('[data-boneyard-overlay]')).toBeNull();
+    expect(calendarCard()).not.toBeNull();
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 

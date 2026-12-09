@@ -28,6 +28,13 @@ import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 import { mapWithConcurrency } from '@/lib/concurrency';
+import {
+  accountsProviders,
+  PIPELINE_PREVIEW_STATUSES,
+  POST_COLUMNS,
+  toPost,
+  type StoredPost,
+} from '@/lib/pipeline-post-view';
 
 const PIPELINE_MEDIA_CONCURRENCY = 8;
 
@@ -108,32 +115,6 @@ function boundedText(value: unknown, max: number, label: string, required: boole
   if (trimmed.length > max) return { ok: false, error: `${label} is too long.` };
   return { ok: true, value: trimmed };
 }
-
-interface StoredPost {
-  id: string;
-  title: string | null;
-  description: string | null;
-  youtube_tags: string[] | null;
-  youtube_privacy: string | null;
-  pipeline_status: string | null;
-  pipeline_error: string | null;
-  script: string | null;
-  rejected_reason: string | null;
-  slot_at: string;
-  status: string;
-  schedule_id: string;
-  created_by_api_key_id: string | null;
-  updated_by_api_key_id: string | null;
-  media_kind: string | null;
-  media_ref: string | null;
-  media_content_type: string | null;
-  thumbnail_upload_id: string | null;
-}
-
-const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
-
-const POST_COLUMNS =
-  'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';
 
 async function personaOfSchedule(
   supabase: SupabaseClient,
@@ -235,45 +216,6 @@ export async function createPipelinePost(
   return {
     ok: true,
     value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null, null),
-  };
-}
-
-function accountsProviders(accounts: ReturnType<typeof emptyPersonaDefaultAccounts>): string[] {
-  return Object.entries(accounts).flatMap(([provider, ids]) => (ids.length > 0 ? [provider] : []));
-}
-
-function toPost(
-  row: StoredPost,
-  personaId: string | null,
-  personaName: string | null,
-  providers: string[],
-  keyName: string | null,
-  movedByKeyName: string | null,
-  mediaUrl: string | null,
-  thumbnailUrl: string | null,
-): PipelinePost {
-  const status = isPipelineStatus(row.pipeline_status) ? row.pipeline_status : 'prompt';
-  return {
-    id: row.id,
-    title: row.title,
-    description: row.description ?? null,
-    pipelineStatus: status,
-    pipelineError: row.pipeline_error,
-    script: row.script,
-    rejectedReason: row.rejected_reason,
-    slotAt: row.slot_at,
-    status: row.status,
-    personaId,
-    personaName,
-    providers,
-    createdByKeyId: row.created_by_api_key_id,
-    createdByKeyName: keyName,
-    lastMovedByKeyName: movedByKeyName,
-    mediaKind: row.media_kind,
-    mediaRef: row.media_ref,
-    mediaUrl,
-    thumbnailUploadId: row.thumbnail_upload_id,
-    thumbnailUrl,
   };
 }
 

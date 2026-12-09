@@ -31,8 +31,8 @@ describe('route loading screens', () => {
       expect(host).not.toBeNull();
       expect(host).toHaveAttribute('aria-busy', 'true');
       const bones = host?.querySelectorAll('[data-boneyard-overlay] > div > div').length ?? 0;
-      const fallback = host?.querySelector(`[data-route-loading="${route}"]`);
-      expect(bones > 0 || fallback !== null).toBe(true);
+      expect(bones).toBeGreaterThan(0);
+      expect(host?.querySelector(`[data-route-loading="${route}"]`)).toBeNull();
     });
   }
 });

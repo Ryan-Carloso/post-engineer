@@ -225,7 +225,7 @@ export default function PostsPage() {
 
       <div className="mt-4 sm:mt-6">
         <div className="min-w-0 flex-1">
-          <BoneyardSkeleton name="posts-calendar" loading={isLoading} fallback={<CalendarLoadingSkeleton weeks={monthWeeks} />}>
+          <BoneyardSkeleton name="posts-calendar" loading={rangeQuery.isLoading} fallback={<CalendarLoadingSkeleton weeks={monthWeeks} />}>
             {rangeQuery.isLoading ? null : (
               <div className="flex flex-col">
                 <div className="min-w-0">

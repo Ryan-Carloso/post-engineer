@@ -4,7 +4,7 @@ export async function mapWithConcurrency<Input, Output>(
   run: (item: Input, index: number) => Promise<Output>,
 ): Promise<Output[]> {
   const size = Math.min(Math.max(1, limit), items.length);
-  const results: Output[] = new Array<Output>(items.length);
+  const results = Array.from<Output>({ length: items.length });
   if (items.length === 0) return results;
   let next = 0;
   async function worker(): Promise<void> {
