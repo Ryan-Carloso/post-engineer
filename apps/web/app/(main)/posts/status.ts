@@ -65,13 +65,13 @@ export function calendarGroupOf(status: string): CalendarGroup {
 }
 
 export const CALENDAR_GROUP_PILL: Record<CalendarGroup, string> = {
-  failed: 'bg-red-500 text-black',
-  published: 'bg-green-500 text-black',
-  inProgress: 'bg-sky-400 text-black',
-  awaitingApproval: 'bg-amber-400 text-black',
-  scheduled: 'bg-secondary text-muted-foreground',
-  expired: 'bg-secondary text-muted-foreground',
-  paused: 'bg-secondary text-muted-foreground',
+  failed: 'bg-destructive-soft text-destructive',
+  published: 'bg-success-soft text-success',
+  inProgress: 'bg-info-soft text-info',
+  awaitingApproval: 'bg-warning-soft text-warning',
+  scheduled: 'bg-line text-ink-soft',
+  expired: 'bg-line text-muted-foreground',
+  paused: 'bg-sunken text-ink-soft',
 };
 
 export const CALENDAR_GROUP_KEY: Record<CalendarGroup, TranslationKey> = {
