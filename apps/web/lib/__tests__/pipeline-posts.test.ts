@@ -1079,3 +1079,91 @@ describe('pipeline error branches', () => {
     expect(result.value.lastMovedByKeyName).toBeNull();
   });
 });
+
+describe('pipeline persona scope edges', () => {
+  const EMPTY_SCOPE_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: [] };
+  const UNRESTRICTED_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null };
+  const UNRESTRICTED_YOLO_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null, approvalMode: 'yolo' };
+
+  it('answers 403 when a key with an empty persona list creates a post', async () => {
+    const result = await createPipelinePost(makeSupabase(tables()), EMPTY_SCOPE_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+    });
+    expect(result).toEqual({
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access persona persona-1.',
+        code: 'persona_scope_denied',
+        personaId: 'persona-1',
+      },
+    });
+  });
+
+  it('lets an unrestricted key create a post for any persona and records the key', async () => {
+    const log = journal();
+    const result = await createPipelinePost(makeSupabase(tables(), { journal: log }), UNRESTRICTED_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+    });
+    expect(result.ok).toBe(true);
+    const scheduleInsert = log.inserts.find((entry) => entry.table === 'schedules');
+    expect(scheduleInsert?.values).toMatchObject({ persona_id: 'persona-1' });
+    const postInsert = log.inserts.find((entry) => entry.table === 'scheduled_posts');
+    expect(postInsert?.values).toMatchObject({ created_by_api_key_id: 'key-2' });
+  });
+
+  it('answers 403 when a key with an empty persona list moves a post', async () => {
+    const result = await updatePipelinePost(
+      makeSupabase(tables([postRow({ pipeline_status: 'prompt', script: null })])),
+      EMPTY_SCOPE_CALLER,
+      'post-1',
+      { status: 'script_awaiting_approval', script: 'Hello.' },
+    );
+    expect(result).toEqual({
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access persona persona-1.',
+        code: 'persona_scope_denied',
+        personaId: 'persona-1',
+      },
+    });
+  });
+
+  it('lists every persona for an unrestricted key', async () => {
+    const store = tables([
+      postRow({ id: 'post-1', schedule_id: 'sched-1' }),
+      postRow({ id: 'post-2', schedule_id: 'sched-2', media_kind: null, media_ref: null, media_content_type: null }),
+    ]);
+    const result = await listPipelinePosts(makeSupabase(store), UNRESTRICTED_CALLER, {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.posts.map((post) => post.id)).toEqual(['post-1', 'post-2']);
+  });
+
+  it('holds publish-now for an unrestricted approval key', async () => {
+    const store = tables();
+    const result = await updatePipelinePost(makeSupabase(store), UNRESTRICTED_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.status).toBe('awaiting_approval');
+  });
+
+  it('schedules straight to ready for an unrestricted yolo key', async () => {
+    const store = tables();
+    const result = await updatePipelinePost(makeSupabase(store), UNRESTRICTED_YOLO_CALLER, 'post-1', {
+      status: 'scheduled',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.status).toBe('ready');
+    expect(store.scheduled_posts[0]?.status).toBe('ready');
+  });
+});

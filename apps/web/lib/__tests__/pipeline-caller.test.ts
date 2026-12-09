@@ -37,6 +37,33 @@ describe('pipelineCaller', () => {
     expect(caller.ok && caller.value.approvalMode).toBe('approval');
   });
 
+  it('keeps an explicit empty persona list as reaching no persona', () => {
+    const caller = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [], approvalMode: 'yolo' });
+    expect(caller.ok).toBe(true);
+    if (!caller.ok) return;
+    expect(caller.value.personaIds).toEqual([]);
+    expect(caller.value.approvalMode).toBe('yolo');
+    expect(caller.value.keyId).toBe(KEY_ID);
+    expect(caller.value.isApiKey).toBe(true);
+  });
+
+  it('rejects an API key whose key id is not a string', () => {
+    const rejected = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: 42 as unknown as string });
+    expect(rejected.ok).toBe(false);
+    if (rejected.ok) return;
+    expect(rejected.failure.status).toBe(403);
+    expect(rejected.failure.error).toBe('API key is required.');
+    expect(rejected).toEqual({ ok: false, failure: { status: 403, error: 'API key is required.' } });
+  });
+
+  it('carries several personas and a yolo mode through untouched', () => {
+    const caller = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID, 'persona-2'], approvalMode: 'yolo' });
+    expect(caller.ok).toBe(true);
+    if (!caller.ok) return;
+    expect(caller.value.personaIds).toEqual([PERSONA_ID, 'persona-2']);
+    expect(caller.value.approvalMode).toBe('yolo');
+  });
+
   it('rejects an API key call without a key id', () => {
     expect(pipelineCaller({ userId: 'user-1', isApiKey: true })).toEqual({
       ok: false,

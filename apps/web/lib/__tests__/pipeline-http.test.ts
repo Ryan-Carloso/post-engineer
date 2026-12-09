@@ -33,4 +33,13 @@ describe('pipelineFailureResponse', () => {
     expect(response.status).toBe(400);
     expect((await response.json()) as Record<string, unknown>).toEqual({ success: false, error: 'title is required.' });
   });
+
+  it('renders a 409 without persona fields', async () => {
+    const response = pipelineFailureResponse({ status: 409, error: 'That status change is not allowed.' });
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as Record<string, unknown>;
+    expect(body).toEqual({ success: false, error: 'That status change is not allowed.' });
+    expect(body.code).toBeUndefined();
+    expect(body.personaId).toBeUndefined();
+  });
 });

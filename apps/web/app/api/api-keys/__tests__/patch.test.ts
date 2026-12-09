@@ -355,6 +355,74 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect((await response.json()).success).toBe(false);
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
+  it('scopes the key to several personas and checks them all at once', async () => {
+    const { update, personaIn } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      ownedPersonaIds: [PERSONA_A, PERSONA_B],
+      updated: updatedRow({ persona_ids: [PERSONA_A, PERSONA_B] }),
+    });
+    const response = await call({ personaIds: [PERSONA_A, PERSONA_B] });
+    expect(response.status).toBe(200);
+    expect(personaIn).toHaveBeenCalledWith('id', [PERSONA_A, PERSONA_B]);
+    expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A, PERSONA_B] });
+  });
+
+  it('trims the name before saving', async () => {
+    const { update } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow({ name: 'Renamed Agent' }),
+    });
+    const response = await call({ name: '  Renamed Agent  ' });
+    expect(response.status).toBe(200);
+    expect(update).toHaveBeenCalledWith({ name: 'Renamed Agent' });
+  });
+
+  it('keeps the stored scope when only the name changes', async () => {
+    const { update, personaIn } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow({ name: 'Only Name' }),
+    });
+    const response = await call({ name: 'Only Name' });
+    expect(response.status).toBe(200);
+    expect(personaIn).not.toHaveBeenCalled();
+    expect(update).toHaveBeenCalledWith({ name: 'Only Name' });
+  });
+
+  it('answers 409 and never checks personas when the key is revoked', async () => {
+    const { update, personaIn } = installSupabase({
+      existing: { id: KEY_ID, revoked_at: '2026-09-19T10:00:00.000Z' },
+    });
+    const response = await call({ personaIds: [PERSONA_A] });
+    expect(response.status).toBe(409);
+    expect(personaIn).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 without checking personas when a scope change targets a missing key', async () => {
+    const { update, personaIn } = installSupabase({ existing: null });
+    const response = await call({ personaIds: [PERSONA_A] });
+    expect(response.status).toBe(404);
+    expect(personaIn).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it('serializes an unknown stored approval mode as approval', async () => {
+    installSupabase({
+      existing: { id: KEY_ID, revoked_at: null },
+      updated: updatedRow({ approval_mode: 'sometimes' }),
+    });
+    const response = await call({ approvalMode: 'yolo' });
+    expect(response.status).toBe(200);
+    expect((await response.json()).key.approvalMode).toBe('approval');
+  });
+
+  it('rejects a personaIds array mixing a valid id and a blank string', async () => {
+    const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
+    const response = await call({ personaIds: [PERSONA_A, ''] });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('personaIds must contain only valid persona IDs.');
+    expect(update).not.toHaveBeenCalled();
+  });
 });
 
 describe('PATCH /api/api-keys/[id] rate limiting', () => {

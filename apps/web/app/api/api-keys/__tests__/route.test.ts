@@ -745,3 +745,192 @@ describe('POST /api/api-keys rate limiting', () => {
     expect(blocked.status).toBe(429);
   });
 });
+
+describe('POST /api/api-keys persona scope and approval mode', () => {
+  const PERSONA_A = '11111111-1111-4111-8111-111111111111';
+  const PERSONA_B = '22222222-2222-4222-8222-222222222222';
+  let userCounter = 0;
+
+  function nextUser(): string {
+    userCounter += 1;
+    return `scope-user-${userCounter}`;
+  }
+
+  function session(): void {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: nextUser(), accessToken: 'token' },
+      error: null,
+    });
+  }
+
+  function createStore(options: { data?: Record<string, unknown> | null; error?: unknown; ownedIds?: string[]; personasError?: unknown } = {}) {
+    const inserted = {
+      id: 'key-new-id',
+      name: 'Agent',
+      key_prefix: 'pe_live_12345678...',
+      persona_ids: null,
+      approval_mode: 'approval',
+      created_at: '2026-09-18T10:00:00.000Z',
+      ...options.data,
+    };
+    const insert = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        single: vi.fn(async () => ({ data: options.data === null ? null : inserted, error: options.error ?? null })),
+      }),
+    });
+    const personaIn = vi.fn(async () => ({
+      data: (options.ownedIds ?? []).map((id) => ({ id })),
+      error: options.personasError ?? null,
+    }));
+    const supabase = {
+      from: vi.fn((table: string) => {
+        if (table === 'personas') return { select: () => ({ eq: () => ({ in: personaIn }) }) };
+        return { insert };
+      }),
+    };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(supabase as unknown as SupabaseClient);
+    return { insert, personaIn };
+  }
+
+  let ipCounter = 0;
+
+  function create(body: unknown): Promise<Response> {
+    ipCounter += 1;
+    return POST(
+      new Request('http://localhost:3434/api/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `10.251.0.${ipCounter}` },
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session();
+  });
+
+  it('falls back to the default name when the name is blank', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: '   ' });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Default API Key' }));
+  });
+
+  it('trims the name before saving', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: '  Agent  ' });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
+  });
+
+  it('creates a yolo key that publishes without approval', async () => {
+    const { insert } = createStore({ data: { approval_mode: 'yolo' } });
+    const response = await create({ name: 'Yolo', approvalMode: 'yolo' });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'yolo' }));
+    expect((await response.json()).approvalMode).toBe('yolo');
+  });
+
+  it('treats a null approvalMode as approval', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: 'Agent', approvalMode: null });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'approval' }));
+  });
+
+  it('sends an unrestricted scope when personaIds is null', async () => {
+    const { insert, personaIn } = createStore();
+    const response = await create({ name: 'Agent', personaIds: null });
+    expect(response.status).toBe(201);
+    expect(personaIn).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ persona_ids: null }));
+  });
+
+  it('rejects duplicate personaIds that all belong to the user', async () => {
+    const { insert } = createStore({ ownedIds: [PERSONA_A] });
+    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, PERSONA_A] });
+    expect(response.status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a personaIds array holding a non-string', async () => {
+    const { insert } = createStore({ ownedIds: [PERSONA_A] });
+    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, 5] });
+    expect(response.status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a null name', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: null });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('name must be text.');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('ignores unknown body fields', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: 'Agent', scopes: ['publish'] });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
+  });
+
+  it('answers 500 when the insert returns no row', async () => {
+    createStore({ data: null });
+    const response = await create({ name: 'Agent' });
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe('Failed to create API key.');
+  });
+
+  it('returns an empty list when the user has no keys', async () => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: vi.fn(() => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) })),
+    } as unknown as SupabaseClient);
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.success).toBe(true);
+    expect(body.keys).toEqual([]);
+  });
+
+  it('serializes a stored scope that is not an array as every persona', async () => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            order: async () => ({ data: [{ id: 'key-1', name: 'Agent', key_prefix: 'pe_live_1...', persona_ids: 'oops', approval_mode: 'sometimes', created_at: '2026-09-18T10:00:00.000Z', last_used_at: null, revoked_at: null }], error: null }),
+          }),
+        }),
+      })),
+    } as unknown as SupabaseClient);
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.success).toBe(true);
+    expect(data.keys).toHaveLength(1);
+    expect(data.keys[0].personaIds).toBeNull();
+    expect(data.keys[0].approvalMode).toBe('approval');
+  });
+
+  it('scopes the list query to the signed-in user', async () => {
+    const eq = vi.fn(() => ({ order: async () => ({ data: [], error: null }) }));
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: vi.fn(() => ({ select: () => ({ eq }) })),
+    } as unknown as SupabaseClient);
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: 'list-owner', accessToken: 'token' },
+      error: null,
+    });
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('user_id', 'list-owner');
+  });
+
+  it('answers 500 when the persona ownership query fails before the insert', async () => {
+    const { insert } = createStore({ ownedIds: [PERSONA_A], personasError: { message: 'db down' } });
+    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, PERSONA_B] });
+    expect(response.status).toBe(500);
+    expect(insert).not.toHaveBeenCalled();
+  });
+});

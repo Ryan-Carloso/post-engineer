@@ -108,4 +108,17 @@ describe('checkPromptVersion', () => {
     expect(await checkPromptVersion(db.client, { versionId: VERSION, userId: USER, auth: AUTHOR_KEY })).toBe('ok');
     expect(db.calls).not.toContain(`user_prompts:eq id=${PROMPT}`);
   });
+
+  it('accepts an official version for a persona-scoped key without reading user_prompts', async () => {
+    const db = fakeDb({ prompt_versions: version({ source: 'official', owner_id: null, prompt_id: null }) });
+    expect(await checkPromptVersion(db.client, { versionId: VERSION, userId: USER, auth: AUTHOR_KEY })).toBe('ok');
+    expect(db.calls.some((call) => call.startsWith('user_prompts'))).toBe(false);
+  });
+
+  it('reports a failed visibility lookup for a persona-scoped key', async () => {
+    const error = { message: 'boom' };
+    const db = fakeDb({ prompt_versions: version({}), user_prompts: { data: null, error } });
+    expect(await checkPromptVersion(db.client, { versionId: VERSION, userId: USER, auth: AUTHOR_KEY })).toBe('error');
+    expect(loggerError).toHaveBeenCalledWith('[prompt-version-check] prompt visibility lookup failed', error, { versionId: VERSION });
+  });
 });

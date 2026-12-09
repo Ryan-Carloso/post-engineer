@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import {
+  isPipelineStatus,
   PIPELINE_SCRIPT_MAX,
   PIPELINE_STATUSES,
   pipelineColumn,
@@ -12,6 +13,7 @@ import {
 
 const root = findRepoRoot(import.meta.url);
 const migration = readFileSync(join(root, 'supabase/migrations/105_pipeline-persona-permissions.sql'), 'utf8');
+const scopeMigration = readFileSync(join(root, 'supabase/migrations/117_api-key-persona-scope-only.sql'), 'utf8');
 
 describe('pipeline status moves', () => {
   it('lets any caller with the persona reach the script stage', () => {
@@ -44,6 +46,29 @@ describe('pipeline status moves', () => {
     expect(pipelineColumn('script_awaiting_approval')).toBe('script');
     expect(pipelineColumn('video_generating')).toBe('video');
     expect(pipelineColumn('scheduled')).toBe('scheduled');
+  });
+
+  it('groups every status into a known column', () => {
+    for (const status of PIPELINE_STATUSES) {
+      expect(['prompt', 'script', 'video', 'scheduled']).toContain(pipelineColumn(status));
+    }
+    expect(pipelineColumn('rejected')).toBe('prompt');
+    expect(pipelineColumn('video_awaiting_approval')).toBe('video');
+  });
+
+  it('accepts only known pipeline statuses', () => {
+    expect(isPipelineStatus('scheduled')).toBe(true);
+    expect(isPipelineStatus('video_generating')).toBe(true);
+    expect(isPipelineStatus('done')).toBe(false);
+    expect(isPipelineStatus(null)).toBe(false);
+    expect(isPipelineStatus(7)).toBe(false);
+  });
+
+  it('refuses sideways moves between the approval columns', () => {
+    expect(pipelineStatusMove('script_awaiting_approval', 'scheduled')).toBeNull();
+    expect(pipelineStatusMove('video_generating', 'scheduled')).toBeNull();
+    expect(pipelineStatusMove('scheduled', 'video_awaiting_approval')).toBeNull();
+    expect(pipelineStatusMove('scheduled', 'rejected')).toBeNull();
   });
 });
 
@@ -83,5 +108,11 @@ describe('pipeline migration', () => {
     for (const status of PIPELINE_STATUSES) expect(migration).toContain(`'${status}'`);
     expect(migration).toContain(String(PIPELINE_SCRIPT_MAX));
     expect(migration).toContain('enable row level security');
+  });
+
+  it('replaces per-persona permissions with persona ids and one key mode', () => {
+    expect(scopeMigration).toContain('drop table if exists public.api_key_persona_permissions');
+    expect(scopeMigration).toContain('persona_ids');
+    expect(scopeMigration).not.toContain('create table');
   });
 });

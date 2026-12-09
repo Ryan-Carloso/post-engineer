@@ -114,3 +114,50 @@ describe('API key without personas', () => {
     expect(db.rows[0].body).toBe('first text');
   });
 });
+
+describe('prompt authoring validation', () => {
+  beforeEach(() => {
+    loggerError.mockReset();
+  });
+
+  it('answers 400 when the title carries no letter or digit', async () => {
+    setup([PERSONA]);
+    const response = await createPrompt(request('/api/prompts', 'POST', { title: '!!!', prompt: 'text' }));
+    expect(response.status).toBe(400);
+    expect(((await response.json()) as { field: string }).field).toBe('title');
+  });
+
+  it('rejects a body that is not JSON', async () => {
+    setup([PERSONA]);
+    const response = await createPrompt(
+      new Request('https://post-engineer.test/api/prompts', {
+        method: 'POST',
+        headers: { authorization: 'Bearer pe_test', 'content-type': 'application/json' },
+        body: 'not json',
+      }),
+    );
+    expect(response.status).toBe(400);
+  });
+
+  it('answers 404 when editing a prompt that does not exist', async () => {
+    setup([PERSONA], [mine]);
+    const response = await patchPrompt(request('/api/prompts/missing', 'PATCH', { prompt: 'text' }), slug('missing'));
+    expect(response.status).toBe(404);
+  });
+
+  it('answers 409 when restoring an old version with a stale expected version', async () => {
+    setup([PERSONA], [mine]);
+    expect((await patchPrompt(request('/api/prompts/mine', 'PATCH', { prompt: 'second text' }), slug('mine'))).status).toBe(200);
+    const stale = await restoreVersion(request('/api/prompts/mine/versions/1/restore', 'POST', { expectedCurrentVersion: 1 }), {
+      params: Promise.resolve({ slug: 'mine', version: '1' }),
+    });
+    expect(stale.status).toBe(409);
+  });
+
+  it('serves a public community prompt to a key without personas', async () => {
+    setup([], [{ owner_id: BOB, slug: 'bobs', title: 'Bobs', body: 'public body', visibility: 'public' }]);
+    const response = await getPrompt(request('/api/prompts/bobs'), slug('bobs'));
+    expect(response.status).toBe(200);
+    expect(((await response.json()) as { prompt: { source: string } }).prompt.source).toBe('community');
+  });
+});
