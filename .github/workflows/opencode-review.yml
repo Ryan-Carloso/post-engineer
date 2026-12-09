@@ -403,7 +403,7 @@ jobs:
 
       - name: Verify review grounding
         id: grounding
-        if: steps.check.outputs.has_key == 'true' && (steps.vibe.outputs.vibe_ok == 'true' || steps.review.outcome == 'success')
+        if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
         run: |
           set -euo pipefail
           set +e
@@ -479,7 +479,7 @@ jobs:
             attempt-*.stderr.txt
 
       - name: Post review as a new PR comment
-        if: steps.check.outputs.has_key == 'true' && (steps.vibe.outputs.vibe_ok == 'true' || steps.review.outcome == 'success')
+        if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}

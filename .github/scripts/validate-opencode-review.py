@@ -344,7 +344,15 @@ def main() -> int:
     )
     check(
         "model diff omits images",
-        "':(exclude,glob)**/*.png'" in text,
+        all(
+            "':(exclude,glob)**/*%s'" % ext in text
+            for ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
+        ),
+    )
+    check(
+        "vibe review posting is not gated on fallback keys",
+        text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 2,
+        "grounding and post-comment steps must run on the Mistral key alone",
     )
 
     check("review marker defined", "<!-- opencode-review -->" in text)

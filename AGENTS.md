@@ -22,3 +22,7 @@ Every POST/PATCH/PUT route that reads a body validates it at entry (zod schema `
 ## Vibe reviewer runs bounded and tool-free
 
 The Vibe CI reviewer gets the full diff in its prompt, so it must answer directly: `--max-turns 5`, `--thinking low`, and an explicit do-not-use-tools instruction. With 30 turns and `read_file` available, DeepSeek wandered the repo and hit the 600s time-limit with no verdict (PR #978, run 48349441015); bounded, the same prompt finished in ~3 minutes. A normalization test must assert the normalized form exactly (endswith / absence of the unnormalized form), never a substring the raw input already contains.
+
+## Reviewer gates name their own key
+
+Every step that consumes a reviewer's output gates on that reviewer's own key output (`has_mistral_key` for Vibe), never on a shared/fallback gate like `has_key` — even when the shared gate happens to be always-true today. A validator check named for a property must assert every instance of that property (all image exclusions, not just `.png`).
