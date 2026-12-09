@@ -11,6 +11,7 @@ import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
+import { reachableStatusesFrom } from '@/lib/contracts/slot-lifecycle';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/retry';
 
@@ -48,6 +49,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
       route: ROUTE,
       code: ERROR_CODES.SLOT_NOT_RETRYABLE,
       metadata: { status: owned.slot.status },
+      extra: { status: owned.slot.status, canTransitionTo: reachableStatusesFrom(owned.slot.status) },
     });
   }
   if (data === 'media_expired') {

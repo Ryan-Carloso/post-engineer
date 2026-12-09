@@ -8,6 +8,7 @@ import {
   SlotDetailSchema,
   SlotMediaSchema,
 } from './posts.js';
+import { SLOT_STATUSES } from './slot-lifecycle.js';
 
 export const ScheduleRowSchema = z.object({
   id: z.string(),
@@ -67,16 +68,7 @@ export function parseStatusLimit(value: string | null): number {
 
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
-export const RANGE_STATUSES = [
-  'pending',
-  'ready',
-  'awaiting_approval',
-  'publishing',
-  'published',
-  'failed',
-  'expired',
-  'cancelled',
-] as const;
+export const RANGE_STATUSES = SLOT_STATUSES;
 
 type RangeParseResult =
   | { kind: 'none' }
@@ -126,16 +118,7 @@ export function hasExplicitOffset(value: string): boolean {
 const StatusSlotSchema = z.object({
   id: z.string(),
   slot_at: z.string(),
-  status: z.enum([
-    'pending',
-    'ready',
-    'awaiting_approval',
-    'publishing',
-    'published',
-    'failed',
-    'expired',
-    'cancelled',
-  ]),
+  status: z.enum(SLOT_STATUSES),
   pipeline_status: z.string().nullable().optional(),
   title: z.string().nullable(),
   description: z.string().nullable().optional(),

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import {
   isPipelineStatus,
+  PIPELINE_LIFECYCLE,
   PIPELINE_SCRIPT_MAX,
   PIPELINE_STATUSES,
   pipelineColumn,
@@ -114,5 +115,31 @@ describe('pipeline migration', () => {
     expect(scopeMigration).toContain('drop table if exists public.api_key_persona_permissions');
     expect(scopeMigration).toContain('persona_ids');
     expect(scopeMigration).not.toContain('create table');
+  });
+});
+
+describe('pipeline lifecycle and permission rules agree', () => {
+  it('has a permission rule for every legal move', () => {
+    for (const { from, to } of PIPELINE_LIFECYCLE.transitions()) {
+      expect(pipelineStatusMove(from, to), `rule for ${from} -> ${to}`).not.toBeNull();
+    }
+  });
+
+  it('refuses every move the lifecycle does not declare', () => {
+    for (const from of PIPELINE_STATUSES) {
+      for (const to of PIPELINE_STATUSES) {
+        if (from === to || PIPELINE_LIFECYCLE.canTransition(from, to)) continue;
+        expect(pipelineStatusMove(from, to), `${from} -> ${to}`).toBeNull();
+      }
+    }
+  });
+
+  it('refuses every move onto itself, even a legal one', () => {
+    for (const status of PIPELINE_STATUSES) expect(pipelineStatusMove(status, status)).toBeNull();
+  });
+
+  it('ends at scheduled', () => {
+    expect(PIPELINE_LIFECYCLE.isTerminal('scheduled')).toBe(true);
+    expect(PIPELINE_LIFECYCLE.nextStates('scheduled')).toEqual([]);
   });
 });

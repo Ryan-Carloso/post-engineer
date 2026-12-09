@@ -1,6 +1,6 @@
-import { PIPELINE_STATUSES, type PipelineStatus } from '@/lib/contracts/pipeline';
+import { PIPELINE_LIFECYCLE, PIPELINE_STATUSES, type PipelineStatus } from '@/lib/contracts/pipeline';
 
-export { PIPELINE_STATUSES, type PipelineStatus };
+export { PIPELINE_LIFECYCLE, PIPELINE_STATUSES, type PipelineStatus };
 
 export const PIPELINE_SCRIPT_MAX = 20_000;
 export const PIPELINE_ERROR_MAX = 1_000;
@@ -37,19 +37,36 @@ export function pipelineColumn(status: PipelineStatus): PipelineColumn {
 
 export type PipelineStatusMove = 'allowed' | 'owner' | null;
 
+const MOVE_PERMISSION: Record<string, Exclude<PipelineStatusMove, null>> = {
+  'prompt->prompt_failed': 'allowed',
+  'prompt->script_awaiting_approval': 'allowed',
+  'prompt_failed->prompt': 'allowed',
+  'rejected->prompt': 'allowed',
+  'script_awaiting_approval->video_generating': 'allowed',
+  'script_awaiting_approval->rejected': 'owner',
+  'video_generating->video_awaiting_approval': 'allowed',
+  'video_awaiting_approval->rejected': 'owner',
+  'video_awaiting_approval->scheduled': 'allowed',
+};
+
+const moveKey = (from: PipelineStatus, to: PipelineStatus): string => `${from}->${to}`;
+
+for (const { from, to } of PIPELINE_LIFECYCLE.transitions()) {
+  if (!(moveKey(from, to) in MOVE_PERMISSION)) {
+    throw new Error(`Pipeline move ${moveKey(from, to)} has no permission rule.`);
+  }
+}
+
+for (const key of Object.keys(MOVE_PERMISSION)) {
+  const [from, to] = key.split('->') as [PipelineStatus, PipelineStatus];
+  if (!PIPELINE_LIFECYCLE.canTransition(from, to)) {
+    throw new Error(`Pipeline permission rule ${key} is not a lifecycle move.`);
+  }
+}
+
 export function pipelineStatusMove(from: PipelineStatus, to: PipelineStatus): PipelineStatusMove {
   if (from === to) return null;
-  if (to === 'rejected') {
-    if (from === 'script_awaiting_approval' || from === 'video_awaiting_approval') return 'owner';
-    return null;
-  }
-  if (to === 'prompt' && (from === 'prompt_failed' || from === 'rejected')) return 'allowed';
-  if (from === 'prompt' && to === 'prompt_failed') return 'allowed';
-  if (from === 'prompt' && to === 'script_awaiting_approval') return 'allowed';
-  if (from === 'script_awaiting_approval' && to === 'video_generating') return 'allowed';
-  if (from === 'video_generating' && to === 'video_awaiting_approval') return 'allowed';
-  if (from === 'video_awaiting_approval' && to === 'scheduled') return 'allowed';
-  return null;
+  return MOVE_PERMISSION[moveKey(from, to)] ?? null;
 }
 
 export function resolvePublishInstant(
