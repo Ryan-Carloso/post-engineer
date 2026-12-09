@@ -21,14 +21,18 @@ vi.mock('@/lib/api', () => ({
   usePersonaListQuery: vi.fn(),
   useSessionQuery: vi.fn(),
 }));
+const { useSocialAccountsQueryMock } = vi.hoisted(() => ({ useSocialAccountsQueryMock: vi.fn() }));
+
 vi.mock('@/lib/social-accounts-queries', () => ({
-  useSocialAccountsQuery: vi.fn(),
+  useSocialAccountsQuery: useSocialAccountsQueryMock,
+  useSocialAccountsQueryWhenEnabled: useSocialAccountsQueryMock,
 }));
 vi.mock('@/lib/access-query', () => ({
   useAccessQuery: vi.fn(),
 }));
 vi.mock('@/lib/schedule-range', () => ({
   RANGE_MAX_SLOTS: 1000,
+  scheduleRangeQueryOptions: vi.fn(() => ({ queryKey: ['schedule-range'], queryFn: vi.fn() })),
   useScheduleRangeQuery: vi.fn(),
   useHasAnyPostQuery: vi.fn(),
 }));

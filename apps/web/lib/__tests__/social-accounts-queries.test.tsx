@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { shouldRetryQuery } from '../query-retry';
 import { TIMEOUT_CONFIG } from '../timeout';
-import { useSocialAccountsQuery } from '../social-accounts-queries';
+import { useSocialAccountsQuery, useSocialAccountsQueryWhenEnabled } from '../social-accounts-queries';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
@@ -85,5 +85,33 @@ describe('useSocialAccountsQuery timeout', () => {
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({ authenticated: true, accounts: [] });
     expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('useSocialAccountsQueryWhenEnabled', () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValue(accountsResponse());
+    vi.stubGlobal('fetch', mockFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('holds the request until the day panel needs accounts, then shares the accounts cache', async () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useSocialAccountsQueryWhenEnabled(enabled),
+      { wrapper: wrapper(), initialProps: { enabled: false } },
+    );
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(false);
+
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/account');
   });
 });

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FilterX } from 'lucide-react';
 import { useSchedulesQuery, usePersonaListQuery, type ScheduleConfig, type ScheduledSlot } from '@/lib/api';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
-import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
+import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS, accountOption, type AccountOption } from '@/lib/account-options';
 import { Button } from '@/components/ui/button';
@@ -35,10 +35,10 @@ export interface PostJoins {
   refetch: () => void;
 }
 
-export function usePostJoins(): PostJoins {
+export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean } = {}): PostJoins {
   const schedulesQuery = useSchedulesQuery();
   const personasQuery = usePersonaListQuery();
-  const accountsQuery = useSocialAccountsQuery();
+  const accountsQuery = useSocialAccountsQueryWhenEnabled(withAccounts);
 
   const scheduleById = useMemo(
     () => new Map((schedulesQuery.data ?? []).map((schedule) => [schedule.id, schedule])),
