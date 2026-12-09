@@ -230,6 +230,7 @@ describe('uploadYouTubeVideo', () => {
         part: expect.arrayContaining(['snippet', 'status']),
         requestBody: metadata,
       }),
+      { timeout: 600_000 },
     );
   });
 });

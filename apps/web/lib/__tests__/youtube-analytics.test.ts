@@ -57,7 +57,7 @@ describe('youtube-analytics queryVideoStats', () => {
       metrics: 'views,engagedViews,averageViewDuration,averageViewPercentage',
       dimensions: 'creatorContentType',
       filters: 'video==abc_DEF-123',
-    });
+    }, { timeout: 20_000 });
     expect(result).toEqual({
       kind: 'ok',
       stats: { views: 1000, engagedViews: 640, averageViewDurationSeconds: 21.4, averageViewPercentage: 78.2, contentType: 'SHORTS' },
@@ -116,7 +116,7 @@ describe('youtube-analytics queryRetentionCurve', () => {
       metrics: 'audienceWatchRatio,relativeRetentionPerformance',
       dimensions: 'elapsedVideoTimeRatio',
       filters: 'video==abc_DEF-123',
-    });
+    }, { timeout: 20_000 });
     expect(result).toEqual({
       kind: 'ok',
       points: [

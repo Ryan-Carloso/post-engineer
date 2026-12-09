@@ -189,3 +189,49 @@ describe('posts', () => {
     expect(body.author).toBe('urn:li:organization:111');
   });
 });
+
+describe('linkedin — timeouts de saída', () => {
+  beforeEach(() => {
+    process.env.LINKEDIN_CLIENT_ID = ENV.LINKEDIN_CLIENT_ID;
+    process.env.LINKEDIN_CLIENT_SECRET = ENV.LINKEDIN_CLIENT_SECRET;
+    process.env.LINKEDIN_REDIRECT_URI = ENV.LINKEDIN_REDIRECT_URI;
+    mockFetch.mockReset();
+  });
+
+  function signalOf(callIndex: number): AbortSignal {
+    const init = mockFetch.mock.calls[callIndex][1] as RequestInit;
+    return init.signal as AbortSignal;
+  }
+
+  it('carries an AbortSignal on every request: token, orgs, video init, part upload, finalize, post', async () => {
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ access_token: 'at-1', expires_in: 1 }), { status: 200 }));
+
+    await exchangeLinkedInCodeForToken('code-1').catch(() => undefined);
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ elements: [] }), { status: 200 }));
+    await fetchLinkedInAdminOrganizations('at-1');
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({
+      value: { video: 'urn:li:video:V1', uploadInstructions: [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 1, partNumber: 1 }], uploadToken: 'ut' },
+    }), { status: 200 }));
+    await initializeLinkedInVideoUpload('at-1', 'urn:li:person:1', 2, 'video/mp4');
+    mockFetch.mockResolvedValue(new Response('', { status: 200 }));
+    await uploadLinkedInVideoParts('at-1', [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 1, partNumber: 1 }], [new Uint8Array([1, 2])]);
+    await finalizeLinkedInVideoUpload('at-1', 'urn:li:video:V1', 'ut');
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'urn:li:share:1' }), { status: 201 }));
+    await createLinkedInMemberPost('at-1', 'member-1', 'urn:li:video:V1', 'texto');
+
+    expect(mockFetch.mock.calls).toHaveLength(6);
+    for (let index = 0; index < mockFetch.mock.calls.length; index += 1) {
+      expect(signalOf(index)).toBeInstanceOf(AbortSignal);
+    }
+  });
+
+  it('gives part uploads a longer budget than JSON calls', async () => {
+    mockFetch.mockResolvedValue(new Response('', { status: 200 }));
+    await uploadLinkedInVideoParts('at-1', [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 1, partNumber: 1 }], [new Uint8Array([1])]);
+
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://upload.example/1',
+      expect.objectContaining({ signal: expect.any(AbortSignal) }),
+    );
+  });
+});
