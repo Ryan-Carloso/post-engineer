@@ -1,0 +1,88 @@
+import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
+
+const agentState = vi.hoisted(() => ({
+  options: null as null | { service: string; fetch?: typeof fetch },
+  login: vi.fn(),
+}));
+
+vi.mock('@atproto/api', () => ({
+  AtpAgent: class {
+    constructor(options: { service: string; fetch?: typeof fetch }) {
+      agentState.options = options;
+    }
+
+    login = agentState.login;
+  },
+}));
+
+const mockFetch = vi.fn();
+vi.stubGlobal('fetch', mockFetch);
+
+import { BlueskyError, loginToBlueskySession } from '@/lib/bluesky';
+
+describe('loginToBlueskySession timeout', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    mockFetch.mockReset();
+    agentState.login.mockReset();
+    agentState.options = null;
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('fails fast with a BlueskyError when the login hangs, and aborts the in-flight request', async () => {
+    mockFetch.mockReturnValue(new Promise<Response>(() => {}));
+    agentState.login.mockImplementation(async () => {
+      const fetchImpl = agentState.options?.fetch;
+      if (fetchImpl !== undefined) {
+        void fetchImpl('https://bsky.social/xrpc/com.atproto.server.createSession', {
+          method: 'POST',
+          body: '{}',
+        }).catch(() => undefined);
+      }
+      return new Promise(() => {});
+    });
+
+    const login = loginToBlueskySession('handle.test', 'app-password');
+    const assertion = expect(login).rejects.toBeInstanceOf(BlueskyError);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    const error = await login.catch((caught: unknown) => caught);
+    await assertion;
+
+    expect(error).toBeInstanceOf(BlueskyError);
+    expect((error as BlueskyError).message).toContain('timed out');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    const signal = mockFetch.mock.calls[0][1].signal as AbortSignal;
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('does not arm the timeout when the login answers', async () => {
+    mockFetch.mockResolvedValue(new Response('{}', { status: 200 }));
+    agentState.login.mockResolvedValue({
+      success: true,
+      data: {
+        did: 'did:plc:abc',
+        handle: 'handle.test',
+        accessJwt: 'jwt',
+        didDoc: {
+          service: [
+            {
+              id: '#atproto_pds',
+              type: 'AtprotoPersonalDataServer',
+              serviceEndpoint: 'https://pds.example.bsky.network',
+            },
+          ],
+        },
+      },
+    });
+
+    const session = await loginToBlueskySession('handle.test', 'app-password');
+
+    expect(session.pdsHost).toBe('pds.example.bsky.network');
+    expect(typeof agentState.options?.fetch).toBe('function');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+});

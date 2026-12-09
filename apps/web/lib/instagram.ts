@@ -392,13 +392,14 @@ export class InstagramService {
     const maxAttempts = 30;
     const startedAt = Date.now();
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      if (Date.now() - startedAt >= CONTAINER_POLL_DEADLINE_MS) break;
+      const remainingMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
+      if (remainingMs <= 0) break;
       try {
         const response = await axios.get(
           `https://graph.instagram.com/${this.apiVersion}/${creationId}`,
           {
             params: { fields: 'status_code', access_token: accessToken },
-            timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
+            timeout: Math.min(INSTAGRAM_REQUEST_TIMEOUT_MS, remainingMs),
           }
         );
         const status = (response.data as { status_code?: string }).status_code;
@@ -411,12 +412,12 @@ export class InstagramService {
         logger.error('[instagram] waitForContainer polling failed', error, { creationId, attempt });
         this.handleApiError(error, 'waitForContainer', { log: false });
       }
-      const remainingMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
-      if (remainingMs <= 0) break;
+      const budgetLeftMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
+      if (budgetLeftMs <= 0) break;
       const delayMs = Math.min(
         CONTAINER_POLL_BASE_DELAY_MS * 2 ** attempt,
         CONTAINER_POLL_MAX_DELAY_MS,
-        remainingMs,
+        budgetLeftMs,
       );
       await new Promise((resolve) => setTimeout(resolve, delayMs));
     }

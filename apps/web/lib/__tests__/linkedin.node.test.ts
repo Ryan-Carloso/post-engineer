@@ -226,12 +226,19 @@ describe('linkedin — timeouts de saída', () => {
   });
 
   it('gives part uploads a longer budget than JSON calls', async () => {
+    const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
     mockFetch.mockResolvedValue(new Response('', { status: 200 }));
+
     await uploadLinkedInVideoParts('at-1', [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 1, partNumber: 1 }], [new Uint8Array([1])]);
 
-    expect(mockFetch).toHaveBeenCalledWith(
-      'https://upload.example/1',
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
+    expect(timeoutSpy).toHaveBeenCalledWith(120_000);
+    timeoutSpy.mockRestore();
+
+    const jsonTimeoutSpy = vi.spyOn(AbortSignal, 'timeout');
+    mockFetch.mockResolvedValue(new Response(JSON.stringify({ elements: [] }), { status: 200 }));
+    await fetchLinkedInAdminOrganizations('at-1');
+
+    expect(jsonTimeoutSpy).toHaveBeenCalledWith(15_000);
+    jsonTimeoutSpy.mockRestore();
   });
 });

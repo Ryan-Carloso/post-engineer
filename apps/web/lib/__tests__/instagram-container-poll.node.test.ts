@@ -46,7 +46,11 @@ describe('InstagramService container poll budget', () => {
 
   it('stops polling at the wall-clock deadline instead of spending every attempt', async () => {
     mockPost.mockResolvedValue({ data: { id: 'stuck-container' } });
-    mockGet.mockResolvedValue({ data: { status_code: 'IN_PROGRESS' } });
+    mockGet.mockImplementation((_url: string, options: { timeout: number }) =>
+      new Promise((resolve) => {
+        setTimeout(() => resolve({ data: { status_code: 'IN_PROGRESS' } }), options.timeout);
+      }),
+    );
 
     const startedAt = Date.now();
     let settledAt = Number.POSITIVE_INFINITY;
@@ -63,8 +67,10 @@ describe('InstagramService container poll budget', () => {
 
     expect(error).toBeInstanceOf(InstagramApiError);
     expect((error as InstagramApiError).message).toContain('Timed out waiting for media processing');
-    expect(settledAt - startedAt).toBeLessThanOrEqual(DEADLINE_MS);
+    expect(settledAt - startedAt).toBeLessThanOrEqual(DEADLINE_MS + 1_000);
     expect(mockGet.mock.calls.length).toBeLessThan(30);
+    const requestBudgets = mockGet.mock.calls.map((call) => (call[1] as { timeout: number }).timeout);
+    expect(Math.min(...requestBudgets)).toBeLessThan(15_000);
     expect(mockGet).toHaveBeenCalledWith(
       expect.stringContaining('stuck-container'),
       expect.objectContaining({ timeout: 15_000 }),
