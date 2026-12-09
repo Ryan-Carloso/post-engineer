@@ -43,7 +43,6 @@ const SLOT_OPERATION_TABLE = {
   finishPublish: { from: ['publishing'], to: ['published', 'failed'] },
   releaseHeld: { from: ['publishing'], to: ['awaiting_approval'] },
   expireInactive: { from: ['ready'], to: ['expired'] },
-  cancelSchedule: { from: ['pending', 'generating', 'ready', 'awaiting_approval', 'failed'], to: ['cancelled'] },
 } as const satisfies Record<string, SlotOperationSpec>;
 
 type SlotOperation = keyof typeof SLOT_OPERATION_TABLE;
