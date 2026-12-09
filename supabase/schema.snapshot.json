@@ -2048,43 +2048,6 @@
                 "persona_default_accounts_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
             }
         },
-        "api_key_persona_permissions": {
-            "rls": true,
-            "columns": [
-                {
-                    "name": "api_key_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "persona_id",
-                    "type": "uuid",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "scopes",
-                    "type": "text[]",
-                    "default": null,
-                    "notNull": true
-                },
-                {
-                    "name": "requires_approval",
-                    "type": "boolean",
-                    "default": "true",
-                    "notNull": true
-                }
-            ],
-            "policies": {
-            },
-            "constraints": {
-                "api_key_persona_permissions_pkey": "PRIMARY KEY (api_key_id, persona_id)",
-                "api_key_persona_permissions_scopes_check": "CHECK ((scopes <@ ARRAY['scripts:create'::text, 'videos:upload'::text, 'approve'::text, 'schedule'::text, 'publish'::text]))",
-                "api_key_persona_permissions_api_key_id_fkey": "FOREIGN KEY (api_key_id) REFERENCES user_api_keys(id) ON DELETE CASCADE",
-                "api_key_persona_permissions_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE"
-            }
-        },
         "post_metrics_daily_attempts": {
             "rls": true,
             "columns": [

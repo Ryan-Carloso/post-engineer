@@ -23,8 +23,7 @@ export async function checkPromptVersion(supabase: SupabaseClient, query: Prompt
   if (version === null) return 'not_found';
   if (version.source === 'official') return 'ok';
   if (version.owner_id === query.userId) {
-    const access = await resolvePromptAccess(supabase, query.auth);
-    if (access === 'error') return 'error';
+    const access = await resolvePromptAccess(query.auth);
     if (access !== 'public') return 'ok';
   }
   if (version.prompt_id === null) return 'not_found';

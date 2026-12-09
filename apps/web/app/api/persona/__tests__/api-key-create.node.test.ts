@@ -31,7 +31,7 @@ function mockDatabase(rpcError: { code: string } | null = null, deleteError: { c
   const client = {
     rpc: vi.fn(async (fn: string, args: unknown) => {
       calls.rpc.push({ fn, args });
-      return { data: rpcError === null ? ['scripts:create'] : null, error: rpcError };
+      return { data: null, error: rpcError };
     }),
     storage: {
       from: () => ({

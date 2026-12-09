@@ -4,7 +4,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
 
-import { isUuid } from '@/lib/pipeline-permissions';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { pipelineFailureResponse } from '@/lib/pipeline-http';
 import { updatePipelinePost } from '@/lib/pipeline-posts';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -69,7 +69,7 @@ async function patchHandler(
   }
   const input = parsedBody.body;
   const supabase = createSupabaseServiceClient();
-  const caller = await pipelineCaller(supabase, auth);
+  const caller = pipelineCaller(auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);
   const updated = await updatePipelinePost(supabase, caller.value, postId, {
     status: input.status,

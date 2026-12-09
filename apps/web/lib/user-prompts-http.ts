@@ -8,7 +8,6 @@ import { logger } from '@/lib/logger';
 import { resolvePromptAccess, type PromptAccess } from '@/lib/prompt-key-access';
 import { applyRateLimit, type RateLimitProfile } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { UserPromptStoreError, type UserPromptRow } from '@/lib/user-prompts';
 import {
   ListPromptsQuerySchema,
@@ -46,10 +45,7 @@ export async function resolvePromptCaller(
   }
   const limited = await applyRateLimit(request, limit, session.auth.userId);
   if (limited) return limited;
-  const access = await resolvePromptAccess(createSupabaseServiceClient(), session.auth);
-  if (access === 'error') {
-    return apiErrorResponse(500, errorMessage(ERROR_CODES.INTERNAL_ERROR), { route, code: ERROR_CODES.INTERNAL_ERROR });
-  }
+  const access = await resolvePromptAccess(session.auth);
   return { userId: session.auth.userId, access };
 }
 
@@ -67,7 +63,7 @@ function requireAccess(
 }
 
 export function requireAuthor(caller: PromptCaller, route: string): { userId: string } | NextResponse {
-  return requireAccess(caller, route, ['manage', 'author'], 'This persona-scoped API key needs the scripts:create permission to write prompts.');
+  return requireAccess(caller, route, ['manage', 'author'], 'This API key can only read prompts.');
 }
 
 export function requireManager(

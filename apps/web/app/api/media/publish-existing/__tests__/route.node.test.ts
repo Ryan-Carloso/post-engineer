@@ -131,7 +131,6 @@ interface FakeConfig {
   liveUploadSlotsError?: unknown;
   ledgerClaims?: Record<string, Record<string, unknown>>;
   ledgerClaimError?: unknown;
-  permissionRows?: Record<string, unknown>[];
 }
 
 function fakeSupabase(config: FakeConfig = {}) {
@@ -267,8 +266,6 @@ function fakeSupabase(config: FakeConfig = {}) {
         result = { data: config.socialRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
         result = { data: config.boundRows ?? [], error: null };
-      } else if (this.table === 'api_key_persona_permissions') {
-        result = { data: config.permissionRows ?? [], error: null };
       } else {
         result = { data: null, error: null };
       }
@@ -847,20 +844,21 @@ describe('POST /api/media/publish-existing', () => {
     expect(form.get('firstComment')).toBe('Link in bio');
   });
 
-  it('denies an API key with no persona permission rows before staging media', async () => {
+  it('denies a persona outside the key scope before staging media', async () => {
     const publishAt = futurePublishAt(48);
     const client = fakeSupabase({
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, 'approval');
+    authAs(['99999999-9999-4999-8999-999999999999'], true, 'yolo');
 
     const response = await POST(
       jsonRequest({
         media: { kind: 'upload', uploadId: UPLOAD_ID },
         title: 'Held video',
         description: 'Edited outside.',
+        personaId: PERSONA_ID,
         publishing: {
           mode: 'scheduled',
           providers: ['youtube'],
@@ -869,19 +867,18 @@ describe('POST /api/media/publish-existing', () => {
         },
         tags: ['ready'],
         privacyStatus: 'public',
-        idempotencyKey: 'key-no-permissions',
+        idempotencyKey: 'key-persona-denied',
       }),
     );
     const body = await response.json();
     expect(response.status).toBe(403);
-    expect(body.error).toBe('API key has no persona permissions.');
+    expect(body.success).toBe(false);
     expect(client.__insertedSlots).toHaveLength(0);
   });
 
   it('schedules an approval-key upload as awaiting_approval instead of ready', async () => {
     const publishAt = futurePublishAt(48);
     const client = fakeSupabase({
-      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
       slotInsertRows: [{ id: 'slot-1', slot_at: publishAt, title: 'Held video', status: 'awaiting_approval' }],
     });
@@ -915,7 +912,6 @@ describe('POST /api/media/publish-existing', () => {
 
   it('creates an awaiting_approval holding slot for an approval-key ASAP upload instead of publishing inline', async () => {
     const client = fakeSupabase({
-      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -961,7 +957,6 @@ describe('POST /api/media/publish-existing', () => {
   it('replays an approval-key ASAP hold with the same idempotency key', async () => {
     const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-2`);
     const client = fakeSupabase({
-      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
       existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
       existingSlots: [
@@ -1010,7 +1005,6 @@ describe('POST /api/media/publish-existing', () => {
   it('replays an approved ASAP hold without claiming approval is still required', async () => {
     const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-approved`);
     const client = fakeSupabase({
-      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
       existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
       existingSlots: [
@@ -1058,7 +1052,6 @@ describe('POST /api/media/publish-existing', () => {
 
   it('stores an approval-key ASAP image for the later approval instead of publishing inline', async () => {
     const client = fakeSupabase({
-      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -2063,7 +2056,6 @@ describe('POST /api/media/publish-existing thumbnail', () => {
 
   it('holds the thumbnail upload id on the awaiting-approval slot without reading its bytes', async () => {
     const client = fakeSupabase({
-      permissionRows: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }],
       socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);

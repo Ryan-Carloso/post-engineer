@@ -30,7 +30,7 @@ const CreatePipelinePostShape = {
 
 const UpdatePipelineStatusShape = {
   postId: z.string().uuid().describe('Pipeline post id from pipeline_posts (action: create or list).'),
-  status: PipelineStatusSchema.describe('Next pipeline status. The post stays put when the key lacks the scope for this persona.'),
+  status: PipelineStatusSchema.describe('Next pipeline status. The post stays put when the key is not scoped to this persona.'),
   script: z.string().trim().min(1).max(20000).optional().describe('Script text. Required when moving to script_awaiting_approval.'),
   error: z.string().trim().min(1).max(1000).optional().describe('Failure message. Required when moving to prompt_failed.'),
   reason: z.string().trim().min(1).max(1000).optional().describe('Why the owner rejected the post. Owners only.'),
@@ -41,7 +41,7 @@ const UpdatePipelineStatusShape = {
     .optional()
     .describe(`Optional with video_awaiting_approval: a completed JPEG or PNG upload (max ${YOUTUBE_THUMBNAIL_MAX_MB} MB) shown on the card and sent to YouTube as the video's custom thumbnail when the post publishes.`),
   publishAt: z.string().datetime().optional().describe('When the existing scheduler should publish. Used when moving to scheduled.'),
-  publishNow: z.boolean().optional().describe('Publish as soon as the scheduler runs. Requires the publish scope.'),
+  publishNow: z.boolean().optional().describe('Publish as soon as the scheduler runs. An approval-mode key holds the post for you instead.'),
 };
 
 const ListPipelinePostsShape = {
@@ -82,7 +82,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
   server.tool(
     'pipeline_posts',
     actionDescription(
-      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put an item on the start node of the persona pipeline graph. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: move the claimed item to the next node. reject: send it to the human-approval reject target with a comment, or fail it past the loop cap. A missing persona permission returns 403 and nothing moves. This server never generates media.',
+      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put an item on the start node of the persona pipeline graph. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: move the claimed item to the next node. reject: send it to the human-approval reject target with a comment, or fail it past the loop cap. A key scoped to another persona returns 403 and nothing moves. This server never generates media.',
       PIPELINE_SPECS,
     ),
     actionShape(PIPELINE_SPECS),

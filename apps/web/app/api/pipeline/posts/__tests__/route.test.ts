@@ -34,7 +34,7 @@ import { attachCreationTotal } from '@/lib/creation-totals';
 
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const AUTH = { userId: 'user-1', accessToken: 'pe_test_key', isApiKey: true, keyId: 'key-1' };
-const CALLER = { userId: 'user-1', isApiKey: true, keyId: 'key-1', grants: [], legacyScopes: null };
+const CALLER = { userId: 'user-1', isApiKey: true, keyId: 'key-1', personaIds: [PERSONA_ID], approvalMode: 'approval' };
 const POST_ROW = {
   id: '33333333-3333-4333-8333-333333333333',
   title: 'Morning routine',
@@ -59,7 +59,7 @@ function mockAuth(auth: unknown = AUTH, error: unknown = null): void {
 }
 
 function mockCallerOk(): void {
-  vi.mocked(pipelineCaller).mockResolvedValue({ ok: true, value: CALLER } as never);
+  vi.mocked(pipelineCaller).mockReturnValue({ ok: true, value: CALLER } as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue({} as never);
 }
 
@@ -129,15 +129,14 @@ describe('GET /api/pipeline/posts', () => {
     expect(listPipelinePosts).not.toHaveBeenCalled();
   });
 
-  it('maps a missing-scope list failure to 403 with the persona and scope', async () => {
+  it('maps a persona-scope list failure to 403 with the persona', async () => {
     vi.mocked(listPipelinePosts).mockResolvedValue({
       ok: false,
       failure: {
         status: 403,
-        error: 'Persona Ana is missing the approve scope.',
-        code: 'missing_scope',
+        error: `This API key cannot access persona ${PERSONA_ID}.`,
+        code: 'persona_scope_denied',
         personaId: PERSONA_ID,
-        scope: 'approve',
       },
     } as never);
 
@@ -146,23 +145,22 @@ describe('GET /api/pipeline/posts', () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       success: false,
-      error: 'Persona Ana is missing the approve scope.',
-      code: 'missing_scope',
+      error: `This API key cannot access persona ${PERSONA_ID}.`,
+      code: 'persona_scope_denied',
       personaId: PERSONA_ID,
-      scope: 'approve',
     });
   });
 
   it('maps a fail-closed caller failure to 403 without listing', async () => {
-    vi.mocked(pipelineCaller).mockResolvedValue({
+    vi.mocked(pipelineCaller).mockReturnValue({
       ok: false,
-      failure: { status: 403, error: 'API key has no persona permissions.' },
+      failure: { status: 403, error: 'API key is required.' },
     } as never);
 
     const response = await GET(new Request('https://example.com/api/pipeline/posts'));
 
     expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ success: false, error: 'API key has no persona permissions.' });
+    expect(await response.json()).toEqual({ success: false, error: 'API key is required.' });
     expect(listPipelinePosts).not.toHaveBeenCalled();
   });
 });
@@ -270,7 +268,7 @@ describe('POST /api/pipeline/posts', () => {
   it('maps a create failure to its status and error', async () => {
     vi.mocked(createPipelinePost).mockResolvedValue({
       ok: false,
-      failure: { status: 403, error: 'Persona Ana is missing the scripts:create scope.', code: 'missing_scope', personaId: PERSONA_ID, scope: 'scripts:create' },
+      failure: { status: 403, error: `This API key cannot access persona ${PERSONA_ID}.`, code: 'persona_scope_denied', personaId: PERSONA_ID },
     } as never);
 
     const response = await POST(postRequest({ personaId: PERSONA_ID, title: 'Morning routine', description: 'Morning copy' }));
@@ -278,10 +276,9 @@ describe('POST /api/pipeline/posts', () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       success: false,
-      error: 'Persona Ana is missing the scripts:create scope.',
-      code: 'missing_scope',
+      error: `This API key cannot access persona ${PERSONA_ID}.`,
+      code: 'persona_scope_denied',
       personaId: PERSONA_ID,
-      scope: 'scripts:create',
     });
   });
 

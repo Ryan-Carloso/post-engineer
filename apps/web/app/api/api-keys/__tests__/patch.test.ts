@@ -22,7 +22,6 @@ interface Fixture {
   lookupError?: unknown;
   ownedPersonaIds?: string[];
   personaError?: unknown;
-  permissionsError?: unknown;
   updated?: Record<string, unknown> | null;
   updateError?: unknown;
 }
@@ -43,7 +42,6 @@ function installSupabase(fixture: Fixture) {
     data: (fixture.ownedPersonaIds ?? []).map((id) => ({ id })),
     error: fixture.personaError ?? null,
   }));
-  const permissionsInsert = vi.fn(async () => ({ error: null }));
   const supabase = {
     from: vi.fn((table: string) => {
       if (table === 'personas') {
@@ -55,12 +53,6 @@ function installSupabase(fixture: Fixture) {
                 resolve({ data: (fixture.ownedPersonaIds ?? []).map((id) => ({ id })), error: fixture.personaError ?? null }),
             }),
           }),
-        };
-      }
-      if (table === 'api_key_persona_permissions') {
-        return {
-          delete: () => ({ eq: async () => ({ error: fixture.permissionsError ?? null }) }),
-          insert: permissionsInsert,
         };
       }
       return {
@@ -76,7 +68,7 @@ function installSupabase(fixture: Fixture) {
     }),
   };
   vi.mocked(createSupabaseServiceClient).mockReturnValue(supabase as unknown as SupabaseClient);
-  return { update, updateChain, personaIn, permissionsInsert };
+  return { update, updateChain, personaIn };
 }
 
 let userCounter = 0;
@@ -175,7 +167,6 @@ describe('PATCH /api/api-keys/[id]', () => {
       name: 'Agent',
       keyPrefix: 'pe_live_12345678...',
       personaIds: null,
-      personaPermissions: [],
       approvalMode: 'yolo',
       createdAt: '2026-09-18T10:00:00.000Z',
       lastUsedAt: null,
@@ -183,21 +174,27 @@ describe('PATCH /api/api-keys/[id]', () => {
     });
   });
 
-  it('writes persona permission rows when the legacy mode changes', async () => {
-    const { permissionsInsert } = installSupabase({
+  it('changes the approval mode and the persona scope together', async () => {
+    const { update } = installSupabase({
       existing: { id: KEY_ID, revoked_at: null },
       ownedPersonaIds: [PERSONA_A],
       updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
     });
     const response = await call({ approvalMode: 'yolo', personaIds: [PERSONA_A] });
     expect(response.status).toBe(200);
+    expect(update).toHaveBeenCalledWith({ approval_mode: 'yolo', persona_ids: [PERSONA_A] });
     const data = await response.json();
-    expect(data.key.personaPermissions).toEqual([
-      { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requiresApproval: false },
-    ]);
-    expect(permissionsInsert).toHaveBeenCalledWith([
-      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requires_approval: false },
-    ]);
+    expect(data.key.approvalMode).toBe('yolo');
+    expect(data.key.personaIds).toEqual([PERSONA_A]);
+  });
+
+  it('rejects the removed personas payload with 400 and never touches the database', async () => {
+    const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
+    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('Send personaIds and approvalMode instead of personas.');
+    expect(createSupabaseServiceClient).not.toHaveBeenCalled();
+    expect(update).not.toHaveBeenCalled();
   });
 
   it('scopes the key to owned personas', async () => {
@@ -320,76 +317,6 @@ describe('PATCH /api/api-keys/[id]', () => {
     const response = await call({ approvalMode: 'yolo' });
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('update failed'), updateError);
-  });
-
-  it('replaces the grants when personas are given', async () => {
-    const { update, permissionsInsert } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-      updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
-    });
-    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish', 'scripts:create'], requiresApproval: false }] });
-    expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A], approval_mode: 'yolo' });
-    expect(permissionsInsert).toHaveBeenCalledWith([
-      { api_key_id: KEY_ID, persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'], requires_approval: false },
-    ]);
-    const data = await response.json();
-    expect(data.key.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'], requiresApproval: false }]);
-  });
-
-  it('rejects invalid personas with 400 and never updates', async () => {
-    const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
-    const response = await call({ personas: [{ personaId: 'not-a-uuid', scopes: [] }] });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('personaId must be a persona id.');
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('rejects personas together with the legacy fields', async () => {
-    const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
-    const response = await call({
-      personas: [{ personaId: PERSONA_A, scopes: ['schedule'], requiresApproval: true }],
-      approvalMode: 'yolo',
-    });
-    expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('Send personas, or personaIds and approvalMode, not both.');
-    expect(update).not.toHaveBeenCalled();
-  });
-
-  it('answers 500 when saving the replacement grants fails', async () => {
-    installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-      permissionsError: { message: 'db down' },
-      updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
-    });
-    const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] });
-    expect(response.status).toBe(500);
-    expect((await response.json()).error).toBe('Failed to save API key permissions.');
-  });
-
-  it('answers 500 when listing the owned personas fails for a legacy change', async () => {
-    installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      personaError: { message: 'db down' },
-      updated: updatedRow({ approval_mode: 'yolo', persona_ids: null }),
-    });
-    const response = await call({ approvalMode: 'yolo' });
-    expect(response.status).toBe(500);
-    expect((await response.json()).error).toBe('Failed to save API key permissions.');
-  });
-
-  it('answers 500 when saving the legacy grants fails', async () => {
-    installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-      permissionsError: { message: 'db down' },
-      updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
-    });
-    const response = await call({ approvalMode: 'yolo', personaIds: [PERSONA_A] });
-    expect(response.status).toBe(500);
-    expect((await response.json()).error).toBe('Failed to save API key permissions.');
   });
 
   it('rejects an empty key id on delete with 400', async () => {

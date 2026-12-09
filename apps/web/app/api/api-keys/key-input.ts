@@ -29,15 +29,6 @@ export function parsePersonaScope(value: unknown): ParseResult<string[] | null> 
   return { ok: true, value: ids };
 }
 
-export async function listOwnedPersonaIds(supabase: SupabaseClient, userId: string): Promise<string[] | null> {
-  const { data, error } = await supabase.from('personas').select('id').eq('user_id', userId);
-  if (error) {
-    logger.error('[api/api-keys] persona list failed', error);
-    return null;
-  }
-  return (data ?? []).flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
-}
-
 export async function rejectUnownedPersonas(
   supabase: SupabaseClient,
   userId: string,

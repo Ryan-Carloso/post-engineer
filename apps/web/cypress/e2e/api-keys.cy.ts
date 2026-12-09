@@ -125,7 +125,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.wait('@revokeApiKey');
   });
 
-  it('edits the persona permissions of an active key', () => {
+  it('edits the personas and the approval mode of an active key', () => {
     cy.intercept('GET', '/api/persona/list', {
       statusCode: 200,
       body: {
@@ -143,7 +143,6 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
             personaIds: ['11111111-1111-4111-8111-111111111111'],
-            personaPermissions: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload'], requiresApproval: true }],
             approvalMode: 'approval',
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
@@ -161,11 +160,12 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.get('[data-testid="manage-keys"] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[data-testid="edit-key-btn-key-1"]').filter(':visible').click();
     cy.get('[data-testid="edit-api-key-form"]').should('be.visible');
-    cy.get('[data-testid="api-key-scope-approve"]').click();
+    cy.get('[data-testid="api-key-requires-approval"]').click();
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
-      personas: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload', 'approve'], requiresApproval: true }],
       name: 'Production Server',
+      personaIds: ['11111111-1111-4111-8111-111111111111'],
+      approvalMode: 'yolo',
     });
   });
 

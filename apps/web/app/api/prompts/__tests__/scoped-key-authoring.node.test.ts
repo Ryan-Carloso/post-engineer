@@ -26,48 +26,25 @@ import { createFakeUserPromptsDb, type FakeUserPromptsDb } from '@/lib/__tests__
 const ALICE = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const BOB = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const PERSONA = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
-const OTHER_PERSONA = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const KEY = 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee';
-
-interface Grant {
-  personaId: string;
-  scopes: string[];
-}
 
 interface Setup {
   db: FakeUserPromptsDb;
-  grantReads: string[];
 }
 
-function setup(grants: Grant[] | { error: { message: string } }, seed: Parameters<typeof createFakeUserPromptsDb>[0] = []): Setup {
+function setup(
+  personaIds: string[] | null,
+  seed: Parameters<typeof createFakeUserPromptsDb>[0] = [],
+): Setup {
   const db = createFakeUserPromptsDb(seed);
-  const grantReads: string[] = [];
-  holder.db = {
-    from(table: string) {
-      if (table !== 'api_key_persona_permissions') return (db.client as unknown as { from: (name: string) => unknown }).from(table);
-      return {
-        select: () => ({
-          eq: async (column: string, value: string) => {
-            grantReads.push(`${column}=${value}`);
-            if ('error' in grants) return { data: null, error: grants.error };
-            return {
-              data: grants.map((grant) => ({ api_key_id: value, persona_id: grant.personaId, scopes: grant.scopes })),
-              error: null,
-            };
-          },
-        }),
-      };
-    },
-  };
+  holder.db = db.client;
   requireSupabaseSession.mockResolvedValue({
-    auth: { userId: ALICE, accessToken: 't', isApiKey: true, keyId: KEY, personaIds: [PERSONA] },
+    auth: { userId: ALICE, accessToken: 't', isApiKey: true, keyId: KEY, personaIds },
     error: null,
   });
-  return { db, grantReads };
+  return { db };
 }
 
-const AUTHOR: Grant[] = [{ personaId: PERSONA, scopes: ['scripts:create'] }];
-const UPLOADER: Grant[] = [{ personaId: PERSONA, scopes: ['videos:upload', 'publish'] }];
 const mine = { owner_id: ALICE, slug: 'mine', title: 'Mine', body: 'first text' };
 
 function request(path: string, method = 'GET', body?: unknown): Request {
@@ -83,21 +60,20 @@ const slug = (value: string): { params: Promise<{ slug: string }> } => ({ params
 const create = (): Promise<Response> =>
   createPrompt(request('/api/prompts', 'POST', { title: 'New prompt', prompt: 'text' }));
 
-describe('persona-scoped API key with the scripts:create permission', () => {
+describe('persona-scoped API key', () => {
   beforeEach(() => {
     loggerError.mockReset();
   });
 
-  it('creates a prompt owned by the account, reading the grants of its own key', async () => {
-    const { db, grantReads } = setup(AUTHOR);
+  it('creates a prompt owned by the account without reading per-persona grants', async () => {
+    const { db } = setup([PERSONA]);
     const response = await create();
     expect(response.status).toBe(201);
     expect(db.rows).toEqual([expect.objectContaining({ owner_id: ALICE, slug: 'new-prompt', visibility: 'private' })]);
-    expect(grantReads).toEqual([`api_key_id=${KEY}`]);
   });
 
   it('lists and reads the account own private prompts, never another account private one', async () => {
-    setup(AUTHOR, [mine, { owner_id: BOB, slug: 'bobs', title: 'Bobs', body: 'secret' }]);
+    setup([PERSONA], [mine, { owner_id: BOB, slug: 'bobs', title: 'Bobs', body: 'secret' }]);
     const list = (await (await listPrompts(request('/api/prompts'))).json()) as { prompts: Array<{ slug: string; source: string }> };
     expect(list.prompts).toEqual([expect.objectContaining({ slug: 'mine', source: 'own' })]);
     expect((await getPrompt(request('/api/prompts/mine'), slug('mine'))).status).toBe(200);
@@ -105,7 +81,7 @@ describe('persona-scoped API key with the scripts:create permission', () => {
   });
 
   it('edits an own prompt, reads its history and restores an old text', async () => {
-    const { db } = setup(AUTHOR, [mine]);
+    const { db } = setup([PERSONA], [mine]);
     expect((await patchPrompt(request('/api/prompts/mine', 'PATCH', { prompt: 'second text' }), slug('mine'))).status).toBe(200);
     expect(db.rows[0].body).toBe('second text');
     expect((await listVersions(request('/api/prompts/mine/versions'), slug('mine'))).status).toBe(200);
@@ -116,7 +92,7 @@ describe('persona-scoped API key with the scripts:create permission', () => {
   });
 
   it('cannot delete a prompt', async () => {
-    const { db } = setup(AUTHOR, [mine]);
+    const { db } = setup([PERSONA], [mine]);
     const response = await deletePrompt(request('/api/prompts/mine', 'DELETE'), slug('mine'));
     expect(response.status).toBe(403);
     expect(db.rows).toHaveLength(1);
@@ -124,30 +100,17 @@ describe('persona-scoped API key with the scripts:create permission', () => {
   });
 });
 
-describe('persona-scoped API key without the scripts:create permission', () => {
+describe('API key without personas', () => {
   beforeEach(() => {
     loggerError.mockReset();
   });
 
   it('cannot create or edit, and does not see private prompts', async () => {
-    const { db } = setup(UPLOADER, [mine]);
+    const { db } = setup([], [mine]);
     expect((await create()).status).toBe(403);
     expect((await patchPrompt(request('/api/prompts/mine', 'PATCH', { prompt: 'x' }), slug('mine'))).status).toBe(403);
     expect(db.queries).toEqual([]);
     expect((await getPrompt(request('/api/prompts/mine'), slug('mine'))).status).toBe(404);
     expect(db.rows[0].body).toBe('first text');
-  });
-
-  it('ignores a grant for a persona the key no longer lists', async () => {
-    setup([{ personaId: OTHER_PERSONA, scopes: ['scripts:create'] }]);
-    expect((await create()).status).toBe(403);
-  });
-
-  it('answers 500 and logs when the permissions cannot be read', async () => {
-    const error = { message: 'boom' };
-    const { db } = setup({ error });
-    expect((await create()).status).toBe(500);
-    expect(db.queries).toEqual([]);
-    expect(loggerError).toHaveBeenCalledWith('[prompt-key-access] key permission lookup failed', error, { keyId: KEY });
   });
 });

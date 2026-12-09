@@ -41,10 +41,6 @@ function keyItem(id: string, name: string, overrides: Record<string, unknown> = 
     keyPrefix: 'pe_live_test...',
     personaIds: ['persona-a', 'persona-b'],
     approvalMode: 'approval',
-    personaPermissions: [
-      { personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload'], requiresApproval: true },
-      { personaId: 'persona-b', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requiresApproval: false },
-    ],
     createdAt: '2026-09-18T10:00:00.000Z',
     lastUsedAt: null,
     revokedAt: null,
@@ -139,35 +135,34 @@ describe('ApiKeysSection permissions dialog', () => {
     expect(screen.getByText('apiKeys.personaAi')).toBeInTheDocument();
   });
 
-  it('grants a persona with script, upload and approval on, and approve alone does not warn', () => {
+  it('creates a key with the ticked personas and the approval mode', () => {
     const mutate = mockCreate();
     render(<ApiKeysSection />);
     openCreate();
     fillName('  Integração  ');
-    expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
     grantPersona('persona-a');
     expect(screen.getByTestId('api-key-persona-persona-a').className).toContain('border-brand');
-    expect(screen.getByTestId('api-key-scope-scripts:create')).toBeChecked();
-    expect(screen.getByTestId('api-key-scope-videos:upload')).toBeChecked();
-    expect(screen.getByTestId('api-key-scope-approve')).not.toBeChecked();
     expect(screen.getByTestId('api-key-requires-approval')).toBeChecked();
-    fireEvent.click(screen.getByTestId('api-key-scope-approve'));
-    expect(screen.queryByTestId('api-key-autopilot-warning')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('submit-create-key-btn'));
     expect(mutate).toHaveBeenCalledWith(
-      {
-        name: 'Integração',
-        personas: [{ personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload', 'approve'], requiresApproval: true }],
-      },
+      { name: 'Integração', personaIds: ['persona-a'], approvalMode: 'approval' },
       expect.any(Object),
     );
   });
 
-  it('shows each key persona as manual or automatic', () => {
-    mockKeys([keyItem('key-1', 'Agente')]);
+  it('shows the persona scope and the mode of each key', () => {
+    mockKeys([
+      keyItem('key-1', 'Agente'),
+      keyItem('key-2', 'Yolo', { personaIds: null, approvalMode: 'yolo' }),
+    ]);
     render(<ApiKeysSection />);
     fireEvent.click(screen.getByText('apiKeys.manageTitle'));
-    expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent('Ana: apiKeys.accessManual · Bia: apiKeys.accessAutomatic');
+    expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent(
+      'apiKeys.scopeSome:{"count":2,"names":"Ana, Bia"} · apiKeys.accessManual',
+    );
+    expect(screen.getByTestId('api-key-scope-key-2')).toHaveTextContent(
+      'apiKeys.scopeAll · apiKeys.accessAutomatic',
+    );
   });
 
   it('keeps the empty state when there are no keys', () => {
@@ -177,32 +172,39 @@ describe('ApiKeysSection permissions dialog', () => {
   });
 
   describe('create form', () => {
-    it('blocks submit with a name but no persona, and with a persona but a blank name', () => {
+    it('creates with only a name, which reaches every persona, and blocks a blank name', () => {
+      const mutate = mockCreate();
       render(<ApiKeysSection />);
       openCreate();
-      fillName('Integração');
-      expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
-      grantPersona('persona-a');
-      expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
       fillName('   ');
       expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+      fillName('Integração');
+      expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(mutate).toHaveBeenCalledWith(
+        { name: 'Integração', personaIds: null, approvalMode: 'approval' },
+        expect.any(Object),
+      );
     });
 
-    it('unchecking the only granted persona blocks submit again', () => {
+    it('unticking every persona falls back to every persona', () => {
+      const mutate = mockCreate();
       render(<ApiKeysSection />);
       openCreate();
       fillName('Integração');
       grantPersona('persona-a');
-      expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
       grantPersona('persona-a');
-      expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(mutate).toHaveBeenCalledWith(
+        { name: 'Integração', personaIds: null, approvalMode: 'approval' },
+        expect.any(Object),
+      );
     });
 
-    it('warns only when the approval switch is turned off, not when publish is turned on', () => {
+    it('warns only when the approval switch is turned off', () => {
       render(<ApiKeysSection />);
       openCreate();
-      grantPersona('persona-a');
-      fireEvent.click(screen.getByTestId('api-key-scope-publish'));
+      expect(screen.getByTestId('api-key-requires-approval')).toBeChecked();
       expect(screen.queryByTestId('api-key-autopilot-warning')).not.toBeInTheDocument();
       fireEvent.click(screen.getByTestId('api-key-requires-approval'));
       expect(screen.getByTestId('api-key-autopilot-warning')).toBeInTheDocument();
@@ -210,45 +212,18 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.queryByTestId('api-key-autopilot-warning')).not.toBeInTheDocument();
     });
 
-    it('sends only the toggled scopes for each granted persona', () => {
+    it('sends every ticked persona in selection order', () => {
       const mutate = mockCreate();
       render(<ApiKeysSection />);
       openCreate();
       fillName('Dois');
       grantPersona('persona-a');
-      fireEvent.click(screen.getByTestId('api-key-scope-videos:upload'));
-      fireEvent.click(within(screen.getByTestId('api-key-persona-persona-b')).getByRole('button'));
       grantPersona('persona-b');
       fireEvent.click(screen.getByTestId('submit-create-key-btn'));
       expect(mutate).toHaveBeenCalledWith(
-        {
-          name: 'Dois',
-          personas: [
-            { personaId: 'persona-a', scopes: ['scripts:create'], requiresApproval: true },
-            { personaId: 'persona-b', scopes: ['scripts:create', 'videos:upload'], requiresApproval: true },
-          ],
-        },
+        { name: 'Dois', personaIds: ['persona-a', 'persona-b'], approvalMode: 'approval' },
         expect.any(Object),
       );
-    });
-
-    it('shows the scopes of the selected persona when switching cards', () => {
-      render(<ApiKeysSection />);
-      openCreate();
-      grantPersona('persona-a');
-      fireEvent.click(screen.getByTestId('api-key-scope-approve'));
-      fireEvent.click(within(screen.getByTestId('api-key-persona-persona-b')).getByRole('button'));
-      expect(screen.getByText('apiKeys.permissionsOf:{"name":"Bia"}')).toBeInTheDocument();
-      expect(screen.getByTestId('api-key-scope-approve')).not.toBeChecked();
-      expect(screen.getByTestId('api-key-persona-persona-b').className).toContain('border-brand');
-    });
-
-    it('disables the scope switches of a selected but ungranted persona', () => {
-      render(<ApiKeysSection />);
-      openCreate();
-      fireEvent.click(within(screen.getByTestId('api-key-persona-persona-b')).getByRole('button'));
-      expect(screen.getByTestId('api-key-scope-scripts:create')).toBeDisabled();
-      expect(screen.getByTestId('api-key-scope-approve')).toBeDisabled();
     });
 
     it('creates with only a name when the user has no persona', () => {
@@ -259,7 +234,10 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('api-key-personas-none')).toHaveTextContent('apiKeys.personasNone');
       fillName('Sem persona');
       fireEvent.click(screen.getByTestId('submit-create-key-btn'));
-      expect(mutate).toHaveBeenCalledWith({ name: 'Sem persona', personas: [] }, expect.any(Object));
+      expect(mutate).toHaveBeenCalledWith(
+        { name: 'Sem persona', personaIds: null, approvalMode: 'approval' },
+        expect.any(Object),
+      );
     });
 
     it('shows its own message when personas fail to load', () => {
@@ -282,7 +260,7 @@ describe('ApiKeysSection permissions dialog', () => {
       openCreate();
       expect(screen.getByTestId('api-key-name-input')).toBeDisabled();
       expect(screen.getByTestId('api-key-persona-check-persona-a')).toBeDisabled();
-      expect(screen.getByTestId('api-key-scope-approve')).toBeDisabled();
+      expect(screen.getByTestId('api-key-requires-approval')).toBeDisabled();
       expect(screen.getByTestId('api-key-cancel')).toBeDisabled();
       expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
     });
@@ -426,13 +404,13 @@ describe('ApiKeysSection permissions dialog', () => {
     });
 
     it('shows the all-personas scope for a key without personaIds instead of crashing', () => {
-      mockKeys([keyItem('key-1', 'Todas', { personaIds: null, personaPermissions: [] })]);
+      mockKeys([keyItem('key-1', 'Todas', { personaIds: null })]);
       render(<ApiKeysSection />);
       expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent('apiKeys.scopeAll');
     });
 
-    it('shows the named personas for a legacy key without permission rows', () => {
-      mockKeys([keyItem('key-1', 'Legada', { personaIds: ['persona-a'], personaPermissions: [] })]);
+    it('shows the named personas for a scoped key', () => {
+      mockKeys([keyItem('key-1', 'Legada', { personaIds: ['persona-a'] })]);
       render(<ApiKeysSection />);
       expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent(
         'apiKeys.scopeSome:{"count":1,"names":"Ana"}',
@@ -518,7 +496,7 @@ describe('ApiKeysSection permissions dialog', () => {
   });
 
   describe('edit', () => {
-    it('opens an edit form prefilled with the name and grants of the key', () => {
+    it('opens an edit form prefilled with the name, personas and mode of the key', () => {
       mockKeys([keyItem('key-1', 'Agente')]);
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
@@ -526,87 +504,46 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('api-key-name-input')).toHaveValue('Agente');
       expect(screen.getByTestId('api-key-persona-check-persona-a')).toBeChecked();
       expect(screen.getByTestId('api-key-persona-check-persona-b')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-scripts:create')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-videos:upload')).toBeChecked();
+      expect(screen.getByTestId('api-key-requires-approval')).toBeChecked();
     });
 
-    it('prefills the first granted persona scopes when the edit opens', () => {
-      mockKeys([keyItem('key-1', 'Agente')]);
+    it('opens the ticked personas and yolo mode of an unrestricted key', () => {
+      mockKeys([keyItem('key-1', 'Yolo', { personaIds: null, approvalMode: 'yolo' })]);
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
-      expect(screen.getByTestId('api-key-scope-approve')).not.toBeChecked();
-      expect(screen.getByTestId('api-key-scope-publish')).not.toBeChecked();
-      fireEvent.click(within(screen.getByTestId('api-key-persona-persona-b')).getByRole('button'));
-      expect(screen.getByTestId('api-key-scope-approve')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-publish')).toBeChecked();
-    });
-
-    it('falls back to the legacy approval scopes for a key without permission rows', () => {
-      mockKeys([
-        keyItem('key-1', 'Legada', {
-          personaIds: ['persona-a'],
-          personaPermissions: [],
-          approvalMode: 'approval',
-        }),
-      ]);
-      render(<ApiKeysSection />);
-      fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
-      expect(screen.getByTestId('api-key-persona-check-persona-a')).toBeChecked();
+      expect(screen.getByTestId('api-key-persona-check-persona-a')).not.toBeChecked();
       expect(screen.getByTestId('api-key-persona-check-persona-b')).not.toBeChecked();
-      expect(screen.getByTestId('api-key-scope-scripts:create')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-videos:upload')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-schedule')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-approve')).not.toBeChecked();
-      expect(screen.getByTestId('api-key-scope-publish')).not.toBeChecked();
+      expect(screen.getByTestId('api-key-requires-approval')).not.toBeChecked();
     });
 
-    it('falls back to every scope on every persona for a legacy yolo key without rows', () => {
-      mockKeys([
-        keyItem('key-1', 'Yolo', { personaIds: null, personaPermissions: [], approvalMode: 'yolo' }),
-      ]);
-      render(<ApiKeysSection />);
-      fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
-      expect(screen.getByTestId('api-key-persona-check-persona-a')).toBeChecked();
-      expect(screen.getByTestId('api-key-persona-check-persona-b')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-approve')).toBeChecked();
-      expect(screen.getByTestId('api-key-scope-publish')).toBeChecked();
-    });
-
-    it('saves the changed name and scopes, then closes the form', () => {
+    it('saves the changed name, personas and mode, then closes the form', () => {
       const mutate = mockUpdate();
       mockKeys([keyItem('key-1', 'Agente')]);
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
       fillName('Renomeada');
-      fireEvent.click(screen.getByTestId('api-key-scope-approve'));
+      grantPersona('persona-b');
+      fireEvent.click(screen.getByTestId('api-key-requires-approval'));
       fireEvent.click(screen.getByTestId('save-api-key-btn'));
       expect(mutate).toHaveBeenCalledWith(
-        {
-          id: 'key-1',
-          name: 'Renomeada',
-          personas: [
-            { personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload', 'approve'], requiresApproval: true },
-            {
-              personaId: 'persona-b',
-              scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'],
-              requiresApproval: false,
-            },
-          ],
-        },
+        { id: 'key-1', name: 'Renomeada', personaIds: ['persona-a'], approvalMode: 'yolo' },
         expect.any(Object),
       );
       expect(screen.queryByTestId('edit-api-key-form')).not.toBeInTheDocument();
     });
 
-    it('blocks saving when every persona is unchecked', () => {
+    it('saves a blank persona selection as every persona', () => {
       const mutate = mockUpdate();
       mockKeys([keyItem('key-1', 'Agente')]);
       render(<ApiKeysSection />);
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
       grantPersona('persona-a');
       grantPersona('persona-b');
-      expect(screen.getByTestId('save-api-key-btn')).toBeDisabled();
-      expect(mutate).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByTestId('save-api-key-btn'));
+      expect(mutate).toHaveBeenCalledWith(
+        { id: 'key-1', name: 'Agente', personaIds: null, approvalMode: 'approval' },
+        expect.any(Object),
+      );
     });
 
     it('keeps the form open and shows a localized error when saving fails', () => {

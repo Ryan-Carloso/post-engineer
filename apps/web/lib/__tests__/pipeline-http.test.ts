@@ -2,32 +2,29 @@ import { describe, expect, it } from 'vitest';
 import { pipelineFailureResponse } from '@/lib/pipeline-http';
 
 describe('pipelineFailureResponse', () => {
-  it('renders a plain 403 without scope fields', async () => {
+  it('renders a plain 403 without persona fields', async () => {
     const response = pipelineFailureResponse({ status: 403, error: 'Only the account owner can reject a pipeline post.' });
     expect(response.status).toBe(403);
     const body = (await response.json()) as Record<string, unknown>;
     expect(body).toEqual({ success: false, error: 'Only the account owner can reject a pipeline post.' });
     expect(body.code).toBeUndefined();
     expect(body.personaId).toBeUndefined();
-    expect(body.scope).toBeUndefined();
   });
 
-  it('renders a missing_scope 403 with persona and scope', async () => {
+  it('renders a persona_scope_denied 403 with the persona', async () => {
     const response = pipelineFailureResponse({
       status: 403,
-      error: 'Missing scope publish for persona persona-1.',
-      code: 'missing_scope',
+      error: 'This API key cannot access persona persona-1.',
+      code: 'persona_scope_denied',
       personaId: 'persona-1',
-      scope: 'publish',
     });
     expect(response.status).toBe(403);
     const body = (await response.json()) as Record<string, unknown>;
     expect(body).toEqual({
       success: false,
-      error: 'Missing scope publish for persona persona-1.',
-      code: 'missing_scope',
+      error: 'This API key cannot access persona persona-1.',
+      code: 'persona_scope_denied',
       personaId: 'persona-1',
-      scope: 'publish',
     });
   });
 

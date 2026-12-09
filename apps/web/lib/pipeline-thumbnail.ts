@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
-import { isUuid } from '@/lib/pipeline-permissions';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { signUploadPreviewUrl } from '@/lib/post-detail-media';
 import { assertThumbnailNotScheduled } from '@/lib/videos/upload-slot-reference';
 import { VideoUploadError } from '@/lib/videos/signed-upload';

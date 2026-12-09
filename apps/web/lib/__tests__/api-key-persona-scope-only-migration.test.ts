@@ -1,0 +1,42 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { findRepoRoot } from '@/test/repo-root';
+
+interface Snapshot {
+  tables: Record<string, unknown>;
+}
+
+const root = findRepoRoot(import.meta.url);
+const migration = readFileSync(join(root, 'supabase/migrations/117_api-key-persona-scope-only.sql'), 'utf8');
+const snapshot = JSON.parse(readFileSync(join(root, 'supabase/schema.snapshot.json'), 'utf8')) as Snapshot;
+const readme = readFileSync(join(root, 'supabase/README.md'), 'utf8');
+
+describe('api key persona scope only migration', () => {
+  it('drops the per-persona permission table', () => {
+    expect(migration).toContain('drop table if exists public.api_key_persona_permissions;');
+  });
+
+  it('keeps the persona grant but stops copying scopes', () => {
+    expect(migration).toContain('create or replace function public.grant_created_persona_to_api_key(');
+    expect(migration).toContain('set persona_ids = array_append(key.persona_ids, p_persona_id)');
+    expect(migration).not.toContain('insert into public.api_key_persona_permissions');
+  });
+});
+
+describe('schema after the persona-scope migration', () => {
+  it('has no per-persona permission table', () => {
+    expect(snapshot.tables.api_key_persona_permissions).toBeUndefined();
+  });
+
+  it('keeps the key scope and the approval mode', () => {
+    const keys = snapshot.tables.user_api_keys as { columns: { name: string }[] };
+    expect(keys.columns.map((column) => column.name)).toEqual(
+      expect.arrayContaining(['persona_ids', 'approval_mode']),
+    );
+  });
+
+  it('is listed in the supabase README', () => {
+    expect(readme).toContain('`migrations/117_api-key-persona-scope-only.sql`');
+  });
+});

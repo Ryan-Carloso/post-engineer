@@ -14,16 +14,6 @@ const SESSION = {};
 const UPLOADER_KEY = { isApiKey: true, keyId: 'key-1', personaIds: [] };
 const AUTHOR_KEY = { isApiKey: true, keyId: 'key-1', personaIds: [PERSONA] };
 
-function grantsDb(outcome: { data: unknown; error: { message: string } | null }): SupabaseClient {
-  const base = fakeDb({ prompt_versions: version({ owner_id: USER }) }).client;
-  return {
-    from(table: string) {
-      if (table !== 'api_key_persona_permissions') return base.from(table);
-      return { select: () => ({ eq: async () => outcome }) };
-    },
-  } as unknown as SupabaseClient;
-}
-
 interface Outcome {
   data: Record<string, unknown> | null;
   error: { message: string } | null;
@@ -113,13 +103,9 @@ describe('checkPromptVersion', () => {
     expect(loggerError).toHaveBeenCalledWith('[prompt-version-check] prompt visibility lookup failed', error, { versionId: VERSION });
   });
 
-  it('accepts the own version for a persona-scoped key holding scripts:create', async () => {
-    const db = grantsDb({ data: [{ api_key_id: 'key-1', persona_id: PERSONA, scopes: ['scripts:create'] }], error: null });
-    expect(await checkPromptVersion(db, { versionId: VERSION, userId: USER, auth: AUTHOR_KEY })).toBe('ok');
-  });
-
-  it('reports a failed permission lookup for a persona-scoped key', async () => {
-    const db = grantsDb({ data: null, error: { message: 'boom' } });
-    expect(await checkPromptVersion(db, { versionId: VERSION, userId: USER, auth: AUTHOR_KEY })).toBe('error');
+  it('accepts the own version for a persona-scoped key', async () => {
+    const db = fakeDb({ prompt_versions: version({ owner_id: USER }) });
+    expect(await checkPromptVersion(db.client, { versionId: VERSION, userId: USER, auth: AUTHOR_KEY })).toBe('ok');
+    expect(db.calls).not.toContain(`user_prompts:eq id=${PROMPT}`);
   });
 });

@@ -8861,7 +8861,7 @@
             }
           },
           "403": {
-            "description": "Missing scope for the persona.",
+            "description": "The key is not scoped to this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8982,7 +8982,7 @@
             }
           },
           "403": {
-            "description": "Missing scope scripts:create for the persona.",
+            "description": "The key is not scoped to this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9041,7 +9041,7 @@
             }
           }
         },
-        "description": "Create a pipeline post in the prompt stage. Requires scripts:create on the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest."
+        "description": "Create a pipeline post in the prompt stage. The key must be scoped to the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest."
       }
     },
     "/api/pipeline/posts/{id}": {
@@ -9103,7 +9103,7 @@
             }
           },
           "403": {
-            "description": "Missing scope for the persona.",
+            "description": "The key is not scoped to this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9203,7 +9203,7 @@
             }
           }
         ],
-        "description": "Move a pipeline post. A missing scope returns 403 and the post stays in its current stage."
+        "description": "Move a pipeline post. A key scoped to another persona returns 403 and the post stays in its current stage."
       }
     },
     "/api/persona/bible": {
