@@ -180,7 +180,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'My Custom Agent' }),
+        body: JSON.stringify({ name: 'My Custom Agent', personaIds: null }),
       });
 
       const response = await POST(request);
@@ -225,7 +225,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Approval Agent', approvalMode: 'approval' }),
+        body: JSON.stringify({ name: 'Approval Agent', personaIds: null, approvalMode: 'approval' }),
       });
 
       const response = await POST(request);
@@ -248,7 +248,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Plain Agent' }),
+        body: JSON.stringify({ name: 'Plain Agent', personaIds: null }),
       });
 
       const response = await POST(request);
@@ -541,7 +541,7 @@ describe('/api/api-keys failure logging', () => {
       new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'failing key' }),
+        body: JSON.stringify({ name: 'failing key', personaIds: null }),
       }),
     );
     expect(response.status).toBe(500);
@@ -814,21 +814,21 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
 
   it('falls back to the default name when the name is blank', async () => {
     const { insert } = createStore();
-    const response = await create({ name: '   ' });
+    const response = await create({ name: '   ', personaIds: null });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Default API Key' }));
   });
 
   it('trims the name before saving', async () => {
     const { insert } = createStore();
-    const response = await create({ name: '  Agent  ' });
+    const response = await create({ name: '  Agent  ', personaIds: null });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
   });
 
   it('creates a yolo key that publishes without approval', async () => {
     const { insert } = createStore({ data: { approval_mode: 'yolo' } });
-    const response = await create({ name: 'Yolo', approvalMode: 'yolo' });
+    const response = await create({ name: 'Yolo', personaIds: null, approvalMode: 'yolo' });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'yolo' }));
     expect((await response.json()).approvalMode).toBe('yolo');
@@ -836,9 +836,17 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
 
   it('treats a null approvalMode as approval', async () => {
     const { insert } = createStore();
-    const response = await create({ name: 'Agent', approvalMode: null });
+    const response = await create({ name: 'Agent', personaIds: null, approvalMode: null });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'approval' }));
+  });
+
+  it('rejects a create body without personaIds instead of widening to every persona', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: 'Agent' });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('personaIds is required; send null to reach every persona.');
+    expect(insert).not.toHaveBeenCalled();
   });
 
   it('sends an unrestricted scope when personaIds is null', async () => {
@@ -873,14 +881,14 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
 
   it('ignores unknown body fields', async () => {
     const { insert } = createStore();
-    const response = await create({ name: 'Agent', scopes: ['publish'] });
+    const response = await create({ name: 'Agent', personaIds: null, scopes: ['publish'] });
     expect(response.status).toBe(201);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
   });
 
   it('answers 500 when the insert returns no row', async () => {
     createStore({ data: null });
-    const response = await create({ name: 'Agent' });
+    const response = await create({ name: 'Agent', personaIds: null });
     expect(response.status).toBe(500);
     expect((await response.json()).error).toBe('Failed to create API key.');
   });

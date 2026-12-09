@@ -17,7 +17,10 @@ export function parseApprovalMode(value: unknown): ParseResult<ApprovalMode> {
 }
 
 export function parsePersonaScope(value: unknown): ParseResult<string[] | null> {
-  if (value === undefined || value === null) return { ok: true, value: null };
+  if (value === undefined) {
+    return { ok: false, error: 'personaIds is required; send null to reach every persona.' };
+  }
+  if (value === null) return { ok: true, value: null };
   if (!Array.isArray(value)) return { ok: false, error: 'personaIds must be an array of persona IDs.' };
   const ids = [...new Set(value.filter((item): item is string => typeof item === 'string' && isUuid(item)))];
   if (ids.length !== value.length) {

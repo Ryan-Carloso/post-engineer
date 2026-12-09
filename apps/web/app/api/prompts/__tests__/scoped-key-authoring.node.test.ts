@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const requireSupabaseSession = vi.hoisted(() => vi.fn());
 const holder = vi.hoisted(() => ({ db: null as unknown }));
-const loggerError = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession }));
 vi.mock('@/lib/rate-limit', async (importOriginal) => ({
@@ -10,7 +9,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => ({
   applyRateLimit: vi.fn(async () => null),
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => holder.db }));
-vi.mock('@/lib/logger', () => ({ logger: { error: loggerError, warn: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/api-error-reporting', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/api-error-reporting')>()),
   withApiErrorReporting: (_route: string, handler: unknown) => handler,
@@ -61,9 +60,6 @@ const create = (): Promise<Response> =>
   createPrompt(request('/api/prompts', 'POST', { title: 'New prompt', prompt: 'text' }));
 
 describe('persona-scoped API key', () => {
-  beforeEach(() => {
-    loggerError.mockReset();
-  });
 
   it('creates a prompt owned by the account without reading per-persona grants', async () => {
     const { db } = setup([PERSONA]);
@@ -101,9 +97,6 @@ describe('persona-scoped API key', () => {
 });
 
 describe('API key without personas', () => {
-  beforeEach(() => {
-    loggerError.mockReset();
-  });
 
   it('cannot create or edit, and does not see private prompts', async () => {
     const { db } = setup([], [mine]);
@@ -116,9 +109,6 @@ describe('API key without personas', () => {
 });
 
 describe('unrestricted API key', () => {
-  beforeEach(() => {
-    loggerError.mockReset();
-  });
 
   it('authors prompts like a persona-scoped key', async () => {
     const { db } = setup(null, [mine]);
@@ -131,9 +121,6 @@ describe('unrestricted API key', () => {
 });
 
 describe('prompt authoring validation', () => {
-  beforeEach(() => {
-    loggerError.mockReset();
-  });
 
   it('answers 400 when the title carries no letter or digit', async () => {
     setup([PERSONA]);
