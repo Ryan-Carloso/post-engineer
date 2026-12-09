@@ -298,8 +298,8 @@ function defaultSleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
-async function findBaseArtifact(api, repository, sha) {
-  const response = await api(`/repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${encodeURIComponent(sha)}&status=completed&per_page=100`);
+export async function findBaseArtifact(api, repository, sha) {
+  const response = await api(`/repos/${repository}/actions/workflows/ci.yml/runs?head_sha=${encodeURIComponent(sha)}&per_page=100`);
   const successfulRuns = (response.workflow_runs ?? [])
     .filter((item) => item.head_sha === sha && item.conclusion === 'success')
     .sort((left, right) => Date.parse(right.created_at) - Date.parse(left.created_at));
