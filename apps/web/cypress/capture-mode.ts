@@ -12,7 +12,12 @@ export const determinismCss = [
   '}',
 ].join('\n');
 
-export const captureSettleTimeoutMs = 3000;
+export const captureSettleTimeoutMs = 5000;
+
+export function sidebarFooterSettled(win: Window): boolean {
+  if (win.document.querySelector('[data-sidebar-footer]') === null) return true;
+  return win.document.querySelector('[data-testid="beta-usage-card"]') !== null;
+}
 
 const scrollNormalizationSelector = 'main, nav, [data-sidebar-footer]';
 

@@ -1,6 +1,6 @@
 import '@cypress/code-coverage/support';
 import './commands';
-import { captureSettleTimeoutMs, determinismCss, loadingIndicatorSelector, normalizeScrollForScreenshot } from '../capture-mode';
+import { captureSettleTimeoutMs, determinismCss, loadingIndicatorSelector, normalizeScrollForScreenshot, sidebarFooterSettled } from '../capture-mode';
 
 const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
@@ -11,7 +11,7 @@ async function settleForScreenshot(win: Window): Promise<void> {
   normalizeScrollForScreenshot(win);
   const deadline = Date.now() + captureSettleTimeoutMs;
   await Promise.race([win.document.fonts.ready, delay(1000)]);
-  while (win.document.querySelector(loadingIndicatorSelector) !== null && Date.now() < deadline) {
+  while ((win.document.querySelector(loadingIndicatorSelector) !== null || !sidebarFooterSettled(win)) && Date.now() < deadline) {
     await delay(100);
   }
   normalizeScrollForScreenshot(win);

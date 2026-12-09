@@ -91,10 +91,12 @@ describe('Posts calendar', () => {
         },
       ],
     }).as('schedules');
+    const slotAt = new Date();
+    slotAt.setHours(12, 0, 0, 0);
     const readySlot = {
       id: 'slot-e2e-gen',
       schedule_id: NEW_POST_SCHEDULE_ID,
-      slot_at: new Date().toISOString(),
+      slot_at: slotAt.toISOString(),
       status: 'ready',
       title: 'E2E scheduled topic',
     };
@@ -129,6 +131,7 @@ describe('Posts calendar', () => {
     cy.get('[data-calendar-card]').find(`button[aria-label^="${fullDate(new Date())}"]`).click();
     cy.get('[role=dialog]').contains(`Publicações de ${shortDate(new Date())}`).should('be.visible');
     cy.get('[role=dialog]').contains('E2E scheduled topic').should('be.visible');
+    cy.get('[role=dialog]').contains('12:00').should('be.visible');
   });
 
   it('scrolls the day panel into view when picking a day on a narrow screen', () => {
