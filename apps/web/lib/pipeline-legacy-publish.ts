@@ -101,7 +101,7 @@ export async function resolvePublishExistingGate(
   accounts: Record<string, string[] | undefined> | undefined,
 ): Promise<LegacyPublishGate> {
   const gate = resolveLegacyPublishGate(auth, personaId);
-  if (!gate.ok || personaId !== null) return gate;
+  if (!gate.ok) return gate;
   for (const provider of providers) {
     const accountIds = accounts === undefined ? undefined : accounts[provider];
     const accountGate = await resolveDirectPublishGate(

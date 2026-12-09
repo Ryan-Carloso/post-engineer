@@ -914,6 +914,41 @@ describe('POST /api/media/publish-existing', () => {
     expect(client.__insertedSlots).toHaveLength(0);
   });
 
+  it('denies an allowed personaId with an account bound to a different persona', async () => {
+    const publishAt = futurePublishAt(48);
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+      personaRows: [{ id: PERSONA_ID }, { id: '99999999-9999-4999-8999-999999999999' }],
+      boundRows: [{ persona_id: '99999999-9999-4999-8999-999999999999', provider: 'youtube', provider_account_id: 'UC1' }],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+    authAs([PERSONA_ID], true, 'yolo');
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Held video',
+        description: 'Edited outside.',
+        personaId: PERSONA_ID,
+        publishing: {
+          mode: 'scheduled',
+          providers: ['youtube'],
+          accounts: { youtube: ['UC1'] },
+          schedule: { publishAt, timezone: 'UTC' },
+        },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'key-persona-account-mismatch',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(403);
+    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
+    expect(body.personaId).toBe('99999999-9999-4999-8999-999999999999');
+    expect(client.__insertedSlots).toHaveLength(0);
+  });
+
   it('schedules an approval-key upload as awaiting_approval instead of ready', async () => {
     const publishAt = futurePublishAt(48);
     const client = fakeSupabase({

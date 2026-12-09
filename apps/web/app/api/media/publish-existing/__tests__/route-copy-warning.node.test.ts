@@ -72,13 +72,26 @@ function fakeSupabase(events: string[]) {
         })),
       };
     });
-  const personaRead = {
-    select: vi.fn(() => personaRead),
-    eq: vi.fn(() => personaRead),
-    maybeSingle: vi.fn(async () => ({ data: { ai_label: false }, error: null })),
+  const query = (table: string) => {
+    const builder: Record<string, unknown> = {};
+    builder.select = vi.fn(() => builder);
+    builder.eq = vi.fn(() => builder);
+    builder.in = vi.fn(() => builder);
+    builder.maybeSingle = vi.fn(async () => ({ data: { ai_label: false }, error: null }));
+    builder.then = (resolve: (value: unknown) => void) =>
+      resolve({
+        data:
+          table === 'personas'
+            ? [{ id: PERSONA_ID, user_id: USER_ID }]
+            : table === 'persona_default_accounts'
+              ? [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }]
+              : [],
+        error: null,
+      });
+    return builder;
   };
   return {
-    from: vi.fn((table: string) => ({ insert: insert(table), select: personaRead.select })),
+    from: vi.fn((table: string) => ({ insert: insert(table), select: query(table).select })),
   };
 }
 

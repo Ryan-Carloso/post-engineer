@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 const requireSupabaseSession = vi.hoisted(() => vi.fn());
 const holder = vi.hoisted(() => ({ db: null as unknown }));
