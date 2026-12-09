@@ -7,7 +7,7 @@ import type { VideoUploadRow } from '@/lib/videos/signed-upload';
 import type { Provider } from './providers-validation';
 import type { ExistingMediaFormFields } from './publish-form';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
-import type { ImageContentType, PublishExistingRequest } from './schema';
+import type { HeldPublishExistingRequest, ImageContentType, PublishExistingRequest } from './schema';
 
 export interface PublishExistingContext {
   aiLabel: boolean;
@@ -16,7 +16,7 @@ export interface PublishExistingContext {
   supabase: SupabaseClient;
   userId: string;
   request: Request;
-  input: PublishExistingRequest;
+  input: PublishExistingRequest | HeldPublishExistingRequest;
   accountIds: Record<Provider, string[]>;
   reconnectWarning: AccountNeedsReconnectWarning | null;
   copyWarning: NearDuplicateCopyWarning | null;
@@ -29,7 +29,7 @@ export interface PublishExistingContext {
 }
 
 export function fieldsFor(
-  input: PublishExistingRequest,
+  input: Omit<PublishExistingRequest, 'personaId'>,
   provider: Provider,
   accountIds: string[],
   aiLabel = false,

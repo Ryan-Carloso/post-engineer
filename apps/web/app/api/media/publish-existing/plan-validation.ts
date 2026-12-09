@@ -10,7 +10,7 @@ import type { PublishExistingRequest } from './schema';
 
 export interface PublishExistingPlanFields {
   userId: string;
-  personaId: string;
+  personaId: string | null;
   providers: Provider[];
   accountIds: Record<Provider, string[]>;
   pinterestBoardId: string | null;
@@ -77,7 +77,7 @@ export function publishExistingPlanFailure(
 export function publishExistingInputPlanFailure(
   input: PublishExistingRequest,
   userId: string,
-  personaId: string,
+  personaId: string | null,
   accountIds: Record<Provider, string[]>,
   route: string,
 ): NextResponse | null {

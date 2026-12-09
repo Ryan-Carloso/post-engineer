@@ -608,6 +608,17 @@ describe('publishHeldSlot', () => {
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
   });
 
+  it('publishes a legacy persona-less held slot without fabricating a persona id', async () => {
+    const { client, calls } = mockServiceClient({ schedule: { ...scheduleRow, persona_id: null } });
+
+    const response = await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: { ...awaitingSlot, first_comment: 'First!' }, route: ROUTE });
+
+    expect(response.status).toBe(200);
+    const body = (await response.json()) as { success: boolean; status: string };
+    expect(body).toMatchObject({ success: true, status: 'published' });
+    expect(calls.some((call) => call.table === 'personas')).toBe(false);
+  });
+
   it('answers 500 when the persona lookup fails', async () => {
     const { client } = mockServiceClient({ personaError: { message: 'db down' } });
 

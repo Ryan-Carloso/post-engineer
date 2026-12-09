@@ -29,7 +29,7 @@ import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
 import type { PublishLink } from '@/lib/publish-links';
-import { scheduleAccountIds } from '@/lib/account-options';
+import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
@@ -325,7 +325,7 @@ export const SlotDetail = ({
       <div className="mt-3 grid gap-2">
         {publishLinks.map((link) => (
           <a key={`${link.provider}:${link.url}`} href={link.url} target="_blank" rel="noopener noreferrer" className="rounded-full bg-secondary px-4 py-2.5 text-center text-sm font-bold text-primary hover:bg-sunken">
-            {t('posts.openOnProvider', { provider: link.provider === 'youtube' ? 'YouTube' : link.provider })}
+            {t('posts.openOnProvider', { provider: PROVIDER_LABELS[link.provider] })}
           </a>
         ))}
       </div>

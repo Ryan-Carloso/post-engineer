@@ -32,7 +32,7 @@ import {
 import type { PublishExistingContext } from '@/app/api/media/publish-existing/context';
 import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
 import { readMedia } from '@/lib/storage/media-store';
-import type { PublishExistingRequest } from '@/app/api/media/publish-existing/schema';
+import type { HeldPublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
@@ -216,8 +216,8 @@ async function validateHeldPlan(
   }
 }
 
-function heldPersonaId(schedule: PublishScheduleRow): string {
-  return schedule.persona_id === null ? '' : schedule.persona_id;
+function heldPersonaId(schedule: PublishScheduleRow): string | null {
+  return schedule.persona_id;
 }
 
 export async function publishHeldSlot(options: {
@@ -280,7 +280,7 @@ export async function publishHeldSlot(options: {
   }
 
   const heldThumbnail = await resolveHeldThumbnail(slot, userId);
-  const input: PublishExistingRequest = {
+  const input: HeldPublishExistingRequest = {
     media:
       slot.media_kind === 'upload' && slot.media_ref !== null
         ? { kind: 'upload', uploadId: slot.media_ref }

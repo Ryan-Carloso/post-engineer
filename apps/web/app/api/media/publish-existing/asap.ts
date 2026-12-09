@@ -99,7 +99,7 @@ export function hasGrantedAccounts(ledger: AsapLedger): boolean {
 }
 
 function asapResponse(
-  input: PublishExistingRequest,
+  input: Omit<PublishExistingRequest, 'personaId'>,
   userId: string,
   logId: string,
   publishes: ProviderPublish[],

@@ -65,7 +65,7 @@ export const PublishExistingShape = {
     .min(1, 'firstComment is required')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
     .optional()
-    .describe('Required on networks that support a first comment (the server rejects the call without it there); omit only for non-comment networks. The first comment posted right after the post goes live.'),
+    .describe('Required by the server on networks that support a first comment: this schema cannot know the target networks (accounts may be omitted for the persona defaults), so the server rejects the call without it there; omit only for non-comment networks. The first comment posted right after the post goes live.'),
   promptVersionId: z
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')

@@ -362,6 +362,9 @@ describe('PostDetailPage', () => {
       'https://www.linkedin.com/feed/update/urn:li:activity:1',
     ]);
     expect(screen.queryByText('posts.publishedLinksTitle')).not.toBeInTheDocument();
+    expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Instagram' });
+    expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Bluesky' });
+    expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'LinkedIn' });
   });
 
   it('opens each published link in a new tab', () => {
