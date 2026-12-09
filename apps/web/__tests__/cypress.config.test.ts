@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureSettleTimeoutMs, determinismCss, loadingIndicatorSelector, normalizeScrollForScreenshot, shouldCaptureUiScreenshots } from '../cypress/capture-mode';
+import { captureSettleTimeoutMs, determinismCss, loadingIndicatorSelector, normalizeScrollForScreenshot, shouldCaptureUiScreenshots, sidebarFooterSettled } from '../cypress/capture-mode';
 
 describe('Cypress CI screenshot mode', () => {
   it('enables viewport captures only when the CI flag is exactly true', () => {
@@ -55,5 +55,16 @@ describe('Cypress CI screenshot mode', () => {
     expect(footer.scrollTop).toBe(0);
     expect(footer.scrollLeft).toBe(0);
     expect(dialog.scrollTop).toBe(300);
+  });
+
+  it('treats the sidebar footer as pending until its async usage card loads', () => {
+    const winWith = (present: Array<string>) => ({
+      document: {
+        querySelector: (selector: string) => (present.includes(selector) ? {} : null),
+      },
+    });
+    expect(sidebarFooterSettled(winWith([]) as unknown as Window)).toBe(true);
+    expect(sidebarFooterSettled(winWith(['[data-sidebar-footer]']) as unknown as Window)).toBe(false);
+    expect(sidebarFooterSettled(winWith(['[data-sidebar-footer]', '[data-testid="beta-usage-card"]']) as unknown as Window)).toBe(true);
   });
 });
