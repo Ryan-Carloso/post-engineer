@@ -321,9 +321,10 @@ def main() -> int:
     )
 
 
+    vibe_step = text.split("Run Vibe review (primary)", 1)[1].split("\n      - name:", 1)[0]
     vibe_checks = [
         ("vibe is the primary reviewer with a pinned CLI and price cap",
-         all(x in text for x in ("Run Vibe review (primary)", "mistral-vibe==3.2.1",
+         all(x in vibe_step for x in ("mistral-vibe==3.2.1",
              "--model deepseek-v4-1-flash-1017", "--max-price 0.50", "--thinking max",
              "--max-turns 5", "--time-limit 600",
              "--enabled-tools read_file", "extract-vibe-review.py"))),
