@@ -88,15 +88,24 @@ describe('selectTrulyChangedPairs', () => {
     assert.deepEqual(pairs.map((pair) => pair.path), ['a.png']);
   });
 
-  it('dedupes near-identical pairs and caps the gallery', () => {
+  it('dedupes near-identical pairs', () => {
     const nearChanged = encodeRgba(100, 100, (x, y) => (x < 20 || (x === 99 && y === 99) ? [0, 0, 0, 255] : [255, 255, 255, 255]));
     const other = encodeRgba(100, 100, (x) => (x >= 80 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
     const pairs = selectTrulyChangedPairs(
       [entry('a.png', white), entry('b.png', white), entry('c.png', white)],
       [entry('a.png', changed), entry('b.png', nearChanged), entry('c.png', other)],
+    );
+    assert.deepEqual(pairs.map((pair) => pair.path), ['a.png', 'c.png']);
+  });
+
+  it('caps the gallery at the limit', () => {
+    const other = encodeRgba(100, 100, (x) => (x >= 80 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+    const pairs = selectTrulyChangedPairs(
+      [entry('a.png', white), entry('c.png', white)],
+      [entry('a.png', changed), entry('c.png', other)],
       1,
     );
-    assert.equal(pairs.length, 1);
+    assert.deepEqual(pairs.map((pair) => pair.path), ['a.png']);
   });
 
   it('ignores one-sided and undecodable screenshots', () => {
