@@ -61,6 +61,7 @@ describe('Onboarding wizard', () => {
     cy.contains('button', 'Faço isso depois').click();
     cy.contains('Você pode conectar depois').should('be.visible');
     cy.contains('Passo 2 de 2').should('be.visible');
+    cy.screenshot('onboarding-finish-no-account', { capture: 'viewport', overwrite: true });
     cy.contains('a', 'Falar com a gente').should('not.exist');
     cy.contains('button', 'Conectar uma conta agora').click();
     cy.contains('Vamos conectar uma conta').should('be.visible');
@@ -85,6 +86,7 @@ describe('Onboarding wizard', () => {
 
     cy.contains('Tudo pronto').should('be.visible');
     cy.contains('Conta conectada: YouTube').should('be.visible');
+    cy.screenshot('onboarding-finish-connected', { capture: 'viewport', overwrite: true });
     cy.contains('Assistente de IA (opcional)').should('be.visible');
     cy.contains('a', 'Configurar').should('have.attr', 'href', '/recipes');
     cy.get('[data-testid=onboarding-wizard-dialog] [data-testid=community-github-star]').should('have.attr', 'href', 'https://github.com/Ryan-Carloso/post-engineer');
