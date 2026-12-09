@@ -6,14 +6,29 @@ import type { SocialProvider } from '@/lib/providers/registry';
 
 export type LegacyPublishGate =
   | { ok: true; approvalMode: ApprovalMode }
-  | { ok: false; failure: { status: 403 | 500; error: string } };
+  | { ok: false; failure: { status: 403 | 500; error: string; code?: string } };
 
-export function resolveLegacyPublishGate(auth: PipelineAuth): LegacyPublishGate {
+export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
   if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
   const caller = pipelineCaller(auth);
   if (!caller.ok) {
     const status = caller.failure.status === 403 ? 403 : 500;
     return { ok: false, failure: { status, error: caller.failure.error } };
+  }
+  if (
+    personaId !== null &&
+    personaId !== undefined &&
+    caller.value.personaIds !== null &&
+    !caller.value.personaIds.includes(personaId)
+  ) {
+    return {
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access the selected persona.',
+        code: 'PERSONA_SCOPE_DENIED',
+      },
+    };
   }
   if (caller.value.personaIds !== null && caller.value.personaIds.length === 0) {
     return { ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } };

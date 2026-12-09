@@ -184,7 +184,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
   });
 
   it('passes the warning to the approval hold path', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', approvalMode: 'approval' });
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'approval' });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));
@@ -206,7 +206,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
   });
 
   it('passes the warning to the approval-hold replay so a retry keeps it', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', approvalMode: 'approval' });
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'approval' });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));

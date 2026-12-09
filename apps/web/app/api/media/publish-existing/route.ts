@@ -3,7 +3,6 @@ import { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { attachCreationTotal } from '@/lib/creation-totals';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
@@ -201,17 +200,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const supabase = createSupabaseServiceClient();
   const { personaId } = input;
-  if (personaId !== null && !isPersonaAllowed(auth.personaIds, personaId)) {
-    return apiErrorResponse(403, formatErrorMessage(ERROR_CODES.PERSONA_SCOPE_DENIED), {
-      route: ROUTE,
-      code: ERROR_CODES.PERSONA_SCOPE_DENIED,
-      field: 'personaId',
-    });
-  }
-
-  const gate = resolveLegacyPublishGate(auth);
+  const gate = resolveLegacyPublishGate(auth, personaId);
   if (!gate.ok) {
-    return apiErrorResponse(gate.failure.status, gate.failure.error, { route: ROUTE });
+    return apiErrorResponse(gate.failure.status, gate.failure.error, {
+      route: ROUTE,
+      code: gate.failure.code,
+      field: gate.failure.code === undefined ? undefined : 'personaId',
+    });
   }
 
   if (input.promptVersionId !== undefined) {

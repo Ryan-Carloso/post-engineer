@@ -82,6 +82,39 @@ describe('resolveLegacyPublishGate', () => {
   });
 });
 
+describe('resolveLegacyPublishGate persona scope', () => {
+  it('denies a persona outside the key scope', () => {
+    expect(
+      resolveLegacyPublishGate(
+        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' },
+        '22222222-2222-4222-8222-222222222222',
+      ),
+    ).toEqual({
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access the selected persona.',
+        code: 'PERSONA_SCOPE_DENIED',
+      },
+    });
+  });
+
+  it('allows a persona inside the key scope and an unrestricted key', () => {
+    expect(
+      resolveLegacyPublishGate(
+        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' },
+        PERSONA_ID,
+      ),
+    ).toEqual({ ok: true, approvalMode: 'yolo' });
+    expect(
+      resolveLegacyPublishGate(
+        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'yolo' },
+        PERSONA_ID,
+      ),
+    ).toEqual({ ok: true, approvalMode: 'yolo' });
+  });
+});
+
 describe('resolveDirectPublishGate', () => {
   const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 
