@@ -211,9 +211,10 @@ async function buildGallery({ api, repository, token, headRunId, headArtifact, b
     downloadArtifact(repository, token, headRunId, headArtifact.name, afterDir);
     const pairs = selectChangedPairs(await describe(beforeDir), await describe(afterDir));
     const uploads = [];
+    const backoffBudget = { remainingMs: galleryBackoffBudgetMs };
     for (const [index, pair] of pairs.entries()) {
-      const beforeUrl = await publishImage(api, repository, galleryPath(headSha, index, 'before'), path.join(beforeDir, pair.path), headSha);
-      const afterUrl = await publishImage(api, repository, galleryPath(headSha, index, 'after'), path.join(afterDir, pair.path), headSha);
+      const beforeUrl = await publishImage(api, repository, galleryPath(headSha, index, 'before'), path.join(beforeDir, pair.path), headSha, { backoffBudget });
+      const afterUrl = await publishImage(api, repository, galleryPath(headSha, index, 'after'), path.join(afterDir, pair.path), headSha, { backoffBudget });
       uploads.push({ label: shortLabel(pair.path), beforeUrl, afterUrl });
     }
     return uploads;
@@ -278,12 +279,13 @@ const publishConflictAttempts = 6;
 const publishAttempts = 3;
 const publishBackoffBaseMs = 1000;
 const publishBackoffCapMs = 15000;
+const galleryBackoffBudgetMs = 120000;
 
 function isPublishConflict(error) {
   return error?.status === 409 || /failed with 409\b/.test(String(error?.message));
 }
 
-export async function publishImage(api, repository, repoPath, file, headSha, { sleep = defaultSleep, random = Math.random } = {}) {
+export async function publishImage(api, repository, repoPath, file, headSha, { sleep = defaultSleep, random = Math.random, backoffBudget } = {}) {
   const contents = validateScreenshotBytes(await readFile(file)).toString('base64');
   let conflicts = 0;
   let failures = 0;
@@ -303,7 +305,12 @@ export async function publishImage(api, repository, repoPath, file, headSha, { s
         conflicts += 1;
         if (conflicts >= publishConflictAttempts) throw error;
         const backoff = Math.min(publishBackoffBaseMs * 2 ** (conflicts - 1), publishBackoffCapMs);
-        await sleep(backoff + Math.floor(random() * publishBackoffBaseMs));
+        const delay = backoff + Math.floor(random() * publishBackoffBaseMs);
+        if (backoffBudget !== undefined) {
+          if (delay > backoffBudget.remainingMs) throw error;
+          backoffBudget.remainingMs -= delay;
+        }
+        await sleep(delay);
       } else {
         failures += 1;
         if (failures >= publishAttempts) throw error;

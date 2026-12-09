@@ -323,6 +323,32 @@ describe('publishImage', () => {
     });
   });
 
+  it('stops backing off when the shared gallery backoff budget is spent', async () => {
+    await withScreenshot(async (file) => {
+      const delays = [];
+      const backoffBudget = { remainingMs: 2500 };
+      let puts = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          throw new Error('GitHub API PUT failed with 409: ui-diff-assets moved again');
+        }
+        return null;
+      };
+      await assert.rejects(
+        publishImage(api, 'owner/repo', 'cypress-screenshots/abc/4-after.png', file, 'a'.repeat(40), {
+          sleep: async (ms) => { delays.push(ms); },
+          random: () => 0,
+          backoffBudget,
+        }),
+        /409/,
+      );
+      assert.equal(puts, 2);
+      assert.deepEqual(delays, [1000]);
+      assert.equal(backoffBudget.remainingMs, 1500);
+    });
+  });
+
   it('gives up after repeated 409 conflicts so the gallery falls back to ZIP-only', async () => {
     await withScreenshot(async (file) => {
       const delays = [];
