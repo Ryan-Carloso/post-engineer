@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, request, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
+import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, findBaseArtifact, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, request, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -557,6 +557,44 @@ describe('fetchCurrentPullRequest', () => {
   it('returns null when a newer push moved the head', async () => {
     const api = async () => ({ head: { sha: 'c'.repeat(40) }, base: { sha: 'a'.repeat(40), ref: 'main' } });
     assert.equal(await fetchCurrentPullRequest(api, 'owner/repo', 967, 'b'.repeat(40)), null);
+  });
+});
+
+describe('findBaseArtifact', () => {
+  it('queries runs without the stale status filter and filters success client-side', async () => {
+    const sha = 'a'.repeat(40);
+    const urls = [];
+    const api = async (url) => {
+      urls.push(url);
+      if (url.includes('/actions/workflows/ci.yml/runs')) {
+        return {
+          workflow_runs: [
+            { id: 3, head_sha: sha, conclusion: null, status: 'in_progress', created_at: '2026-12-09T03:00:00Z' },
+            { id: 2, head_sha: sha, conclusion: 'success', status: 'completed', created_at: '2026-12-09T02:00:00Z' },
+            { id: 1, head_sha: 'b'.repeat(40), conclusion: 'success', status: 'completed', created_at: '2026-12-09T04:00:00Z' },
+          ],
+        };
+      }
+      if (url.includes('/actions/runs/2/artifacts')) {
+        return { artifacts: [{ id: 9, name: `cypress-ui-screenshots-${sha}`, expired: false, created_at: '2026-12-09T02:10:00Z' }] };
+      }
+      throw new Error(`unexpected url ${url}`);
+    };
+    const found = await findBaseArtifact(api, 'owner/repo', sha);
+    assert.equal(urls[0].includes('status='), false);
+    assert.equal(found.runId, 2);
+    assert.equal(found.artifact.id, 9);
+  });
+
+  it('returns null when no successful base run has a screenshot artifact', async () => {
+    const sha = 'a'.repeat(40);
+    const api = async (url) => {
+      if (url.includes('/actions/workflows/ci.yml/runs')) {
+        return { workflow_runs: [{ id: 2, head_sha: sha, conclusion: 'failure', created_at: '2026-12-09T02:00:00Z' }] };
+      }
+      throw new Error(`unexpected url ${url}`);
+    };
+    assert.equal(await findBaseArtifact(api, 'owner/repo', sha), null);
   });
 });
 

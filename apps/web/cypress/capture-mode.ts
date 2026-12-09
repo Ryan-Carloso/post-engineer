@@ -13,3 +13,13 @@ export const determinismCss = [
 ].join('\n');
 
 export const captureSettleTimeoutMs = 3000;
+
+const scrollNormalizationSelector = 'main, nav, [data-sidebar-footer]';
+
+export function normalizeScrollForScreenshot(win: Window): void {
+  win.scrollTo(0, 0);
+  for (const element of win.document.querySelectorAll(scrollNormalizationSelector)) {
+    element.scrollTop = 0;
+    element.scrollLeft = 0;
+  }
+}
