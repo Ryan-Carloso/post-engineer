@@ -284,7 +284,10 @@ describe('PostDetailPage', () => {
     });
     const user = userEvent.setup();
     const { container } = render(<DetailPage />);
-    expect(screen.queryByRole('heading', { name: 'posts.youtubeThumbnailTitle' })).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      'https://signed.test/thumb.jpg',
+    );
     expect(container.querySelector('video')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
     expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');

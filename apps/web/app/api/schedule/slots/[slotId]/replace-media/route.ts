@@ -43,7 +43,6 @@ function replacePatch(slot: { slot_at: string }, contentType: string, uploadId: 
     media_kind: 'upload' as const,
     media_ref: uploadId,
     media_content_type: contentType,
-    thumbnail_upload_id: null,
     status: 'ready' as const,
     error: null,
     publish_attempts: 0,

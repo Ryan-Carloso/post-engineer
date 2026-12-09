@@ -186,6 +186,20 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     });
   });
 
+  it('keeps the custom thumbnail when replacing the media', async () => {
+    const client = mockClient({ slot: { ...failedSlot, thumbnail_upload_id: 'thumb-1' } });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(200);
+    const patch = client.calls.find((c) => c.op === 'update' && c.table === 'scheduled_posts')?.args?.[0] as Record<
+      string,
+      unknown
+    >;
+    expect(patch).not.toHaveProperty('thumbnail_upload_id');
+  });
+
   it('bases the upload expiry on now when the slot time is in the past', async () => {
     const client = mockClient({ slot: { ...failedSlot, slot_at: '2020-01-01T00:00:00.000Z' } });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
