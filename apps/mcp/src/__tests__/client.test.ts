@@ -388,7 +388,7 @@ describe('PostEngineerClient', () => {
       text: async () => JSON.stringify({ success: true, firstComment: 'Link in bio' }),
     });
     await client.updateSlotTitle('slot-1', undefined, '  Link in bio ');
-    await expect(client.updateSlotTitle('slot-1', 'T', '   ')).rejects.toThrow(/firstComment is required/);
+    await expect(client.updateSlotTitle('slot-1', 'T', '   ')).rejects.toThrow(/firstComment cannot be cleared/);
     const bodies = vi.mocked(global.fetch).mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)) as unknown);
     expect(bodies).toEqual([{ firstComment: 'Link in bio' }]);
   });

@@ -516,7 +516,7 @@ describe('publish_uploaded_video first comment', () => {
     expect(result.results[0].warnings).toEqual(['FIRST_COMMENT_FAILED']);
   });
 
-  it('omits a blank first comment and rejects one over the limit in the shape', () => {
+  it('rejects a first comment over the limit in the shape', () => {
     expect(PublishUploadedVideoSchema.safeParse({ provider: 'instagram', personaId: PERSONA_ID, uploadId: 'u', accountIds: ['a'], caption: 'c', firstComment: 'x'.repeat(1001) }).success).toBe(false);
   });
 });
