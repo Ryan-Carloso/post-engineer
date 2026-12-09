@@ -53,6 +53,24 @@ function jobNames(text) {
   return lines.slice(jobsAt + 1).filter((line) => /^ {2}[\w-]+:$/.test(line)).map((line) => line.trim().slice(0, -1));
 }
 
+function triggers(text) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line === 'on:');
+  const found = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (lines[index].trim().length === 0) continue;
+    if (indentOf(lines[index]) === 0) break;
+    const match = /^ {2}([\w-]+):?$/.exec(lines[index]);
+    if (match) found.push(match[1]);
+  }
+  return found;
+}
+
+function checkName(text, job) {
+  const explicit = /^ {4}name: (.+)$/m.exec(jobBlock(text, job));
+  return explicit === null ? job : explicit[1].trim();
+}
+
 const ci = workflows.find((workflow) => workflow.file === 'ci.yml').text;
 
 describe('workflow hygiene', () => {
@@ -103,6 +121,23 @@ describe('workflow hygiene', () => {
       }
     }
     assert.deepEqual(risky, []);
+  });
+
+  it('gives every job a check name no other workflow uses', () => {
+    const owners = new Map();
+    for (const { file, text } of workflows) {
+      const workflowTriggers = triggers(text);
+      if (workflowTriggers.length === 1 && workflowTriggers[0] === 'workflow_call') continue;
+      for (const job of jobNames(text)) {
+        const name = checkName(text, job);
+        if (!owners.has(name)) owners.set(name, []);
+        owners.get(name).push(`${file}: ${job}`);
+      }
+    }
+    const shared = [...owners]
+      .filter(([, where]) => where.length > 1)
+      .map(([name, where]) => `${name} <- ${where.join(', ')}`);
+    assert.deepEqual(shared, [], 'a ruleset cannot require two workflows that report the same check name');
   });
 });
 
