@@ -13,7 +13,7 @@ import { logger } from '@/lib/logger';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
-import { VideoUploadError } from '@/lib/videos/signed-upload';
+import { VideoUploadError, assertUploadFitsProviders } from '@/lib/videos/signed-upload';
 import {
   UPLOAD_SLOT_REFERENCE_INDEX,
   assertUploadNotScheduled,
@@ -59,13 +59,15 @@ async function bindReadyUpload(
   userId: string,
   uploadId: string,
   slotAt: string,
+  providers: readonly string[],
 ): Promise<{ uploadRow: ReadyUpload } | { error: NextResponse }> {
   const store = createSupabaseVideoUploadStore();
   let uploadRow: ReadyUpload;
   try {
     uploadRow = await loadReadyVideoUpload(store, userId, uploadId, new Date());
+    assertUploadFitsProviders(uploadRow, providers);
   } catch (error) {
-    if (error instanceof ExistingMediaError) {
+    if (error instanceof ExistingMediaError || error instanceof VideoUploadError) {
       return { error: apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code, field: 'uploadId' }) };
     }
     throw error;
@@ -165,7 +167,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     throw error;
   }
 
-  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at);
+  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at, owned.schedule.providers ?? []);
   if ('error' in bound) return bound.error;
   const updateFailure = await persistReplacePatch(serviceClient, slot, auth.userId, currentStatus, bound.uploadRow);
   if (updateFailure !== null) return updateFailure;

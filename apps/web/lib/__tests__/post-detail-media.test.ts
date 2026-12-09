@@ -140,6 +140,16 @@ describe('resolveSlotMedia', () => {
     expect(storageFrom).toHaveBeenCalledWith('uploads');
   });
 
+  it('signs a claimed upload of a failed slot while its media is retained', async () => {
+    const { service } = fakeService({
+      upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'consumed' },
+    });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+      ...UPLOAD_ROW, status: 'failed', media_expires_at: '2030-01-01T00:00:00.000Z',
+    });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+  });
+
   it('returns no preview url for a failed slot past its media retention', async () => {
     for (const mediaExpiresAt of ['2020-01-01T00:00:00.000Z', null]) {
       const { service, createSignedUrl } = fakeService({});

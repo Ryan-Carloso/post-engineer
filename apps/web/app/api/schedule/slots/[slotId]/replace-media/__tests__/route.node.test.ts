@@ -21,7 +21,9 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 });
 const mockUpdateUpload = vi.fn();
 const mockLoadReady = vi.fn();
+const mockAssertFitsProviders = vi.fn();
 vi.mock('@/lib/videos/signed-upload', () => ({
+  assertUploadFitsProviders: (...args: unknown[]) => mockAssertFitsProviders(...args),
   createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }),
   VideoUploadError: class VideoUploadError extends Error {
     status: number;
@@ -50,6 +52,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
+import { VideoUploadError } from '@/lib/videos/signed-upload';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -211,6 +214,31 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     expect(response.status).toBe(200);
     const expiresAt = (mockUpdateUpload.mock.calls[0]?.[2] as { expires_at: string }).expires_at;
     expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now());
+  });
+
+  it('refuses an image upload the slot networks cannot publish, without binding it', async () => {
+    const client = mockClient();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockLoadReady.mockResolvedValue({
+      id: UPLOAD_ID,
+      declared_content_type: 'image/jpeg',
+      detected_content_type: 'image/jpeg',
+    });
+    mockAssertFitsProviders.mockImplementationOnce(() => {
+      throw new VideoUploadError('This upload is an image.', 400, 'IMAGE_PROVIDER_UNSUPPORTED');
+    });
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(400);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('IMAGE_PROVIDER_UNSUPPORTED');
+    expect(mockAssertFitsProviders).toHaveBeenCalledWith(
+      expect.objectContaining({ id: UPLOAD_ID, detected_content_type: 'image/jpeg' }),
+      ['instagram'],
+    );
+    expect(mockUpdateUpload).not.toHaveBeenCalled();
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
   it('returns 409 for a slot that is not failed or expired', async () => {
