@@ -42,8 +42,8 @@ function keyItem(id: string, name: string, overrides: Record<string, unknown> = 
     personaIds: ['persona-a', 'persona-b'],
     approvalMode: 'approval',
     personaPermissions: [
-      { personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload'] },
-      { personaId: 'persona-b', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] },
+      { personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload'], requiresApproval: true },
+      { personaId: 'persona-b', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requiresApproval: false },
     ],
     createdAt: '2026-09-18T10:00:00.000Z',
     lastUsedAt: null,
@@ -139,7 +139,7 @@ describe('ApiKeysSection permissions dialog', () => {
     expect(screen.getByText('apiKeys.personaAi')).toBeInTheDocument();
   });
 
-  it('grants a persona with script and upload on, and warns when approve is turned on', () => {
+  it('grants a persona with script, upload and approval on, and approve alone does not warn', () => {
     const mutate = mockCreate();
     render(<ApiKeysSection />);
     openCreate();
@@ -150,13 +150,14 @@ describe('ApiKeysSection permissions dialog', () => {
     expect(screen.getByTestId('api-key-scope-scripts:create')).toBeChecked();
     expect(screen.getByTestId('api-key-scope-videos:upload')).toBeChecked();
     expect(screen.getByTestId('api-key-scope-approve')).not.toBeChecked();
+    expect(screen.getByTestId('api-key-requires-approval')).toBeChecked();
     fireEvent.click(screen.getByTestId('api-key-scope-approve'));
-    expect(screen.getByTestId('api-key-autopilot-warning')).toBeInTheDocument();
+    expect(screen.queryByTestId('api-key-autopilot-warning')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('submit-create-key-btn'));
     expect(mutate).toHaveBeenCalledWith(
       {
         name: 'Integração',
-        personas: [{ personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload', 'approve'] }],
+        personas: [{ personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload', 'approve'], requiresApproval: true }],
       },
       expect.any(Object),
     );
@@ -197,13 +198,15 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
     });
 
-    it('warns when publish is turned on and stops warning when approve and publish are off', () => {
+    it('warns only when the approval switch is turned off, not when publish is turned on', () => {
       render(<ApiKeysSection />);
       openCreate();
       grantPersona('persona-a');
       fireEvent.click(screen.getByTestId('api-key-scope-publish'));
+      expect(screen.queryByTestId('api-key-autopilot-warning')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('api-key-requires-approval'));
       expect(screen.getByTestId('api-key-autopilot-warning')).toBeInTheDocument();
-      fireEvent.click(screen.getByTestId('api-key-scope-publish'));
+      fireEvent.click(screen.getByTestId('api-key-requires-approval'));
       expect(screen.queryByTestId('api-key-autopilot-warning')).not.toBeInTheDocument();
     });
 
@@ -221,8 +224,8 @@ describe('ApiKeysSection permissions dialog', () => {
         {
           name: 'Dois',
           personas: [
-            { personaId: 'persona-a', scopes: ['scripts:create'] },
-            { personaId: 'persona-b', scopes: ['scripts:create', 'videos:upload'] },
+            { personaId: 'persona-a', scopes: ['scripts:create'], requiresApproval: true },
+            { personaId: 'persona-b', scopes: ['scripts:create', 'videos:upload'], requiresApproval: true },
           ],
         },
         expect.any(Object),
@@ -294,10 +297,22 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.queryByTestId('create-api-key-form')).not.toBeInTheDocument();
       expect(mutate).not.toHaveBeenCalled();
     });
+
+    it('closes the dialog on escape without creating', () => {
+      const mutate = mockCreate();
+      render(<ApiKeysSection />);
+      openCreate();
+      fillName('Esc');
+      grantPersona('persona-a');
+      fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
+      expect(screen.queryByTestId('create-api-key-form')).not.toBeInTheDocument();
+      expect(mutate).not.toHaveBeenCalled();
+      expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
+    });
   });
 
   describe('after creation', () => {
-    it('collapses the form into the created state with the key in its own box and a copy button', async () => {
+    it('shows the created key in a success dialog with a copy button', async () => {
       const onKeyCreated = vi.fn();
       render(<ApiKeysSection onKeyCreated={onKeyCreated} />);
       expect(onKeyCreated).not.toHaveBeenCalled();
@@ -308,14 +323,42 @@ describe('ApiKeysSection permissions dialog', () => {
 
       expect(onKeyCreated).toHaveBeenCalledTimes(1);
       expect(screen.queryByTestId('create-api-key-form')).not.toBeInTheDocument();
-      const banner = screen.getByTestId('api-key-created-banner');
+      const dialog = screen.getByRole('dialog');
+      const banner = within(dialog).getByTestId('api-key-created-banner');
       expect(within(banner).getByText('apiKeys.keyCreatedTitle')).toBeInTheDocument();
+      expect(within(banner).getByText('apiKeys.keyCreatedSubtitle:{"name":"created"}')).toBeInTheDocument();
       expect(within(banner).getByText('apiKeys.warningCopyOnce')).toBeInTheDocument();
-      expect(screen.getByTestId('raw-api-key-value')).toHaveValue(SECRET);
+      expect(within(dialog).getByTestId('raw-api-key-value')).toHaveValue(SECRET);
 
       fireEvent.click(screen.getByTestId('copy-api-key-btn'));
       expect(window.navigator.clipboard.writeText).toHaveBeenCalledWith(SECRET);
       expect(await screen.findByText('apiKeys.copied')).toBeInTheDocument();
+    });
+
+    it('closes the success dialog on "done" and brings the create button back', () => {
+      render(<ApiKeysSection />);
+      openCreate();
+      fillName('Integração');
+      grantPersona('persona-a');
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(screen.queryByTestId('open-create-api-key')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('api-key-done-btn'));
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('raw-api-key-value')).not.toBeInTheDocument();
+      expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
+    });
+
+    it('closes the success dialog on escape so the secret does not stay on screen', () => {
+      render(<ApiKeysSection />);
+      openCreate();
+      fillName('Integração');
+      grantPersona('persona-a');
+      fireEvent.click(screen.getByTestId('submit-create-key-btn'));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      fireEvent.keyDown(document, { key: 'Escape', code: 'Escape' });
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('raw-api-key-value')).not.toBeInTheDocument();
+      expect(screen.getByTestId('open-create-api-key')).toBeInTheDocument();
     });
 
     it('does not hand the secret to the page callback', () => {
@@ -542,10 +585,11 @@ describe('ApiKeysSection permissions dialog', () => {
           id: 'key-1',
           name: 'Renomeada',
           personas: [
-            { personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload', 'approve'] },
+            { personaId: 'persona-a', scopes: ['scripts:create', 'videos:upload', 'approve'], requiresApproval: true },
             {
               personaId: 'persona-b',
               scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'],
+              requiresApproval: false,
             },
           ],
         },

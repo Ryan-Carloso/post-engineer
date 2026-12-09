@@ -143,7 +143,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
             name: 'Production Server',
             keyPrefix: 'pe_live_prod1234...',
             personaIds: ['11111111-1111-4111-8111-111111111111'],
-            personaPermissions: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload'] }],
+            personaPermissions: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload'], requiresApproval: true }],
             approvalMode: 'approval',
             createdAt: '2026-09-18T10:00:00.000Z',
             lastUsedAt: null,
@@ -164,7 +164,7 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     cy.get('[data-testid="api-key-scope-approve"]').click();
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
-      personas: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload', 'approve'] }],
+      personas: [{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['scripts:create', 'videos:upload', 'approve'], requiresApproval: true }],
       name: 'Production Server',
     });
   });

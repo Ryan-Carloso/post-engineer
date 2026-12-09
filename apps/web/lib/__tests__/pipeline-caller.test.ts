@@ -28,7 +28,7 @@ describe('pipelineCaller', () => {
 
   it('returns the stored grants for an API key with permission rows', async () => {
     const supabase = supabaseWithRows([
-      { api_key_id: KEY_ID, persona_id: PERSONA_ID, scopes: ['scripts:create', 'approve'] },
+      { api_key_id: KEY_ID, persona_id: PERSONA_ID, scopes: ['scripts:create', 'approve'], requires_approval: true },
     ]);
     const caller = await pipelineCaller(supabase, {
       userId: 'user-1',
@@ -39,7 +39,7 @@ describe('pipelineCaller', () => {
     });
     expect(caller.ok).toBe(true);
     if (!caller.ok) return;
-    expect(caller.value.grants).toEqual([{ personaId: PERSONA_ID, scopes: ['scripts:create', 'approve'] }]);
+    expect(caller.value.grants).toEqual([{ personaId: PERSONA_ID, scopes: ['scripts:create', 'approve'], requiresApproval: true }]);
     expect(caller.value.legacyScopes).toBeNull();
   });
 

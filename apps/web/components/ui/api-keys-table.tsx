@@ -76,7 +76,7 @@ export default function ApiKeysTable({
         .flatMap((grant) => {
           const name = personaNames.get(grant.personaId);
           if (name === undefined) return [];
-          const access = grantIsAutomatic(grant.scopes) ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
+          const access = grantIsAutomatic(grant) ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
           return [`${name}: ${access}`];
         })
         .join(' · ');

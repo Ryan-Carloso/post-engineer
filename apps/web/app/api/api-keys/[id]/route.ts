@@ -199,7 +199,7 @@ async function patchHandler(
     if (ids === null) {
       return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
     }
-    const grants: PersonaGrant[] = ids.map((personaId) => ({ personaId, scopes }));
+    const grants: PersonaGrant[] = ids.map((personaId) => ({ personaId, scopes, requiresApproval: mode !== 'yolo' }));
     const saved = await replaceKeyGrants(supabase, id, grants);
     if (saved) return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
     const key = serializeKey(updated);

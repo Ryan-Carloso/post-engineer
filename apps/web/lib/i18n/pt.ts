@@ -137,9 +137,7 @@ export const ptDictionary = {
   },
   apiKeys: {
     title: 'API Keys',
-    subtitle: 'Gere chaves de API para integrar agentes de IA, OpenCode CLI e servidores MCP à sua conta.',
     createSuccess: 'Chave criada com sucesso!',
-    warningCopyOnce: 'Copie a chave agora. Por segurança, você não poderá vê-la novamente.',
     copied: 'Copiado!',
     copyKey: 'Copiar chave',
     emptyTitle: 'Nenhuma API key ainda',
