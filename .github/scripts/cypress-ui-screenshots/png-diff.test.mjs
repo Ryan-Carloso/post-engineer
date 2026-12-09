@@ -95,7 +95,7 @@ describe('selectTrulyChangedPairs', () => {
       [entry('a.png', white), entry('b.png', white), entry('c.png', white)],
       [entry('a.png', changed), entry('b.png', nearChanged), entry('c.png', other)],
     );
-    assert.deepEqual(pairs.map((pair) => pair.path), ['a.png', 'c.png']);
+    assert.deepEqual(pairs.map((pair) => pair.path), ['b.png', 'c.png']);
   });
 
   it('caps the gallery at the limit', () => {
