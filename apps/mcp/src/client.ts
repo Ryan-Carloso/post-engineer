@@ -229,7 +229,7 @@ export class PostEngineerClient {
       throw new Error('Provide title, firstComment or both.');
     }
     if (firstComment !== undefined && firstComment.trim() === '') {
-      throw new Error('firstComment is required: it cannot be cleared on a comment-network slot.');
+      throw new Error('firstComment cannot be cleared through this tool: pass a non-empty replacement.');
     }
     const raw = await this.request(
       `/api/schedule/slots/${encodeURIComponent(slotId)}`,
