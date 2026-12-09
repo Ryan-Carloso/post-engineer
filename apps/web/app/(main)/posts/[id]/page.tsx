@@ -22,7 +22,7 @@ import { PublishedEmbed } from './published-embed';
 import { MediaUnavailable } from './media-unavailable';
 import { YoutubeThumbnail } from './youtube-thumbnail';
 import { ScriptSection } from './script-section';
-import { MetricsDayPills, PostMetricsSection } from './post-metrics-section';
+import { PostMetricsPlaceholder, PostMetricsSection } from './post-metrics-section';
 import { SaveOrRetryButton } from './save-or-retry-button';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
@@ -318,16 +318,7 @@ export const SlotDetail = ({
   );
   const metricsNode = slot.status === 'published'
     ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} />
-    : (
-      <section aria-label={t('posts.metricsTitle')}>
-        <p className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</p>
-        <div className="mt-3">
-          <MetricsDayPills windows={['24h', '7d', '28d']} selected="7d" />
-        </div>
-        <p className="py-8 text-center text-sm text-muted-foreground">{t('posts.metricsNotPublished')}</p>
-        <div className="border-t border-line pt-2 text-center text-xs tracking-[0.9em] text-muted-foreground" aria-hidden>S T Q Q S S D</div>
-      </section>
-    );
+    : <PostMetricsPlaceholder />;
   const actionsNode = publishLinks.length > 0 ? (
     <section aria-label={t('posts.actionsLabel')}>
       <p className="text-xs font-semibold text-muted-foreground">{t('posts.actionsLabel')}</p>
