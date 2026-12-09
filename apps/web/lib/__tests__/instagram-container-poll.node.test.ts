@@ -1,0 +1,97 @@
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+
+const mockPost = vi.fn();
+const mockGet = vi.fn();
+
+vi.mock('axios', () => ({
+  default: {
+    post: (...args: unknown[]) => mockPost(...args),
+    get: (...args: unknown[]) => mockGet(...args),
+    isAxiosError: vi.fn((err: unknown) => {
+      return err && typeof err === 'object' && 'isAxiosError' in err;
+    }),
+  },
+}));
+
+vi.mock('@/lib/logger', () => ({
+  logger: {
+    generateLogId: () => 'log-1',
+    info: vi.fn(),
+    warn: vi.fn(),
+    error: vi.fn(),
+    logUploadProgress: vi.fn(),
+  },
+}));
+
+import { InstagramService } from '@/lib/instagram';
+import { InstagramApiError } from '@/lib/errors';
+
+describe('InstagramService container poll budget', () => {
+  const envBackup = { ...process.env };
+  const DEADLINE_MS = 120_000;
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    process.env.INSTAGRAM_CLIENT_ID = 'test-id';
+    process.env.INSTAGRAM_CLIENT_SECRET = 'test-secret';
+    process.env.INSTAGRAM_REDIRECT_URI = 'https://test.com/callback';
+    mockPost.mockReset();
+    mockGet.mockReset();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    process.env = { ...envBackup };
+  });
+
+  it('stops polling at the wall-clock deadline instead of spending every attempt', async () => {
+    mockPost.mockResolvedValue({ data: { id: 'stuck-container' } });
+    mockGet.mockResolvedValue({ data: { status_code: 'IN_PROGRESS' } });
+
+    const startedAt = Date.now();
+    let settledAt = Number.POSITIVE_INFINITY;
+    const service = new InstagramService();
+    const result = service
+      .publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true)
+      .catch((caught: unknown) => {
+        settledAt = Date.now();
+        return caught;
+      });
+
+    await vi.advanceTimersByTimeAsync(DEADLINE_MS + 60_000);
+    const error = await result;
+
+    expect(error).toBeInstanceOf(InstagramApiError);
+    expect((error as InstagramApiError).message).toContain('Timed out waiting for media processing');
+    expect(settledAt - startedAt).toBeLessThanOrEqual(DEADLINE_MS);
+    expect(mockGet.mock.calls.length).toBeLessThan(30);
+    expect(mockGet).toHaveBeenCalledWith(
+      expect.stringContaining('stuck-container'),
+      expect.objectContaining({ timeout: 15_000 }),
+    );
+  });
+
+  it('keeps polling while the container is still processing, then publishes once it finishes', async () => {
+    mockPost
+      .mockResolvedValueOnce({ data: { id: 'slow-container' } })
+      .mockResolvedValueOnce({ data: { id: 'published-1' } });
+    mockGet
+      .mockResolvedValueOnce({ data: { status_code: 'IN_PROGRESS' } })
+      .mockResolvedValueOnce({ data: { status_code: 'FINISHED' } })
+      .mockResolvedValueOnce({ data: { permalink: 'https://instagram.com/p/abc' } });
+
+    const service = new InstagramService();
+    const publish = service
+      .publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true)
+      .catch((caught: unknown) => caught);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    const result = await publish;
+
+    expect(result).toMatchObject({
+      mediaId: 'slow-container',
+      postId: 'published-1',
+      permalink: 'https://instagram.com/p/abc',
+    });
+  });
+});

@@ -1,3 +1,5 @@
+import { TIMEOUT_CONFIG, withTimeout } from './timeout';
+
 type AtpLoginResponse = {
   success: boolean;
   data?: {
@@ -136,10 +138,13 @@ export async function loginToBlueskySession(
 ): Promise<BlueskySession> {
   const agent = await createAtpAgent('https://bsky.social');
   try {
-    const response = await agent.login({
-      identifier: handle,
-      password: appPassword,
-    });
+    const response = await withTimeout(
+      agent.login({
+        identifier: handle,
+        password: appPassword,
+      }),
+      { timeoutMs: TIMEOUT_CONFIG.CONNECTION_TIMEOUT },
+    );
     if (!response.success || !response.data?.did || !response.data.accessJwt) {
       throw new BlueskyError('invalid_credentials', 'Bluesky login failed.');
     }
