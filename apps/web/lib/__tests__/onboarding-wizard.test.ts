@@ -62,6 +62,15 @@ describe('shouldAutoOpenOnboardingWizard', () => {
     expect(readOnboardingWizardSeen()).toBe(false);
   });
 
+  it('logs an unknown-error reason for a non-Error account read failure', async () => {
+    const { client } = authClient(null, { readError: { code: 'x' } });
+    await expect(shouldAutoOpenOnboardingWizard(client)).resolves.toBe(false);
+    expect(logClientError).toHaveBeenCalledWith(
+      '[onboarding] account read failed; wizard stays closed',
+      'unknown error',
+    );
+  });
+
   it('stays closed without a signed-in user', async () => {
     const { client } = authClient(null);
     await expect(shouldAutoOpenOnboardingWizard(client)).resolves.toBe(false);
