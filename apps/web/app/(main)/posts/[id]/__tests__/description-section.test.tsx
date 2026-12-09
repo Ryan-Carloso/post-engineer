@@ -29,6 +29,7 @@ describe('DescriptionSection', () => {
     const text = screen.getByText(/First line/);
     expect(text).toHaveTextContent('Second line');
     expect(text.className).toContain('whitespace-pre-wrap');
+    expect(screen.queryByText(/chars/)).toBeNull();
   });
 
   it('shows the fallback for a missing or blank description', () => {

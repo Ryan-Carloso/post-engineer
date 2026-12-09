@@ -39,7 +39,7 @@ describe('PostMetricsSection', () => {
     expect(screen.queryByText('posts.metricsNotCollected')).not.toBeInTheDocument();
   });
 
-  it('shows daily numbers with the due date while the window is empty', () => {
+  it('charts daily numbers while the window is empty', () => {
     render(
       <PostMetricsSection
         windows={EMPTY}
@@ -48,9 +48,9 @@ describe('PostMetricsSection', () => {
         daily={[{ provider: 'youtube', externalId: 'vid-1', views: 321, likes: 9, comments: 2, saves: null, collectedAt: '2026-12-08T20:00:00.000Z' }]}
       />,
     );
-    expect(screen.getByText(/posts\.metricsDaily/)).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /posts\.metricsChartViews/ })).toBeInTheDocument();
     expect(screen.getAllByText(/321/).length).toBeGreaterThanOrEqual(2);
-    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');
+    expect(screen.queryByText(/posts\.metricsDue/)).toBeNull();
   });
 
   it('charts daily views for the last 1D, 7D and 28D ranges', () => {
@@ -72,7 +72,7 @@ describe('PostMetricsSection', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange28d' }));
     expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange28d' })).toBeInTheDocument();
     expect(container.querySelectorAll('rect')).toHaveLength(3);
-    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 29, 2026');
+    expect(screen.queryByText(/posts\.metricsDue/)).toBeNull();
   });
 
   it('explains a missing publish time and renders daily null views', () => {
