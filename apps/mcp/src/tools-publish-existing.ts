@@ -45,6 +45,9 @@ async function resolveTargets(
   client: PostEngineerClient,
   args: PublishExistingArgs,
 ): Promise<Resolved<{ accounts: Map<Provider, string[]>; note: string }>> {
+  if (!args.personaId) {
+    return { kind: 'response', response: failure('personaId is required: publish under a persona.') };
+  }
   const accounts = new Map<Provider, string[]>();
   const notes: string[] = [];
   if (args.accounts !== undefined) {

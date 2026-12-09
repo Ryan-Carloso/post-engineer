@@ -116,7 +116,7 @@ describe('publish_existing schema', () => {
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap' })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap', publishAt: undefined })).success).toBe(true);
     expect(PublishExistingSchema.safeParse(args({ publishAt: 'next friday' })).success).toBe(false);
-    expect(PublishExistingSchema.safeParse(args({ firstComment: undefined })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ firstComment: undefined })).success).toBe(true);
     expect(PublishExistingSchema.safeParse(args({ firstComment: '   ' })).success).toBe(false);
   });
 

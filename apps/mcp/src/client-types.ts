@@ -80,7 +80,7 @@ export interface PublishExistingInput {
   title: string;
   description: string;
   caption?: string;
-  firstComment: string;
+  firstComment?: string;
   personaId: string;
   mode: 'asap' | 'scheduled';
   publishAt?: string;

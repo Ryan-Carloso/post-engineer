@@ -64,7 +64,8 @@ export const PublishExistingShape = {
     .trim()
     .min(1, 'firstComment is required')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
-    .describe('Required: the first comment posted right after the post goes live, on the networks that support it.'),
+    .optional()
+    .describe('Required on networks that support a first comment (the server rejects the call without it there); omit only for non-comment networks. The first comment posted right after the post goes live.'),
   promptVersionId: z
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
