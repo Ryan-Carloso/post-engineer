@@ -23,6 +23,14 @@ describe('api key persona scope only migration', () => {
     expect(migration).not.toContain('insert into public.api_key_persona_permissions');
   });
 
+  it('keeps the stricter per-persona approval hold before dropping the table', () => {
+    expect(migration).toContain("set approval_mode = 'approval'");
+    expect(migration).toContain('and permission.requires_approval');
+    expect(migration.indexOf("set approval_mode = 'approval'")).toBeLessThan(
+      migration.indexOf('drop table if exists public.api_key_persona_permissions;'),
+    );
+  });
+
   it('leaves an unrestricted key unrestricted when a persona is created', () => {
     expect(migration).toContain('and key.persona_ids is not null');
   });

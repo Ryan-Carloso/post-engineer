@@ -11,13 +11,13 @@ describe('resolveLegacyPublishGate', () => {
 
   it('lets a yolo key publish directly', () => {
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'yolo' }),
+      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'yolo' }),
     ).toEqual({ ok: true, approvalMode: 'yolo' });
   });
 
   it('holds an approval key, which publishes through the pipeline instead', () => {
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'approval' }),
+      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'approval' }),
     ).toEqual({ ok: true, approvalMode: 'approval' });
   });
 
@@ -29,7 +29,7 @@ describe('resolveLegacyPublishGate', () => {
   });
 
   it('defaults an API key to approval when the mode is missing', () => {
-    expect(resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID })).toEqual({
+    expect(resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null })).toEqual({
       ok: true,
       approvalMode: 'approval',
     });

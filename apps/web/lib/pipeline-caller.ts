@@ -26,7 +26,7 @@ export function pipelineCaller(auth: PipelineAuth): PipelineResult<PipelineCalle
       userId: auth.userId,
       isApiKey: true,
       keyId,
-      personaIds: auth.personaIds ?? null,
+      personaIds: Array.isArray(auth.personaIds) ? auth.personaIds : auth.personaIds === null ? null : [],
       approvalMode: auth.approvalMode ?? 'approval',
     },
   };

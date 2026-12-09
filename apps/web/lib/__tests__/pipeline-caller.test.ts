@@ -27,9 +27,9 @@ describe('pipelineCaller', () => {
     });
   });
 
-  it('treats a key without persona ids as reaching every persona', () => {
+  it('fails closed on a key without persona ids instead of reaching every persona', () => {
     const caller = pipelineCaller({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, approvalMode: 'yolo' });
-    expect(caller.ok && caller.value.personaIds).toBeNull();
+    expect(caller.ok && caller.value.personaIds).toEqual([]);
   });
 
   it('defaults an API key to approval when the mode is missing', () => {
