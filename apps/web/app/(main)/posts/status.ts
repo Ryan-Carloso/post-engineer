@@ -2,14 +2,14 @@ import { CalendarX2, Check, Clock, Loader, Pause, TriangleAlert } from 'lucide-r
 import type { TranslationKey } from '@/lib/i18n';
 
 export const STATUS_STYLE: Record<string, string> = {
-  ready: 'bg-warning-soft text-warning',
-  awaiting_approval: 'bg-warning-soft text-warning',
-  publishing: 'bg-info-soft text-info',
-  published: 'bg-success-soft text-success',
-  failed: 'bg-destructive-soft text-destructive',
-  expired: 'bg-line text-muted-foreground',
-  paused: 'bg-sunken text-ink-soft',
-  cancelled: 'bg-line text-ink-soft',
+  ready: 'bg-amber-400 text-black',
+  awaiting_approval: 'bg-amber-400 text-black',
+  publishing: 'bg-sky-400 text-black',
+  published: 'bg-green-500 text-black',
+  failed: 'bg-red-500 text-black',
+  expired: 'bg-secondary text-muted-foreground',
+  paused: 'bg-secondary text-muted-foreground',
+  cancelled: 'bg-secondary text-muted-foreground',
 };
 
 export const STATUS_KEY: Record<string, TranslationKey> = {
@@ -65,13 +65,13 @@ export function calendarGroupOf(status: string): CalendarGroup {
 }
 
 export const CALENDAR_GROUP_PILL: Record<CalendarGroup, string> = {
-  failed: 'bg-destructive-soft text-destructive',
-  published: 'bg-success-soft text-success',
-  inProgress: 'bg-info-soft text-info',
-  awaitingApproval: 'bg-warning-soft text-warning',
-  scheduled: 'bg-line text-ink-soft',
-  expired: 'bg-line text-muted-foreground',
-  paused: 'bg-sunken text-ink-soft',
+  failed: 'bg-red-500 text-black',
+  published: 'bg-green-500 text-black',
+  inProgress: 'bg-sky-400 text-black',
+  awaitingApproval: 'bg-amber-400 text-black',
+  scheduled: 'bg-secondary text-muted-foreground',
+  expired: 'bg-secondary text-muted-foreground',
+  paused: 'bg-secondary text-muted-foreground',
 };
 
 export const CALENDAR_GROUP_KEY: Record<CalendarGroup, TranslationKey> = {

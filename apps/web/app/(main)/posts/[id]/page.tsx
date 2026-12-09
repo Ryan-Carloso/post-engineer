@@ -32,7 +32,7 @@ import { scheduleAccountIds } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
-import { STATUS_KEY, slotDisplayStatus } from '../status';
+import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
 import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
@@ -82,7 +82,7 @@ export default function PostDetailPage() {
         title={personaName}
         canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
         statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
-        statusStyle={SOLID_STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? SOLID_STATUS_STYLE.ready}
+        statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
         statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
       />
       {slot && slotDetail && (
@@ -108,17 +108,6 @@ export default function PostDetailPage() {
     </div>
   );
 }
-
-const SOLID_STATUS_STYLE: Record<string, string> = {
-  ready: 'bg-amber-400 text-black',
-  awaiting_approval: 'bg-amber-400 text-black',
-  publishing: 'bg-sky-400 text-black',
-  published: 'bg-green-500 text-black',
-  failed: 'bg-red-500 text-black',
-  expired: 'bg-secondary text-muted-foreground',
-  paused: 'bg-secondary text-muted-foreground',
-  cancelled: 'bg-secondary text-muted-foreground',
-};
 
 const DetailHeader = ({
   title,
@@ -331,9 +320,7 @@ export const SlotDetail = ({
       <section aria-label={t('posts.metricsTitle')}>
         <p className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</p>
         <div className="mt-3 grid grid-cols-3 gap-1" aria-hidden>
-          {['1D', '7D', '28D'].map((label) => (
-            <span key={label} className={`rounded-full py-1.5 text-center text-xs font-bold ${label === '7D' ? 'bg-sky-400 text-black' : 'bg-secondary text-primary'}`}>{label}</span>
-          ))}
+          {['1D', '7D', '28D'].map((label) => <span key={label} className={`rounded-full py-1.5 text-center text-xs font-bold ${label === '7D' ? 'bg-sky-400 text-black' : 'bg-secondary text-primary'}`}>{label}</span>)}
         </div>
         <p className="py-8 text-center text-sm text-muted-foreground">{t('posts.metricsNotPublished')}</p>
         <div className="border-t border-line pt-2 text-center text-xs tracking-[0.9em] text-muted-foreground" aria-hidden>S T Q Q S S D</div>

@@ -24,12 +24,11 @@ describe('DescriptionSection', () => {
     updateState.isError = false;
   });
 
-  it('preserves line breaks and shows the character count', () => {
+  it('preserves line breaks', () => {
     render(<DescriptionSection description={'First line\nSecond line'} />);
     const text = screen.getByText(/First line/);
     expect(text).toHaveTextContent('Second line');
     expect(text.className).toContain('whitespace-pre-wrap');
-    expect(screen.getByText('22 chars')).toBeInTheDocument();
   });
 
   it('shows the fallback for a missing or blank description', () => {

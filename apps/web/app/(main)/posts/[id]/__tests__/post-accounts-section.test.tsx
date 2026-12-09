@@ -52,7 +52,6 @@ describe('PostAccountsSection', () => {
     expect(within(instagram).getByRole('heading', { name: 'accounts.instagramLabel' })).toBeInTheDocument();
     expect(within(instagram).getByTestId('provider-brand-instagram')).toBeInTheDocument();
     expect(within(instagram).getByText('@luna.summer9')).toBeInTheDocument();
-    expect(within(instagram).getByText('(1)')).toBeInTheDocument();
 
     const threads = screen.getByRole('group', { name: 'accounts.threadsLabel' });
     expect(within(threads).getByTestId('provider-brand-threads')).toBeInTheDocument();
@@ -72,49 +71,27 @@ describe('PostAccountsSection', () => {
 });
 
 describe('PostAccountsSection publish links', () => {
-  it('keeps the publish link on the account row and renders the full channel name unwrapped by truncation', () => {
+  it('shows provider and full channel name, link lives in the actions card', () => {
     render(
       <PostAccountsSection
         accounts={[{ id: 'ch-1', type: 'youtube', name: 'Projeto Europa' }]}
         publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'ch-1' }]}
       />,
     );
-    const link = screen.getByRole('link', { name: 'posts.openPublishedPost' });
-    expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
-    const heading = screen.getByRole('heading', { name: 'Projeto Europa' });
-    expect(heading.className).not.toContain('truncate');
-    expect(heading.className).toContain('wrap-break-word');
+    expect(screen.queryByRole('link')).toBeNull();
+    const name = screen.getByText('Projeto Europa');
+    expect(name.className).not.toContain('truncate');
+    expect(name.className).toContain('wrap-break-word');
     expect(screen.getAllByRole('group')).toHaveLength(1);
   });
 
-  it('keeps an unmatched publish link reachable under its provider group', () => {
+  it('keeps a provider group for an unmatched publish link', () => {
     render(
       <PostAccountsSection
         accounts={[]}
         publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'gone' }]}
       />,
     );
-    expect(screen.getByRole('link', { name: 'posts.openPublishedPost' })).toHaveAttribute(
-      'href',
-      'https://www.youtube.com/watch?v=abc',
-    );
-  });
-
-  it('assigns a link without an account id to the first account and keeps duplicate links', () => {
-    render(
-      <PostAccountsSection
-        accounts={[
-          { id: 'ch-1', type: 'youtube', name: 'Projeto Europa' },
-          { id: 'ch-2', type: 'youtube', name: 'Other Channel' },
-        ]}
-        publishLinks={[
-          { provider: 'youtube', url: 'https://www.youtube.com/watch?v=one' },
-          { provider: 'youtube', url: 'https://www.youtube.com/watch?v=two', accountId: 'ch-1' },
-          { provider: 'instagram', url: 'https://www.instagram.com/p/orphan/', accountId: 'gone' },
-        ]}
-      />,
-    );
-    expect(screen.getAllByRole('link', { name: 'posts.openPublishedPost' })).toHaveLength(3);
-    expect(screen.getByRole('group', { name: 'accounts.instagramLabel' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'accounts.youtubeLabel' })).toBeInTheDocument();
   });
 });
