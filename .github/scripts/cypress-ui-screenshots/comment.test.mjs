@@ -1,8 +1,11 @@
 import { describe, it } from 'node:test';
 import { crc32 } from 'node:zlib';
 import assert from 'node:assert/strict';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 
-import { buildMissingSection, buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact, validateScreenshotBytes } from './comment.mjs';
+import { buildGalleryWithFallback, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, selectChangedPairs, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -153,6 +156,12 @@ describe('buildSection', () => {
     assert.ok(section.includes('| a b c  | <img'));
     assert.ok(!section.includes('<c>'));
   });
+
+  it('states that embedded images do not expire while the ZIPs do', () => {
+    const section = buildSection({ ...base, baseArtifact, gallery: [], uiChanged: false });
+    assert.match(section, /ficam no branch `ui-diff-assets` e não expiram/);
+    assert.match(section, /ZIPs acima têm todas as telas e expiram em 30 dias/);
+  });
 });
 
 describe('validateScreenshotBytes', () => {
@@ -226,5 +235,145 @@ describe('buildMissingSection', () => {
     assert.match(section, /Sem artefato de screenshots para o head `aaaaaaa`/);
     assert.ok(section.startsWith('<!-- cypress-ui-screenshots:start -->'));
     assert.ok(section.endsWith('<!-- cypress-ui-screenshots:end -->'));
+  });
+});
+
+describe('publishImage', () => {
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
+
+  const withScreenshot = async (run) => {
+    const dir = await mkdtemp(path.join(tmpdir(), 'publish-image-test-'));
+    try {
+      const file = path.join(dir, 'shot.png');
+      await writeFile(file, png);
+      return await run(file);
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  };
+
+  it('retries a failed upload and returns the raw URL', async () => {
+    await withScreenshot(async (file) => {
+      let puts = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          if (puts === 1) throw new Error('GitHub API PUT failed with 409: conflict');
+          return {};
+        }
+        return null;
+      };
+      const url = await publishImage(api, 'owner/repo', 'cypress-screenshots/abc/0-before.png', file, 'a'.repeat(40));
+      assert.equal(puts, 2);
+      assert.equal(url, 'https://raw.githubusercontent.com/owner/repo/ui-diff-assets/cypress-screenshots/abc/0-before.png');
+    });
+  });
+
+  it('rejects after three failed uploads', async () => {
+    await withScreenshot(async (file) => {
+      let puts = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          throw new Error('GitHub API PUT failed with 500: boom');
+        }
+        return null;
+      };
+      await assert.rejects(publishImage(api, 'owner/repo', 'cypress-screenshots/abc/0-after.png', file, 'a'.repeat(40)), /500/);
+      assert.equal(puts, 3);
+    });
+  });
+});
+
+describe('buildGalleryWithFallback', () => {
+  it('marks publishFailed when building the gallery throws', async () => {
+    const result = await buildGalleryWithFallback(true, async () => {
+      throw new Error('publish exploded');
+    });
+    assert.deepEqual(result, { gallery: [], publishFailed: true });
+  });
+
+  it('returns the gallery when publishing succeeds', async () => {
+    const gallery = [{ label: 'x', beforeUrl: 'https://example.test/b.png', afterUrl: 'https://example.test/a.png' }];
+    const result = await buildGalleryWithFallback(true, async () => gallery);
+    assert.deepEqual(result, { gallery, publishFailed: false });
+  });
+
+  it('does not build a gallery without UI changes', async () => {
+    let called = false;
+    const result = await buildGalleryWithFallback(false, async () => {
+      called = true;
+      return [];
+    });
+    assert.equal(called, false);
+    assert.deepEqual(result, { gallery: [], publishFailed: false });
+  });
+});
+
+describe('ensureAssetsBranch', () => {
+  it('does nothing when the assets branch already exists', async () => {
+    const calls = [];
+    const api = async (url, options = {}) => {
+      calls.push([url, options.method ?? 'GET']);
+      return { object: { sha: 'abc' } };
+    };
+    await ensureAssetsBranch(api, 'owner/repo');
+    assert.deepEqual(calls, [['/repos/owner/repo/git/ref/heads/ui-diff-assets', 'GET']]);
+  });
+
+  it('creates the assets branch from the default branch when missing', async () => {
+    const calls = [];
+    const api = async (url, options = {}) => {
+      calls.push([url, options.method ?? 'GET', options.body]);
+      if (url.endsWith('/git/ref/heads/ui-diff-assets')) return null;
+      if (url === '/repos/owner/repo') return { default_branch: 'main' };
+      if (url.endsWith('/git/ref/heads/main')) return { object: { sha: 'deadbeef' } };
+      return {};
+    };
+    await ensureAssetsBranch(api, 'owner/repo');
+    const create = calls.find(([, method]) => method === 'POST');
+    assert.equal(create[0], '/repos/owner/repo/git/refs');
+    assert.deepEqual(JSON.parse(create[2]), { ref: 'refs/heads/ui-diff-assets', sha: 'deadbeef' });
+  });
+});
+
+describe('upsertPullRequestBody', () => {
+  const section = '<!-- cypress-ui-screenshots:start -->\n### Screenshots\n<!-- cypress-ui-screenshots:end -->';
+
+  it('patches the merged body when it did not change meanwhile', async () => {
+    const patches = [];
+    const api = async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        patches.push(JSON.parse(options.body).body);
+        return {};
+      }
+      return { body: 'Corpo do autor' };
+    };
+    await upsertPullRequestBody(api, 'owner/repo', 967, section);
+    assert.deepEqual(patches, ['Corpo do autor\n\n' + section]);
+  });
+
+  it('skips the patch when the author edited the body meanwhile', async () => {
+    const bodies = ['Corpo do autor', 'Corpo do autor editado durante o job'];
+    let patches = 0;
+    const api = async (url, options = {}) => {
+      if (options.method === 'PATCH') {
+        patches += 1;
+        return {};
+      }
+      return { body: bodies.shift() };
+    };
+    await upsertPullRequestBody(api, 'owner/repo', 967, section);
+    assert.equal(patches, 0);
+  });
+
+  it('does not patch when the section is already current', async () => {
+    let calls = 0;
+    const api = async () => {
+      calls += 1;
+      return { body: 'Corpo do autor\n\n' + section };
+    };
+    await upsertPullRequestBody(api, 'owner/repo', 967, section);
+    assert.equal(calls, 1);
   });
 });

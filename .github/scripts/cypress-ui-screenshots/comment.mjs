@@ -136,16 +136,9 @@ async function main() {
   const baseArtifact = await findBaseArtifact(api, repository, baseSha);
   const changedFiles = await listChangedFiles(api, repository, pullNumber);
   const uiChanged = hasUiChanges(changedFiles);
-  let gallery = [];
-  let publishFailed = false;
-  if (uiChanged) {
-    try {
-      gallery = await buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha });
-    } catch (error) {
-      publishFailed = true;
-      console.error(`Screenshot publishing failed; writing the ZIP-only section: ${String(error.message)}`);
-    }
-  }
+  const { gallery, publishFailed } = await buildGalleryWithFallback(uiChanged, () =>
+    buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }),
+  );
   const section = buildSection({
     repository,
     baseRef,
@@ -168,6 +161,16 @@ async function listChangedFiles(api, repository, pullNumber) {
     const batch = await api(`/repos/${repository}/pulls/${pullNumber}/files?per_page=100&page=${page}`);
     files.push(...batch.map((file) => file.filename));
     if (batch.length < 100) return files;
+  }
+}
+
+export async function buildGalleryWithFallback(uiChanged, build) {
+  if (!uiChanged) return { gallery: [], publishFailed: false };
+  try {
+    return { gallery: await build(), publishFailed: false };
+  } catch (error) {
+    console.error(`Screenshot publishing failed; writing the ZIP-only section: ${String(error.message)}`);
+    return { gallery: [], publishFailed: true };
   }
 }
 
@@ -234,7 +237,7 @@ async function walk(directory) {
   return found;
 }
 
-async function ensureAssetsBranch(api, repository) {
+export async function ensureAssetsBranch(api, repository) {
   const branch = await api(`/repos/${repository}/git/ref/heads/${assetsBranch}`, { allow404: true });
   if (branch !== null) return;
   const repo = await api(`/repos/${repository}`);
@@ -245,7 +248,7 @@ async function ensureAssetsBranch(api, repository) {
   });
 }
 
-async function publishImage(api, repository, repoPath, file, headSha) {
+export async function publishImage(api, repository, repoPath, file, headSha) {
   const contents = validateScreenshotBytes(await readFile(file)).toString('base64');
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
@@ -291,11 +294,16 @@ export function mergeScreenshotSection(body, section) {
   return withoutSection.length === 0 ? section : `${withoutSection}\n\n${section}`;
 }
 
-async function upsertPullRequestBody(api, repository, number, section) {
+export async function upsertPullRequestBody(api, repository, number, section) {
   const pull = await api(`/repos/${repository}/pulls/${number}`);
   const current = pull.body ?? '';
   const next = mergeScreenshotSection(current, section);
   if (next === current) return;
+  const fresh = await api(`/repos/${repository}/pulls/${number}`);
+  if ((fresh.body ?? '') !== current) {
+    console.log('PR body changed while publishing screenshots; skipping the section update to keep the author edit.');
+    return;
+  }
   await api(`/repos/${repository}/pulls/${number}`, {
     method: 'PATCH',
     body: JSON.stringify({ body: next }),
@@ -355,7 +363,7 @@ export function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtif
   } else {
     lines.push('Nenhuma captura em comum mudou entre a base e o PR.', '');
   }
-  lines.push('As imagens embutidas são as capturas que mais mudaram; os ZIPs acima têm todas as telas e expiram em 30 dias.');
+  lines.push('As imagens embutidas são as capturas que mais mudaram e ficam no branch `ui-diff-assets` e não expiram; os ZIPs acima têm todas as telas e expiram em 30 dias.');
   lines.push(sectionEnd);
   return lines.join('\n');
 }
