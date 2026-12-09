@@ -14,7 +14,7 @@ export const determinismCss = [
 
 export const captureSettleTimeoutMs = 3000;
 
-export const scrollNormalizationSelector = 'main, nav, [data-sidebar-footer]';
+const scrollNormalizationSelector = 'main, nav, [data-sidebar-footer]';
 
 export function normalizeScrollForScreenshot(win: Window): void {
   win.scrollTo(0, 0);
