@@ -38,7 +38,7 @@ export async function resolveDirectPublishGate(
   if (personasError) {
     return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
   }
-  const ownedPersonaIds = (personas ?? [])
+  const ownedPersonaIds = (personas === null ? [] : personas)
     .map((row) => (row as { id: unknown }).id)
     .filter((id): id is string => typeof id === 'string');
   if (ownedPersonaIds.length === 0) return gate;
@@ -52,7 +52,7 @@ export async function resolveDirectPublishGate(
     return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
   }
   const scope = new Set(auth.personaIds);
-  const outside = (defaults ?? []).some((row) => {
+  const outside = (defaults === null ? [] : defaults).some((row) => {
     const personaId = (row as { persona_id: unknown }).persona_id;
     return typeof personaId === 'string' && !scope.has(personaId);
   });
