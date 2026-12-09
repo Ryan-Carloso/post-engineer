@@ -15,6 +15,8 @@ const maxPairs = 8;
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const maxScreenshotBytes = 10 * 1024 * 1024;
 const allowedChunkTypes = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'pHYs', 'bKGD', 'sBIT', 'tIME']);
+const exactChunkLengths = new Map([['gAMA', 4], ['cHRM', 32], ['sRGB', 1], ['pHYs', 9], ['tIME', 7]]);
+const maxChunkLengths = new Map([['PLTE', 768], ['tRNS', 256], ['bKGD', 6], ['sBIT', 4]]);
 
 export function validateScreenshotBytes(bytes) {
   if (bytes.length < 45 || bytes.length > maxScreenshotBytes) {
@@ -37,6 +39,12 @@ export function validateScreenshotBytes(bytes) {
     }
     if (!allowedChunkTypes.has(type)) {
       throw new Error(`Rejected PNG with unexpected chunk ${type}`);
+    }
+    if (exactChunkLengths.has(type) && exactChunkLengths.get(type) !== length) {
+      throw new Error(`Rejected PNG chunk ${type} with an unexpected length`);
+    }
+    if (maxChunkLengths.has(type) && length > maxChunkLengths.get(type)) {
+      throw new Error(`Rejected PNG chunk ${type} larger than allowed`);
     }
     if (!sawHeader) {
       if (type !== 'IHDR' || length !== 13) {
@@ -121,6 +129,7 @@ async function main() {
   if (headArtifact === null) {
     console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; writing the empty section.`);
     await upsertPullRequestBody(api, repository, pullNumber, buildMissingSection(headSha));
+    await removeLegacyComment(api, repository, pullNumber);
     return;
   }
 

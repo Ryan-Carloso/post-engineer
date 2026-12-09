@@ -4,6 +4,26 @@ import assert from 'node:assert/strict';
 
 import { buildMissingSection, buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact, validateScreenshotBytes } from './comment.mjs';
 
+const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+const chunk = (type, data) => {
+  const header = Buffer.alloc(4);
+  header.writeUInt32BE(data.length);
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const crc = Buffer.alloc(4);
+  crc.writeUInt32BE(crc32(body) >>> 0);
+  return Buffer.concat([header, body, crc]);
+};
+
+const ihdr = () => {
+  const data = Buffer.alloc(13);
+  data.writeUInt32BE(1, 0);
+  data.writeUInt32BE(1, 4);
+  data[8] = 8;
+  data[9] = 6;
+  return chunk('IHDR', data);
+};
+
 const entry = (path, bytes, sha256) => ({ path, bytes, sha256 });
 
 describe('selectScreenshotArtifact', () => {
@@ -162,28 +182,36 @@ describe('validateScreenshotBytes', () => {
   });
 
   it('rejects ancillary chunks that could carry arbitrary text', () => {
-    const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-    const chunk = (type, data) => {
-      const header = Buffer.alloc(4);
-      header.writeUInt32BE(data.length);
-      const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
-      const crc = Buffer.alloc(4);
-      crc.writeUInt32BE(crc32(body) >>> 0);
-      return Buffer.concat([header, body, crc]);
-    };
-    const header = Buffer.alloc(13);
-    header.writeUInt32BE(1, 0);
-    header.writeUInt32BE(1, 4);
-    header[8] = 8;
-    header[9] = 6;
     const crafted = Buffer.concat([
-      signature,
-      chunk('IHDR', header),
+      pngSignature,
+      ihdr(),
       chunk('tEXt', Buffer.from('comment\0payload')),
       chunk('IDAT', Buffer.from([0x78, 0x9c, 0x03])),
       chunk('IEND', Buffer.alloc(0)),
     ]);
     assert.throws(() => validateScreenshotBytes(crafted), /unexpected chunk tEXt/);
+  });
+
+  it('rejects fixed-size chunks with a payload appended', () => {
+    const crafted = Buffer.concat([
+      pngSignature,
+      ihdr(),
+      chunk('gAMA', Buffer.from([0, 0, 0, 1, 0x41])),
+      chunk('IDAT', Buffer.from([0x78, 0x9c, 0x03])),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    assert.throws(() => validateScreenshotBytes(crafted), /gAMA with an unexpected length/);
+  });
+
+  it('rejects oversized palette transparency data', () => {
+    const crafted = Buffer.concat([
+      pngSignature,
+      ihdr(),
+      chunk('tRNS', Buffer.alloc(300)),
+      chunk('IDAT', Buffer.from([0x78, 0x9c, 0x03])),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    assert.throws(() => validateScreenshotBytes(crafted), /tRNS larger than allowed/);
   });
 
   it('rejects screenshots larger than the limit', () => {
