@@ -152,8 +152,9 @@ describe('validateScreenshotBytes', () => {
 
   it('rejects a PNG whose chunk checksum does not match', () => {
     const corrupted = Buffer.from(png);
-    corrupted[20] = corrupted[20] ^ 0xff;
-    assert.throws(() => validateScreenshotBytes(corrupted), /Rejected PNG/);
+    const idat = corrupted.indexOf(Buffer.from('IDAT', 'latin1'));
+    corrupted[idat + 6] = corrupted[idat + 6] ^ 0xff;
+    assert.throws(() => validateScreenshotBytes(corrupted), /bad checksum/);
   });
 
   it('rejects a truncated PNG', () => {

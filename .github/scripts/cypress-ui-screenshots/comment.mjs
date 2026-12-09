@@ -119,7 +119,7 @@ async function main() {
 
   const headArtifact = selectScreenshotArtifact(await listArtifacts(api, repository, headRunId));
   if (headArtifact === null) {
-    console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; no PR comment was created.`);
+    console.log(`No Cypress screenshot artifact found in workflow run ${headRunId}; the screenshot section was left unchanged.`);
     return;
   }
 
