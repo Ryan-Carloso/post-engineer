@@ -285,7 +285,9 @@ function isPublishConflict(error) {
 
 export async function publishImage(api, repository, repoPath, file, headSha, { sleep = defaultSleep, random = Math.random } = {}) {
   const contents = validateScreenshotBytes(await readFile(file)).toString('base64');
-  for (let attempt = 0; ; attempt += 1) {
+  let conflicts = 0;
+  let failures = 0;
+  for (;;) {
     const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
     const body = {
       message: `chore(ci): add Cypress screenshots for ${shortSha(headSha)}`,
@@ -297,12 +299,14 @@ export async function publishImage(api, repository, repoPath, file, headSha, { s
       await api(`/repos/${repository}/contents/${repoPath}`, { method: 'PUT', body: JSON.stringify(body) });
       return `https://raw.githubusercontent.com/${repository}/${assetsBranch}/${repoPath}`;
     } catch (error) {
-      const conflict = isPublishConflict(error);
-      const limit = conflict ? publishConflictAttempts : publishAttempts;
-      if (attempt + 1 >= limit) throw error;
-      if (conflict) {
-        const backoff = Math.min(publishBackoffBaseMs * 2 ** attempt, publishBackoffCapMs);
+      if (isPublishConflict(error)) {
+        conflicts += 1;
+        if (conflicts >= publishConflictAttempts) throw error;
+        const backoff = Math.min(publishBackoffBaseMs * 2 ** (conflicts - 1), publishBackoffCapMs);
         await sleep(backoff + Math.floor(random() * publishBackoffBaseMs));
+      } else {
+        failures += 1;
+        if (failures >= publishAttempts) throw error;
       }
     }
   }

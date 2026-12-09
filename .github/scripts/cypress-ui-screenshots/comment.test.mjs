@@ -299,6 +299,30 @@ describe('publishImage', () => {
     });
   });
 
+  it('keeps separate retry budgets for conflicts and other errors', async () => {
+    await withScreenshot(async (file) => {
+      const delays = [];
+      const failures = [409, 409, 500, 500];
+      let puts = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          const status = failures[puts - 1];
+          if (status !== undefined) throw new Error(`GitHub API PUT failed with ${status}: boom`);
+          return {};
+        }
+        return null;
+      };
+      const url = await publishImage(api, 'owner/repo', 'cypress-screenshots/abc/3-after.png', file, 'a'.repeat(40), {
+        sleep: async (ms) => { delays.push(ms); },
+        random: () => 0,
+      });
+      assert.equal(puts, 5);
+      assert.deepEqual(delays, [1000, 2000]);
+      assert.equal(url, 'https://raw.githubusercontent.com/owner/repo/ui-diff-assets/cypress-screenshots/abc/3-after.png');
+    });
+  });
+
   it('gives up after repeated 409 conflicts so the gallery falls back to ZIP-only', async () => {
     await withScreenshot(async (file) => {
       const delays = [];
