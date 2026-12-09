@@ -178,6 +178,19 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
   const connected = (accountsQuery.data?.accounts ?? []).some(
     (account) => account.provider === provider && account.status !== 'error',
   );
+  let connectView = <CredentialConnectView provider={provider} connected={connected} />;
+  if (isMetaProvider(provider)) {
+    connectView = (
+      <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
+        {t('onboarding.step2MetaNotice')}{' '}
+        <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+          {t('onboarding.step2MetaLink')}
+        </a>
+      </p>
+    );
+  } else if (isOAuthProvider(provider)) {
+    connectView = <OAuthConnectView provider={provider} connected={connected} />;
+  }
 
   return (
     <>
@@ -206,18 +219,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
           {t('accounts.loadError')}
         </p>
       ) : null}
-      {isMetaProvider(provider) ? (
-        <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
-          {t('onboarding.step2MetaNotice')}{' '}
-          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
-            {t('onboarding.step2MetaLink')}
-          </a>
-        </p>
-      ) : isOAuthProvider(provider) ? (
-        <OAuthConnectView provider={provider} connected={connected} />
-      ) : (
-        <CredentialConnectView provider={provider} connected={connected} />
-      )}
+      {connectView}
       <WizardFooter showBack={false}>
         {connected ? (
           <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
