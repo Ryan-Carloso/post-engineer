@@ -35,10 +35,10 @@ describe('resolveLegacyPublishGate', () => {
     });
   });
 
-  it('lets a yolo key with an empty persona list publish directly', () => {
+  it('denies a yolo key with an empty persona list', () => {
     expect(
       resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [], approvalMode: 'yolo' }),
-    ).toEqual({ ok: true, approvalMode: 'yolo' });
+    ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } });
   });
 
   it('holds a scoped approval key for approval', () => {
@@ -71,8 +71,8 @@ describe('resolveLegacyPublishGate', () => {
     ).toEqual({ ok: true, approvalMode: 'approval' });
   });
 
-  it('never fails a key that carries an id, whatever its scope', () => {
-    for (const personaIds of [null, [], [PERSONA_ID]]) {
+  it('never fails a key that carries an id and a persona scope', () => {
+    for (const personaIds of [null, [PERSONA_ID]]) {
       for (const approvalMode of ['yolo', 'approval'] as const) {
         expect(
           resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds, approvalMode }),

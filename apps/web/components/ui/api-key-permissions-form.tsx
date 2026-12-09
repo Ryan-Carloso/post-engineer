@@ -51,15 +51,15 @@ export default function ApiKeyPermissionsForm({
   const { t } = useI18n();
   const [name, setName] = useState(initialName);
   const [personaIds, setPersonaIds] = useState<string[]>(initialPersonaIds ?? []);
-  const [allPersonas, setAllPersonas] = useState(mode === 'create' || initialPersonaIds === null);
+  const [allPersonas, setAllPersonas] = useState(initialPersonaIds === null);
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(initialApprovalMode);
   const trimmed = name.trim();
   const canSubmit =
     !pending && trimmed.length > 0 && (personas.length === 0 || allPersonas || personaIds.length > 0);
 
   const submitPersonaIds = (): string[] | null => {
-    if (personas.length === 0) return personasLoadFailed ? initialPersonaIds : null;
-    return allPersonas ? null : personaIds;
+    if (personas.length > 0) return allPersonas ? null : personaIds;
+    return mode === 'create' ? null : initialPersonaIds;
   };
 
   const togglePersona = (personaId: string, on: boolean): void => {

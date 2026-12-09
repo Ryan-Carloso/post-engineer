@@ -15,6 +15,9 @@ export function resolveLegacyPublishGate(auth: PipelineAuth): LegacyPublishGate 
     const status = caller.failure.status === 403 ? 403 : 500;
     return { ok: false, failure: { status, error: caller.failure.error } };
   }
+  if (caller.value.personaIds !== null && caller.value.personaIds.length === 0) {
+    return { ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } };
+  }
   return { ok: true, approvalMode: caller.value.approvalMode };
 }
 

@@ -172,13 +172,16 @@ describe('ApiKeysSection permissions dialog', () => {
   });
 
   describe('create form', () => {
-    it('creates with only a name, which reaches every persona, and blocks a blank name', () => {
+    it('creates an every-persona key only after the all-personas toggle, and blocks a blank name', () => {
       const mutate = mockCreate();
       render(<ApiKeysSection />);
       openCreate();
       fillName('   ');
       expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
       fillName('Integração');
+      expect(screen.getByTestId('api-key-all-personas')).not.toBeChecked();
+      expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+      fireEvent.click(screen.getByTestId('api-key-all-personas'));
       expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
       fireEvent.click(screen.getByTestId('submit-create-key-btn'));
       expect(mutate).toHaveBeenCalledWith(
@@ -632,6 +635,7 @@ describe('ApiKeysSection persona scope details', () => {
     render(<ApiKeysSection />);
     openCreate();
     fillName('Autopilot');
+    fireEvent.click(screen.getByTestId('api-key-all-personas'));
     fireEvent.click(screen.getByTestId('api-key-requires-approval'));
     fireEvent.click(screen.getByTestId('submit-create-key-btn'));
     expect(mutate).toHaveBeenCalledWith(
@@ -676,11 +680,13 @@ describe('ApiKeysSection persona scope details', () => {
     expect(screen.getByText('apiKeys.personaStandard')).toBeInTheDocument();
   });
 
-  it('disables the submit until a name is typed', () => {
+  it('disables the submit until a name and a persona scope are chosen', () => {
     render(<ApiKeysSection />);
     openCreate();
     expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
     fillName('Agente');
+    expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+    grantPersona('persona-a');
     expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
   });
 
@@ -714,6 +720,7 @@ describe('ApiKeysSection persona scope details', () => {
     render(<ApiKeysSection />);
     openCreate();
     fillName('Falha');
+    grantPersona('persona-a');
     expect(screen.getByTestId('create-api-key-error')).toBeInTheDocument();
     expect(screen.getByTestId('submit-create-key-btn')).not.toBeDisabled();
   });
