@@ -445,6 +445,32 @@ describe('PostEngineerClient', () => {
     await expect(client.retrySlot('slot-1')).rejects.toThrow('Failed to retry slot: 500 Internal Server Error');
   });
 
+  it('replaces the media of a failed slot with a new upload', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({ success: true, status: 'ready' }),
+    });
+
+    await expect(client.replaceSlotMedia('slot-1', 'upload-1')).resolves.toEqual({ success: true, status: 'ready' });
+    expect(global.fetch).toHaveBeenCalledWith(
+      `${baseUrl}/api/schedule/slots/slot-1/replace-media`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ uploadId: 'upload-1' }) })
+    );
+  });
+
+  it('throws a clear error when replacing media fails', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: false, headers: new Headers(),
+      status: 409,
+      text: async () => 'This upload was already used by another post.',
+    });
+
+    await expect(client.replaceSlotMedia('slot-1', 'upload-1')).rejects.toThrow(
+      'Failed to replace slot media: 409 This upload was already used by another post.'
+    );
+  });
+
   it('gets a persona delete preview by persona id', async () => {
     const mockPreview = {
       success: true,

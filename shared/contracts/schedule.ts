@@ -173,6 +173,9 @@ function nonBlank(message: string) {
 export const UpdateSlotBodySchema = z
   .object({
     title: nonBlank('title must be a non-empty string.').optional(),
+    description: nonBlank('description must be a non-empty string.')
+      .max(5000, 'description must be at most 5000 characters.')
+      .optional(),
     slotAt: z
       .string()
       .refine((value) => hasExplicitOffset(value), {
@@ -185,13 +188,19 @@ export const UpdateSlotBodySchema = z
       .nullable()
       .optional(),
   })
-  .refine((value) => value.title !== undefined || value.slotAt !== undefined || value.firstComment !== undefined, {
-    message: 'Provide title, slotAt or firstComment to update.',
-  });
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.description !== undefined ||
+      value.slotAt !== undefined ||
+      value.firstComment !== undefined,
+    { message: 'Provide title, description, slotAt or firstComment to update.' },
+  );
 
 export const UpdateSlotResponseSchema = z.object({
   success: z.literal(true),
   title: z.string().optional(),
+  description: z.string().optional(),
   slotAt: z.string().optional(),
   firstComment: z.string().nullable().optional(),
 });
@@ -203,6 +212,10 @@ export const DeleteSlotResponseSchema = z.object({
 export const RetrySlotResponseSchema = z.object({
   success: z.literal(true),
   status: z.literal('ready'),
+});
+
+const ReplaceSlotMediaBodySchema = z.object({
+  uploadId: z.string().uuid('uploadId must be a UUID.'),
 });
 
 export const listSchedules = defineEndpoint({
@@ -251,5 +264,12 @@ export const deleteSlot = defineEndpoint({
 export const retrySlot = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/retry',
+  response: RetrySlotResponseSchema,
+});
+
+export const replaceSlotMedia = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/replace-media',
+  body: ReplaceSlotMediaBodySchema,
   response: RetrySlotResponseSchema,
 });

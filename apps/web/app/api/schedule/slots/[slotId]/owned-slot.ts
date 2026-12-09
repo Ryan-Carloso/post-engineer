@@ -21,6 +21,7 @@ interface SlotRow {
   media_ref: string | null;
   media_kind: string | null;
   media_content_type: string | null;
+  media_expires_at: string | null;
   first_comment: string | null;
   youtube_tags: string[] | null;
   youtube_privacy: string | null;
@@ -52,7 +53,7 @@ export async function loadOwnedSlot(
 ): Promise<OwnedSlot | { error: NextResponse }> {
   const { data: slot, error } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, status, title, description, slot_at, media_ref, media_kind, media_content_type, first_comment, youtube_tags, youtube_privacy, thumbnail_upload_id, script_id')
+    .select('id, schedule_id, status, title, description, slot_at, media_ref, media_kind, media_content_type, media_expires_at, first_comment, youtube_tags, youtube_privacy, thumbnail_upload_id, script_id')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -144,11 +145,22 @@ export async function validateOwnedSlotPlan(
   owned: OwnedSlot,
   route: string,
   titleOverride?: string,
+  mediaOverride?: { mediaKind: string; mediaRef: string },
+  descriptionOverride?: string,
 ): Promise<NextResponse | null> {
   try {
+    const storedDescription = owned.slot.description;
+    const description = descriptionOverride === undefined ? storedDescription : descriptionOverride;
     await validateStoredPublishSlot(
       supabase,
-      { ...owned.slot, title: titleOverride ?? owned.slot.title },
+      {
+        ...owned.slot,
+        title: titleOverride ?? owned.slot.title,
+        description,
+        ...(mediaOverride === undefined
+          ? {}
+          : { media_kind: mediaOverride.mediaKind, media_ref: mediaOverride.mediaRef }),
+      },
       owned.schedule,
     );
     return null;

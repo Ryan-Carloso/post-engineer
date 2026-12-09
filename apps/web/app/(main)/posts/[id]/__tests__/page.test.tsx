@@ -45,6 +45,10 @@ vi.mock('@/lib/api-approval', () => ({
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
+vi.mock('@/lib/api-replace-media', () => ({
+  useReplaceSlotMediaMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+}));
+
 vi.mock('@/lib/access-query', () => ({
   useAccessQuery: vi.fn(() => ({ data: { active: true, endsAt: '2030-01-01T00:00:00.000Z', reason: 'beta' } })),
 }));
@@ -120,6 +124,7 @@ function slotPayload(
       slotAt: '2030-06-01T10:00:00.000Z',
       status: 'ready',
       title: 'Upcoming topic',
+      description: 'Line one\nLine two with links',
       error: null,
       publishedAt: null,
       publishLinks: [],
@@ -259,17 +264,47 @@ describe('PostDetailPage', () => {
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Viva Leve' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    expect(screen.getByLabelText('posts.captionLabel')).toHaveValue('Upcoming topic');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
+  it('shows the description below the video, on the left', () => {
+    render(<DetailPage />);
+    expect(screen.getByText(/Line one/)).toBeInTheDocument();
+    expect(screen.getByText(/Line two with links/)).toBeInTheDocument();
+  });
+
+  it('uses the YouTube thumbnail as the video cover until play is pressed', async () => {
+    mockQueries({
+      slot: slotPayload({
+        media: { kind: 'upload', url: 'https://signed.test/clip.mp4', contentType: 'video/mp4' },
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+      }),
+    });
+    const user = userEvent.setup();
+    const { container } = render(<DetailPage />);
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      'https://signed.test/thumb.jpg',
+    );
+    expect(container.querySelector('video')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
+  });
+
+  it('shows the empty description fallback when there is none', () => {
+    mockQueries({ slot: slotPayload({ description: null }) });
+    render(<DetailPage />);
+    expect(screen.getByText('posts.descriptionNone')).toBeInTheDocument();
   });
 
   it('saves an edited caption through the mutation', async () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    const textarea = screen.getByLabelText('posts.captionLabel');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'New title');
     await user.click(screen.getByRole('button', { name: 'posts.save' }));
@@ -282,19 +317,19 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    const textarea = screen.getByLabelText('posts.captionLabel');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'Discarded title');
     await user.click(screen.getByRole('button', { name: 'posts.cancel' }));
 
     const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).not.toHaveBeenCalled();
-    expect(screen.queryByLabelText('posts.captionLabel')).not.toBeInTheDocument();
+    expect(screen.queryByLabelText('posts.titleLabel')).not.toBeInTheDocument();
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
-    expect(screen.getByLabelText('posts.captionLabel')).toHaveValue('Upcoming topic');
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
   });
 
   it('lists where the post was published, one link per provider', () => {
@@ -400,7 +435,7 @@ describe('PostDetailPage', () => {
     );
   });
 
-  it('keeps the local upload player instead of the embed while the file still exists', () => {
+  it('keeps the local upload player instead of the embed while the file still exists', async () => {
     mockQueries({
       slot: slotPayload({
         id: 'u1',
@@ -410,8 +445,10 @@ describe('PostDetailPage', () => {
       }),
     });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
+    const user = userEvent.setup();
     const { container } = render(<DetailPage />);
 
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
     expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/clip.mp4');
     expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
   });
@@ -431,6 +468,72 @@ describe('PostDetailPage', () => {
       'src',
       'https://www.youtube.com/embed/dQw4w9WgXcQ',
     );
+  });
+
+  it('plays the retained video of a failed slot, using its custom thumbnail as the cover', async () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        error: 'Upload failed',
+        media: { kind: 'upload', url: 'https://signed.test/failed.mp4', contentType: 'video/mp4' },
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const user = userEvent.setup();
+    const { container } = render(<DetailPage />);
+
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      'https://signed.test/thumb.jpg',
+    );
+    expect(container.querySelector('video')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
+    expect(container.querySelector('video')).toHaveAttribute('src', 'https://signed.test/failed.mp4');
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the custom thumbnail cover, never the embed, for a failed slot whose media expired', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        error: 'Media gone',
+        retry: 'media_expired',
+        media: { kind: 'upload', url: null, contentType: 'video/mp4' },
+        customThumbnailUrl: 'https://signed.test/thumb.jpg',
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const { container } = render(<DetailPage />);
+
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      'https://signed.test/thumb.jpg',
+    );
+    expect(screen.queryByRole('button', { name: 'posts.playVideo' })).not.toBeInTheDocument();
+    expect(container.querySelector('video')).not.toBeInTheDocument();
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the neutral media-unavailable panel for a failed slot with neither media url nor thumbnail', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        error: 'Media gone',
+        media: { kind: 'upload', url: null, contentType: 'video/mp4' },
+        customThumbnailUrl: null,
+        publishLinks: [{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }],
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByLabelText('media-unavailable')).toBeInTheDocument();
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
   });
 
   it('shows the error and allows deleting a failed slot after confirmation', async () => {
@@ -457,6 +560,45 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeDisabled();
   });
 
+  it('offers replace media when the failure left expired media', () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        title: 'Failed topic',
+        error: 'Media gone',
+        retry: 'media_expired',
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByTestId('detail-replace-media')).toBeInTheDocument();
+    expect(screen.queryByTestId('detail-retry')).not.toBeInTheDocument();
+  });
+
+  it('lets a failed slot edit title, description and first comment', () => {
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.editDescription' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.editFirstComment' })).toBeInTheDocument();
+  });
+
+  it('opens the title editor when the failure banner asks to edit the post', () => {
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    act(() => {
+      document.dispatchEvent(new CustomEvent('post:edit-request'));
+    });
+
+    expect(screen.getByRole('textbox')).toBeInTheDocument();
+  });
+
   it('redirects back to /posts after a successful deletion', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
@@ -480,7 +622,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editCaption' }));
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
     await user.click(screen.getByRole('button', { name: 'posts.save' }));
 
     expect(await screen.findByText('Only a pending or ready slot can be edited.')).toBeInTheDocument();
@@ -494,7 +636,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    expect(screen.getByRole('button', { name: 'posts.editCaption' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -505,7 +647,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'a1' });
     render(<DetailPage />);
 
-    expect(screen.queryByRole('button', { name: 'posts.editCaption' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.editTitle' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -554,6 +696,24 @@ describe('PostDetailPage', () => {
 
     expect(screen.queryByTestId('detail-approval-expired')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeEnabled();
+  });
+
+  it('does not offer reschedule on a failed slot whose media expired', () => {
+    mockQueries({
+      slot: slotPayload({ id: 'r2', status: 'failed', retry: 'media_expired' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.queryByRole('button', { name: 'posts.reschedule' })).toBeNull();
+  });
+
+  it('does not offer reschedule on an expired slot whose media is gone', () => {
+    mockQueries({ slot: slotPayload({ id: 'r2', status: 'expired', retry: 'media_expired' }) });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.queryByRole('button', { name: 'posts.reschedule' })).toBeNull();
   });
 
   it('prefills the reschedule input with the slot time in the schedule timezone', async () => {
@@ -851,12 +1011,13 @@ describe('PostDetailPage — first comment', () => {
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
   });
 
-  it('shows nothing for a published slot that had no first comment', () => {
-    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published' }) });
+  it('shows the first comment section on a published slot without one', () => {
+    mockQueries({ slot: slotPayload({ id: 'r1', status: 'published', firstComment: null }) });
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    expect(screen.queryByText('posts.firstCommentLabel')).not.toBeInTheDocument();
+    expect(screen.getByText('posts.firstCommentNone')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).not.toBeInTheDocument();
   });
 
   it('renders each comment warning amber with its own message and provider', () => {

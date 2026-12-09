@@ -685,6 +685,7 @@ describe('slot tools', () => {
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
     retrySlot: vi.fn(),
+    replaceSlotMedia: vi.fn(),
   } as unknown as PostEngineerClient;
 
   beforeEach(() => {
@@ -841,10 +842,36 @@ describe('slot tools', () => {
     expect(textOf(response)).toContain('media of this post expired');
   });
 
+  it('handleReplaceSlotMedia binds the new upload and queues the slot again', async () => {
+    const { handleReplaceSlotMedia } = await import('../tools.js');
+    vi.mocked(mockClient.replaceSlotMedia).mockResolvedValue({ success: true, status: 'ready' });
+
+    const response = await handleReplaceSlotMedia(mockClient, { slotId: 'slot-1', uploadId: 'upload-1' });
+    expect(mockClient.replaceSlotMedia).toHaveBeenCalledWith('slot-1', 'upload-1');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('Slot slot-1 now uses the new upload');
+  });
+
+  it('handleReplaceSlotMedia surfaces a consumed upload as a tool error', async () => {
+    const { handleReplaceSlotMedia } = await import('../tools.js');
+    vi.mocked(mockClient.replaceSlotMedia).mockRejectedValue(new Error('This upload was already used by another post.'));
+
+    const response = await handleReplaceSlotMedia(mockClient, { slotId: 'slot-1', uploadId: 'upload-1' });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('already used');
+  });
+
   it('RetrySlotSchema requires a non-empty slotId', async () => {
     const { RetrySlotSchema } = await import('../tools.js');
     expect(RetrySlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
     expect(RetrySlotSchema.safeParse({ slotId: '' }).success).toBe(false);
+  });
+
+  it('ReplaceSlotMediaSchema requires a slotId and an uploadId', async () => {
+    const { ReplaceSlotMediaSchema } = await import('../tools.js');
+    expect(ReplaceSlotMediaSchema.safeParse({ slotId: 'slot-1', uploadId: 'upload-1' }).success).toBe(true);
+    expect(ReplaceSlotMediaSchema.safeParse({ slotId: 'slot-1' }).success).toBe(false);
+    expect(ReplaceSlotMediaSchema.safeParse({ slotId: '', uploadId: 'upload-1' }).success).toBe(false);
   });
 
   it('DeleteSlotSchema requires a non-empty slotId', async () => {

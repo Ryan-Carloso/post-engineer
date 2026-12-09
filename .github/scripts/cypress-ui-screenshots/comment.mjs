@@ -211,9 +211,10 @@ async function buildGallery({ api, repository, token, headRunId, headArtifact, b
     downloadArtifact(repository, token, headRunId, headArtifact.name, afterDir);
     const pairs = selectChangedPairs(await describe(beforeDir), await describe(afterDir));
     const uploads = [];
+    const backoffBudget = { remainingMs: galleryBackoffBudgetMs };
     for (const [index, pair] of pairs.entries()) {
-      const beforeUrl = await publishImage(api, repository, galleryPath(headSha, index, 'before'), path.join(beforeDir, pair.path), headSha);
-      const afterUrl = await publishImage(api, repository, galleryPath(headSha, index, 'after'), path.join(afterDir, pair.path), headSha);
+      const beforeUrl = await publishImage(api, repository, galleryPath(headSha, index, 'before'), path.join(beforeDir, pair.path), headSha, { backoffBudget });
+      const afterUrl = await publishImage(api, repository, galleryPath(headSha, index, 'after'), path.join(afterDir, pair.path), headSha, { backoffBudget });
       uploads.push({ label: shortLabel(pair.path), beforeUrl, afterUrl });
     }
     return uploads;
@@ -274,9 +275,21 @@ export async function ensureAssetsBranch(api, repository) {
   });
 }
 
-export async function publishImage(api, repository, repoPath, file, headSha) {
+const publishConflictAttempts = 6;
+const publishAttempts = 3;
+const publishBackoffBaseMs = 1000;
+const publishBackoffCapMs = 15000;
+const galleryBackoffBudgetMs = 120000;
+
+function isPublishConflict(error) {
+  return error?.status === 409 || /failed with 409\b/.test(String(error?.message));
+}
+
+export async function publishImage(api, repository, repoPath, file, headSha, { sleep = defaultSleep, random = Math.random, backoffBudget } = {}) {
   const contents = validateScreenshotBytes(await readFile(file)).toString('base64');
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  let conflicts = 0;
+  let failures = 0;
+  for (;;) {
     const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
     const body = {
       message: `chore(ci): add Cypress screenshots for ${shortSha(headSha)}`,
@@ -288,10 +301,26 @@ export async function publishImage(api, repository, repoPath, file, headSha) {
       await api(`/repos/${repository}/contents/${repoPath}`, { method: 'PUT', body: JSON.stringify(body) });
       return `https://raw.githubusercontent.com/${repository}/${assetsBranch}/${repoPath}`;
     } catch (error) {
-      if (attempt === 2) throw error;
+      if (isPublishConflict(error)) {
+        conflicts += 1;
+        if (conflicts >= publishConflictAttempts) throw error;
+        const backoff = Math.min(publishBackoffBaseMs * 2 ** (conflicts - 1), publishBackoffCapMs);
+        const delay = backoff + Math.floor(random() * publishBackoffBaseMs);
+        if (backoffBudget !== undefined) {
+          if (delay > backoffBudget.remainingMs) throw error;
+          backoffBudget.remainingMs -= delay;
+        }
+        await sleep(delay);
+      } else {
+        failures += 1;
+        if (failures >= publishAttempts) throw error;
+      }
     }
   }
-  throw new Error(`Could not publish ${repoPath} to ${assetsBranch}`);
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function findBaseArtifact(api, repository, sha) {
@@ -402,7 +431,7 @@ function shortSha(sha) {
   return sha.slice(0, 7);
 }
 
-async function request(apiUrl, token, url, options = {}) {
+export async function request(apiUrl, token, url, options = {}) {
   const response = await fetch(`${apiUrl}${url}`, {
     ...options,
     headers: {
@@ -415,7 +444,9 @@ async function request(apiUrl, token, url, options = {}) {
   });
   if (options.allow404 === true && response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(`GitHub API ${options.method ?? 'GET'} ${url} failed with ${response.status}: ${await response.text()}`);
+    const error = new Error(`GitHub API ${options.method ?? 'GET'} ${url} failed with ${response.status}: ${await response.text()}`);
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

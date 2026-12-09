@@ -10,6 +10,10 @@ function slotDetailPayload() {
       slotAt: '2030-06-01T10:00:00.000Z',
       status: 'ready',
       title: 'E2E caption for the post details page',
+      description: 'E2E description for the post details page',
+      firstComment: 'E2E first comment',
+      media: { kind: 'upload', url: 'https://example.com/clip.mp4', contentType: 'video/mp4' },
+      customThumbnailUrl: 'https://example.com/thumb.jpg',
       error: null,
       publishedAt: null,
       publishLinks: [],
@@ -107,20 +111,23 @@ describe('Post details page', () => {
     cy.contains('@e2e.insta').scrollIntoView().should('be.visible');
   });
 
-  it('shows the caption and saves an edited caption', () => {
+  it('shows the title and description and saves an edited title', () => {
     cy.intercept('PATCH', '/api/schedule/slots/*', {
       success: true,
-      title: 'Updated E2E caption',
-    }).as('updateCaption');
+      title: 'Updated E2E title',
+    }).as('updateTitle');
 
-    cy.contains('E2E caption for the post details page').should('be.visible');
+    cy.contains('E2E caption for the post details page').scrollIntoView().should('be.visible');
+    cy.contains('E2E description for the post details page').scrollIntoView().should('be.visible');
+    cy.contains('E2E first comment').scrollIntoView().should('be.visible');
+    cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
 
-    cy.contains('button', /Editar legenda|Edit caption/).click();
-    cy.get('textarea').clear().type('Updated E2E caption');
+    cy.contains('button', /Editar título|Edit title/).click();
+    cy.get('textarea').clear().type('Updated E2E title');
     cy.contains('button', /Salvar|Save/).click();
 
-    cy.wait('@updateCaption').its('request.body').should('deep.equal', {
-      title: 'Updated E2E caption',
+    cy.wait('@updateTitle').its('request.body').should('deep.equal', {
+      title: 'Updated E2E title',
     });
     cy.get('textarea').should('not.exist');
   });
@@ -133,6 +140,58 @@ describe('Post details page', () => {
 
     cy.wait('@deleteSlot');
     cy.url().should('match', /\/posts$/);
+  });
+});
+
+function failedSlotDetailPayload() {
+  const payload = slotDetailPayload();
+  return {
+    ...payload,
+    slot: {
+      ...payload.slot,
+      status: 'failed',
+      error: 'Video tags are required',
+      retry: 'available',
+    },
+  };
+}
+
+describe('Failed post recovery', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+
+    cy.intercept('GET', '/api/posts/*', failedSlotDetailPayload()).as('slotDetail');
+    cy.intercept('GET', '/api/account', accountsPayload()).as('accounts');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@slotDetail');
+  });
+
+  it('lets the user fix a field and try the post again', () => {
+    cy.intercept('PATCH', '/api/schedule/slots/*', { success: true, firstComment: 'Fixed E2E comment' }).as(
+      'updateComment',
+    );
+    cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
+
+    cy.contains('button', /Tentar de novo|Try again/).scrollIntoView().should('be.visible');
+    cy.contains('button', /Editar primeiro comentário|Edit first comment/).scrollIntoView().click();
+    cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
+    cy.contains('button', /Salvar|Save/).click();
+    cy.wait('@updateComment').its('request.body').should('deep.equal', { firstComment: 'Fixed E2E comment' });
+
+    cy.contains('button', /Tentar de novo|Try again/).click();
+    cy.wait('@retry');
+  });
+
+  it('offers to upload new media when the failed media expired', () => {
+    cy.intercept('GET', '/api/posts/*', {
+      ...failedSlotDetailPayload(),
+      slot: { ...failedSlotDetailPayload().slot, retry: 'media_expired' },
+    }).as('expiredDetail');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@expiredDetail');
+
+    cy.contains(/A mídia desta publicação expirou|The media of this post expired/).scrollIntoView().should('be.visible');
+    cy.contains('button', /Enviar nova mídia|Upload new media/).scrollIntoView().should('be.visible');
   });
 });
 
