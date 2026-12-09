@@ -47,7 +47,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const input = parsePublishBody(body);
     const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), auth, input.provider, input.accountIds);
     if (!gate.ok) {
-      return apiErrorResponse(gate.failure.status, gate.failure.error, { route: ROUTE });
+      return apiErrorResponse(gate.failure.status, gate.failure.error, { route: ROUTE, code: gate.failure.code });
     }
     if (gate.approvalMode === 'approval') {
       return apiErrorResponse(403, 'Approval-mode API keys cannot publish directly.', { route: ROUTE });

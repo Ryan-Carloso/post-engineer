@@ -38,7 +38,7 @@ describe('resolveLegacyPublishGate', () => {
   it('denies a yolo key with an empty persona list', () => {
     expect(
       resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [], approvalMode: 'yolo' }),
-    ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } });
+    ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' } });
   });
 
   it('holds a scoped approval key for approval', () => {
@@ -140,7 +140,7 @@ describe('resolveDirectPublishGate', () => {
       resolveDirectPublishGate(fakeSupabase([]), { ...scoped, personaIds: [] }, 'youtube', ['UC1']),
     ).resolves.toEqual({
       ok: false,
-      failure: { status: 403, error: 'API key has no persona permissions.' },
+      failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
     });
   });
 
@@ -149,7 +149,11 @@ describe('resolveDirectPublishGate', () => {
       resolveDirectPublishGate(fakeSupabase([{ persona_id: OTHER_PERSONA_ID }]), scoped, 'youtube', ['UC2']),
     ).resolves.toEqual({
       ok: false,
-      failure: { status: 403, error: 'API key is not scoped to the persona bound to this account.' },
+      failure: {
+        status: 403,
+        error: 'API key is not scoped to the persona bound to this account.',
+        code: 'PERSONA_SCOPE_DENIED',
+      },
     });
   });
 

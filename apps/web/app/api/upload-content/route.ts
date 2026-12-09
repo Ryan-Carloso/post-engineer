@@ -75,7 +75,11 @@ async function postHandler(request: NextRequest) {
     const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), upload, provider, accountIds);
     if (!gate.ok) {
       return NextResponse.json(
-        { success: false, error: gate.failure.error },
+        {
+          success: false,
+          error: gate.failure.error,
+          ...(gate.failure.code === undefined ? {} : { code: gate.failure.code }),
+        },
         { status: gate.failure.status },
       );
     }

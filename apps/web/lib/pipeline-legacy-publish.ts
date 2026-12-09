@@ -31,7 +31,10 @@ export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string 
     };
   }
   if (caller.value.personaIds !== null && caller.value.personaIds.length === 0) {
-    return { ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } };
+    return {
+      ok: false,
+      failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
+    };
   }
   return { ok: true, approvalMode: caller.value.approvalMode };
 }
@@ -77,7 +80,11 @@ export async function resolveDirectPublishGate(
   if (outside) {
     return {
       ok: false,
-      failure: { status: 403, error: 'API key is not scoped to the persona bound to this account.' },
+      failure: {
+        status: 403,
+        error: 'API key is not scoped to the persona bound to this account.',
+        code: 'PERSONA_SCOPE_DENIED',
+      },
     };
   }
   return gate;
