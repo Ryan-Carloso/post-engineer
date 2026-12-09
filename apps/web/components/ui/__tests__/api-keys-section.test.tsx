@@ -770,6 +770,18 @@ describe('ApiKeysSection persona scope details', () => {
     );
   });
 
+  it('blocks saving an unrestricted key with all personas off and no persona to tick', () => {
+    mockUpdate();
+    mockPersonas([]);
+    mockKeys([keyItem('key-1', 'Agente', { personaIds: null })]);
+    render(<ApiKeysSection />);
+    fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
+    expect(screen.getByTestId('api-key-all-personas')).toBeChecked();
+    expect(screen.getByTestId('save-api-key-btn')).not.toBeDisabled();
+    fireEvent.click(screen.getByTestId('api-key-all-personas'));
+    expect(screen.getByTestId('save-api-key-btn')).toBeDisabled();
+  });
+
   it('blocks creating a key when the persona list fails to load', () => {
     mockCreate();
     mockPersonas([], true);

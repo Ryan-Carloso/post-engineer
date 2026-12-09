@@ -58,12 +58,11 @@ export default function ApiKeyPermissionsForm({
     !pending &&
     trimmed.length > 0 &&
     (mode === 'edit' || !personasLoadFailed) &&
-    (allPersonas || personaIds.length > 0 || (mode === 'edit' && personas.length === 0));
+    (allPersonas || personaIds.length > 0 || (mode === 'edit' && personasLoadFailed));
 
   const submitPersonaIds = (): string[] | null => {
-    if (mode === 'create') return allPersonas ? null : personaIds;
-    if (personas.length > 0) return allPersonas ? null : personaIds;
-    return initialPersonaIds;
+    if (mode === 'edit' && personasLoadFailed) return initialPersonaIds;
+    return allPersonas ? null : personaIds;
   };
 
   const allPersonasToggle = (
