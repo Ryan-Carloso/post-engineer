@@ -98,6 +98,7 @@ const PostDailyMetricSchema = z.object({
   comments: z.number().nullable(),
   saves: z.number().nullable(),
   collectedAt: z.string(),
+  snapshotDate: z.string().optional(),
 });
 
 const PostDailyMetricsSchema = z.array(PostDailyMetricSchema);

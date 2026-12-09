@@ -4,8 +4,11 @@ import { fireEvent, render, screen } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
-    t: (key: string, vars?: Record<string, string | number>) =>
-      vars?.date === undefined ? key : `${key} ${String(vars.date)}`,
+    t: (key: string, vars?: Record<string, string | number>) => {
+      if (vars?.date !== undefined) return `${key} ${String(vars.date)}`;
+      if (vars?.range !== undefined) return `${key} ${String(vars.range)}`;
+      return key;
+    },
     locale: 'en',
     setLocale: vi.fn(),
   }),
@@ -29,9 +32,9 @@ describe('PostMetricsSection', () => {
   it('shows the due date of each empty window, never a dateless not-collected', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');
-    fireEvent.click(screen.getByRole('tab', { name: 'metrics.window7d' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange7d' }));
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 15, 2026');
-    fireEvent.click(screen.getByRole('tab', { name: 'metrics.window28d' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange28d' }));
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Jan 5, 2027');
     expect(screen.queryByText('posts.metricsNotCollected')).not.toBeInTheDocument();
   });
@@ -46,8 +49,30 @@ describe('PostMetricsSection', () => {
       />,
     );
     expect(screen.getByText(/posts\.metricsDaily/)).toBeInTheDocument();
-    expect(screen.getByText(/321/)).toBeInTheDocument();
+    expect(screen.getAllByText(/321/).length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');
+  });
+
+  it('charts daily views for the last 1D, 7D and 28D ranges', () => {
+    const daily = [
+      { provider: 'youtube' as const, externalId: 'vid-1', views: 100, likes: null, comments: null, saves: null, collectedAt: '2026-12-01T12:00:00.000Z', snapshotDate: '2026-12-01' },
+      { provider: 'youtube' as const, externalId: 'vid-1', views: 200, likes: null, comments: null, saves: null, collectedAt: '2026-12-07T12:00:00.000Z', snapshotDate: '2026-12-07' },
+      { provider: 'youtube' as const, externalId: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collectedAt: '2026-12-08T12:00:00.000Z', snapshotDate: '2026-12-08' },
+      { provider: 'instagram' as const, externalId: 'ig-1', views: 50, likes: null, comments: null, saves: null, collectedAt: '2026-12-08T12:00:00.000Z', snapshotDate: '2026-12-08' },
+    ];
+    const { container } = render(
+      <PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-01T12:00:00.000Z" daily={daily} />,
+    );
+    expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange1d' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect')).toHaveLength(1);
+    expect(screen.getByText('350')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange7d' }));
+    expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange7d' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange28d' }));
+    expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange28d' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect')).toHaveLength(3);
+    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 29, 2026');
   });
 
   it('explains a missing publish time and renders daily null views', () => {

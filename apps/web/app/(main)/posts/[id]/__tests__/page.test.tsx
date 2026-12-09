@@ -636,14 +636,17 @@ describe('PostDetailPage', () => {
     expect(pushMock).not.toHaveBeenCalled();
   });
 
-  it('offers edit and delete on a ready slot', () => {
+  it('offers a visible header edit button and delete on a ready slot', async () => {
     mockQueries({
       slot: slotPayload({ id: 'r1', status: 'ready' }),
     });
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
+    expect(screen.getByTestId('detail-header-edit')).toHaveTextContent('posts.editPost');
+    await user.click(screen.getByTestId('detail-header-edit'));
+    expect(screen.getByRole('textbox', { name: 'posts.titleLabel' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -1155,8 +1158,8 @@ describe('PostDetailPage — script and metrics', () => {
     const section = screen.getByLabelText('posts.metricsTitle');
     expect(section).toHaveTextContent('Europa Na Estrada');
     expect(section).toHaveTextContent('1.2K');
-    expect(screen.getByRole('tab', { name: 'metrics.window24h' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.getByRole('tab', { name: 'metrics.window7d' })).toHaveAttribute('aria-selected', 'false');
+    expect(screen.getByRole('tab', { name: 'posts.metricsRange1d' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'posts.metricsRange7d' })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('explains a missing YouTube analytics scope instead of showing nothing', () => {

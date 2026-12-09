@@ -119,6 +119,7 @@ export interface PostDailyMetric {
   comments: number | null;
   saves: number | null;
   collectedAt: string;
+  snapshotDate?: string;
 }
 
 export function narrowDailyMetrics(value: unknown): PostDailyMetric[] {
@@ -137,6 +138,7 @@ export function narrowDailyMetrics(value: unknown): PostDailyMetric[] {
       comments: narrowMetricNumber(entry.comments),
       saves: narrowMetricNumber(entry.saves),
       collectedAt: entry.collectedAt,
+      snapshotDate: typeof entry.snapshotDate === 'string' ? entry.snapshotDate : entry.collectedAt.slice(0, 10),
     });
   }
   return daily;

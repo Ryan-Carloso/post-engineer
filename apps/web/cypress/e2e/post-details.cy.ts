@@ -122,7 +122,7 @@ describe('Post details page', () => {
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
 
-    cy.contains('button', /Editar título|Edit title/).click();
+    cy.contains('button', /Editar publicação|Edit post/).should('be.visible').click();
     cy.get('textarea').clear().type('Updated E2E title');
     cy.contains('button', /Salvar|Save/).click();
 
@@ -173,6 +173,17 @@ function publishedSlotDetailPayload() {
         comments: 7,
         saves: null,
         collectedAt: '2030-06-01T12:00:00.000Z',
+        snapshotDate: '2030-06-01',
+      },
+      {
+        provider: 'youtube',
+        externalId: 'e2e-video',
+        views: 1000,
+        likes: 40,
+        comments: 5,
+        saves: null,
+        collectedAt: '2030-05-31T12:00:00.000Z',
+        snapshotDate: '2030-05-31',
       },
     ],
   };
@@ -194,6 +205,10 @@ describe('Published post details page', () => {
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
     cy.contains(/Coleta devida em|Collection due/).scrollIntoView().should('be.visible');
     cy.contains(/Números diários até agora|Daily numbers so far/).scrollIntoView().should('be.visible');
+    cy.get('[role="img"][aria-label*="1D"]').scrollIntoView().should('be.visible');
+    cy.contains('button', '7D').scrollIntoView().click();
+    cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
+    cy.contains('button', '28D').should('be.visible');
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
   });
 });

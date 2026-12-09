@@ -10,10 +10,48 @@ import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
 
 const WINDOW_LABEL_KEY = {
-  '24h': 'metrics.window24h',
-  '7d': 'metrics.window7d',
-  '28d': 'metrics.window28d',
+  '24h': 'posts.metricsRange1d',
+  '7d': 'posts.metricsRange7d',
+  '28d': 'posts.metricsRange28d',
 } as const;
+
+interface DailyChartPoint {
+  date: string;
+  views: number;
+}
+
+function rangeDays(window: MetricsWindow): number {
+  if (window === '24h') return 1;
+  if (window === '7d') return 7;
+  return 28;
+}
+
+function dailyChartPoints(daily: PostDailyMetric[], days: number): DailyChartPoint[] {
+  const byDate = new Map<string, number>();
+  for (const entry of daily) {
+    if (entry.views === null) continue;
+    const date = entry.snapshotDate ?? entry.collectedAt.slice(0, 10);
+    if (Number.isNaN(Date.parse(`${date}T12:00:00.000Z`))) continue;
+    byDate.set(date, (byDate.get(date) ?? 0) + entry.views);
+  }
+  const points = [...byDate.entries()]
+    .map(([date, views]) => ({ date, views }))
+    .sort((a, b) => a.date.localeCompare(b.date));
+  const latest = points.at(-1);
+  if (latest === undefined) return [];
+  const cutoff = Date.parse(`${latest.date}T12:00:00.000Z`) - (days - 1) * 24 * 60 * 60 * 1000;
+  return points.filter((point) => Date.parse(`${point.date}T12:00:00.000Z`) >= cutoff);
+}
+
+function latestDailyMetrics(daily: PostDailyMetric[]): PostDailyMetric[] {
+  const latest = new Map<string, PostDailyMetric>();
+  const sorted = [...daily].sort((a, b) => b.collectedAt.localeCompare(a.collectedAt));
+  for (const entry of sorted) {
+    const key = `${entry.provider}:${entry.externalId}`;
+    if (!latest.has(key)) latest.set(key, entry);
+  }
+  return [...latest.values()];
+}
 
 const EMPTY_DAILY: PostDailyMetric[] = [];
 
@@ -54,7 +92,13 @@ export function PostMetricsSection({
     : t('posts.metricsDue', {
       date: formatDate(new Date(publishedMs + WINDOW_HOURS[current.window] * 60 * 60 * 1000).toISOString()),
     });
-  const showDaily = !anyCollected && daily.length > 0;
+  const chartPoints = dailyChartPoints(daily, rangeDays(current.window));
+  const latestDaily = latestDailyMetrics(daily);
+  const showDaily = !anyCollected && latestDaily.length > 0;
+  const maxViews = Math.max(1, ...chartPoints.map((point) => point.views));
+  const chartLabel = t('posts.metricsChartViews', { range: t(WINDOW_LABEL_KEY[current.window]) });
+  const formatChartDate = (date: string): string =>
+    new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(`${date}T12:00:00.000Z`));
   return (
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -85,13 +129,57 @@ export function PostMetricsSection({
           <p>{dueText}</p>
         </div>
       )}
+      {chartPoints.length > 0 ? (
+        <div className="mt-3 rounded-xl border border-input px-3.5 py-3">
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <span className="font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.metricsViews')}</span>
+            <span className="font-semibold text-primary tabular-nums">{formatNumber(maxViews)}</span>
+          </div>
+          <svg
+            role="img"
+            aria-label={chartLabel}
+            viewBox="0 0 320 120"
+            className="mt-2 h-28 w-full"
+            preserveAspectRatio="none"
+          >
+            {chartPoints.map((point, index) => {
+              const slotWidth = 320 / chartPoints.length;
+              const barWidth = Math.max(4, slotWidth * 0.62);
+              const barHeight = Math.max(3, (point.views / maxViews) * 104);
+              return (
+                <rect
+                  key={point.date}
+                  x={index * slotWidth + (slotWidth - barWidth) / 2}
+                  y={112 - barHeight}
+                  width={barWidth}
+                  height={barHeight}
+                  rx="3"
+                  className="fill-primary"
+                >
+                  <title>{`${formatChartDate(point.date)}: ${formatNumber(point.views)}`}</title>
+                </rect>
+              );
+            })}
+          </svg>
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
+            <span>{formatChartDate(chartPoints[0].date)}</span>
+            <span>{formatChartDate(chartPoints[chartPoints.length - 1].date)}</span>
+          </div>
+        </div>
+      ) : (
+        anyCollected && (
+          <p className="mt-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm text-primary">
+            {t('posts.metricsChartEmpty')}
+          </p>
+        )
+      )}
       {showDaily && (
         <div className="mt-3">
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {t('posts.metricsDaily')}
           </p>
           <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
-            {daily.map((entry) => (
+            {latestDaily.map((entry) => (
               <li key={`${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                 <span className="min-w-0 font-semibold wrap-break-word text-primary">{PROVIDER_LABELS[entry.provider]}</span>
                 <span className="shrink-0 text-primary tabular-nums">
