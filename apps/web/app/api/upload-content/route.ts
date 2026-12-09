@@ -78,7 +78,12 @@ async function postHandler(request: NextRequest) {
         {
           success: false,
           error: gate.failure.error,
-          ...(gate.failure.code === undefined ? {} : { code: gate.failure.code }),
+          ...(gate.failure.code === undefined
+            ? {}
+            : {
+                code: gate.failure.code,
+                ...(gate.failure.personaId === undefined ? {} : { personaId: gate.failure.personaId }),
+              }),
         },
         { status: gate.failure.status },
       );

@@ -7,7 +7,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { resolveDirectPublishGate, resolveLegacyPublishGate } from '@/lib/pipeline-legacy-publish';
+import { resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -200,33 +200,21 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
   const supabase = createSupabaseServiceClient();
   const { personaId } = input;
-  const gate = resolveLegacyPublishGate(auth, personaId);
+  const gate = await resolvePublishExistingGate(
+    supabase,
+    auth,
+    personaId,
+    input.publishing.providers,
+    input.publishing.accounts,
+  );
   if (!gate.ok) {
     return apiErrorResponse(gate.failure.status, gate.failure.error, {
       route: ROUTE,
       code: gate.failure.code,
       field: gate.failure.code === undefined ? undefined : 'personaId',
+      extra: gate.failure.personaId === undefined ? undefined : { personaId: gate.failure.personaId },
     });
   }
-  if (personaId === null) {
-    for (const provider of input.publishing.providers) {
-      const accountIds = input.publishing.accounts[provider];
-      const accountGate = await resolveDirectPublishGate(
-        supabase,
-        auth,
-        provider,
-        accountIds === undefined ? [] : accountIds,
-      );
-      if (!accountGate.ok) {
-        return apiErrorResponse(accountGate.failure.status, accountGate.failure.error, {
-          route: ROUTE,
-          code: accountGate.failure.code,
-          field: accountGate.failure.code === undefined ? undefined : 'personaId',
-        });
-      }
-    }
-  }
-
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,

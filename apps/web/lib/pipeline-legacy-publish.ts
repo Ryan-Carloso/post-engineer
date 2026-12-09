@@ -6,7 +6,7 @@ import type { SocialProvider } from '@/lib/providers/registry';
 
 export type LegacyPublishGate =
   | { ok: true; approvalMode: ApprovalMode }
-  | { ok: false; failure: { status: 403 | 500; error: string; code?: string } };
+  | { ok: false; failure: { status: 403 | 500; error: string; code?: string; personaId?: string } };
 
 export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
   if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
@@ -27,6 +27,7 @@ export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string 
         status: 403,
         error: 'This API key cannot access the selected persona.',
         code: 'PERSONA_SCOPE_DENIED',
+        personaId,
       },
     };
   }
@@ -73,10 +74,11 @@ export async function resolveDirectPublishGate(
     return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
   }
   const scope = new Set(auth.personaIds);
-  const outside = (defaults === null ? [] : defaults).some((row) => {
+  const outsideRow = (defaults === null ? [] : defaults).find((row) => {
     const personaId = (row as { persona_id: unknown }).persona_id;
     return typeof personaId === 'string' && !scope.has(personaId);
   });
+  const outside = outsideRow !== undefined;
   if (outside) {
     return {
       ok: false,
@@ -84,8 +86,31 @@ export async function resolveDirectPublishGate(
         status: 403,
         error: 'API key is not scoped to the persona bound to this account.',
         code: 'PERSONA_SCOPE_DENIED',
+        personaId: (outsideRow as { persona_id: string }).persona_id,
       },
     };
+  }
+  return gate;
+}
+
+export async function resolvePublishExistingGate(
+  supabase: SupabaseClient,
+  auth: PipelineAuth,
+  personaId: string | null,
+  providers: readonly SocialProvider[],
+  accounts: Record<string, string[] | undefined> | undefined,
+): Promise<LegacyPublishGate> {
+  const gate = resolveLegacyPublishGate(auth, personaId);
+  if (!gate.ok || personaId !== null) return gate;
+  for (const provider of providers) {
+    const accountIds = accounts === undefined ? undefined : accounts[provider];
+    const accountGate = await resolveDirectPublishGate(
+      supabase,
+      auth,
+      provider,
+      accountIds === undefined ? [] : accountIds,
+    );
+    if (!accountGate.ok) return accountGate;
   }
   return gate;
 }

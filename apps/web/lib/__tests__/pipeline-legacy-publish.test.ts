@@ -95,6 +95,7 @@ describe('resolveLegacyPublishGate persona scope', () => {
         status: 403,
         error: 'This API key cannot access the selected persona.',
         code: 'PERSONA_SCOPE_DENIED',
+        personaId: '22222222-2222-4222-8222-222222222222',
       },
     });
   });
@@ -118,18 +119,35 @@ describe('resolveLegacyPublishGate persona scope', () => {
 describe('resolveDirectPublishGate', () => {
   const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 
-  function fakeSupabase(defaults: { persona_id: string }[], error: { message: string } | null = null) {
-    const chain = (result: unknown) => {
-      const builder: Record<string, unknown> = {};
-      for (const method of ['select', 'eq', 'in']) builder[method] = () => builder;
-      builder.then = (resolve: (value: unknown) => void) => resolve(result);
-      return builder;
+  function fakeSupabase(
+    defaults: { persona_id: string; provider: string; provider_account_id: string }[],
+    error: { message: string } | null = null,
+  ) {
+    const tables: Record<string, Record<string, unknown>[]> = {
+      personas: [
+        { id: PERSONA_ID, user_id: 'user-1' },
+        { id: OTHER_PERSONA_ID, user_id: 'user-1' },
+      ],
+      persona_default_accounts: defaults,
     };
     return {
-      from: (table: string) =>
-        table === 'personas'
-          ? chain({ data: [{ id: PERSONA_ID }, { id: OTHER_PERSONA_ID }], error: null })
-          : chain({ data: defaults, error }),
+      from: (table: string) => {
+        let rows = tables[table] ?? [];
+        const builder: Record<string, unknown> = {};
+        const filter = (column: string, value: unknown) => {
+          rows = rows.filter((row) => {
+            const cell = row[column];
+            return Array.isArray(value) ? value.includes(cell) : cell === value;
+          });
+          return builder;
+        };
+        builder.select = () => builder;
+        builder.eq = filter;
+        builder.in = filter;
+        builder.then = (resolve: (value: unknown) => void) =>
+          resolve({ data: rows, error: table === 'personas' ? null : error });
+        return builder;
+      },
     } as never;
   }
 
@@ -146,20 +164,31 @@ describe('resolveDirectPublishGate', () => {
 
   it('denies publishing to an account bound to a persona outside the scope', async () => {
     await expect(
-      resolveDirectPublishGate(fakeSupabase([{ persona_id: OTHER_PERSONA_ID }]), scoped, 'youtube', ['UC2']),
+      resolveDirectPublishGate(
+        fakeSupabase([{ persona_id: OTHER_PERSONA_ID, provider: 'youtube', provider_account_id: 'UC2' }]),
+        scoped,
+        'youtube',
+        ['UC2'],
+      ),
     ).resolves.toEqual({
       ok: false,
       failure: {
         status: 403,
         error: 'API key is not scoped to the persona bound to this account.',
         code: 'PERSONA_SCOPE_DENIED',
+        personaId: OTHER_PERSONA_ID,
       },
     });
   });
 
   it('allows publishing to an account bound to a scoped persona', async () => {
     await expect(
-      resolveDirectPublishGate(fakeSupabase([{ persona_id: PERSONA_ID }]), scoped, 'youtube', ['UC1']),
+      resolveDirectPublishGate(
+        fakeSupabase([{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }]),
+        scoped,
+        'youtube',
+        ['UC1'],
+      ),
     ).resolves.toEqual({ ok: true, approvalMode: 'yolo' });
   });
 
