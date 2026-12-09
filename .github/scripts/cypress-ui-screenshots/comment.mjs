@@ -109,21 +109,47 @@ export function selectChangedPairs(before, after, limit = maxPairs) {
     .slice(0, limit);
 }
 
+export function workflowRunContext(event, repository) {
+  const run = event.workflow_run;
+  if (run?.event !== 'pull_request' || run.conclusion === 'cancelled') return null;
+  if (run.head_repository?.full_name !== repository) return null;
+  const pullNumber = run.pull_requests?.[0]?.number;
+  if (typeof pullNumber !== 'number' || typeof run.head_sha !== 'string' || typeof run.id !== 'number') return null;
+  return { pullNumber, headSha: run.head_sha, headRunId: run.id };
+}
+
+export async function cypressRan(api, repository, runId) {
+  const response = await api(`/repos/${repository}/actions/runs/${runId}/jobs?per_page=100`);
+  const job = (response.jobs ?? []).find((item) => item.name === 'cypress');
+  return job !== undefined && job.conclusion !== 'skipped';
+}
+
+export async function fetchCurrentPullRequest(api, repository, pullNumber, headSha) {
+  const pull = await api(`/repos/${repository}/pulls/${pullNumber}`);
+  if (pull.head?.sha !== headSha) return null;
+  return { baseSha: pull.base.sha, baseRef: pull.base.ref ?? 'base branch' };
+}
+
 async function main() {
   const repository = requiredEnv('GITHUB_REPOSITORY');
   const token = requiredEnv('GITHUB_TOKEN');
   const apiUrl = requiredEnv('GITHUB_API_URL').replace(/\/$/, '');
   const event = JSON.parse(await readFile(requiredEnv('GITHUB_EVENT_PATH'), 'utf8'));
-  const pullRequest = event.pull_request;
-
-  if (!pullRequest?.number || !pullRequest.base?.sha || !pullRequest.head?.sha) return;
+  const context = workflowRunContext(event, repository);
+  if (context === null) return;
+  const { pullNumber, headSha, headRunId } = context;
 
   const api = (url, options = {}) => request(apiUrl, token, url, options);
-  const pullNumber = pullRequest.number;
-  const baseSha = pullRequest.base.sha;
-  const baseRef = pullRequest.base.ref ?? 'base branch';
-  const headSha = pullRequest.head.sha;
-  const headRunId = Number(requiredEnv('GITHUB_RUN_ID'));
+  if (!(await cypressRan(api, repository, headRunId))) {
+    console.log(`Cypress did not run in workflow run ${headRunId}; skipping the screenshots section.`);
+    return;
+  }
+  const current = await fetchCurrentPullRequest(api, repository, pullNumber, headSha);
+  if (current === null) {
+    console.log(`PR #${pullNumber} head moved since workflow run ${headRunId}; skipping the stale screenshots section.`);
+    return;
+  }
+  const { baseSha, baseRef } = current;
 
   const headArtifact = selectScreenshotArtifact(await listArtifacts(api, repository, headRunId));
   if (headArtifact === null) {

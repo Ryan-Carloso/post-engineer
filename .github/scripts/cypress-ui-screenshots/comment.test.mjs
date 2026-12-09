@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { buildGalleryWithFallback, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, selectChangedPairs, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
+import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, selectChangedPairs, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -375,5 +375,60 @@ describe('upsertPullRequestBody', () => {
     };
     await upsertPullRequestBody(api, 'owner/repo', 967, section);
     assert.equal(calls, 1);
+  });
+});
+
+describe('workflowRunContext', () => {
+  const event = {
+    workflow_run: {
+      id: 42,
+      event: 'pull_request',
+      conclusion: 'failure',
+      head_sha: 'b'.repeat(40),
+      head_repository: { full_name: 'owner/repo' },
+      pull_requests: [{ number: 967 }],
+    },
+  };
+
+  it('resolves the pull request and triggering run', () => {
+    assert.deepEqual(workflowRunContext(event, 'owner/repo'), {
+      pullNumber: 967,
+      headSha: 'b'.repeat(40),
+      headRunId: 42,
+    });
+  });
+
+  it('rejects fork, cancelled, non-pull-request and pull-request-less runs', () => {
+    const variant = (patch) => ({ workflow_run: { ...event.workflow_run, ...patch } });
+    assert.equal(workflowRunContext(variant({ head_repository: { full_name: 'fork/repo' } }), 'owner/repo'), null);
+    assert.equal(workflowRunContext(variant({ conclusion: 'cancelled' }), 'owner/repo'), null);
+    assert.equal(workflowRunContext(variant({ event: 'push' }), 'owner/repo'), null);
+    assert.equal(workflowRunContext(variant({ pull_requests: [] }), 'owner/repo'), null);
+    assert.equal(workflowRunContext({}, 'owner/repo'), null);
+  });
+});
+
+describe('cypressRan', () => {
+  it('is true only when the cypress job ran in the triggering run', async () => {
+    const apiWith = (jobs) => async () => ({ jobs });
+    assert.equal(await cypressRan(apiWith([{ name: 'cypress', conclusion: 'success' }]), 'owner/repo', 42), true);
+    assert.equal(await cypressRan(apiWith([{ name: 'cypress', conclusion: 'failure' }]), 'owner/repo', 42), true);
+    assert.equal(await cypressRan(apiWith([{ name: 'cypress', conclusion: 'skipped' }]), 'owner/repo', 42), false);
+    assert.equal(await cypressRan(apiWith([{ name: 'web', conclusion: 'success' }]), 'owner/repo', 42), false);
+  });
+});
+
+describe('fetchCurrentPullRequest', () => {
+  it('returns the current base when the head still matches the triggering run', async () => {
+    const api = async () => ({ head: { sha: 'b'.repeat(40) }, base: { sha: 'a'.repeat(40), ref: 'main' } });
+    assert.deepEqual(await fetchCurrentPullRequest(api, 'owner/repo', 967, 'b'.repeat(40)), {
+      baseSha: 'a'.repeat(40),
+      baseRef: 'main',
+    });
+  });
+
+  it('returns null when a newer push moved the head', async () => {
+    const api = async () => ({ head: { sha: 'c'.repeat(40) }, base: { sha: 'a'.repeat(40), ref: 'main' } });
+    assert.equal(await fetchCurrentPullRequest(api, 'owner/repo', 967, 'b'.repeat(40)), null);
   });
 });
