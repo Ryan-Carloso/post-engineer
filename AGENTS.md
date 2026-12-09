@@ -18,3 +18,7 @@ API key action scopes (`scripts:create`, `videos:upload`, `approve`, `schedule`,
 ## Global fail fast
 
 Every POST/PATCH/PUT route that reads a body validates it at entry (zod schema `safeParse` or a `validate*`/`parse*` helper reachable in its import closure) or carries a typed exemption in `.github/scripts/route-validation/allowlist.json`; the `route-validation` lint fails otherwise. Required fields are never silently defaulted: new `?? ''` / `?? ""` / `?? []` or empty catch blocks fail the `no-masking` lint, whose baseline in `.github/scripts/no-masking/baseline.json` only ever goes down. The web server refuses to boot when a required env var (`apps/web/lib/server-env.ts`) is missing.
+
+## Vibe reviewer runs bounded and tool-free
+
+The Vibe CI reviewer gets the full diff in its prompt, so it must answer directly: `--max-turns 5`, `--thinking low`, and an explicit do-not-use-tools instruction. With 30 turns and `read_file` available, DeepSeek wandered the repo and hit the 600s time-limit with no verdict (PR #978, run 48349441015); bounded, the same prompt finished in ~3 minutes. A normalization test must assert the normalized form exactly (endswith / absence of the unnormalized form), never a substring the raw input already contains.

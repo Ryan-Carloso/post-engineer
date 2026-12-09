@@ -339,11 +339,14 @@ jobs:
             echo '```diff'
             cat pr.diff
             echo '```'
+            echo
+            echo "Answer directly from the diff above. Do not use tools."
           } > vibe-prompt.md
           timeout 660 vibe --prompt-file vibe-prompt.md \
             --model deepseek-v4-1-flash-1017 \
             --max-price 0.50 \
-            --max-turns 30 \
+            --max-turns 5 \
+            --thinking low \
             --time-limit 600 \
             --enabled-tools read_file \
             --output json > vibe.json 2> vibe-stderr.txt
