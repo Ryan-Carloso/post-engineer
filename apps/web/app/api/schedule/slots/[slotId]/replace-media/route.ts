@@ -143,8 +143,9 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   const currentStatus = slot.status;
   const replaceable = currentStatus === 'failed' || currentStatus === 'expired';
   if (!replaceable) {
-    return apiErrorResponse(409, 'Only a failed or expired post can have its media replaced.', {
+    return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.SLOT_NOT_REPLACEABLE), {
       route: ROUTE,
+      code: ERROR_CODES.SLOT_NOT_REPLACEABLE,
       metadata: { status: slot.status },
     });
   }

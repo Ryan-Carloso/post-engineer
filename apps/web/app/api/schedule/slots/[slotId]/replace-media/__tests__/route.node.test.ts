@@ -204,6 +204,8 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
 
     expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('SLOT_NOT_REPLACEABLE');
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
