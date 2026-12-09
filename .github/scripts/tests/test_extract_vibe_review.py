@@ -49,4 +49,5 @@ def test_normalizes_bold_verdict(tmp_path):
     payload = [message("assistant", "### MINOR: x\n\n**Verdict: REQUEST_CHANGES**")]
     result, dest = run(payload, tmp_path)
     assert result.returncode == 0
-    assert "Verdict: REQUEST_CHANGES" in dest.read_text()
+    assert dest.read_text().endswith("\nVerdict: REQUEST_CHANGES\n")
+    assert "**Verdict" not in dest.read_text()
