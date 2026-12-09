@@ -113,7 +113,7 @@ export const operationSchemas = {
     },
   },
   'POST /api/schedule/slots/[slotId]/replace-media': {
-    description: 'Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description and first comment stay.',
+    description: 'Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description, first comment and the custom thumbnail stay.',
     request: object({ uploadId: { type: 'string', format: 'uuid' } }),
     response: success({ status: { type: 'string', enum: ['ready'] } }),
     extraResponses: {

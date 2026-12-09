@@ -177,13 +177,15 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(RetrySlotResponseSchema.parse(body)).toEqual({ success: true, status: 'ready' });
-    expect(client.calls.find((c) => c.op === 'update' && c.table === 'scheduled_posts')?.args?.[0]).toMatchObject({
+    const patch = client.calls.find((c) => c.op === 'update' && c.table === 'scheduled_posts')?.args?.[0];
+    expect(patch).toMatchObject({
       media_kind: 'upload',
       media_ref: UPLOAD_ID,
       status: 'ready',
       error: null,
       publish_attempts: 0,
     });
+    expect(patch).not.toHaveProperty('thumbnail_upload_id');
   });
 
   it('keeps the custom thumbnail when replacing the media', async () => {

@@ -81,7 +81,7 @@ export const ptDictionary = {
     descriptionSaveError: 'Não foi possível salvar a descrição. Tente de novo.',
     editTitle: 'Editar título',
     replaceMedia: 'Enviar nova mídia',
-    replaceMediaHint: 'A mídia deste post expirou. Envie o arquivo de novo para poder tentar outra vez — título, descrição e primeiro comentário ficam.',
+    replaceMediaHint: 'A mídia deste post expirou. Envie o arquivo de novo para poder tentar outra vez — título, descrição, primeiro comentário e a thumbnail ficam.',
     replaceMediaUploading: 'Enviando… {percent}%',
     replaceMediaError: 'Não foi possível trocar a mídia. Tente de novo.',
     rescheduleFailedHint: 'Remarcar um post falhado coloca ele de volta na fila: ele publica no novo horário.',

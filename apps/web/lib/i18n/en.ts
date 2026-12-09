@@ -82,7 +82,7 @@ export const enDictionary: Dictionary = {
     descriptionSaveError: 'Could not save the description. Try again.',
     editTitle: 'Edit title',
     replaceMedia: 'Upload new media',
-    replaceMediaHint: 'The media of this post expired. Upload the file again to retry — title, description and first comment stay.',
+    replaceMediaHint: 'The media of this post expired. Upload the file again to retry — title, description, first comment and the thumbnail stay.',
     replaceMediaUploading: 'Uploading… {percent}%',
     replaceMediaError: 'Could not replace the media. Try again.',
     rescheduleFailedHint: 'Rescheduling a failed post puts it back in the queue: it publishes at the new time.',
