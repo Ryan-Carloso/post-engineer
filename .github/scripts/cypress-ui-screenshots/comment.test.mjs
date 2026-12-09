@@ -142,6 +142,34 @@ describe('buildSection', () => {
   });
 });
 
+
+  it('renders every changed screen in the gallery table', () => {
+    const section = buildSection({
+      baseArtifact,
+      uiChanged: true,
+      gallery: [
+        { label: 'login: tela', beforeUrl: 'https://example.test/1b.png', afterUrl: 'https://example.test/1a.png' },
+        { label: 'posts: lista', beforeUrl: 'https://example.test/2b.png', afterUrl: 'https://example.test/2a.png' },
+      ],
+    });
+    assert.match(section, /Telas que mudaram \(2\)/);
+    assert.ok(section.includes('https://example.test/1b.png'));
+    assert.ok(section.includes('https://example.test/2a.png'));
+  });
+
+  it('keeps the section markers around the gallery', () => {
+    const section = buildSection({ baseArtifact, gallery, uiChanged: true });
+    assert.ok(section.startsWith('<!-- cypress-ui-screenshots:start -->'));
+    assert.ok(section.endsWith('<!-- cypress-ui-screenshots:end -->'));
+  });
+
+  it('shows no version table above the gallery', () => {
+    const section = buildSection({ baseArtifact, gallery, uiChanged: true });
+    assert.doesNotMatch(section, /\| Version \|/);
+    assert.doesNotMatch(section, /Before —/);
+  });
+});
+
 describe('validateScreenshotBytes', () => {
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
