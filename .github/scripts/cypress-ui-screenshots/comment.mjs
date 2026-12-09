@@ -431,7 +431,7 @@ function shortSha(sha) {
   return sha.slice(0, 7);
 }
 
-async function request(apiUrl, token, url, options = {}) {
+export async function request(apiUrl, token, url, options = {}) {
   const response = await fetch(`${apiUrl}${url}`, {
     ...options,
     headers: {

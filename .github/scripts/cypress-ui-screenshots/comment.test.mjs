@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, selectChangedPairs, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
+import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, request, selectChangedPairs, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -299,6 +299,27 @@ describe('publishImage', () => {
     });
   });
 
+  it('detects a conflict from error.status alone, without 409 in the message', async () => {
+    await withScreenshot(async (file) => {
+      const delays = [];
+      let puts = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          if (puts < 3) throw Object.assign(new Error('branch tip moved'), { status: 409 });
+          return {};
+        }
+        return null;
+      };
+      await publishImage(api, 'owner/repo', 'cypress-screenshots/abc/5-after.png', file, 'a'.repeat(40), {
+        sleep: async (ms) => { delays.push(ms); },
+        random: () => 0,
+      });
+      assert.equal(puts, 3);
+      assert.deepEqual(delays, [1000, 2000]);
+    });
+  });
+
   it('keeps separate retry budgets for conflicts and other errors', async () => {
     await withScreenshot(async (file) => {
       const delays = [];
@@ -533,5 +554,20 @@ describe('fetchCurrentPullRequest', () => {
   it('returns null when a newer push moved the head', async () => {
     const api = async () => ({ head: { sha: 'c'.repeat(40) }, base: { sha: 'a'.repeat(40), ref: 'main' } });
     assert.equal(await fetchCurrentPullRequest(api, 'owner/repo', 967, 'b'.repeat(40)), null);
+  });
+});
+
+describe('request', () => {
+  it('attaches the HTTP status to the thrown error', async () => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () => ({ ok: false, status: 409, text: async () => 'branch tip moved' });
+    try {
+      await assert.rejects(
+        request('https://api.example.test', 'token', '/repos/owner/repo/contents/x.png', { method: 'PUT' }),
+        (error) => error.status === 409 && /failed with 409/.test(error.message),
+      );
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
   });
 });
