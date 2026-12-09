@@ -117,6 +117,7 @@ export const enDictionary: Dictionary = {
   login: {
     title: 'Welcome back',
     subtitle: 'Connect your accounts and keep scheduling and publishing your content.',
+    betaNote: 'Closed beta: access by invitation',
     githubButton: 'Continue with GitHub',
     googleButton: 'Continue with Google',
     emailLabel: 'Email',

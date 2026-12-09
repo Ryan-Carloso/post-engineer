@@ -125,6 +125,9 @@ export const LoginCardHeader = () => {
       <p className="mx-auto mt-2.5 max-w-xs text-sm leading-relaxed text-muted-text">
         {t('login.subtitle')}
       </p>
+      <p className="mt-4 inline-flex rounded-full bg-brand-soft px-3 py-1 text-xs font-semibold text-brand ring-1 ring-[#ffd9d6]">
+        {t('login.betaNote')}
+      </p>
     </div>
   );
 };

@@ -78,6 +78,7 @@ describe('app/login/page — Login', () => {
     render(<Login />, { wrapper: createWrapper() });
     expect(screen.getByText('login.title')).toBeTruthy();
     expect(screen.getByText('login.subtitle')).toBeTruthy();
+    expect(screen.getByText('login.betaNote')).toBeTruthy();
   });
 
   it('never asks a first-time visitor for a GitHub star', () => {
