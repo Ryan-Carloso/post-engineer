@@ -78,16 +78,12 @@ function fakeSupabase(events: string[]) {
     builder.eq = vi.fn(() => builder);
     builder.in = vi.fn(() => builder);
     builder.maybeSingle = vi.fn(async () => ({ data: { ai_label: false }, error: null }));
+    const rows: Record<string, unknown[]> = {
+      personas: [{ id: PERSONA_ID, user_id: USER_ID }],
+      persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],
+    };
     builder.then = (resolve: (value: unknown) => void) =>
-      resolve({
-        data:
-          table === 'personas'
-            ? [{ id: PERSONA_ID, user_id: USER_ID }]
-            : table === 'persona_default_accounts'
-              ? [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }]
-              : [],
-        error: null,
-      });
+      resolve({ data: rows[table] ?? [], error: null });
     return builder;
   };
   return {

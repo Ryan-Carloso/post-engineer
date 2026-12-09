@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { resolveDirectPublishGate, resolveLegacyPublishGate } from '@/lib/pipeline-legacy-publish';
+import {
+  resolveDirectPublishGate,
+  resolveLegacyPublishGate,
+  resolvePublishExistingGate,
+} from '@/lib/pipeline-legacy-publish';
 
 const KEY_ID = 'key-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
@@ -35,9 +39,9 @@ describe('resolveLegacyPublishGate', () => {
     });
   });
 
-  it('denies a yolo key with an empty persona list', () => {
+  it.each(['yolo', 'approval'] as const)('denies a %s key with an empty persona list', (approvalMode) => {
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [], approvalMode: 'yolo' }),
+      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [], approvalMode }),
     ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' } });
   });
 
@@ -152,6 +156,18 @@ describe('resolveDirectPublishGate', () => {
   }
 
   const scoped = { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' as const };
+
+  it('denies an approval key scoped to no persona on every publish gate', async () => {
+    const emptyApproval = { ...scoped, personaIds: [], approvalMode: 'approval' as const };
+    const failure = {
+      ok: false,
+      failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
+    };
+    await expect(resolveDirectPublishGate(fakeSupabase([]), emptyApproval, 'youtube', ['UC1'])).resolves.toEqual(failure);
+    await expect(
+      resolvePublishExistingGate(fakeSupabase([]), emptyApproval, null, ['youtube'], { youtube: ['UC1'] }),
+    ).resolves.toEqual(failure);
+  });
 
   it('denies a key scoped to no persona', async () => {
     await expect(
