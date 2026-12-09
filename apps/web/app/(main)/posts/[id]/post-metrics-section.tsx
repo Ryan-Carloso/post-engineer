@@ -15,6 +15,8 @@ const WINDOW_LABEL_KEY = {
   '28d': 'metrics.window28d',
 } as const;
 
+const EMPTY_DAILY: PostDailyMetric[] = [];
+
 const WINDOW_HOURS: Record<MetricsWindow, number> = {
   '24h': 24,
   '7d': 168,
@@ -25,7 +27,7 @@ export function PostMetricsSection({
   windows,
   accounts,
   publishedAt = null,
-  daily = [],
+  daily = EMPTY_DAILY,
 }: {
   windows: PostMetricsWindow[];
   accounts: AccountCardData[];

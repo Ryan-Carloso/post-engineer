@@ -330,7 +330,7 @@ export async function handlePublishVideoDirect(
   const parsed = PublishVideoDirectSchema.safeParse(args);
   if (!parsed.success) {
     return {
-      content: [{ type: 'text', text: `Error publishing video: ${parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; ')}` }],
+      content: [{ type: 'text', text: 'Error publishing video: ' + parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; ') }],
       isError: true,
     };
   }

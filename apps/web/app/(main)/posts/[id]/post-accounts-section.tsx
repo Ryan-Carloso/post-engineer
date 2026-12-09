@@ -19,9 +19,11 @@ export function groupAccountsByProvider(accounts: AccountCardData[]): ProviderAc
     .filter((group) => group.accounts.length > 0);
 }
 
+const EMPTY_PUBLISH_LINKS: PublishLink[] = [];
+
 export function PostAccountsSection({
   accounts,
-  publishLinks = [],
+  publishLinks = EMPTY_PUBLISH_LINKS,
 }: {
   accounts: AccountCardData[];
   publishLinks?: PublishLink[];
