@@ -3,6 +3,7 @@
 import { create } from 'zustand';
 
 import { logClientError } from '@/lib/client-logger';
+import { errorMessageOf, scrubErrorText } from '@/lib/scrub-error-text';
 import { ONBOARDING_WIZARD_SEEN_KEY, ONBOARDING_WIZARD_SEEN_METADATA_KEY } from '@/lib/onboarding-wizard-keys';
 
 export const ONBOARDING_WIZARD_STEPS = 5;
@@ -30,7 +31,7 @@ function markOnboardingWizardSeenLocally(): void {
   try {
     window.localStorage.setItem(ONBOARDING_WIZARD_SEEN_KEY, '1');
   } catch (error) {
-    logClientError('[onboarding] seen-flag local write failed', error);
+    logClientError('[onboarding] seen-flag local write failed', scrubErrorText(errorMessageOf(error)));
   }
 }
 
@@ -38,7 +39,7 @@ export async function shouldAutoOpenOnboardingWizard(client: OnboardingAuthClien
   if (readOnboardingWizardSeen()) return false;
   const { data, error } = await client.auth.getUser();
   if (error !== null && error !== undefined) {
-    logClientError('[onboarding] account read failed; wizard stays closed', error);
+    logClientError('[onboarding] account read failed; wizard stays closed', scrubErrorText(errorMessageOf(error)));
     return false;
   }
   if (data.user === null) return false;
@@ -53,7 +54,7 @@ export async function markOnboardingWizardSeen(client: OnboardingAuthClient): Pr
   markOnboardingWizardSeenLocally();
   const { error } = await client.auth.updateUser({ data: { [ONBOARDING_WIZARD_SEEN_METADATA_KEY]: true } });
   if (error !== null && error !== undefined) {
-    logClientError('[onboarding] account seen-flag write failed', error);
+    logClientError('[onboarding] account seen-flag write failed', scrubErrorText(errorMessageOf(error)));
   }
 }
 

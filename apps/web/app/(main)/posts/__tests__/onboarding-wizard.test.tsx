@@ -767,7 +767,7 @@ describe('OnboardingWizard finish screen', () => {
     expect(screen.getByRole('link', { name: 'Start publishing' })).toHaveAttribute('href', '/posts/new');
   });
 
-  it('lets the person close the wizard or return to connect when no account is connected', async () => {
+  it('returns to connect from the finish screen when no account is connected', async () => {
     const user = userEvent.setup();
     renderWizard();
     const dialog = await screen.findByRole('dialog');
@@ -775,6 +775,15 @@ describe('OnboardingWizard finish screen', () => {
     expect(within(dialog).queryByRole('link', { name: 'Start publishing' })).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Connect an account now' }));
     expect(within(dialog).getByText('Connect 1 account')).toBeInTheDocument();
+  });
+
+  it('closes the wizard from Close for now when no account is connected', async () => {
+    const user = userEvent.setup();
+    renderWizard();
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByText('Connect an account to publish')).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('button', { name: 'Close for now' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
   it('does not send the person back to connect when the account read fails', async () => {

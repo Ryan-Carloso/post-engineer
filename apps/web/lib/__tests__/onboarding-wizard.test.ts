@@ -58,7 +58,7 @@ describe('shouldAutoOpenOnboardingWizard', () => {
     const readError = new Error('network');
     const { client } = authClient(null, { readError });
     await expect(shouldAutoOpenOnboardingWizard(client)).resolves.toBe(false);
-    expect(logClientError).toHaveBeenCalledWith('[onboarding] account read failed; wizard stays closed', readError);
+    expect(logClientError).toHaveBeenCalledWith('[onboarding] account read failed; wizard stays closed', readError.message);
     expect(readOnboardingWizardSeen()).toBe(false);
   });
 
@@ -87,7 +87,7 @@ describe('markOnboardingWizardSeen', () => {
     const { client } = authClient({}, { writeError });
     await markOnboardingWizardSeen(client);
     expect(readOnboardingWizardSeen()).toBe(true);
-    expect(logClientError).toHaveBeenCalledWith('[onboarding] account seen-flag write failed', writeError);
+    expect(logClientError).toHaveBeenCalledWith('[onboarding] account seen-flag write failed', writeError.message);
   });
 
   it('still marks the account when localStorage is blocked', async () => {
@@ -100,10 +100,7 @@ describe('markOnboardingWizardSeen', () => {
     try {
       const { client, updateUser } = authClient({});
       await expect(markOnboardingWizardSeen(client)).resolves.toBeUndefined();
-      expect(logClientError).toHaveBeenCalledWith(
-        '[onboarding] seen-flag local write failed',
-        expect.objectContaining({ message: 'blocked' }),
-      );
+      expect(logClientError).toHaveBeenCalledWith('[onboarding] seen-flag local write failed', 'blocked');
       expect(updateUser).toHaveBeenCalledWith({ data: { [ONBOARDING_WIZARD_SEEN_METADATA_KEY]: true } });
       expect(readOnboardingWizardSeen()).toBe(false);
     } finally {
