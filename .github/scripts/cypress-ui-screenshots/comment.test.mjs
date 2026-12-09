@@ -5,7 +5,7 @@ import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, request, selectChangedPairs, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
+import { buildGalleryWithFallback, cypressRan, fetchCurrentPullRequest, workflowRunContext, buildMissingSection, buildSection, ensureAssetsBranch, hasUiChanges, mergeScreenshotSection, publishImage, request, selectScreenshotArtifact, upsertPullRequestBody, validateScreenshotBytes } from './comment.mjs';
 
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
@@ -53,32 +53,6 @@ describe('selectScreenshotArtifact', () => {
   });
 });
 
-describe('selectChangedPairs', () => {
-  it('keeps only screenshots whose bytes changed between base and head', () => {
-    const pairs = selectChangedPairs(
-      [entry('posts/a.png', 1000, 'aaa'), entry('posts/b.png', 1000, 'bbb')],
-      [entry('posts/a.png', 3000, 'ccc'), entry('posts/b.png', 1000, 'bbb')],
-    );
-    assert.deepEqual(pairs.map((pair) => pair.path), ['posts/a.png']);
-    assert.equal(pairs[0].before.sha256, 'aaa');
-    assert.equal(pairs[0].after.sha256, 'ccc');
-  });
-
-  it('ignores screenshots that exist on only one side', () => {
-    const pairs = selectChangedPairs([entry('only-before.png', 10, 'a')], [entry('only-after.png', 10, 'b')]);
-    assert.deepEqual(pairs, []);
-  });
-
-  it('orders by how much the screenshot changed and caps the gallery', () => {
-    const pairs = selectChangedPairs(
-      [entry('small.png', 1000, 'a'), entry('big.png', 1000, 'b')],
-      [entry('small.png', 1010, 'c'), entry('big.png', 5000, 'd')],
-      1,
-    );
-    assert.deepEqual(pairs.map((pair) => pair.path), ['big.png']);
-  });
-});
-
 describe('mergeScreenshotSection', () => {
   const section = '<!-- cypress-ui-screenshots:start -->\n### Screenshots\n<!-- cypress-ui-screenshots:end -->';
 
@@ -118,36 +92,46 @@ describe('hasUiChanges', () => {
 });
 
 describe('buildSection', () => {
-  const base = {
-    repository: 'owner/repo',
-    baseRef: 'main',
-    baseSha: 'a'.repeat(40),
-    headSha: 'b'.repeat(40),
-    headRunId: 1,
-    headArtifact: { id: 2 },
-  };
   const baseArtifact = { runId: 3, artifact: { id: 4 } };
+  const gallery = [{ label: 'login: tela', beforeUrl: 'https://example.test/b.png', afterUrl: 'https://example.test/a.png' }];
+  const states = [
+    { baseArtifact: null, gallery: [], uiChanged: true },
+    { baseArtifact, gallery: [], uiChanged: false },
+    { baseArtifact, gallery: [], uiChanged: true, publishFailed: true },
+    { baseArtifact, gallery: [], uiChanged: true },
+    { baseArtifact, gallery, uiChanged: true },
+  ];
 
-  it('says the base has no artifact instead of claiming nothing changed', () => {
-    const section = buildSection({ ...base, baseArtifact: null, gallery: [], uiChanged: true });
-    assert.match(section, /Sem artefato de screenshots na base/);
-    assert.doesNotMatch(section, /Nenhuma captura em comum mudou/);
+  it('never links downloads in any state', () => {
+    for (const state of states) {
+      const section = buildSection(state);
+      assert.doesNotMatch(section, /Download|ZIP|artifacts\//);
+    }
+  });
+
+  it('says the base has no captures instead of claiming nothing changed', () => {
+    const section = buildSection({ baseArtifact: null, gallery: [], uiChanged: true });
+    assert.match(section, /Sem capturas da base para comparar/);
+    assert.doesNotMatch(section, /Nenhuma tela mudou/);
   });
 
   it('skips the comparison when the PR has no UI changes', () => {
-    const section = buildSection({ ...base, baseArtifact, gallery: [], uiChanged: false });
+    const section = buildSection({ baseArtifact, gallery: [], uiChanged: false });
     assert.match(section, /não altera arquivos de UI/);
   });
 
-  it('keeps the ZIP links when publishing the images fails', () => {
-    const section = buildSection({ ...base, baseArtifact, gallery: [], uiChanged: true, publishFailed: true });
+  it('reports a publish failure in one short line', () => {
+    const section = buildSection({ baseArtifact, gallery: [], uiChanged: true, publishFailed: true });
     assert.match(section, /Não foi possível publicar as imagens/);
-    assert.match(section, /Download after screenshots/);
   });
 
-  it('renders the gallery and escapes labels that could break the table', () => {
+  it('says no screen changed when the gallery is empty', () => {
+    const section = buildSection({ baseArtifact, gallery: [], uiChanged: true });
+    assert.match(section, /Nenhuma tela mudou/);
+  });
+
+  it('renders only the changed screens and escapes labels that could break the table', () => {
     const section = buildSection({
-      ...base,
       baseArtifact,
       uiChanged: true,
       gallery: [{ label: 'a|b<c>', beforeUrl: 'https://example.test/b.png', afterUrl: 'https://example.test/a.png' }],
@@ -157,10 +141,30 @@ describe('buildSection', () => {
     assert.ok(!section.includes('<c>'));
   });
 
-  it('states that embedded images do not expire while the ZIPs do', () => {
-    const section = buildSection({ ...base, baseArtifact, gallery: [], uiChanged: false });
-    assert.match(section, /ficam no branch `ui-diff-assets` e não expiram/);
-    assert.match(section, /ZIPs acima têm todas as telas e expiram em 30 dias/);
+  it('renders every changed screen in the gallery table', () => {
+    const section = buildSection({
+      baseArtifact,
+      uiChanged: true,
+      gallery: [
+        { label: 'login: tela', beforeUrl: 'https://example.test/1b.png', afterUrl: 'https://example.test/1a.png' },
+        { label: 'posts: lista', beforeUrl: 'https://example.test/2b.png', afterUrl: 'https://example.test/2a.png' },
+      ],
+    });
+    assert.match(section, /Telas que mudaram \(2\)/);
+    assert.ok(section.includes('https://example.test/1b.png'));
+    assert.ok(section.includes('https://example.test/2a.png'));
+  });
+
+  it('keeps the section markers around the gallery', () => {
+    const section = buildSection({ baseArtifact, gallery, uiChanged: true });
+    assert.ok(section.startsWith('<!-- cypress-ui-screenshots:start -->'));
+    assert.ok(section.endsWith('<!-- cypress-ui-screenshots:end -->'));
+  });
+
+  it('shows no version table above the gallery', () => {
+    const section = buildSection({ baseArtifact, gallery, uiChanged: true });
+    assert.doesNotMatch(section, /\| Version \|/);
+    assert.doesNotMatch(section, /Before —/);
   });
 });
 
@@ -370,7 +374,7 @@ describe('publishImage', () => {
     });
   });
 
-  it('gives up after repeated 409 conflicts so the gallery falls back to ZIP-only', async () => {
+  it('gives up after repeated 409 conflicts so the gallery falls back to a section without images', async () => {
     await withScreenshot(async (file) => {
       const delays = [];
       let puts = 0;
@@ -547,7 +551,6 @@ describe('fetchCurrentPullRequest', () => {
     const api = async () => ({ head: { sha: 'b'.repeat(40) }, base: { sha: 'a'.repeat(40), ref: 'main' } });
     assert.deepEqual(await fetchCurrentPullRequest(api, 'owner/repo', 967, 'b'.repeat(40)), {
       baseSha: 'a'.repeat(40),
-      baseRef: 'main',
     });
   });
 

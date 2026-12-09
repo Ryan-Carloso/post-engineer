@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
+import { selectTrulyChangedPairs } from './png-diff.mjs';
+
 const marker = '<!-- cypress-ui-screenshots -->';
 const sectionStart = '<!-- cypress-ui-screenshots:start -->';
 const sectionEnd = '<!-- cypress-ui-screenshots:end -->';
@@ -92,23 +94,6 @@ export function hasUiChanges(files) {
   });
 }
 
-export function selectChangedPairs(before, after, limit = maxPairs) {
-  const afterByPath = new Map(after.map((entry) => [entry.path, entry]));
-  return before
-    .flatMap((entry) => {
-      const counterpart = afterByPath.get(entry.path);
-      if (counterpart === undefined || counterpart.sha256 === entry.sha256) return [];
-      return [{
-        path: entry.path,
-        before: entry,
-        after: counterpart,
-        sizeDelta: Math.abs(counterpart.bytes - entry.bytes) / Math.max(entry.bytes, 1),
-      }];
-    })
-    .sort((left, right) => right.sizeDelta - left.sizeDelta || left.path.localeCompare(right.path))
-    .slice(0, limit);
-}
-
 export function workflowRunContext(event, repository) {
   const run = event.workflow_run;
   if (run?.event !== 'pull_request' || run.conclusion === 'cancelled') return null;
@@ -127,7 +112,7 @@ export async function cypressRan(api, repository, runId) {
 export async function fetchCurrentPullRequest(api, repository, pullNumber, headSha) {
   const pull = await api(`/repos/${repository}/pulls/${pullNumber}`);
   if (pull.head?.sha !== headSha) return null;
-  return { baseSha: pull.base.sha, baseRef: pull.base.ref ?? 'base branch' };
+  return { baseSha: pull.base.sha };
 }
 
 async function main() {
@@ -149,7 +134,7 @@ async function main() {
     console.log(`PR #${pullNumber} head moved since workflow run ${headRunId}; skipping the stale screenshots section.`);
     return;
   }
-  const { baseSha, baseRef } = current;
+  const { baseSha } = current;
 
   const headArtifact = selectScreenshotArtifact(await listArtifacts(api, repository, headRunId));
   if (headArtifact === null) {
@@ -165,18 +150,7 @@ async function main() {
   const { gallery, publishFailed } = await buildGalleryWithFallback(uiChanged, () =>
     buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }),
   );
-  const section = buildSection({
-    repository,
-    baseRef,
-    baseSha,
-    baseArtifact,
-    headSha,
-    headRunId,
-    headArtifact,
-    gallery,
-    uiChanged,
-    publishFailed,
-  });
+  const section = buildSection({ baseArtifact, gallery, uiChanged, publishFailed });
   await upsertPullRequestBody(api, repository, pullNumber, section);
   await removeLegacyComment(api, repository, pullNumber);
 }
@@ -195,7 +169,7 @@ export async function buildGalleryWithFallback(uiChanged, build) {
   try {
     return { gallery: await build(), publishFailed: false };
   } catch (error) {
-    console.error(`Screenshot publishing failed; writing the ZIP-only section: ${String(error.message)}`);
+    console.error(`Screenshot publishing failed; writing the section without images: ${String(error.message)}`);
     return { gallery: [], publishFailed: true };
   }
 }
@@ -209,7 +183,7 @@ async function buildGallery({ api, repository, token, headRunId, headArtifact, b
     const afterDir = path.join(root, 'after');
     downloadArtifact(repository, token, baseArtifact.runId, baseArtifact.artifact.name, beforeDir);
     downloadArtifact(repository, token, headRunId, headArtifact.name, afterDir);
-    const pairs = selectChangedPairs(await describe(beforeDir), await describe(afterDir));
+    const pairs = selectTrulyChangedPairs(await describe(beforeDir), await describe(afterDir), maxPairs);
     const uploads = [];
     const backoffBudget = { remainingMs: galleryBackoffBudgetMs };
     for (const [index, pair] of pairs.entries()) {
@@ -247,6 +221,7 @@ async function describe(directory) {
     const info = await stat(file);
     entries.push({
       path: path.relative(directory, file).split(path.sep).join('/'),
+      contents,
       bytes: info.size,
       sha256: createHash('sha256').update(contents).digest('hex'),
     });
@@ -387,44 +362,25 @@ export function buildMissingSection(headSha) {
   ].join('\n');
 }
 
-export function buildSection({ repository, baseRef: ref, baseSha: sha, baseArtifact: before, headSha: afterSha, headRunId, headArtifact: after, gallery, uiChanged, publishFailed }) {
-  const safeRef = ref.replace(/[\\`|]/g, '\\$&').replace(/[\r\n]/g, ' ');
-  const beforeLink = before
-    ? `[Download before screenshots](${artifactUrl(repository, before.runId, before.artifact.id)})`
-    : `No screenshot artifact was found at base commit \`${shortSha(sha)}\`. The base workflow must have completed after screenshot artifacts were enabled.`;
-  const lines = [
-    sectionStart,
-    '### Screenshots (antes/depois)',
-    '',
-    '| Version | Screenshots |',
-    '| --- | --- |',
-    `| Before — \`${safeRef}\` at \`${shortSha(sha)}\` | ${beforeLink} |`,
-    `| After — PR at \`${shortSha(afterSha)}\` | [Download after screenshots](${artifactUrl(repository, headRunId, after.id)}) |`,
-    '',
-  ];
+export function buildSection({ baseArtifact: before, gallery, uiChanged, publishFailed }) {
+  const lines = [sectionStart, '### Screenshots (antes/depois)', ''];
   if (gallery.length > 0) {
     lines.push(`#### Telas que mudaram (${gallery.length})`, '', '| Tela | Antes | Depois |', '| --- | --- | --- |');
     for (const item of gallery) {
       const label = String(item.label).replace(/[\\`|<>{}\[\]\r\n]/g, ' ');
       lines.push(`| ${label} | <img src="${item.beforeUrl}" width="380" alt="antes"> | <img src="${item.afterUrl}" width="380" alt="depois"> |`);
     }
-    lines.push('');
   } else if (publishFailed === true) {
-    lines.push('Não foi possível publicar as imagens no branch de assets; os ZIPs acima continuam válidos.', '');
+    lines.push('Não foi possível publicar as imagens das telas que mudaram.');
   } else if (before === null) {
-    lines.push('Sem artefato de screenshots na base; a comparação visual não foi gerada.', '');
+    lines.push('Sem capturas da base para comparar.');
   } else if (uiChanged === false) {
-    lines.push('Este PR não altera arquivos de UI; nenhuma comparação visual foi gerada.', '');
+    lines.push('Este PR não altera arquivos de UI.');
   } else {
-    lines.push('Nenhuma captura em comum mudou entre a base e o PR.', '');
+    lines.push('Nenhuma tela mudou.');
   }
-  lines.push('As imagens embutidas são as capturas que mais mudaram e ficam no branch `ui-diff-assets` e não expiram; os ZIPs acima têm todas as telas e expiram em 30 dias.');
   lines.push(sectionEnd);
   return lines.join('\n');
-}
-
-function artifactUrl(repository, runId, artifactId) {
-  return `https://github.com/${repository}/actions/runs/${runId}/artifacts/${artifactId}`;
 }
 
 function shortSha(sha) {
