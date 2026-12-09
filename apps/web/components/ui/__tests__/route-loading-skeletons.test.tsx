@@ -11,26 +11,28 @@ import ScriptsLoading from '@/app/(main)/posts/scripts/loading';
 import RecipesLoading from '@/app/recipes/loading';
 import { SkeletonParagraph, SkeletonTitle } from '../skeleton-blocks';
 
-const CASES: Array<{ route: string; Skeleton: () => React.JSX.Element }> = [
-  { route: 'accounts', Skeleton: AccountsLoading },
-  { route: 'account', Skeleton: AccountLoading },
-  { route: 'personas', Skeleton: PersonasLoading },
-  { route: 'post-detail', Skeleton: PostDetailLoading },
-  { route: 'new-post', Skeleton: NewPostLoading },
-  { route: 'posts-review', Skeleton: ReviewLoading },
-  { route: 'posts-scripts', Skeleton: ScriptsLoading },
-  { route: 'recipes', Skeleton: RecipesLoading },
+const CASES: Array<{ name: string; route: string; Loading: () => React.JSX.Element }> = [
+  { name: 'accounts', route: 'accounts', Loading: AccountsLoading },
+  { name: 'account', route: 'account', Loading: AccountLoading },
+  { name: 'personas', route: 'personas', Loading: PersonasLoading },
+  { name: 'post-detail', route: 'post-detail', Loading: PostDetailLoading },
+  { name: 'new-post', route: 'new-post', Loading: NewPostLoading },
+  { name: 'posts-review', route: 'posts-review', Loading: ReviewLoading },
+  { name: 'posts-scripts', route: 'posts-scripts', Loading: ScriptsLoading },
+  { name: 'recipes', route: 'recipes', Loading: RecipesLoading },
 ];
 
-describe('route loading skeletons', () => {
-  for (const { route, Skeleton } of CASES) {
-    it(`keeps the ${route} route busy with a shimmering shape`, () => {
-      const { container } = render(<Skeleton />);
-      const root = container.querySelector(`[data-route-loading="${route}"]`);
+describe('route loading screens', () => {
+  for (const { name, route, Loading } of CASES) {
+    it(`renders the captured ${name} skeleton as the route fallback`, () => {
+      const { container } = render(<Loading />);
+      const host = container.querySelector(`[data-boneyard="${name}"]`);
 
-      expect(root).not.toBeNull();
-      expect(root).toHaveAttribute('aria-busy', 'true');
-      expect(root?.querySelectorAll('.skeleton-shimmer').length ?? 0).toBeGreaterThan(0);
+      expect(host).not.toBeNull();
+      expect(host).toHaveAttribute('aria-busy', 'true');
+      const bones = host?.querySelectorAll('[data-boneyard-overlay] > div > div').length ?? 0;
+      const fallback = host?.querySelector(`[data-route-loading="${route}"]`);
+      expect(bones > 0 || fallback !== null).toBe(true);
     });
   }
 });

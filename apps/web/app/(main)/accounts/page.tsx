@@ -1,6 +1,8 @@
 'use client';
 
 import type { ReactNode } from 'react';
+import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
+import { AccountsSkeleton } from './accounts-skeleton';
 import AccountCard from '@/components/account-card';
 import {
   useInstagramAccountsQuery,
@@ -37,24 +39,29 @@ import { useOAuthConnect } from './use-oauth-connect';
 export default function AccountsPage(): React.ReactElement {
   const accountsQuery = useSocialAccountsQuery();
   useAccountListErrorTelemetry(accountsQuery.error?.message ?? null);
+  const loaded = accountsQuery.data !== undefined || accountsQuery.isError;
   return (
-    <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
-      <AccountsHeader />
-      <MetaRestrictedNotice />
-      <main className="flex flex-col gap-5 lg:gap-6">
-        <YoutubeAccountsSection />
-        <InstagramAccountsSection />
-        <BlueskyAccountsSection />
-        <LinkedinAccountsSection />
-        <ThreadsAccountsSection />
-        <FacebookAccountsSection />
-        <PinterestAccountsSection />
-        <FanvueAccountsSection />
-        <ThreespeakAccountsSection />
-        <RumbleAccountsSection />
-        <TelegramAccountsSection />
-      </main>
-    </div>
+    <BoneyardSkeleton name="accounts" loading={!loaded} fallback={<AccountsSkeleton />}>
+      {loaded ? (
+        <div className="mx-auto flex w-full max-w-375 flex-col gap-5 lg:gap-6">
+          <AccountsHeader />
+          <MetaRestrictedNotice />
+          <main className="flex flex-col gap-5 lg:gap-6">
+            <YoutubeAccountsSection />
+            <InstagramAccountsSection />
+            <BlueskyAccountsSection />
+            <LinkedinAccountsSection />
+            <ThreadsAccountsSection />
+            <FacebookAccountsSection />
+            <PinterestAccountsSection />
+            <FanvueAccountsSection />
+            <ThreespeakAccountsSection />
+            <RumbleAccountsSection />
+            <TelegramAccountsSection />
+          </main>
+        </div>
+      ) : null}
+    </BoneyardSkeleton>
   );
 }
 

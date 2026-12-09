@@ -9,6 +9,7 @@ import {
 } from '@/lib/api';
 import { DeletePersonaModal } from './delete-persona-modal';
 import { PersonasPageSkeleton } from './page-skeleton';
+import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import PersonaAvatar from '@/components/persona-avatar';
 import { ProviderIcon } from '@/components/provider-icon';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
@@ -29,16 +30,18 @@ export default function PersonasPage() {
   }
 
   if (personasQuery.isPending || personasQuery.isLoading || personasQuery.data === undefined) {
-    return <PersonasPageSkeleton />;
+    return <BoneyardSkeleton name="personas" loading fallback={<PersonasPageSkeleton />} />;
   }
 
   const personas = personasQuery.data ?? [];
 
   return (
-    <div className="space-y-8">
-      <PersonasHeader />
-      {personas.length === 0 ? <PersonasEmptyState /> : <PersonasList personas={personas} />}
-    </div>
+    <BoneyardSkeleton name="personas" loading={false} fallback={<PersonasPageSkeleton />}>
+      <div className="space-y-8">
+        <PersonasHeader />
+        {personas.length === 0 ? <PersonasEmptyState /> : <PersonasList personas={personas} />}
+      </div>
+    </BoneyardSkeleton>
   );
 }
 

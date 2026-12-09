@@ -522,7 +522,7 @@ describe('PostsPage', () => {
     vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, refetch: vi.fn() } as never);
     render(<PostsPage />);
 
-    expect(screen.getByText('posts.loadingPosts').closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector('[data-boneyard="posts-calendar"]')).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
@@ -550,17 +550,16 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows a loading skeleton with the shown month\'s weeks while the calendar range is loading', () => {
+  it('shows the captured calendar skeleton while the range is loading', () => {
     vi.mocked(useScheduleRangeQuery).mockReturnValue({ data: undefined, isLoading: true, isFetching: false, isError: false, refetch: vi.fn() } as never);
 
     render(<PostsPage />);
-    expect(screen.getByText('posts.loadingPosts').closest('[role="status"]')).not.toBeNull();
-    expect(screen.getByText('posts.loadingPosts')).toBeVisible();
-    expect(screen.getByText('posts.loadingPosts').className.split(/\s+/)).not.toContain('sr-only');
-    expect(document.querySelector('[data-skeleton-panel]')).not.toBeNull();
+    const skeleton = document.querySelector('[data-boneyard="posts-calendar"]');
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(skeleton?.querySelector('[data-boneyard-overlay]')).not.toBeNull();
+    expect(document.querySelector('[data-calendar-card]')).toBeNull();
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
     expect(screen.queryByTestId('icon-spinner')).not.toBeInTheDocument();
-    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(42);
   });
 
   it('paints the calendar as soon as the range arrives, without waiting for schedules, personas and accounts', () => {
@@ -571,7 +570,7 @@ describe('PostsPage', () => {
 
     render(<PostsPage />);
 
-    expect(screen.queryByText('posts.loadingPosts')).not.toBeInTheDocument();
+    expect(document.querySelector('[data-boneyard-overlay]')).toBeNull();
     expect(calendarCard()).not.toBeNull();
   });
 
@@ -599,7 +598,6 @@ describe('PostsPage', () => {
     render(<PostsPage />);
 
     expect(calendarCard()).not.toBeNull();
-    expect(screen.queryByText('posts.loadingPosts')).not.toBeInTheDocument();
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 

@@ -36,6 +36,7 @@ import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
+import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -63,7 +64,7 @@ export default function PostDetailPage() {
   const personaName = slotDetail?.persona?.name
     ?? (personaMissing ? t('posts.noPersona') : t('posts.personaFallback'));
 
-  if (isLoading) return <DetailSkeleton />;
+  if (isLoading) return <BoneyardSkeleton name="post-detail" loading fallback={<DetailSkeleton />} />;
 
   const loadError = postQuery.isError
     ? (postQuery.error instanceof Error ? postQuery.error.message : null)
@@ -74,36 +75,38 @@ export default function PostDetailPage() {
   if (!post) return <DetailNotFound />;
 
   return (
-    <div className="mx-auto max-w-3xl">
-      <DetailHeader
-        title={personaName}
-        statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
-        statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
-      />
-      {slot?.publishedAt && (
-        <p className="mt-2 text-xs text-muted-foreground">
-          {t('posts.publishedAtLabel')}:{' '}
-          {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}
-        </p>
-      )}
-      {slot && slotDetail && (
-        <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
-      )}
-      <PublishLinks links={slotDetail?.slot.publishLinks ?? []} />
-      {slot && slotDetail && (
-        <SlotDetail
-          slot={slot}
-          accounts={accounts}
-          locale={locale}
-          timezone={slotDetail.schedule.timezone}
-          publishMode={slotDetail.schedule.publishMode}
-          publishLinks={slotDetail.slot.publishLinks ?? []}
-          prompt={slotDetail.prompt}
-          script={slotDetail.script}
-          metrics={slotDetail.metrics}
+    <BoneyardSkeleton name="post-detail" loading={false} fallback={<DetailSkeleton />}>
+      <div className="mx-auto max-w-3xl">
+        <DetailHeader
+          title={personaName}
+          statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
+          statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
         />
-      )}
-    </div>
+        {slot?.publishedAt && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            {t('posts.publishedAtLabel')}:{' '}
+            {new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}
+          </p>
+        )}
+        {slot && slotDetail && (
+          <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
+        )}
+        <PublishLinks links={slotDetail?.slot.publishLinks ?? []} />
+        {slot && slotDetail && (
+          <SlotDetail
+            slot={slot}
+            accounts={accounts}
+            locale={locale}
+            timezone={slotDetail.schedule.timezone}
+            publishMode={slotDetail.schedule.publishMode}
+            publishLinks={slotDetail.slot.publishLinks ?? []}
+            prompt={slotDetail.prompt}
+            script={slotDetail.script}
+            metrics={slotDetail.metrics}
+          />
+        )}
+      </div>
+    </BoneyardSkeleton>
   );
 }
 

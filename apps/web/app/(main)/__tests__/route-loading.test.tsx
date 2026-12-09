@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'en', setLocale: vi.fn() }),
@@ -23,10 +23,11 @@ describe('route loading boundaries', () => {
     }
   });
 
-  it('renders the calendar skeleton for the posts route', () => {
+  it('renders the captured calendar skeleton for the posts route', () => {
     const { container } = render(<PostsLoading />);
-    expect(screen.getByText('posts.loadingPosts')).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-skeleton-day]')).toHaveLength(35);
+    const skeleton = container.querySelector('[data-boneyard="posts-calendar"]');
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(skeleton?.querySelector('[data-boneyard-overlay]')).not.toBeNull();
   });
 
   it('renders the persona skeleton for the persona route', () => {

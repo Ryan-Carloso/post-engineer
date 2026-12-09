@@ -20,7 +20,8 @@
     "test:all": "vitest run --coverage && npm run test:e2e:coverage",
     "prebuild": "pnpm --filter post-engineer-mcp build",
     "predev": "pnpm --filter post-engineer-mcp build",
-    "pretest": "pnpm --filter post-engineer-mcp build"
+    "pretest": "pnpm --filter post-engineer-mcp build",
+    "bones": "node scripts/bones.mjs"
   },
   "keywords": [
     "youtube",
@@ -55,6 +56,7 @@
     "@xyflow/react": "13.0.2",
     "aws4fetch": "1.0.20",
     "axios": "^1.21.1",
+    "boneyard-js": "1.10.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "cmdk": "^1.1.1",
