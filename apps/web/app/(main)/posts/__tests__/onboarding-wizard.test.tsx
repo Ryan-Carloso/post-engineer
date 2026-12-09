@@ -141,18 +141,13 @@ const YOUTUBE_ACCOUNT = {
 
 function renderWizard({
   accounts = [],
-  keys = [],
 }: {
   accounts?: Array<Record<string, unknown>>;
-  keys?: Array<Record<string, unknown>>;
 } = {}) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
-      if (String(input) === '/api/api-keys') {
-        return { ok: true, json: async () => ({ success: true, keys }) } as Response;
-      }
       return { ok: true, json: async () => ({ authenticated: true, accounts }) } as Response;
     }),
   );
@@ -323,9 +318,6 @@ function installStep2Mocks() {
     }
     if (url === '/api/google-oauth/start') {
       return { ok: true, json: async () => ({ success: true, auth_url: 'https://accounts.google.com/o/oauth2/auth' }) } as Response;
-    }
-    if (url === '/api/api-keys') {
-      return { ok: true, json: async () => ({ success: true, keys: [] }) } as Response;
     }
     if (url === '/api/bluesky-connect' || url === '/api/threespeak-connect' || url === '/api/rumble-connect' || url === '/api/telegram-connect') {
       return {
@@ -694,7 +686,7 @@ describe('OnboardingWizard connect screen', () => {
     });
   });
 
-  it('keeps step 2 across unmount and remount', async () => {
+  it('keeps step 1 across unmount and remount', async () => {
     const first = renderWizardWithClient();
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText('Let’s connect one account')).toBeInTheDocument();
@@ -747,9 +739,6 @@ describe('OnboardingWizard finish screen', () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
-        if (String(input) === '/api/api-keys') {
-          return { ok: true, json: async () => ({ success: true, keys: [] }) } as Response;
-        }
         return { ok: false, status: 500, json: async () => ({}) } as Response;
       }),
     );
