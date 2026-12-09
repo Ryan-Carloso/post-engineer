@@ -128,29 +128,33 @@ const DetailHeader = ({
     document.dispatchEvent(new CustomEvent('post:edit-request'));
     document.getElementById('post-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
+  const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-center gap-3">
         <Link
           href="/posts"
           aria-label={t('posts.back')}
-          className="inline-flex size-9 items-center justify-center rounded-full border border-input bg-card text-primary hover:bg-background"
+          className="inline-flex size-9 shrink-0 items-center justify-center rounded-full border border-input bg-card text-primary hover:bg-background"
         >
           <ArrowLeft className="size-4" />
         </Link>
-        <h1 className="text-xl font-bold tracking-[-0.02em] text-primary">{title}</h1>
+        <span aria-hidden className="flex size-12 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground">
+          {initials}
+        </span>
+        <div>
+          <h1 className="text-xl font-bold tracking-[-0.02em] text-primary">{title}</h1>
+          <Badge variant="outline" className={`mt-1 border-transparent ${statusStyle}`}>
+            {statusLabel}
+          </Badge>
+        </div>
       </div>
-      <div className="flex items-center gap-2">
-        {canEdit && (
-          <Button type="button" size="sm" data-testid="detail-header-edit" onClick={handleEdit}>
-            <Pencil className="size-4" aria-hidden />
-            {t('posts.editPost')}
-          </Button>
-        )}
-        <Badge variant="outline" className={`border-transparent ${statusStyle}`}>
-          {statusLabel}
-        </Badge>
-      </div>
+      {canEdit && (
+        <Button type="button" size="sm" data-testid="detail-header-edit" onClick={handleEdit}>
+          <Pencil className="size-4" aria-hidden />
+          {t('posts.editPost')}
+        </Button>
+      )}
     </div>
   );
 };
@@ -318,8 +322,8 @@ export const SlotDetail = ({
     </details>
   );
   const captionNode = (
-    <div className="mt-6">
-      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.titleLabel')}</p>
+    <div className="mt-6" id="post-editor">
+      <p className="sr-only">{t('posts.titleLabel')}</p>
       {editing ? (
         <div className="mt-2">
           <label className="sr-only" htmlFor="slot-title">{t('posts.titleLabel')}</label>
@@ -351,9 +355,9 @@ export const SlotDetail = ({
           </div>
         </div>
       ) : (
-        <p className="mt-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-relaxed text-primary">
+        <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-primary">
           {slot.title ?? t('posts.unknownTitle')}
-        </p>
+        </h2>
       )}
     </div>
   );
@@ -361,21 +365,25 @@ export const SlotDetail = ({
   return (
     <section aria-label={t('posts.detailsTitle')} className="mt-6">
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="min-w-0">
+        <div className="min-w-0" data-testid="detail-main-column">
           {mediaNode}
           {failureNode}
-          {descriptionNode}
-        </div>
-        <aside id="post-editor" className="min-w-0 rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">
           {captionNode}
+          {descriptionNode}
           {firstCommentNode}
-          {metricsNode}
-          {scheduleNode}
-          {rescheduleNode}
-          {accountsNode}
-          {scriptNode}
-          {promptNode}
-          {technicalNode}
+        </div>
+        <aside className="min-w-0 space-y-4" data-testid="detail-rail">
+          <div className="rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
+          {metricsNode !== null && (
+            <div className="rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">{metricsNode}</div>
+          )}
+          <div className="rounded-2xl border border-line bg-card p-4 [&>*:first-child]:mt-0">
+            {scheduleNode}
+            {rescheduleNode}
+            {scriptNode}
+            {promptNode}
+            {technicalNode}
+          </div>
         </aside>
       </div>
 
@@ -428,13 +436,27 @@ const DetailNotFound = ({ message }: { message?: string }) => {
 };
 
 const DetailSkeleton = () => (
-  <div className="mx-auto max-w-3xl animate-pulse" data-testid="detail-skeleton">
+  <div className="mx-auto max-w-6xl animate-pulse" data-testid="detail-skeleton">
     <div className="flex items-center gap-3">
-      <div className="size-9 rounded-full bg-sunken" />
-      <div className="h-6 w-48 rounded-lg bg-sunken" />
+      <div className="size-12 rounded-full bg-sunken" />
+      <div>
+        <div className="h-6 w-48 rounded-lg bg-sunken" />
+        <div className="mt-2 h-5 w-24 rounded-full bg-sunken" />
+      </div>
     </div>
-    <div className="mt-6 aspect-video w-full rounded-2xl bg-sunken" />
-    <div className="mt-6 h-4 w-3/4 rounded bg-sunken" />
-    <div className="mt-3 h-4 w-1/2 rounded bg-sunken" />
+    <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div>
+        <div className="aspect-video w-full rounded-2xl bg-sunken" />
+        <div className="mt-6 h-8 w-3/4 rounded bg-sunken" />
+        <div className="mt-4 h-4 w-full rounded bg-sunken" />
+        <div className="mt-3 h-4 w-1/2 rounded bg-sunken" />
+        <div className="mt-6 h-24 w-full rounded-2xl bg-sunken" />
+      </div>
+      <div className="space-y-4">
+        <div className="h-32 rounded-2xl bg-sunken" />
+        <div className="h-64 rounded-2xl bg-sunken" />
+        <div className="h-40 rounded-2xl bg-sunken" />
+      </div>
+    </div>
   </div>
 );

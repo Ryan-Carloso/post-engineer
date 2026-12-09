@@ -650,6 +650,21 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
+  it('lays out title, description and first comment under the media, rail cards on the side', () => {
+    mockQueries({
+      slot: slotPayload({ id: 'r1', status: 'published', publishedAt: '2020-01-01T10:05:00.000Z', firstComment: 'Link in bio' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    render(<DetailPage />);
+
+    const main = screen.getByTestId('detail-main-column');
+    expect(main).toHaveTextContent('Upcoming topic');
+    expect(main).toHaveTextContent('Line one');
+    expect(main).toHaveTextContent('Link in bio');
+    expect(screen.getByTestId('detail-rail')).toBeInTheDocument();
+    expect(screen.queryByTestId('detail-header-edit')).not.toBeInTheDocument();
+  });
+
   it('offers delete but no edit on an awaiting_approval slot', () => {
     mockQueries({
       slot: slotPayload({ id: 'a1', status: 'awaiting_approval' }),
