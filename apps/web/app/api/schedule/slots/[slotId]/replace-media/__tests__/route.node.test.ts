@@ -23,6 +23,15 @@ const mockUpdateUpload = vi.fn();
 const mockLoadReady = vi.fn();
 vi.mock('@/lib/videos/signed-upload', () => ({
   createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }),
+  VideoUploadError: class VideoUploadError extends Error {
+    status: number;
+    code: string;
+    constructor(message: string, status: number, code: string) {
+      super(message);
+      this.status = status;
+      this.code = code;
+    }
+  },
 }));
 vi.mock('@/app/api/media/publish-existing/media-resolve', () => ({
   loadReadyVideoUpload: (...args: unknown[]) => mockLoadReady(...args),
@@ -69,7 +78,13 @@ const schedule = {
 const personaAccounts = [{ provider: 'instagram', provider_account_id: 'ig-1' }];
 
 function mockClient(
-  options: { slot?: unknown; schedule?: unknown; updateConflict?: boolean; updateError?: unknown } = {},
+  options: {
+    slot?: unknown;
+    schedule?: unknown;
+    updateConflict?: boolean;
+    uploadScheduled?: boolean;
+    updateError?: unknown;
+  } = {},
 ) {
   const calls: { table: string; op: string; args: unknown[] }[] = [];
   const makeChain = (table: string) => {
@@ -82,7 +97,9 @@ function mockClient(
     Object.assign(chain, {
       select: track('select'),
       eq: track('eq'),
+      neq: track('neq'),
       in: track('in'),
+      limit: track('limit'),
       update: track('update'),
       single: vi.fn(async () => {
         const sawUpdate = calls.some((c) => c.table === 'scheduled_posts' && c.op === 'update');
@@ -104,8 +121,15 @@ function mockClient(
         const data = table === 'schedules' ? scheduleRow() : null;
         return { data, error: null };
       }),
-      then: (resolve: (value: { data: unknown; error: null }) => unknown) =>
-        resolve({ data: table === 'persona_default_accounts' ? personaAccounts : [], error: null }),
+      then: (resolve: (value: { data: unknown; error: null }) => unknown) => {
+        let data: unknown[] = [];
+        if (table === 'persona_default_accounts') {
+          data = personaAccounts;
+        } else if (table === 'scheduled_posts' && options.uploadScheduled === true) {
+          data = [{ id: 'other-slot' }];
+        }
+        resolve({ data, error: null });
+      },
     });
     return chain;
   };
@@ -204,6 +228,35 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
 
     expect(response.status).toBe(409);
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('returns 409 when the upload already backs another live slot', async () => {
+    const client = mockClient({ uploadScheduled: true });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('VIDEO_UPLOAD_SCHEDULED');
+    expect(mockLoadReady).not.toHaveBeenCalled();
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('maps the upload slot-reference unique violation to 409', async () => {
+    const client = mockClient({
+      updateError: {
+        code: '23505',
+        message: 'duplicate key value violates unique constraint "scheduled_posts_upload_media_ref_key"',
+      },
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+    const body = (await response.json()) as { code?: string };
+    expect(body.code).toBe('VIDEO_UPLOAD_SCHEDULED');
   });
 
   it('returns 409 when the slot changed before the update', async () => {

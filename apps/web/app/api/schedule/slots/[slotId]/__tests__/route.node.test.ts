@@ -433,6 +433,56 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
+  it('saves a description on a failed slot that had none', async () => {
+    const client = mockSlotsClient({
+      slot: {
+        id: 'slot-1',
+        schedule_id: 's1',
+        status: 'failed',
+        title: 'Old',
+        description: null,
+        media_kind: 'upload',
+        media_ref: 'upload-1',
+        youtube_tags: null,
+        youtube_privacy: null,
+      },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { description: 'Fresh copy' });
+
+    expect(response.status).toBe(200);
+    const updateCall = client.calls.find((c) => c.op === 'update');
+    expect(updateCall?.args?.[0]).toEqual({ description: 'Fresh copy' });
+  });
+
+  it('refuses to reschedule an expired slot whose media is gone', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: {
+        id: 'slot-1',
+        schedule_id: 's1',
+        status: 'expired',
+        title: 'Old',
+        description: 'D',
+        media_kind: 'upload',
+        media_ref: 'upload-1',
+        youtube_tags: null,
+        youtube_privacy: null,
+      },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
   it('reschedules a ready slot within the window', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({

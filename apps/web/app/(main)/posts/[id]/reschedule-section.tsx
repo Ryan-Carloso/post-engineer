@@ -17,7 +17,7 @@ export const RescheduleSection = ({
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
 
-  const failed = slot.status === 'failed' || slot.status === 'expired';
+  const failed = slot.status === 'failed';
   const canReschedule =
     (slot.status === 'ready' || slot.status === 'awaiting_approval' || failed) && publishMode === 'scheduled';
 

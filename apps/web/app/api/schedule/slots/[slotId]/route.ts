@@ -161,13 +161,42 @@ function patchAllowedStatuses(status: string): PatchableStatus[] {
   return ['ready'];
 }
 
+function applySlotAtPatch(
+  slot: OwnedSlot['slot'],
+  patch: SlotUpdatePatch,
+  slotAt: string,
+): NextResponse | null {
+  if (slot.status === 'expired') {
+    return apiErrorResponse(409, 'An expired post needs new media before it can be scheduled again.', {
+      route: 'PATCH /api/schedule/slots',
+      metadata: { status: slot.status },
+    });
+  }
+  patch.slot_at = slotAt;
+  if (slot.status !== 'failed') return null;
+  patch.status = 'ready';
+  patch.error = null;
+  patch.publish_attempts = 0;
+  patch.media_claimed_at = null;
+  patch.media_expires_at = null;
+  patch.publish_not_before = null;
+  return null;
+}
+
 async function updateSlotPatch(
   owned: OwnedSlot,
   userId: string,
   patch: SlotUpdatePatch,
 ): Promise<NextResponse | null> {
   const serviceClient = createSupabaseServiceClient();
-  const planFailure = await validateOwnedSlotPlan(serviceClient, owned, 'PATCH /api/schedule/slots', patch.title);
+  const planFailure = await validateOwnedSlotPlan(
+    serviceClient,
+    owned,
+    'PATCH /api/schedule/slots',
+    patch.title,
+    undefined,
+    patch.description,
+  );
   if (planFailure !== null) return planFailure;
 
   const { error: updateError } = await serviceClient
@@ -268,15 +297,8 @@ async function patchHandler(
   }
   const slotAt = parsedSlotAt?.isoSlotAt;
   if (slotAt !== undefined) {
-    patch.slot_at = slotAt;
-    if (slot.status === 'failed' || slot.status === 'expired') {
-      patch.status = 'ready';
-      patch.error = null;
-      patch.publish_attempts = 0;
-      patch.media_claimed_at = null;
-      patch.media_expires_at = null;
-      patch.publish_not_before = null;
-    }
+    const slotAtFailure = applySlotAtPatch(slot, patch, slotAt);
+    if (slotAtFailure !== null) return slotAtFailure;
   }
 
   const updateFailure = await updateSlotPatch(owned, auth.userId, patch);

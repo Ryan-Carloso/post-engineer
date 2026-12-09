@@ -13,6 +13,12 @@ import { logger } from '@/lib/logger';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
+import { VideoUploadError } from '@/lib/videos/signed-upload';
+import {
+  UPLOAD_SLOT_REFERENCE_INDEX,
+  assertUploadNotScheduled,
+  uploadAlreadyScheduledError,
+} from '@/lib/videos/upload-slot-reference';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
@@ -101,6 +107,15 @@ async function persistReplacePatch(
   if ((updateError as { code?: string }).code === 'PGRST116') {
     return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', { route: ROUTE });
   }
+  const violation = updateError as { code?: string; message?: string };
+  if (
+    violation.code === '23505' &&
+    typeof violation.message === 'string' &&
+    violation.message.includes(UPLOAD_SLOT_REFERENCE_INDEX)
+  ) {
+    const taken = uploadAlreadyScheduledError();
+    return apiErrorResponse(taken.status, taken.message, { route: ROUTE, code: taken.code, field: 'uploadId' });
+  }
   logger.error('[api/schedule/slots] replace media failed', updateError, { slotId: slot.id, userId });
   return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
     route: ROUTE,
@@ -141,6 +156,14 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     mediaRef: uploadId,
   });
   if (planFailure !== null) return planFailure;
+  try {
+    await assertUploadNotScheduled(serviceClient, auth.userId, uploadId);
+  } catch (error) {
+    if (error instanceof VideoUploadError) {
+      return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code, field: 'uploadId' });
+    }
+    throw error;
+  }
 
   const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at);
   if ('error' in bound) return bound.error;
