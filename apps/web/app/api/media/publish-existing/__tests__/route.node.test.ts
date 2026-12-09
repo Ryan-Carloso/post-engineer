@@ -115,6 +115,7 @@ function futurePublishAt(hoursAhead: number): string {
 
 interface FakeConfig {
   personaRow?: Record<string, unknown> | null;
+  personaRows?: Record<string, unknown>[];
   personaReads?: { data: unknown; error: unknown }[];
   socialRows?: Record<string, unknown>[];
   boundRows?: Record<string, unknown>[];
@@ -264,6 +265,8 @@ function fakeSupabase(config: FakeConfig = {}) {
         result = { data: config.existingSlots ?? [], error: null };
       } else if (this.table === 'social_accounts') {
         result = { data: config.socialRows ?? [], error: null };
+      } else if (this.table === 'personas') {
+        result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
         result = { data: config.boundRows ?? [], error: null };
       } else {
@@ -874,6 +877,39 @@ describe('POST /api/media/publish-existing', () => {
     expect(response.status).toBe(403);
     expect(body.success).toBe(false);
     expect(body.error).toContain('This API key cannot access the selected persona.');
+    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
+    expect(client.__insertedSlots).toHaveLength(0);
+  });
+
+  it('denies a scoped key omitting personaId for an account bound outside its scope', async () => {
+    const publishAt = futurePublishAt(48);
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+      personaRows: [{ id: PERSONA_ID }],
+      boundRows: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+    authAs(['99999999-9999-4999-8999-999999999999'], true, 'yolo');
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Held video',
+        description: 'Edited outside.',
+        publishing: {
+          mode: 'scheduled',
+          providers: ['youtube'],
+          accounts: { youtube: ['UC1'] },
+          schedule: { publishAt, timezone: 'UTC' },
+        },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'key-persona-omitted',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(403);
     expect(body.code).toBe('PERSONA_SCOPE_DENIED');
     expect(client.__insertedSlots).toHaveLength(0);
   });

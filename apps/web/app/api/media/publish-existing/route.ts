@@ -7,7 +7,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { resolveLegacyPublishGate } from '@/lib/pipeline-legacy-publish';
+import { resolveDirectPublishGate, resolveLegacyPublishGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -207,6 +207,24 @@ async function postHandler(request: Request): Promise<NextResponse> {
       code: gate.failure.code,
       field: gate.failure.code === undefined ? undefined : 'personaId',
     });
+  }
+  if (personaId === null) {
+    for (const provider of input.publishing.providers) {
+      const accountIds = input.publishing.accounts[provider];
+      const accountGate = await resolveDirectPublishGate(
+        supabase,
+        auth,
+        provider,
+        accountIds === undefined ? [] : accountIds,
+      );
+      if (!accountGate.ok) {
+        return apiErrorResponse(accountGate.failure.status, accountGate.failure.error, {
+          route: ROUTE,
+          code: accountGate.failure.code,
+          field: accountGate.failure.code === undefined ? undefined : 'personaId',
+        });
+      }
+    }
   }
 
   if (input.promptVersionId !== undefined) {
