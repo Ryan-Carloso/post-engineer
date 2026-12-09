@@ -4,6 +4,7 @@ describe('Login — UI', () => {
 
     cy.contains('h2', 'Bem-vindo de volta').should('be.visible');
     cy.contains('Conecte suas contas e continue agendando e publicando').should('be.visible');
+    cy.contains('Beta fechado — acesso gratuito para as primeiras contas.').should('be.visible');
     cy.contains('button', 'Continuar com GitHub').should('be.visible');
   });
 

@@ -102,6 +102,7 @@ export const ptDictionary = {
   login: {
     title: 'Bem-vindo de volta',
     subtitle: 'Conecte suas contas e continue agendando e publicando seu conteúdo.',
+    betaNote: 'Beta fechado — acesso gratuito para as primeiras contas.',
     githubButton: 'Continuar com GitHub',
     googleButton: 'Continuar com Google',
     emailLabel: 'E-mail',
