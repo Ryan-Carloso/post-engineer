@@ -48,20 +48,27 @@ export const FirstCommentSection = ({
   firstComment,
   warnings,
   canEdit,
+  providers = [],
 }: {
   slotId: string;
   firstComment: string | null;
   warnings: readonly FirstCommentOutcomeWarning[];
   canEdit: boolean;
+  providers?: readonly string[];
 }) => {
   const { t } = useI18n();
   const update = useUpdateFirstCommentMutation();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(firstComment ?? '');
 
+  const required = providers.some((provider) =>
+    (COMMENT_PROVIDERS as readonly string[]).includes(provider),
+  );
+  const blank = draft.trim() === '';
   const handleSave = (): void => {
+    if (required && blank) return;
     update.mutate(
-      { slotId, firstComment: draft.trim() === '' ? null : draft.trim() },
+      { slotId, firstComment: blank ? null : draft.trim() },
       { onSuccess: () => setEditing(false) },
     );
   };
@@ -85,11 +92,14 @@ export const FirstCommentSection = ({
           <p className="mt-1 text-xs text-muted-foreground">
             {t('posts.firstCommentHint', { networks, max: FIRST_COMMENT_MAX_LENGTH })}
           </p>
+          {required && blank && (
+            <p className="mt-1 text-xs text-destructive">{t('posts.firstCommentRequired')}</p>
+          )}
           {update.isError && (
             <p className="mt-2 text-sm text-destructive" role="alert">{t('posts.firstCommentSaveError')}</p>
           )}
           <div className="mt-2 flex gap-2">
-            <Button type="button" size="sm" onClick={handleSave} disabled={update.isPending}>
+            <Button type="button" size="sm" onClick={handleSave} disabled={update.isPending || (required && blank)}>
               {t('posts.save')}
             </Button>
             <Button

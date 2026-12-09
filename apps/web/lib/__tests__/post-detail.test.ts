@@ -98,6 +98,9 @@ describe('getSlotPost', () => {
         metricsStarted = true;
         return { select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: () => metricsGate }) }) }) }) };
       }
+      if (table === 'post_metrics_daily') {
+        return { select: () => ({ eq: () => ({ eq: () => ({ order: () => ({ limit: async () => ({ data: [], error: null }) }) }) }) }) };
+      }
       throw new Error(`unexpected table ${table}`);
     });
 
@@ -132,7 +135,7 @@ describe('getSlotPost', () => {
     expect(detail?.slot).not.toHaveProperty('progress');
   });
 
-  it('returns the signed custom thumbnail of a scheduled YouTube slot and none once published', async () => {
+  it('returns the signed custom thumbnail of a scheduled and a published YouTube slot', async () => {
     const tables = {
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
@@ -158,9 +161,10 @@ describe('getSlotPost', () => {
       ...tables,
       scheduled_posts: { data: { ...SLOT_ROW, status: 'published', thumbnail_upload_id: 'thumb-1' }, error: null },
     });
+    const publishedStorage = published.supabase as unknown as Record<string, unknown>;
+    publishedStorage.storage = withStorage.storage;
     const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);
-    expect(publishedDetail?.slot.customThumbnailUrl).toBeNull();
-    expect(published.from).not.toHaveBeenCalledWith('video_uploads');
+    expect(publishedDetail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
   });
 
   it('returns the linked script for the owner and hides a foreign script', async () => {

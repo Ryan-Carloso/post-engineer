@@ -5,6 +5,7 @@ export type PublishProvider = SocialProvider;
 export interface PublishLink {
   provider: PublishProvider;
   url: string;
+  accountId?: string;
 }
 
 const PROVIDERS: ReadonlySet<string> = new Set<PublishProvider>(SOCIAL_PROVIDERS);
@@ -70,9 +71,10 @@ export function resolvePublishLinks(
     if (provider === null || !PROVIDERS.has(provider)) continue;
 
     const typed = provider as PublishProvider;
+    const accountId = readString(record, 'accountId') ?? undefined;
     const direct = readString(record, 'videoUrl') ?? readString(record, 'permalink');
     if (direct !== null) {
-      if (isHttpsUrl(direct)) links.push({ provider: typed, url: direct });
+      if (isHttpsUrl(direct)) links.push({ provider: typed, url: direct, accountId });
       continue;
     }
 
@@ -80,7 +82,7 @@ export function resolvePublishLinks(
     if (postId === null) continue;
     const derive = POST_URL_FROM_ID[typed];
     const derived = derive === null ? null : derive(postId);
-    if (derived !== null && isHttpsUrl(derived)) links.push({ provider: typed, url: derived });
+    if (derived !== null && isHttpsUrl(derived)) links.push({ provider: typed, url: derived, accountId });
   }
   return links;
 }

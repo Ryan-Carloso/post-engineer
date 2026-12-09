@@ -8,6 +8,7 @@ import { displayMediaKind } from './slot-detail';
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval', 'failed']);
+const THUMBNAIL_STATUSES = new Set([...PREVIEW_STATUSES, 'published']);
 
 export interface SlotMediaRow {
   media_kind: string | null;
@@ -90,9 +91,11 @@ export async function resolveCustomThumbnailUrl(
   row: { thumbnail_upload_id: string | null; status: string },
 ): Promise<string | null> {
   if (typeof row.thumbnail_upload_id !== 'string' || row.thumbnail_upload_id.length === 0) return null;
-  if (!PREVIEW_STATUSES.has(row.status)) return null;
+  if (!THUMBNAIL_STATUSES.has(row.status)) return null;
   try {
-    return await signUploadPreviewUrl(service, slotId, userId, row.thumbnail_upload_id);
+    return await signUploadPreviewUrl(service, slotId, userId, row.thumbnail_upload_id, {
+      allowConsumed: row.status === 'published',
+    });
   } catch (error) {
     logger.warn('[post-detail] thumbnail preview lookup failed', {
       slotId,

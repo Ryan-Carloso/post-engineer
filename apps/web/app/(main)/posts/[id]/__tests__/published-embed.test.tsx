@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import type { PublishLink } from '@/lib/publish-links';
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -16,17 +16,43 @@ import { PublishedEmbed } from '../published-embed';
 const YOUTUBE: PublishLink = { provider: 'youtube', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' };
 
 describe('PublishedEmbed', () => {
-  it('frames the published YouTube video when the local file is gone', () => {
+  it('shows the YouTube thumbnail facade first and loads the iframe on click', () => {
     render(<PublishedEmbed links={[YOUTUBE]} />);
+    const poster = screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' });
+    expect(poster).toHaveAttribute('src', expect.stringContaining('i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'));
+    expect(screen.queryByTitle('posts.publishedEmbedTitle|YouTube')).not.toBeInTheDocument();
+    expect(screen.queryByText(/publishedEmbedHint/)).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
+
     const frame = screen.getByTitle('posts.publishedEmbedTitle|YouTube');
     expect(frame.tagName).toBe('IFRAME');
-    expect(frame).toHaveAttribute('src', 'https://www.youtube.com/embed/dQw4w9WgXcQ');
-    expect(frame).toHaveAttribute('loading', 'lazy');
+    expect(frame).toHaveAttribute('src', 'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1');
     expect(frame).toHaveAttribute(
       'sandbox',
       'allow-scripts allow-popups allow-popups-to-escape-sandbox allow-presentation',
     );
-    expect(screen.getByText('posts.publishedEmbedHint|YouTube')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'posts.openOnProvider|YouTube' })).toHaveAttribute('href', YOUTUBE.url);
+  });
+
+  it('prefers the custom thumbnail and falls back to the provider thumbnail when it fails', () => {
+    render(<PublishedEmbed links={[YOUTUBE]} thumbnailUrl="https://cdn.example/custom.jpg" />);
+    const poster = screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' });
+    expect(poster).toHaveAttribute('src', expect.stringContaining('cdn.example/custom.jpg'));
+    fireEvent.error(poster);
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
+    );
+  });
+
+  it('falls back to thumbnail plus provider link when the embed fails', () => {
+    render(<PublishedEmbed links={[YOUTUBE]} />);
+    fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
+    fireEvent.error(screen.getByTitle('posts.publishedEmbedTitle|YouTube'));
+    expect(screen.queryByTitle('posts.publishedEmbedTitle|YouTube')).not.toBeInTheDocument();
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'posts.openOnProvider|YouTube' })).toHaveAttribute('href', YOUTUBE.url);
   });
 
   it('renders nothing when no published network can be framed', () => {
@@ -50,9 +76,10 @@ describe('PublishedEmbed', () => {
         ]}
       />,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
     expect(screen.getByTitle('posts.publishedEmbedTitle|YouTube')).toHaveAttribute(
       'src',
-      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1',
     );
   });
 });

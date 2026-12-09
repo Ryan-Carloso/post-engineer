@@ -27,9 +27,8 @@ import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
 import { usePostAccountCards, type AccountCardData } from './account-cards';
-import { ExternalLinkIcon } from '@/lib/ui';
 import type { PublishLink } from '@/lib/publish-links';
-import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
+import { scheduleAccountIds } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
@@ -93,7 +92,6 @@ export default function PostDetailPage() {
       {slot && slotDetail && (
         <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
       )}
-      <PublishLinks links={slotDetail?.slot.publishLinks ?? []} />
       {slot && slotDetail && (
         <SlotDetail
           slot={slot}
@@ -105,6 +103,8 @@ export default function PostDetailPage() {
           prompt={slotDetail.prompt}
           script={slotDetail.script}
           metrics={slotDetail.metrics}
+          dailyMetrics={slotDetail.dailyMetrics ?? []}
+          providers={slotDetail.schedule.providers}
         />
       )}
     </div>
@@ -199,32 +199,6 @@ export const PostIdSection = ({ postId }: { postId: string }) => {
 };
 
 
-const PublishLinks = ({ links }: { links: PublishLink[] }) => {
-  const { t } = useI18n();
-  if (links.length === 0) return null;
-
-  return (
-    <section aria-label={t('posts.publishedLinksTitle')} className="mt-6">
-      <h2 className="text-sm font-semibold text-primary">{t('posts.publishedLinksTitle')}</h2>
-      <ul className="mt-3 flex flex-wrap gap-2">
-        {links.map((link) => (
-          <li key={`${link.provider}:${link.url}`}>
-            <a
-              href={link.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 text-sm font-semibold text-primary hover:bg-background"
-            >
-              {PROVIDER_LABELS[link.provider]}
-              <ExternalLinkIcon />
-            </a>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-};
-
 function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLink[]): React.JSX.Element {
   const posterUrl = slot.customThumbnailUrl ?? youtubeThumbnailUrl(publishLinks);
   const published = slot.status === 'published';
@@ -233,11 +207,13 @@ function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLin
     if (slot.media.kind === 'image') return <SlotImagePreview src={slot.media.url} />;
     return <MediaFacade src={slot.media.url} posterUrl={posterUrl} />;
   }
-  if (resolvePublishEmbed(publishLinks) !== null) return <PublishedEmbed links={publishLinks} />;
+  if (resolvePublishEmbed(publishLinks) !== null) {
+    return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
+  }
   if (slot.customThumbnailUrl !== null) {
     return <YoutubeThumbnail customThumbnailUrl={slot.customThumbnailUrl} links={publishLinks} />;
   }
-  return <PublishedEmbed links={publishLinks} />;
+  return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
 }
 
 export const SlotDetail = ({
@@ -250,6 +226,8 @@ export const SlotDetail = ({
   prompt,
   script,
   metrics,
+  dailyMetrics = [],
+  providers = [],
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];
@@ -260,6 +238,8 @@ export const SlotDetail = ({
   prompt: PostPromptFacts | null;
   script: SlotDetailPayload['script'];
   metrics: SlotDetailPayload['metrics'];
+  dailyMetrics?: SlotDetailPayload['dailyMetrics'];
+  providers?: readonly string[];
 }) => {
   const { t } = useI18n();
   const router = useRouter();
@@ -305,14 +285,14 @@ export const SlotDetail = ({
   );
   const descriptionNode = <DescriptionSection description={slot.description} slotId={slot.id} canEdit={canEdit} />;
   const firstCommentNode = (
-    <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} />
+    <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} providers={providers} />
   );
-  const metricsNode = slot.status === 'published' ? <PostMetricsSection windows={metrics} accounts={accounts} /> : null;
+  const metricsNode = slot.status === 'published' ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} /> : null;
   const scriptNode = <ScriptSection script={script} />;
   const promptNode = <PromptSection prompt={prompt} />;
   const scheduleNode = <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />;
   const rescheduleNode = <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />;
-  const accountsNode = <PostAccountsSection accounts={accounts} />;
+  const accountsNode = <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />;
   const technicalNode = (
     <details className="mt-6">
       <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.technicalTitle')}</summary>

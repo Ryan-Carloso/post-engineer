@@ -332,7 +332,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
   });
 
-  it('lists where the post was published, one link per provider', () => {
+  it('shows each provider once in the accounts section, with its publish link on the account row', () => {
     mockQueries({
       slot: slotPayload({
         id: 'r1',
@@ -349,14 +349,14 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const youtube = screen.getByRole('link', { name: /YouTube/ });
-    expect(youtube).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
-    const instagram = screen.getByRole('link', { name: /Instagram/ });
-    expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/p/xyz/');
-    const bluesky = screen.getByRole('link', { name: /Bluesky/ });
-    expect(bluesky).toHaveAttribute('href', 'https://bsky.app/profile/viva.bsky.social/post/1');
-    const linkedin = screen.getByRole('link', { name: /LinkedIn/ });
-    expect(linkedin).toHaveAttribute('href', 'https://www.linkedin.com/feed/update/urn:li:activity:1');
+    const hrefs = screen.getAllByRole('link', { name: 'posts.openPublishedPost' }).map((link) => link.getAttribute('href'));
+    expect(hrefs).toEqual([
+      'https://www.youtube.com/watch?v=abc',
+      'https://www.instagram.com/p/xyz/',
+      'https://bsky.app/profile/viva.bsky.social/post/1',
+      'https://www.linkedin.com/feed/update/urn:li:activity:1',
+    ]);
+    expect(screen.queryByText('posts.publishedLinksTitle')).not.toBeInTheDocument();
   });
 
   it('opens each published link in a new tab', () => {
@@ -370,7 +370,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const link = screen.getByRole('link', { name: /YouTube/ });
+    const link = screen.getByRole('link', { name: 'posts.openPublishedPost' });
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
   });
@@ -398,7 +398,7 @@ describe('PostDetailPage', () => {
     expect(screen.queryByText('raw upstream must not render')).not.toBeInTheDocument();
   });
 
-  it('shows no published-links section when the post is not published yet', () => {
+  it('shows no publish link when the post is not published yet', () => {
     mockQueries({ slot: slotPayload({ id: 'u1', status: 'ready' }) });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
     render(<DetailPage />);
@@ -407,7 +407,7 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('link', { name: /Instagram/ })).not.toBeInTheDocument();
   });
 
-  it('shows no published-links section when no link was recorded', () => {
+  it('shows no publish link when no link was recorded', () => {
     mockQueries({
       slot: slotPayload({ id: 'r1', status: 'published', publishLinks: [] }),
     });
@@ -453,7 +453,7 @@ describe('PostDetailPage', () => {
     expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
   });
 
-  it('embeds the published post when the original file is gone', () => {
+  it('shows the thumbnail facade first for a published post and embeds on click', async () => {
     mockQueries({
       slot: slotPayload({
         id: 'r1',
@@ -462,11 +462,18 @@ describe('PostDetailPage', () => {
       }),
     });
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
+    const user = userEvent.setup();
     render(<DetailPage />);
 
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
+    );
+    expect(screen.queryByTitle('posts.publishedEmbedTitle')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.playVideo' }));
     expect(screen.getByTitle('posts.publishedEmbedTitle')).toHaveAttribute(
       'src',
-      'https://www.youtube.com/embed/dQw4w9WgXcQ',
+      'https://www.youtube.com/embed/dQw4w9WgXcQ?autoplay=1',
     );
   });
 
@@ -974,12 +981,27 @@ describe('PostDetailPage — first comment', () => {
     expect(updateMutate()).toHaveBeenCalledWith({ slotId: 'u1', firstComment: 'Link in bio' }, expect.anything());
   });
 
-  it('clears the first comment when the text is emptied', async () => {
+  it('refuses to clear the first comment on a comment-provider slot', async () => {
     const user = userEvent.setup();
     mockQueries({ slot: slotPayload({ firstComment: 'Old comment' }) });
     render(<DetailPage />);
 
     expect(screen.getByText('Old comment')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.clear(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }));
+
+    expect(screen.getAllByRole('button', { name: 'posts.save' })[0]).toBeDisabled();
+    expect(screen.getByText('posts.firstCommentRequired')).toBeInTheDocument();
+    expect(updateMutate()).not.toHaveBeenCalled();
+  });
+
+  it('clears the first comment on a slot with no comment provider', async () => {
+    const user = userEvent.setup();
+    mockQueries({
+      slot: slotPayload({ firstComment: 'Old comment' }, { schedule: { ...SLOT_SCHEDULE, providers: ['pinterest'] } }),
+    });
+    render(<DetailPage />);
+
     await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
     await user.clear(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }));
     await user.click(screen.getAllByRole('button', { name: 'posts.save' })[0]);
@@ -1106,7 +1128,7 @@ describe('PostDetailPage — script and metrics', () => {
     expect(screen.getByText(/posts.publishedAtLabel/)).toBeInTheDocument();
   });
 
-  it('shows the not-collected state for a published post with no metrics', () => {
+  it('shows the collection due date for a published post with no metrics', () => {
     mockQueries({
       slot: publishedWithMetrics([
         { window: '24h', entries: [] },
@@ -1116,7 +1138,8 @@ describe('PostDetailPage — script and metrics', () => {
     });
     render(<DetailPage />);
 
-    expect(screen.getByLabelText('posts.metricsTitle')).toHaveTextContent('posts.metricsNotCollected');
+    expect(screen.getByLabelText('posts.metricsTitle')).toHaveTextContent('posts.metricsDue');
+    expect(screen.getByLabelText('posts.metricsTitle')).not.toHaveTextContent('posts.metricsNotCollected');
   });
 
   it('renders the collected metrics per account with the window tabs', () => {

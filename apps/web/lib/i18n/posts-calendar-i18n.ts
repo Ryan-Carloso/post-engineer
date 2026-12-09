@@ -56,6 +56,7 @@ export const postsCalendarStrings = {
       firstCommentHint:
         'Publicado como comentário logo após o post sair em {networks}. As outras redes ignoram este campo. Máximo de {max} caracteres.',
       firstCommentNone: 'Sem primeiro comentário',
+      firstCommentRequired: 'O primeiro comentário é obrigatório nas redes selecionadas e não pode ficar vazio.',
       editFirstComment: 'Editar primeiro comentário',
       firstCommentSaveError: 'Não foi possível salvar o primeiro comentário. Tente de novo.',
       commentWarningFailed:
@@ -124,6 +125,7 @@ export const postsCalendarStrings = {
       firstCommentHint:
         'Posted as a comment right after the post goes live on {networks}. Other networks ignore this field. Up to {max} characters.',
       firstCommentNone: 'No first comment',
+      firstCommentRequired: 'The first comment is required on the selected networks and cannot be empty.',
       editFirstComment: 'Edit first comment',
       firstCommentSaveError: 'Could not save the first comment. Try again.',
       commentWarningFailed:

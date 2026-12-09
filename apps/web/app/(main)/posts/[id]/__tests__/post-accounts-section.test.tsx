@@ -5,7 +5,7 @@ import { groupAccountsByProvider, PostAccountsSection } from '../post-accounts-s
 import type { AccountCardData } from '../account-cards';
 
 vi.mock('@/lib/i18n/provider', () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: 'pt', setLocale: vi.fn() }),
+  useI18n: () => ({ t: (key: string, vars?: Record<string, string>) => vars?.provider ? `${key}|${vars.provider}` : key, locale: 'pt', setLocale: vi.fn() }),
 }));
 
 vi.mock('@/lib/account-card-telemetry', () => ({
@@ -68,5 +68,35 @@ describe('PostAccountsSection', () => {
       'accounts.blueskyLabel',
       'accounts.threadsLabel',
     ]);
+  });
+});
+
+describe('PostAccountsSection publish links', () => {
+  it('keeps the publish link on the account row and renders the full channel name unwrapped by truncation', () => {
+    render(
+      <PostAccountsSection
+        accounts={[{ id: 'ch-1', type: 'youtube', name: 'Projeto Europa' }]}
+        publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'ch-1' }]}
+      />,
+    );
+    const link = screen.getByRole('link', { name: 'posts.openPublishedPost' });
+    expect(link).toHaveAttribute('href', 'https://www.youtube.com/watch?v=abc');
+    const heading = screen.getByRole('heading', { name: 'Projeto Europa' });
+    expect(heading.className).not.toContain('truncate');
+    expect(heading.className).toContain('wrap-break-word');
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+  });
+
+  it('keeps an unmatched publish link reachable under its provider group', () => {
+    render(
+      <PostAccountsSection
+        accounts={[]}
+        publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'gone' }]}
+      />,
+    );
+    expect(screen.getByRole('link', { name: 'posts.openPublishedPost' })).toHaveAttribute(
+      'href',
+      'https://www.youtube.com/watch?v=abc',
+    );
   });
 });

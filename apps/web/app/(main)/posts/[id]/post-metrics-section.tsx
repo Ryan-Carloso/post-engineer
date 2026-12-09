@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
-import type { PostMetricsWindow } from '@/lib/slot-detail';
+import type { PostDailyMetric, PostMetricsWindow } from '@/lib/slot-detail';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
@@ -15,12 +15,22 @@ const WINDOW_LABEL_KEY = {
   '28d': 'metrics.window28d',
 } as const;
 
+const WINDOW_HOURS: Record<MetricsWindow, number> = {
+  '24h': 24,
+  '7d': 168,
+  '28d': 672,
+};
+
 export function PostMetricsSection({
   windows,
   accounts,
+  publishedAt = null,
+  daily = [],
 }: {
   windows: PostMetricsWindow[];
   accounts: AccountCardData[];
+  publishedAt?: string | null;
+  daily?: PostDailyMetric[];
 }): React.JSX.Element | null {
   const { t, locale } = useI18n();
   const [selected, setSelected] = useState<MetricsWindow>('24h');
@@ -36,6 +46,13 @@ export function PostMetricsSection({
     new Intl.NumberFormat(locale, { notation: 'compact', maximumFractionDigits: 1 }).format(value);
   const formatDate = (iso: string): string =>
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(iso));
+  const publishedMs = publishedAt === null ? Number.NaN : Date.parse(publishedAt);
+  const dueText = Number.isNaN(publishedMs)
+    ? t('posts.metricsDueUnknown')
+    : t('posts.metricsDue', {
+      date: formatDate(new Date(publishedMs + WINDOW_HOURS[current.window] * 60 * 60 * 1000).toISOString()),
+    });
+  const showDaily = !anyCollected && daily.length > 0;
   return (
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -60,11 +77,30 @@ export function PostMetricsSection({
           ))}
         </div>
       </div>
-      {current.entries.length === 0 || !anyCollected ? (
-        <p className="mt-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm text-primary">
-          {t(scopeMissing ? 'posts.metricsScopeMissing' : 'posts.metricsNotCollected')}
-        </p>
-      ) : (
+      {!anyCollected && (
+        <div className="mt-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm text-primary">
+          {scopeMissing && <p>{t('posts.metricsScopeMissing')}</p>}
+          <p>{dueText}</p>
+        </div>
+      )}
+      {showDaily && (
+        <div className="mt-3">
+          <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+            {t('posts.metricsDaily')}
+          </p>
+          <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
+            {daily.map((entry) => (
+              <li key={`${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+                <span className="min-w-0 font-semibold wrap-break-word text-primary">{PROVIDER_LABELS[entry.provider]}</span>
+                <span className="shrink-0 text-primary tabular-nums">
+                  {entry.views === null ? '—' : formatNumber(entry.views)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {current.entries.length > 0 && (
         <ul className="mt-3 divide-y divide-line rounded-xl border border-input px-3.5">
           {current.entries.map((entry) => (
             <MetricsRow
