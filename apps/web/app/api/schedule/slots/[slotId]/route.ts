@@ -172,6 +172,16 @@ function applySlotAtPatch(
       metadata: { status: slot.status },
     });
   }
+  if (slot.status === 'failed') {
+    const expiresAt = slot.media_expires_at;
+    const expires = expiresAt === null ? Number.NaN : Date.parse(expiresAt);
+    if (!Number.isFinite(expires) || expires <= Date.now()) {
+      return apiErrorResponse(409, 'This post has no media left: upload new media before scheduling it again.', {
+        route: 'PATCH /api/schedule/slots',
+        metadata: { status: slot.status },
+      });
+    }
+  }
   patch.slot_at = slotAt;
   if (slot.status !== 'failed') return null;
   patch.status = 'ready';

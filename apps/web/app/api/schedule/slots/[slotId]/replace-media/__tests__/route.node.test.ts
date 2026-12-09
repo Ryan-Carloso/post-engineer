@@ -186,6 +186,17 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     });
   });
 
+  it('bases the upload expiry on now when the slot time is in the past', async () => {
+    const client = mockClient({ slot: { ...failedSlot, slot_at: '2020-01-01T00:00:00.000Z' } });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(200);
+    const expiresAt = (mockUpdateUpload.mock.calls[0]?.[2] as { expires_at: string }).expires_at;
+    expect(Date.parse(expiresAt)).toBeGreaterThan(Date.now());
+  });
+
   it('returns 409 for a slot that is not failed or expired', async () => {
     const client = mockClient({ slot: { ...failedSlot, status: 'ready' } });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);

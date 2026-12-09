@@ -863,6 +863,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     description: 'D',
     media_kind: 'upload',
     media_ref: 'upload-1',
+    media_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
     youtube_tags: null,
     youtube_privacy: null,
   };
@@ -911,6 +912,36 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       media_expires_at: null,
       publish_not_before: null,
     });
+  });
+
+  it('refuses to re-queue a failed slot whose media expired', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: { ...planValidFailedSlot, media_expires_at: '2020-01-01T00:00:00.000Z' },
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('refuses to re-queue a failed slot with no media retention window', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: { ...planValidFailedSlot, media_expires_at: null },
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 });
 

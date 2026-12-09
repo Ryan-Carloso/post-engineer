@@ -695,6 +695,16 @@ describe('PostDetailPage', () => {
     expect(screen.getByRole('button', { name: 'posts.approvalApprove' })).toBeEnabled();
   });
 
+  it('does not offer reschedule on a failed slot whose media expired', () => {
+    mockQueries({
+      slot: slotPayload({ id: 'r2', status: 'failed', retry: 'media_expired' }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.queryByRole('button', { name: 'posts.reschedule' })).toBeNull();
+  });
+
   it('does not offer reschedule on an expired slot whose media is gone', () => {
     mockQueries({ slot: slotPayload({ id: 'r2', status: 'expired', retry: 'media_expired' }) });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });

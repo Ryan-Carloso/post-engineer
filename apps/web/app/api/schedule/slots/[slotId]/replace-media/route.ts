@@ -72,7 +72,7 @@ async function bindReadyUpload(
     throw error;
   }
   const extended = await store.updateUpload(uploadRow.id, 'ready', {
-    expires_at: new Date(Date.parse(slotAt) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+    expires_at: new Date(Math.max(Date.parse(slotAt), Date.now()) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
   });
   if (!extended) {
     return {

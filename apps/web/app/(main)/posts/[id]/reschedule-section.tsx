@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
-import type { ScheduledSlot, SlotDetailPayload } from '@/lib/api';
+import type { SlotDetailPayload } from '@/lib/api';
 import { RescheduleEditor } from '../reschedule-editor';
 
 export const RescheduleSection = ({
@@ -10,7 +10,7 @@ export const RescheduleSection = ({
   timezone,
   publishMode,
 }: {
-  slot: ScheduledSlot;
+  slot: SlotDetailPayload['slot'];
   timezone: string;
   publishMode: SlotDetailPayload['schedule']['publishMode'];
 }) => {
@@ -18,8 +18,10 @@ export const RescheduleSection = ({
   const [editing, setEditing] = useState(false);
 
   const failed = slot.status === 'failed';
+  const mediaGone = failed && slot.retry === 'media_expired';
   const canReschedule =
-    (slot.status === 'ready' || slot.status === 'awaiting_approval' || failed) && publishMode === 'scheduled';
+    (slot.status === 'ready' || slot.status === 'awaiting_approval' || (failed && !mediaGone)) &&
+    publishMode === 'scheduled';
 
   if (!canReschedule) return null;
 
