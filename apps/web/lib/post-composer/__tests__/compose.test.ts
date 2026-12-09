@@ -22,6 +22,7 @@ function draft(overrides: Partial<ComposerDraft> = {}): ComposerDraft {
   return {
     ...createDraft('Europe/Lisbon'),
     mediaKind: 'video',
+    personaId: 'persona-1',
     accounts: { youtube: ['ch-1'] },
     title: 'A day in Lisbon',
     description: 'A short vlog about the city.',
@@ -302,7 +303,7 @@ describe('post-composer compose', () => {
     expect(result.plan.firstComment).toBe('First!');
     expect(result.plan.privacyStatus).toBeUndefined();
     expect(result.plan.pinterestBoardId).toBeNull();
-    expect(result.plan.personaId).toBeNull();
+    expect(result.plan.personaId).toBe('persona-1');
     expect(result.plan.schedule).toBeNull();
   });
 
@@ -312,6 +313,14 @@ describe('post-composer compose', () => {
     if (!result.ok) return;
     expect(result.plan.caption).toBeNull();
     expect(result.plan.firstComment).toBe('First!');
+  });
+
+  it('fails fast without a persona', () => {
+    const result = build({ personaId: null });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toContainEqual({ field: 'persona', key: 'composer.validationPersona' });
+    }
   });
 
   it('fails fast without a first comment on a comment network', () => {
