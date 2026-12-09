@@ -6,8 +6,9 @@ on:
     types: [completed]
 
 concurrency:
-  group: cypress-screenshots-${{ github.event.workflow_run.head_branch }}
+  group: cypress-screenshots
   cancel-in-progress: false
+  queue: max
 
 permissions: {}
 
@@ -15,7 +16,7 @@ jobs:
   publish-cypress-screenshots:
     if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion != 'cancelled' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: write
