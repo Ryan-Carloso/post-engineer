@@ -11,6 +11,18 @@ const sectionEnd = '<!-- cypress-ui-screenshots:end -->';
 const artifactPrefix = 'cypress-ui-screenshots-';
 const assetsBranch = 'ui-diff-assets';
 const maxPairs = 8;
+const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+const maxScreenshotBytes = 10 * 1024 * 1024;
+
+export function validateScreenshotBytes(bytes) {
+  if (bytes.length === 0 || bytes.length > maxScreenshotBytes) {
+    throw new Error(`Rejected screenshot of ${bytes.length} bytes`);
+  }
+  if (!bytes.subarray(0, pngSignature.length).equals(pngSignature)) {
+    throw new Error('Rejected screenshot that is not a PNG');
+  }
+  return bytes;
+}
 
 export function selectScreenshotArtifact(artifacts) {
   return (
@@ -67,7 +79,7 @@ async function main() {
   }
 
   const baseArtifact = await findBaseArtifact(api, repository, baseSha);
-  const changedFiles = (await api(`/repos/${repository}/pulls/${pullNumber}/files?per_page=100`)).map((file) => file.filename);
+  const changedFiles = await listChangedFiles(api, repository, pullNumber);
   const uiChanged = hasUiChanges(changedFiles);
   let gallery = [];
   let publishFailed = false;
@@ -93,6 +105,15 @@ async function main() {
   });
   await upsertPullRequestBody(api, repository, pullNumber, section);
   await removeLegacyComment(api, repository, pullNumber);
+}
+
+async function listChangedFiles(api, repository, pullNumber) {
+  const files = [];
+  for (let page = 1; ; page += 1) {
+    const batch = await api(`/repos/${repository}/pulls/${pullNumber}/files?per_page=100&page=${page}`);
+    files.push(...batch.map((file) => file.filename));
+    if (batch.length < 100) return files;
+  }
 }
 
 async function buildGallery({ api, repository, token, headRunId, headArtifact, baseArtifact, headSha }) {
@@ -170,7 +191,7 @@ async function ensureAssetsBranch(api, repository) {
 }
 
 async function publishImage(api, repository, repoPath, file, headSha) {
-  const contents = (await readFile(file)).toString('base64');
+  const contents = validateScreenshotBytes(await readFile(file)).toString('base64');
   for (let attempt = 0; attempt < 3; attempt += 1) {
     const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
     const body = {

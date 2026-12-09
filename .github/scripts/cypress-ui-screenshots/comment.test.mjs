@@ -1,7 +1,7 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact } from './comment.mjs';
+import { buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact, validateScreenshotBytes } from './comment.mjs';
 
 const entry = (path, bytes, sha256) => ({ path, bytes, sha256 });
 
@@ -131,5 +131,23 @@ describe('buildSection', () => {
     assert.match(section, /Telas que mudaram \(1\)/);
     assert.ok(section.includes('| a b c  | <img'));
     assert.ok(!section.includes('<c>'));
+  });
+});
+
+describe('validateScreenshotBytes', () => {
+  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+
+  it('accepts a PNG', () => {
+    const bytes = Buffer.concat([signature, Buffer.alloc(16)]);
+    assert.equal(validateScreenshotBytes(bytes), bytes);
+  });
+
+  it('rejects bytes that are not a PNG', () => {
+    assert.throws(() => validateScreenshotBytes(Buffer.from('<script>')), /not a PNG/);
+  });
+
+  it('rejects screenshots larger than the limit', () => {
+    const bytes = Buffer.concat([signature, Buffer.alloc(10 * 1024 * 1024)]);
+    assert.throws(() => validateScreenshotBytes(bytes), /Rejected screenshot/);
   });
 });
