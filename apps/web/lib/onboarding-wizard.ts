@@ -9,7 +9,7 @@ import { ONBOARDING_WIZARD_SEEN_KEY, ONBOARDING_WIZARD_SEEN_METADATA_KEY } from 
 export const ONBOARDING_WIZARD_STEPS = 5;
 
 function scrubbedReason(error: unknown): string {
-  const message = scrubbedReason(error);
+  const message = scrubErrorText(errorMessageOf(error));
   return message === '' ? 'unknown error' : message;
 }
 
