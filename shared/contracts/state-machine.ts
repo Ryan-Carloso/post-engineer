@@ -1,8 +1,8 @@
-export type TransitionTable<State extends string> = {
+type TransitionTable<State extends string> = {
   readonly [From in State]: readonly State[];
 };
 
-export type Transition<State extends string> = {
+type Transition<State extends string> = {
   from: State;
   to: State;
 };

@@ -46,7 +46,7 @@ const SLOT_OPERATION_TABLE = {
   cancelSchedule: { from: ['pending', 'generating', 'ready', 'awaiting_approval', 'failed'], to: ['cancelled'] },
 } as const satisfies Record<string, SlotOperationSpec>;
 
-export type SlotOperation = keyof typeof SLOT_OPERATION_TABLE;
+type SlotOperation = keyof typeof SLOT_OPERATION_TABLE;
 
 for (const [name, operation] of Object.entries(SLOT_OPERATION_TABLE) as [SlotOperation, SlotOperationSpec][]) {
   for (const from of operation.from) {
