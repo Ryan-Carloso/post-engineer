@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { generateRawApiKey, hashApiKey, extractKeyPrefix, isApprovalMode } from '@/lib/api-keys';
+import { generateRawApiKey, hashApiKey, extractKeyPrefix, isApprovalMode, storedPersonaIds } from '@/lib/api-keys';
 import { parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from './key-input';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
@@ -167,7 +167,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       id: data.id,
       name: data.name,
       keyPrefix: data.key_prefix,
-      personaIds: Array.isArray(data.persona_ids) ? data.persona_ids : null,
+      personaIds: storedPersonaIds(data.persona_ids),
       approvalMode: isApprovalMode(data.approval_mode) ? data.approval_mode : 'approval',
       createdAt: data.created_at,
     },

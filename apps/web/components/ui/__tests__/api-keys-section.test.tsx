@@ -768,6 +768,16 @@ describe('ApiKeysSection persona scope details', () => {
     );
   });
 
+  it('blocks creating a key when the persona list fails to load', () => {
+    mockCreate();
+    mockPersonas([], true);
+    render(<ApiKeysSection />);
+    openCreate();
+    fillName('Agente');
+    expect(screen.getByTestId('api-key-personas-none')).toHaveTextContent('apiKeys.personasLoadError');
+    expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
+  });
+
   it('closes the edit dialog on escape without saving', () => {
     const mutate = mockUpdate();
     mockKeys([keyItem('key-1', 'Agente')]);

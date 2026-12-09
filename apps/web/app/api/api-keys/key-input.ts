@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isApprovalMode, type ApprovalMode } from '@/lib/api-keys';
+import { isApprovalMode, storedPersonaIds, type ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -69,7 +69,7 @@ export function serializeKey(row: ApiKeyRow): Record<string, unknown> {
     id: row.id,
     name: row.name,
     keyPrefix: row.key_prefix,
-    personaIds: Array.isArray(row.persona_ids) ? row.persona_ids : null,
+    personaIds: storedPersonaIds(row.persona_ids),
     approvalMode: isApprovalMode(row.approval_mode) ? row.approval_mode : 'approval',
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,

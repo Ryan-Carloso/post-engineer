@@ -164,6 +164,8 @@ describe('/api/api-keys endpoints', () => {
                     id: 'key-new-id',
                     name: 'My Custom Agent',
                     key_prefix: 'pe_live_12345678...',
+                    persona_ids: null,
+                    approval_mode: 'approval',
                     created_at: '2026-09-18T10:00:00.000Z',
                   },
                   error: null,
@@ -894,7 +896,7 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
     expect(body.keys).toEqual([]);
   });
 
-  it('serializes a stored scope that is not an array as every persona', async () => {
+  it('serializes a stored scope that is not an array as no persona', async () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue({
       from: vi.fn(() => ({
         select: () => ({
@@ -909,7 +911,7 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
     const data = await response.json();
     expect(data.success).toBe(true);
     expect(data.keys).toHaveLength(1);
-    expect(data.keys[0].personaIds).toBeNull();
+    expect(data.keys[0].personaIds).toEqual([]);
     expect(data.keys[0].approvalMode).toBe('approval');
   });
 
