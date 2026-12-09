@@ -24,8 +24,12 @@ describe('outboundFetch', () => {
       timeoutMs: 1_000,
     });
 
+    let settled = false;
+    void promise.then(() => { settled = true; }, () => { settled = true; });
+
     await vi.advanceTimersByTimeAsync(999);
-    expect(await Promise.race([promise.then(() => 'settled', () => 'settled'), Promise.resolve('pending')])).toBe('pending');
+    await vi.advanceTimersByTimeAsync(0);
+    expect(settled).toBe(false);
 
     await vi.advanceTimersByTimeAsync(1);
     await assertion;
@@ -64,7 +68,7 @@ describe('outboundFetch', () => {
     expect(forwarded.aborted).toBe(true);
   });
 
-  it('short-circuits when the caller signal is already aborted', async () => {
+  it('forwards an already-aborted caller signal to the underlying request', async () => {
     mockFetch.mockImplementation((_input: unknown, init: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         const signal = init.signal as AbortSignal;
@@ -93,6 +97,33 @@ describe('outboundFetch', () => {
 
     await vi.advanceTimersByTimeAsync(2_000);
     await assertion;
+  });
+
+  it('accepts a Request object and still bounds it', async () => {
+    mockFetch.mockReturnValue(new Promise<Response>(() => {}));
+
+    const request = new Request('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', { method: 'POST' });
+    const promise = outboundFetch(request, {}, 1_000);
+    const assertion = expect(promise).rejects.toMatchObject({ name: 'TimeoutError', timeoutMs: 1_000 });
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await assertion;
+
+    expect(mockFetch).toHaveBeenCalledWith(request, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  });
+
+  it('names the host in the timeout error and falls back when the URL is unparseable', async () => {
+    mockFetch.mockReturnValue(new Promise<Response>(() => {}));
+
+    const named = outboundFetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {}, 100);
+    const namedAssertion = expect(named).rejects.toThrow('Outbound request to bsky.social timed out after 100ms');
+
+    const unnamed = outboundFetch('not-a-url', {}, 100);
+    const unnamedAssertion = expect(unnamed).rejects.toThrow('Outbound request to unknown-host timed out after 100ms');
+
+    await vi.advanceTimersByTimeAsync(100);
+    await namedAssertion;
+    await unnamedAssertion;
   });
 
   it('returns the response when the dependency answers in time', async () => {

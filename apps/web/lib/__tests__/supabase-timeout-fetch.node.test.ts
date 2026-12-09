@@ -37,13 +37,16 @@ describe('supabaseTimeoutFetch', () => {
     const upload = supabaseTimeoutFetch('https://project.supabase.co/storage/v1/object/publish/clip.mp4', {
       method: 'POST',
     });
+    let settledAt = Number.POSITIVE_INFINITY;
     const rejection = expect(upload).rejects.toBeInstanceOf(TimeoutError);
+    upload.catch(() => { settledAt = Date.now(); });
 
-    await vi.advanceTimersByTimeAsync(15_000);
-    expect(await Promise.race([upload.then(() => 'settled', () => 'settled'), Promise.resolve('pending')])).toBe('pending');
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(settledAt).toBe(Number.POSITIVE_INFINITY);
 
-    await vi.advanceTimersByTimeAsync(105_000);
+    await vi.advanceTimersByTimeAsync(1_000);
     await rejection;
+    expect(settledAt).toBeGreaterThan(15_000);
   });
 
   it('passes through a response that arrives before the deadline', async () => {

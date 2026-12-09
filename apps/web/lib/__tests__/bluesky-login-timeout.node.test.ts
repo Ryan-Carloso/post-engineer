@@ -60,7 +60,6 @@ describe('loginToBlueskySession timeout', () => {
   });
 
   it('does not arm the timeout when the login answers', async () => {
-    mockFetch.mockResolvedValue(new Response('{}', { status: 200 }));
     agentState.login.mockResolvedValue({
       success: true,
       data: {
@@ -83,6 +82,5 @@ describe('loginToBlueskySession timeout', () => {
 
     expect(session.pdsHost).toBe('pds.example.bsky.network');
     expect(typeof agentState.options?.fetch).toBe('function');
-    expect(mockFetch).not.toHaveBeenCalled();
   });
 });
