@@ -96,6 +96,13 @@ describe('nearDuplicateCopyWarning', () => {
   });
 
 
+  it('compares only with schedules of the named persona', async () => {
+    const { client, calls } = fakeSupabase({ schedules: { data: [], error: null } });
+    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    expect(calls.schedules).toContainEqual(['eq', 'persona_id', PERSONA]);
+    expect(calls.scheduled_posts).toEqual([]);
+  });
+
   it('considers only the newest N posts even when the read returns N + 1', async () => {
     const unrelated = Array.from({ length: NEAR_DUPLICATE_COPY_RECENT_POSTS }, (_, index) =>
       post(`slot-${index}`, `Unrelated story number ${index} about a different topic entirely`),

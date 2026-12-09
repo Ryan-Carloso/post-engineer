@@ -231,13 +231,14 @@ describe('resolveCustomThumbnailUrl', () => {
   });
 
   it('signs the custom thumbnail of a published slot for the facade, even once consumed', async () => {
-    const { service } = fakeService({
+    const { service, createSignedUrl } = fakeService({
       upload: { ...OWNED_THUMB, status: 'consumed' },
       signedUrl: 'https://signed.test/thumb.jpg',
     });
     await expect(
       resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'published' }),
     ).resolves.toBe('https://signed.test/thumb.jpg');
+    expect(createSignedUrl).toHaveBeenCalled();
   });
 
   it('returns null when the slot has no custom thumbnail', async () => {

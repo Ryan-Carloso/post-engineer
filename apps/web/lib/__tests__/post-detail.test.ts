@@ -165,6 +165,7 @@ describe('getSlotPost', () => {
     publishedStorage.storage = withStorage.storage;
     const publishedDetail = await getSlotPost(published.supabase, 'slot-1', 'user-1', null);
     expect(publishedDetail?.slot.customThumbnailUrl).toBe('https://signed.test/thumb.jpg');
+    expect(published.from).toHaveBeenCalledWith('video_uploads');
   });
 
   it('returns the linked script for the owner and hides a foreign script', async () => {

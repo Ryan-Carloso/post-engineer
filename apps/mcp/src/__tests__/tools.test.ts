@@ -1207,6 +1207,35 @@ describe('publish video direct tool', () => {
     });
   });
 
+  it('handlePublishVideoDirect rejects missing persona and first comment before publishing', async () => {
+    const { handlePublishVideoDirect } = await import('../tools.js');
+    const missingPersona = await handlePublishVideoDirect(mockClient, {
+      provider: 'youtube',
+      videoPath: '/tmp/clip.mp4',
+      accountIds: ['chan-1'],
+      title: 't',
+      description: 'd',
+      tags: ['x'],
+      privacyStatus: 'unlisted',
+      firstComment: 'First!',
+    } as never);
+    expect(missingPersona.isError).toBe(true);
+    expect(textOf(missingPersona)).toContain('personaId');
+    const missingComment = await handlePublishVideoDirect(mockClient, {
+      personaId: PERSONA_ID,
+      provider: 'youtube',
+      videoPath: '/tmp/clip.mp4',
+      accountIds: ['chan-1'],
+      title: 't',
+      description: 'd',
+      tags: ['x'],
+      privacyStatus: 'unlisted',
+    } as never);
+    expect(missingComment.isError).toBe(true);
+    expect(textOf(missingComment)).toContain('firstComment');
+    expect(mockClient.publishVideoDirect).not.toHaveBeenCalled();
+  });
+
   it('handlePublishVideoDirect forwards the pinterest boardId and shows the pin link', async () => {
     const { handlePublishVideoDirect } = await import('../tools.js');
     vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({

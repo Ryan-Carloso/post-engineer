@@ -74,6 +74,30 @@ describe('requireDirectPublishFields', () => {
   });
 });
 
+describe('requireDirectPublishFields persona and first comment', () => {
+  it('rejects a missing persona and a missing comment on a comment network', () => {
+    expect(() =>
+      requireDirectPublishFields({
+        provider: 'instagram',
+        personaId: ' ',
+        firstComment: 'First!',
+        videoPath: 'clip.mp4',
+        accountIds: ['ig-1'],
+        caption: 'hi',
+      }),
+    ).toThrow(/personaId is required/);
+    expect(() =>
+      requireDirectPublishFields({
+        provider: 'instagram',
+        personaId: PERSONA_ID,
+        videoPath: 'clip.mp4',
+        accountIds: ['ig-1'],
+        caption: 'hi',
+      }),
+    ).toThrow(/firstComment is required/);
+  });
+});
+
 describe('buildDirectPublishForm', () => {
   it('sends title + description (no caption) to rumbleAccountIds for rumble', () => {
     const fields = requireDirectPublishFields({

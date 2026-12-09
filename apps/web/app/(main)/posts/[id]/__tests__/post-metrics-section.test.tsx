@@ -50,6 +50,37 @@ describe('PostMetricsSection', () => {
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');
   });
 
+  it('explains a missing publish time and renders daily null views', () => {
+    render(
+      <PostMetricsSection
+        windows={EMPTY}
+        accounts={[]}
+        daily={[{ provider: 'youtube', externalId: 'vid-1', views: null, likes: null, comments: null, saves: null, collectedAt: '2026-12-08T20:00:00.000Z' }]}
+      />,
+    );
+    expect(screen.getByText('posts.metricsDueUnknown')).toBeInTheDocument();
+    expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  it('renders collected provisional numbers without a due date', () => {
+    const entry = {
+      postId: 'u1', personaId: 'p1', provider: 'youtube' as const, accountId: 'ch1', externalId: 'vid-1',
+      publishedAt: '2026-12-08T12:00:00.000Z', views: 42, likes: null, comments: null, saves: null,
+      analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
+      averageViewPercentage: null, contentType: null, analyticsStatus: null,
+      provisional: true, collected: true, collectedAt: '2026-12-09T12:00:00.000Z',
+    };
+    render(
+      <PostMetricsSection
+        windows={[{ window: '24h', entries: [entry] }, EMPTY[1], EMPTY[2]]}
+        accounts={[]}
+        publishedAt="2026-12-08T12:00:00.000Z"
+      />,
+    );
+    expect(screen.getByText(/YouTube 42 provisional/)).toBeInTheDocument();
+    expect(screen.queryByText(/posts\.metricsDue/)).not.toBeInTheDocument();
+  });
+
   it('names a missing scope together with the due date', () => {
     const entry = {
       postId: 'u1', personaId: 'p1', provider: 'youtube' as const, accountId: 'ch1', externalId: 'vid-1',

@@ -67,6 +67,40 @@ describe('PublishedEmbed', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('loads the iframe when both thumbnails fail', () => {
+    render(<PublishedEmbed links={[YOUTUBE]} thumbnailUrl="https://cdn.example/custom.jpg" />);
+    fireEvent.error(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' }));
+    fireEvent.error(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' }));
+    expect(screen.getByTitle('posts.publishedEmbedTitle|YouTube')).toBeInTheDocument();
+  });
+
+  it('shows the provider link panel when a posterless embed fails', () => {
+    render(<PublishedEmbed links={[{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }]} />);
+    const frame = screen.getByTitle('posts.publishedEmbedTitle|Instagram');
+    expect(frame).toHaveAttribute('src', expect.stringContaining('instagram.com/p/Cabc123/embed'));
+    fireEvent.error(frame);
+    expect(screen.queryByTitle('posts.publishedEmbedTitle|Instagram')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'posts.openOnProvider|Instagram' })).toHaveAttribute(
+      'href',
+      'https://www.instagram.com/p/Cabc123/',
+    );
+  });
+
+  it('uses a custom thumbnail facade for a non-YouTube embed', () => {
+    render(
+      <PublishedEmbed
+        links={[{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }]}
+        thumbnailUrl="https://cdn.example/custom.jpg"
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toHaveAttribute(
+      'src',
+      expect.stringContaining('cdn.example/custom.jpg'),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
+    expect(screen.getByTitle('posts.publishedEmbedTitle|Instagram')).toBeInTheDocument();
+  });
+
   it('picks the first embeddable network when several published', () => {
     render(
       <PublishedEmbed

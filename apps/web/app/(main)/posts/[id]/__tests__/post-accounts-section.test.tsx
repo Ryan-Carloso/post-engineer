@@ -99,4 +99,22 @@ describe('PostAccountsSection publish links', () => {
       'https://www.youtube.com/watch?v=abc',
     );
   });
+
+  it('assigns a link without an account id to the first account and keeps duplicate links', () => {
+    render(
+      <PostAccountsSection
+        accounts={[
+          { id: 'ch-1', type: 'youtube', name: 'Projeto Europa' },
+          { id: 'ch-2', type: 'youtube', name: 'Other Channel' },
+        ]}
+        publishLinks={[
+          { provider: 'youtube', url: 'https://www.youtube.com/watch?v=one' },
+          { provider: 'youtube', url: 'https://www.youtube.com/watch?v=two', accountId: 'ch-1' },
+          { provider: 'instagram', url: 'https://www.instagram.com/p/orphan/', accountId: 'gone' },
+        ]}
+      />,
+    );
+    expect(screen.getAllByRole('link', { name: 'posts.openPublishedPost' })).toHaveLength(3);
+    expect(screen.getByRole('group', { name: 'accounts.instagramLabel' })).toBeInTheDocument();
+  });
 });
