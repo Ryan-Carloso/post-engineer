@@ -426,7 +426,7 @@ jobs:
 
       - name: Scrub secrets from review output
         id: scrub
-        if: always() && steps.check.outputs.has_key == 'true'
+        if: always() && ((steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'))
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -474,7 +474,7 @@ jobs:
           EOF
 
       - name: Upload review artifacts
-        if: always() && steps.check.outputs.has_key == 'true' && steps.scrub.outcome == 'success'
+        if: always() && steps.scrub.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opencode-review-${{ github.event.pull_request.number }}-${{ github.run_id }}

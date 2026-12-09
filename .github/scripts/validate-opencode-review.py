@@ -335,7 +335,7 @@ def main() -> int:
          all("':(exclude,glob)**/*%s'" % e in text
              for e in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"))),
         ("vibe review posting is not gated on fallback keys",
-         text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 2),
+         text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 3),
     ]
     for name, ok in vibe_checks:
         check(name, ok)
