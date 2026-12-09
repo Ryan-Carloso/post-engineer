@@ -54,7 +54,7 @@ export const DescriptionSection = ({
           )}
           <div className="mt-2 flex flex-wrap gap-2">
             <SaveOrRetryButton
-              slotId={slotId ?? ''}
+              slotId={slotId}
               dirty={draft.trim() !== draftFrom(description).trim()}
               retryAfterSave={retryAfterSave}
               savePending={update.isPending}

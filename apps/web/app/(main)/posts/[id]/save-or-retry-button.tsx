@@ -15,7 +15,7 @@ export const SaveOrRetryButton = ({
   onSave,
   onDone,
 }: {
-  slotId: string;
+  slotId: string | undefined;
   dirty: boolean;
   retryAfterSave: boolean;
   savePending: boolean;
@@ -32,7 +32,9 @@ export const SaveOrRetryButton = ({
       onSave(onDone);
       return;
     }
-    onSave(() => retry.mutate(slotId, { onSuccess: onDone }));
+    onSave(() => {
+      if (slotId !== undefined) retry.mutate(slotId, { onSuccess: onDone });
+    });
   };
 
   return (

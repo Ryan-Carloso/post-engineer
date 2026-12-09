@@ -61,7 +61,7 @@ const pillClassName = (selected: boolean): string =>
     selected ? 'bg-[#38a8f8] text-black' : 'bg-muted text-primary hover:bg-sunken',
   );
 
-export const MetricsDayPills = ({
+const MetricsDayPills = ({
   windows,
   selected,
   onSelect,
