@@ -18,3 +18,11 @@ API key action scopes (`scripts:create`, `videos:upload`, `approve`, `schedule`,
 ## Global fail fast
 
 Every POST/PATCH/PUT route that reads a body validates it at entry (zod schema `safeParse` or a `validate*`/`parse*` helper reachable in its import closure) or carries a typed exemption in `.github/scripts/route-validation/allowlist.json`; the `route-validation` lint fails otherwise. Required fields are never silently defaulted: new `?? ''` / `?? ""` / `?? []` or empty catch blocks fail the `no-masking` lint, whose baseline in `.github/scripts/no-masking/baseline.json` only ever goes down. The web server refuses to boot when a required env var (`apps/web/lib/server-env.ts`) is missing.
+
+## Vibe reviewer runs bounded with a no-tools system prompt
+
+The Vibe CI reviewer gets the full diff in its prompt, so it must answer directly: `--max-turns 5`, `--thinking low`, a `--system-prompt-file` stating it has no tools, and an explicit do-not-use-tools instruction (`read_file` stays the only enabled tool). Without the system prompt the model burns its turns on denied bash calls and produces no verdict. With 30 turns and `read_file` available, DeepSeek wandered the repo and hit the 600s time-limit with no verdict (PR #978, run 48349441015); bounded, the same prompt finished in ~3 minutes. A normalization test must assert the normalized form exactly (endswith / absence of the unnormalized form), never a substring the raw input already contains.
+
+## Reviewer gates name their own key
+
+Every step that consumes a reviewer's output gates on that reviewer's own key output (`has_mistral_key` for Vibe), never on a shared/fallback gate like `has_key` — even when the shared gate happens to be always-true today. A validator check named for a property must assert every instance of that property (all image exclusions, not just `.png`).
