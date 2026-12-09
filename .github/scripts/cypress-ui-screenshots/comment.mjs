@@ -14,6 +14,7 @@ const assetsBranch = 'ui-diff-assets';
 const maxPairs = 8;
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const maxScreenshotBytes = 10 * 1024 * 1024;
+const allowedChunkTypes = new Set(['IHDR', 'PLTE', 'IDAT', 'IEND', 'tRNS', 'gAMA', 'cHRM', 'sRGB', 'iCCP', 'pHYs', 'bKGD', 'sBIT', 'tIME']);
 
 export function validateScreenshotBytes(bytes) {
   if (bytes.length < 45 || bytes.length > maxScreenshotBytes) {
@@ -33,6 +34,9 @@ export function validateScreenshotBytes(bytes) {
     const chunkEnd = dataEnd + 4;
     if (chunkEnd > bytes.length) {
       throw new Error(`Rejected truncated PNG chunk ${type}`);
+    }
+    if (!allowedChunkTypes.has(type)) {
+      throw new Error(`Rejected PNG with unexpected chunk ${type}`);
     }
     if (!sawHeader) {
       if (type !== 'IHDR' || length !== 13) {

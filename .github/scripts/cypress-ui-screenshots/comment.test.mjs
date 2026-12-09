@@ -1,4 +1,5 @@
 import { describe, it } from 'node:test';
+import { crc32 } from 'node:zlib';
 import assert from 'node:assert/strict';
 
 import { buildSection, hasUiChanges, mergeScreenshotSection, selectChangedPairs, selectScreenshotArtifact, validateScreenshotBytes } from './comment.mjs';
@@ -157,6 +158,31 @@ describe('validateScreenshotBytes', () => {
 
   it('rejects a truncated PNG', () => {
     assert.throws(() => validateScreenshotBytes(png.subarray(0, png.length - 6)), /truncated|IEND/);
+  });
+
+  it('rejects ancillary chunks that could carry arbitrary text', () => {
+    const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+    const chunk = (type, data) => {
+      const header = Buffer.alloc(4);
+      header.writeUInt32BE(data.length);
+      const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+      const crc = Buffer.alloc(4);
+      crc.writeUInt32BE(crc32(body) >>> 0);
+      return Buffer.concat([header, body, crc]);
+    };
+    const header = Buffer.alloc(13);
+    header.writeUInt32BE(1, 0);
+    header.writeUInt32BE(1, 4);
+    header[8] = 8;
+    header[9] = 6;
+    const crafted = Buffer.concat([
+      signature,
+      chunk('IHDR', header),
+      chunk('tEXt', Buffer.from('comment\0payload')),
+      chunk('IDAT', Buffer.from([0x78, 0x9c, 0x03])),
+      chunk('IEND', Buffer.alloc(0)),
+    ]);
+    assert.throws(() => validateScreenshotBytes(crafted), /unexpected chunk tEXt/);
   });
 
   it('rejects screenshots larger than the limit', () => {
