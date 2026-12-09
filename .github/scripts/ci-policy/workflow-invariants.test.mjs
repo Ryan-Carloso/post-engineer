@@ -132,10 +132,21 @@ describe('path-based job gating in ci.yml', () => {
 
   it('fails the UI coverage gate when UI files changed but cypress was skipped', () => {
     const block = jobBlock(ci, 'ui-coverage-gates');
-    assert.match(block, /needs: \[web, cypress\]/);
+    assert.match(block, /needs: \[web, cypress, ui-mutation\]/);
     assert.ok(block.includes('NEEDS_CYPRESS_RESULT: ${{ needs.cypress.result }}'));
     assert.match(block, /-n "\$\{STEPS_DETECT_OUTPUTS_FILES\}" && "\$\{NEEDS_CYPRESS_RESULT\}" == "skipped"/);
     assert.ok(block.includes('UI files changed but the cypress job was skipped'));
+  });
+
+  it('starts Stryker at minute zero and keeps ui-coverage-gates as the aggregator', () => {
+    const mutation = jobBlock(ci, 'ui-mutation');
+    assert.ok(!mutation.includes('needs:'), 'ui-mutation must not wait for web or cypress');
+    assert.ok(mutation.includes('Run Stryker on changed UI files'));
+    assert.ok(mutation.includes('stryker-inc-ui-gates-pr-'));
+    const gates = jobBlock(ci, 'ui-coverage-gates');
+    assert.ok(!gates.includes('stryker run'), 'the aggregator must not run Stryker serially');
+    assert.ok(gates.includes('NEEDS_UI_MUTATION_RESULT: ${{ needs.ui-mutation.result }}'));
+    assert.ok(gates.includes('coverage-mutation'));
   });
 
   it('keeps contents write out of the pull-request-controlled CI workflow', () => {
