@@ -44,7 +44,7 @@ function accountsPayload() {
         provider: 'youtube',
         recordId: 'rec-yt-1',
         channelId: 'ch-e2e-1',
-        channelName: 'E2E Channel',
+        channelName: 'Projeto Europa E2E Channel With A Long Name',
         email: 'e2e@example.com',
         connectedAt: Date.now(),
         lastUsed: Date.now(),
@@ -107,7 +107,7 @@ describe('Post details page', () => {
 
   it('lists the target accounts by name', () => {
     cy.contains(/Contas|Accounts/).scrollIntoView().should('be.visible');
-    cy.contains('E2E Channel').scrollIntoView().should('be.visible');
+    cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
     cy.contains('@e2e.insta').scrollIntoView().should('be.visible');
   });
 
@@ -140,6 +140,61 @@ describe('Post details page', () => {
 
     cy.wait('@deleteSlot');
     cy.url().should('match', /\/posts$/);
+  });
+});
+
+function publishedSlotDetailPayload() {
+  const payload = slotDetailPayload();
+  return {
+    ...payload,
+    slot: {
+      ...payload.slot,
+      status: 'published',
+      publishedAt: '2030-06-01T10:00:00.000Z',
+      customThumbnailUrl: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221280%22 height=%22720%22%3E%3Crect width=%221280%22 height=%22720%22 fill=%22%231d4ed8%22/%3E%3C/svg%3E',
+      publishLinks: [{ provider: 'youtube', accountId: 'ch-e2e-1', url: 'https://www.youtube.com/watch?v=e2e-video' }],
+    },
+    schedule: {
+      ...payload.schedule,
+      providers: ['youtube'],
+      instagramAccountIds: [],
+    },
+    metrics: [
+      { window: '24h', entries: [] },
+      { window: '7d', entries: [] },
+      { window: '28d', entries: [] },
+    ],
+    dailyMetrics: [
+      {
+        provider: 'youtube',
+        externalId: 'e2e-video',
+        views: 1234,
+        likes: 56,
+        comments: 7,
+        saves: null,
+        collectedAt: '2030-06-01T12:00:00.000Z',
+      },
+    ],
+  };
+}
+
+describe('Published post details page', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+    cy.intercept('GET', '/api/posts/*', publishedSlotDetailPayload()).as('slotDetail');
+    cy.intercept('GET', '/api/account', accountsPayload()).as('accounts');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@slotDetail');
+  });
+
+  it('shows one account row with the publish link, thumbnail facade and dated metrics', () => {
+    cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
+    cy.contains('a', /Abrir publicação|Open post/)
+      .should('have.attr', 'href', 'https://www.youtube.com/watch?v=e2e-video');
+    cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
+    cy.contains(/Coleta devida em|Collection due/).scrollIntoView().should('be.visible');
+    cy.contains(/Números diários até agora|Daily numbers so far/).scrollIntoView().should('be.visible');
+    cy.contains('E2E first comment').scrollIntoView().should('be.visible');
   });
 });
 
