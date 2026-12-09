@@ -97,16 +97,19 @@ describe('markOnboardingWizardSeen', () => {
     const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
       throw new Error('blocked');
     });
-    const { client, updateUser } = authClient({});
-    await expect(markOnboardingWizardSeen(client)).resolves.toBeUndefined();
-    expect(logClientError).toHaveBeenCalledWith(
-      '[onboarding] seen-flag local write failed',
-      expect.objectContaining({ message: 'blocked' }),
-    );
-    expect(updateUser).toHaveBeenCalledWith({ data: { [ONBOARDING_WIZARD_SEEN_METADATA_KEY]: true } });
-    expect(readOnboardingWizardSeen()).toBe(false);
-    read.mockRestore();
-    write.mockRestore();
+    try {
+      const { client, updateUser } = authClient({});
+      await expect(markOnboardingWizardSeen(client)).resolves.toBeUndefined();
+      expect(logClientError).toHaveBeenCalledWith(
+        '[onboarding] seen-flag local write failed',
+        expect.objectContaining({ message: 'blocked' }),
+      );
+      expect(updateUser).toHaveBeenCalledWith({ data: { [ONBOARDING_WIZARD_SEEN_METADATA_KEY]: true } });
+      expect(readOnboardingWizardSeen()).toBe(false);
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
   });
 });
 

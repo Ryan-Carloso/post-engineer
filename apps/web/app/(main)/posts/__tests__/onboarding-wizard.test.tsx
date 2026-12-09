@@ -424,6 +424,18 @@ describe('OnboardingWizard connect screen', () => {
     expect(screen.getByTestId('onboarding-provider-instagram')).toHaveTextContent('Ask us to enable');
   });
 
+  it('shows the manual-approval notice instead of OAuth for Meta networks', async () => {
+    const user = userEvent.setup();
+    const dialog = await openStep2List();
+    await user.click(screen.getByTestId('onboarding-provider-instagram'));
+    expect(within(dialog).getByText(/need manual approval for now/)).toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Connect an account' })).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('link', { name: 'Ask on WhatsApp' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('https://wa.me/'),
+    );
+  });
+
   it('hides less common networks until requested', async () => {
     renderWizardWithClient();
     const dialog = await screen.findByRole('dialog');

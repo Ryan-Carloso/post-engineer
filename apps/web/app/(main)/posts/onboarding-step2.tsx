@@ -206,7 +206,14 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
           {t('accounts.loadError')}
         </p>
       ) : null}
-      {isOAuthProvider(provider) ? (
+      {isMetaProvider(provider) ? (
+        <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
+          {t('onboarding.step2MetaNotice')}{' '}
+          <a href={whatsappUrl()} target="_blank" rel="noreferrer" className="font-semibold underline">
+            {t('onboarding.step2MetaLink')}
+          </a>
+        </p>
+      ) : isOAuthProvider(provider) ? (
         <OAuthConnectView provider={provider} connected={connected} />
       ) : (
         <CredentialConnectView provider={provider} connected={connected} />
