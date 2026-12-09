@@ -16,7 +16,7 @@
   "apps/web/app/api/instagram-auth/callback/route.ts": 21,
   "apps/web/app/api/linkedin-auth/callback/route.ts": 16,
   "apps/web/app/api/media/publish-existing/asap.ts": 27,
-  "apps/web/app/api/media/publish-existing/route.ts": 40,
+  "apps/web/app/api/media/publish-existing/route.ts": 38,
   "apps/web/app/api/media/publish-existing/schema.ts": 24,
   "apps/web/app/api/media/publish-existing/validate-accounts.ts": 38,
   "apps/web/app/api/metrics/retention-curve/route.ts": 20,

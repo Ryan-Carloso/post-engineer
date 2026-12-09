@@ -7,7 +7,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -211,8 +211,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     return apiErrorResponse(gate.failure.status, gate.failure.error, {
       route: ROUTE,
       code: gate.failure.code,
-      field: gate.failure.code === undefined ? undefined : 'personaId',
-      extra: gate.failure.personaId === undefined ? undefined : { personaId: gate.failure.personaId },
+      extra: gateFailureExtra(gate.failure),
     });
   }
   if (input.promptVersionId !== undefined) {

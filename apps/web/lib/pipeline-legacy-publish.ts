@@ -114,3 +114,12 @@ export async function resolvePublishExistingGate(
   }
   return gate;
 }
+
+export function gateFailureExtra(
+  failure: Extract<LegacyPublishGate, { ok: false }>['failure'],
+): { code?: string; personaId?: string } {
+  const extra: { code?: string; personaId?: string } = {};
+  if (failure.code !== undefined) extra.code = failure.code;
+  if (failure.personaId !== undefined) extra.personaId = failure.personaId;
+  return extra;
+}
