@@ -94,15 +94,19 @@ describe('i18n dictionaries', () => {
     }
   });
 
-  it('carries the onboarding wizard copy in both locales', () => {
-    expect(ptDictionary.onboarding.step1Body).toMatch(/MCP/);
-    expect(enDictionary.onboarding.step1Body).toMatch(/MCP/);
-    expect(ptDictionary.onboarding.step4Body).toMatch(/estrela no GitHub/);
-    expect(enDictionary.onboarding.step4Body).toMatch(/star on GitHub/);
-    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 4');
-    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 4');
-    expect(ptDictionary.onboarding.skip).toBe('Pular por agora');
-    expect(enDictionary.onboarding.skip).toBe('Skip for now');
+  it('carries the onboarding wizard copy in both locales, in plain language', () => {
+    expect(ptDictionary.onboarding.step2Body).toMatch(/uma rede/);
+    expect(enDictionary.onboarding.step2Body).toMatch(/one network/);
+    expect(ptDictionary.onboarding.step2Body).not.toMatch(/MCP/);
+    expect(enDictionary.onboarding.step2Body).not.toMatch(/MCP/);
+    expect(ptDictionary.onboarding.step5OpenSource).toBe('É open source. Curtiu? Dê uma estrela no GitHub.');
+    expect(enDictionary.onboarding.step5OpenSource).toBe('It is open source. Like it? Star it on GitHub.');
+    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 5');
+    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 5');
+    expect(ptDictionary.onboarding.skip).toBe('Faço isso depois');
+    expect(enDictionary.onboarding.skip).toBe("I'll do this later");
+    expect(ptDictionary.onboarding.step1Body).toBe('Você traz o vídeo. Nós agendamos nas contas que você conectar.');
+    expect(enDictionary.onboarding.step1Body).toBe('You bring the video. We schedule it to the accounts you connect.');
   });
 });
 

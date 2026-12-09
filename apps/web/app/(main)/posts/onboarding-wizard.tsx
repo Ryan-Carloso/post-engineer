@@ -1,24 +1,23 @@
 'use client';
 
 import { useEffect } from 'react';
-import Link from 'next/link';
 import { CircleHelp } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { CommunityLinks } from '@/components/ui/community-links';
+import { Dialog, DialogContent } from '@/components/ui/dialog';
 import { logClientError } from '@/lib/client-logger';
 import { useI18n } from '@/lib/i18n/provider';
 import {
   markOnboardingWizardSeen,
+  ONBOARDING_WIZARD_STEPS,
   readOnboardingWizardSeen,
   shouldAutoOpenOnboardingWizard,
   useOnboardingWizardStore,
 } from '@/lib/onboarding-wizard';
 import { createSupabaseClient } from '@/lib/supabase/client';
-import { DISCORD_INVITE_URL, GITHUB_URL, whatsappUrl } from '@/lib/public-links';
-import { CREATE_POSTS_HREF } from './day-section';
-import { WizardStepTwo } from './onboarding-step2';
+import { cn } from '@/lib/utils';
+import { WizardAgentStep, WizardFinishStep, WizardFirstPostStep, WizardWelcomeStep } from './onboarding-steps';
+import { WizardConnectStep } from './onboarding-step2';
 
 export function OnboardingWizardButton({ testId }: { testId?: string }) {
   const { t } = useI18n();
@@ -27,19 +26,19 @@ export function OnboardingWizardButton({ testId }: { testId?: string }) {
     <Button
       type="button"
       variant="outline"
-      size="icon"
-      className="size-9 shrink-0"
+      size="sm"
+      className="h-10 shrink-0 gap-1.5 px-3"
       onClick={open}
       aria-label={t('onboarding.reopen')}
       data-testid={testId}
     >
       <CircleHelp aria-hidden />
+      <span className="hidden sm:inline">{t('onboarding.reopen')}</span>
     </Button>
   );
 }
 
 export function OnboardingWizard() {
-  const { t } = useI18n();
   const isOpen = useOnboardingWizardStore((s) => s.isOpen);
   const step = useOnboardingWizardStore((s) => s.step);
   const open = useOnboardingWizardStore((s) => s.open);
@@ -70,91 +69,36 @@ export function OnboardingWizard() {
         if (!next) close();
       }}
     >
-      <DialogContent className="max-w-md" data-testid="onboarding-wizard-dialog">
-        <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">
-          {t('onboarding.stepOf', { step })}
-        </p>
-        {step === 1 && <WizardStepOne />}
-        {step === 2 && <WizardStepTwo />}
-        {step === 3 && <WizardStepThree />}
-        {step === 4 && <WizardStepFour />}
+      <DialogContent
+        className="flex max-h-[85dvh] max-w-md flex-col gap-4 overflow-y-auto pb-0 [&>button]:top-2 [&>button]:right-2 [&>button]:flex [&>button]:size-11 [&>button]:items-center [&>button]:justify-center [&>button]:rounded-lg [&>button]:opacity-100"
+        data-testid="onboarding-wizard-dialog"
+      >
+        <WizardProgress step={step} />
+        {step === 1 && <WizardWelcomeStep />}
+        {step === 2 && <WizardConnectStep />}
+        {step === 3 && <WizardFirstPostStep />}
+        {step === 4 && <WizardAgentStep />}
+        {step === 5 && <WizardFinishStep />}
       </DialogContent>
     </Dialog>
   );
 }
 
-function WizardStepOne() {
+function WizardProgress({ step }: { step: number }) {
   const { t } = useI18n();
-  const next = useOnboardingWizardStore((s) => s.next);
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{t('onboarding.step1Title')}</DialogTitle>
-        <DialogDescription>{t('onboarding.step1Body')}</DialogDescription>
-      </DialogHeader>
-      <div className="flex justify-end">
-        <Button type="button" size="sm" onClick={next}>
-          {t('onboarding.continue')}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-const STEP3_KEYS = ['onboarding.step3Step1', 'onboarding.step3Step2', 'onboarding.step3Step3'] as const;
-
-function WizardStepThree() {
-  const { t } = useI18n();
-  const next = useOnboardingWizardStore((s) => s.next);
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{t('onboarding.step3Title')}</DialogTitle>
-      </DialogHeader>
-      <ol className="space-y-2">
-        {STEP3_KEYS.map((key, index) => (
-          <li key={key} className="flex gap-2 text-sm text-primary">
-            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-sunken text-xs font-semibold">
-              {index + 1}
-            </span>
-            <span>{t(key)}</span>
-          </li>
+    <div className="pr-12">
+      <p className="text-xs font-semibold tracking-[0.14em] text-brand uppercase">
+        {t('onboarding.stepOf', { step })}
+      </p>
+      <div className="mt-2 flex gap-1" aria-hidden>
+        {Array.from({ length: ONBOARDING_WIZARD_STEPS }, (_, index) => (
+          <span
+            key={index}
+            className={cn('h-1 flex-1 rounded-full', index < step ? 'bg-brand' : 'bg-sunken')}
+          />
         ))}
-      </ol>
-      <div>
-        <Button asChild variant="link" size="sm" className="px-0">
-          <Link href={CREATE_POSTS_HREF} target="_blank" rel="noreferrer">
-            {t('onboarding.step3SetupLink')} ↗
-          </Link>
-        </Button>
       </div>
-      <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" size="sm" variant="outline" onClick={next}>
-          {t('onboarding.skip')}
-        </Button>
-        <Button type="button" size="sm" onClick={next}>
-          {t('onboarding.step3Done')}
-        </Button>
-      </div>
-    </>
-  );
-}
-
-function WizardStepFour() {
-  const { t } = useI18n();
-  const close = useOnboardingWizardStore((s) => s.close);
-  return (
-    <>
-      <DialogHeader>
-        <DialogTitle>{t('onboarding.step4Title')}</DialogTitle>
-        <DialogDescription>{t('onboarding.step4Body')}</DialogDescription>
-      </DialogHeader>
-      <CommunityLinks whatsappUrl={whatsappUrl(t('pricing.whatsappHelp'))} discordUrl={DISCORD_INVITE_URL} githubUrl={GITHUB_URL} />
-      <div className="flex justify-end">
-        <Button type="button" size="sm" onClick={close}>
-          {t('onboarding.startPublishing')}
-        </Button>
-      </div>
-    </>
+    </div>
   );
 }
