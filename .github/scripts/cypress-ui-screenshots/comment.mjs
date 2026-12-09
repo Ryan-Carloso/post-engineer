@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { crc32 } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import { mkdtemp, readdir, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -15,13 +16,53 @@ const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a
 const maxScreenshotBytes = 10 * 1024 * 1024;
 
 export function validateScreenshotBytes(bytes) {
-  if (bytes.length === 0 || bytes.length > maxScreenshotBytes) {
+  if (bytes.length < 45 || bytes.length > maxScreenshotBytes) {
     throw new Error(`Rejected screenshot of ${bytes.length} bytes`);
   }
   if (!bytes.subarray(0, pngSignature.length).equals(pngSignature)) {
     throw new Error('Rejected screenshot that is not a PNG');
   }
-  return bytes;
+  let offset = pngSignature.length;
+  let sawHeader = false;
+  let sawImageData = false;
+  while (offset + 12 <= bytes.length) {
+    const length = bytes.readUInt32BE(offset);
+    const type = bytes.toString('latin1', offset + 4, offset + 8);
+    const dataStart = offset + 8;
+    const dataEnd = dataStart + length;
+    const chunkEnd = dataEnd + 4;
+    if (chunkEnd > bytes.length) {
+      throw new Error(`Rejected truncated PNG chunk ${type}`);
+    }
+    if (!sawHeader) {
+      if (type !== 'IHDR' || length !== 13) {
+        throw new Error('Rejected PNG without an IHDR header');
+      }
+      const width = bytes.readUInt32BE(dataStart);
+      const height = bytes.readUInt32BE(dataStart + 4);
+      if (width === 0 || height === 0 || width > 8192 || height > 8192) {
+        throw new Error('Rejected PNG with an implausible size');
+      }
+      sawHeader = true;
+    }
+    if (type === 'IDAT') sawImageData = true;
+    const expected = bytes.readUInt32BE(dataEnd);
+    const actual = crc32(bytes.subarray(offset + 4, dataEnd)) >>> 0;
+    if (actual !== expected) {
+      throw new Error(`Rejected PNG chunk ${type} with a bad checksum`);
+    }
+    if (type === 'IEND') {
+      if (!sawImageData) {
+        throw new Error('Rejected PNG without image data');
+      }
+      if (chunkEnd !== bytes.length) {
+        throw new Error('Rejected PNG with trailing data');
+      }
+      return bytes;
+    }
+    offset = chunkEnd;
+  }
+  throw new Error('Rejected PNG without an IEND chunk');
 }
 
 export function selectScreenshotArtifact(artifacts) {

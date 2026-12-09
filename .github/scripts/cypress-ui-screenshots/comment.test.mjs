@@ -135,19 +135,32 @@ describe('buildSection', () => {
 });
 
 describe('validateScreenshotBytes', () => {
-  const signature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
-  it('accepts a PNG', () => {
-    const bytes = Buffer.concat([signature, Buffer.alloc(16)]);
-    assert.equal(validateScreenshotBytes(bytes), bytes);
+  it('accepts a real PNG', () => {
+    assert.equal(validateScreenshotBytes(png), png);
   });
 
   it('rejects bytes that are not a PNG', () => {
-    assert.throws(() => validateScreenshotBytes(Buffer.from('<script>')), /not a PNG/);
+    assert.throws(() => validateScreenshotBytes(Buffer.from('<script>'.repeat(20))), /not a PNG/);
+  });
+
+  it('rejects a PNG with trailing data', () => {
+    assert.throws(() => validateScreenshotBytes(Buffer.concat([png, Buffer.from('arbitrary payload')])), /trailing data/);
+  });
+
+  it('rejects a PNG whose chunk checksum does not match', () => {
+    const corrupted = Buffer.from(png);
+    corrupted[20] = corrupted[20] ^ 0xff;
+    assert.throws(() => validateScreenshotBytes(corrupted), /Rejected PNG/);
+  });
+
+  it('rejects a truncated PNG', () => {
+    assert.throws(() => validateScreenshotBytes(png.subarray(0, png.length - 6)), /truncated|IEND/);
   });
 
   it('rejects screenshots larger than the limit', () => {
-    const bytes = Buffer.concat([signature, Buffer.alloc(10 * 1024 * 1024)]);
-    assert.throws(() => validateScreenshotBytes(bytes), /Rejected screenshot/);
+    const oversized = Buffer.concat([png, Buffer.alloc(10 * 1024 * 1024)]);
+    assert.throws(() => validateScreenshotBytes(oversized), /Rejected screenshot/);
   });
 });
