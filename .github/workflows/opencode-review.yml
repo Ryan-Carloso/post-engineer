@@ -15,7 +15,7 @@ env:
 jobs:
   review:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     permissions:
       contents: read
       pull-requests: write
@@ -33,8 +33,15 @@ jobs:
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
           MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
         run: |
           set -euo pipefail
+          if [ -z "${MISTRAL_API_KEY:-}" ]; then
+            echo "has_mistral_key=false" >> "$GITHUB_OUTPUT"
+            echo "MISTRAL_API_KEY is not set. Review will use the OpenCode free race."
+          else
+            echo "has_mistral_key=true" >> "$GITHUB_OUTPUT"
+          fi
           if [ -z "${ZAI_API_KEY:-}" ]; then
             echo "has_zai_key=false" >> "$GITHUB_OUTPUT"
           else
@@ -64,15 +71,19 @@ jobs:
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_modal_key == 'true'
+        if: steps.check.outputs.has_mistral_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_modal_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
           MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
         run: |
           set -euo pipefail
+          if [ -n "${MISTRAL_API_KEY:-}" ]; then
+            echo "::add-mask::${MISTRAL_API_KEY}"
+          fi
           echo "::add-mask::${ZAI_API_KEY}"
           echo "::add-mask::${OPENROUTER_API_KEY}"
           if [ -n "${OPENCODE_ZEN_API_KEY:-}" ]; then
@@ -225,6 +236,12 @@ jobs:
             ':(exclude,glob)**/*.snap'
             ':(exclude)supabase/schema.snapshot.json'
             ':(exclude,glob)**/*.gen.*'
+            ':(exclude,glob)**/*.png'
+            ':(exclude,glob)**/*.jpg'
+            ':(exclude,glob)**/*.jpeg'
+            ':(exclude,glob)**/*.gif'
+            ':(exclude,glob)**/*.webp'
+            ':(exclude,glob)**/*.ico'
           )
           git diff --name-only --diff-filter=D "$base" HEAD > omitted-deleted.txt
           comm -23 \
@@ -294,9 +311,69 @@ jobs:
             --extra mechanical-checks.md heuristics.md \
             > pr-context.md
 
+      - name: Run Vibe review (primary)
+        id: vibe
+        if: steps.check.outputs.has_mistral_key == 'true'
+        continue-on-error: true
+        timeout-minutes: 20
+        env:
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          echo "vibe_ok=false" >> "$GITHUB_OUTPUT"
+          python3 -m pip install --quiet "mistral-vibe==3.2.1"
+          {
+            cat .github/review/review-prompt.md
+            echo
+            echo "## Review checklist"
+            echo
+            cat .github/review/review-checklist.md
+            echo
+            echo "## PR context"
+            echo
+            cat pr-context.md
+            echo
+            echo "## PR diff (full, lockfiles/generated/images omitted)"
+            echo
+            echo '```diff'
+            cat pr.diff
+            echo '```'
+            echo
+            echo "Answer directly from the diff above. Do not use tools."
+          } > vibe-prompt.md
+          printf '%s\n' "You are a code reviewer. You have no tools available in this session and must not attempt any tool call. Answer directly in text from the prompt content only." > vibe-system.md
+          vibe_status=1
+          for attempt in 1 2 3; do
+            if timeout 300 vibe --prompt-file vibe-prompt.md --system-prompt-file vibe-system.md \
+              --model deepseek-v4-1-flash-1017 \
+              --max-price 0.50 \
+              --max-turns 5 \
+              --thinking low \
+              --time-limit 240 \
+              --enabled-tools read_file \
+              --output json > vibe.json 2> vibe-stderr.txt \
+              && python3 .github/scripts/extract-vibe-review.py vibe.json review.md; then
+              vibe_status=0
+              break
+            fi
+            echo "vibe attempt $attempt failed; stderr tail:" >&2
+            tail -c 2000 vibe-stderr.txt >&2 || true
+            sleep 30
+          done
+          [ "$vibe_status" = "0" ]
+          cp review.md review-raw.md
+          cp vibe-stderr.txt review-stderr.txt
+          cat > review-meta.env <<EOF
+          REVIEW_MODEL=mistral/deepseek-v4-1-flash-1017
+          REVIEW_FREE=false
+          EOF
+          echo "vibe_ok=true" >> "$GITHUB_OUTPUT"
+          wc -c review.md
+
       - name: Run OpenCode review (parallel race)
         id: review
-        if: steps.check.outputs.has_key == 'true'
+        if: steps.check.outputs.has_key == 'true' && steps.vibe.outputs.vibe_ok != 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
@@ -337,7 +414,7 @@ jobs:
 
       - name: Verify review grounding
         id: grounding
-        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
+        if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
         run: |
           set -euo pipefail
           set +e
@@ -349,13 +426,14 @@ jobs:
 
       - name: Scrub secrets from review output
         id: scrub
-        if: always() && steps.check.outputs.has_key == 'true'
+        if: always() && ((steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'))
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
           MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
           MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
+          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
         run: |
           set -euo pipefail
           python3 - <<'EOF'
@@ -369,6 +447,8 @@ jobs:
               "review.md",
               "review-raw.md",
               "review-stderr.txt",
+              "vibe.json",
+              "vibe-stderr.txt",
           )
           files += tuple(
               sorted(
@@ -381,7 +461,7 @@ jobs:
                   continue
               text = open(path, encoding="utf-8").read()
               scrubbed = False
-              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY") + modal_vars:
+              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MISTRAL_API_KEY") + modal_vars:
                   key = os.environ.get(var, "")
                   if key and key in text:
                       text = text.replace(key, "***REDACTED***")
@@ -394,7 +474,7 @@ jobs:
           EOF
 
       - name: Upload review artifacts
-        if: always() && steps.check.outputs.has_key == 'true' && steps.scrub.outcome == 'success'
+        if: always() && steps.scrub.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: opencode-review-${{ github.event.pull_request.number }}-${{ github.run_id }}
@@ -408,9 +488,11 @@ jobs:
             review-stderr.txt
             attempt-*.md
             attempt-*.stderr.txt
+            vibe.json
+            vibe-stderr.txt
 
       - name: Post review as a new PR comment
-        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
+        if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -447,7 +529,7 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          if [ "${{ steps.review.outcome }}" != "success" ]; then
+          if [ "${VIBE_OK}" != "true" ] && [ "${{ steps.review.outcome }}" != "success" ]; then
             echo "No model produced a review." >&2
             fail=1
           fi
@@ -459,10 +541,11 @@ jobs:
             echo "Review grounding could not match any finding — see the unverified section in the posted comment. Treat this PR as NOT reviewed." >&2
             fail=1
           fi
-          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
+          if [ ! -f review.verified.md ] && { [ "${{ steps.review.outcome }}" = "success" ] || [ "${VIBE_OK}" = "true" ]; }; then
             echo "No verified review was produced." >&2
             fail=1
           fi
           exit "$fail"
         env:
           STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}
+          VIBE_OK: ${{ steps.vibe.outputs.vibe_ok }}
