@@ -120,18 +120,39 @@ describe('resolveSlotMedia', () => {
     const { service, storageFrom } = fakeService({
       upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'ready' },
     });
-    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'failed' });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+      ...UPLOAD_ROW, status: 'failed', media_expires_at: '2030-01-01T00:00:00.000Z',
+    });
     expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });
 
-  it('signs a scheduled image of a failed slot', async () => {
+  it('signs a scheduled image of a failed slot while its media is retained', async () => {
     const { service, storageFrom } = fakeService({});
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
-      media_kind: 'image', media_ref: 'scheduled-media/user-1/pic.jpg', media_content_type: 'image/jpeg', status: 'failed',
+      media_kind: 'image',
+      media_ref: 'scheduled-media/user-1/pic.jpg',
+      media_content_type: 'image/jpeg',
+      status: 'failed',
+      media_expires_at: '2030-01-01T00:00:00.000Z',
     });
     expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' });
     expect(storageFrom).toHaveBeenCalledWith('uploads');
+  });
+
+  it('returns no preview url for a failed slot past its media retention', async () => {
+    for (const mediaExpiresAt of ['2020-01-01T00:00:00.000Z', null]) {
+      const { service, createSignedUrl } = fakeService({});
+      const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+        media_kind: 'image',
+        media_ref: 'scheduled-media/user-1/pic.jpg',
+        media_content_type: 'image/jpeg',
+        status: 'failed',
+        media_expires_at: mediaExpiresAt,
+      });
+      expect(media).toEqual({ kind: 'image', url: null, contentType: 'image/jpeg' });
+      expect(createSignedUrl).not.toHaveBeenCalled();
+    }
   });
 
   it('returns no preview url for an expired slot, whose media is gone', async () => {

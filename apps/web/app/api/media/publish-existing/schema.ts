@@ -144,17 +144,18 @@ function firstCommentRequiredIssue(
   return invalid('firstComment is required: the selected networks post a first comment.', 'firstComment');
 }
 
-function youtubeAsapMetadataIssue(
+function youtubeAsapMetadataIssues(
   input: z.infer<typeof BodySchema>,
   youtubeAsap: boolean,
-): ValidationIssue | null {
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = [];
   const needsTags = youtubeAsap && (input.tags === undefined || input.tags.length === 0);
-  if (needsTags) return invalid('Video tags are required', 'tags');
+  if (needsTags) issues.push(invalid('Video tags are required', 'tags'));
   const needsPrivacy = youtubeAsap || input.privacyStatus !== undefined;
   if (needsPrivacy && !isPrivacyStatus(input.privacyStatus)) {
-    return invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
+    issues.push(invalid('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus'));
   }
-  return null;
+  return issues;
 }
 
 export function checkPublishExistingSemantics(
@@ -203,8 +204,7 @@ export function checkPublishExistingSemantics(
   }
 
   const youtubeAsap = mode === 'asap' && providers.ok && providers.value.includes('youtube');
-  const youtubeIssue = youtubeAsapMetadataIssue(input, youtubeAsap);
-  if (youtubeIssue !== null) issues.push(youtubeIssue);
+  issues.push(...youtubeAsapMetadataIssues(input, youtubeAsap));
 
   if (issues.length > 0 || !title.ok || !description.ok || !providers.ok || !board.ok || !firstComment.ok) {
     return { ok: false, issues };

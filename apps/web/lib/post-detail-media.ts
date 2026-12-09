@@ -14,6 +14,14 @@ export interface SlotMediaRow {
   media_ref: string | null;
   media_content_type: string | null;
   status: string;
+  media_expires_at?: string | null;
+}
+
+function failedMediaRetained(row: SlotMediaRow): boolean {
+  if (row.status !== 'failed') return true;
+  if (typeof row.media_expires_at !== 'string') return false;
+  const expires = Date.parse(row.media_expires_at);
+  return !Number.isNaN(expires) && expires > Date.now();
 }
 
 interface UploadRow {
@@ -105,7 +113,7 @@ export async function resolveSlotMedia(
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return null;
   const media: SlotMedia = { kind, url: null, contentType: row.media_content_type ?? null };
-  if (!previewStatuses.has(row.status)) return media;
+  if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) return media;
   try {
     if (storageKind === 'image') {
       const prefix = `scheduled-media/${userId}/`;

@@ -234,7 +234,7 @@ describe('checkPublishExistingSemantics', () => {
     if (noTags.ok) {
       const checked = checkPublishExistingSemantics(noTags.value);
       expect(checked.ok).toBe(false);
-      if (!checked.ok) expect(checked.issues[0]?.field).toBe('tags');
+      if (!checked.ok) expect(checked.issues.map((issue) => issue.field)).toEqual(['tags', 'privacyStatus']);
     }
     const scheduledNoTags = parsePublishExistingBody(
       scheduledBody({ tags: undefined, privacyStatus: undefined }),
