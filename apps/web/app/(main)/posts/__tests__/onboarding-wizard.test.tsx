@@ -766,6 +766,22 @@ describe('OnboardingWizard finish screen', () => {
     expect(within(dialog).queryByRole('button', { name: 'Connect an account now' })).not.toBeInTheDocument();
   });
 
+  it('shows loading instead of the no-account copy while accounts load', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() => new Promise<Response>(() => {})),
+    );
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <OnboardingWizard />
+      </QueryClientProvider>,
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Loading your accounts…')).toBeInTheDocument();
+    expect(within(dialog).queryByText('You can connect later')).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('button', { name: 'Close for now' })).not.toBeInTheDocument();
+  });
+
   it('goes back to connect an account', async () => {
     const user = userEvent.setup();
     renderWizard({ accounts: [YOUTUBE_ACCOUNT as unknown as Record<string, unknown>] });

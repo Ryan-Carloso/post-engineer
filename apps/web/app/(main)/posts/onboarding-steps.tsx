@@ -50,16 +50,27 @@ export function WizardFinishStep() {
     accounts === undefined
       ? []
       : Array.from(
-          new Set(
-            accounts.flatMap((account) =>
-              isSocialProvider(account.provider) && account.status !== 'error'
-                ? [PROVIDER_LABELS[account.provider]]
-                : [],
-            ),
+        new Set(
+          accounts.flatMap((account) =>
+            isSocialProvider(account.provider) && account.status !== 'error'
+              ? [PROVIDER_LABELS[account.provider]]
+              : [],
           ),
-        );
+        ),
+      );
   const hasAccount = labels.length > 0;
   const unknown = accountsQuery.isError && accountsQuery.data === undefined;
+
+  if (accountsQuery.isPending) {
+    return (
+      <DialogHeader>
+        <DialogTitle className="text-2xl">{t('onboarding.step2Loading')}</DialogTitle>
+        <DialogDescription className="text-base leading-6" role="status">
+          {t('onboarding.step2Body')}
+        </DialogDescription>
+      </DialogHeader>
+    );
+  }
 
   let title = t('onboarding.step4MissingTitle');
   let body = t('onboarding.step4MissingBody');
