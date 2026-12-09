@@ -6,8 +6,9 @@ on:
     types: [completed]
 
 concurrency:
-  group: cypress-screenshots-${{ github.event.workflow_run.head_branch }}
+  group: cypress-screenshots
   cancel-in-progress: false
+  queue: max
 
 permissions: {}
 

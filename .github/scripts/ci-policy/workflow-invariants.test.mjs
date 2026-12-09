@@ -147,6 +147,7 @@ describe('path-based job gating in ci.yml', () => {
     const publisher = workflows.find((workflow) => workflow.file === 'cypress-screenshots.yml');
     assert.notEqual(publisher, undefined, 'cypress-screenshots.yml workflow missing');
     assert.match(publisher.text, /workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]/);
+    assert.match(publisher.text, /^concurrency:\n {2}group: cypress-screenshots\n {2}cancel-in-progress: false\n {2}queue: max$/m, 'publishers from different PRs share the ui-diff-assets branch, so they must serialize globally and queue instead of cancelling each other');
     const block = jobBlock(publisher.text, 'publish-cypress-screenshots');
     assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: write\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
     assert.ok(!block.includes('issues: write'), 'PR body edits need pull-requests: write; issues: write returns 403');

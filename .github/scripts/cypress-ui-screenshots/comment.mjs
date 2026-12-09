@@ -274,9 +274,18 @@ export async function ensureAssetsBranch(api, repository) {
   });
 }
 
-export async function publishImage(api, repository, repoPath, file, headSha) {
+const publishConflictAttempts = 6;
+const publishAttempts = 3;
+const publishBackoffBaseMs = 1000;
+const publishBackoffCapMs = 15000;
+
+function isPublishConflict(error) {
+  return error?.status === 409 || /failed with 409\b/.test(String(error?.message));
+}
+
+export async function publishImage(api, repository, repoPath, file, headSha, { sleep = defaultSleep, random = Math.random } = {}) {
   const contents = validateScreenshotBytes(await readFile(file)).toString('base64');
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; ; attempt += 1) {
     const existing = await api(`/repos/${repository}/contents/${repoPath}?ref=${encodeURIComponent(assetsBranch)}`, { allow404: true });
     const body = {
       message: `chore(ci): add Cypress screenshots for ${shortSha(headSha)}`,
@@ -288,10 +297,19 @@ export async function publishImage(api, repository, repoPath, file, headSha) {
       await api(`/repos/${repository}/contents/${repoPath}`, { method: 'PUT', body: JSON.stringify(body) });
       return `https://raw.githubusercontent.com/${repository}/${assetsBranch}/${repoPath}`;
     } catch (error) {
-      if (attempt === 2) throw error;
+      const conflict = isPublishConflict(error);
+      const limit = conflict ? publishConflictAttempts : publishAttempts;
+      if (attempt + 1 >= limit) throw error;
+      if (conflict) {
+        const backoff = Math.min(publishBackoffBaseMs * 2 ** attempt, publishBackoffCapMs);
+        await sleep(backoff + Math.floor(random() * publishBackoffBaseMs));
+      }
     }
   }
-  throw new Error(`Could not publish ${repoPath} to ${assetsBranch}`);
+}
+
+function defaultSleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
 async function findBaseArtifact(api, repository, sha) {
@@ -415,7 +433,9 @@ async function request(apiUrl, token, url, options = {}) {
   });
   if (options.allow404 === true && response.status === 404) return null;
   if (!response.ok) {
-    throw new Error(`GitHub API ${options.method ?? 'GET'} ${url} failed with ${response.status}: ${await response.text()}`);
+    const error = new Error(`GitHub API ${options.method ?? 'GET'} ${url} failed with ${response.status}: ${await response.text()}`);
+    error.status = response.status;
+    throw error;
   }
   return response.json();
 }

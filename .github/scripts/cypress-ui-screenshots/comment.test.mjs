@@ -263,9 +263,62 @@ describe('publishImage', () => {
         }
         return null;
       };
-      const url = await publishImage(api, 'owner/repo', 'cypress-screenshots/abc/0-before.png', file, 'a'.repeat(40));
+      const url = await publishImage(api, 'owner/repo', 'cypress-screenshots/abc/0-before.png', file, 'a'.repeat(40), { sleep: async () => {}, random: () => 0 });
       assert.equal(puts, 2);
       assert.equal(url, 'https://raw.githubusercontent.com/owner/repo/ui-diff-assets/cypress-screenshots/abc/0-before.png');
+    });
+  });
+
+  it('backs off with jitter and re-reads the existing sha after a 409 branch-tip conflict', async () => {
+    await withScreenshot(async (file) => {
+      const delays = [];
+      const putBodies = [];
+      let puts = 0;
+      let gets = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          putBodies.push(JSON.parse(options.body));
+          if (puts < 3) throw new Error('GitHub API PUT failed with 409: ui-diff-assets is at 2b58f4f but expected 6b1db6e');
+          return {};
+        }
+        gets += 1;
+        return gets === 1 ? null : { sha: `existing-${gets}` };
+      };
+      const url = await publishImage(api, 'owner/repo', 'cypress-screenshots/abc/1-after.png', file, 'a'.repeat(40), {
+        sleep: async (ms) => { delays.push(ms); },
+        random: () => 0.5,
+      });
+      assert.equal(puts, 3);
+      assert.equal(gets, 3);
+      assert.deepEqual(delays, [1500, 2500]);
+      assert.equal(putBodies[0].sha, undefined);
+      assert.equal(putBodies[1].sha, 'existing-2');
+      assert.equal(putBodies[2].sha, 'existing-3');
+      assert.equal(url, 'https://raw.githubusercontent.com/owner/repo/ui-diff-assets/cypress-screenshots/abc/1-after.png');
+    });
+  });
+
+  it('gives up after repeated 409 conflicts so the gallery falls back to ZIP-only', async () => {
+    await withScreenshot(async (file) => {
+      const delays = [];
+      let puts = 0;
+      const api = async (url, options = {}) => {
+        if (options.method === 'PUT') {
+          puts += 1;
+          throw new Error('GitHub API PUT failed with 409: ui-diff-assets moved again');
+        }
+        return null;
+      };
+      const result = await buildGalleryWithFallback(true, () =>
+        publishImage(api, 'owner/repo', 'cypress-screenshots/abc/2-after.png', file, 'a'.repeat(40), {
+          sleep: async (ms) => { delays.push(ms); },
+          random: () => 0,
+        }),
+      );
+      assert.deepEqual(result, { gallery: [], publishFailed: true });
+      assert.equal(puts, 6);
+      assert.deepEqual(delays, [1000, 2000, 4000, 8000, 15000]);
     });
   });
 
@@ -279,7 +332,7 @@ describe('publishImage', () => {
         }
         return null;
       };
-      await assert.rejects(publishImage(api, 'owner/repo', 'cypress-screenshots/abc/0-after.png', file, 'a'.repeat(40)), /500/);
+      await assert.rejects(publishImage(api, 'owner/repo', 'cypress-screenshots/abc/0-after.png', file, 'a'.repeat(40), { sleep: async () => {}, random: () => 0 }), /500/);
       assert.equal(puts, 3);
     });
   });
