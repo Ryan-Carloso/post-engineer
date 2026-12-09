@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Check, ChevronRight } from 'lucide-react';
 
@@ -178,7 +178,7 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
   const connected = (accountsQuery.data?.accounts ?? []).some(
     (account) => account.provider === provider && account.status !== 'error',
   );
-  let connectView = <CredentialConnectView provider={provider} connected={connected} />;
+  let connectView: ReactNode;
   if (isMetaProvider(provider)) {
     connectView = (
       <p className="rounded-xl bg-warning-soft px-3 py-2 text-sm leading-5 text-ink-soft">
@@ -190,6 +190,8 @@ function WizardStepTwoConnect({ provider, onBack }: { provider: SocialProvider; 
     );
   } else if (isOAuthProvider(provider)) {
     connectView = <OAuthConnectView provider={provider} connected={connected} />;
+  } else {
+    connectView = <CredentialConnectView provider={provider} connected={connected} />;
   }
 
   return (
