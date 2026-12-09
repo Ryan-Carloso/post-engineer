@@ -109,6 +109,7 @@ function publishArgs(overrides: Record<string, unknown> = {}): never {
     mediaKind: 'upload',
     uploadId: VERSION_ID,
     accounts: ['UC1'],
+    personaId: PERSONA_ID,
     title: 'T',
     description: 'D',
     firstComment: 'First!',

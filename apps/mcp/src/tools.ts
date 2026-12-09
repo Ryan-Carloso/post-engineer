@@ -150,7 +150,7 @@ export async function handleUpdateSlotTitle(
     const firstComment = result.firstComment ?? null;
     const changed = [
       ...(title === undefined ? [] : [`title updated to "${title}"`]),
-      ...(args.firstComment === undefined ? [] : [firstComment === null ? 'first comment removed' : `first comment set to "${firstComment}"`]),
+      ...(args.firstComment === undefined ? [] : [`first comment set to "${firstComment}"`]),
     ].join(', ');
     return {
       content: [
@@ -327,8 +327,16 @@ export async function handlePublishVideoDirect(
   client: PostEngineerClient,
   args: z.infer<typeof PublishVideoDirectSchema>
 ): Promise<McpToolResponse> {
+  const parsed = PublishVideoDirectSchema.safeParse(args);
+  if (!parsed.success) {
+    return {
+      content: [{ type: 'text', text: `Error publishing video: ${parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; ')}` }],
+      isError: true,
+    };
+  }
   try {
     const result = await client.publishVideoDirect({
+      personaId: parsed.data.personaId,
       provider: args.provider,
       videoPath: args.videoPath,
       accountIds: args.accountIds,

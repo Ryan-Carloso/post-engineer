@@ -25,7 +25,19 @@ function requireTitleAndDescription(input: DirectPublishFieldInput): { title: st
   return { title: input.title.trim(), description: input.description.trim() };
 }
 
+function requirePersonaAndFirstComment(input: DirectPublishFieldInput): string {
+  if (typeof input.personaId !== 'string' || input.personaId.trim() === '') {
+    throw new Error('personaId is required: publish under a persona.');
+  }
+  const firstComment = input.firstComment?.trim() ?? '';
+  if (isCommentProvider(input.provider) && firstComment === '') {
+    throw new Error('firstComment is required: the selected network posts a first comment.');
+  }
+  return firstComment;
+}
+
 export function requireDirectPublishFields(input: DirectPublishFieldInput): DirectPublishFields {
+  const firstComment = requirePersonaAndFirstComment(input);
   let title = '';
   let description = '';
   let tags: string[] = [];
@@ -63,7 +75,6 @@ export function requireDirectPublishFields(input: DirectPublishFieldInput): Dire
     }
     caption = input.caption.trim();
   }
-  const firstComment = input.firstComment?.trim() ?? '';
   return { title, description, tags, privacyStatus, caption, boardId, firstComment };
 }
 
@@ -75,6 +86,7 @@ export function buildDirectPublishForm(
 ): FormData {
   const formData = new FormData();
   formData.append('provider', input.provider);
+  formData.append('personaId', input.personaId.trim());
   if (fields.firstComment !== '' && isCommentProvider(input.provider)) {
     formData.append(FIRST_COMMENT_FIELD, fields.firstComment);
   }

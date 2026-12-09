@@ -59,9 +59,6 @@ async function resolveTargets(
     }
     return { kind: 'ok', value: { accounts, note: notes.join('; ') } };
   }
-  if (args.personaId === undefined) {
-    return { kind: 'response', response: failure('say where to publish: pass accounts (names or ids from accounts (action: list)), or a persona with bound publishing accounts.') };
-  }
   let bound: Map<Provider, string[]>;
   try {
     bound = await boundAccounts(client, args.personaId);

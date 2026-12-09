@@ -42,8 +42,9 @@ export const PublishExistingShape = {
     .describe('Optional: a different text for the caption networks. Omit to use description.'),
   personaId: z
     .string()
-    .optional()
-    .describe('The persona id. Omit to publish without a persona.'),
+    .trim()
+    .regex(UUID_PATTERN, 'personaId is required: publish under a persona.')
+    .describe('Required: the persona id this post goes out under. Accounts must be bound to this persona.'),
   mode: z
     .enum(['asap', 'scheduled'])
     .describe("Required. 'asap' publishes now; 'scheduled' publishes once at publishAt."),
