@@ -140,8 +140,6 @@ describe('buildSection', () => {
     assert.ok(section.includes('| a b c  | <img'));
     assert.ok(!section.includes('<c>'));
   });
-});
-
 
   it('renders every changed screen in the gallery table', () => {
     const section = buildSection({
