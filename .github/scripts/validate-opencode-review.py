@@ -321,40 +321,24 @@ def main() -> int:
     )
 
 
-    check(
-        "vibe is the primary reviewer with a pinned CLI and price cap",
-        "Run Vibe review (primary)" in text
-        and "mistral-vibe==3.2.1" in text
-        and "--model deepseek-v4-1-flash-1017" in text
-        and "--max-price 0.50" in text
-        and "--enabled-tools read_file" in text
-        and "extract-vibe-review.py" in text,
-        "Vibe must run first, read-only, capped, pinned",
-    )
-    check(
-        "opencode race is only the fallback when vibe did not produce a review",
-        "steps.vibe.outputs.vibe_ok != 'true'" in text
-        and text.index("Run Vibe review (primary)")
-        < text.index("Run OpenCode review (parallel race)"),
-    )
-    check(
-        "vibe reviews the full diff, never incremental-only",
-        "PR diff (full, lockfiles/generated/images omitted)" in text
-        and "cat pr.diff" in text,
-    )
-    check(
-        "model diff omits images",
-        all(
-            "':(exclude,glob)**/*%s'" % ext in text
-            for ext in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico")
-        ),
-    )
-    check(
-        "vibe review posting is not gated on fallback keys",
-        text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 2,
-        "grounding and post-comment steps must run on the Mistral key alone",
-    )
-
+    vibe_checks = [
+        ("vibe is the primary reviewer with a pinned CLI and price cap",
+         all(x in text for x in ("Run Vibe review (primary)", "mistral-vibe==3.2.1",
+             "--model deepseek-v4-1-flash-1017", "--max-price 0.50",
+             "--enabled-tools read_file", "extract-vibe-review.py"))),
+        ("opencode race is only the fallback when vibe did not produce a review",
+         "steps.vibe.outputs.vibe_ok != 'true'" in text
+         and text.index("Run Vibe review (primary)") < text.index("Run OpenCode review (parallel race)")),
+        ("vibe reviews the full diff, never incremental-only",
+         "PR diff (full, lockfiles/generated/images omitted)" in text and "cat pr.diff" in text),
+        ("model diff omits images",
+         all("':(exclude,glob)**/*%s'" % e in text
+             for e in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"))),
+        ("vibe review posting is not gated on fallback keys",
+         text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 2),
+    ]
+    for name, ok in vibe_checks:
+        check(name, ok)
     check("review marker defined", "<!-- opencode-review -->" in text)
     check(
         "posts a new comment per run",

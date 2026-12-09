@@ -342,15 +342,25 @@ jobs:
             echo
             echo "Answer directly from the diff above. Do not use tools."
           } > vibe-prompt.md
-          timeout 660 vibe --prompt-file vibe-prompt.md \
-            --model deepseek-v4-1-flash-1017 \
-            --max-price 0.50 \
-            --max-turns 5 \
-            --thinking low \
-            --time-limit 600 \
-            --enabled-tools read_file \
-            --output json > vibe.json 2> vibe-stderr.txt
-          python3 .github/scripts/extract-vibe-review.py vibe.json review.md
+          vibe_status=1
+          for attempt in 1 2 3; do
+            if timeout 660 vibe --prompt-file vibe-prompt.md \
+              --model deepseek-v4-1-flash-1017 \
+              --max-price 0.50 \
+              --max-turns 5 \
+              --thinking low \
+              --time-limit 600 \
+              --enabled-tools read_file \
+              --output json > vibe.json 2> vibe-stderr.txt \
+              && python3 .github/scripts/extract-vibe-review.py vibe.json review.md; then
+              vibe_status=0
+              break
+            fi
+            echo "vibe attempt $attempt failed; stderr tail:" >&2
+            tail -c 2000 vibe-stderr.txt >&2 || true
+            sleep 30
+          done
+          [ "$vibe_status" = "0" ]
           cp review.md review-raw.md
           cp vibe-stderr.txt review-stderr.txt
           cat > review-meta.env <<EOF
@@ -477,6 +487,8 @@ jobs:
             review-stderr.txt
             attempt-*.md
             attempt-*.stderr.txt
+            vibe.json
+            vibe-stderr.txt
 
       - name: Post review as a new PR comment
         if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
