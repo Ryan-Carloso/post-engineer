@@ -47,8 +47,13 @@ describe('Onboarding wizard', () => {
   it('opens on the first visit, connects inline, and offers a clear way to finish later', () => {
     visitPosts();
     cy.get('[data-testid=onboarding-wizard-dialog]').should('be.visible');
-    cy.contains('Vamos conectar uma conta').should('be.visible');
-    cy.contains('Passo 1 de 2').should('be.visible');
+    cy.contains('O que é isto?').should('be.visible');
+    cy.contains('Passo 1 de 5').should('be.visible');
+    cy.screenshot('onboarding-step1-welcome', { capture: 'viewport', overwrite: true });
+    cy.contains('button', 'Entendi, continuar').click();
+    cy.contains('Conectar 1 conta').should('be.visible');
+    cy.contains('Passo 2 de 5').should('be.visible');
+    cy.screenshot('onboarding-step2-connect', { capture: 'viewport', overwrite: true });
 
     cy.get('[data-testid=onboarding-provider-youtube]').should('not.have.attr', 'href');
     cy.contains('a', 'Conectar conta').should('not.exist');
@@ -56,16 +61,26 @@ describe('Onboarding wizard', () => {
     cy.get('[data-testid=onboarding-provider-back]').should('be.visible');
     cy.contains('button', 'Conectar uma conta').should('be.visible');
     cy.get('[data-testid=onboarding-provider-back]').click();
-    cy.contains('Vamos conectar uma conta').should('be.visible');
+    cy.contains('Conectar 1 conta').should('be.visible');
 
     cy.contains('button', 'Faço isso depois').click();
-    cy.contains('Você pode conectar depois').should('be.visible');
-    cy.contains('Passo 2 de 2').should('be.visible');
+    cy.contains('Seu primeiro post').should('be.visible');
+    cy.contains('Passo 3 de 5').should('be.visible');
+    cy.screenshot('onboarding-step3-first-post', { capture: 'viewport', overwrite: true });
+    cy.contains('button', 'Depois eu faço').click();
+    cy.contains('Seu agente via MCP').should('be.visible');
+    cy.contains('Passo 4 de 5').should('be.visible');
+    cy.screenshot('onboarding-step4-agent', { capture: 'viewport', overwrite: true });
+    cy.contains('button', 'Pular por agora').click();
+    cy.contains('Confira e termine').should('be.visible');
+    cy.contains('Passo 5 de 5').should('be.visible');
+    cy.contains('Falta conectar uma conta para publicar').should('be.visible');
     cy.screenshot('onboarding-finish-no-account', { capture: 'viewport', overwrite: true });
-    cy.contains('a', 'Falar com a gente').should('not.exist');
     cy.contains('button', 'Conectar uma conta agora').click();
-    cy.contains('Vamos conectar uma conta').should('be.visible');
+    cy.contains('Conectar 1 conta').should('be.visible');
     cy.contains('button', 'Faço isso depois').click();
+    cy.contains('button', 'Depois eu faço').click();
+    cy.contains('button', 'Pular por agora').click();
 
     cy.contains('button', 'Fechar por enquanto').click();
     cy.get('[data-testid=onboarding-wizard-dialog]').should('not.exist');
@@ -78,38 +93,42 @@ describe('Onboarding wizard', () => {
     accounts = [YOUTUBE_ACCOUNT];
     visitPosts();
 
-    cy.contains('Vamos conectar uma conta').should('be.visible');
+    cy.contains('button', 'Entendi, continuar').click();
+    cy.contains('Conectar 1 conta').should('be.visible');
     cy.get('[data-testid=onboarding-provider-youtube]').within(() => {
       cy.contains('Conectada').should('be.visible');
     });
     cy.contains('button', 'Continuar').click();
 
-    cy.contains('Tudo pronto').should('be.visible');
+    cy.contains('Seu primeiro post').should('be.visible');
+    cy.contains('button', 'Depois eu faço').click();
+    cy.contains('button', 'Pular por agora').click();
+    cy.contains('Confira e termine').should('be.visible');
     cy.contains('Conta conectada: YouTube').should('be.visible');
     cy.screenshot('onboarding-finish-connected', { capture: 'viewport', overwrite: true });
-    cy.contains('Assistente de IA (opcional)').should('be.visible');
-    cy.contains('a', 'Configurar').should('have.attr', 'href', '/recipes');
-    cy.get('[data-testid=onboarding-wizard-dialog] [data-testid=community-github-star]').should('have.attr', 'href', 'https://github.com/Ryan-Carloso/post-engineer');
-    cy.get('[data-testid=onboarding-wizard-dialog] [data-testid=community-discord]').should('have.attr', 'href', 'https://discord.gg/ukmCXMCDJ');
+    cy.contains('Opcional: conectar seu agente via MCP').should('be.visible');
+    cy.get('[data-testid=onboarding-github-star]').should('have.attr', 'href', 'https://github.com/Ryan-Carloso/post-engineer');
 
-    cy.contains('button', 'Começar a publicar').click();
+    cy.contains('a', 'Começar a publicar').click();
     cy.get('[data-testid=onboarding-wizard-dialog]').should('not.exist');
   });
 
   it('shows the load error when the accounts read fails', () => {
     cy.intercept('GET', '/api/account', { statusCode: 500, body: { success: false } }).as('accountsFailed');
     visitPosts();
-    cy.contains('Vamos conectar uma conta').should('be.visible');
+    cy.contains('button', 'Entendi, continuar').click();
+    cy.contains('Conectar 1 conta').should('be.visible');
     cy.contains('Não foi possível carregar as contas.', { timeout: 10000 }).should('be.visible');
     cy.get('[data-testid=onboarding-provider-youtube]').should('be.visible');
   });
 
   it('connects inline without leaving /posts', () => {
     visitPosts();
+    cy.contains('button', 'Entendi, continuar').click();
     cy.get('[data-testid=onboarding-provider-youtube]').click();
     cy.url().should('include', '/posts');
     cy.get('[data-testid=onboarding-wizard-dialog]').should('be.visible');
-    cy.contains('Passo 1 de 2').should('be.visible');
+    cy.contains('Passo 2 de 5').should('be.visible');
     cy.get('[data-testid=onboarding-provider-back]').should('be.visible');
   });
 
@@ -137,8 +156,8 @@ describe('Onboarding wizard', () => {
     cy.get('[data-testid=onboarding-wizard-dialog]').should('not.exist');
     cy.get('[data-testid=onboarding-reopen-button]').click();
     cy.get('[data-testid=onboarding-wizard-dialog]').should('be.visible');
-    cy.contains('Vamos conectar uma conta').should('be.visible');
-    cy.contains('Passo 1 de 2').should('be.visible');
+    cy.contains('O que é isto?').should('be.visible');
+    cy.contains('Passo 1 de 5').should('be.visible');
   });
 
   it('closes from the X button', () => {
@@ -155,15 +174,16 @@ describe('Onboarding wizard', () => {
     visitPosts((win) => {
       win.localStorage.setItem('social-hub-locale', 'en');
     });
-    cy.contains('Let’s connect one account').should('be.visible');
-    cy.contains('Step 1 of 2').should('be.visible');
+    cy.contains('What is this?').should('be.visible');
+    cy.contains('Step 1 of 5').should('be.visible');
   });
 
   it('opens on a narrow screen', () => {
     cy.viewport(390, 844);
     visitPosts();
     cy.get('[data-testid=onboarding-wizard-dialog]').should('be.visible');
-    cy.contains('Vamos conectar uma conta').should('be.visible');
+    cy.contains('O que é isto?').should('be.visible');
+    cy.contains('button', 'Entendi, continuar').click();
     cy.get('[data-testid=onboarding-more-networks]').should('be.visible');
   });
 });

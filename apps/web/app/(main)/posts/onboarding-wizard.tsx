@@ -16,7 +16,7 @@ import {
 } from '@/lib/onboarding-wizard';
 import { createSupabaseClient } from '@/lib/supabase/client';
 import { cn } from '@/lib/utils';
-import { WizardFinishStep } from './onboarding-steps';
+import { WizardAgentStep, WizardFinishStep, WizardFirstPostStep, WizardWelcomeStep } from './onboarding-steps';
 import { WizardConnectStep } from './onboarding-step2';
 
 export function OnboardingWizardButton({ testId }: { testId?: string }) {
@@ -74,8 +74,11 @@ export function OnboardingWizard() {
         data-testid="onboarding-wizard-dialog"
       >
         <WizardProgress step={step} />
-        {step === 1 && <WizardConnectStep />}
-        {step === 2 && <WizardFinishStep />}
+        {step === 1 && <WizardWelcomeStep />}
+        {step === 2 && <WizardConnectStep />}
+        {step === 3 && <WizardFirstPostStep />}
+        {step === 4 && <WizardAgentStep />}
+        {step === 5 && <WizardFinishStep />}
       </DialogContent>
     </Dialog>
   );

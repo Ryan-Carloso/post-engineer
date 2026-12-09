@@ -2,18 +2,16 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Check, ExternalLink } from 'lucide-react';
+import { ArrowLeft, Check, Circle, Star, TriangleAlert } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { CommunityLinks } from '@/components/ui/community-links';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
-import { DISCORD_INVITE_URL, GITHUB_URL, whatsappUrl } from '@/lib/public-links';
+import { GITHUB_URL } from '@/lib/public-links';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
-import { CREATE_POSTS_HREF } from './day-section';
 
 export function WizardFooter({ children, showBack = true }: { children: ReactNode; showBack?: boolean }) {
   const { t } = useI18n();
@@ -36,6 +34,119 @@ export function WizardFooter({ children, showBack = true }: { children: ReactNod
         </Button>
       ) : null}
     </div>
+  );
+}
+
+function SkipButton({ labelKey }: { labelKey: 'onboarding.skipLater' | 'onboarding.step3Skip' }) {
+  const { t } = useI18n();
+  const next = useOnboardingWizardStore((s) => s.next);
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="sm"
+      className="mt-1 h-10 w-full text-muted-text"
+      onClick={next}
+      data-testid="onboarding-skip"
+    >
+      {t(labelKey)}
+    </Button>
+  );
+}
+
+export function WizardWelcomeStep() {
+  const { t } = useI18n();
+  const next = useOnboardingWizardStore((s) => s.next);
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-2xl">{t('onboarding.step1Title')}</DialogTitle>
+        <DialogDescription className="text-base leading-6">{t('onboarding.step1Body')}</DialogDescription>
+      </DialogHeader>
+      <div className="rounded-xl border border-line bg-card px-4 py-3">
+        <p className="font-semibold text-ink">{t('onboarding.step1AgentTitle')}</p>
+        <p className="mt-1 text-sm leading-5 text-muted-text">{t('onboarding.step1AgentBody')}</p>
+      </div>
+      <p className="text-sm leading-5 text-muted-text">{t('onboarding.step1Example')}</p>
+      <WizardFooter showBack={false}>
+        <Button type="button" size="lg" className="h-12 w-full text-base" onClick={next}>
+          {t('onboarding.step1Cta')}
+        </Button>
+        <SkipButton labelKey="onboarding.skipLater" />
+      </WizardFooter>
+    </>
+  );
+}
+
+export function WizardFirstPostStep() {
+  const { t } = useI18n();
+  const close = useOnboardingWizardStore((s) => s.close);
+  const items = [
+    t('onboarding.step3Item1'),
+    t('onboarding.step3Item2'),
+    t('onboarding.step3Item3'),
+    t('onboarding.step3Item4'),
+  ];
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-2xl">{t('onboarding.step3Title')}</DialogTitle>
+        <DialogDescription className="text-base leading-6">{t('onboarding.step3Body')}</DialogDescription>
+      </DialogHeader>
+      <ol className="grid gap-3">
+        {items.map((item, index) => (
+          <li key={item} className="flex items-center gap-3 text-base text-ink">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-full bg-brand font-bold text-white">
+              {index + 1}
+            </span>
+            {item}
+          </li>
+        ))}
+      </ol>
+      <div className="rounded-xl border border-line bg-card px-4 py-3">
+        <p className="font-semibold text-ink">{t('onboarding.step3AbTitle')}</p>
+        <p className="mt-1 text-sm leading-5 text-muted-text">{t('onboarding.step3AbBody')}</p>
+      </div>
+      <WizardFooter>
+        <Button asChild size="lg" className="h-12 w-full text-base">
+          <Link href="/posts/new" onClick={close} data-testid="onboarding-first-post">
+            {t('onboarding.step3Cta')}
+          </Link>
+        </Button>
+        <SkipButton labelKey="onboarding.step3Skip" />
+      </WizardFooter>
+    </>
+  );
+}
+
+export function WizardAgentStep() {
+  const { t } = useI18n();
+  const close = useOnboardingWizardStore((s) => s.close);
+  const items = [t('onboarding.step4Can1'), t('onboarding.step4Can2'), t('onboarding.step4Can3')];
+  return (
+    <>
+      <DialogHeader>
+        <DialogTitle className="text-2xl">{t('onboarding.step4Title')}</DialogTitle>
+        <DialogDescription className="text-base leading-6">{t('onboarding.step4Body')}</DialogDescription>
+      </DialogHeader>
+      <ul className="grid gap-2 rounded-xl border border-line bg-card px-4 py-3 text-base text-ink">
+        {items.map((item) => (
+          <li key={item} className="flex items-center gap-2">
+            <Check className="size-4 shrink-0 text-success" aria-hidden />
+            {item}
+          </li>
+        ))}
+      </ul>
+      <p className="text-sm leading-5 text-muted-text">{t('onboarding.step4Later')}</p>
+      <WizardFooter>
+        <Button asChild size="lg" className="h-12 w-full text-base">
+          <Link href="/recipes" onClick={close} data-testid="onboarding-connect-agent">
+            {t('onboarding.step4Cta')}
+          </Link>
+        </Button>
+        <SkipButton labelKey="onboarding.skipLater" />
+      </WizardFooter>
+    </>
   );
 }
 
@@ -64,50 +175,54 @@ export function WizardFinishStep() {
   if (accountsQuery.isPending) {
     return (
       <DialogHeader>
-        <DialogTitle className="text-2xl">{t('onboarding.step2Loading')}</DialogTitle>
+        <DialogTitle className="text-2xl">{t('onboarding.step5Title')}</DialogTitle>
         <DialogDescription className="text-base leading-6" role="status">
-          {t('onboarding.step2Body')}
+          {t('onboarding.step2Loading')}
         </DialogDescription>
       </DialogHeader>
     );
-  }
-
-  let title = t('onboarding.step4MissingTitle');
-  let body = t('onboarding.step4MissingBody');
-  if (hasAccount) {
-    title = t('onboarding.step4Title');
-    body = t('onboarding.step4Body');
-  }
-  if (unknown) {
-    title = t('onboarding.step4UnknownTitle');
-    body = t('onboarding.step4UnknownBody');
   }
 
   return (
     <>
       <DialogHeader>
         <DialogTitle className="text-2xl" data-testid="onboarding-finish-title">
-          {title}
+          {t('onboarding.step5Title')}
         </DialogTitle>
-        <DialogDescription className="text-base leading-6">{body}</DialogDescription>
+        <DialogDescription className="text-base leading-6">{t('onboarding.step5Body')}</DialogDescription>
       </DialogHeader>
-      {hasAccount ? (
-        <ul className="grid gap-2 text-sm">
-          <li className="flex items-center gap-1.5 font-semibold text-success">
+      <ul className="grid gap-2 text-sm">
+        {hasAccount ? (
+          <li className="flex items-center gap-1.5 rounded-xl bg-success-soft px-3 py-2 font-semibold text-success">
             <Check className="size-4 shrink-0" aria-hidden />
-            {t('onboarding.step4AccountReady', { providers: labels.join(', ') })}
+            {t('onboarding.step5AccountReady', { providers: labels.join(', ') })}
           </li>
-        </ul>
-      ) : null}
-      {hasAccount ? (
-        <p className="text-sm text-muted-text">
-          {t('onboarding.step4AssistantLater')}{' '}
-          <Link href={CREATE_POSTS_HREF} target="_blank" rel="noreferrer" className="font-semibold underline">
-            {t('onboarding.step4AssistantSetup')}
-            <ExternalLink className="ml-1 inline size-3.5" aria-hidden />
-          </Link>
-        </p>
-      ) : null}
+        ) : (
+          <li className="flex items-center gap-1.5 rounded-xl bg-warning-soft px-3 py-2 font-semibold text-ink-soft">
+            <TriangleAlert className="size-4 shrink-0" aria-hidden />
+            {unknown ? t('onboarding.step5AccountUnknown') : t('onboarding.step5AccountMissing')}
+          </li>
+        )}
+        <li className="flex items-center gap-1.5 rounded-xl bg-sunken px-3 py-2 text-ink-soft">
+          <Circle className="size-4 shrink-0" aria-hidden />
+          {t('onboarding.step5NextPost')}
+        </li>
+        <li className="flex items-center gap-1.5 rounded-xl bg-sunken px-3 py-2 text-ink-soft">
+          <Circle className="size-4 shrink-0" aria-hidden />
+          {t('onboarding.step5NextAgent')}
+        </li>
+      </ul>
+      <p className="text-sm leading-5 text-muted-text">{t('onboarding.step5ApprovalNote')}</p>
+      <a
+        href={GITHUB_URL}
+        target="_blank"
+        rel="noreferrer"
+        data-testid="onboarding-github-star"
+        className="flex items-center gap-2 rounded-xl border border-line bg-card px-4 py-3 text-sm font-semibold text-ink underline-offset-4 hover:underline"
+      >
+        <Star className="size-4 shrink-0" aria-hidden />
+        {t('onboarding.step5OpenSource')}
+      </a>
       {unknown ? (
         <div className="flex items-center justify-between gap-2 rounded-xl bg-sunken px-3 py-2 text-sm text-ink-soft">
           <span>{t('accounts.loadError')}</span>
@@ -122,32 +237,32 @@ export function WizardFinishStep() {
           </Button>
         </div>
       ) : null}
-      {hasAccount ? (
-        <CommunityLinks
-          whatsappUrl={whatsappUrl(t('pricing.whatsappHelp'))}
-          discordUrl={DISCORD_INVITE_URL}
-          githubUrl={GITHUB_URL}
-        />
-      ) : null}
-      <WizardFooter showBack={hasAccount || unknown}>
+      <WizardFooter>
         {hasAccount || unknown ? (
-          <Button type="button" size="lg" className="h-12 w-full text-base" onClick={close}>
-            {t('onboarding.startPublishing')}
+          <Button asChild size="lg" className="h-12 w-full text-base">
+            <Link href="/posts/new" onClick={close}>
+              {t('onboarding.startPublishing')}
+            </Link>
           </Button>
         ) : (
           <>
-            <Button type="button" size="lg" className="h-12 w-full text-base" onClick={close}>
-              {t('onboarding.step4DoLater')}
+            <Button
+              type="button"
+              size="lg"
+              className="h-12 w-full text-base"
+              onClick={() => goTo(2)}
+              data-testid="onboarding-connect-account-again"
+            >
+              {t('onboarding.step5ConnectAccount')}
             </Button>
             <Button
               type="button"
               variant="ghost"
               size="sm"
               className="mt-1 h-10 w-full text-muted-text"
-              onClick={() => goTo(1)}
-              data-testid="onboarding-connect-account-again"
+              onClick={close}
             >
-              {t('onboarding.step4ConnectAccount')}
+              {t('onboarding.step5DoLater')}
             </Button>
           </>
         )}

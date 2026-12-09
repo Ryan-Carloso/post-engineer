@@ -99,14 +99,14 @@ describe('i18n dictionaries', () => {
     expect(enDictionary.onboarding.step2Body).toMatch(/one network/);
     expect(ptDictionary.onboarding.step2Body).not.toMatch(/MCP/);
     expect(enDictionary.onboarding.step2Body).not.toMatch(/MCP/);
-    expect(ptDictionary.onboarding.step4Body).toMatch(/estrela no GitHub/);
-    expect(enDictionary.onboarding.step4Body).toMatch(/star on GitHub/);
-    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 2');
-    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 2');
+    expect(ptDictionary.onboarding.step5OpenSource).toBe('É open source. Curtiu? Dê uma estrela no GitHub.');
+    expect(enDictionary.onboarding.step5OpenSource).toBe('It is open source. Like it? Star it on GitHub.');
+    expect(ptDictionary.onboarding.stepOf).toBe('Passo {step} de 5');
+    expect(enDictionary.onboarding.stepOf).toBe('Step {step} of 5');
     expect(ptDictionary.onboarding.skip).toBe('Faço isso depois');
     expect(enDictionary.onboarding.skip).toBe("I'll do this later");
-    expect(ptDictionary.onboarding.step4MissingTitle).toBe('Você pode conectar depois');
-    expect(enDictionary.onboarding.step4MissingTitle).toBe('You can connect later');
+    expect(ptDictionary.onboarding.step1Body).toBe('Você traz o vídeo. Nós agendamos nas contas que você conectar.');
+    expect(enDictionary.onboarding.step1Body).toBe('You bring the video. We schedule it to the accounts you connect.');
   });
 });
 

@@ -124,9 +124,9 @@ describe('useOnboardingWizardStore', () => {
   });
 
   it('never advances past the last step', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 5 });
     useOnboardingWizardStore.getState().next();
-    expect(useOnboardingWizardStore.getState().step).toBe(2);
+    expect(useOnboardingWizardStore.getState().step).toBe(5);
   });
 
   it('goes back without leaving the wizard or going below step 1', () => {
@@ -143,7 +143,7 @@ describe('useOnboardingWizardStore', () => {
     useOnboardingWizardStore.getState().goTo(2);
     expect(useOnboardingWizardStore.getState().step).toBe(2);
     useOnboardingWizardStore.getState().goTo(99);
-    expect(useOnboardingWizardStore.getState().step).toBe(2);
+    expect(useOnboardingWizardStore.getState().step).toBe(5);
     useOnboardingWizardStore.getState().goTo(0);
     expect(useOnboardingWizardStore.getState().step).toBe(1);
     useOnboardingWizardStore.getState().goTo(Number.NaN);
