@@ -15,11 +15,19 @@ vi.mock('@/lib/api', () => ({
   useUpdateSlotMutation: () => updateState,
 }));
 
+const retryState = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false }));
+vi.mock('@/lib/api-approval', () => ({
+  useRetrySlotMutation: () => retryState,
+}));
+
 import { DescriptionSection } from '../description-section';
 
 describe('DescriptionSection', () => {
   beforeEach(() => {
     updateState.mutate.mockReset();
+    retryState.mutate.mockReset();
+    retryState.isPending = false;
+    retryState.isError = false;
     updateState.isPending = false;
     updateState.isError = false;
   });
@@ -69,6 +77,26 @@ describe('DescriptionSection', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'posts.editDescription' }));
     expect(screen.getByRole('textbox')).toHaveValue('');
+  });
+
+  it('swaps Save for Try again in the same spot once a failed post description changes', () => {
+    updateState.mutate.mockImplementation((_vars: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
+    retryState.mutate.mockImplementation((_id: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
+    render(<DescriptionSection description="Current copy" slotId="slot-1" canEdit retryAfterSave />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'posts.editDescription' }));
+    expect(screen.getByRole('button', { name: 'posts.save' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
+
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Fixed copy' } });
+    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
+
+    expect(updateState.mutate).toHaveBeenCalledWith(
+      { slotId: 'slot-1', description: 'Fixed copy' },
+      expect.anything(),
+    );
+    expect(retryState.mutate).toHaveBeenCalledWith('slot-1', expect.anything());
   });
 
   it('hides the editor when the post cannot be edited', () => {

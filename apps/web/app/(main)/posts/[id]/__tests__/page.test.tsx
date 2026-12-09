@@ -39,9 +39,10 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
   return { ...actual, useIsMutating: mockIsMutating };
 });
 
+const retrySlotState = vi.hoisted(() => ({ mutate: vi.fn(), isPending: false, isError: false }));
 vi.mock('@/lib/api-approval', () => ({
   useApproveSlotMutation: vi.fn(),
-  useRetrySlotMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+  useRetrySlotMutation: () => retrySlotState,
   RETRY_SLOT_MUTATION_KEY: ['retry-slot'],
 }));
 
@@ -248,6 +249,10 @@ function mockMutations() {
 }
 
 beforeEach(() => {
+  retrySlotState.mutate.mockReset();
+  retrySlotState.mutate.mockImplementation((_id: unknown, options?: { onSuccess?: () => void }) => options?.onSuccess?.());
+  retrySlotState.isPending = false;
+  retrySlotState.isError = false;
   mockIsMutating.mockReturnValue(0);
   vi.clearAllMocks();
   vi.mocked(useI18n).mockReturnValue({ t: mockT, locale: 'en', setLocale: vi.fn() });
@@ -557,14 +562,54 @@ describe('PostDetailPage', () => {
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
   });
 
-  it('offers Try again on a failed slot and disables Delete while a retry runs', () => {
+  it('offers no Try again on an unchanged failed slot and disables Delete while a retry runs', () => {
     mockIsMutating.mockReturnValue(1);
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
     render(<DetailPage />);
 
-    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeDisabled();
+  });
+
+  it('swaps Save for Try again in the title editor once a failed title changes, then saves and retries', async () => {
+    mockQueries({ slot: FAILED_PAYLOAD });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    expect(screen.getByRole('button', { name: 'posts.save' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
+
+    const textarea = screen.getByLabelText('posts.titleLabel');
+    await user.clear(textarea);
+    await user.type(textarea, 'Fixed title');
+    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
+
+    const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
+    expect(mutate).toHaveBeenCalledWith({ slotId: 'r2', title: 'Fixed title' }, expect.anything());
+    expect(retrySlotState.mutate).toHaveBeenCalledWith('r2', expect.anything());
+  });
+
+  it('swaps Save for Try again in the first-comment editor once a failed comment changes', async () => {
+    mockQueries({ slot: slotPayload({ id: 'r2', status: 'failed', title: 'Failed topic', error: 'Upload failed', retry: 'available', firstComment: 'Old comment' }) });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    expect(screen.getByRole('button', { name: 'posts.save' })).toBeInTheDocument();
+    const textarea = screen.getByDisplayValue('Old comment');
+    await user.clear(textarea);
+    await user.type(textarea, 'Fixed comment');
+    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
+
+    const mutate = vi.mocked(useUpdateFirstCommentMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
+    expect(mutate).toHaveBeenCalledWith({ slotId: 'r2', firstComment: 'Fixed comment' }, expect.anything());
+    expect(retrySlotState.mutate).toHaveBeenCalledWith('r2', expect.anything());
   });
 
   it('offers replace media when the failure left expired media', () => {

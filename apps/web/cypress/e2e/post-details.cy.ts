@@ -240,13 +240,13 @@ describe('Failed post recovery', () => {
     );
     cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
 
-    cy.contains('button', /Tentar de novo|Try again/).scrollIntoView().should('be.visible');
+    cy.contains('button', /Tentar de novo|Try again/).should('not.exist');
     cy.contains('button', /Editar primeiro comentário|Edit first comment/).scrollIntoView().click();
+    cy.contains('button', /Salvar|Save/).should('be.visible');
     cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
-    cy.contains('button', /Salvar|Save/).click();
-    cy.wait('@updateComment').its('request.body').should('deep.equal', { firstComment: 'Fixed E2E comment' });
-
+    cy.contains('button', /Salvar|Save/).should('not.exist');
     cy.contains('button', /Tentar de novo|Try again/).click();
+    cy.wait('@updateComment').its('request.body').should('deep.equal', { firstComment: 'Fixed E2E comment' });
     cy.wait('@retry');
   });
 

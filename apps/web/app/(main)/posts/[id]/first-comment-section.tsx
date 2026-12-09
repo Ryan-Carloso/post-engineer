@@ -12,6 +12,7 @@ import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { providerLabel } from '@/lib/publish-user-notice';
 import { INPUT_CLASS } from '@/lib/ui';
+import { SaveOrRetryButton } from './save-or-retry-button';
 
 const EMPTY_PROVIDERS: readonly string[] = [];
 
@@ -50,12 +51,14 @@ export const FirstCommentSection = ({
   warnings,
   canEdit,
   providers = EMPTY_PROVIDERS,
+  retryAfterSave = false,
 }: {
   slotId: string;
   firstComment: string | null;
   warnings: readonly FirstCommentOutcomeWarning[];
   canEdit: boolean;
   providers?: readonly string[];
+  retryAfterSave?: boolean;
 }) => {
   const { t } = useI18n();
   const update = useUpdateFirstCommentMutation();
@@ -66,11 +69,11 @@ export const FirstCommentSection = ({
     (COMMENT_PROVIDERS as readonly string[]).includes(provider),
   );
   const blank = draft.trim() === '';
-  const handleSave = (): void => {
+  const handleSave = (onSuccess: () => void): void => {
     if (required && blank) return;
     update.mutate(
       { slotId, firstComment: blank ? null : draft.trim() },
-      { onSuccess: () => setEditing(false) },
+      { onSuccess },
     );
   };
 
@@ -99,10 +102,16 @@ export const FirstCommentSection = ({
           {update.isError && (
             <p className="mt-2 text-sm text-destructive" role="alert">{t('posts.firstCommentSaveError')}</p>
           )}
-          <div className="mt-2 flex gap-2">
-            <Button type="button" size="sm" onClick={handleSave} disabled={update.isPending || (required && blank)}>
-              {t('posts.save')}
-            </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <SaveOrRetryButton
+              slotId={slotId}
+              dirty={draft.trim() !== (firstComment === null ? '' : firstComment).trim()}
+              retryAfterSave={retryAfterSave}
+              savePending={update.isPending}
+              saveDisabled={required && blank}
+              onSave={handleSave}
+              onDone={() => setEditing(false)}
+            />
             <Button
               type="button"
               size="sm"

@@ -55,6 +55,51 @@ function latestDailyMetrics(daily: PostDailyMetric[]): PostDailyMetric[] {
 
 const EMPTY_DAILY: PostDailyMetric[] = [];
 
+const pillClassName = (selected: boolean): string =>
+  cn(
+    'flex h-9 items-center justify-center rounded-full text-[13px] font-bold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
+    selected ? 'bg-[#38a8f8] text-black' : 'bg-muted text-primary hover:bg-sunken',
+  );
+
+export const MetricsDayPills = ({
+  windows,
+  selected,
+  onSelect,
+}: {
+  windows: readonly MetricsWindow[];
+  selected: MetricsWindow;
+  onSelect?: (window: MetricsWindow) => void;
+}) => {
+  const { t } = useI18n();
+  return (
+    <div
+      className="grid grid-cols-3 gap-1.5"
+      role={onSelect === undefined ? undefined : 'tablist'}
+      aria-label={onSelect === undefined ? undefined : t('posts.metricsWindows')}
+      aria-hidden={onSelect === undefined ? true : undefined}
+    >
+      {windows.map((window) =>
+        onSelect === undefined ? (
+          <span key={window} className={pillClassName(window === selected)}>
+            {t(WINDOW_LABEL_KEY[window])}
+          </span>
+        ) : (
+          <button
+            key={window}
+            type="button"
+            role="tab"
+            aria-selected={window === selected}
+            onClick={() => onSelect(window)}
+            className={pillClassName(window === selected)}
+          >
+            {t(WINDOW_LABEL_KEY[window])}
+          </button>
+        ),
+      )}
+    </div>
+  );
+};
+
 const WINDOW_HOURS: Record<MetricsWindow, number> = {
   '24h': 24,
   '7d': 168,
@@ -103,25 +148,11 @@ export function PostMetricsSection({
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
       <h2 className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</h2>
       <div className="mt-3">
-        <div className="grid grid-cols-3 gap-1" role="tablist" aria-label={t('posts.metricsWindows')}>
-          {windows.map((window) => (
-            <button
-              key={window.window}
-              type="button"
-              role="tab"
-              aria-selected={window.window === current.window}
-              onClick={() => setSelected(window.window)}
-              className={cn(
-                'rounded-full py-1.5 text-xs font-bold',
-                window.window === current.window
-                  ? 'bg-sky-400 text-black'
-                  : 'bg-secondary text-primary',
-              )}
-            >
-              {t(WINDOW_LABEL_KEY[window.window])}
-            </button>
-          ))}
-        </div>
+        <MetricsDayPills
+          windows={windows.map((window) => window.window)}
+          selected={current.window}
+          onSelect={setSelected}
+        />
       </div>
       {!anyCollected && chartPoints.length === 0 && (
         <div className="mt-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm text-primary">
@@ -153,7 +184,7 @@ export function PostMetricsSection({
                   width={barWidth}
                   height={barHeight}
                   rx="3"
-                  className="fill-sky-400"
+                  className="fill-[#38a8f8]"
                 >
                   <title>{`${formatChartDate(point.date)}: ${formatNumber(point.views)}`}</title>
                 </rect>

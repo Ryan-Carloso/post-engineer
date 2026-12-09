@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { useUpdateSlotMutation } from '@/lib/api';
 import { DESCRIPTION_MAX_LENGTH } from '@/lib/post-composer/compose';
 import { useI18n } from '@/lib/i18n/provider';
+import { SaveOrRetryButton } from './save-or-retry-button';
 
 const draftFrom = (description: string | null): string => (description === null ? '' : description);
 
@@ -13,10 +14,12 @@ export const DescriptionSection = ({
   description,
   slotId,
   canEdit = false,
+  retryAfterSave = false,
 }: {
   description: string | null;
   slotId?: string;
   canEdit?: boolean;
+  retryAfterSave?: boolean;
 }) => {
   const { t } = useI18n();
   const update = useUpdateSlotMutation();
@@ -24,11 +27,11 @@ export const DescriptionSection = ({
   const [draft, setDraft] = useState(draftFrom(description));
   const text = description?.trim() ? description : null;
 
-  const handleSave = (): void => {
+  const handleSave = (onSuccess: () => void): void => {
     if (slotId === undefined) return;
     update.mutate(
       { slotId, description: draft.trim() },
-      { onSuccess: () => setEditing(false) },
+      { onSuccess },
     );
   };
 
@@ -49,15 +52,16 @@ export const DescriptionSection = ({
           {update.isError && (
             <p className="mt-2 text-sm text-destructive" role="alert">{t('posts.descriptionSaveError')}</p>
           )}
-          <div className="mt-2 flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSave}
-              disabled={update.isPending || draft.trim() === ''}
-            >
-              {t('posts.save')}
-            </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <SaveOrRetryButton
+              slotId={slotId ?? ''}
+              dirty={draft.trim() !== draftFrom(description).trim()}
+              retryAfterSave={retryAfterSave}
+              savePending={update.isPending}
+              saveDisabled={draft.trim() === ''}
+              onSave={handleSave}
+              onDone={() => setEditing(false)}
+            />
             <Button
               type="button"
               size="sm"

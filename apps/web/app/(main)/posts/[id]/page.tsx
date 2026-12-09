@@ -22,7 +22,8 @@ import { PublishedEmbed } from './published-embed';
 import { MediaUnavailable } from './media-unavailable';
 import { YoutubeThumbnail } from './youtube-thumbnail';
 import { ScriptSection } from './script-section';
-import { PostMetricsSection } from './post-metrics-section';
+import { MetricsDayPills, PostMetricsSection } from './post-metrics-section';
+import { SaveOrRetryButton } from './save-or-retry-button';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
@@ -291,12 +292,13 @@ export const SlotDetail = ({
     (updateTitle.isError ? updateTitle.error?.message : null) ??
     (deleteSlot.isError ? deleteSlot.error?.message : null);
 
-  const handleSave = (): void => {
+  const handleSave = (onSuccess: () => void): void => {
     updateTitle.mutate(
       { slotId: slot.id, title: titleDraft },
-      { onSuccess: () => setEditing(false) },
+      { onSuccess },
     );
   };
+  const retryAfterSave = slot.status === 'failed' && slot.retry === 'available';
 
   const handleDelete = (): void => {
     if (!armed) {
@@ -310,17 +312,17 @@ export const SlotDetail = ({
   const failureNode = (
     <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
   );
-  const descriptionNode = <DescriptionSection description={slot.description} slotId={slot.id} canEdit={canEdit} />;
+  const descriptionNode = <DescriptionSection description={slot.description} slotId={slot.id} canEdit={canEdit} retryAfterSave={retryAfterSave} />;
   const firstCommentNode = (
-    <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} providers={providers} />
+    <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} providers={providers} retryAfterSave={retryAfterSave} />
   );
   const metricsNode = slot.status === 'published'
     ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} />
     : (
       <section aria-label={t('posts.metricsTitle')}>
         <p className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</p>
-        <div className="mt-3 grid grid-cols-3 gap-1" aria-hidden>
-          {['1D', '7D', '28D'].map((label) => <span key={label} className={`rounded-full py-1.5 text-center text-xs font-bold ${label === '7D' ? 'bg-sky-400 text-black' : 'bg-secondary text-primary'}`}>{label}</span>)}
+        <div className="mt-3">
+          <MetricsDayPills windows={['24h', '7d', '28d']} selected="7d" />
         </div>
         <p className="py-8 text-center text-sm text-muted-foreground">{t('posts.metricsNotPublished')}</p>
         <div className="border-t border-line pt-2 text-center text-xs tracking-[0.9em] text-muted-foreground" aria-hidden>S T Q Q S S D</div>
@@ -360,15 +362,16 @@ export const SlotDetail = ({
             rows={3}
             className="w-full rounded-xl border border-input px-3 py-2 text-sm text-primary focus:border-primary focus:outline-none"
           />
-          <div className="mt-2 flex gap-2">
-            <Button
-              type="button"
-              size="sm"
-              onClick={handleSave}
-              disabled={updateTitle.isPending || titleDraft.trim() === ''}
-            >
-              {t('posts.save')}
-            </Button>
+          <div className="mt-2 flex flex-wrap gap-2">
+            <SaveOrRetryButton
+              slotId={slot.id}
+              dirty={titleDraft.trim() !== (slot.title === null ? '' : slot.title).trim()}
+              retryAfterSave={retryAfterSave}
+              savePending={updateTitle.isPending}
+              saveDisabled={titleDraft.trim() === ''}
+              onSave={handleSave}
+              onDone={() => setEditing(false)}
+            />
             <Button
               type="button"
               size="sm"

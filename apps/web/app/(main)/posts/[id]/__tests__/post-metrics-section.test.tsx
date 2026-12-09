@@ -29,6 +29,18 @@ const EMPTY = [
 ];
 
 describe('PostMetricsSection', () => {
+  it('renders clean Penpot-style day pills with no offset focus outline', () => {
+    render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
+    const selected = screen.getByRole('tab', { name: 'posts.metricsRange1d' });
+    const unselected = screen.getByRole('tab', { name: 'posts.metricsRange7d' });
+    expect(selected.className).toContain('h-9');
+    expect(selected.className).toContain('bg-[#38a8f8]');
+    expect(selected.className).toContain('focus:outline-none');
+    expect(unselected.className).toContain('h-9');
+    expect(unselected.className).toContain('bg-muted');
+    expect(selected.parentElement?.className).toContain('gap-1.5');
+  });
+
   it('shows the due date of each empty window, never a dateless not-collected', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');

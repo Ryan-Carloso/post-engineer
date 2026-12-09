@@ -157,21 +157,25 @@ export function PostFailureNotice({
           {retry === 'available' ? (
             <>
               <p className="mt-2 text-xs text-ink-soft">{t('posts.retryKeptHint', { days: FAILED_MEDIA_RETENTION_DAYS })}</p>
-              <Button
-                type="button"
-                size="sm"
-                className="mt-3"
-                data-testid="detail-retry"
-                onClick={() => retryMutation.mutate(slotId)}
-                disabled={retryMutation.isPending}
-              >
-                <RotateCcw className="size-4" aria-hidden />
-                {t('posts.retryButton')}
-              </Button>
-              {retryMutation.isError && (
-                <p className="mt-2 text-sm text-destructive" role="alert">
-                  {t('posts.retryError')}
-                </p>
+              {partial && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="mt-3"
+                    data-testid="detail-retry"
+                    onClick={() => retryMutation.mutate(slotId)}
+                    disabled={retryMutation.isPending}
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t('posts.retryButton')}
+                  </Button>
+                  {retryMutation.isError && (
+                    <p className="mt-2 text-sm text-destructive" role="alert">
+                      {t('posts.retryError')}
+                    </p>
+                  )}
+                </>
               )}
             </>
           ) : (
