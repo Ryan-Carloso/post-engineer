@@ -122,7 +122,7 @@ describe('Post details page', () => {
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
 
-    cy.contains('button', /Editar publicação|Edit post/).scrollIntoView().should('be.visible').click();
+    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().should('be.visible').click();
     cy.get('textarea').clear().type('Updated E2E title');
     cy.contains('button', /Salvar|Save/).click();
 
