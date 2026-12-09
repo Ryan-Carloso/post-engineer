@@ -147,7 +147,7 @@ function renderWizard({
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   vi.stubGlobal(
     'fetch',
-    vi.fn(async (input: RequestInfo | URL) => {
+    vi.fn(async () => {
       return { ok: true, json: async () => ({ authenticated: true, accounts }) } as Response;
     }),
   );
@@ -738,7 +738,7 @@ describe('OnboardingWizard finish screen', () => {
   it('does not send the person back to connect when the account read fails', async () => {
     vi.stubGlobal(
       'fetch',
-      vi.fn(async (input: RequestInfo | URL) => {
+      vi.fn(async () => {
         return { ok: false, status: 500, json: async () => ({}) } as Response;
       }),
     );
