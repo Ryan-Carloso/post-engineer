@@ -343,7 +343,7 @@ jobs:
         with:
           name: coverage-cypress
           path: apps/web/coverage/lcov.info
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
   supabase-migrations:
@@ -626,7 +626,7 @@ jobs:
         with:
           name: coverage-mutation
           path: apps/web/reports/mutation/mutation.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 7
 
   ui-coverage-gates:
@@ -636,6 +636,7 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
+      actions: read
     needs: [web, cypress, ui-mutation]
     if: always() && github.event_name == 'pull_request' && !cancelled()
     defaults:
@@ -672,7 +673,8 @@ jobs:
           mkdir -p /tmp/ui-gates/vitest /tmp/ui-gates/cypress /tmp/ui-gates/mutation
           gh run download "${{ github.run_id }}" -n coverage-vitest -D /tmp/ui-gates/vitest || echo "coverage-vitest artifact not found"
           gh run download "${{ github.run_id }}" -n coverage-cypress -D /tmp/ui-gates/cypress || echo "coverage-cypress artifact not found"
-          gh run download "${{ github.run_id }}" -n coverage-mutation -D /tmp/ui-gates/mutation || echo "coverage-mutation artifact not found"
+          gh run download "${{ github.run_id }}" -n coverage-mutation -D /tmp/ui-gates/mutation
+          test -f /tmp/ui-gates/mutation/mutation.json || { echo "::error::coverage-mutation artifact missing; the mutation gate cannot be evaluated."; exit 1; }
           find /tmp/ui-gates -type f | head -20
 
       - name: Evaluate gates

@@ -315,7 +315,7 @@ jobs:
         id: vibe
         if: steps.check.outputs.has_mistral_key == 'true'
         continue-on-error: true
-        timeout-minutes: 15
+        timeout-minutes: 20
         env:
           MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -342,14 +342,15 @@ jobs:
             echo
             echo "Answer directly from the diff above. Do not use tools."
           } > vibe-prompt.md
+          printf '%s\n' "You are a code reviewer. You have no tools available in this session and must not attempt any tool call. Answer directly in text from the prompt content only." > vibe-system.md
           vibe_status=1
           for attempt in 1 2 3; do
-            if timeout 660 vibe --prompt-file vibe-prompt.md \
+            if timeout 300 vibe --prompt-file vibe-prompt.md --system-prompt-file vibe-system.md \
               --model deepseek-v4-1-flash-1017 \
               --max-price 0.50 \
               --max-turns 5 \
               --thinking low \
-              --time-limit 600 \
+              --time-limit 240 \
               --enabled-tools read_file \
               --output json > vibe.json 2> vibe-stderr.txt \
               && python3 .github/scripts/extract-vibe-review.py vibe.json review.md; then
