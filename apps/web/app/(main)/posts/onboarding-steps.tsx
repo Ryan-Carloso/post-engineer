@@ -12,6 +12,7 @@ import { useOnboardingWizardStore } from '@/lib/onboarding-wizard';
 import { GITHUB_URL } from '@/lib/public-links';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
+import { NEW_POST_HREF } from './day-section';
 
 export function WizardFooter({ children, showBack = true }: { children: ReactNode; showBack?: boolean }) {
   const { t } = useI18n();
@@ -109,7 +110,7 @@ export function WizardFirstPostStep() {
       </div>
       <WizardFooter>
         <Button asChild size="lg" className="h-12 w-full text-base">
-          <Link href="/posts/new" onClick={close} data-testid="onboarding-first-post">
+          <Link href={NEW_POST_HREF} onClick={close} data-testid="onboarding-first-post">
             {t('onboarding.step3Cta')}
           </Link>
         </Button>
@@ -240,7 +241,7 @@ export function WizardFinishStep() {
       <WizardFooter>
         {hasAccount || unknown ? (
           <Button asChild size="lg" className="h-12 w-full text-base">
-            <Link href="/posts/new" onClick={close}>
+            <Link href={NEW_POST_HREF} onClick={close}>
               {t('onboarding.startPublishing')}
             </Link>
           </Button>
