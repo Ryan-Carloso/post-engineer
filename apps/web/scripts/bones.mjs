@@ -52,6 +52,18 @@ function registrySource(files, config) {
   ].join('\n');
 }
 
+function compactBones() {
+  for (const file of readdirSync(bonesDir).filter((name) => name.endsWith('.bones.json'))) {
+    const filePath = path.join(bonesDir, file);
+    const data = JSON.parse(readFileSync(filePath, 'utf8'));
+    if (data.breakpoints === undefined) continue;
+    const lines = Object.entries(data.breakpoints).map(
+      ([width, breakpoint]) => `    ${JSON.stringify(String(width))}: ${JSON.stringify(breakpoint)}`,
+    );
+    writeFileSync(filePath, `{\n  "breakpoints": {\n${lines.join(',\n')}\n  }\n}\n`);
+  }
+}
+
 function writeRegistry(config) {
   const files = readdirSync(bonesDir)
     .filter((file) => file.endsWith('.bones.json'))
@@ -82,4 +94,5 @@ if (!registryOnly) {
   }
 }
 
+compactBones();
 writeRegistry(config);
