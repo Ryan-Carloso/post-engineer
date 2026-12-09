@@ -13,6 +13,8 @@ import {
   ListSchedulesShape,
   RetrySlotSchema,
   RetrySlotShape,
+  ReplaceSlotMediaSchema,
+  ReplaceSlotMediaShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 } from './schedule-shapes.js';
@@ -34,6 +36,8 @@ export {
   PublishVideoDirectShape,
   RetrySlotSchema,
   RetrySlotShape,
+  ReplaceSlotMediaSchema,
+  ReplaceSlotMediaShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 };
@@ -211,6 +215,17 @@ export async function handleRetrySlot(
     () => client.retrySlot(args.slotId),
     'retrying slot',
     `Slot ${args.slotId} queued for a retry: the accounts that failed publish again shortly`
+  );
+}
+
+export async function handleReplaceSlotMedia(
+  client: PostEngineerClient,
+  args: z.infer<typeof ReplaceSlotMediaSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.replaceSlotMedia(args.slotId, args.uploadId),
+    'replacing slot media',
+    `Slot ${args.slotId} now uses the new upload and is queued again as ready`
   );
 }
 

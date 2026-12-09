@@ -59,8 +59,6 @@ export const FirstCommentSection = ({
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(firstComment ?? '');
 
-  if (firstComment === null && !canEdit && warnings.length === 0) return null;
-
   const handleSave = (): void => {
     update.mutate(
       { slotId, firstComment: draft.trim() === '' ? null : draft.trim() },

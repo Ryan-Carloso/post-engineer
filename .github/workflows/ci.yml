@@ -50,7 +50,7 @@ jobs:
           node-version: '22'
 
       - name: Test CI policy and reporting scripts
-        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
+        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
 
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
@@ -329,33 +329,8 @@ jobs:
           fail_ci_if_error: true
           verbose: true
 
-  publish-cypress-screenshots:
-    needs: [ci-change-detection, cypress]
-    if: ${{ always() && github.event_name == 'pull_request' && needs.ci-change-detection.outputs.cypress != 'false' && github.event.pull_request.head.repo.full_name == github.repository }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      actions: read
-      contents: read
-      pull-requests: write
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: '22'
-
-      - name: Add before/after Cypress screenshot links to the PR
-        env:
-          GITHUB_API_URL: ${{ github.api_url }}
-          GITHUB_REPOSITORY: ${{ github.repository }}
-          GITHUB_RUN_ID: ${{ github.run_id }}
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node .github/scripts/cypress-ui-screenshots/comment.mjs
-
       - name: Upload Cypress coverage for UI gates
+        if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: coverage-cypress

@@ -111,6 +111,10 @@ function fillText(): void {
   fireEvent.change(screen.getByLabelText('composer.descriptionLabel'), {
     target: { value: 'A short vlog.' },
   });
+  const firstComment = screen.queryByLabelText('composer.firstCommentLabel');
+  if (firstComment !== null) {
+    fireEvent.change(firstComment, { target: { value: 'First!' } });
+  }
 }
 
 function fillTags(): void {

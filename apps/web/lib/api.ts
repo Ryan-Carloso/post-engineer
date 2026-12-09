@@ -277,15 +277,23 @@ export function useScheduleStatusQuery(limit?: number) {
 }
 
 export async function updateSlotTitle(slotId: string, title: string): Promise<string> {
+  const fields = await updateSlotFields(slotId, { title });
+  return fields.title ?? title;
+}
+
+async function updateSlotFields(
+  slotId: string,
+  fields: { title?: string; description?: string },
+): Promise<{ title?: string; description?: string }> {
   const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}`, {
     method: 'PATCH',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ title }),
+    body: JSON.stringify(fields),
   });
   if (!response.ok) await throwForBadResponse(response, 'Failed to update slot');
-  const data = await parseJsonBody<{ success: boolean; title?: string; error?: string }>(response);
+  const data = await parseJsonBody<{ success: boolean; title?: string; description?: string; error?: string }>(response);
   if (!data?.success) throw new Error(data?.error ?? 'Failed to update slot');
-  return data.title ?? title;
+  return { title: data.title, description: data.description };
 }
 
 export async function deleteSlot(slotId: string): Promise<void> {
@@ -300,8 +308,8 @@ export async function deleteSlot(slotId: string): Promise<void> {
 export function useUpdateSlotMutation() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ slotId, title }: { slotId: string; title: string }) =>
-      updateSlotTitle(slotId, title),
+    mutationFn: ({ slotId, title, description }: { slotId: string; title?: string; description?: string }) =>
+      updateSlotFields(slotId, { title, description }),
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
       void queryClient.invalidateQueries({ queryKey: ['post-detail', variables.slotId] });

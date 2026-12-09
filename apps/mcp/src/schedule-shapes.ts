@@ -81,3 +81,20 @@ export const RetrySlotShape = {
 };
 
 export const RetrySlotSchema = z.object(RetrySlotShape);
+
+export const ReplaceSlotMediaShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The failed or expired slot whose media is gone or rejected. Only a failed or expired post can have its media replaced; the new media queues the slot again as ready.',
+    ),
+  uploadId: z
+    .string()
+    .min(1, 'uploadId is required')
+    .describe(
+      'The finished upload ID of the new video, returned by publish_video (create_upload then complete_upload). A 409 means the upload was already used by another slot.',
+    ),
+};
+
+export const ReplaceSlotMediaSchema = z.object(ReplaceSlotMediaShape);

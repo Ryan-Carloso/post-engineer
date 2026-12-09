@@ -1,4 +1,5 @@
 import {
+  COMMENT_PROVIDERS,
   IMAGE_PROVIDERS,
   SOCIAL_PROVIDERS,
   isImageProvider,
@@ -50,6 +51,7 @@ export type ComposerField =
   | 'title'
   | 'description'
   | 'tags'
+  | 'firstComment'
   | 'board'
   | 'schedule';
 
@@ -64,6 +66,7 @@ type ComposerIssueKey =
   | 'composer.validationDescription'
   | 'composer.validationDescriptionLong'
   | 'composer.validationTags'
+  | 'composer.validationFirstComment'
   | 'composer.validationBoard'
   | 'composer.validationPinterestSingle'
   | 'composer.validationSchedule'
@@ -203,6 +206,17 @@ export const TIMEZONES: readonly string[] = (() => {
   }
 })();
 
+function collectFirstCommentIssue(
+  issues: ComposerIssue[],
+  providers: readonly SocialProvider[],
+  draft: ComposerDraft,
+): void {
+  const needsOne = providers.some((provider) => (COMMENT_PROVIDERS as readonly string[]).includes(provider));
+  if (needsOne && draft.firstComment.trim() === '') {
+    issues.push({ field: 'firstComment', key: 'composer.validationFirstComment' });
+  }
+}
+
 function effectiveAccounts(
   draft: ComposerDraft,
   bound: Record<SocialProvider, string[]> | null,
@@ -275,6 +289,8 @@ export function buildSubmission(
       vars: { count: DESCRIPTION_MAX_LENGTH },
     });
   }
+
+  collectFirstCommentIssue(issues, providers, draft);
 
   if (draft.mode === 'asap' && providers.includes('youtube') && tags.length === 0) {
     issues.push({ field: 'tags', key: 'composer.validationTags' });

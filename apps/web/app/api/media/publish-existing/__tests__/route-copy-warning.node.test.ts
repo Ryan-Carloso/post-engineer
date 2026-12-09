@@ -110,6 +110,7 @@ function body(mode: 'scheduled' | 'asap'): Record<string, unknown> {
     },
     tags: ['porto'],
     privacyStatus: 'public',
+    firstComment: 'Link in bio',
     ...(mode === 'scheduled' ? { idempotencyKey: 'key-scheduled' } : {}),
   };
 }
