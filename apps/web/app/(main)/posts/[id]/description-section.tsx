@@ -6,8 +6,6 @@ import { Button } from '@/components/ui/button';
 import { useUpdateSlotMutation } from '@/lib/api';
 import { DESCRIPTION_MAX_LENGTH } from '@/lib/post-composer/compose';
 import { useI18n } from '@/lib/i18n/provider';
-import { SECTION_LABEL_CLASS } from '@/lib/ui';
-import { cn } from '@/lib/utils';
 
 const draftFrom = (description: string | null): string => (description === null ? '' : description);
 
@@ -36,12 +34,7 @@ export const DescriptionSection = ({
 
   return (
     <section aria-label={t('posts.descriptionLabel')} className="mt-6">
-      <div className="flex items-baseline justify-between gap-3">
-        <p className={cn(SECTION_LABEL_CLASS, 'tracking-wide')}>{t('posts.descriptionLabel')}</p>
-        {text !== null && !editing && (
-          <p className="text-xs text-muted-foreground">{t('posts.descriptionCount', { count: text.length })}</p>
-        )}
-      </div>
+      <p className="text-xs font-semibold text-muted-foreground">{t('posts.descriptionLabel')}</p>
       {editing ? (
         <div className="mt-2">
           <label className="sr-only" htmlFor="slot-description">{t('posts.descriptionLabel')}</label>
@@ -78,7 +71,7 @@ export const DescriptionSection = ({
         </div>
       ) : (
         <>
-          <p className="mt-2 rounded-xl bg-secondary px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap break-words text-primary">
+          <p className="mt-2 text-sm leading-relaxed whitespace-pre-wrap break-words text-primary">
             {text ?? t('posts.descriptionNone')}
           </p>
           {canEdit && slotId !== undefined && (

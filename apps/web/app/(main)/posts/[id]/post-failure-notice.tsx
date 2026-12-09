@@ -137,7 +137,7 @@ export function PostFailureNotice({
       {(failed || expired || partial) && (
         <div
           data-post-failure
-          className="mt-4 rounded-2xl border border-destructive/25 bg-destructive-soft px-4 py-3.5"
+          className="mt-4"
         >
           <p className="flex items-start gap-2 text-sm leading-snug font-semibold text-destructive">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />

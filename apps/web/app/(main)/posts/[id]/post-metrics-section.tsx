@@ -101,9 +101,9 @@ export function PostMetricsSection({
     new Intl.DateTimeFormat(locale, { dateStyle: 'medium' }).format(new Date(`${date}T12:00:00.000Z`));
   return (
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm font-semibold text-primary">{t('posts.metricsTitle')}</h2>
-        <div className="flex gap-1" role="tablist" aria-label={t('posts.metricsWindows')}>
+      <h2 className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</h2>
+      <div className="mt-3">
+        <div className="grid grid-cols-3 gap-1" role="tablist" aria-label={t('posts.metricsWindows')}>
           {windows.map((window) => (
             <button
               key={window.window}
@@ -112,10 +112,10 @@ export function PostMetricsSection({
               aria-selected={window.window === current.window}
               onClick={() => setSelected(window.window)}
               className={cn(
-                'rounded-full px-3 py-1 text-xs font-semibold',
+                'rounded-full py-1.5 text-xs font-bold',
                 window.window === current.window
-                  ? 'bg-primary text-primary-foreground'
-                  : 'border border-input bg-card text-primary',
+                  ? 'bg-sky-400 text-black'
+                  : 'bg-secondary text-primary',
               )}
             >
               {t(WINDOW_LABEL_KEY[window.window])}
@@ -123,17 +123,16 @@ export function PostMetricsSection({
           ))}
         </div>
       </div>
-      {!anyCollected && (
+      {!anyCollected && chartPoints.length === 0 && (
         <div className="mt-3 rounded-xl bg-secondary px-3.5 py-2.5 text-sm text-primary">
           {scopeMissing && <p>{t('posts.metricsScopeMissing')}</p>}
           <p>{dueText}</p>
         </div>
       )}
       {chartPoints.length > 0 ? (
-        <div className="mt-3 rounded-xl border border-input px-3.5 py-3">
-          <div className="flex items-center justify-between gap-3 text-xs">
-            <span className="font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.metricsViews')}</span>
-            <span className="font-semibold text-primary tabular-nums">{formatNumber(maxViews)}</span>
+        <div className="mt-3">
+          <div className="flex items-center justify-end gap-3 text-xs">
+            <span className="font-semibold text-muted-foreground tabular-nums">{formatNumber(maxViews)}</span>
           </div>
           <svg
             role="img"
@@ -154,17 +153,23 @@ export function PostMetricsSection({
                   width={barWidth}
                   height={barHeight}
                   rx="3"
-                  className="fill-primary"
+                  className="fill-sky-400"
                 >
                   <title>{`${formatChartDate(point.date)}: ${formatNumber(point.views)}`}</title>
                 </rect>
               );
             })}
           </svg>
-          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
-            <span>{formatChartDate(chartPoints[0].date)}</span>
-            <span>{formatChartDate(chartPoints[chartPoints.length - 1].date)}</span>
+          <div className="flex text-xs text-muted-foreground" aria-hidden>
+            {chartPoints.map((point) => (
+              <span key={point.date} className="flex-1 text-center">
+                {new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(`${point.date}T12:00:00.000Z`))}
+              </span>
+            ))}
           </div>
+          <p className="mt-2 text-sm font-bold text-primary">
+            {t('posts.metricsTotalViews', { count: new Intl.NumberFormat(locale).format(chartPoints.reduce((sum, point) => sum + point.views, 0)) })}
+          </p>
         </div>
       ) : (
         anyCollected && (
@@ -173,7 +178,7 @@ export function PostMetricsSection({
           </p>
         )
       )}
-      {showDaily && (
+      {showDaily && chartPoints.length === 0 && (
         <div className="mt-3">
           <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             {t('posts.metricsDaily')}

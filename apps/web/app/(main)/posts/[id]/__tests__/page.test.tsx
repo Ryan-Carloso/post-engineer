@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, act } from '@testing-library/react';
+import { render, screen, within, waitFor, fireEvent, act } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 
@@ -332,7 +332,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
   });
 
-  it('shows each provider once in the accounts section, with its publish link on the account row', () => {
+  it('shows each provider once, with publish links in the actions card', () => {
     mockQueries({
       slot: slotPayload({
         id: 'r1',
@@ -349,7 +349,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const hrefs = screen.getAllByRole('link', { name: 'posts.openPublishedPost' }).map((link) => link.getAttribute('href'));
+    const hrefs = within(screen.getByLabelText('posts.actionsLabel')).getAllByRole('link', { name: 'posts.openOnProvider' }).map((link) => link.getAttribute('href'));
     expect(hrefs).toEqual([
       'https://www.youtube.com/watch?v=abc',
       'https://www.instagram.com/p/xyz/',
@@ -370,7 +370,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    const link = screen.getByRole('link', { name: 'posts.openPublishedPost' });
+    const link = screen.getByRole('link', { name: 'posts.openOnProvider' });
     expect(link).toHaveAttribute('target', '_blank');
     expect(link.getAttribute('rel')).toContain('noopener');
   });
@@ -644,7 +644,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByTestId('detail-header-edit')).toHaveTextContent('posts.editPost');
+    expect(screen.getByTestId('detail-header-edit')).toHaveTextContent('posts.editShort');
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByRole('textbox', { name: 'posts.titleLabel' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
@@ -914,7 +914,7 @@ describe('PostDetailPage — post identity', () => {
   it('lists the target accounts by name', () => {
     render(<DetailPage />);
 
-    expect(screen.getByText('posts.accountsLabel')).toBeInTheDocument();
+    expect(screen.getByText('posts.accountLabel')).toBeInTheDocument();
     expect(screen.getByText('Europa Na Estrada')).toBeInTheDocument();
   });
 
@@ -954,17 +954,17 @@ describe('PostDetailPage — post identity', () => {
 
 describe('PostDetailPage — status badge', () => {
   it.each([
-    ['ready', 'posts.statusReady', 'bg-warning-soft'],
-    ['publishing', 'posts.statusPublishing', 'bg-info-soft'],
-    ['published', 'posts.statusPublished', 'bg-success-soft'],
-    ['failed', 'posts.statusFailed', 'bg-destructive-soft'],
-    ['expired', 'posts.statusExpired', 'bg-line'],
+    ['ready', 'posts.statusReady', 'bg-amber-400'],
+    ['publishing', 'posts.statusPublishing', 'bg-sky-400'],
+    ['published', 'posts.statusPublished', 'bg-green-500'],
+    ['failed', 'posts.statusFailed', 'bg-red-500'],
+    ['expired', 'posts.statusExpired', 'bg-secondary'],
   ] as const)('labels a %s slot with %s', (status, label, style) => {
     mockQueries({ slot: slotPayload({ id: 'u1', status }) });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
     render(<DetailPage />);
 
-    const badge = screen.getByText(label);
+    const badge = screen.getAllByText(label)[0];
     expect(badge.className).toContain(style);
   });
 

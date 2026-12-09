@@ -106,7 +106,7 @@ describe('Post details page', () => {
   });
 
   it('lists the target accounts by name', () => {
-    cy.contains(/Contas|Accounts/).scrollIntoView().should('be.visible');
+    cy.contains(/Conta|Account/).scrollIntoView().should('be.visible');
     cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
     cy.contains('@e2e.insta').scrollIntoView().should('be.visible');
   });
@@ -200,11 +200,9 @@ describe('Published post details page', () => {
 
   it('shows one account row with the publish link, thumbnail facade and dated metrics', () => {
     cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
-    cy.contains('a', /Abrir publicação|Open post/)
+    cy.contains('a', /Ver no YouTube|View on YouTube/)
       .should('have.attr', 'href', 'https://www.youtube.com/watch?v=e2e-video');
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
-    cy.contains(/Coleta devida em|Collection due/).scrollIntoView().should('be.visible');
-    cy.contains(/Números diários até agora|Daily numbers so far/).scrollIntoView().should('be.visible');
     cy.get('[role="img"][aria-label*="1D"]').scrollIntoView().should('be.visible');
     cy.contains('button', '7D').scrollIntoView().click();
     cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
