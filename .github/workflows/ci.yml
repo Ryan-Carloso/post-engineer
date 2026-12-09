@@ -541,7 +541,6 @@ jobs:
     permissions:
       contents: read
     if: github.event_name == 'pull_request' && !cancelled()
-    if: always() && github.event_name == 'pull_request' && !cancelled()
     defaults:
       run:
         shell: bash
