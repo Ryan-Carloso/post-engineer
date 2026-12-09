@@ -14,6 +14,8 @@ import { providerLabel } from '@/lib/publish-user-notice';
 import { INPUT_CLASS, SECTION_LABEL_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
+const EMPTY_PROVIDERS: readonly string[] = [];
+
 const WARNING_KEYS: Record<
   FirstCommentWarningCode,
   'posts.commentWarningFailed' | 'posts.commentWarningReconnect' | 'posts.commentWarningUnsupportedChat' | 'posts.commentWarningTooLong'
@@ -48,7 +50,7 @@ export const FirstCommentSection = ({
   firstComment,
   warnings,
   canEdit,
-  providers = [],
+  providers = EMPTY_PROVIDERS,
 }: {
   slotId: string;
   firstComment: string | null;

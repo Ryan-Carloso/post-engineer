@@ -6,7 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
 import Image from 'next/image';
-import { ArrowLeft, Play } from 'lucide-react';
+import { ArrowLeft, Pencil, Play } from 'lucide-react';
 import {
   usePostDetailQuery,
   useUpdateSlotMutation,
@@ -80,6 +80,7 @@ export default function PostDetailPage() {
     <div className="mx-auto max-w-6xl">
       <DetailHeader
         title={personaName}
+        canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
         statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
         statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
       />
@@ -113,14 +114,20 @@ export default function PostDetailPage() {
 
 const DetailHeader = ({
   title,
+  canEdit,
   statusLabel,
   statusStyle,
 }: {
   title: string;
+  canEdit: boolean;
   statusLabel: string;
   statusStyle: string;
 }) => {
   const { t } = useI18n();
+  const handleEdit = (): void => {
+    document.dispatchEvent(new CustomEvent('post:edit-request'));
+    document.getElementById('post-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
@@ -133,9 +140,17 @@ const DetailHeader = ({
         </Link>
         <h1 className="text-xl font-bold tracking-[-0.02em] text-primary">{title}</h1>
       </div>
-      <Badge variant="outline" className={`border-transparent ${statusStyle}`}>
-        {statusLabel}
-      </Badge>
+      <div className="flex items-center gap-2">
+        {canEdit && (
+          <Button type="button" size="sm" data-testid="detail-header-edit" onClick={handleEdit}>
+            <Pencil className="size-4" aria-hidden />
+            {t('posts.editPost')}
+          </Button>
+        )}
+        <Badge variant="outline" className={`border-transparent ${statusStyle}`}>
+          {statusLabel}
+        </Badge>
+      </div>
     </div>
   );
 };
@@ -216,6 +231,9 @@ function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLin
   return <PublishedEmbed links={publishLinks} thumbnailUrl={slot.customThumbnailUrl} />;
 }
 
+const EMPTY_DAILY_METRICS: SlotDetailPayload['dailyMetrics'] = [];
+const EMPTY_PROVIDERS: readonly string[] = [];
+
 export const SlotDetail = ({
   slot,
   accounts,
@@ -226,8 +244,8 @@ export const SlotDetail = ({
   prompt,
   script,
   metrics,
-  dailyMetrics = [],
-  providers = [],
+  dailyMetrics = EMPTY_DAILY_METRICS,
+  providers = EMPTY_PROVIDERS,
 }: {
   slot: SlotDetailPayload['slot'];
   accounts: AccountCardData[];

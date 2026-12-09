@@ -100,7 +100,11 @@ describe('nearDuplicateCopyWarning', () => {
     const { client, calls } = fakeSupabase({ schedules: { data: [], error: null } });
     await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(calls.schedules).toContainEqual(['eq', 'persona_id', PERSONA]);
+    expect(calls.schedules).toContainEqual(['eq', 'user_id', USER_ID]);
+    expect(calls.schedules).toContainEqual(['select', 'id']);
+    expect(calls.schedules).toContainEqual(['limit', NEAR_DUPLICATE_COPY_RECENT_POSTS]);
     expect(calls.scheduled_posts).toEqual([]);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('considers only the newest N posts even when the read returns N + 1', async () => {
