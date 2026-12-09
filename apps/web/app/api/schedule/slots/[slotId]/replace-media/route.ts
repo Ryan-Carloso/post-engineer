@@ -167,7 +167,8 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     throw error;
   }
 
-  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at, owned.schedule.providers ?? []);
+  const providers = owned.schedule.providers === null ? [] : owned.schedule.providers;
+  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at, providers);
   if ('error' in bound) return bound.error;
   const updateFailure = await persistReplacePatch(serviceClient, slot, auth.userId, currentStatus, bound.uploadRow);
   if (updateFailure !== null) return updateFailure;
