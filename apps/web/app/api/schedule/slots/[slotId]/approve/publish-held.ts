@@ -283,7 +283,7 @@ export async function publishHeldSlot(options: {
         : { kind: 'image', imageData: '', contentType: media.image?.contentType ?? 'image/jpeg' },
     title: slot.title ?? '',
     description: slot.description ?? '',
-    personaId: schedule.persona_id,
+    personaId: schedule.persona_id ?? '',
     publishing: {
       mode: 'asap',
       providers,

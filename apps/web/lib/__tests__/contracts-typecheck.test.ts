@@ -292,7 +292,7 @@ describe('contracts typecheck', () => {
     const completed: CompleteVideoUploadResponse = { success: true, uploadId: 'up-1', status: 'ready', contentType: 'video/mp4', sizeBytes: 8 };
     expect(completed.status).toBe('ready');
     expectTypeOf(completed).exclude<undefined>().not.toHaveProperty('state');
-    const publishBody: PublishByIdBody = { uploadId: '11111111-2222-4333-8444-555555555555', provider: 'instagram', accountIds: ['ig-1'] };
+    const publishBody: PublishByIdBody = { personaId: '33333333-3333-4333-8333-333333333333', uploadId: '11111111-2222-4333-8444-555555555555', provider: 'instagram', accountIds: ['ig-1'], firstComment: 'First!' };
     expect(publishBody.uploadId).toBe('11111111-2222-4333-8444-555555555555');
     expectTypeOf<PublishByIdBody>().not.toHaveProperty('id');
   });
