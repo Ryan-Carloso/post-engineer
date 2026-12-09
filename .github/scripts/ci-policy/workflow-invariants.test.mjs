@@ -138,10 +138,20 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(block.includes('UI files changed but the cypress job was skipped'));
   });
 
-  it('grants the Cypress screenshot publisher pull-requests write for the PR comment', () => {
-    const block = jobBlock(ci, 'publish-cypress-screenshots');
-    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: read\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
-    assert.ok(!block.includes('issues: write'), 'PR comments need pull-requests: write; issues: write returns 403');
+  it('keeps contents write out of the pull-request-controlled CI workflow', () => {
+    assert.ok(!ci.includes('contents: write'), 'ci.yml runs from the PR merge commit, so its token must not write contents');
+    assert.ok(!ci.includes('publish-cypress-screenshots'), 'the screenshot publisher must not be a ci.yml job');
+  });
+
+  it('runs the screenshot publisher from a workflow_run workflow on the default branch', () => {
+    const publisher = workflows.find((workflow) => workflow.file === 'cypress-screenshots.yml');
+    assert.notEqual(publisher, undefined, 'cypress-screenshots.yml workflow missing');
+    assert.match(publisher.text, /workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]/);
+    const block = jobBlock(publisher.text, 'publish-cypress-screenshots');
+    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: write\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
+    assert.ok(!block.includes('issues: write'), 'PR body edits need pull-requests: write; issues: write returns 403');
+    assert.ok(!block.includes('ref:'), 'the publisher must check out the default branch, never PR code');
+    assert.match(block, /node \.github\/scripts\/cypress-ui-screenshots\/comment\.mjs/);
   });
 
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {

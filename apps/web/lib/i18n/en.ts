@@ -152,9 +152,7 @@ export const enDictionary: Dictionary = {
   },
   apiKeys: {
     title: 'API Keys',
-    subtitle: 'Generate API keys to connect AI agents, OpenCode CLI, and MCP servers to your account.',
     createSuccess: 'Key generated successfully!',
-    warningCopyOnce: 'Copy this key now. For your security, it will not be shown again.',
     copied: 'Copied!',
     copyKey: 'Copy key',
     emptyTitle: 'No API keys yet',
