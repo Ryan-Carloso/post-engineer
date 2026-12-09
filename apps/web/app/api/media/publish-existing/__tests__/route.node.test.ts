@@ -873,6 +873,8 @@ describe('POST /api/media/publish-existing', () => {
     const body = await response.json();
     expect(response.status).toBe(403);
     expect(body.success).toBe(false);
+    expect(body.error).toContain('This API key cannot access the selected persona.');
+    expect(body.code).toBe('PERSONA_SCOPE_DENIED');
     expect(client.__insertedSlots).toHaveLength(0);
   });
 

@@ -517,6 +517,7 @@ describe('ApiKeysSection permissions dialog', () => {
       fireEvent.click(screen.getByTestId('edit-key-btn-key-1'));
       expect(screen.getByTestId('api-key-persona-check-persona-a')).not.toBeChecked();
       expect(screen.getByTestId('api-key-persona-check-persona-b')).not.toBeChecked();
+      expect(screen.getByTestId('api-key-all-personas')).toBeChecked();
       expect(screen.getByTestId('api-key-requires-approval')).not.toBeChecked();
     });
 
