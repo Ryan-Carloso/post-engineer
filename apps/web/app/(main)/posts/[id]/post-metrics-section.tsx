@@ -107,7 +107,10 @@ const WINDOW_HOURS: Record<MetricsWindow, number> = {
 };
 
 export const PostMetricsPlaceholder = () => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
+  const weekdays = Array.from({ length: 7 }, (_, index) =>
+    new Intl.DateTimeFormat(locale, { weekday: 'narrow' }).format(new Date(Date.UTC(2024, 0, 1 + index, 12))),
+  ).join(' ');
   return (
     <section aria-label={t('posts.metricsTitle')}>
       <p className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</p>
@@ -115,7 +118,7 @@ export const PostMetricsPlaceholder = () => {
         <MetricsDayPills windows={['24h', '7d', '28d']} selected="7d" />
       </div>
       <p className="py-8 text-center text-sm text-muted-foreground">{t('posts.metricsNotPublished')}</p>
-      <div className="border-t border-line pt-2 text-center text-xs tracking-[0.9em] text-muted-foreground" aria-hidden>S T Q Q S S D</div>
+      <div className="border-t border-line pt-2 text-center text-xs tracking-[0.9em] text-muted-foreground" aria-hidden>{weekdays}</div>
     </section>
   );
 };
