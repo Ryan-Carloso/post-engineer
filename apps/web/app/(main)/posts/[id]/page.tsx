@@ -103,7 +103,7 @@ export default function PostDetailPage() {
           prompt={slotDetail.prompt}
           script={slotDetail.script}
           metrics={slotDetail.metrics}
-          dailyMetrics={slotDetail.dailyMetrics ?? []}
+          dailyMetrics={slotDetail.dailyMetrics}
           providers={slotDetail.schedule.providers}
         />
       )}

@@ -64,7 +64,9 @@ export function PostAccountsSection({
             const owner = group.accounts.find((account) => account.id === link.accountId)
               ?? (link.accountId === undefined ? group.accounts[0] : undefined);
             if (owner === undefined) continue;
-            assigned.set(owner.id, [...(assigned.get(owner.id) ?? []), link]);
+            const existing = assigned.get(owner.id);
+            if (existing === undefined) assigned.set(owner.id, [link]);
+            else existing.push(link);
           }
           const orphanLinks = unmatched.filter((link) => link.accountId !== undefined || group.accounts.length === 0);
           return (
@@ -85,7 +87,7 @@ export function PostAccountsSection({
                       handle={account.handle}
                       fullName
                     />
-                    {(assigned.get(account.id) ?? []).map(linkNode)}
+                    {assigned.get(account.id)?.map(linkNode)}
                   </div>
                 ))}
                 {orphanLinks.map(linkNode)}

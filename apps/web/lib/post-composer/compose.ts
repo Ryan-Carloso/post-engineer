@@ -350,7 +350,7 @@ export function buildSubmission(
       privacyStatus:
         draft.mode === 'asap' && providers.includes('youtube') ? draft.privacyStatus : undefined,
       firstComment: draft.firstComment.trim() === '' ? null : draft.firstComment.trim(),
-      personaId: draft.personaId?.trim() ?? '',
+      personaId: draft.personaId === null ? '' : draft.personaId.trim(),
       pinterestBoardId: pinterestCount > 0 ? boardId : null,
       schedule,
     },

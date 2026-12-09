@@ -216,6 +216,10 @@ async function validateHeldPlan(
   }
 }
 
+function heldPersonaId(schedule: PublishScheduleRow): string {
+  return schedule.persona_id === null ? '' : schedule.persona_id;
+}
+
 export async function publishHeldSlot(options: {
   request: Request;
   serviceClient: SupabaseClient;
@@ -283,7 +287,7 @@ export async function publishHeldSlot(options: {
         : { kind: 'image', imageData: '', contentType: media.image?.contentType ?? 'image/jpeg' },
     title: slot.title ?? '',
     description: slot.description ?? '',
-    personaId: schedule.persona_id ?? '',
+    personaId: heldPersonaId(schedule),
     publishing: {
       mode: 'asap',
       providers,

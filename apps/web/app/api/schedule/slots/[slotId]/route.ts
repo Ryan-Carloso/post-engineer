@@ -241,7 +241,7 @@ function parseFirstCommentPatch(
   if (!checked.ok) {
     return { error: apiErrorResponse(400, checked.error, { route: 'PATCH /api/schedule/slots', field: 'firstComment' }) };
   }
-  if (checked.value === null && (owned.schedule.providers ?? []).some((provider) => isCommentProvider(provider))) {
+  if (checked.value === null && owned.schedule.providers?.some((provider) => isCommentProvider(provider)) === true) {
     return {
       error: apiErrorResponse(400, 'firstComment is required: the selected networks post a first comment.', {
         route: 'PATCH /api/schedule/slots',
