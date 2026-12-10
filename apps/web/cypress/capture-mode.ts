@@ -19,16 +19,19 @@ export const screenshotFrozenNowMs = new Date(2026, 11, 9, 10, 0, 0, 0).getTime(
 export function freezeWindowDate(win: Window, nowMs: number): void {
   const datedWin = win as Window & { Date: DateConstructor };
   const RealDate = datedWin.Date;
-  class FrozenDate extends RealDate {
-    constructor(...args: unknown[]) {
-      super(...((args.length === 0 ? [nowMs] : args) as ConstructorParameters<DateConstructor>));
-    }
-
-    static override now(): number {
-      return nowMs;
-    }
-  }
-  datedWin.Date = FrozenDate as DateConstructor;
+  const FrozenDate = new Proxy(RealDate, {
+    apply() {
+      return new RealDate(nowMs).toString();
+    },
+    construct(target, args) {
+      return args.length === 0 ? new target(nowMs) : Reflect.construct(target, args);
+    },
+    get(target, prop, receiver) {
+      if (prop === 'now') return () => nowMs;
+      return Reflect.get(target, prop, receiver);
+    },
+  });
+  datedWin.Date = FrozenDate as unknown as DateConstructor;
 }
 
 export function sidebarFooterSettled(win: Window): boolean {

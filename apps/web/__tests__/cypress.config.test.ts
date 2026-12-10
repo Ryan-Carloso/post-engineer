@@ -58,8 +58,12 @@ describe('Cypress CI screenshot mode', () => {
   });
 
   it('freezes the app window date at the fixed screenshot instant without touching real timers', () => {
-    const frozen = new Date(2026, 11, 9, 10, 0, 0, 0);
-    expect(screenshotFrozenNowMs).toBe(frozen.getTime());
+    const frozen = new Date(screenshotFrozenNowMs);
+    expect(frozen.getFullYear()).toBe(2026);
+    expect(frozen.getMonth()).toBe(11);
+    expect(frozen.getDate()).toBe(9);
+    expect(frozen.getHours()).toBe(10);
+    expect(frozen.getMinutes()).toBe(0);
     const win = { Date } as unknown as Window;
     freezeWindowDate(win, screenshotFrozenNowMs);
     const appWin = win as unknown as { Date: DateConstructor };
@@ -68,6 +72,7 @@ describe('Cypress CI screenshot mode', () => {
     expect(new appWin.Date(2001, 0, 2).getFullYear()).toBe(2001);
     expect(appWin.Date.parse('2026-12-09T10:00:00.000Z')).toBe(Date.parse('2026-12-09T10:00:00.000Z'));
     expect(new appWin.Date()).toBeInstanceOf(Date);
+    expect(appWin.Date()).toBe(new Date(screenshotFrozenNowMs).toString());
     expect(Date.now()).not.toBe(screenshotFrozenNowMs);
   });
 
