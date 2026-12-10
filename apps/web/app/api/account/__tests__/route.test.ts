@@ -10,6 +10,14 @@ vi.mock('@/lib/social-accounts', () => ({
   getEncryptedTokensByIds: vi.fn(),
 }));
 
+vi.mock('next/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/server')>();
+  return {
+    ...actual,
+    after: vi.fn((callback: () => void | Promise<void>) => { void callback(); }),
+  };
+});
+
 vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/account-profile-sync')>();
   return {
@@ -28,6 +36,7 @@ vi.mock('@/lib/api-keys', () => ({
   validateApiKeyFormat: (key: string) => key.startsWith('post-engineer_'),
 }));
 
+import { after } from 'next/server';
 import { GET, DELETE } from '@/app/api/account/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -36,6 +45,7 @@ import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds, type 
 import { syncAccountProfile } from '@/lib/account-profile-sync';
 import { DisconnectAccountResponseSchema, ListSocialAccountsResponseSchema } from '@/lib/contracts/accounts';
 import { TokenDecryptError } from '@/lib/token-crypto';
+import { TIMEOUT_CONFIG } from '@/lib/timeout';
 import { AccountNotFoundError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 
@@ -634,6 +644,11 @@ describe('GET /api/account', () => {
       expect(res.status).toBe(200);
       const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
       expect(body.accounts.find((account) => account.recordId === 'rec-dead-explicit')?.status).toBe('error');
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[ACCOUNT] Profile sync failed, keeping the stored profile',
+        expect.anything(),
+        { recordId: 'rec-dead-explicit', provider: 'youtube' },
+      );
     } finally {
       errorSpy.mockRestore();
     }
@@ -672,9 +687,41 @@ describe('GET /api/account', () => {
       );
 
       await vi.advanceTimersByTimeAsync(15_000);
+      expect(errorSpy).toHaveBeenCalledWith(
+        '[ACCOUNT] Profile sync failed, keeping the stored profile',
+        expect.objectContaining({ name: 'TimeoutError' }),
+        { recordId: 'rec-flight', provider: 'instagram' },
+      );
     } finally {
       vi.useRealTimers();
       errorSpy.mockRestore();
+    }
+  });
+
+  it('starts a new sync once a dropped background callback goes stale', async () => {
+    mockSession();
+    const stored = {
+      id: 'rec-dropped', provider: 'instagram', providerAccountId: 'ig-dropped', accountName: 'dropped_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
+    vi.mocked(syncAccountProfile).mockResolvedValue(stored as never);
+
+    vi.useFakeTimers();
+    try {
+      vi.mocked(after).mockImplementation(() => undefined);
+      await GET(new Request('http://localhost/api/account'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(syncAccountProfile).not.toHaveBeenCalled();
+
+      vi.setSystemTime(Date.now() + 2 * TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT + 5_000 + 1);
+      vi.mocked(after).mockImplementation((callback) => { void callback(); });
+      await GET(new Request('http://localhost/api/account'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.mocked(after).mockImplementation((callback) => { void callback(); });
+      vi.useRealTimers();
     }
   });
 
