@@ -180,6 +180,31 @@ describe('resolveExistingMedia', () => {
     expect(resolved?.media.storageRef).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
   });
 
+  it('falls back to the bytes when the stored path is not owner-scoped, never advertising a rejected reference', async () => {
+    const inspectVideoUpload = vi.fn(async () => ({ sizeBytes: 42, header: MP4_HEADER }));
+    const store = makeStore({
+      getVideoUpload: vi.fn(async () => readyUpload({ storage_path: 'legacy/other.mp4' })),
+      inspectVideoUpload,
+    });
+    const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'threads', 'facebook'] }) });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(inspectVideoUpload).not.toHaveBeenCalled();
+    expect(store.openVideoUpload).toHaveBeenCalledWith('legacy/other.mp4', 200 * 1024 * 1024);
+    expect(resolved?.media.bytes).not.toBeNull();
+    expect(resolved?.media.storageRef).toBeUndefined();
+    expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: 'legacy/other.mp4' });
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it('omits the reference on a mixed slot when the stored path is not owner-scoped', async () => {
+    const store = makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ storage_path: 'legacy/other.mp4' })) });
+    const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'youtube'] }) });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(store.openVideoUpload).toHaveBeenCalledWith('legacy/other.mp4', 200 * 1024 * 1024);
+    expect(resolved?.media.bytes).not.toBeNull();
+    expect(resolved?.media.storageRef).toBeUndefined();
+  });
+
   it('fails permanently when the inspected upload is gone or oversized, without claiming', async () => {
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram'] }) });
     const gone = makeStore({ inspectVideoUpload: vi.fn(async () => null) });

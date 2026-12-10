@@ -184,6 +184,16 @@ async function claimStampMissing(store: PublisherStore, slot: PublishSlot, claim
   return Number.isNaN(persistedAt) || Number.isNaN(claimed) || persistedAt !== claimed;
 }
 
+function uploadStorageRef(slot: Pick<PublishSlot, 'userId'>, path: string): SlotMedia['storageRef'] {
+  if (slot.userId === null || !path.startsWith(`${slot.userId}/`)) return undefined;
+  return { bucket: 'videos', path };
+}
+
+function uploadNeedsBytes(slot: PublishSlot, path: string): boolean {
+  if (uploadStorageRef(slot, path) === undefined) return true;
+  return slot.schedule.providers.some((provider) => !URL_INGEST_PROVIDERS.has(provider));
+}
+
 async function resolveUpload(
   store: PublisherStore,
   failPermanently: FailPermanently,
@@ -211,7 +221,7 @@ async function resolveUpload(
     return null;
   }
   const path = row.storage_path;
-  const needsBytes = slot.schedule.providers.some((provider) => !URL_INGEST_PROVIDERS.has(provider));
+  const needsBytes = uploadNeedsBytes(slot, path);
   const inspectVideoUpload = store.inspectVideoUpload;
   if (!needsBytes && inspectVideoUpload !== undefined) {
     return resolveUploadByUrl(store, failPermanently, slot, row, path, inspectVideoUpload, alreadyClaimed, now);
@@ -299,7 +309,7 @@ async function claimOpenedUpload(
       name: `${row.id}.${extension}`,
       bytes: file?.blob ?? null,
       contentType,
-      storageRef: { bucket: 'videos', path },
+      storageRef: uploadStorageRef(slot, path),
     },
     cleanup: { bucket: VIDEOS_BUCKET, path },
     release: file?.release,
