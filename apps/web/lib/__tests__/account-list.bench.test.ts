@@ -101,8 +101,9 @@ describe('bench: account list composition (GET /api/account core)', () => {
 
     const staleResult = await runHandlerComposition(stale.map((r) => ({ ...r, accountMetadata: { ...r.accountMetadata } })));
     expect(staleResult.every((r) => r.accountName === 'new_handle')).toBe(true);
+    const freshSnapshot = cloneRecords(fresh);
     const freshResult = await runHandlerComposition(fresh);
-    expect(freshResult).toEqual(fresh);
+    expect(freshResult).toEqual(freshSnapshot);
 
     console.log(`[bench] accounts=8 fresh median=${freshMs.toFixed(1)}ms stale median=${staleMs.toFixed(1)}ms mixed(1 stale) median=${mixedMs.toFixed(1)}ms db=${DB_MS}ms provider=${providerMs}ms`);
   }, 180_000);

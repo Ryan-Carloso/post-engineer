@@ -14,7 +14,7 @@ vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
   return {
     ...actual,
-    after: vi.fn((callback: () => void | Promise<void>) => { void callback(); }),
+    after: vi.fn((task: unknown) => { if (typeof task === 'function') void task(); }),
   };
 });
 
@@ -715,12 +715,12 @@ describe('GET /api/account', () => {
       expect(syncAccountProfile).not.toHaveBeenCalled();
 
       vi.setSystemTime(Date.now() + 2 * TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT + 5_000 + 1);
-      vi.mocked(after).mockImplementation((callback) => { void callback(); });
+      vi.mocked(after).mockImplementation((task) => { if (typeof task === 'function') void task(); });
       await GET(new Request('http://localhost/api/account'));
       await vi.advanceTimersByTimeAsync(0);
       expect(syncAccountProfile).toHaveBeenCalledTimes(1);
     } finally {
-      vi.mocked(after).mockImplementation((callback) => { void callback(); });
+      vi.mocked(after).mockImplementation((task) => { if (typeof task === 'function') void task(); });
       vi.useRealTimers();
     }
   });
