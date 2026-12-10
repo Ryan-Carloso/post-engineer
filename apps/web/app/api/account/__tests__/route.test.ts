@@ -642,21 +642,17 @@ describe('GET /api/account', () => {
     expect(listSocialAccounts).not.toHaveBeenCalled();
   });
 
-  it('responds before the background sync finishes', async () => {
-    mockSession();
+  it('responds before the background sync finishes, then frees the in-flight guard', async () => {
+    mockSession('u-gate');
     const stored = {
       id: 'rec-gate', provider: 'instagram', providerAccountId: 'ig-gate', accountName: 'gate_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    let settled = false;
-    let release: () => void = () => undefined;
+    const releases: Array<() => void> = [];
     vi.mocked(syncAccountProfile).mockImplementation((_supabase: unknown, _userId: string, rec: SocialAccountRecord) =>
       new Promise<SocialAccountRecord>((resolve) => {
-        release = () => resolve(rec);
-      }).then((record) => {
-        settled = true;
-        return record;
+        releases.push(() => resolve(rec));
       }),
     );
 
@@ -665,12 +661,15 @@ describe('GET /api/account', () => {
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(1);
     });
-    expect(settled).toBe(false);
+    expect(releases).toHaveLength(1);
+    const body = (await res.json()) as { accounts: Array<{ username: string }> };
+    expect(body.accounts[0]?.username).toBe('gate_handle');
 
-    release();
-    await vi.waitFor(() => {
-      expect(settled).toBe(true);
-    });
+    releases[0]?.();
+    await vi.waitFor(async () => {
+      await GET(new Request('http://localhost/api/account'));
+      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
+    }, { timeout: 5_000 });
   });
 
   it('returns the refreshed profile in the same response for an explicit refresh', async () => {
