@@ -150,16 +150,20 @@ describe('GET /api/account', () => {
     expect(syncAccountProfile).toHaveBeenCalledTimes(2);
   });
 
-  it('returns the stored Instagram profile and syncs it in the background', async () => {
+  it('returns the stored Instagram profile, then the refreshed one on the next read', async () => {
     mockSession();
     const stored = {
       id: 'rec-3', provider: 'instagram', providerAccountId: 'ig-3', accountName: 'old_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: { profilePictureUrl: 'https://x.test/old.jpg' },
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
-    vi.mocked(syncAccountProfile).mockResolvedValue({
-      ...stored, accountName: 'new_handle', accountMetadata: { profilePictureUrl: 'https://x.test/new.jpg' },
-    } as never);
+    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, record: SocialAccountRecord) => {
+      const refreshed = {
+        ...record, accountName: 'new_handle', accountMetadata: { ...record.accountMetadata, profilePictureUrl: 'https://x.test/new.jpg' },
+      };
+      Object.assign(stored, refreshed);
+      return refreshed as never;
+    });
 
     const res = await GET(new Request('http://localhost/api/account'));
     const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
@@ -168,6 +172,11 @@ describe('GET /api/account', () => {
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, expect.objectContaining({ force: false }));
     });
+
+    const again = await GET(new Request('http://localhost/api/account'));
+    const next = (await again.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
+    expect(next.accounts[0].username).toBe('new_handle');
+    expect(next.accounts[0].profilePictureUrl).toBe('https://x.test/new.jpg');
   });
 
   it('keeps the stored Instagram profile when the sync fails', async () => {
@@ -184,7 +193,7 @@ describe('GET /api/account', () => {
     expect(body.accounts[0].username).toBe('kept_handle');
   });
 
-  it('keeps the first response ok when the background sync fails with a credential error', async () => {
+  it('keeps the first response ok when the background sync fails with a credential error, then flags that row', async () => {
     mockSession();
     const broken = {
       id: 'rec-broken', provider: 'youtube', providerAccountId: 'chan-broken', accountName: 'Broken Channel',
@@ -196,7 +205,11 @@ describe('GET /api/account', () => {
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([broken, healthy] as never);
     vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-broken') throw new TokenDecryptError('Invalid authentication tag length: 2');
+      if (rec.id === 'rec-broken') {
+        rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
+        rec.accountMetadata.profileSyncFailedReason = 'token_undecryptable';
+        throw new TokenDecryptError('Invalid authentication tag length: 2');
+      }
       return rec;
     });
 
@@ -209,6 +222,11 @@ describe('GET /api/account', () => {
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(2);
     });
+
+    const again = await GET(new Request('http://localhost/api/account'));
+    const next = (await again.json()) as { accounts: Array<{ recordId: string; status?: string }> };
+    expect(next.accounts.find((account) => account.recordId === 'rec-broken')?.status).toBe('error');
+    expect(next.accounts.find((account) => account.recordId === 'rec-ok')?.status).toBe('ok');
   });
 
   it('keeps Rumble, 3Speak and LinkedIn-org rows ok on the first response when their background sync fails', async () => {
