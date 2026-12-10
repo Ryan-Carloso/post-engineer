@@ -8,6 +8,7 @@ import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, pro
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
+import { finishProfileSync, profileSyncIsRunning, startProfileSync } from '@/lib/profile-sync-guard';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller, RATE_LIMITS } from '@/lib/rate-limit';
@@ -35,15 +36,6 @@ async function loadEncryptedTokens(
     });
     return undefined;
   }
-}
-
-const PROFILE_SYNC_STALE_MS = TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT * 2 + 5_000;
-
-const profileSyncInFlight = new Map<string, number>();
-
-function profileSyncIsRunning(userId: string, now: number): boolean {
-  const startedAt = profileSyncInFlight.get(userId);
-  return startedAt !== undefined && now - startedAt < PROFILE_SYNC_STALE_MS;
 }
 
 function accountStatus(record: SocialAccountRecord, now: Date, failedRecordIds: ReadonlySet<string>): 'ok' | 'error' {
@@ -93,9 +85,8 @@ function scheduleBackgroundProfileSync(
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
 ): void {
   if (records.length === 0) return;
-  const startedAt = Date.now();
-  if (profileSyncIsRunning(userId, startedAt)) return;
-  profileSyncInFlight.set(userId, startedAt);
+  const startedAt = startProfileSync(userId, Date.now());
+  if (startedAt === null) return;
   const task = async (): Promise<void> => {
     try {
       const tokensById = await loadEncryptedTokens(userId, records, false);
@@ -114,7 +105,7 @@ function scheduleBackgroundProfileSync(
     } catch (error) {
       logger.error('[ACCOUNT] Background profile sync failed', error, { userId });
     } finally {
-      if (profileSyncInFlight.get(userId) === startedAt) profileSyncInFlight.delete(userId);
+      finishProfileSync(userId, startedAt);
     }
   };
   try {
