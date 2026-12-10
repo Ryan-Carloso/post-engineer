@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
+import type { ScheduledSlot } from '@/lib/api';
 import { useAccessQuery } from '@/lib/access-query';
 import { slotDisplayStatus } from './status';
 import { cn } from '@/lib/utils';
@@ -33,6 +34,20 @@ const MOBILE_QUERY = '(max-width: 767px)';
 function monthNoteKeyFor(isMobile: boolean, isAccountEmpty: boolean, monthIsEmpty: boolean, hasActiveFilter: boolean): TranslationKey | null {
   if (isMobile || isAccountEmpty || !monthIsEmpty) return null;
   return hasActiveFilter ? 'posts.filterMonthEmptyTitle' : 'posts.calendarMonthEmptyTitle';
+}
+
+function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean {
+  return !joinsLoading && monthPostCount === 0;
+}
+
+function visibleSlotsByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(
+  slots: T[],
+  joinsLoading: boolean,
+  hasActiveFilter: boolean,
+  passes: (slot: T) => boolean,
+) {
+  if (joinsLoading) return bucketByDay(hasActiveFilter ? [] : slots);
+  return bucketByDay(slots.filter(passes));
 }
 
 function useIsMobile(): boolean {
@@ -80,12 +95,13 @@ export default function PostsPage() {
   }, [accessQuery.data?.active, rangeRefetch]);
   useJoinsCoverSlots(rangeQuery.data?.slots, joins);
   const passes = filters.passes;
-  const slotsByDay = useMemo(() => {
-    const rangeSlots = rangeQuery.data?.slots ?? [];
-    return bucketByDay(joins.isLoading ? rangeSlots : rangeSlots.filter(passes));
-  }, [rangeQuery.data, passes, joins.isLoading]);
+  const hasActiveFilter = filters.hasActiveFilter;
+  const slotsByDay = useMemo(
+    () => visibleSlotsByDay(rangeQuery.data?.slots ?? [], joins.isLoading, hasActiveFilter, passes),
+    [rangeQuery.data, passes, joins.isLoading, hasActiveFilter],
+  );
   const monthPostCount = countMonthPosts(slotsByDay, cursor.year, cursor.month);
-  const monthIsEmpty = monthPostCount === 0;
+  const monthIsEmpty = monthIsEmptyFor(joins.isLoading, monthPostCount);
   const selectedKey = monthIsEmpty
     ? null
     : (pickedKey ?? defaultDayForMonth(cursor.year, cursor.month, todayKey, slotsByDay.keys()));
@@ -157,7 +173,6 @@ export default function PostsPage() {
   const monthLabel = new Intl.DateTimeFormat(INTL_TAG[locale], { month: 'long', year: 'numeric' }).format(
     new Date(cursor.year, cursor.month, 1),
   );
-  const hasActiveFilter = filters.hasActiveFilter;
   const handleClearFilters = filters.clear;
   const emptyReason = hasActiveFilter ? 'filter' : !monthIsEmpty ? 'day' : 'month';
   const dayCount =
