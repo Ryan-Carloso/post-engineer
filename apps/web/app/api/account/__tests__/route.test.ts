@@ -591,10 +591,10 @@ describe('GET /api/account', () => {
     let release: () => void = () => undefined;
     vi.mocked(syncAccountProfile).mockImplementation((_supabase: unknown, _userId: string, rec: SocialAccountRecord) =>
       new Promise<SocialAccountRecord>((resolve) => {
-        release = () => {
-          settled = true;
-          resolve(rec);
-        };
+        release = () => resolve(rec);
+      }).then((record) => {
+        settled = true;
+        return record;
       }),
     );
 
