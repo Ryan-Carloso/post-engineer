@@ -56,8 +56,8 @@ function mockKeys(keys: unknown[], options: { isLoading?: boolean; isError?: boo
   } as never);
 }
 
-function mockPersonas(personas: unknown[], isError = false): void {
-  vi.mocked(usePersonasQuery).mockReturnValue({ data: personas, isError } as never);
+function mockPersonas(personas: unknown[], isError = false, isPending = false): void {
+  vi.mocked(usePersonasQuery).mockReturnValue({ data: personas, isError, isPending } as never);
 }
 
 function mockCreate(options: { isPending?: boolean; isError?: boolean } = {}): ReturnType<typeof vi.fn> {
@@ -133,6 +133,17 @@ describe('ApiKeysSection permissions dialog', () => {
     expect(screen.getByText('Ana')).toBeInTheDocument();
     expect(screen.getByText('Bia')).toBeInTheDocument();
     expect(screen.getByText('apiKeys.personaAi')).toBeInTheDocument();
+  });
+
+  it('shows a loading state instead of the empty list while personas load', () => {
+    mockPersonas([], false, true);
+    render(<ApiKeysSection />);
+    openCreate();
+    fillName('Agent key');
+    expect(screen.getByTestId('api-key-personas-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('api-key-personas-none')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('api-key-all-personas')).not.toBeInTheDocument();
+    expect(screen.getByTestId('submit-create-key-btn')).toBeDisabled();
   });
 
   it('creates a key with the ticked personas and the approval mode', () => {

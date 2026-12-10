@@ -85,6 +85,7 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
               key={editing?.id ?? 'create'}
               mode={editing ? 'edit' : 'create'}
               personas={personas}
+              personasLoading={personasQuery.isPending}
               personasLoadFailed={personasQuery.isError}
               initialName={editing?.name ?? ''}
               initialPersonaIds={editing ? editing.personaIds : []}

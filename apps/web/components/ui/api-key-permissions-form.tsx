@@ -28,6 +28,7 @@ export interface ApiKeyFormValues {
 export default function ApiKeyPermissionsForm({
   mode,
   personas,
+  personasLoading,
   personasLoadFailed,
   initialName,
   initialPersonaIds,
@@ -39,6 +40,7 @@ export default function ApiKeyPermissionsForm({
 }: {
   mode: 'create' | 'edit';
   personas: PermissionPersona[];
+  personasLoading: boolean;
   personasLoadFailed: boolean;
   initialName: string;
   initialPersonaIds: string[] | null;
@@ -56,6 +58,7 @@ export default function ApiKeyPermissionsForm({
   const trimmed = name.trim();
   const canSubmit =
     !pending &&
+    !personasLoading &&
     trimmed.length > 0 &&
     (mode === 'edit' || !personasLoadFailed) &&
     (allPersonas || personaIds.length > 0 || (mode === 'edit' && personasLoadFailed));
@@ -115,7 +118,11 @@ export default function ApiKeyPermissionsForm({
           className={INPUT_CLASS}
         />
       </div>
-      {personas.length === 0 ? (
+      {personasLoading ? (
+        <p data-testid="api-key-personas-loading" className="text-sm text-muted-text">
+          {t('apiKeys.personasLoading')}
+        </p>
+      ) : personas.length === 0 ? (
         <div className="flex flex-col gap-2">
           <p data-testid="api-key-personas-none" className="text-sm text-muted-text">
             {personasLoadFailed ? t('apiKeys.personasLoadError') : t('apiKeys.personasNone')}
