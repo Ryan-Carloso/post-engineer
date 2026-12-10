@@ -173,6 +173,32 @@ describe('PostEngineerClient', () => {
     expect(result).toEqual(mockAccounts);
   });
 
+  it('defaults refreshPending when the web build predates the field', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        authenticated: true,
+        accounts: [
+          {
+            provider: 'youtube',
+            recordId: 'rec-1',
+            channelId: 'chan-1',
+            channelName: 'Chan',
+            connectedAt: 1700000000000,
+            lastUsed: 1700000000000,
+          },
+        ],
+        message: 'Accounts retrieved from Supabase',
+      }),
+    });
+
+    const result = await client.listSocialAccounts();
+
+    expect(result.refreshPending).toBe(false);
+    expect(result.accounts).toHaveLength(1);
+  });
+
   it('lists schedules successfully', async () => {
     const mockSchedules = {
       success: true,
