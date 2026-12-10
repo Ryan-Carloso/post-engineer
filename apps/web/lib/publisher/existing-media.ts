@@ -6,6 +6,7 @@ import { StorageNotFoundError, type ExpiredSlot, type PublisherStore, type Video
 import type { MediaCleanup, PublishSlot } from '@/lib/publisher/types';
 import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
 import type { MediaFile } from '@/lib/storage/spooled-media';
+import { ownerScopedStoredRef } from '@/lib/upload/stored-media-path';
 import { VideoUploadError, checkStoredUpload, readUploadFacts } from '@/lib/videos/signed-upload';
 
 const UPLOAD_EXTENSIONS: Record<string, string> = {
@@ -185,8 +186,8 @@ async function claimStampMissing(store: PublisherStore, slot: PublishSlot, claim
 }
 
 function uploadStorageRef(slot: Pick<PublishSlot, 'userId'>, path: string): SlotMedia['storageRef'] {
-  if (slot.userId === null || !path.startsWith(`${slot.userId}/`)) return undefined;
-  return { bucket: 'videos', path };
+  if (slot.userId === null) return undefined;
+  return ownerScopedStoredRef('videos', path, slot.userId);
 }
 
 function uploadNeedsBytes(slot: PublishSlot, path: string): boolean {

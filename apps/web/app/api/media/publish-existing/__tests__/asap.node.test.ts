@@ -1,7 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockBuildExistingMediaForm = vi.hoisted(() =>
-  vi.fn((provider: string) => {
+  vi.fn((provider: string, ..._rest: unknown[]) => {
     if (provider === 'instagram') throw new Error('form failed');
     return new FormData();
   }),
@@ -25,18 +25,21 @@ vi.mock('@/lib/videos/publish-uploaded', () => ({
 const mockRemove = vi.hoisted(() => vi.fn(async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })));
 const mockUpdateUpload = vi.hoisted(() => vi.fn(async (_id: string, _expected: string, _patch: Record<string, unknown>) => true));
 const mockRelease = vi.hoisted(() => vi.fn(async () => undefined));
+const mockClaimUploadForPublish = vi.hoisted(() =>
+  vi.fn(async () => ({
+    row: { id: 'upload-1', storage_path: 'user-1/upload-1.mp4' },
+    media: new Blob([new Uint8Array([1])]),
+    release: mockRelease,
+    contentType: 'video/mp4',
+  })),
+);
 vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: () => ({ remove: mockRemove }) }));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
   return {
     ...actual,
     createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }),
-    claimUploadForPublish: vi.fn(async () => ({
-      row: { id: 'upload-1', storage_path: 'user-1/upload-1.mp4' },
-      media: new Blob([new Uint8Array([1])]),
-      release: mockRelease,
-      contentType: 'video/mp4',
-    })),
+    claimUploadForPublish: mockClaimUploadForPublish,
   };
 });
 
@@ -159,6 +162,35 @@ describe('publishHeldMedia', () => {
         image: null,
       };
     }
+
+    function metaUploadCtx(): PublishExistingContext {
+      const ctx = uploadCtx();
+      return { ...ctx, input: { ...ctx.input, publishing: { ...ctx.input.publishing, providers: ['instagram'] } } };
+    }
+
+    it('advertises the upload as a stored reference only when its path is owner-scoped', async () => {
+      mockBuildExistingMediaForm.mockImplementation(() => new FormData());
+
+      await publishHeldMedia(metaUploadCtx(), null, true);
+
+      expect(mockBuildExistingMediaForm.mock.calls[0]?.[5]).toEqual({ bucket: 'videos', path: 'user-1/upload-1.mp4' });
+    });
+
+    it('omits the reference for a legacy path the handler rejects, publishing from the bytes it still holds', async () => {
+      mockClaimUploadForPublish.mockResolvedValueOnce({
+        row: { id: 'upload-1', storage_path: 'legacy/upload-1.mp4' },
+        media: new Blob([new Uint8Array([1])]),
+        release: mockRelease,
+        contentType: 'video/mp4',
+      } as never);
+      mockBuildExistingMediaForm.mockImplementation(() => new FormData());
+
+      await publishHeldMedia(metaUploadCtx(), null, true);
+
+      expect(mockBuildExistingMediaForm.mock.calls[0]?.[5]).toBeNull();
+      expect(mockBuildExistingMediaForm.mock.calls[0]?.[2]).toBeInstanceOf(Blob);
+      expect(mockDispatchPublish).toHaveBeenCalledTimes(1);
+    });
 
     it('keeps the upload of a held slot when an account failed', async () => {
       mockDispatchPublish.mockResolvedValueOnce({ provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false }] } as never);

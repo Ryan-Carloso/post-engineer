@@ -1,6 +1,7 @@
 import crypto from 'crypto';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
 import { PUBLISH_MEDIA_URL_TTL_SECONDS, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { storedPathBelongs } from '@/lib/upload/stored-media-path';
 import { signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 
 export { MAX_IMAGE_UPLOAD_BYTES };
@@ -39,15 +40,6 @@ export interface StoredPublishMediaFields {
 function storedFieldText(value: FormDataEntryValue | null): string | null {
   if (value === null) return null;
   return typeof value === 'string' ? value.trim() : '';
-}
-
-function storedPathBelongs(bucket: string, path: string, ownerUserId: string): boolean {
-  if (path === '' || path.startsWith('/') || path.split('/').some((part) => part === '' || part === '.' || part === '..')) {
-    return false;
-  }
-  return bucket === 'videos'
-    ? path.startsWith(`${ownerUserId}/`)
-    : path.startsWith(`scheduled-media/${ownerUserId}/`);
 }
 
 export async function resolveStoredPublishMedia(

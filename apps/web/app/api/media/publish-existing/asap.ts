@@ -20,6 +20,7 @@ import {
 import { startLedgerHeartbeat } from '@/lib/upload/publish-ledger-heartbeat';
 import { releaseGrantedClaims, settlePartition } from '@/lib/upload/publish-ledger-settle';
 import { dispatchPublish } from '@/lib/videos/publish-uploaded';
+import { ownerScopedStoredRef } from '@/lib/upload/stored-media-path';
 import {
   VideoUploadError,
   claimUploadForPublish,
@@ -215,7 +216,7 @@ export async function publishHeldMedia(
             { content: claimed.media, contentType: claimed.contentType },
             ctx,
             ledger,
-            { bucket: 'videos', path: claimed.row.storage_path },
+            ownerScopedStoredRef('videos', claimed.row.storage_path, userId),
           ),
         );
       }
