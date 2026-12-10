@@ -16,6 +16,8 @@ import {
 } from '@/lib/contracts/slot-lifecycle';
 import { ListPostsResponseSchema, RANGE_STATUSES } from '@/lib/contracts/schedule';
 import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
+import { LIVE_UPLOAD_SLOT_STATUSES } from '@/lib/videos/scheduled-upload-slots';
+import { CANCELLABLE_SLOT_STATUSES } from '@/app/api/schedule/cancel-slots';
 
 const root = findRepoRoot(import.meta.url);
 const migration = readFileSync(
@@ -198,5 +200,44 @@ describe('slot capabilities', () => {
       const backOnSchedule = status === 'ready' || SLOT_LIFECYCLE.canTransition(status, 'ready');
       expect(backOnSchedule).toBe(true);
     }
+  });
+});
+
+describe('the slot graph has no orphaned state', () => {
+  it('reaches every declared status from the initial one', () => {
+    const reached = new Set<SlotStatus>([SLOT_LIFECYCLE.initial]);
+    const pending: SlotStatus[] = [SLOT_LIFECYCLE.initial];
+    while (pending.length > 0) {
+      const from = pending.shift() ?? SLOT_LIFECYCLE.initial;
+      for (const to of SLOT_LIFECYCLE.nextStates(from)) {
+        if (reached.has(to)) continue;
+        reached.add(to);
+        pending.push(to);
+      }
+    }
+    expect([...reached].sort()).toEqual([...SLOT_STATUSES].sort());
+  });
+
+  it('gives every status other than the initial one an incoming edge', () => {
+    for (const status of SLOT_STATUSES) {
+      if (status === SLOT_LIFECYCLE.initial) continue;
+      expect(SLOT_LIFECYCLE.previousStates(status).length, `incoming edge into ${status}`).toBeGreaterThan(0);
+    }
+  });
+});
+
+describe('hand-written slot status lists stay inside the machine', () => {
+  it('filters live uploads only by statuses that exist', () => {
+    const unknown = LIVE_UPLOAD_SLOT_STATUSES.filter(
+      (status) => !(SLOT_STATUSES as readonly string[]).includes(status),
+    );
+    expect(unknown).toEqual([]);
+  });
+
+  it('cancels only slots whose status exists', () => {
+    const unknown = CANCELLABLE_SLOT_STATUSES.filter(
+      (status) => !(SLOT_STATUSES as readonly string[]).includes(status),
+    );
+    expect(unknown).toEqual([]);
   });
 });
