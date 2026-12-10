@@ -50,11 +50,11 @@ describe('slot status list has one source', () => {
   });
 
   it('is the list the calendar range queries by', () => {
-    expect([...RANGE_STATUSES]).toEqual([...SLOT_STATUSES]);
+    expect(RANGE_STATUSES).toBe(SLOT_STATUSES);
   });
 
   it('is the list the client types against', () => {
-    expect([...SCHEDULED_POST_STATUSES]).toEqual([...SLOT_STATUSES]);
+    expect(SCHEDULED_POST_STATUSES).toBe(SLOT_STATUSES);
   });
 
   it('admits every status through the posts response contract', () => {
@@ -155,14 +155,12 @@ describe('slot operations', () => {
     expect(canStartOperation('replaceMedia', '')).toBe(false);
   });
 
-  it('reports the next states for a slot that guessed wrong', () => {
-    expect(reachableStatusesFrom('awaiting_approval')).toEqual([
-      'ready',
-      'publishing',
-      'failed',
-      'expired',
-      'cancelled',
-    ]);
+  it('reports only the states an operation can actually move it to', () => {
+    expect(reachableStatusesFrom('awaiting_approval')).toEqual(['ready', 'publishing', 'cancelled']);
+    expect(reachableStatusesFrom('failed')).toEqual(['ready']);
+    expect(reachableStatusesFrom('published')).toEqual(['ready']);
+    expect(reachableStatusesFrom('generating')).toEqual([]);
+    expect(reachableStatusesFrom('pending')).toEqual([]);
     expect(reachableStatusesFrom('nonsense')).toEqual([]);
   });
 

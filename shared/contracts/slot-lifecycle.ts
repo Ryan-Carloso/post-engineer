@@ -76,7 +76,11 @@ export function isSlotMutable(status: string): status is SlotStatus {
 }
 
 export function reachableStatusesFrom(status: string): readonly SlotStatus[] {
-  return isSlotStatus(status) ? SLOT_LIFECYCLE.nextStates(status) : [];
+  if (!isSlotStatus(status)) return [];
+  const reachable = (Object.keys(SLOT_OPERATION_TABLE) as SlotOperation[])
+    .filter((operation) => canStartOperation(operation, status))
+    .flatMap((operation) => statusTargets(operation));
+  return [...new Set(reachable)];
 }
 
 export function isSlotStatus(value: unknown): value is SlotStatus {

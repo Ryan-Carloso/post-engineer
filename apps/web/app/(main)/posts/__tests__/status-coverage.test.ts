@@ -49,8 +49,8 @@ describe('every calendar group is fully described', () => {
   });
 
   it('is offered as a status filter exactly once', () => {
+    expect([...POST_STATUS_FILTER_ORDER].sort()).toEqual([...CALENDAR_GROUPS].sort());
     expect(new Set(POST_STATUS_FILTER_ORDER).size).toBe(POST_STATUS_FILTER_ORDER.length);
-    for (const group of POST_STATUS_FILTER_ORDER) expect(CALENDAR_GROUPS).toContain(group);
   });
 
   it('has a key, a pill and an icon', () => {
