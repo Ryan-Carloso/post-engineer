@@ -24,6 +24,7 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
     syncAccountProfile: vi.fn(),
     credentialFailureHeld: actual.credentialFailureHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
+    profileSyncPending: actual.profileSyncPending,
   };
 });
 
@@ -166,6 +167,42 @@ describe('GET /api/account', () => {
       expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', one, expect.objectContaining({ tokensById }));
     });
     expect(syncAccountProfile).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports refreshPending when the read queues a profile sync', async () => {
+    mockSession();
+    const stale = {
+      id: 'rec-pending', provider: 'instagram', providerAccountId: 'ig-pending', accountName: 'pending_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
+    vi.mocked(syncAccountProfile).mockResolvedValue(stale as never);
+
+    const res = await GET(new Request('http://localhost/api/account'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { refreshPending?: boolean };
+    expect(body.refreshPending).toBe(true);
+  });
+
+  it('reports no refreshPending for a fresh profile or an explicit refresh', async () => {
+    mockSession();
+    const fresh = {
+      id: 'rec-verified', provider: 'instagram', providerAccountId: 'ig-verified', accountName: 'verified_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
+      accountMetadata: { profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/p.jpg' },
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([fresh] as never);
+    vi.mocked(syncAccountProfile).mockResolvedValue(fresh as never);
+
+    const read = await GET(new Request('http://localhost/api/account'));
+    const readBody = (await read.json()) as { refreshPending?: boolean };
+    expect(readBody.refreshPending).toBe(false);
+
+    const stale = { ...fresh, id: 'rec-stale-explicit', accountMetadata: {} };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
+    const refreshed = await GET(new Request('http://localhost/api/account?refresh=1'));
+    const refreshedBody = (await refreshed.json()) as { refreshPending?: boolean };
+    expect(refreshedBody.refreshPending).toBe(false);
   });
 
   it('returns the stored Instagram profile, then the refreshed one on the next read', async () => {

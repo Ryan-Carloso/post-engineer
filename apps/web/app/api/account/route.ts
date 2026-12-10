@@ -4,7 +4,7 @@ import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure } from '@/lib/account-profile-sync';
+import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, profileSyncPending } from '@/lib/account-profile-sync';
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
@@ -151,8 +151,9 @@ async function getHandler(request: Request) {
   try {
     const listAbort = new AbortController();
     const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
-    const resolved = await resolveRecordsForRead(supabase, userId, records, parsed.refresh);
     const now = new Date();
+    const refreshPending = !parsed.refresh && records.some((record) => profileSyncPending(record, now));
+    const resolved = await resolveRecordsForRead(supabase, userId, records, parsed.refresh);
     const accounts: PublicAccountItem[] = [];
     for (const effectiveRecord of resolved.records) {
       const mapped = toPublicAccountSafe(effectiveRecord, accountStatus(effectiveRecord, now, resolved.failedRecordIds));
@@ -166,6 +167,7 @@ async function getHandler(request: Request) {
     return NextResponse.json({
       authenticated: true,
       accounts,
+      refreshPending,
       message: 'Accounts retrieved from Supabase',
     });
   } catch (error) {

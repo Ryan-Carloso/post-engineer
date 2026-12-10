@@ -87,3 +87,47 @@ describe('useSocialAccountsQuery timeout', () => {
     expect(mockFetch).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('useSocialAccountsQuery refreshPending', () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    vi.stubGlobal('fetch', mockFetch);
+    vi.useFakeTimers();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  const payload = (refreshPending: boolean): Response => ({
+    ok: true,
+    status: 200,
+    json: async () => ({ authenticated: true, accounts: [], refreshPending }),
+  }) as unknown as Response;
+
+  it('refetches once the pending profile verification lands', async () => {
+    mockFetch.mockResolvedValueOnce(payload(true));
+    mockFetch.mockResolvedValueOnce(payload(false));
+
+    const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
+    await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+
+    await vi.advanceTimersByTimeAsync(3_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not refetch when nothing is pending', async () => {
+    mockFetch.mockResolvedValueOnce(payload(false));
+
+    const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
+    await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+});

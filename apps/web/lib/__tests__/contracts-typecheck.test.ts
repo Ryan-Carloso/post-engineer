@@ -164,6 +164,7 @@ describe('contracts typecheck', () => {
     const list: ListAccountsResponse = {
       authenticated: true,
       accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'chan-1', channelName: 'Chan', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
+      refreshPending: false,
       message: 'Accounts retrieved from Supabase',
     };
     expect(list.accounts[0]?.provider).toBe('youtube');
