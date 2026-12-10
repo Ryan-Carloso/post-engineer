@@ -359,7 +359,7 @@ export const SlotDetail = ({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0" data-testid="detail-main-column">
           {mediaNode}
-          {!editing && failureNode}
+          {(!editing || slot.status === 'expired') && failureNode}
           {captionNode}
         </div>
         <aside className="min-w-0 space-y-4" data-testid="detail-rail">

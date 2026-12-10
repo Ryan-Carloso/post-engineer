@@ -135,7 +135,7 @@ const EditorField = ({
       {hint !== undefined && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       {invalid && (
         <p id={errorId} className="mt-1 text-xs font-semibold text-destructive">
-          {marked ? t(FIELD_FAILED_CAUSE_KEYS[field]) : t(FIELD_REQUIRED_KEYS[field])}
+          {marked ? (value.trim() === '' ? t(FIELD_FAILED_CAUSE_KEYS[field]) : t('posts.editFieldFailedCause')) : t(FIELD_REQUIRED_KEYS[field])}
         </p>
       )}
     </section>
@@ -245,7 +245,10 @@ export const PostEditor = ({
   ];
 
   let bannerText = t('posts.cardFailedPermanent');
-  if (markedField !== null) bannerText = t(FAILED_BANNER_KEYS[markedField]);
+  if (markedField !== null) {
+    const markedOriginal = originalDrafts(slot)[markedField];
+    bannerText = markedOriginal.trim() === '' ? t(FAILED_BANNER_KEYS[markedField]) : t('posts.editFailedFieldMarked');
+  }
   let stickyHint = '';
   if (retryAfterSave && !markedFixed) stickyHint = markedField === null ? t('posts.editRetryHint') : t('posts.editFixMarkedField');
   else if (anyDirty) stickyHint = t('posts.editUnsavedChanges');
