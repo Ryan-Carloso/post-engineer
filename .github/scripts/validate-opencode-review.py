@@ -308,7 +308,8 @@ def main() -> int:
     )
     check(
         "per-tier key outputs recorded",
-        "has_zai_key=" in text
+        "has_mistral_key=" in text
+        and "has_zai_key=" in text
         and "has_openrouter_key=" in text
         and "has_opencode_key=" in text,
         "the check step must record one output per provider key",
@@ -319,6 +320,25 @@ def main() -> int:
         "the attempt list must be built from the keys actually present",
     )
 
+
+    vibe_checks = [
+        ("vibe is the primary reviewer with a pinned CLI and price cap",
+         all(x in text for x in ("Run Vibe review (primary)", "mistral-vibe==3.2.1",
+             "--model deepseek-v4-1-flash-1017", "--max-price 0.50",
+             "--enabled-tools read_file", "extract-vibe-review.py"))),
+        ("opencode race is only the fallback when vibe did not produce a review",
+         "steps.vibe.outputs.vibe_ok != 'true'" in text
+         and text.index("Run Vibe review (primary)") < text.index("Run OpenCode review (parallel race)")),
+        ("vibe reviews the full diff, never incremental-only",
+         "PR diff (full, lockfiles/generated/images omitted)" in text and "cat pr.diff" in text),
+        ("model diff omits images",
+         all("':(exclude,glob)**/*%s'" % e in text
+             for e in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"))),
+        ("vibe review posting is not gated on fallback keys",
+         text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 3),
+    ]
+    for name, ok in vibe_checks:
+        check(name, ok)
     check("review marker defined", "<!-- opencode-review -->" in text)
     check(
         "posts a new comment per run",
@@ -339,7 +359,7 @@ def main() -> int:
         "masks every provider secret in logs",
         all(
             "::add-mask::${%s}" % name in text
-            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MODAL_LLM_URL", "MODAL_LLM_API_KEY")
+            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MODAL_LLM_URL", "MODAL_LLM_API_KEY", "MISTRAL_API_KEY")
         ),
         "every provider key and the Modal URL must be masked",
     )
@@ -358,7 +378,7 @@ def main() -> int:
     check(
         "scrubs every provider secret from review.md",
         'modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")' in text
-        and 'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY") + modal_vars:' in text,
+        and 'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MISTRAL_API_KEY") + modal_vars:' in text,
         "the scrub step must iterate over every provider secret env var",
     )
 

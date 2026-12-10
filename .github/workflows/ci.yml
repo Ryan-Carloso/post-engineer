@@ -260,6 +260,14 @@ jobs:
           sudo apt-get install -y -qq libgtk2.0-0t64 libgtk-3-0t64 libgbm-dev \
             libnotify-dev libnss3 libxss1 libasound2t64 libxtst6 xauth xvfb
 
+      - name: Cache Cypress binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-binary-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: |
+            cypress-binary-${{ runner.os }}-
+
       - name: Install Cypress binary
         run: pnpm exec cypress install
 
@@ -526,15 +534,13 @@ jobs:
           set -euo pipefail
           node scripts/db/dump-schema.mjs --check --db-url "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable"
 
-  ui-coverage-gates:
-    name: ui-coverage-gates
+  ui-mutation:
+    name: ui-mutation
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
-      pull-requests: write
-    needs: [web, cypress]
-    if: always() && github.event_name == 'pull_request' && !cancelled()
+    if: github.event_name == 'pull_request' && !cancelled()
     defaults:
       run:
         shell: bash
@@ -572,20 +578,18 @@ jobs:
             echo "No UI files changed — gates pass vacuously."
           fi
 
-      - name: Download coverage artifacts
-        if: steps.detect.outputs.files != ''
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mkdir -p /tmp/ui-gates/vitest /tmp/ui-gates/cypress
-          gh run download "${{ github.run_id }}" -n coverage-vitest -D /tmp/ui-gates/vitest || echo "coverage-vitest artifact not found"
-          gh run download "${{ github.run_id }}" -n coverage-cypress -D /tmp/ui-gates/cypress || echo "coverage-cypress artifact not found"
-          find /tmp/ui-gates -type f | head -20
-
       - name: Build MCP package
         if: steps.detect.outputs.files != ''
         run: pnpm --filter post-engineer-mcp build
+
+      - name: Restore Stryker incremental state
+        if: steps.detect.outputs.files != ''
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: apps/web/reports/stryker-incremental.json
+          key: stryker-inc-ui-gates-pr-${{ github.event.pull_request.number }}-${{ github.run_id }}
+          restore-keys: |
+            stryker-inc-ui-gates-pr-${{ github.event.pull_request.number }}-
 
       - name: Run Stryker on changed UI files
         if: steps.detect.outputs.files != ''
@@ -616,6 +620,63 @@ jobs:
           echo "Mutating whole UI files: $stryker_files"
           pnpm exec stryker run --mutate "$stryker_files"
 
+      - name: Upload mutation report for UI gates
+        if: always() && steps.detect.outputs.files != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-mutation
+          path: apps/web/reports/mutation/mutation.json
+          if-no-files-found: error
+          retention-days: 7
+
+  ui-coverage-gates:
+    name: ui-coverage-gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      pull-requests: write
+      actions: read
+    needs: [web, cypress, ui-mutation]
+    if: always() && github.event_name == 'pull_request' && !cancelled()
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '22'
+
+      - name: Detect changed UI files
+        id: detect
+        run: |
+          set -euo pipefail
+          files="$(node .github/scripts/ui-gates/detect.mjs --base "origin/${GITHUB_BASE_REF}" --head HEAD)"
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          if [ -n "$files" ]; then
+            echo "Changed UI files: $files"
+          else
+            echo "No UI files changed — gates pass vacuously."
+          fi
+
+      - name: Download coverage artifacts
+        if: steps.detect.outputs.files != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/ui-gates/vitest /tmp/ui-gates/cypress /tmp/ui-gates/mutation
+          gh run download "${{ github.run_id }}" -n coverage-vitest -D /tmp/ui-gates/vitest || echo "coverage-vitest artifact not found"
+          gh run download "${{ github.run_id }}" -n coverage-cypress -D /tmp/ui-gates/cypress || echo "coverage-cypress artifact not found"
+          gh run download "${{ github.run_id }}" -n coverage-mutation -D /tmp/ui-gates/mutation
+          test -f /tmp/ui-gates/mutation/mutation.json || { echo "::error::coverage-mutation artifact missing; the mutation gate cannot be evaluated."; exit 1; }
+          find /tmp/ui-gates -type f | head -20
+
       - name: Evaluate gates
         id: evaluate
         if: always()
@@ -638,10 +699,14 @@ jobs:
             --ui-files "${STEPS_DETECT_OUTPUTS_FILES}" \
             --cobertura "$cobertura" \
             --lcov "$lcov" \
-            --mutation apps/web/reports/mutation/mutation.json \
+            --mutation /tmp/ui-gates/mutation/mutation.json \
             --out /tmp/ui-gates/findings.json
           code=$?
           set -e
+          if [[ -n "${STEPS_DETECT_OUTPUTS_FILES}" && "${NEEDS_UI_MUTATION_RESULT}" != "success" ]]; then
+            echo "::error::UI files changed but the ui-mutation job did not succeed (${NEEDS_UI_MUTATION_RESULT}); the mutation gate cannot pass."
+            code=1
+          fi
           echo "gates_exit=$code" >> "$GITHUB_OUTPUT"
           if [ "$code" != "0" ]; then
             echo "::error::UI coverage gates failed (see the PR comment and the findings below)."
@@ -650,6 +715,7 @@ jobs:
         env:
           STEPS_DETECT_OUTPUTS_FILES: ${{ steps.detect.outputs.files }}
           NEEDS_CYPRESS_RESULT: ${{ needs.cypress.result }}
+          NEEDS_UI_MUTATION_RESULT: ${{ needs.ui-mutation.result }}
 
       - name: Post/update PR comment
         if: always() && github.event_name == 'pull_request'
