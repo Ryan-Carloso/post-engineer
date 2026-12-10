@@ -144,7 +144,8 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
         const name = slash === -1 ? path : path.slice(slash + 1);
         const { data, error } = await supabase.storage.from('uploads').list(dir, { search: name, limit: 1 });
         if (error !== null) throw new PublisherStoreError('head storage object', error.message);
-        const entry = (data ?? []).find((item) => item.name === name);
+        if (data === null) return null;
+        const entry = data.find((item) => item.name === name);
         const size = entry?.metadata?.size;
         return typeof size === 'number' ? { sizeBytes: size } : null;
       }

@@ -256,10 +256,14 @@ async function resolveInstagramPublishMedia(
     if (storagePathRaw !== null) {
       throw new ValidationError('Send either videoStoragePath or storedMediaPath, not both', 'storedMediaPath');
     }
+    const storedPathField = formData.get('storedMediaPath');
+    if (typeof storedPathField !== 'string') {
+      throw new ValidationError('storedMediaPath must be a string', 'storedMediaPath');
+    }
     return {
       publicUrl: stored.url,
       detectedType: stored.kind === 'video' ? 'video/mp4' : 'image/jpeg',
-      storagePath: String(formData.get('storedMediaPath') ?? '').trim(),
+      storagePath: storedPathField.trim(),
       fileSize: 0,
       usedArchive: true,
     };
