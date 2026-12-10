@@ -2,17 +2,21 @@ import { CalendarX2, Check, Clock, Loader, Pause, TriangleAlert } from 'lucide-r
 import type { TranslationKey } from '@/lib/i18n';
 
 export const STATUS_STYLE: Record<string, string> = {
-  ready: 'bg-amber-400 text-black',
-  awaiting_approval: 'bg-amber-400 text-black',
-  publishing: 'bg-sky-400 text-black',
-  published: 'bg-green-500 text-black',
-  failed: 'bg-red-500 text-black',
-  expired: 'bg-secondary text-muted-foreground',
-  paused: 'bg-secondary text-muted-foreground',
-  cancelled: 'bg-secondary text-muted-foreground',
+  pending: 'bg-line text-ink-soft',
+  generating: 'bg-info-soft text-info',
+  ready: 'bg-warning-soft text-warning',
+  awaiting_approval: 'bg-warning-soft text-warning',
+  publishing: 'bg-info-soft text-info',
+  published: 'bg-success-soft text-success',
+  failed: 'bg-destructive-soft text-destructive',
+  expired: 'bg-line text-muted-foreground',
+  paused: 'bg-sunken text-ink-soft',
+  cancelled: 'bg-line text-ink-soft',
 };
 
 export const STATUS_KEY: Record<string, TranslationKey> = {
+  pending: 'posts.statusPending',
+  generating: 'posts.statusGenerating',
   ready: 'posts.statusScheduled',
   awaiting_approval: 'posts.statusAwaitingApproval',
   publishing: 'posts.statusPublishing',

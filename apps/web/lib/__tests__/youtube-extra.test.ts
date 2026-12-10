@@ -120,6 +120,7 @@ describe('youtube getYouTubeVideoInfo', () => {
     expect(result).toEqual({ id: 'v1', snippet: {} });
     expect(mockList).toHaveBeenCalledWith(
       expect.objectContaining({ id: ['v1'] }),
+      { timeout: 15_000 },
     );
   });
 
@@ -128,6 +129,7 @@ describe('youtube getYouTubeVideoInfo', () => {
     await getYouTubeVideoInfo(fakeAuth, 'v1');
     expect(mockList).toHaveBeenCalledWith(
       expect.objectContaining({ part: ['snippet', 'status', 'statistics', 'contentDetails'] }),
+      { timeout: 15_000 },
     );
   });
 

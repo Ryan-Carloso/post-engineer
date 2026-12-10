@@ -10,6 +10,7 @@ import { validateScheduleWindow } from '@/lib/schedule-window';
 import { hasExplicitOffset } from '@/lib/timezone';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
 import { isCommentProvider } from '@/lib/contracts/providers';
+import { isSlotMutable } from '@/lib/contracts/slot-lifecycle';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { assertAccessActive } from '@/lib/access';
@@ -86,8 +87,7 @@ async function deleteHandler(
   if ('error' in owned) return owned.error;
   const slot = owned.slot;
 
-  const DELETABLE_STATUSES = new Set(['ready', 'failed', 'expired', 'awaiting_approval']);
-  if (!DELETABLE_STATUSES.has(slot.status)) {
+  if (!isSlotMutable(slot.status)) {
     return notDeletable(slot.status);
   }
 
@@ -264,8 +264,7 @@ async function patchHandler(
   if ('error' in owned) return owned.error;
   const { slot, publishMode } = owned;
 
-  const EDITABLE_STATUSES = new Set(['ready', 'awaiting_approval', 'failed', 'expired']);
-  if (!EDITABLE_STATUSES.has(slot.status)) {
+  if (!isSlotMutable(slot.status)) {
     return apiErrorResponse(409, 'This slot cannot be edited in its current state.', {
       route: 'PATCH /api/schedule/slots',
       metadata: { status: slot.status },

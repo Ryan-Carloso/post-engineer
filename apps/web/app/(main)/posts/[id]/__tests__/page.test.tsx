@@ -1063,11 +1063,11 @@ describe('PostDetailPage — post identity', () => {
 
 describe('PostDetailPage — status badge', () => {
   it.each([
-    ['ready', 'posts.statusScheduled', 'bg-amber-400'],
-    ['publishing', 'posts.statusPublishing', 'bg-sky-400'],
-    ['published', 'posts.statusPublished', 'bg-green-500'],
-    ['failed', 'posts.statusFailed', 'bg-red-500'],
-    ['expired', 'posts.statusExpired', 'bg-secondary'],
+    ['ready', 'posts.statusScheduled', 'bg-warning-soft'],
+    ['publishing', 'posts.statusPublishing', 'bg-info-soft'],
+    ['published', 'posts.statusPublished', 'bg-success-soft'],
+    ['failed', 'posts.statusFailed', 'bg-destructive-soft'],
+    ['expired', 'posts.statusExpired', 'bg-line'],
   ] as const)('labels a %s slot with %s', (status, label, style) => {
     mockQueries({ slot: slotPayload({ id: 'u1', status }) });
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
