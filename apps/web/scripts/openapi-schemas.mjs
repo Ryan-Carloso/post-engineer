@@ -329,16 +329,16 @@ export const operationSchemas = {
       posts: { type: 'array', items: anyObject },
       truncated: { type: 'boolean' },
     }),
-    extraResponses: { 403: 'Missing scope for the persona.' },
+    extraResponses: { 403: 'The key is not scoped to this persona.' },
   },
   'POST /api/pipeline/posts': {
-    description: 'Create a pipeline post in the prompt stage. Requires scripts:create on the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest.',
+    description: 'Create a pipeline post in the prompt stage. The key must be scoped to the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest.',
     request: object({ personaId: str, title: str, description: str, pinterestBoardId: str }, ['personaId', 'title', 'description']),
     response: success({ post: anyObject }),
-    extraResponses: { 403: 'Missing scope scripts:create for the persona.' },
+    extraResponses: { 403: 'The key is not scoped to this persona.' },
   },
   'PATCH /api/pipeline/posts/[id]': {
-    description: 'Move a pipeline post. A missing scope returns 403 and the post stays in its current stage.',
+    description: 'Move a pipeline post. A key scoped to another persona returns 403 and the post stays in its current stage.',
     request: object({
       status: { type: 'string', enum: ['prompt', 'prompt_failed', 'script_awaiting_approval', 'video_generating', 'video_awaiting_approval', 'scheduled', 'rejected'] },
       script: str,
@@ -350,7 +350,7 @@ export const operationSchemas = {
       publishNow: { type: 'boolean' },
     }, ['status']),
     response: success({ post: anyObject }),
-    extraResponses: { 403: 'Missing scope for the persona.', 409: 'That status change is not allowed.' },
+    extraResponses: { 403: 'The key is not scoped to this persona.', 409: 'That status change is not allowed.' },
   },
   'POST /api/upload-content': {
     contentType: multipart,

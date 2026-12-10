@@ -3,7 +3,7 @@ import { inflateSync } from 'node:zlib';
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const channelsByColorType = new Map([[0, 1], [2, 3], [3, 1], [4, 2], [6, 4]]);
 const pixelDeltaThreshold = 16;
-const changedPixelRatioThreshold = 0.005;
+const changedPixelRatioThreshold = 0.01;
 
 export function decodePng(bytes) {
   if (bytes.length < pngSignature.length || !bytes.subarray(0, pngSignature.length).equals(pngSignature)) {

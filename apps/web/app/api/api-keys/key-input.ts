@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isApprovalMode, type ApprovalMode } from '@/lib/api-keys';
+import { isApprovalMode, storedPersonaIds, type ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -17,7 +17,10 @@ export function parseApprovalMode(value: unknown): ParseResult<ApprovalMode> {
 }
 
 export function parsePersonaScope(value: unknown): ParseResult<string[] | null> {
-  if (value === undefined || value === null) return { ok: true, value: null };
+  if (value === undefined) {
+    return { ok: false, error: 'personaIds is required; send null to reach every persona.' };
+  }
+  if (value === null) return { ok: true, value: null };
   if (!Array.isArray(value)) return { ok: false, error: 'personaIds must be an array of persona IDs.' };
   const ids = [...new Set(value.filter((item): item is string => typeof item === 'string' && isUuid(item)))];
   if (ids.length !== value.length) {
@@ -27,15 +30,6 @@ export function parsePersonaScope(value: unknown): ParseResult<string[] | null> 
     return { ok: false, error: 'Select at least one persona or leave the key unrestricted.' };
   }
   return { ok: true, value: ids };
-}
-
-export async function listOwnedPersonaIds(supabase: SupabaseClient, userId: string): Promise<string[] | null> {
-  const { data, error } = await supabase.from('personas').select('id').eq('user_id', userId);
-  if (error) {
-    logger.error('[api/api-keys] persona list failed', error);
-    return null;
-  }
-  return (data ?? []).flatMap((row) => (typeof row.id === 'string' ? [row.id] : []));
 }
 
 export async function rejectUnownedPersonas(
@@ -78,7 +72,7 @@ export function serializeKey(row: ApiKeyRow): Record<string, unknown> {
     id: row.id,
     name: row.name,
     keyPrefix: row.key_prefix,
-    personaIds: Array.isArray(row.persona_ids) ? row.persona_ids : null,
+    personaIds: storedPersonaIds(row.persona_ids),
     approvalMode: isApprovalMode(row.approval_mode) ? row.approval_mode : 'approval',
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,

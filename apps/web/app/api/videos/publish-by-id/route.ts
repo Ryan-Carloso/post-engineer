@@ -9,7 +9,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
-import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { parsePublishBody, publishUploadedVideo } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
@@ -50,10 +50,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       return apiErrorResponse(gate.failure.status, gate.failure.error, {
         route: ROUTE,
         code: gate.failure.code,
-        extra:
-          gate.failure.personaId !== undefined
-            ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
-            : undefined,
+        extra: gateFailureExtra(gate.failure),
       });
     }
     if (gate.approvalMode === 'approval') {
