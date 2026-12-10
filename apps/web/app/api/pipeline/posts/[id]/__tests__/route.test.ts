@@ -28,8 +28,9 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 const POST_ID = '33333333-3333-4333-8333-333333333333';
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const AUTH = { userId: 'user-1', accessToken: 'pe_test_key', isApiKey: true, keyId: 'key-1' };
-const CALLER = { userId: 'user-1', isApiKey: true, keyId: 'key-1', grants: [], legacyScopes: null };
+const CALLER = { userId: 'user-1', isApiKey: true, keyId: 'key-1', personaIds: [PERSONA_ID], approvalMode: 'approval' };
 const UPDATED_ROW = {
   id: POST_ID,
   title: 'Morning routine',
@@ -53,7 +54,7 @@ function mockAuth(auth: unknown = AUTH, error: unknown = null): void {
 }
 
 function mockCallerOk(): void {
-  vi.mocked(pipelineCaller).mockResolvedValue({ ok: true, value: CALLER } as never);
+  vi.mocked(pipelineCaller).mockReturnValue({ ok: true, value: CALLER } as never);
   vi.mocked(createSupabaseServiceClient).mockReturnValue({} as never);
 }
 
@@ -208,15 +209,14 @@ describe('PATCH /api/pipeline/posts/[id]', () => {
     expect(await response.json()).toEqual({ success: false, error: 'Pipeline post not found.' });
   });
 
-  it('maps a missing-scope update failure to 403 with the persona and scope', async () => {
+  it('maps a persona-scope update failure to 403 with the persona', async () => {
     vi.mocked(updatePipelinePost).mockResolvedValue({
       ok: false,
       failure: {
         status: 403,
-        error: 'Persona Ana is missing the publish scope.',
-        code: 'missing_scope',
+        error: 'This API key cannot access persona 11111111-1111-4111-8111-111111111111.',
+        code: 'persona_scope_denied',
         personaId: '11111111-1111-4111-8111-111111111111',
-        scope: 'publish',
       },
     } as never);
     const { request, context } = patchRequest(POST_ID, { status: 'scheduled', publishNow: true });
@@ -226,10 +226,9 @@ describe('PATCH /api/pipeline/posts/[id]', () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({
       success: false,
-      error: 'Persona Ana is missing the publish scope.',
-      code: 'missing_scope',
+      error: 'This API key cannot access persona 11111111-1111-4111-8111-111111111111.',
+      code: 'persona_scope_denied',
       personaId: '11111111-1111-4111-8111-111111111111',
-      scope: 'publish',
     });
   });
 });

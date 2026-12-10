@@ -9,24 +9,13 @@ import {
   useRevokeApiKeyMutation,
   useUpdateApiKeyMutation,
 } from '@/lib/api';
-import type { ApiKeyItem } from '@/lib/api-keys-client';
 import { useI18n } from '@/lib/i18n/provider';
-import { PIPELINE_SCOPES, type PipelineScope } from '@/lib/pipeline-contract';
-import { LEGACY_APPROVAL_SCOPES } from '@/lib/pipeline-contract';
-import type { PersonaGrant } from '@/lib/pipeline-permissions';
 import ApiKeyCreatedCard from '@/components/ui/api-key-created-card';
-import ApiKeyPermissionsForm, { type PermissionPersona } from '@/components/ui/api-key-permissions-form';
+import ApiKeyPermissionsForm from '@/components/ui/api-key-permissions-form';
 import ApiKeysTable from '@/components/ui/api-keys-table';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { KeyIcon, SpinnerIcon } from '@/lib/ui';
-
-function grantsFor(key: ApiKeyItem, personas: PermissionPersona[]): PersonaGrant[] {
-  if (key.personaPermissions !== undefined && key.personaPermissions.length > 0) return key.personaPermissions;
-  const scopes: PipelineScope[] = key.approvalMode === 'yolo' ? [...PIPELINE_SCOPES] : [...LEGACY_APPROVAL_SCOPES];
-  const ids = key.personaIds ?? personas.map((persona) => persona.id);
-  return ids.map((personaId) => ({ personaId, scopes, requiresApproval: key.approvalMode !== 'yolo' }));
-}
 
 export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => void }): ReactNode {
   const { t } = useI18n();
@@ -96,15 +85,17 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
               key={editing?.id ?? 'create'}
               mode={editing ? 'edit' : 'create'}
               personas={personas}
+              personasLoading={personasQuery.isPending}
               personasLoadFailed={personasQuery.isError}
               initialName={editing?.name ?? ''}
-              initialGrants={editing ? grantsFor(editing, personas) : []}
+              initialPersonaIds={editing ? editing.personaIds : []}
+              initialApprovalMode={editing?.approvalMode ?? 'approval'}
               pending={editing ? updateMutation.isPending : createMutation.isPending}
               failed={editing ? updateMutation.isError : createMutation.isError}
               onCancel={close}
               onSubmit={(values) => {
                 if (editing) {
-                  updateMutation.mutate({ id: editing.id, name: values.name, personas: values.personas }, { onSuccess: close });
+                  updateMutation.mutate({ id: editing.id, ...values }, { onSuccess: close });
                   return;
                 }
                 createMutation.mutate(values, {
