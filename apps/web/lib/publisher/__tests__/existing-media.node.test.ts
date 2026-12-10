@@ -218,7 +218,7 @@ describe('resolveExistingMedia', () => {
   });
 
   it('never downloads a scheduled image for URL-ingest-only slots', async () => {
-    const store = makeStore();
+    const store = makeStore({ headStorageObject: vi.fn(async () => ({ sizeBytes: 123 })) });
     const slot = makeSlot({
       mediaKind: 'image',
       mediaRef: IMAGE_REF,
@@ -231,6 +231,21 @@ describe('resolveExistingMedia', () => {
     expect(resolved?.media.bytes).toBeNull();
     expect(resolved?.media.storageRef).toEqual({ bucket: 'uploads', path: IMAGE_REF });
     expect(fail).not.toHaveBeenCalled();
+  });
+
+  it('falls back to downloading the image when the store cannot head objects', async () => {
+    const store = makeStore();
+    const slot = makeSlot({
+      mediaKind: 'image',
+      mediaRef: IMAGE_REF,
+      mediaContentType: 'image/png',
+      schedule: makeSchedule({ providers: ['facebook'] }),
+      userId: USER_ID,
+    });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(store.downloadStorageObject).toHaveBeenCalledWith('uploads', IMAGE_REF);
+    expect(resolved?.media.bytes).not.toBeNull();
+    expect(resolved?.media.storageRef).toEqual({ bucket: 'uploads', path: IMAGE_REF });
   });
 
   it.each([

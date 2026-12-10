@@ -16,6 +16,7 @@ import {
   MAX_IMAGE_UPLOAD_BYTES,
   resolveStoredPublishMedia,
   sniffPublishMedia,
+  stageFormPublishMedia,
   stagePublishMedia,
 } from '@/lib/upload/publish-media-file';
 
@@ -96,6 +97,23 @@ describe('stagePublishMedia', () => {
     });
     expect(staged).toEqual({ ok: false, error: 'Image exceeds the 8 MB limit' });
     expect(uploadPublishMedia).not.toHaveBeenCalled();
+  });
+});
+
+describe('stageFormPublishMedia', () => {
+  it('rejects a request carrying both videoStoragePath and a stored reference', async () => {
+    const staged = await stageFormPublishMedia({
+      provider: 'threads',
+      label: 'Threads',
+      rawFile: null,
+      storagePathRaw: 'user-1/voiceover/t/final-1.mp4',
+      ownerUserId: 'user-1',
+      maxVideoBytes: 1024,
+      maxVideoLabel: '1KB',
+      stored: { path: 'user-1/direct-uploads/up-1.mp4', bucket: 'videos', kind: 'video' },
+    });
+    expect(staged.ok).toBe(false);
+    if (!staged.ok) expect(staged.error).toContain('either videoStoragePath or storedMediaPath');
   });
 });
 

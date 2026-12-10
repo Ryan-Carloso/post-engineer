@@ -58,6 +58,14 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
         const header = await readR2ObjectStart(path, UPLOAD_HEADER_BYTES);
         return header === null ? null : { sizeBytes: head.sizeBytes, header };
       }),
+    inspectRanged: (path) =>
+      guarded(async () => {
+        const head = await headR2Object(path);
+        if (head === null) return legacy.inspectRanged ? legacy.inspectRanged(path) : legacy.inspect(path);
+        if (head.sizeBytes === 0) return { sizeBytes: 0, header: Buffer.alloc(0) };
+        const header = await readR2ObjectStart(path, UPLOAD_HEADER_BYTES);
+        return header === null ? null : { sizeBytes: head.sizeBytes, header };
+      }),
     open: (path, maxBytes) =>
       guarded(async () => {
         const response = await getR2Object(path);

@@ -91,6 +91,9 @@ export async function stageFormPublishMedia(
   if (stored?.ok && input.rawFile instanceof File) {
     return { ok: false, error: 'Send either a file or storedMediaPath, not both' };
   }
+  if (stored?.ok && input.storagePathRaw !== null) {
+    return { ok: false, error: 'Send either videoStoragePath or storedMediaPath, not both' };
+  }
   return stored ?? stagePublishMedia(input);
 }
 

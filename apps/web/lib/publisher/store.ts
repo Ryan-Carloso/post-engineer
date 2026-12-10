@@ -30,7 +30,7 @@ async function headUploadsObject(supabase: SupabaseClient, path: string): Promis
   const slash = path.lastIndexOf('/');
   const dir = slash === -1 ? '' : path.slice(0, slash);
   const name = slash === -1 ? path : path.slice(slash + 1);
-  const { data, error } = await supabase.storage.from('uploads').list(dir, { search: name, limit: 1 });
+  const { data, error } = await supabase.storage.from('uploads').list(dir, { search: name, limit: 100 });
   if (error !== null) throw new PublisherStoreError('head storage object', error.message);
   if (data === null) return null;
   const entry = data.find((item) => item.name === name);
@@ -151,7 +151,8 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
     },
 
     async inspectVideoUpload(path) {
-      return createVideoUploadStorage(supabase).inspect(path);
+      const storage = createVideoUploadStorage(supabase);
+      return storage.inspectRanged ? storage.inspectRanged(path) : storage.inspect(path);
     },
 
     async headStorageObject(bucket, path) {
