@@ -81,6 +81,7 @@ function syncRecordsForRefresh(
     } catch (error) {
       logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
       if (isCredentialSyncFailure(error)) failedRecordIds.add(record.id);
+      await recordProfileSyncFailure(supabase, userId, record, error);
       return record;
     }
   }));
@@ -153,9 +154,9 @@ async function getHandler(request: Request) {
     const listAbort = new AbortController();
     const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
     const now = new Date();
-    const refreshPending = !parsed.refresh
-      && (profileSyncIsRunning(userId, now.getTime()) || records.some((record) => profileSyncPending(record, now)));
+    const syncWasRunning = profileSyncIsRunning(userId, now.getTime());
     const resolved = await resolveRecordsForRead(supabase, userId, records, parsed.refresh);
+    const refreshPending = syncWasRunning || resolved.records.some((record) => profileSyncPending(record, now));
     const accounts: PublicAccountItem[] = [];
     for (const effectiveRecord of resolved.records) {
       const mapped = toPublicAccountSafe(effectiveRecord, accountStatus(effectiveRecord, now, resolved.failedRecordIds));

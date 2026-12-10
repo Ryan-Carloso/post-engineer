@@ -241,6 +241,25 @@ describe('GET /api/account', () => {
     });
   });
 
+  it('keeps reporting refreshPending when an explicit refresh fails', async () => {
+    mockSession();
+    const stale = {
+      id: 'rec-refresh-failed', provider: 'instagram', providerAccountId: 'ig-refresh-failed', accountName: 'old_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
+    vi.mocked(syncAccountProfile).mockRejectedValue(new Error('provider exploded'));
+    vi.mocked(recordProfileSyncFailure).mockClear();
+
+    const res = await GET(new Request('http://localhost/api/account?refresh=1'));
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { refreshPending?: boolean; accounts: Array<{ username: string }> };
+    expect(body.accounts[0].username).toBe('old_handle');
+    expect(body.refreshPending).toBe(true);
+    expect(recordProfileSyncFailure).toHaveBeenCalledTimes(1);
+  });
+
   it('returns the stored Instagram profile, then the refreshed one on the next read', async () => {
     mockSession();
     const stored = {
