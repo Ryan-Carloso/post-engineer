@@ -149,7 +149,7 @@ export async function handleUpdateSlotTitle(
     const title = result.title ?? args.title;
     const firstComment = result.firstComment ?? args.firstComment;
     const changed = [
-      ...(title === undefined ? [] : [`title updated to "${title}"`]),
+      ...(args.title === undefined ? [] : [`title updated to "${title}"`]),
       ...(args.firstComment === undefined ? [] : [`first comment set to "${firstComment}"`]),
     ].join(', ');
     return {
@@ -159,7 +159,7 @@ export async function handleUpdateSlotTitle(
           text: `Slot ${args.slotId} ${changed}.\n${JSON.stringify(
             {
               success: true,
-              ...(title === undefined ? {} : { title }),
+              ...(args.title === undefined ? {} : { title }),
               ...(args.firstComment === undefined ? {} : { firstComment }),
             },
             null,

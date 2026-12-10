@@ -781,7 +781,7 @@ describe('slot tools', () => {
 
   it('handleUpdateSlotTitle sets a first comment alone and says so', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
-    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, firstComment: 'Link in bio' });
+    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, title: 'Existing', firstComment: 'Link in bio' });
     const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: 'Link in bio' });
     expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', undefined, 'Link in bio');
     expect(response.isError).toBeUndefined();
