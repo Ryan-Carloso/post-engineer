@@ -50,7 +50,11 @@ where key.approval_mode <> 'approval'
     select 1
     from public.api_key_persona_permissions as permission
     where permission.api_key_id = key.id
-      and permission.requires_approval
+      and (
+        permission.requires_approval
+        or not ('publish' = any (permission.scopes))
+        or not ('schedule' = any (permission.scopes))
+      )
   );
 
 drop table if exists public.api_key_persona_permissions;
