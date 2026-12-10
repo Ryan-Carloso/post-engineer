@@ -591,8 +591,7 @@ describe('GET /api/account', () => {
       expect(res.status).toBe(200);
       const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
       expect(body.accounts).toHaveLength(2);
-      expect(body.accounts.find((account) => account.username === 'stuck_handle')).toBeDefined();
-      expect(body.accounts.find((account) => account.username === 'old_handle')).toBeDefined();
+      expect(body.accounts.map((account) => account.username)).toEqual(['stuck_handle', 'old_handle']);
       expect(body.accounts.find((account) => account.username === 'fresh_handle')).toBeUndefined();
       expect(errorSpy).toHaveBeenCalledWith(
         '[ACCOUNT] Profile sync failed, keeping the stored profile',
