@@ -24,6 +24,25 @@ export class PublisherStoreError extends Error {
   }
 }
 
+async function headUploadsObject(supabase: SupabaseClient, path: string): Promise<{ sizeBytes: number } | null> {
+  const head = await headR2Object(mediaKey('uploads', path));
+  if (head !== null) return head;
+  const slash = path.lastIndexOf('/');
+  const dir = slash === -1 ? '' : path.slice(0, slash);
+  const name = slash === -1 ? path : path.slice(slash + 1);
+  const { data, error } = await supabase.storage.from('uploads').list(dir, { search: name, limit: 1 });
+  if (error !== null) throw new PublisherStoreError('head storage object', error.message);
+  if (data === null) return null;
+  const entry = data.find((item) => item.name === name);
+  const size = entry?.metadata?.size;
+  return typeof size === 'number' ? { sizeBytes: size } : null;
+}
+
+async function headVideosObject(supabase: SupabaseClient, path: string): Promise<{ sizeBytes: number } | null> {
+  const facts = await createVideoUploadStorage(supabase).inspect(path);
+  return facts === null ? null : { sizeBytes: facts.sizeBytes };
+}
+
 function parseUpload(raw: unknown): VideoUploadRecord | null {
   if (!isRecord(raw) || typeof raw.id !== 'string') return null;
   return {
@@ -136,23 +155,8 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
     },
 
     async headStorageObject(bucket, path) {
-      if (bucket === 'uploads') {
-        const head = await headR2Object(mediaKey('uploads', path));
-        if (head !== null) return head;
-        const slash = path.lastIndexOf('/');
-        const dir = slash === -1 ? '' : path.slice(0, slash);
-        const name = slash === -1 ? path : path.slice(slash + 1);
-        const { data, error } = await supabase.storage.from('uploads').list(dir, { search: name, limit: 1 });
-        if (error !== null) throw new PublisherStoreError('head storage object', error.message);
-        if (data === null) return null;
-        const entry = data.find((item) => item.name === name);
-        const size = entry?.metadata?.size;
-        return typeof size === 'number' ? { sizeBytes: size } : null;
-      }
-      if (bucket === 'videos') {
-        const facts = await createVideoUploadStorage(supabase).inspect(path);
-        return facts === null ? null : { sizeBytes: facts.sizeBytes };
-      }
+      if (bucket === 'uploads') return headUploadsObject(supabase, path);
+      if (bucket === 'videos') return headVideosObject(supabase, path);
       throw new PublisherStoreError('head storage object', `unsupported bucket "${bucket}"`);
     },
 

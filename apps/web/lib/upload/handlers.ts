@@ -231,13 +231,12 @@ interface InstagramPublishMedia {
   usedArchive: boolean;
 }
 
-async function resolveInstagramPublishMedia(
+async function resolveStoredInstagramMedia(
   formData: FormData,
   ownerUserId: string,
   rawFile: FormDataEntryValue | null,
-  logId: string,
-): Promise<InstagramPublishMedia> {
-  const storagePathRaw = formData.get('videoStoragePath');
+  storagePathRaw: FormDataEntryValue | null,
+): Promise<InstagramPublishMedia | null> {
   const stored = await resolveStoredPublishMedia(
     {
       path: formData.get('storedMediaPath'),
@@ -246,47 +245,65 @@ async function resolveInstagramPublishMedia(
     },
     ownerUserId,
   );
-  if (stored !== null && !stored.ok) {
+  if (stored === null) return null;
+  if (!stored.ok) {
     throw new ValidationError(stored.error, 'storedMediaPath');
   }
-  if (stored?.ok) {
-    if (rawFile instanceof File) {
-      throw new ValidationError('Send either a file or storedMediaPath, not both', 'storedMediaPath');
-    }
-    if (storagePathRaw !== null) {
-      throw new ValidationError('Send either videoStoragePath or storedMediaPath, not both', 'storedMediaPath');
-    }
-    const storedPathField = formData.get('storedMediaPath');
-    if (typeof storedPathField !== 'string') {
-      throw new ValidationError('storedMediaPath must be a string', 'storedMediaPath');
-    }
-    return {
-      publicUrl: stored.url,
-      detectedType: stored.kind === 'video' ? 'video/mp4' : 'image/jpeg',
-      storagePath: storedPathField.trim(),
-      fileSize: 0,
-      usedArchive: true,
-    };
+  if (rawFile instanceof File) {
+    throw new ValidationError('Send either a file or storedMediaPath, not both', 'storedMediaPath');
   }
   if (storagePathRaw !== null) {
-    if (typeof storagePathRaw !== 'string' || storagePathRaw.trim() === '') {
-      throw new ValidationError('videoStoragePath must be a string', 'videoStoragePath');
-    }
-    if (rawFile instanceof File) {
-      throw new ValidationError('Send either a file or videoStoragePath, not both', 'videoStoragePath');
-    }
-    const objectKey = storagePathRaw.trim();
-    if (!objectKey.startsWith(`${ownerUserId}/`)) {
-      throw new ValidationError('videoStoragePath must belong to this user', 'videoStoragePath');
-    }
-    return {
-      publicUrl: await presignPublishMedia(objectKey),
-      detectedType: 'video/mp4',
-      storagePath: objectKey,
-      fileSize: 0,
-      usedArchive: true,
-    };
+    throw new ValidationError('Send either videoStoragePath or storedMediaPath, not both', 'storedMediaPath');
   }
+  const storedPathField = formData.get('storedMediaPath');
+  if (typeof storedPathField !== 'string') {
+    throw new ValidationError('storedMediaPath must be a string', 'storedMediaPath');
+  }
+  return {
+    publicUrl: stored.url,
+    detectedType: stored.kind === 'video' ? 'video/mp4' : 'image/jpeg',
+    storagePath: storedPathField.trim(),
+    fileSize: 0,
+    usedArchive: true,
+  };
+}
+
+async function resolveArchivedInstagramMedia(
+  storagePathRaw: FormDataEntryValue | null,
+  ownerUserId: string,
+  rawFile: FormDataEntryValue | null,
+): Promise<InstagramPublishMedia | null> {
+  if (storagePathRaw === null) return null;
+  if (typeof storagePathRaw !== 'string' || storagePathRaw.trim() === '') {
+    throw new ValidationError('videoStoragePath must be a string', 'videoStoragePath');
+  }
+  if (rawFile instanceof File) {
+    throw new ValidationError('Send either a file or videoStoragePath, not both', 'videoStoragePath');
+  }
+  const objectKey = storagePathRaw.trim();
+  if (!objectKey.startsWith(`${ownerUserId}/`)) {
+    throw new ValidationError('videoStoragePath must belong to this user', 'videoStoragePath');
+  }
+  return {
+    publicUrl: await presignPublishMedia(objectKey),
+    detectedType: 'video/mp4',
+    storagePath: objectKey,
+    fileSize: 0,
+    usedArchive: true,
+  };
+}
+
+async function resolveInstagramPublishMedia(
+  formData: FormData,
+  ownerUserId: string,
+  rawFile: FormDataEntryValue | null,
+  logId: string,
+): Promise<InstagramPublishMedia> {
+  const storagePathRaw = formData.get('videoStoragePath');
+  const stored = await resolveStoredInstagramMedia(formData, ownerUserId, rawFile, storagePathRaw);
+  if (stored !== null) return stored;
+  const archived = await resolveArchivedInstagramMedia(storagePathRaw, ownerUserId, rawFile);
+  if (archived !== null) return archived;
   let file: File | null = null;
   let buffer: Buffer = Buffer.alloc(0);
   if (rawFile instanceof File) {
