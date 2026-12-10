@@ -94,6 +94,7 @@ describe('promptFailureKey', () => {
     [{ status: 400, code: 'VALIDATION_FAILED' }, 'userPrompts.errorValidation'],
     [{ status: 429, code: null }, 'userPrompts.errorRateLimited'],
     [{ status: 403, code: 'PERSONA_SCOPE_DENIED' }, 'userPrompts.errorForbidden'],
+    [{ status: 429, code: 'PROMPT_SLUG_TAKEN' }, 'userPrompts.errorSlugTaken'],
     [{ status: 409, code: 'PROMPT_VERSION_CONFLICT' }, 'userPrompts.errorVersionConflict'],
     [{ status: 404, code: 'PROMPT_VERSION_NOT_FOUND' }, 'userPrompts.errorVersionNotFound'],
     [{ status: 500, code: 'INTERNAL_ERROR' }, 'userPrompts.errorGeneric'],

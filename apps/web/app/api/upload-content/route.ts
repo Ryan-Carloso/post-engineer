@@ -10,7 +10,7 @@ import { publishContent } from '@/lib/upload/publish-content';
 import { SOCIAL_PROVIDERS, isSocialProvider } from '@/lib/providers/registry';
 import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { boundedFormDataFailureResponse, readBoundedFormData } from '@/lib/upload/bounded-form-data';
 import { UPLOAD_CONTENT_MAX_BODY_BYTES, hasOversizeMedia } from '@/lib/upload/upload-content-limits';
@@ -75,13 +75,7 @@ async function postHandler(request: NextRequest) {
     const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), upload, provider, accountIds);
     if (!gate.ok) {
       return NextResponse.json(
-        {
-          success: false,
-          error: gate.failure.error,
-          ...(gate.failure.code !== undefined
-            ? { code: gate.failure.code, personaId: gate.failure.personaId, scope: gate.failure.scope }
-            : {}),
-        },
+        { success: false, error: gate.failure.error, ...gateFailureExtra(gate.failure) },
         { status: gate.failure.status },
       );
     }

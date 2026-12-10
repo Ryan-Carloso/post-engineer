@@ -2,20 +2,6 @@ import { PIPELINE_STATUSES, type PipelineStatus } from '@/lib/contracts/pipeline
 
 export { PIPELINE_STATUSES, type PipelineStatus };
 
-export const PIPELINE_SCOPES = [
-  'scripts:create',
-  'videos:upload',
-  'approve',
-  'schedule',
-  'publish',
-] as const;
-
-export type PipelineScope = (typeof PIPELINE_SCOPES)[number];
-
-export const DEFAULT_PERSONA_SCOPES: readonly PipelineScope[] = ['scripts:create', 'videos:upload'];
-
-export const LEGACY_APPROVAL_SCOPES: readonly PipelineScope[] = ['scripts:create', 'videos:upload', 'schedule'];
-
 export const PIPELINE_SCRIPT_MAX = 20_000;
 export const PIPELINE_ERROR_MAX = 1_000;
 export const PIPELINE_REASON_MAX = 1_000;
@@ -45,32 +31,24 @@ export function isPipelineStatus(value: unknown): value is PipelineStatus {
   return typeof value === 'string' && (PIPELINE_STATUSES as readonly string[]).includes(value);
 }
 
-export function isPipelineScope(value: unknown): value is PipelineScope {
-  return typeof value === 'string' && (PIPELINE_SCOPES as readonly string[]).includes(value);
-}
-
 export function pipelineColumn(status: PipelineStatus): PipelineColumn {
   return KANBAN_COLUMN[status];
 }
 
-export function scopesForStatusMove(
-  from: PipelineStatus,
-  to: PipelineStatus,
-  publishNow: boolean,
-): PipelineScope[] | 'session' | null {
+export type PipelineStatusMove = 'allowed' | 'owner' | null;
+
+export function pipelineStatusMove(from: PipelineStatus, to: PipelineStatus): PipelineStatusMove {
   if (from === to) return null;
   if (to === 'rejected') {
-    if (from === 'script_awaiting_approval' || from === 'video_awaiting_approval') return 'session';
+    if (from === 'script_awaiting_approval' || from === 'video_awaiting_approval') return 'owner';
     return null;
   }
-  if (to === 'prompt' && (from === 'prompt_failed' || from === 'rejected')) return ['scripts:create'];
-  if (from === 'prompt' && to === 'prompt_failed') return ['scripts:create'];
-  if (from === 'prompt' && to === 'script_awaiting_approval') return ['scripts:create'];
-  if (from === 'script_awaiting_approval' && to === 'video_generating') return ['approve'];
-  if (from === 'video_generating' && to === 'video_awaiting_approval') return ['videos:upload'];
-  if (from === 'video_awaiting_approval' && to === 'scheduled') {
-    return publishNow ? ['approve', 'publish'] : ['approve', 'schedule'];
-  }
+  if (to === 'prompt' && (from === 'prompt_failed' || from === 'rejected')) return 'allowed';
+  if (from === 'prompt' && to === 'prompt_failed') return 'allowed';
+  if (from === 'prompt' && to === 'script_awaiting_approval') return 'allowed';
+  if (from === 'script_awaiting_approval' && to === 'video_generating') return 'allowed';
+  if (from === 'video_generating' && to === 'video_awaiting_approval') return 'allowed';
+  if (from === 'video_awaiting_approval' && to === 'scheduled') return 'allowed';
   return null;
 }
 

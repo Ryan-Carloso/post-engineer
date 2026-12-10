@@ -80,6 +80,17 @@ describe('selectTrulyChangedPairs', () => {
     assert.equal(pairs[0].pixelDiffRatio, 0.2);
   });
 
+  it('excludes a 0.72% drawer-shift diff and keeps a diff above 1%', () => {
+    const drawerShift = encodeRgba(100, 100, (x, y) => (y === 0 && x < 72 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+    const aboveThreshold = encodeRgba(100, 100, (x, y) => (y === 0 && x < 50 || y === 1 && x < 51 ? [0, 0, 0, 255] : [255, 255, 255, 255]));
+    const pairs = selectTrulyChangedPairs(
+      [entry('drawer.png', white), entry('real.png', white)],
+      [entry('drawer.png', drawerShift), entry('real.png', aboveThreshold)],
+    );
+    assert.deepEqual(pairs.map((pair) => pair.path), ['real.png']);
+    assert.equal(pairs[0].pixelDiffRatio, 0.0101);
+  });
+
   it('dedupes pairs with identical before and after images', () => {
     const pairs = selectTrulyChangedPairs(
       [entry('a.png', white), entry('b.png', white)],
