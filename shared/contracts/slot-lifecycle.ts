@@ -87,7 +87,7 @@ export function isSlotMutable(status: string): status is SlotMutableStatus {
   return (SLOT_MUTABLE_STATUSES as readonly string[]).includes(status);
 }
 
-export function reachableStatusesFrom(status: string): readonly SlotStatus[] {
+export function reachableByOperation(status: string): readonly SlotStatus[] {
   if (!isSlotStatus(status)) return [];
   const reachable = (Object.keys(SLOT_OPERATION_TABLE) as SlotOperation[])
     .filter((operation) => canStartOperation(operation, status))

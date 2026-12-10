@@ -20,7 +20,7 @@ import {
   uploadAlreadyScheduledError,
 } from '@/lib/videos/upload-slot-reference';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
-import { canStartOperation, reachableStatusesFrom, type SlotOperationSources } from '@/lib/contracts/slot-lifecycle';
+import { canStartOperation, reachableByOperation, type SlotOperationSources } from '@/lib/contracts/slot-lifecycle';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -149,7 +149,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
       route: ROUTE,
       code: ERROR_CODES.SLOT_NOT_REPLACEABLE,
       metadata: { status: slot.status },
-      extra: { status: slot.status, canTransitionTo: reachableStatusesFrom(slot.status) },
+      extra: { status: slot.status, reachableByOperation: reachableByOperation(slot.status) },
     });
   }
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });

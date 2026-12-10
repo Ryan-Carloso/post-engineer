@@ -5,7 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
-import { reachableStatusesFrom, statusSources } from '@/lib/contracts/slot-lifecycle';
+import { reachableByOperation, statusSources } from '@/lib/contracts/slot-lifecycle';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
 import { allAccountsPublished, retainSlotMedia } from '@/lib/publisher/media-retention';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -354,7 +354,7 @@ export async function publishHeldSlot(options: {
         route,
         code: ERROR_CODES.SLOT_NOT_AWAITING_APPROVAL,
         metadata: { status: slot.status },
-        extra: { status: slot.status, canTransitionTo: reachableStatusesFrom(slot.status) },
+        extra: { status: slot.status, reachableByOperation: reachableByOperation(slot.status) },
       });
     }
     logger.error('[api/schedule/slots] held slot claim failed', claimError, { slotId: slot.id, userId });

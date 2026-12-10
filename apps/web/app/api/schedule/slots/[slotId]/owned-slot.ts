@@ -3,7 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { isPersonaAllowed } from '@/lib/api-keys';
-import { canStartOperation, reachableStatusesFrom } from '@/lib/contracts/slot-lifecycle';
+import { canStartOperation, reachableByOperation } from '@/lib/contracts/slot-lifecycle';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
@@ -115,7 +115,7 @@ export function notAwaitingApproval(
     route,
     code: ERROR_CODES.SLOT_NOT_AWAITING_APPROVAL,
     metadata: { status },
-    extra: { status, canTransitionTo: reachableStatusesFrom(status) },
+    extra: { status, reachableByOperation: reachableByOperation(status) },
   });
 }
 

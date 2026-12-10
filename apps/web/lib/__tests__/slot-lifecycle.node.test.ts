@@ -9,7 +9,7 @@ import {
   canStartOperation,
   isSlotMutable,
   isSlotStatus,
-  reachableStatusesFrom,
+  reachableByOperation,
   statusSources,
   statusTargets,
   type SlotStatus,
@@ -190,12 +190,14 @@ describe('slot operations', () => {
   });
 
   it('reports only the states an operation can actually move it to', () => {
-    expect(reachableStatusesFrom('awaiting_approval')).toEqual(['ready', 'publishing', 'cancelled']);
-    expect(reachableStatusesFrom('failed')).toEqual(['ready']);
-    expect(reachableStatusesFrom('published')).toEqual(['ready']);
-    expect(reachableStatusesFrom('generating')).toEqual([]);
-    expect(reachableStatusesFrom('pending')).toEqual([]);
-    expect(reachableStatusesFrom('nonsense')).toEqual([]);
+    expect(reachableByOperation('awaiting_approval')).toEqual(['ready', 'publishing', 'cancelled']);
+    expect(reachableByOperation('ready')).toEqual(['publishing', 'expired']);
+    expect(reachableByOperation('publishing')).toEqual(['published', 'failed', 'awaiting_approval']);
+    expect(reachableByOperation('failed')).toEqual(['ready']);
+    expect(reachableByOperation('published')).toEqual(['ready']);
+    expect(reachableByOperation('generating')).toEqual([]);
+    expect(reachableByOperation('pending')).toEqual([]);
+    expect(reachableByOperation('nonsense')).toEqual([]);
   });
 
   it('recognises its own statuses and nothing else', () => {

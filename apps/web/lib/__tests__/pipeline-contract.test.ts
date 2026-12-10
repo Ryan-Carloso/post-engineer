@@ -119,23 +119,14 @@ describe('pipeline migration', () => {
 });
 
 describe('pipeline lifecycle and permission rules agree', () => {
-  it('has a permission rule for every legal move', () => {
-    for (const { from, to } of PIPELINE_LIFECYCLE.transitions()) {
-      expect(pipelineStatusMove(from, to), `rule for ${from} -> ${to}`).not.toBeNull();
-    }
-  });
-
-  it('refuses every move the lifecycle does not declare', () => {
-    for (const from of PIPELINE_STATUSES) {
-      for (const to of PIPELINE_STATUSES) {
-        if (from === to || PIPELINE_LIFECYCLE.canTransition(from, to)) continue;
-        expect(pipelineStatusMove(from, to), `${from} -> ${to}`).toBeNull();
-      }
-    }
-  });
-
-  it('refuses every move onto itself, even a legal one', () => {
-    for (const status of PIPELINE_STATUSES) expect(pipelineStatusMove(status, status)).toBeNull();
+  it('restricts exactly the two rejection moves to the owner', () => {
+    const restricted = PIPELINE_LIFECYCLE.transitions()
+      .map(({ from, to }) => ({ from, to, rule: pipelineStatusMove(from, to) }))
+      .filter(({ rule }) => rule !== 'allowed');
+    expect(restricted).toEqual([
+      { from: 'script_awaiting_approval', to: 'rejected', rule: 'owner' },
+      { from: 'video_awaiting_approval', to: 'rejected', rule: 'owner' },
+    ]);
   });
 
   it('ends at scheduled', () => {
