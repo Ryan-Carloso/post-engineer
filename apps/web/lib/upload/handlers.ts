@@ -18,6 +18,7 @@ import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
 import { InstagramService } from '@/lib/instagram';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { resolveStoredPublishMedia } from '@/lib/upload/publish-media-file';
 import { httpStatusOf, rememberDeadCredential, reportAccountUnauthorized } from './account-unauthorized';
 import { TokenDecryptError } from '@/lib/token-crypto';
 import { classifyUploadAccountError } from '@/lib/upload/account-error';
@@ -222,6 +223,96 @@ function getExtension(mimeType: string): string {
   return map[mimeType] || 'bin';
 }
 
+interface InstagramPublishMedia {
+  publicUrl: string;
+  detectedType: string;
+  storagePath: string;
+  fileSize: number;
+  usedArchive: boolean;
+}
+
+async function resolveInstagramPublishMedia(
+  formData: FormData,
+  ownerUserId: string,
+  rawFile: FormDataEntryValue | null,
+  logId: string,
+): Promise<InstagramPublishMedia> {
+  const storagePathRaw = formData.get('videoStoragePath');
+  const stored = await resolveStoredPublishMedia(
+    {
+      path: formData.get('storedMediaPath'),
+      bucket: formData.get('storedMediaBucket'),
+      kind: formData.get('storedMediaKind'),
+    },
+    ownerUserId,
+  );
+  if (stored !== null && !stored.ok) {
+    throw new ValidationError(stored.error, 'storedMediaPath');
+  }
+  if (stored?.ok) {
+    if (rawFile instanceof File) {
+      throw new ValidationError('Send either a file or storedMediaPath, not both', 'storedMediaPath');
+    }
+    if (storagePathRaw !== null) {
+      throw new ValidationError('Send either videoStoragePath or storedMediaPath, not both', 'storedMediaPath');
+    }
+    return {
+      publicUrl: stored.url,
+      detectedType: stored.kind === 'video' ? 'video/mp4' : 'image/jpeg',
+      storagePath: String(formData.get('storedMediaPath')),
+      fileSize: 0,
+      usedArchive: true,
+    };
+  }
+  if (storagePathRaw !== null) {
+    if (typeof storagePathRaw !== 'string' || storagePathRaw.trim() === '') {
+      throw new ValidationError('videoStoragePath must be a string', 'videoStoragePath');
+    }
+    if (rawFile instanceof File) {
+      throw new ValidationError('Send either a file or videoStoragePath, not both', 'videoStoragePath');
+    }
+    const objectKey = storagePathRaw.trim();
+    if (!objectKey.startsWith(`${ownerUserId}/`)) {
+      throw new ValidationError('videoStoragePath must belong to this user', 'videoStoragePath');
+    }
+    return {
+      publicUrl: await presignPublishMedia(objectKey),
+      detectedType: 'video/mp4',
+      storagePath: objectKey,
+      fileSize: 0,
+      usedArchive: true,
+    };
+  }
+  let file: File | null = null;
+  let buffer: Buffer = Buffer.alloc(0);
+  if (rawFile instanceof File) {
+    file = rawFile;
+    if (file.size <= MAX_FILE_SIZE) {
+      buffer = Buffer.from(await file.arrayBuffer());
+    }
+  }
+  const parsed = parseMediaUpload(file, buffer);
+  if (!parsed.success) {
+    logger.warn('Media upload rejected during validation', {
+      logId,
+      endpoint: '/api/upload-content',
+      metadata: { issues: parsed.issues },
+    });
+    throw new ValidationError(parsed.issues[0]?.code ?? 'FILE_REQUIRED', 'file');
+  }
+  const timestamp = Date.now();
+  const random = crypto.randomBytes(4).toString('hex');
+  const extension = getExtension(parsed.detectedType);
+  const storagePath = `instagram/${timestamp}_${random}.${extension}`;
+  return {
+    publicUrl: await uploadPublishMedia(parsed.buffer, storagePath, parsed.detectedType),
+    detectedType: parsed.detectedType,
+    storagePath,
+    fileSize: parsed.buffer.length,
+    usedArchive: false,
+  };
+}
+
 export async function handleInstagramUpload(
   formData: FormData,
   ownerUserId: string,
@@ -245,55 +336,12 @@ export async function handleInstagramUpload(
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
 
-  const storagePathRaw = formData.get('videoStoragePath');
-  let publicUrl: string;
-  let detectedType: string;
-  let storagePath: string;
-  let fileSize: number;
-  let usedArchive = false;
-  if (storagePathRaw !== null) {
-    if (typeof storagePathRaw !== 'string' || storagePathRaw.trim() === '') {
-      throw new ValidationError('videoStoragePath must be a string', 'videoStoragePath');
-    }
-    if (rawFile instanceof File) {
-      throw new ValidationError('Send either a file or videoStoragePath, not both', 'videoStoragePath');
-    }
-    const objectKey = storagePathRaw.trim();
-    if (!objectKey.startsWith(`${ownerUserId}/`)) {
-      throw new ValidationError('videoStoragePath must belong to this user', 'videoStoragePath');
-    }
-    publicUrl = await presignPublishMedia(objectKey);
-    detectedType = 'video/mp4';
-    storagePath = objectKey;
-    fileSize = 0;
-    usedArchive = true;
-  } else {
-    let file: File | null = null;
-    let buffer: Buffer = Buffer.alloc(0);
-    if (rawFile instanceof File) {
-      file = rawFile;
-      if (file.size <= MAX_FILE_SIZE) {
-        buffer = Buffer.from(await file.arrayBuffer());
-      }
-    }
-    const parsed = parseMediaUpload(file, buffer);
-    if (!parsed.success) {
-      logger.warn('Media upload rejected during validation', {
-        logId,
-        endpoint: '/api/upload-content',
-        metadata: { issues: parsed.issues },
-      });
-      throw new ValidationError(parsed.issues[0]?.code ?? 'FILE_REQUIRED', 'file');
-    }
-    const validated = parsed;
-    detectedType = validated.detectedType;
-    const timestamp = Date.now();
-    const random = crypto.randomBytes(4).toString('hex');
-    const extension = getExtension(detectedType);
-    storagePath = `instagram/${timestamp}_${random}.${extension}`;
-    publicUrl = await uploadPublishMedia(validated.buffer, storagePath, detectedType);
-    fileSize = validated.buffer.length;
-  }
+  const { publicUrl, detectedType, storagePath, fileSize, usedArchive } = await resolveInstagramPublishMedia(
+    formData,
+    ownerUserId,
+    rawFile,
+    logId,
+  );
   const isVideo = detectedType === 'video/mp4' || detectedType === 'video/quicktime';
 
   logger.info('upload-content/instagram: media stored, starting publishes', {

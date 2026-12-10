@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { R2NotConfiguredError, presignR2Get } from '@/lib/storage/r2';
 import { deleteR2Object, getR2Object, headR2Object, presignR2Put, readR2ObjectStart } from '@/lib/storage/r2-objects';
+import { signMediaReadUrl } from '@/lib/storage/media-store';
 import { MediaOverLimitError, spoolToMediaFile } from '@/lib/storage/spooled-media';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createLegacyVideoUploadStorage, type LegacyVideoUploadStorage } from '@/lib/videos/legacy-upload-storage';
@@ -78,4 +79,16 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
 export async function signVideoUploadReadUrl(path: string, ttlSeconds: number, client: SupabaseClient): Promise<string> {
   if ((await headR2Object(path)) !== null) return presignR2Get(path, ttlSeconds);
   return legacyStorage(client).signReadUrl(path, ttlSeconds);
+}
+
+export async function signStoredObjectReadUrl(
+  bucket: 'videos' | 'uploads',
+  path: string,
+  ttlSeconds: number,
+  client?: SupabaseClient,
+): Promise<string> {
+  if (bucket === 'videos') {
+    return signVideoUploadReadUrl(path, ttlSeconds, client ?? createSupabaseServiceClient());
+  }
+  return signMediaReadUrl('uploads', path, ttlSeconds, client);
 }

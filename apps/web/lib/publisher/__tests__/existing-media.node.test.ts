@@ -13,7 +13,9 @@ import {
 } from '@/lib/publisher/existing-media';
 import { StorageNotFoundError } from '@/lib/publisher/store-types';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
-import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
+import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
+
+const MP4_HEADER = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
 
 const IMAGE_REF = `scheduled-media/${USER_ID}/photo.png`;
 const QUICKTIME_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x71, 0x74, 0x20, 0x20]);
@@ -147,6 +149,50 @@ describe('resolveExistingMedia', () => {
     expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
     expect(store.openVideoUpload).toHaveBeenCalledWith(`${USER_ID}/${UPLOAD_ID}.mp4`, 200 * 1024 * 1024);
     expect(store.updateSlot).toHaveBeenCalledWith(SLOT_ID, { media_claimed_at: NOW.toISOString() });
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it('never downloads the upload for URL-ingest-only slots, resolving by storage reference', async () => {
+    const inspectVideoUpload = vi.fn(async () => ({ sizeBytes: 42, header: MP4_HEADER }));
+    const store = makeStore({
+      inspectVideoUpload,
+      claimVideoUpload: vi.fn(async (_id: string, now: Date) => readyUpload({ status: 'consumed', consumed_at: now.toISOString() })),
+    });
+    const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'threads', 'facebook'] }) });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(inspectVideoUpload).toHaveBeenCalledWith(`${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.openVideoUpload).not.toHaveBeenCalled();
+    expect(store.claimVideoUpload).toHaveBeenCalledWith(UPLOAD_ID, NOW);
+    expect(resolved?.media.bytes).toBeNull();
+    expect(resolved?.media.storageRef).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
+    expect(resolved?.cleanup).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
+    expect(fail).not.toHaveBeenCalled();
+  });
+
+  it('still downloads the upload when a byte provider shares the slot', async () => {
+    const store = makeStore({
+      inspectVideoUpload: vi.fn(async () => ({ sizeBytes: 42, header: MP4_HEADER })),
+    });
+    const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'youtube'] }) });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(store.openVideoUpload).toHaveBeenCalled();
+    expect(resolved?.media.bytes).not.toBeNull();
+    expect(resolved?.media.storageRef).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
+  });
+
+  it('never downloads a scheduled image for URL-ingest-only slots', async () => {
+    const store = makeStore();
+    const slot = makeSlot({
+      mediaKind: 'image',
+      mediaRef: IMAGE_REF,
+      mediaContentType: 'image/png',
+      schedule: makeSchedule({ providers: ['facebook'] }),
+      userId: USER_ID,
+    });
+    const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
+    expect(store.downloadStorageObject).not.toHaveBeenCalled();
+    expect(resolved?.media.bytes).toBeNull();
+    expect(resolved?.media.storageRef).toEqual({ bucket: 'uploads', path: IMAGE_REF });
     expect(fail).not.toHaveBeenCalled();
   });
 

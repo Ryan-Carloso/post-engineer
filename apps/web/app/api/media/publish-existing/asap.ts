@@ -146,6 +146,7 @@ async function publishToProvider(
   media: { content: Blob | Buffer; contentType: string },
   ctx: PublishExistingContext,
   ledger: AsapLedger | null,
+  storedRef?: { bucket: 'videos' | 'uploads'; path: string },
 ): Promise<ProviderPublish> {
   const partition = ledger?.partitions.get(provider) ?? null;
   const accountIds = partition !== null ? partition.granted.map((granted) => granted.accountId) : (ctx.accountIds[provider] ?? []);
@@ -154,7 +155,7 @@ async function publishToProvider(
   }
   const stopHeartbeat = ledger !== null && partition !== null ? startLedgerHeartbeat(ledger.client, partition) : null;
   try {
-    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.content, media.contentType, ctx.thumbnail);
+    const form = buildExistingMediaForm(provider, fieldsFor(ctx.input, provider, accountIds, ctx.aiLabel), media.content, media.contentType, ctx.thumbnail, storedRef ?? null);
     let response;
     try {
       response = await dispatchPublish(provider, form, ctx.userId, ctx.logId, ctx.startTime);
@@ -208,7 +209,15 @@ export async function publishHeldMedia(
     let completed = false;
     try {
       for (const provider of providers) {
-        publishes.push(await publishToProvider(provider, { content: claimed.media, contentType: claimed.contentType }, ctx, ledger));
+        publishes.push(
+          await publishToProvider(
+            provider,
+            { content: claimed.media, contentType: claimed.contentType },
+            ctx,
+            ledger,
+            { bucket: 'videos', path: claimed.row.storage_path },
+          ),
+        );
       }
       completed = true;
     } catch (error) {

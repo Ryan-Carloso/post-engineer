@@ -7,7 +7,7 @@ import { retainSlotMedia } from '@/lib/publisher/media-retention';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
 import { readMedia, removeMedia } from '@/lib/storage/media-store';
-import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { createVideoUploadStorage, signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 import {
   StorageNotFoundError,
   type ExpiredSlot,
@@ -128,6 +128,17 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
       const file = await createVideoUploadStorage(supabase).open(path, maxBytes);
       if (file === null) throw new StorageNotFoundError(VIDEOS_BUCKET);
       return file;
+    },
+
+    async inspectVideoUpload(path) {
+      return createVideoUploadStorage(supabase).inspect(path);
+    },
+
+    async signStoredMediaUrl(bucket, path, ttlSeconds) {
+      if (bucket !== 'videos' && bucket !== 'uploads') {
+        throw new PublisherStoreError('sign stored media url', `unsupported bucket "${bucket}"`);
+      }
+      return signStoredObjectReadUrl(bucket, path, ttlSeconds, supabase);
     },
 
     async removeStorageObject(bucket, path) {

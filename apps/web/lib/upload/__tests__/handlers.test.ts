@@ -65,6 +65,11 @@ vi.mock('@/lib/upload/publish-media', () => ({
   uploadPublishMedia: vi.fn(async () => 'https://acct.r2.cloudflarestorage.com/videos/publish-media/instagram/x.jpg?X-Amz-Signature=s'),
   presignPublishMedia: vi.fn(async () => 'https://acct.r2.cloudflarestorage.com/videos/u1/voiceover/task-7/final-1.mp4?X-Amz-Signature=a'),
   cleanupPublishMedia: vi.fn(async () => 0),
+  PUBLISH_MEDIA_URL_TTL_SECONDS: 3600,
+}));
+
+vi.mock('@/lib/videos/upload-storage', () => ({
+  signStoredObjectReadUrl: vi.fn(async () => 'https://acct.r2.cloudflarestorage.com/videos/u1/direct-uploads/up-1.mp4?X-Amz-Signature=d'),
 }));
 
 vi.mock('@/lib/social-accounts', () => ({
@@ -453,6 +458,33 @@ describe('handleInstagramUpload', () => {
     expect(cleanupPublishMedia).not.toHaveBeenCalled();
     expect(publishMedia.mock.calls[0][3]).toBe(
       'https://acct.r2.cloudflarestorage.com/videos/u1/voiceover/task-7/final-1.mp4?X-Amz-Signature=a',
+    );
+  });
+
+  it('publishes by presigning the stored object directly, without storing a copy', async () => {
+    const { uploadPublishMedia } = await import('@/lib/upload/publish-media');
+    const { InstagramService } = await import('@/lib/instagram');
+    const { signStoredObjectReadUrl } = await import('@/lib/videos/upload-storage');
+    const publishMedia = vi.fn(async (..._args: unknown[]) => ({ postId: 'p1', mediaId: 'm1', permalink: 'https://instagram.com/p/1' }));
+    vi.mocked(InstagramService).mockImplementationOnce(function () {
+      return { publishMedia } as never;
+    });
+    vi.mocked(uploadPublishMedia).mockClear();
+    vi.mocked(signStoredObjectReadUrl).mockClear();
+
+    const fd = makeFormData({
+      caption: 'Test',
+      storedMediaPath: 'u1/direct-uploads/up-1.mp4',
+      storedMediaBucket: 'videos',
+      storedMediaKind: 'video',
+    });
+    const response = await handleInstagramUpload(fd, OWNER_USER_ID, logId, startTime);
+
+    expect(response.success).toBe(true);
+    expect(signStoredObjectReadUrl).toHaveBeenCalledWith('videos', 'u1/direct-uploads/up-1.mp4', expect.any(Number));
+    expect(uploadPublishMedia).not.toHaveBeenCalled();
+    expect(publishMedia.mock.calls[0][3]).toBe(
+      'https://acct.r2.cloudflarestorage.com/videos/u1/direct-uploads/up-1.mp4?X-Amz-Signature=d',
     );
   });
 
