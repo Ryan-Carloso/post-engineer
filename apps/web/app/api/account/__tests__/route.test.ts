@@ -25,6 +25,7 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
     credentialFailureHeld: actual.credentialFailureHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
     profileSyncPending: actual.profileSyncPending,
+    recordProfileSyncFailure: vi.fn(async () => undefined),
   };
 });
 
@@ -38,6 +39,7 @@ vi.mock('@/lib/api-keys', () => ({
 }));
 
 import { after } from 'next/server';
+import { recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { GET, DELETE } from '@/app/api/account/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -832,6 +834,12 @@ describe('GET /api/account', () => {
         '[ACCOUNT] Profile sync failed, keeping the stored profile',
         expect.objectContaining({ name: 'TimeoutError', timeoutMs: 15_000 }),
         { recordId: 'rec-slow', provider: 'instagram' },
+      );
+      expect(recordProfileSyncFailure).toHaveBeenCalledWith(
+        expect.anything(),
+        'u1',
+        expect.objectContaining({ id: 'rec-slow' }),
+        expect.objectContaining({ name: 'TimeoutError' }),
       );
     } finally {
       vi.useRealTimers();

@@ -128,6 +128,16 @@ async function writeFailureMarker(
   }
 }
 
+export async function recordProfileSyncFailure(
+  supabase: SupabaseClient,
+  userId: string,
+  record: SocialAccountRecord,
+  error: unknown,
+  now: Date = new Date(),
+): Promise<void> {
+  await writeFailureMarker(supabase, userId, record, error, now);
+}
+
 async function probeStoredCredential(
   supabase: SupabaseClient,
   userId: string,

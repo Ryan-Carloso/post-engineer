@@ -4,7 +4,7 @@ import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, profileSyncPending } from '@/lib/account-profile-sync';
+import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, profileSyncPending, recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
@@ -107,6 +107,7 @@ function scheduleBackgroundProfileSync(
           );
         } catch (error) {
           logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
+          await recordProfileSyncFailure(supabase, userId, record, error);
         }
       }));
     } catch (error) {

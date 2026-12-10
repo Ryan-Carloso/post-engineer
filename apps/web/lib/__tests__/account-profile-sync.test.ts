@@ -18,6 +18,7 @@ vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promi
 import {
   credentialFailureHeld,
   profileSyncPending,
+  recordProfileSyncFailure,
   ACCOUNT_PROFILE_SYNC_MAX_AGE_MS,
   ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS,
   mergeProfileMetadata,
@@ -28,6 +29,7 @@ import { logger } from '@/lib/logger';
 import { pictureUrlExpired } from '@/lib/account-display-diagnostics';
 import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccountRecord } from '@/lib/social-accounts';
 import { encryptTokens, TokenDecryptError } from '@/lib/token-crypto';
+import { TimeoutError } from '@/lib/errors';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 
@@ -631,6 +633,21 @@ describe('profileSyncPending', () => {
 
     const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
     expect(metadata.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
+  });
+});
+
+describe('recordProfileSyncFailure', () => {
+  it('persists a terminal marker for a timed-out sync', async () => {
+    vi.mocked(updateSocialAccountMetadata).mockReset();
+    vi.mocked(updateSocialAccountMetadata).mockResolvedValue(undefined);
+    const rec = record({}, { profileSyncedAt: STALE });
+
+    await recordProfileSyncFailure(supabase, 'u1', rec, new TimeoutError('Operation timed out after 15000ms', 15_000), NOW);
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(metadata.profileSyncFailedReason).toBe('TimeoutError');
+    expect(metadata.profileSyncFailedAt).toBe(NOW.toISOString());
     expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
   });
 });
