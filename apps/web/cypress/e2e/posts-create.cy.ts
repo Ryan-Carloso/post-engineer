@@ -1,15 +1,22 @@
+import { freezeWindowDate, screenshotFrozenNowMs } from '../capture-mode';
+
 const NEW_POST_SCHEDULE_ID = 'sched-e2e-new';
+
+function frozenNow(): Date {
+  return new Date(screenshotFrozenNowMs);
+}
 
 function visitPosts() {
   cy.visit('/posts', {
     onBeforeLoad(win) {
+      freezeWindowDate(win, screenshotFrozenNowMs);
       win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
     },
   });
 }
 
 function day15FullDate(): string {
-  const target = new Date();
+  const target = frozenNow();
   target.setDate(15);
   return fullDate(target);
 }
@@ -19,7 +26,7 @@ function fullDate(date: Date): string {
 }
 
 function day15ShortDate(): string {
-  const target = new Date();
+  const target = frozenNow();
   target.setDate(15);
   return shortDate(target);
 }
@@ -58,8 +65,8 @@ function postAccountsPayload() {
         channelName: 'E2E Channel',
         email: 'e2e@example.com',
         thumbnail: null,
-        connectedAt: Date.now(),
-        lastUsed: Date.now(),
+        connectedAt: screenshotFrozenNowMs,
+        lastUsed: screenshotFrozenNowMs,
       },
     ],
   };
@@ -91,7 +98,7 @@ describe('Posts calendar', () => {
         },
       ],
     }).as('schedules');
-    const slotAt = new Date();
+    const slotAt = frozenNow();
     slotAt.setHours(12, 0, 0, 0);
     const readySlot = {
       id: 'slot-e2e-gen',
@@ -121,15 +128,15 @@ describe('Posts calendar', () => {
     cy.get('[role=dialog]').contains(`Publicações de ${day15ShortDate()}`).should('be.visible');
     cy.get('button[aria-label="Fechar publicações do dia"]').click();
     cy.get('[role=dialog]').should('not.exist');
-    const nextMonth = new Date();
+    const nextMonth = frozenNow();
     nextMonth.setDate(1);
     nextMonth.setMonth(nextMonth.getMonth() + 1);
     cy.get('[data-calendar-card]').find('button[aria-label="Próximo mês"]').click();
     cy.contains(`Nenhuma publicação em ${monthLong(nextMonth)}`).scrollIntoView().should('be.visible');
     cy.get('[data-calendar-card]').contains('Ir para hoje').click();
     cy.get('[role=dialog]').should('not.exist');
-    cy.get('[data-calendar-card]').find(`button[aria-label^="${fullDate(new Date())}"]`).click();
-    cy.get('[role=dialog]').contains(`Publicações de ${shortDate(new Date())}`).should('be.visible');
+    cy.get('[data-calendar-card]').find(`button[aria-label^="${fullDate(frozenNow())}"]`).click();
+    cy.get('[role=dialog]').contains(`Publicações de ${shortDate(frozenNow())}`).should('be.visible');
     cy.get('[role=dialog]').contains('E2E scheduled topic').should('be.visible');
     cy.get('[role=dialog]').contains('12:00').should('be.visible');
   });
