@@ -12,6 +12,7 @@ import { UUID } from '@/lib/contracts/metrics';
 import { SCENE_MAX_BYTES } from '@/lib/contracts/persona-identity-card';
 import { VIDEO_SCRIPT_BODY_MAX } from '@/lib/contracts/video-scripts';
 import { VIDEO_SCRIPT_COLUMNS, VIDEO_SCRIPT_DETAIL_COLUMNS, recordOf } from './present';
+import { videoScriptReachableFrom } from '@/lib/contracts/video-script-lifecycle';
 
 const SCRIPT_BODY_MAX_BYTES = VIDEO_SCRIPT_BODY_MAX * 4 + SCENE_MAX_BYTES + 4096;
 
@@ -127,5 +128,6 @@ export function scriptStateConflict(route: string, status: unknown): NextRespons
     route,
     code: ERROR_CODES.SCRIPT_STATE_CONFLICT,
     field: 'id',
+    extra: { status: current, canTransitionTo: videoScriptReachableFrom(status) },
   });
 }

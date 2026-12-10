@@ -37,6 +37,8 @@ export const enDictionary: Dictionary = {
     noResultsForFilter: 'No posts for this filter.',
     loadError: 'Could not load posts.',
     statusReady: 'Ready',
+    statusPending: 'Queued',
+    statusGenerating: 'Generating',
     statusAwaitingApproval: 'Awaiting approval',
     statusPublishing: 'Publishing',
     statusPublished: 'Published',

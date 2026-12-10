@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import {
   isPipelineStatus,
+  PIPELINE_LIFECYCLE,
   PIPELINE_SCRIPT_MAX,
   PIPELINE_STATUSES,
   pipelineColumn,
@@ -114,5 +115,22 @@ describe('pipeline migration', () => {
     expect(scopeMigration).toContain('drop table if exists public.api_key_persona_permissions');
     expect(scopeMigration).toContain('persona_ids');
     expect(scopeMigration).not.toContain('create table');
+  });
+});
+
+describe('pipeline lifecycle and permission rules agree', () => {
+  it('restricts exactly the two rejection moves to the owner', () => {
+    const restricted = PIPELINE_LIFECYCLE.transitions()
+      .map(({ from, to }) => ({ from, to, rule: pipelineStatusMove(from, to) }))
+      .filter(({ rule }) => rule !== 'allowed');
+    expect(restricted).toEqual([
+      { from: 'script_awaiting_approval', to: 'rejected', rule: 'owner' },
+      { from: 'video_awaiting_approval', to: 'rejected', rule: 'owner' },
+    ]);
+  });
+
+  it('ends at scheduled', () => {
+    expect(PIPELINE_LIFECYCLE.isTerminal('scheduled')).toBe(true);
+    expect(PIPELINE_LIFECYCLE.nextStates('scheduled')).toEqual([]);
   });
 });

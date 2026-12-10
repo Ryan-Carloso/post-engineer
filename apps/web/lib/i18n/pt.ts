@@ -36,6 +36,8 @@ export const ptDictionary = {
     noResultsForFilter: 'Nenhum post para este filtro.',
     loadError: 'Não foi possível carregar os posts.',
     statusReady: 'Pronto',
+    statusPending: 'Na fila',
+    statusGenerating: 'Gerando',
     statusAwaitingApproval: 'Aguardando aprovação',
     statusPublishing: 'Publicando',
     statusPublished: 'Publicado',
