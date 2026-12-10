@@ -73,6 +73,10 @@ describe('Cypress CI screenshot mode', () => {
     expect(appWin.Date.parse('2026-12-09T10:00:00.000Z')).toBe(Date.parse('2026-12-09T10:00:00.000Z'));
     expect(new appWin.Date()).toBeInstanceOf(Date);
     expect(appWin.Date()).toBe(new Date(screenshotFrozenNowMs).toString());
+    class SubDate extends appWin.Date {}
+    const sub = new SubDate();
+    expect(sub).toBeInstanceOf(SubDate);
+    expect(sub.getTime()).toBe(screenshotFrozenNowMs);
     expect(Date.now()).not.toBe(screenshotFrozenNowMs);
   });
 

@@ -23,8 +23,10 @@ export function freezeWindowDate(win: Window, nowMs: number): void {
     apply() {
       return new RealDate(nowMs).toString();
     },
-    construct(target, args) {
-      return args.length === 0 ? new target(nowMs) : Reflect.construct(target, args);
+    construct(target, args, newTarget) {
+      return args.length === 0
+        ? Reflect.construct(target, [nowMs], newTarget)
+        : Reflect.construct(target, args, newTarget);
     },
     get(target, prop, receiver) {
       if (prop === 'now') return () => nowMs;
