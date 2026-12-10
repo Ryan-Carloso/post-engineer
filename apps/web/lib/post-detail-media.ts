@@ -194,12 +194,10 @@ function cachedSign(
 
 async function loadBatchUploads(
   service: SupabaseClient,
-  prepared: PreparedSlotMedia[],
   uploadIds: string[],
 ): Promise<{ uploadsById: Map<string, UploadRow>; lookupFailed: boolean }> {
   const uploadsById = new Map<string, UploadRow>();
   if (uploadIds.length === 0) return { uploadsById, lookupFailed: false };
-  const firstUploadSlotId = prepared.find((entry) => entry.uploadId !== null)?.slotId;
   try {
     const { data, error } = await service
       .from('video_uploads')
@@ -207,7 +205,7 @@ async function loadBatchUploads(
       .in('id', uploadIds);
     if (error !== null) {
       logger.warn('[post-detail] media upload lookup failed', {
-        slotId: firstUploadSlotId,
+        uploadCount: uploadIds.length,
         error: error.message,
       });
       return { uploadsById, lookupFailed: true };
@@ -223,7 +221,7 @@ async function loadBatchUploads(
     return { uploadsById, lookupFailed: false };
   } catch (error) {
     logger.warn('[post-detail] media preview lookup failed', {
-      slotId: firstUploadSlotId,
+      uploadCount: uploadIds.length,
       error: error instanceof Error ? error.message : String(error),
     });
     return { uploadsById, lookupFailed: true };
@@ -275,7 +273,7 @@ export async function resolveSlotMediaBatch(
   const prepared = items.map((item) => prepareSlotMedia(item, userId, previewStatuses));
 
   const uploadIds = [...new Set(prepared.flatMap((entry) => (entry.uploadId !== null ? [entry.uploadId] : [])))];
-  const { uploadsById, lookupFailed } = await loadBatchUploads(service, prepared, uploadIds);
+  const { uploadsById, lookupFailed } = await loadBatchUploads(service, uploadIds);
   const imageSignCache = new Map<string, Promise<string | null>>();
   const uploadSignCache = new Map<string, Promise<string | null>>();
 

@@ -437,7 +437,7 @@ describe('resolveSlotMediaBatch', () => {
     ]);
     expect(failing.inFn).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith('[post-detail] media upload lookup failed', {
-      slotId: 'slot-1',
+      uploadCount: 2,
       error: 'db down',
     });
 
@@ -449,7 +449,7 @@ describe('resolveSlotMediaBatch', () => {
     expect(thrown).toEqual([{ kind: 'upload', url: null, contentType: 'video/mp4' }]);
     expect(throwing.createSignedUrl).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith('[post-detail] media preview lookup failed', {
-      slotId: 'slot-1',
+      uploadCount: 1,
       error: 'boom',
     });
   });

@@ -517,5 +517,23 @@ describe('GET /api/metrics', () => {
     const body = await response.json();
     expect(body.coverage).toEqual([]);
   });
+
+  it('leaves no unhandled rejection when the main read fails before coverage settles', async () => {
+    mockQuery(
+      { data: null, error: { message: 'main down' } },
+      { scheduled_posts: [{ data: null, error: { message: 'coverage down' } }] },
+    );
+    const leaked = vi.fn();
+    process.on('unhandledRejection', leaked);
+    try {
+      const response = await get('?window=24h');
+      expect(response.status).toBe(500);
+      expect(logger.error).toHaveBeenCalledWith('[api/metrics] query failed', { message: 'main down' });
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(leaked).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', leaked);
+    }
+  });
 });
 
