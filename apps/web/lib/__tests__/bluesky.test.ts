@@ -59,7 +59,40 @@ describe('loginToBlueskySession timeout', () => {
     expect(signal.aborted).toBe(true);
   });
 
-  it('does not arm the timeout when the login answers', async () => {
+  it('combines a caller signal with the login deadline on the injected fetch', async () => {
+    mockFetch.mockImplementation((_input: unknown, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal as AbortSignal;
+        signal.addEventListener('abort', () => reject(new Error('caller-aborted')));
+      }),
+    );
+
+    const caller = new AbortController();
+    agentState.login.mockImplementation(async () => {
+      const fetchImpl = agentState.options?.fetch;
+      if (fetchImpl !== undefined) {
+        void fetchImpl('https://bsky.social/xrpc/com.atproto.server.createSession', {
+          method: 'POST',
+          signal: caller.signal,
+        }).catch(() => undefined);
+      }
+      return new Promise(() => {});
+    });
+
+    const login = loginToBlueskySession('handle.test', 'app-password').catch((caught: unknown) => caught);
+    await vi.advanceTimersByTimeAsync(0);
+
+    caller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const forwarded = mockFetch.mock.calls[0][1].signal as AbortSignal;
+    expect(forwarded.aborted).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await login).toBeInstanceOf(BlueskyError);
+  });
+
+  it('clears the deadline when the login answers', async () => {
     agentState.login.mockResolvedValue({
       success: true,
       data: {
@@ -81,6 +114,7 @@ describe('loginToBlueskySession timeout', () => {
     const session = await loginToBlueskySession('handle.test', 'app-password');
 
     expect(session.pdsHost).toBe('pds.example.bsky.network');
-    expect(typeof agentState.options?.fetch).toBe('function');
+    expect(agentState.options?.fetch).toBeTypeOf('function');
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

@@ -139,7 +139,12 @@ export async function loginToBlueskySession(
   const loginAbort = new AbortController();
   const agent = await createAtpAgent(
     'https://bsky.social',
-    (input, init) => fetch(input, { ...init, signal: loginAbort.signal }),
+    (input, init) => fetch(input, {
+      ...init,
+      signal: init?.signal
+        ? AbortSignal.any([init.signal, loginAbort.signal])
+        : loginAbort.signal,
+    }),
   );
   try {
     const response = await withTimeout(
