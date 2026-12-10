@@ -21,7 +21,7 @@ import { PublishedEmbed } from './published-embed';
 import { MediaUnavailable } from './media-unavailable';
 import { YoutubeThumbnail } from './youtube-thumbnail';
 import { ScriptSection } from './script-section';
-import { PostMetricsPlaceholder, PostMetricsSection } from './post-metrics-section';
+import { PostMetricsSection } from './post-metrics-section';
 import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
@@ -304,7 +304,7 @@ export const SlotDetail = ({
   );
   const metricsNode = slot.status === 'published'
     ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} />
-    : <PostMetricsPlaceholder />;
+    : null;
   const actionsNode = publishLinks.length > 0 ? (
     <section aria-label={t('posts.actionsLabel')}>
       <p className="text-xs font-semibold text-muted-foreground">{t('posts.actionsLabel')}</p>
@@ -364,7 +364,9 @@ export const SlotDetail = ({
         </div>
         <aside className="min-w-0 space-y-4" data-testid="detail-rail">
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
-          <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{metricsNode}</div>
+          {metricsNode !== null && (
+            <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{metricsNode}</div>
+          )}
           {actionsNode !== null && (
             <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{actionsNode}</div>
           )}

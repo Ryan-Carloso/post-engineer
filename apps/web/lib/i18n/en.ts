@@ -63,7 +63,6 @@ export const enDictionary: Dictionary = {
     accountLabel: 'Account',
     actionsLabel: 'Actions',
     editShort: 'Edit',
-    metricsNotPublished: 'Not published yet',
     metricsTotalViews: '{count} views',
     detailsCardTitle: 'Details',
     personaRow: 'Persona',

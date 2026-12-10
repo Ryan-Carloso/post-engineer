@@ -20,21 +20,13 @@ vi.mock('../../../metrics/metrics-row', () => ({
   ),
 }));
 
-import { PostMetricsPlaceholder, PostMetricsSection } from '../post-metrics-section';
+import { PostMetricsSection } from '../post-metrics-section';
 
 const EMPTY = [
   { window: '24h' as const, entries: [] },
   { window: '7d' as const, entries: [] },
   { window: '28d' as const, entries: [] },
 ];
-
-describe('PostMetricsPlaceholder', () => {
-  it('renders weekday initials in the active locale', () => {
-    render(<PostMetricsPlaceholder />);
-    expect(screen.getByText('M T W T F S S')).toBeInTheDocument();
-    expect(screen.queryByText('S T Q Q S S D')).toBeNull();
-  });
-});
 
 describe('PostMetricsSection', () => {
   it('renders clean Penpot-style day pills with no offset focus outline', () => {

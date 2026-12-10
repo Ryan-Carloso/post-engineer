@@ -62,7 +62,6 @@ export const ptDictionary = {
     accountLabel: 'Conta',
     actionsLabel: 'Ações',
     editShort: 'Editar',
-    metricsNotPublished: 'Ainda não publicado',
     metricsTotalViews: '{count} visualizações',
     detailsCardTitle: 'Detalhes',
     personaRow: 'Persona',

@@ -269,6 +269,7 @@ describe('PostDetailPage', () => {
 
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Viva Leve' })).toBeInTheDocument();
+    expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
 
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
@@ -276,6 +277,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByLabelText('posts.firstCommentLabel')).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
+    expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -346,6 +348,7 @@ describe('PostDetailPage', () => {
     expect(screen.getByLabelText('posts.firstCommentLabel')).toHaveValue('');
     expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
+    expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
   });
 
   it('shows each provider once, with publish links in the actions card', () => {
@@ -652,6 +655,7 @@ describe('PostDetailPage', () => {
 
     expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
+    expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByLabelText('posts.titleLabel')).toBeInTheDocument();
     expect(screen.getByLabelText('posts.descriptionLabel')).toBeInTheDocument();
