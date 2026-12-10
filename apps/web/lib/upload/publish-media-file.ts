@@ -87,13 +87,15 @@ export interface StagePublishMediaInput {
 export async function stageFormPublishMedia(
   input: StagePublishMediaInput & { stored: StoredPublishMediaFields },
 ): Promise<StagedPublishMedia> {
-  const stored = await resolveStoredPublishMedia(input.stored, input.ownerUserId);
-  if (stored?.ok && input.rawFile instanceof File) {
+  const { path, bucket, kind } = input.stored;
+  const hasStored = path !== null || bucket !== null || kind !== null;
+  if (hasStored && input.rawFile instanceof File) {
     return { ok: false, error: 'Send either a file or storedMediaPath, not both' };
   }
-  if (stored?.ok && input.storagePathRaw !== null) {
+  if (hasStored && input.storagePathRaw !== null) {
     return { ok: false, error: 'Send either videoStoragePath or storedMediaPath, not both' };
   }
+  const stored = await resolveStoredPublishMedia(input.stored, input.ownerUserId);
   return stored ?? stagePublishMedia(input);
 }
 

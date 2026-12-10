@@ -462,7 +462,7 @@ describe('handleInstagramUpload', () => {
   });
 
   it('publishes by presigning the stored object directly, without storing a copy', async () => {
-    const { uploadPublishMedia } = await import('@/lib/upload/publish-media');
+    const { uploadPublishMedia, cleanupPublishMedia } = await import('@/lib/upload/publish-media');
     const { InstagramService } = await import('@/lib/instagram');
     const { signStoredObjectReadUrl } = await import('@/lib/videos/upload-storage');
     const publishMedia = vi.fn(async (..._args: unknown[]) => ({ postId: 'p1', mediaId: 'm1', permalink: 'https://instagram.com/p/1' }));
@@ -470,6 +470,7 @@ describe('handleInstagramUpload', () => {
       return { publishMedia } as never;
     });
     vi.mocked(uploadPublishMedia).mockClear();
+    vi.mocked(cleanupPublishMedia).mockClear();
     vi.mocked(signStoredObjectReadUrl).mockClear();
 
     const fd = makeFormData({
@@ -483,12 +484,15 @@ describe('handleInstagramUpload', () => {
     expect(response.success).toBe(true);
     expect(signStoredObjectReadUrl).toHaveBeenCalledWith('videos', 'u1/direct-uploads/up-1.mp4', expect.any(Number));
     expect(uploadPublishMedia).not.toHaveBeenCalled();
+    expect(cleanupPublishMedia).not.toHaveBeenCalled();
     expect(publishMedia.mock.calls[0][3]).toBe(
       'https://acct.r2.cloudflarestorage.com/videos/u1/direct-uploads/up-1.mp4?X-Amz-Signature=d',
     );
   });
 
-  it('rejects a request that sends both a file and a stored reference', async () => {
+  it('rejects a request that sends both a file and a stored reference without signing anything', async () => {
+    const { signStoredObjectReadUrl } = await import('@/lib/videos/upload-storage');
+    vi.mocked(signStoredObjectReadUrl).mockClear();
     const file = new File([new Uint8Array(50)], 'clip.mp4', { type: 'video/mp4' });
     const fd = makeFormData(
       {
@@ -502,6 +506,7 @@ describe('handleInstagramUpload', () => {
     await expect(handleInstagramUpload(fd, OWNER_USER_ID, logId, startTime)).rejects.toThrow(
       'Send either a file or storedMediaPath, not both',
     );
+    expect(signStoredObjectReadUrl).not.toHaveBeenCalled();
   });
 
   it('rejects partial stored-media fields before signing anything', async () => {

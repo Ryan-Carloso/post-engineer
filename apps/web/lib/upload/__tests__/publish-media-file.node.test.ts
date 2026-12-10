@@ -114,6 +114,7 @@ describe('stageFormPublishMedia', () => {
     });
     expect(staged.ok).toBe(false);
     if (!staged.ok) expect(staged.error).toContain('either videoStoragePath or storedMediaPath');
+    expect(signStoredObjectReadUrl).not.toHaveBeenCalled();
   });
 });
 

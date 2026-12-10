@@ -237,23 +237,22 @@ async function resolveStoredInstagramMedia(
   rawFile: FormDataEntryValue | null,
   storagePathRaw: FormDataEntryValue | null,
 ): Promise<InstagramPublishMedia | null> {
-  const stored = await resolveStoredPublishMedia(
-    {
-      path: formData.get('storedMediaPath'),
-      bucket: formData.get('storedMediaBucket'),
-      kind: formData.get('storedMediaKind'),
-    },
-    ownerUserId,
-  );
+  const storedFields = {
+    path: formData.get('storedMediaPath'),
+    bucket: formData.get('storedMediaBucket'),
+    kind: formData.get('storedMediaKind'),
+  };
+  const hasStored = storedFields.path !== null || storedFields.bucket !== null || storedFields.kind !== null;
+  if (hasStored && rawFile instanceof File) {
+    throw new ValidationError('Send either a file or storedMediaPath, not both', 'storedMediaPath');
+  }
+  if (hasStored && storagePathRaw !== null) {
+    throw new ValidationError('Send either videoStoragePath or storedMediaPath, not both', 'storedMediaPath');
+  }
+  const stored = await resolveStoredPublishMedia(storedFields, ownerUserId);
   if (stored === null) return null;
   if (!stored.ok) {
     throw new ValidationError(stored.error, 'storedMediaPath');
-  }
-  if (rawFile instanceof File) {
-    throw new ValidationError('Send either a file or storedMediaPath, not both', 'storedMediaPath');
-  }
-  if (storagePathRaw !== null) {
-    throw new ValidationError('Send either videoStoragePath or storedMediaPath, not both', 'storedMediaPath');
   }
   const storedPathField = formData.get('storedMediaPath');
   if (typeof storedPathField !== 'string') {
