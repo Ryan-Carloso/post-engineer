@@ -103,6 +103,8 @@ const EditorField = ({
   const { t } = useI18n();
   const fieldId = field === 'firstComment' ? 'slot-first-comment' : `slot-${field}`;
   const errorId = `${fieldId}-error`;
+  let errorText = t(FIELD_REQUIRED_KEYS[field]);
+  if (marked) errorText = value.trim() === '' ? t(FIELD_FAILED_CAUSE_KEYS[field]) : t('posts.editFieldFailedCause');
   return (
     <section className={first ? undefined : 'mt-6'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -135,7 +137,7 @@ const EditorField = ({
       {hint !== undefined && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
       {invalid && (
         <p id={errorId} className="mt-1 text-xs font-semibold text-destructive">
-          {marked ? (value.trim() === '' ? t(FIELD_FAILED_CAUSE_KEYS[field]) : t('posts.editFieldFailedCause')) : t(FIELD_REQUIRED_KEYS[field])}
+          {errorText}
         </p>
       )}
     </section>
