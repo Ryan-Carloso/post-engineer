@@ -26,8 +26,11 @@ describe('api key persona scope only migration', () => {
   it('keeps the stricter per-persona approval hold before dropping the table', () => {
     expect(migration).toContain("set approval_mode = 'approval'");
     expect(migration).toContain('permission.requires_approval');
-    expect(migration).toContain("not ('publish' = any (permission.scopes))");
+    expect(migration).toContain("not ('scripts:create' = any (permission.scopes))");
+    expect(migration).toContain("not ('videos:upload' = any (permission.scopes))");
+    expect(migration).toContain("not ('approve' = any (permission.scopes))");
     expect(migration).toContain("not ('schedule' = any (permission.scopes))");
+    expect(migration).toContain("not ('publish' = any (permission.scopes))");
     expect(migration.indexOf("set approval_mode = 'approval'")).toBeLessThan(
       migration.indexOf('drop table if exists public.api_key_persona_permissions;'),
     );

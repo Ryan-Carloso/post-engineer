@@ -52,8 +52,11 @@ where key.approval_mode <> 'approval'
     where permission.api_key_id = key.id
       and (
         permission.requires_approval
-        or not ('publish' = any (permission.scopes))
+        or not ('scripts:create' = any (permission.scopes))
+        or not ('videos:upload' = any (permission.scopes))
+        or not ('approve' = any (permission.scopes))
         or not ('schedule' = any (permission.scopes))
+        or not ('publish' = any (permission.scopes))
       )
   );
 
