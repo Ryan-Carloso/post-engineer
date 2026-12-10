@@ -73,6 +73,10 @@ const eslintConfig = [
         {
           whitelist: [
             'skeleton-shimmer',
+            'published-success',
+            'published-success-ring',
+            'published-success-check',
+            'published-success-dot',
             'inputs',
             'text-md',
             'leading-1.08',

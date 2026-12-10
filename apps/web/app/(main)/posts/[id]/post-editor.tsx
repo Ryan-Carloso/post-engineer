@@ -194,7 +194,7 @@ export const PostEditor = ({
 }: {
   slot: EditableSlot;
   providers?: readonly string[];
-  onDone: () => void;
+  onDone: (saved?: boolean) => void;
 }) => {
   const { t } = useI18n();
   const updateSlot = useUpdateSlotMutation();
@@ -231,7 +231,7 @@ export const PostEditor = ({
           return;
         }
       }
-      onDone();
+      onDone(true);
     } catch {
       setFailure('save');
     } finally {
@@ -297,7 +297,7 @@ export const PostEditor = ({
       )}
       <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-line bg-background/95 py-3 backdrop-blur">
         <span className="min-w-0 flex-1 text-sm font-semibold text-amber-400">{stickyHint}</span>
-        <Button type="button" size="sm" variant="outline" className="rounded-full px-5" onClick={onDone} disabled={saving}>
+        <Button type="button" size="sm" variant="outline" className="rounded-full px-5" onClick={() => onDone()} disabled={saving}>
           {t('posts.cancel')}
         </Button>
         <Button

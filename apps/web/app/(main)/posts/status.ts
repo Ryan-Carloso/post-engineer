@@ -13,7 +13,7 @@ export const STATUS_STYLE: Record<string, string> = {
 };
 
 export const STATUS_KEY: Record<string, TranslationKey> = {
-  ready: 'posts.statusReady',
+  ready: 'posts.statusScheduled',
   awaiting_approval: 'posts.statusAwaitingApproval',
   publishing: 'posts.statusPublishing',
   published: 'posts.statusPublished',

@@ -88,6 +88,8 @@ vi.mock('@/lib/i18n/provider', () => {
 });
 
 import DetailPage from '../page';
+import { ptDictionary } from '@/lib/i18n/pt';
+import { enDictionary } from '@/lib/i18n/en';
 import {
   usePostDetailQuery,
   useYouTubeAccountsQuery,
@@ -325,6 +327,10 @@ describe('PostDetailPage', () => {
 
     const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).toHaveBeenCalledWith({ slotId: 'u1', title: 'New title' }, expect.anything());
+    const success = await screen.findByTestId('edit-success');
+    expect(success).toHaveTextContent('posts.editSavedSuccess');
+    expect(success.className).toContain('published-success');
+    expect(success.className).toContain('motion-reduce:animate-none');
   });
 
   it('cancels an edit without saving and restores the original caption', async () => {
@@ -339,6 +345,7 @@ describe('PostDetailPage', () => {
 
     const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('edit-success')).toBeNull();
     expect(screen.queryByLabelText('posts.titleLabel')).not.toBeInTheDocument();
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
 
@@ -1056,7 +1063,7 @@ describe('PostDetailPage — post identity', () => {
 
 describe('PostDetailPage — status badge', () => {
   it.each([
-    ['ready', 'posts.statusReady', 'bg-amber-400'],
+    ['ready', 'posts.statusScheduled', 'bg-amber-400'],
     ['publishing', 'posts.statusPublishing', 'bg-sky-400'],
     ['published', 'posts.statusPublished', 'bg-green-500'],
     ['failed', 'posts.statusFailed', 'bg-red-500'],
@@ -1068,6 +1075,33 @@ describe('PostDetailPage — status badge', () => {
 
     const badge = screen.getAllByText(label)[0];
     expect(badge.className).toContain(style);
+  });
+
+  it('calls a scheduled post Agendado/Scheduled, never Pronto/Ready', () => {
+    expect(ptDictionary.posts.statusScheduled).toBe('Agendado');
+    expect(enDictionary.posts.statusScheduled).toBe('Scheduled');
+    expect(ptDictionary.posts.statusPublished).toBe('Publicado');
+  });
+
+  it('celebrates only the transition into published, then settles', () => {
+    vi.useFakeTimers();
+    try {
+      const { rerender } = render(<DetailPage />);
+      expect(screen.queryByTestId('published-success')).toBeNull();
+      mockQueries({ slot: slotPayload({ id: 'u1', status: 'published', publishedAt: '2030-06-01T10:05:00.000Z' }) });
+      rerender(<DetailPage />);
+      const success = screen.getByTestId('published-success');
+      expect(success.className).toContain('published-success');
+      expect(success.className).toContain('motion-reduce:animate-none');
+      act(() => { vi.advanceTimersByTime(2600); });
+      expect(screen.queryByTestId('published-success')).toBeNull();
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('does not celebrate a post that was already published on open', () => {
+    mockQueries({ slot: slotPayload({ id: 'u1', status: 'published', publishedAt: '2030-06-01T10:05:00.000Z' }) });
+    render(<DetailPage />);
+    expect(screen.queryByTestId('published-success')).toBeNull();
   });
 
 });

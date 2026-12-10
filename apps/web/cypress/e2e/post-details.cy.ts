@@ -99,6 +99,11 @@ describe('Post details page', () => {
     cy.contains(/Copiado|Copied/).should('be.visible');
   });
 
+  it('labels the scheduled post Agendado, never Pronto', () => {
+    cy.contains(/^Agendado$|^Scheduled$/).should('be.visible');
+    cy.contains(/^Pronto$|^Ready$/).should('not.exist');
+  });
+
   it('shows the scheduled date in the schedule timezone', () => {
     cy.contains(/Agendado para|Scheduled for/).scrollIntoView().should('be.visible');
     cy.contains('11:00').scrollIntoView().should('be.visible');
@@ -136,6 +141,7 @@ describe('Post details page', () => {
       title: 'Updated E2E title',
     });
     cy.get('textarea').should('not.exist');
+    cy.get('[data-testid="edit-success"]').should('contain.text', 'Editado com sucesso');
   });
 
   it('deletes the post after confirmation and goes back to the list', () => {
@@ -214,6 +220,8 @@ describe('Published post details page', () => {
     cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
     cy.contains('button', '28D').should('be.visible');
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
+    cy.contains(/^Publicado$|^Published$/).scrollIntoView().should('be.visible');
+    cy.get('[data-testid="published-success"]').should('not.exist');
   });
 });
 

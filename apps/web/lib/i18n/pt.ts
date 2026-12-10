@@ -35,7 +35,7 @@ export const ptDictionary = {
     allStatuses: 'Todos os status',
     noResultsForFilter: 'Nenhum post para este filtro.',
     loadError: 'Não foi possível carregar os posts.',
-    statusReady: 'Pronto',
+    statusScheduled: 'Agendado',
     statusAwaitingApproval: 'Aguardando aprovação',
     statusPublishing: 'Publicando',
     statusPublished: 'Publicado',

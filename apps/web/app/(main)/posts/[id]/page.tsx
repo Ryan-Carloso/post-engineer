@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useIsMutating } from '@tanstack/react-query';
 import { RETRY_SLOT_MUTATION_KEY } from '@/lib/api-approval';
 import Image from 'next/image';
-import { ArrowLeft, Play } from 'lucide-react';
+import { ArrowLeft, Check, Play } from 'lucide-react';
 import {
   usePostDetailQuery,
   useDeleteSlotMutation,
@@ -61,6 +61,17 @@ export default function PostDetailPage() {
   }, [slotDetail, accountOptions]);
 
   const slot = slotDetail?.slot ?? null;
+  const previousStatus = useRef<string | null>(null);
+  const [celebrating, setCelebrating] = useState(false);
+  useEffect(() => {
+    const status = slot?.status ?? null;
+    const previous = previousStatus.current;
+    previousStatus.current = status;
+    if (previous === null || previous === 'published' || status !== 'published') return;
+    setCelebrating(true);
+    const timer = setTimeout(() => setCelebrating(false), 2400);
+    return () => clearTimeout(timer);
+  }, [slot?.status]);
   const personaMissing =
     slotDetail !== null && slotDetail !== undefined && slotDetail.schedule.personaId === null;
   const personaName = slotDetail?.persona?.name
@@ -81,8 +92,9 @@ export default function PostDetailPage() {
       <DetailHeader
         title={personaName}
         canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
-        statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusReady')}
+        statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusScheduled')}
         statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
+        celebrating={celebrating}
         statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
       />
       {slot && slotDetail && (
@@ -102,7 +114,7 @@ export default function PostDetailPage() {
           dailyMetrics={slotDetail.dailyMetrics}
           providers={slotDetail.schedule.providers}
           personaName={personaName}
-          statusLabel={t(STATUS_KEY[slotDisplayStatus(slot.status, hasAccess)] ?? 'posts.statusReady')}
+          statusLabel={t(STATUS_KEY[slotDisplayStatus(slot.status, hasAccess)] ?? 'posts.statusScheduled')}
         />
       )}
     </div>
@@ -115,12 +127,14 @@ const DetailHeader = ({
   statusLabel,
   statusStyle,
   statusDetail = null,
+  celebrating = false,
 }: {
   title: string;
   canEdit: boolean;
   statusLabel: string;
   statusStyle: string;
   statusDetail?: string | null;
+  celebrating?: boolean;
 }) => {
   const { t } = useI18n();
   const handleEdit = (): void => {
@@ -143,9 +157,12 @@ const DetailHeader = ({
         <div>
           <h1 className="text-xl font-bold tracking-[-0.02em] text-primary">{title}</h1>
           <div className="mt-1 flex flex-wrap items-center gap-2">
-            <Badge variant="outline" className={`border-transparent font-bold ${statusStyle}`}>
-              {statusLabel}
-            </Badge>
+            <span className="relative inline-flex">
+              <Badge variant="outline" className={`border-transparent font-bold ${statusStyle}`}>
+                {statusLabel}
+              </Badge>
+              {celebrating && <PublishedSuccess />}
+            </span>
             {statusDetail !== null && <span className="text-sm text-muted-foreground">{statusDetail}</span>}
           </div>
         </div>
@@ -158,6 +175,23 @@ const DetailHeader = ({
     </div>
   );
 };
+
+
+const PublishedSuccess = () => (
+  <span
+    data-testid="published-success"
+    aria-hidden
+    className="published-success pointer-events-none absolute inset-0 motion-reduce:animate-none"
+  >
+    <span className="published-success-ring absolute inset-0 rounded-full border-2 border-green-400" />
+    <span className="published-success-check absolute -top-2 -right-2 flex size-5 items-center justify-center rounded-full bg-green-500 text-black shadow">
+      <Check className="size-3.5" strokeWidth={3.5} />
+    </span>
+    {['-left-2 top-0 bg-green-400', 'left-1/4 -top-3 bg-amber-300', 'right-1/4 -top-3 bg-sky-400', '-right-3 bottom-0 bg-violet-400', 'left-1/2 -bottom-3 bg-green-300'].map((position) => (
+      <span key={position} className={`published-success-dot absolute size-1.5 rounded-full ${position}`} />
+    ))}
+  </span>
+);
 
 export const MediaFacade = ({ src, posterUrl }: { src: string; posterUrl: string | null }) => {
   const { t } = useI18n();
@@ -271,8 +305,15 @@ export const SlotDetail = ({
   const router = useRouter();
   const deleteSlot = useDeleteSlotMutation();
   const [editing, setEditing] = useState(false);
+  const [editSaved, setEditSaved] = useState(false);
   const [armed, setArmed] = useState(false);
   const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
+
+  useEffect(() => {
+    if (!editSaved) return;
+    const timer = setTimeout(() => setEditSaved(false), 2400);
+    return () => clearTimeout(timer);
+  }, [editSaved]);
 
   useEffect(() => {
     const openEditor = (): void => setEditing(true);
@@ -327,7 +368,7 @@ export const SlotDetail = ({
     </details>
   );
   const captionNode = editing ? (
-    <PostEditor slot={slot} providers={providers} onDone={() => setEditing(false)} />
+    <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
     <div className="mt-6" id="post-editor">
       <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-primary">
@@ -373,6 +414,20 @@ export const SlotDetail = ({
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{detailsNode}</div>
         </aside>
       </div>
+
+      {editSaved && (
+        <p
+          role="status"
+          data-testid="edit-success"
+          className="published-success fixed bottom-6 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-green-500 px-5 py-2.5 text-sm font-bold whitespace-nowrap text-black shadow-lg motion-reduce:animate-none"
+        >
+          <span className="published-success-check flex size-5 items-center justify-center rounded-full bg-black/15">
+            <Check className="size-3.5" strokeWidth={3.5} aria-hidden />
+          </span>
+          {t('posts.editSavedSuccess')}
+          <span aria-hidden className="published-success-ring pointer-events-none absolute inset-0 rounded-full border-2 border-green-400" />
+        </p>
+      )}
 
       {mutationError && (
         <p className="mt-6 rounded-xl bg-destructive-soft p-3 text-sm text-destructive" role="alert">
