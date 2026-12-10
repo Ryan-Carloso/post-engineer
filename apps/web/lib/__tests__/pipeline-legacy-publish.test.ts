@@ -197,6 +197,17 @@ describe('resolveDirectPublishGate', () => {
     });
   });
 
+  it('denies a scoped key publishing to an account that no persona binds', async () => {
+    await expect(resolveDirectPublishGate(fakeSupabase([]), scoped, 'youtube', ['UC3'])).resolves.toEqual({
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'API key is not scoped to the persona bound to this account.',
+        code: 'PERSONA_SCOPE_DENIED',
+      },
+    });
+  });
+
   it('allows publishing to an account bound to a scoped persona', async () => {
     await expect(
       resolveDirectPublishGate(

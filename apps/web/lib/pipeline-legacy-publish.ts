@@ -63,10 +63,9 @@ export async function resolveDirectPublishGate(
   const ownedPersonaIds = (personas === null ? [] : personas)
     .map((row) => (row as { id: unknown }).id)
     .filter((id): id is string => typeof id === 'string');
-  if (ownedPersonaIds.length === 0) return gate;
   const { data: defaults, error: defaultsError } = await supabase
     .from('persona_default_accounts')
-    .select('persona_id')
+    .select('persona_id, provider_account_id')
     .in('persona_id', ownedPersonaIds)
     .eq('provider', provider)
     .in('provider_account_id', [...accountIds]);
@@ -87,6 +86,22 @@ export async function resolveDirectPublishGate(
         error: 'API key is not scoped to the persona bound to this account.',
         code: 'PERSONA_SCOPE_DENIED',
         personaId: (outsideRow as { persona_id: string }).persona_id,
+      },
+    };
+  }
+  const boundAccountIds = new Set(
+    (defaults === null ? [] : defaults)
+      .filter((row) => scope.has((row as { persona_id: unknown }).persona_id as string))
+      .map((row) => (row as { provider_account_id: unknown }).provider_account_id)
+      .filter((id): id is string => typeof id === 'string'),
+  );
+  if (accountIds.some((accountId) => !boundAccountIds.has(accountId))) {
+    return {
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'API key is not scoped to the persona bound to this account.',
+        code: 'PERSONA_SCOPE_DENIED',
       },
     };
   }

@@ -13,7 +13,24 @@ import {
   resolveApiKey,
   isPersonaAllowed,
   isScopedApiKey,
+  storedPersonaIds,
 } from '../api-keys';
+
+describe('storedPersonaIds', () => {
+  it('keeps null as the all-personas sentinel', () => {
+    expect(storedPersonaIds(null)).toBeNull();
+  });
+
+  it('keeps a stored persona list', () => {
+    expect(storedPersonaIds(['persona-a', 'persona-b'])).toEqual(['persona-a', 'persona-b']);
+  });
+
+  it('fails closed to no personas for unreadable values', () => {
+    expect(storedPersonaIds(undefined)).toEqual([]);
+    expect(storedPersonaIds('oops')).toEqual([]);
+    expect(storedPersonaIds([42])).toEqual([]);
+  });
+});
 
 describe('API Keys Utilities', () => {
   it('generates a valid api key starting with pe_live_', () => {
