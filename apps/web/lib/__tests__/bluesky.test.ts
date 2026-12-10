@@ -92,6 +92,40 @@ describe('loginToBlueskySession timeout', () => {
     expect(await login).toBeInstanceOf(BlueskyError);
   });
 
+  it('keeps the signal carried by a Request input on the injected fetch', async () => {
+    mockFetch.mockImplementation((_input: unknown, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal as AbortSignal;
+        signal.addEventListener('abort', () => reject(new Error('request-aborted')));
+      }),
+    );
+
+    const caller = new AbortController();
+    agentState.login.mockImplementation(async () => {
+      const fetchImpl = agentState.options?.fetch;
+      if (fetchImpl !== undefined) {
+        const request = new Request('https://bsky.social/xrpc/com.atproto.server.createSession', {
+          method: 'POST',
+          signal: caller.signal,
+        });
+        void fetchImpl(request, {}).catch(() => undefined);
+      }
+      return new Promise(() => {});
+    });
+
+    const login = loginToBlueskySession('handle.test', 'app-password').catch((caught: unknown) => caught);
+    await vi.advanceTimersByTimeAsync(0);
+
+    caller.abort();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const forwarded = mockFetch.mock.calls[0][1].signal as AbortSignal;
+    expect(forwarded.aborted).toBe(true);
+
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(await login).toBeInstanceOf(BlueskyError);
+  });
+
   it('clears the deadline when the login answers', async () => {
     agentState.login.mockResolvedValue({
       success: true,
