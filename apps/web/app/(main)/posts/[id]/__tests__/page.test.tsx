@@ -484,7 +484,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: 'posts.postThumbnailTitle' })).toHaveAttribute(
       'src',
       expect.stringContaining('i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
     );

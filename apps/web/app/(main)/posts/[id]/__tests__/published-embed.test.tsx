@@ -18,7 +18,7 @@ const YOUTUBE: PublishLink = { provider: 'youtube', url: 'https://www.youtube.co
 describe('PublishedEmbed', () => {
   it('shows the YouTube thumbnail facade first and loads the iframe on click', () => {
     render(<PublishedEmbed links={[YOUTUBE]} />);
-    const poster = screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' });
+    const poster = screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ });
     expect(poster).toHaveAttribute('src', expect.stringContaining('i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'));
     expect(screen.queryByTitle('posts.publishedEmbedTitle|YouTube')).not.toBeInTheDocument();
     expect(screen.queryByText(/publishedEmbedHint/)).not.toBeInTheDocument();
@@ -37,10 +37,10 @@ describe('PublishedEmbed', () => {
 
   it('prefers the custom thumbnail and falls back to the provider thumbnail when it fails', () => {
     render(<PublishedEmbed links={[YOUTUBE]} thumbnailUrl="https://cdn.example/custom.jpg" />);
-    const poster = screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' });
+    const poster = screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ });
     expect(poster).toHaveAttribute('src', expect.stringContaining('cdn.example/custom.jpg'));
     fireEvent.error(poster);
-    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ })).toHaveAttribute(
       'src',
       expect.stringContaining('i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg'),
     );
@@ -53,7 +53,7 @@ describe('PublishedEmbed', () => {
       fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
       act(() => { vi.advanceTimersByTime(10_000); });
       expect(screen.queryByTitle('posts.publishedEmbedTitle|YouTube')).not.toBeInTheDocument();
-      expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toBeInTheDocument();
+      expect(screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ })).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'posts.openOnProvider|YouTube' })).toHaveAttribute('href', YOUTUBE.url);
     } finally {
       vi.useRealTimers();
@@ -87,8 +87,8 @@ describe('PublishedEmbed', () => {
 
   it('loads the iframe when both thumbnails fail', () => {
     render(<PublishedEmbed links={[YOUTUBE]} thumbnailUrl="https://cdn.example/custom.jpg" />);
-    fireEvent.error(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' }));
-    fireEvent.error(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' }));
+    fireEvent.error(screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ }));
+    fireEvent.error(screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ }));
     expect(screen.getByTitle('posts.publishedEmbedTitle|YouTube')).toBeInTheDocument();
   });
 
@@ -116,7 +116,7 @@ describe('PublishedEmbed', () => {
         thumbnailUrl="https://cdn.example/custom.jpg"
       />,
     );
-    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toHaveAttribute(
+    expect(screen.getByRole('img', { name: /posts\.postThumbnailTitle\|/ })).toHaveAttribute(
       'src',
       expect.stringContaining('cdn.example/custom.jpg'),
     );

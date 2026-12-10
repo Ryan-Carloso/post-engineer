@@ -72,6 +72,7 @@ export const enDictionary: Dictionary = {
     openOnProvider: 'View on {provider}',
     publishedEmbedTitle: 'Original post on {provider}',
     youtubeThumbnailTitle: 'YouTube thumbnail',
+    postThumbnailTitle: '{provider} thumbnail',
     youtubeThumbnailCustomHint: 'Custom thumbnail that will be sent to YouTube when this post publishes.',
     youtubeThumbnailPublishedHint: 'Thumbnail shown on YouTube for this video.',
     scriptTitle: 'Script',

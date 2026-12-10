@@ -69,7 +69,7 @@ export function PublishedEmbed({
         <div className="relative overflow-hidden rounded-2xl bg-black">
           <Image
             src={posterUrl}
-            alt={t('posts.youtubeThumbnailTitle')}
+            alt={t('posts.postThumbnailTitle', { provider })}
             width={1280}
             height={720}
             unoptimized

@@ -71,6 +71,7 @@ export const ptDictionary = {
     openOnProvider: 'Ver no {provider}',
     publishedEmbedTitle: 'Publicação original no {provider}',
     youtubeThumbnailTitle: 'Miniatura do YouTube',
+    postThumbnailTitle: 'Miniatura do {provider}',
     youtubeThumbnailCustomHint: 'Miniatura personalizada que será enviada ao YouTube quando este post for publicado.',
     youtubeThumbnailPublishedHint: 'Miniatura exibida no YouTube para este vídeo.',
     scriptTitle: 'Roteiro',
