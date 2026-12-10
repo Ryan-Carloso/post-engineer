@@ -326,6 +326,14 @@ describe('publish_existing tool handler', () => {
     expect(text).not.toMatch(/invalid_credentials|OAuthException|Unauthorized/);
   });
 
+  it('fails fast without a first comment when a target network posts one', async () => {
+    const { client, request } = fakeClient(async () => ASAP_REPLY);
+    const response = await handlePublishExisting(client, args({ firstComment: undefined }));
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('firstComment is required');
+    expect(request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
+  });
+
   it('stops before publishing when an account reference matches nothing', async () => {
     const { client, request } = fakeClient(async () => ASAP_REPLY);
     const response = await handlePublishExisting(client, args({ accounts: ['nobody'] }));
