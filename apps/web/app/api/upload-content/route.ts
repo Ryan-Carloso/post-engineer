@@ -7,10 +7,11 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { publishContent } from '@/lib/upload/publish-content';
-import { SOCIAL_PROVIDERS, isSocialProvider } from '@/lib/providers/registry';
-import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
+import { PUBLISH_ACCOUNT_FIELDS, isCommentProvider } from '@/lib/contracts/providers';
+import { checkFirstComment, FIRST_COMMENT_FIELD } from '@/lib/contracts/first-comment';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { gateFailureExtra, resolveDirectPublishGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { boundedFormDataFailureResponse, readBoundedFormData } from '@/lib/upload/bounded-form-data';
 import { UPLOAD_CONTENT_MAX_BODY_BYTES, hasOversizeMedia } from '@/lib/upload/upload-content-limits';
@@ -41,6 +42,66 @@ async function authenticateUpload(request: NextRequest): Promise<UploadAuth> {
   };
 }
 
+function requiredDirectFields(formData: FormData, provider: SocialProvider): { personaId: string; accountIds: string[] } {
+  const personaId = formData.get('personaId');
+  if (typeof personaId !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(personaId.trim())) {
+    throw new ValidationError('personaId is required: publish under a persona.', 'personaId');
+  }
+  const firstComment = checkFirstComment(formData.get(FIRST_COMMENT_FIELD));
+  if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
+  if (isCommentProvider(provider) && firstComment.value === null) {
+    throw new ValidationError('firstComment is required: the selected network posts a first comment.', 'firstComment');
+  }
+  const accountIds = formData
+    .getAll(PUBLISH_ACCOUNT_FIELDS[provider])
+    .filter((accountId): accountId is string => typeof accountId === 'string');
+  return { personaId: personaId.trim(), accountIds };
+}
+
+async function directGateFailure(
+  upload: Extract<UploadAuth, { kind: 'session' }>,
+  userId: string,
+  provider: SocialProvider,
+  personaId: string,
+  accountIds: string[],
+): Promise<NextResponse | null> {
+  const supabase = createSupabaseServiceClient();
+  const personaGate = resolveLegacyPublishGate(upload, personaId);
+  if (!personaGate.ok) {
+    return NextResponse.json(
+      { success: false, error: personaGate.failure.error, ...gateFailureExtra(personaGate.failure) },
+      { status: personaGate.failure.status },
+    );
+  }
+  const gate = await resolveDirectPublishGate(supabase, upload, provider, accountIds);
+  if (!gate.ok) {
+    return NextResponse.json(
+      {
+        success: false,
+        error: gate.failure.error,
+        ...(gate.failure.code !== undefined
+          ? { code: gate.failure.code, personaId: gate.failure.personaId }
+          : {}),
+      },
+      { status: gate.failure.status },
+    );
+  }
+  if (gate.approvalMode === 'approval') {
+    return NextResponse.json(
+      { success: false, error: 'Approval-mode API keys cannot publish directly.' },
+      { status: 403 },
+    );
+  }
+  const binding = await validateDirectPersonaBinding(supabase, userId, personaId, provider, accountIds);
+  if (binding !== null) {
+    return NextResponse.json(
+      { success: false, error: binding.failure.error, code: binding.failure.code, field: binding.failure.field },
+      { status: binding.failure.status },
+    );
+  }
+  return null;
+}
+
 async function postHandler(request: NextRequest) {
   const logId = logger.generateLogId();
   const startTime = Date.now();
@@ -69,22 +130,9 @@ async function postHandler(request: NextRequest) {
       );
     }
 
-    const accountIds = formData
-      .getAll(PUBLISH_ACCOUNT_FIELDS[provider])
-      .filter((accountId): accountId is string => typeof accountId === 'string');
-    const gate = await resolveDirectPublishGate(createSupabaseServiceClient(), upload, provider, accountIds);
-    if (!gate.ok) {
-      return NextResponse.json(
-        { success: false, error: gate.failure.error, ...gateFailureExtra(gate.failure) },
-        { status: gate.failure.status },
-      );
-    }
-    if (gate.approvalMode === 'approval') {
-      return NextResponse.json(
-        { success: false, error: 'Approval-mode API keys cannot publish directly.' },
-        { status: 403 },
-      );
-    }
+    const { personaId, accountIds } = requiredDirectFields(formData, provider);
+    const gateFailure = await directGateFailure(upload, userId, provider, personaId, accountIds);
+    if (gateFailure !== null) return gateFailure;
 
     const rateProfile =
       provider === 'youtube'

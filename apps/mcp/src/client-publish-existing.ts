@@ -138,11 +138,11 @@ export async function publishExisting(
     publishing,
     idempotencyKey: input.idempotencyKey,
   };
-  if (input.personaId !== undefined) body.personaId = input.personaId;
+  body.personaId = input.personaId;
   if (input.tags !== undefined) body.tags = input.tags;
   if (input.privacyStatus !== undefined) body.privacyStatus = input.privacyStatus;
   if (input.caption !== undefined) body.caption = input.caption;
-  body.firstComment = input.firstComment;
+  if (input.firstComment !== undefined) body.firstComment = input.firstComment;
   if (input.promptVersionId !== undefined) body.promptVersionId = input.promptVersionId;
   if (input.thumbnailUploadId !== undefined) body.thumbnailUploadId = input.thumbnailUploadId;
   if (input.scriptId !== undefined) body.scriptId = input.scriptId;

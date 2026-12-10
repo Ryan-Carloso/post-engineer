@@ -42,8 +42,7 @@ describe('validatePublishScript', () => {
     const { supabase } = fakeSupabase({ id: SCRIPT_ID, user_id: 'user-1', persona_id: 'persona-2', status: 'in_production' });
     const response = await validatePublishScript(supabase, 'user-1', SCRIPT_ID, 'persona-1', 'route');
     expect(await statusOf(response)).toBe(400);
-    const noPersona = await validatePublishScript(supabase, 'user-1', SCRIPT_ID, null, 'route');
-    expect(await statusOf(noPersona)).toBe(400);
+    expect(await response?.json()).toMatchObject({ field: 'scriptId' });
   });
 
   it('answers 409 when the script is not in_production', async () => {

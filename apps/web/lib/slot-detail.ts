@@ -14,7 +14,8 @@ function narrowPublishLinks(value: unknown): PublishLink[] {
     const url = record.url;
     if (!isPublishProvider(provider) || typeof url !== 'string') continue;
     if (!url.startsWith('https://')) continue;
-    links.push({ provider, url });
+    const accountId = typeof record.accountId === 'string' && record.accountId.length > 0 ? record.accountId : undefined;
+    links.push({ provider, url, accountId });
   }
   return links;
 }
@@ -108,6 +109,39 @@ export type PostMetricEntry = MetricsRowView & { collected: boolean };
 export interface PostMetricsWindow {
   window: MetricsWindow;
   entries: PostMetricEntry[];
+}
+
+export interface PostDailyMetric {
+  provider: PostMetricEntry['provider'];
+  externalId: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  saves: number | null;
+  collectedAt: string;
+  snapshotDate?: string;
+}
+
+export function narrowDailyMetrics(value: unknown): PostDailyMetric[] {
+  if (!Array.isArray(value)) return [];
+  const daily: PostDailyMetric[] = [];
+  for (const raw of value) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const entry = raw as Record<string, unknown>;
+    if (!isSocialProvider(entry.provider)) continue;
+    if (typeof entry.externalId !== 'string' || typeof entry.collectedAt !== 'string') continue;
+    daily.push({
+      provider: entry.provider,
+      externalId: entry.externalId,
+      views: narrowMetricNumber(entry.views),
+      likes: narrowMetricNumber(entry.likes),
+      comments: narrowMetricNumber(entry.comments),
+      saves: narrowMetricNumber(entry.saves),
+      collectedAt: entry.collectedAt,
+      snapshotDate: typeof entry.snapshotDate === 'string' ? entry.snapshotDate : entry.collectedAt.slice(0, 10),
+    });
+  }
+  return daily;
 }
 
 function narrowMetricNumber(value: unknown): number | null {

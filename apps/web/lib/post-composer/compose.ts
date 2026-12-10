@@ -59,6 +59,7 @@ type ComposerIssueKey =
   | 'composer.validationMedia'
   | 'composer.validationMediaType'
   | 'composer.validationAccounts'
+  | 'composer.validationPersona'
   | 'composer.validationPersonaAccounts'
   | 'composer.validationImageProviders'
   | 'composer.validationTitle'
@@ -104,7 +105,7 @@ export interface SubmissionPlan {
   tags: string[] | undefined;
   privacyStatus: string | undefined;
   firstComment: string | null;
-  personaId: string | null;
+  personaId: string;
   pinterestBoardId: string | null;
   schedule: { publishAt: string; timezone: string } | null;
 }
@@ -236,6 +237,19 @@ function countBoundAccounts(bound: Record<SocialProvider, string[]>): number {
   return total;
 }
 
+function collectPersonaIssues(
+  issues: ComposerIssue[],
+  draft: ComposerDraft,
+  bound: Record<SocialProvider, string[]> | null,
+): void {
+  if (draft.personaId === null || draft.personaId.trim() === '') {
+    issues.push({ field: 'persona', key: 'composer.validationPersona' });
+  }
+  if (bound !== null && countBoundAccounts(bound) === 0) {
+    issues.push({ field: 'persona', key: 'composer.validationPersonaAccounts' });
+  }
+}
+
 export function buildSubmission(
   draft: ComposerDraft,
   options: BuildSubmissionOptions,
@@ -251,9 +265,7 @@ export function buildSubmission(
   }
 
   const bound = options.boundAccounts;
-  if (bound !== null && countBoundAccounts(bound) === 0) {
-    issues.push({ field: 'persona', key: 'composer.validationPersonaAccounts' });
-  }
+  collectPersonaIssues(issues, draft, bound);
   const accounts = effectiveAccounts(draft, bound);
   const providers = selectedProviders(accounts);
 
@@ -338,7 +350,7 @@ export function buildSubmission(
       privacyStatus:
         draft.mode === 'asap' && providers.includes('youtube') ? draft.privacyStatus : undefined,
       firstComment: draft.firstComment.trim() === '' ? null : draft.firstComment.trim(),
-      personaId: draft.personaId,
+      personaId: draft.personaId === null ? '' : draft.personaId.trim(),
       pinterestBoardId: pinterestCount > 0 ? boardId : null,
       schedule,
     },

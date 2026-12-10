@@ -82,6 +82,7 @@ export async function publishUploadedVideo(
   }
   const fields = requireDirectPublishFields(input);
   const body: Record<string, unknown> = {
+    personaId: input.personaId.trim(),
     uploadId: input.uploadId,
     provider: input.provider,
     accountIds: input.accountIds,

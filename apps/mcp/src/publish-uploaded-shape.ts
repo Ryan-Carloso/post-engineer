@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_MB } from './limits.js';
-import { PublishVideoDirectShape } from './publish-direct-shape.js';
+import { PublishVideoDirectShape, requireFirstCommentForProvider } from './publish-direct-shape.js';
 import { MAX_IMAGE_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from './contracts/videos.js';
 
 export const CreateVideoUploadShape = {
@@ -27,6 +27,7 @@ export const CompleteVideoUploadShape = {
 export const CompleteVideoUploadSchema = z.object(CompleteVideoUploadShape).strict();
 
 export const PublishUploadedVideoShape = {
+  personaId: PublishVideoDirectShape.personaId,
   provider: PublishVideoDirectShape.provider,
   uploadId: z
     .string()
@@ -42,4 +43,4 @@ export const PublishUploadedVideoShape = {
   firstComment: PublishVideoDirectShape.firstComment,
 };
 
-export const PublishUploadedVideoSchema = z.object(PublishUploadedVideoShape).strict();
+export const PublishUploadedVideoSchema = z.object(PublishUploadedVideoShape).strict().superRefine(requireFirstCommentForProvider);

@@ -44,7 +44,7 @@ function accountsPayload() {
         provider: 'youtube',
         recordId: 'rec-yt-1',
         channelId: 'ch-e2e-1',
-        channelName: 'E2E Channel',
+        channelName: 'Projeto Europa E2E Channel With A Long Name',
         email: 'e2e@example.com',
         connectedAt: Date.now(),
         lastUsed: Date.now(),
@@ -99,6 +99,11 @@ describe('Post details page', () => {
     cy.contains(/Copiado|Copied/).should('be.visible');
   });
 
+  it('labels the scheduled post Agendado, never Pronto', () => {
+    cy.contains(/^Agendado$|^Scheduled$/).should('be.visible');
+    cy.contains(/^Pronto$|^Ready$/).should('not.exist');
+  });
+
   it('shows the scheduled date in the schedule timezone', () => {
     cy.contains(/Agendado para|Scheduled for/).scrollIntoView().should('be.visible');
     cy.contains('11:00').scrollIntoView().should('be.visible');
@@ -106,8 +111,8 @@ describe('Post details page', () => {
   });
 
   it('lists the target accounts by name', () => {
-    cy.contains(/Contas|Accounts/).scrollIntoView().should('be.visible');
-    cy.contains('E2E Channel').scrollIntoView().should('be.visible');
+    cy.contains(/Conta|Account/).scrollIntoView().should('be.visible');
+    cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
     cy.contains('@e2e.insta').scrollIntoView().should('be.visible');
   });
 
@@ -122,14 +127,21 @@ describe('Post details page', () => {
     cy.contains('E2E first comment').scrollIntoView().should('be.visible');
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
 
-    cy.contains('button', /Editar título|Edit title/).click();
-    cy.get('textarea').clear().type('Updated E2E title');
+    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().should('be.visible').click();
+    cy.get('#slot-title').should('be.visible');
+    cy.get('#slot-description').scrollIntoView().should('be.visible');
+    cy.get('#slot-first-comment').scrollIntoView().should('be.visible');
+    cy.contains('button', /Editar descrição|Edit description/).should('not.exist');
+    cy.contains('button', /Editar primeiro comentário|Edit first comment/).should('not.exist');
+    cy.get('#slot-title').scrollIntoView().clear().type('Updated E2E title');
+    cy.contains(/Alterações por guardar|Unsaved changes/).should('be.visible');
     cy.contains('button', /Salvar|Save/).click();
 
     cy.wait('@updateTitle').its('request.body').should('deep.equal', {
       title: 'Updated E2E title',
     });
     cy.get('textarea').should('not.exist');
+    cy.get('[data-testid="edit-success"]').should('contain.text', 'Editado com sucesso');
   });
 
   it('deletes the post after confirmation and goes back to the list', () => {
@@ -140,6 +152,76 @@ describe('Post details page', () => {
 
     cy.wait('@deleteSlot');
     cy.url().should('match', /\/posts$/);
+  });
+});
+
+function publishedSlotDetailPayload() {
+  const payload = slotDetailPayload();
+  return {
+    ...payload,
+    slot: {
+      ...payload.slot,
+      status: 'published',
+      publishedAt: '2030-06-01T10:00:00.000Z',
+      customThumbnailUrl: 'data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%221280%22 height=%22720%22%3E%3Crect width=%221280%22 height=%22720%22 fill=%22%231d4ed8%22/%3E%3C/svg%3E',
+      publishLinks: [{ provider: 'youtube', accountId: 'ch-e2e-1', url: 'https://www.youtube.com/watch?v=e2e-video' }],
+    },
+    schedule: {
+      ...payload.schedule,
+      providers: ['youtube'],
+      instagramAccountIds: [],
+    },
+    metrics: [
+      { window: '24h', entries: [] },
+      { window: '7d', entries: [] },
+      { window: '28d', entries: [] },
+    ],
+    dailyMetrics: [
+      {
+        provider: 'youtube',
+        externalId: 'e2e-video',
+        views: 1234,
+        likes: 56,
+        comments: 7,
+        saves: null,
+        collectedAt: '2030-06-01T12:00:00.000Z',
+        snapshotDate: '2030-06-01',
+      },
+      {
+        provider: 'youtube',
+        externalId: 'e2e-video',
+        views: 1000,
+        likes: 40,
+        comments: 5,
+        saves: null,
+        collectedAt: '2030-05-31T12:00:00.000Z',
+        snapshotDate: '2030-05-31',
+      },
+    ],
+  };
+}
+
+describe('Published post details page', () => {
+  beforeEach(() => {
+    cy.loginE2EUser();
+    cy.intercept('GET', '/api/posts/*', publishedSlotDetailPayload()).as('slotDetail');
+    cy.intercept('GET', '/api/account', accountsPayload()).as('accounts');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@slotDetail');
+  });
+
+  it('shows one account row with the publish link, thumbnail facade and dated metrics', () => {
+    cy.contains('Projeto Europa E2E Channel With A Long Name').scrollIntoView().should('be.visible');
+    cy.contains('a', /Ver no YouTube|View on YouTube/)
+      .should('have.attr', 'href', 'https://www.youtube.com/watch?v=e2e-video');
+    cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
+    cy.get('[role="img"][aria-label*="1D"]').scrollIntoView().should('be.visible');
+    cy.contains('button', '7D').scrollIntoView().click();
+    cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
+    cy.contains('button', '28D').should('be.visible');
+    cy.contains('E2E first comment').scrollIntoView().should('be.visible');
+    cy.contains(/^Publicado$|^Published$/).scrollIntoView().should('be.visible');
+    cy.get('[data-testid="published-success"]').should('not.exist');
   });
 });
 
@@ -172,13 +254,43 @@ describe('Failed post recovery', () => {
     );
     cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
 
-    cy.contains('button', /Tentar de novo|Try again/).scrollIntoView().should('be.visible');
-    cy.contains('button', /Editar primeiro comentário|Edit first comment/).scrollIntoView().click();
+    cy.contains('button', /Tentar de novo|Try again/).should('not.exist');
+    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
+    cy.contains('button', /Salvar|Save/).should('not.exist');
+    cy.contains('button', /Tentar de novo|Try again/).should('be.disabled');
     cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
-    cy.contains('button', /Salvar|Save/).click();
+    cy.contains('button', /Tentar de novo|Try again/).should('be.enabled').click();
     cy.wait('@updateComment').its('request.body').should('deep.equal', { firstComment: 'Fixed E2E comment' });
+    cy.wait('@retry');
+  });
 
-    cy.contains('button', /Tentar de novo|Try again/).click();
+  it('marks the empty description that made the post fail and blocks retry until fixed', () => {
+    cy.intercept('GET', '/api/posts/*', {
+      ...failedSlotDetailPayload(),
+      slot: {
+        ...failedSlotDetailPayload().slot,
+        description: null,
+        error: 'slot has no video description: the agent must send one',
+      },
+    }).as('emptyDescriptionDetail');
+    cy.intercept('PATCH', '/api/schedule/slots/*', { success: true, description: 'Fixed description' }).as(
+      'updateDescription',
+    );
+    cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@emptyDescriptionDetail');
+
+    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
+    cy.contains(/Falhou porque a descrição está vazia|It failed because the description is empty/)
+      .scrollIntoView()
+      .should('be.visible');
+    cy.get('#slot-description').should('have.attr', 'aria-invalid', 'true');
+    cy.contains(/Descrição obrigatória|Description required/).should('be.visible');
+    cy.contains('button', /Tentar de novo|Try again/).should('be.disabled');
+
+    cy.get('#slot-description').type('Fixed description');
+    cy.contains('button', /Tentar de novo|Try again/).should('be.enabled').click();
+    cy.wait('@updateDescription').its('request.body').should('deep.equal', { description: 'Fixed description' });
     cy.wait('@retry');
   });
 

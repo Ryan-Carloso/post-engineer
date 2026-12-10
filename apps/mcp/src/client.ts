@@ -228,6 +228,9 @@ export class PostEngineerClient {
     if (title === undefined && firstComment === undefined) {
       throw new Error('Provide title, firstComment or both.');
     }
+    if (firstComment !== undefined && firstComment.trim() === '') {
+      throw new Error('firstComment cannot be cleared through this tool: pass a non-empty replacement.');
+    }
     const raw = await this.request(
       `/api/schedule/slots/${encodeURIComponent(slotId)}`,
       {
@@ -235,7 +238,7 @@ export class PostEngineerClient {
         headers: this.getHeaders(),
         body: JSON.stringify({
           ...(title === undefined ? {} : { title: requireTitle(title) }),
-          ...(firstComment === undefined ? {} : { firstComment: firstComment.trim() === '' ? null : firstComment.trim() }),
+          ...(firstComment === undefined ? {} : { firstComment: firstComment.trim() }),
         }),
       },
       'update slot title'

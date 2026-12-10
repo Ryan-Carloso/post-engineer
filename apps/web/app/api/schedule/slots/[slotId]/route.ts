@@ -9,6 +9,7 @@ import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { validateScheduleWindow } from '@/lib/schedule-window';
 import { hasExplicitOffset } from '@/lib/timezone';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
+import { isCommentProvider } from '@/lib/contracts/providers';
 import { isSlotMutable } from '@/lib/contracts/slot-lifecycle';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -232,6 +233,25 @@ async function updateSlotPatch(
   return null;
 }
 
+function parseFirstCommentPatch(
+  owned: OwnedSlot,
+  rawFirstComment: unknown,
+): { firstComment: string | null } | { error: NextResponse } {
+  const checked = checkFirstComment(rawFirstComment);
+  if (!checked.ok) {
+    return { error: apiErrorResponse(400, checked.error, { route: 'PATCH /api/schedule/slots', field: 'firstComment' }) };
+  }
+  if (checked.value === null && owned.schedule.providers?.some((provider) => isCommentProvider(provider)) === true) {
+    return {
+      error: apiErrorResponse(400, 'firstComment is required: the selected networks post a first comment.', {
+        route: 'PATCH /api/schedule/slots',
+        field: 'firstComment',
+      }),
+    };
+  }
+  return { firstComment: checked.value };
+}
+
 async function patchHandler(
   request: Request,
   context: SlotRouteContext,
@@ -277,11 +297,9 @@ async function patchHandler(
   const patch: SlotUpdatePatch = {};
   let firstComment: string | null | undefined;
   if (rawFirstComment !== undefined) {
-    const checked = checkFirstComment(rawFirstComment);
-    if (!checked.ok) {
-      return apiErrorResponse(400, checked.error, { route: 'PATCH /api/schedule/slots' });
-    }
-    firstComment = checked.value;
+    const parsed = parseFirstCommentPatch(owned, rawFirstComment);
+    if ('error' in parsed) return parsed.error;
+    firstComment = parsed.firstComment;
     patch.first_comment = firstComment;
   }
   if (rawSlotAt !== undefined) {

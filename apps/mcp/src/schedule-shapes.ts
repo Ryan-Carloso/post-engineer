@@ -50,9 +50,10 @@ export const UpdateSlotTitleShape = {
   firstComment: z
     .string()
     .trim()
+    .min(1, 'firstComment cannot be cleared through this tool: pass a non-empty replacement.')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
     .optional()
-    .describe('The new first comment of a ready slot, posted on the post right after it publishes. An empty string removes it. Pass title, firstComment or both.'),
+    .describe('The new first comment of a ready slot, posted on the post right after it publishes. It cannot be cleared: pass a non-empty replacement. Pass title, firstComment or both.'),
 };
 
 export const UpdateSlotTitleSchema = z.object(UpdateSlotTitleShape).refine(

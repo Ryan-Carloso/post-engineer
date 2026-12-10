@@ -147,10 +147,10 @@ export async function handleUpdateSlotTitle(
   try {
     const result = await client.updateSlotTitle(args.slotId, args.title, args.firstComment);
     const title = result.title ?? args.title;
-    const firstComment = result.firstComment ?? null;
+    const firstComment = result.firstComment ?? args.firstComment;
     const changed = [
-      ...(title === undefined ? [] : [`title updated to "${title}"`]),
-      ...(args.firstComment === undefined ? [] : [firstComment === null ? 'first comment removed' : `first comment set to "${firstComment}"`]),
+      ...(args.title === undefined ? [] : [`title updated to "${title}"`]),
+      ...(args.firstComment === undefined ? [] : [`first comment set to "${firstComment}"`]),
     ].join(', ');
     return {
       content: [
@@ -159,7 +159,7 @@ export async function handleUpdateSlotTitle(
           text: `Slot ${args.slotId} ${changed}.\n${JSON.stringify(
             {
               success: true,
-              ...(title === undefined ? {} : { title }),
+              ...(args.title === undefined ? {} : { title }),
               ...(args.firstComment === undefined ? {} : { firstComment }),
             },
             null,
@@ -327,8 +327,16 @@ export async function handlePublishVideoDirect(
   client: PostEngineerClient,
   args: z.infer<typeof PublishVideoDirectSchema>
 ): Promise<McpToolResponse> {
+  const parsed = PublishVideoDirectSchema.safeParse(args);
+  if (!parsed.success) {
+    return {
+      content: [{ type: 'text', text: 'Error publishing video: ' + parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; ') }],
+      isError: true,
+    };
+  }
   try {
     const result = await client.publishVideoDirect({
+      personaId: parsed.data.personaId,
       provider: args.provider,
       videoPath: args.videoPath,
       accountIds: args.accountIds,

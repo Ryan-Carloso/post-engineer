@@ -19,14 +19,12 @@ import { PublishAccountNotices } from '../publish-user-notice';
 
 type SlotRetry = 'available' | 'media_expired' | null;
 
-const EDITOR_ELEMENT_ID = 'post-editor';
 
 const EditPostButton = () => {
   const { t } = useI18n();
 
   const handleClick = (): void => {
     document.dispatchEvent(new CustomEvent('post:edit-request'));
-    document.getElementById(EDITOR_ELEMENT_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
@@ -137,7 +135,7 @@ export function PostFailureNotice({
       {(failed || expired || partial) && (
         <div
           data-post-failure
-          className="mt-4 rounded-2xl border border-destructive/25 bg-destructive-soft px-4 py-3.5"
+          className="mt-4"
         >
           <p className="flex items-start gap-2 text-sm leading-snug font-semibold text-destructive">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
@@ -157,21 +155,25 @@ export function PostFailureNotice({
           {retry === 'available' ? (
             <>
               <p className="mt-2 text-xs text-ink-soft">{t('posts.retryKeptHint', { days: FAILED_MEDIA_RETENTION_DAYS })}</p>
-              <Button
-                type="button"
-                size="sm"
-                className="mt-3"
-                data-testid="detail-retry"
-                onClick={() => retryMutation.mutate(slotId)}
-                disabled={retryMutation.isPending}
-              >
-                <RotateCcw className="size-4" aria-hidden />
-                {t('posts.retryButton')}
-              </Button>
-              {retryMutation.isError && (
-                <p className="mt-2 text-sm text-destructive" role="alert">
-                  {t('posts.retryError')}
-                </p>
+              {partial && (
+                <>
+                  <Button
+                    type="button"
+                    size="sm"
+                    className="mt-3"
+                    data-testid="detail-retry"
+                    onClick={() => retryMutation.mutate(slotId)}
+                    disabled={retryMutation.isPending}
+                  >
+                    <RotateCcw className="size-4" aria-hidden />
+                    {t('posts.retryButton')}
+                  </Button>
+                  {retryMutation.isError && (
+                    <p className="mt-2 text-sm text-destructive" role="alert">
+                      {t('posts.retryError')}
+                    </p>
+                  )}
+                </>
               )}
             </>
           ) : (

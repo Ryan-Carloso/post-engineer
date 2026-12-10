@@ -781,7 +781,7 @@ describe('slot tools', () => {
 
   it('handleUpdateSlotTitle sets a first comment alone and says so', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
-    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, firstComment: 'Link in bio' });
+    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, title: 'Existing', firstComment: 'Link in bio' });
     const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: 'Link in bio' });
     expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', undefined, 'Link in bio');
     expect(response.isError).toBeUndefined();
@@ -789,11 +789,13 @@ describe('slot tools', () => {
     expect(textOf(response)).not.toContain('title updated');
   });
 
-  it('handleUpdateSlotTitle removes the first comment with an empty string', async () => {
+  it('handleUpdateSlotTitle rejects clearing the first comment with an empty string', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
-    vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, firstComment: null });
+    vi.mocked(mockClient.updateSlotTitle).mockClear();
     const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: '' });
-    expect(textOf(response)).toContain('first comment removed');
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('firstComment');
+    expect(mockClient.updateSlotTitle).not.toHaveBeenCalled();
   });
 
   it('handleUpdateSlotTitle updates the title and the first comment in one call', async () => {
@@ -1081,6 +1083,7 @@ describe('new tool error paths and narrowing fallbacks', () => {
 });
 
 describe('publish video direct tool', () => {
+  const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
   const mockClient = {
     publishVideoDirect: vi.fn(),
   } as unknown as PostEngineerClient;
@@ -1093,6 +1096,8 @@ describe('publish video direct tool', () => {
     const { PublishVideoDirectSchema } = await import('../tools.js');
     const base = {
       provider: 'youtube',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath: '/tmp/clip.mp4',
       accountIds: ['chan-1'],
       title: 't',
@@ -1110,6 +1115,15 @@ describe('publish video direct tool', () => {
     expect(
       PublishVideoDirectSchema.safeParse({ ...base, privacyStatus: 'friends' }).success
     ).toBe(false);
+    const { personaId: _personaId, ...noPersona } = base;
+    const missingPersona = PublishVideoDirectSchema.safeParse(noPersona);
+    expect(missingPersona.success).toBe(false);
+    expect(JSON.stringify(missingPersona.error?.issues)).toContain('personaId');
+    const { firstComment: _firstComment, ...noComment } = base;
+    const missingComment = PublishVideoDirectSchema.safeParse(noComment);
+    expect(missingComment.success).toBe(false);
+    expect(JSON.stringify(missingComment.error?.issues)).toContain('firstComment');
+    expect(PublishVideoDirectSchema.safeParse({ ...noComment, provider: 'pinterest', boardId: 'b1', caption: 'pin' }).success).toBe(true);
   });
 
   it('handlePublishVideoDirect summarizes per-account results as human text + machine JSON', async () => {
@@ -1127,6 +1141,8 @@ describe('publish video direct tool', () => {
 
     const response = await handlePublishVideoDirect(mockClient, {
       provider: 'youtube',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath: '/tmp/clip.mp4',
       accountIds: ['chan-1', 'chan-2'],
       title: 't',
@@ -1151,6 +1167,8 @@ describe('publish video direct tool', () => {
 
     const response = await handlePublishVideoDirect(mockClient, {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath: '/tmp/clip.mp4',
       accountIds: ['ig-1'],
       caption: 'hello',
@@ -1173,6 +1191,8 @@ describe('publish video direct tool', () => {
 
     const response = await handlePublishVideoDirect(mockClient, {
       provider: 'youtube',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath: '/tmp/clip.mp4',
       accountIds: ['chan-1'],
       title: 't',
@@ -1185,6 +1205,35 @@ describe('publish video direct tool', () => {
     expect(vi.mocked(mockClient.publishVideoDirect).mock.calls[0][0]).toMatchObject({
       idempotencyKey: 'retry-1',
     });
+  });
+
+  it('handlePublishVideoDirect rejects missing persona and first comment before publishing', async () => {
+    const { handlePublishVideoDirect } = await import('../tools.js');
+    const missingPersona = await handlePublishVideoDirect(mockClient, {
+      provider: 'youtube',
+      videoPath: '/tmp/clip.mp4',
+      accountIds: ['chan-1'],
+      title: 't',
+      description: 'd',
+      tags: ['x'],
+      privacyStatus: 'unlisted',
+      firstComment: 'First!',
+    } as never);
+    expect(missingPersona.isError).toBe(true);
+    expect(textOf(missingPersona)).toContain('personaId');
+    const missingComment = await handlePublishVideoDirect(mockClient, {
+      personaId: PERSONA_ID,
+      provider: 'youtube',
+      videoPath: '/tmp/clip.mp4',
+      accountIds: ['chan-1'],
+      title: 't',
+      description: 'd',
+      tags: ['x'],
+      privacyStatus: 'unlisted',
+    } as never);
+    expect(missingComment.isError).toBe(true);
+    expect(textOf(missingComment)).toContain('firstComment');
+    expect(mockClient.publishVideoDirect).not.toHaveBeenCalled();
   });
 
   it('handlePublishVideoDirect forwards the pinterest boardId and shows the pin link', async () => {
@@ -1201,6 +1250,8 @@ describe('publish video direct tool', () => {
 
     const response = await handlePublishVideoDirect(mockClient, {
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath: '/tmp/clip.mp4',
       accountIds: ['user-9'],
       caption: 'the pin description',

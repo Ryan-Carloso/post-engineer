@@ -12,10 +12,12 @@ import type { PublishLink } from '@/lib/publish-links';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
 import {
+  narrowDailyMetrics,
   narrowPostMetrics,
   narrowPostPrompt,
   narrowPostScript,
   narrowSlotFields,
+  type PostDailyMetric,
   type PostMetricsWindow,
   type PostPromptFacts,
   type PostScriptFacts,
@@ -369,6 +371,7 @@ export interface SlotDetailPayload {
   prompt: PostPromptFacts | null;
   script: PostScriptFacts | null;
   metrics: PostMetricsWindow[];
+  dailyMetrics: PostDailyMetric[];
 }
 
 export type PostDetail = SlotDetailPayload;
@@ -391,6 +394,7 @@ export async function fetchPostDetail(id: string): Promise<PostDetail | null> {
     prompt: narrowPostPrompt((data as Record<string, unknown>).prompt),
     script: narrowPostScript((data as Record<string, unknown>).script),
     metrics: narrowPostMetrics((data as Record<string, unknown>).metrics),
+    dailyMetrics: narrowDailyMetrics((data as Record<string, unknown>).dailyMetrics),
   };
 }
 
