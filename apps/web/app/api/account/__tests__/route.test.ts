@@ -252,6 +252,32 @@ describe('GET /api/account', () => {
     });
   });
 
+  it('holds the in-flight guard while an explicit refresh runs', async () => {
+    mockSession('u-inflight');
+    const stored = {
+      id: 'rec-refresh-flight', provider: 'instagram', providerAccountId: 'ig-refresh-flight', accountName: 'flight_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
+    let release: () => void = () => undefined;
+    vi.mocked(syncAccountProfile).mockImplementation(() => new Promise((resolve) => {
+      release = () => resolve(stored as never);
+    }));
+
+    const refreshing = GET(new Request('http://localhost/api/account?refresh=1'));
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+    });
+
+    const implicit = await GET(new Request('http://localhost/api/account'));
+    const implicitBody = (await implicit.json()) as { refreshPending?: boolean };
+    expect(implicitBody.refreshPending).toBe(true);
+    expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+
+    release();
+    await refreshing;
+  });
+
   it('keeps reporting refreshPending when an explicit refresh fails', async () => {
     mockSession();
     const stale = {

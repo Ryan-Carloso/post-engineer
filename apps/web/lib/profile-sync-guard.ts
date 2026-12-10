@@ -16,6 +16,10 @@ export function profileSyncIsRunning(userId: string, now: number): boolean {
 
 export function startProfileSync(userId: string, now: number): number | null {
   if (profileSyncIsRunning(userId, now)) return null;
+  return claimProfileSync(userId, now);
+}
+
+export function claimProfileSync(userId: string, now: number): number {
   inFlight.set(userId, now);
   return now;
 }

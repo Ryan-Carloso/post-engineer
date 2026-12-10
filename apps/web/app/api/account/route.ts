@@ -8,7 +8,7 @@ import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, pro
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
-import { finishProfileSync, profileSyncIsRunning, startProfileSync } from '@/lib/profile-sync-guard';
+import { claimProfileSync, finishProfileSync, profileSyncIsRunning, startProfileSync } from '@/lib/profile-sync-guard';
 import { parseDisconnectAccountQuery, parseListAccountsQuery } from '@/lib/contracts/accounts';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller, RATE_LIMITS } from '@/lib/rate-limit';
@@ -63,7 +63,8 @@ function syncRecordsForRefresh(
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
   failedRecordIds: Set<string>,
 ): Promise<Awaited<ReturnType<typeof listSocialAccounts>>> {
-  return Promise.all(records.map(async (record) => {
+  const startedAt = claimProfileSync(userId, Date.now());
+  const syncs = Promise.all(records.map(async (record) => {
     const syncAbort = new AbortController();
     try {
       return await withTimeout(
@@ -77,6 +78,9 @@ function syncRecordsForRefresh(
       return record;
     }
   }));
+  return syncs.finally(() => {
+    finishProfileSync(userId, startedAt);
+  });
 }
 
 function scheduleBackgroundProfileSync(

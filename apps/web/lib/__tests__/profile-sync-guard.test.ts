@@ -3,6 +3,7 @@ import {
   PROFILE_SYNC_STALE_MS,
   __profileSyncInFlightSizeForTests,
   __resetProfileSyncGuardForTests,
+  claimProfileSync,
   finishProfileSync,
   profileSyncIsRunning,
   startProfileSync,
@@ -26,6 +27,17 @@ describe('profile sync guard', () => {
     expect(startProfileSync('u1', NOW)).toBe(NOW);
     expect(startProfileSync('u1', NOW + 1)).toBeNull();
     expect(profileSyncIsRunning('u1', NOW + 1)).toBe(true);
+  });
+
+  it('claims over a run that is still in flight and keeps it owned', () => {
+    startProfileSync('u1', NOW);
+    expect(claimProfileSync('u1', NOW + 10)).toBe(NOW + 10);
+
+    finishProfileSync('u1', NOW);
+    expect(profileSyncIsRunning('u1', NOW + 11)).toBe(true);
+
+    finishProfileSync('u1', NOW + 10);
+    expect(profileSyncIsRunning('u1', NOW + 11)).toBe(false);
   });
 
   it('drops an entry that outlived the stale window instead of keeping it', () => {
