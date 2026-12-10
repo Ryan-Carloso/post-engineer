@@ -14,6 +14,7 @@ export const apiKeysI18nEn = {
   personasLoadError: 'Could not load your personas. Try again before saving this key.',
   colPersonas: 'Personas',
   scopeAll: 'All personas',
+  scopeNone: 'No personas',
   scopeSome: '{count} persona(s): {names}',
   keyCreatedTitle: 'Key created',
   keyCreatedSubtitle: '“{name}” is ready. Copy it and save it somewhere safe.',

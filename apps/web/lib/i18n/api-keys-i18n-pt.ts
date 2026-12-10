@@ -14,6 +14,7 @@ export const apiKeysI18nPt = {
   personasLoadError: 'Não foi possível carregar suas personas. Tente de novo antes de salvar esta chave.',
   colPersonas: 'Personas',
   scopeAll: 'Todas as personas',
+  scopeNone: 'Nenhuma persona',
   scopeSome: '{count} persona(s): {names}',
   keyCreatedTitle: 'Chave criada',
   keyCreatedSubtitle: 'A chave “{name}” está pronta. Copie e guarde em um local seguro.',

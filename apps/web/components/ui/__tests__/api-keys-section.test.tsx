@@ -429,6 +429,12 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent('apiKeys.scopeAll');
     });
 
+    it('shows the no-personas scope for a key scoped to nobody', () => {
+      mockKeys([keyItem('key-1', 'Vazia', { personaIds: [] })]);
+      render(<ApiKeysSection />);
+      expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent('apiKeys.scopeNone');
+    });
+
     it('shows the named personas for a scoped key', () => {
       mockKeys([keyItem('key-1', 'Legada', { personaIds: ['persona-a'] })]);
       render(<ApiKeysSection />);

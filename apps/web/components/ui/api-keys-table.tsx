@@ -71,8 +71,9 @@ export default function ApiKeysTable({
   const scopeLabel = (key: ApiKeyItem): string => {
     const access = key.approvalMode === 'yolo' ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
     if (key.personaIds === null || key.personaIds === undefined) return `${t('apiKeys.scopeAll')} · ${access}`;
+    if (key.personaIds.length === 0) return `${t('apiKeys.scopeNone')} · ${access}`;
     const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
-    return `${t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') })} · ${access}`;
+    return `${t('apiKeys.scopeSome', { count: names.length, names: names.join(', ') })} · ${access}`;
   };
   const lastUsedLabel = (key: ApiKeyItem): string =>
     key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString() : t('apiKeys.neverUsed');
