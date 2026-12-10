@@ -8,10 +8,6 @@ vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: (key: string, vars?: Record<string, string>) => vars?.provider ? `${key}|${vars.provider}` : key, locale: 'pt', setLocale: vi.fn() }),
 }));
 
-vi.mock('@/lib/account-card-telemetry', () => ({
-  reportAccountCardDisplay: vi.fn(),
-}));
-
 const LUNA_ACCOUNTS: AccountCardData[] = [
   { id: 'th-1', type: 'threads', name: '@luna.summer9' },
   { id: 'did:plc:luna', type: 'bluesky', name: 'lunasummer.bsky.social', handle: '@lunasummer.bsky.social' },

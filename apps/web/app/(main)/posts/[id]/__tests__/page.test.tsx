@@ -372,7 +372,7 @@ describe('PostDetailPage', () => {
       'https://bsky.app/profile/viva.bsky.social/post/1',
       'https://www.linkedin.com/feed/update/urn:li:activity:1',
     ]);
-    expect(screen.queryByText('posts.publishedLinksTitle')).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('posts.actionsLabel')).getAllByRole('link')).toHaveLength(4);
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Instagram' });
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'Bluesky' });
     expect(mockT).toHaveBeenCalledWith('posts.openOnProvider', { provider: 'LinkedIn' });
