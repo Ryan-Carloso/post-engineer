@@ -14,7 +14,7 @@ import {
   statusTargets,
   type SlotStatus,
 } from '@/lib/contracts/slot-lifecycle';
-import { ListPostsResponseSchema, RANGE_STATUSES } from '@/lib/contracts/schedule';
+import { ListPostsInRangeResponseSchema, ListPostsResponseSchema, RANGE_STATUSES } from '@/lib/contracts/schedule';
 import { SCHEDULED_POST_STATUSES } from '@/lib/schedule-status';
 import { LIVE_UPLOAD_SLOT_STATUSES } from '@/lib/videos/scheduled-upload-slots';
 import { CANCELLABLE_SLOT_STATUSES } from '@/app/api/schedule/cancel-slots';
@@ -80,6 +80,33 @@ describe('slot status list has one source', () => {
     });
     expect(parsed.success).toBe(true);
     expect(RANGE_STATUSES).toContain('generating');
+  });
+
+  it('admits a generating slot through the range response the calendar reads', () => {
+    const parsed = ListPostsInRangeResponseSchema.safeParse({
+      success: true,
+      slots: [slot('generating')],
+      truncated: false,
+    });
+    expect(parsed.success).toBe(true);
+  });
+
+  it('refuses a status the machine does not declare', () => {
+    const undeclared = { ...slot('ready'), status: 'nonsense' };
+    const posts = ListPostsResponseSchema.safeParse({
+      success: true,
+      upcoming: [undeclared],
+      recent: [],
+      hasAnyPost: true,
+      awaitingCount: 0,
+    });
+    const range = ListPostsInRangeResponseSchema.safeParse({
+      success: true,
+      slots: [undeclared],
+      truncated: false,
+    });
+    expect(posts.success).toBe(false);
+    expect(range.success).toBe(false);
   });
 });
 
@@ -181,6 +208,13 @@ describe('slot operations', () => {
 describe('slot capabilities', () => {
   it('lets only a settled, unpublished slot be edited or deleted', () => {
     expect([...SLOT_MUTABLE_STATUSES]).toEqual(['ready', 'awaiting_approval', 'failed', 'expired']);
+  });
+
+  it('narrows to the mutable statuses, not to every status', () => {
+    const status: string = 'ready';
+    if (isSlotMutable(status)) {
+      expectTypeOf(status).toEqualTypeOf<'ready' | 'awaiting_approval' | 'failed' | 'expired'>();
+    }
   });
 
   it('refuses edits while a slot is in flight, published, or cancelled', () => {

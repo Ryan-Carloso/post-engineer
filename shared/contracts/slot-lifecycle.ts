@@ -74,9 +74,16 @@ export function canStartOperation<Op extends SlotOperation>(
   return (SLOT_OPERATION_TABLE[operation].from as readonly string[]).includes(status);
 }
 
-export const SLOT_MUTABLE_STATUSES: readonly SlotStatus[] = ['ready', 'awaiting_approval', 'failed', 'expired'];
+export const SLOT_MUTABLE_STATUSES = [
+  'ready',
+  'awaiting_approval',
+  'failed',
+  'expired',
+] as const satisfies readonly SlotStatus[];
 
-export function isSlotMutable(status: string): status is SlotStatus {
+type SlotMutableStatus = (typeof SLOT_MUTABLE_STATUSES)[number];
+
+export function isSlotMutable(status: string): status is SlotMutableStatus {
   return (SLOT_MUTABLE_STATUSES as readonly string[]).includes(status);
 }
 
