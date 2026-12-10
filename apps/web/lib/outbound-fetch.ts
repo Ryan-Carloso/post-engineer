@@ -24,8 +24,12 @@ export async function outboundFetch(
   timeoutMs: number = OUTBOUND_TIMEOUT_MS,
 ): Promise<Response> {
   const abortController = new AbortController();
-  const signal = init.signal
-    ? AbortSignal.any([init.signal, abortController.signal])
+  const requestSignal = input instanceof Request ? input.signal : undefined;
+  const callerSignals = [init.signal, requestSignal].filter(
+    (candidate): candidate is AbortSignal => candidate !== undefined && candidate !== null,
+  );
+  const signal = callerSignals.length > 0
+    ? AbortSignal.any([...callerSignals, abortController.signal])
     : abortController.signal;
   try {
     return await withTimeout(

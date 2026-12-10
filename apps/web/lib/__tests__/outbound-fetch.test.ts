@@ -99,6 +99,29 @@ describe('outboundFetch', () => {
     await assertion;
   });
 
+  it('honours the signal carried by a Request input, not only init.signal', async () => {
+    mockFetch.mockImplementation((_input: unknown, init: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        const signal = init.signal as AbortSignal;
+        signal.addEventListener('abort', () => reject(new Error('request-aborted')));
+      }),
+    );
+
+    const caller = new AbortController();
+    const request = new Request('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', {
+      method: 'POST',
+      signal: caller.signal,
+    });
+    const promise = outboundFetch(request, {}, 30_000);
+    const assertion = expect(promise).rejects.toThrow('request-aborted');
+
+    caller.abort();
+    await assertion;
+
+    const forwarded = mockFetch.mock.calls[0][1].signal as AbortSignal;
+    expect(forwarded.aborted).toBe(true);
+  });
+
   it('accepts a Request object and still bounds it', async () => {
     mockFetch.mockReturnValue(new Promise<Response>(() => {}));
 
