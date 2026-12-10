@@ -150,12 +150,38 @@ describe('outboundFetch', () => {
   });
 
   it('returns the response when the dependency answers in time', async () => {
-    const response = new Response('{"ok":true}', { status: 200 });
+    const response = new Response('{"ok":true}', { status: 200, headers: { 'x-test': '1' } });
     mockFetch.mockResolvedValue(response);
 
     const result = await outboundFetch('https://bsky.social/xrpc/com.atproto.server.getServiceAuth', {}, 1_000);
-    expect(result).toBe(response);
+
+    expect(result.status).toBe(200);
+    expect(result.headers.get('x-test')).toBe('1');
+    await expect(result.json()).resolves.toEqual({ ok: true });
+    expect(vi.getTimerCount()).toBe(0);
     const signal = mockFetch.mock.calls[0][1].signal as AbortSignal;
     expect(signal.aborted).toBe(false);
+  });
+
+  it('keeps the deadline armed while the body drains, so a stalled transfer fails fast', async () => {
+    mockFetch.mockResolvedValue(new Response(new ReadableStream<Uint8Array>({ start() {} }), { status: 200 }));
+
+    const response = await outboundFetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', { method: 'POST' }, 1_000);
+    const read = expect(response.text()).rejects.toBeInstanceOf(TimeoutError);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await read;
+
+    const signal = mockFetch.mock.calls[0][1].signal as AbortSignal;
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('clears the deadline once the body is fully read', async () => {
+    mockFetch.mockResolvedValue(new Response('body-bytes', { status: 200 }));
+
+    const response = await outboundFetch('https://bsky.social/xrpc/com.atproto.repo.uploadBlob', { method: 'POST' }, 60_000);
+    await expect(response.text()).resolves.toBe('body-bytes');
+
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

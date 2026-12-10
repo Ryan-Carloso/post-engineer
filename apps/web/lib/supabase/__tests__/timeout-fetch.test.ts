@@ -80,10 +80,42 @@ describe('supabaseTimeoutFetch', () => {
     expect(elapsed()).toBe(15_000);
   });
 
-  it('passes through a response that arrives before the deadline', async () => {
-    const response = new Response('[]', { status: 200 });
-    mockFetch.mockResolvedValue(response);
+  it('treats a signed upload PUT as an upload, not as metadata', async () => {
+    const put = supabaseTimeoutFetch('https://project.supabase.co/storage/v1/object/upload/sign/videos/clip.mp4?token=abc', {
+      method: 'PUT',
+    });
+    const elapsed = elapsedOf(put);
+    const rejection = expect(put).rejects.toBeInstanceOf(TimeoutError);
 
-    await expect(supabaseTimeoutFetch('https://project.supabase.co/rest/v1/social_accounts')).resolves.toBe(response);
+    await vi.advanceTimersByTimeAsync(599_000);
+    expect(elapsed()).toBe(Number.POSITIVE_INFINITY);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await rejection;
+    expect(elapsed()).toBe(600_000);
+  });
+
+  it('treats a signed download GET as a transfer, not as metadata', async () => {
+    const download = supabaseTimeoutFetch('https://project.supabase.co/storage/v1/object/sign/videos/clip.mp4?token=abc', {
+      method: 'GET',
+    });
+    const elapsed = elapsedOf(download);
+    const rejection = expect(download).rejects.toBeInstanceOf(TimeoutError);
+
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(elapsed()).toBe(Number.POSITIVE_INFINITY);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await rejection;
+    expect(elapsed()).toBe(120_000);
+  });
+
+  it('passes through a response that arrives before the deadline', async () => {
+    mockFetch.mockResolvedValue(new Response('[]', { status: 200 }));
+
+    const response = await supabaseTimeoutFetch('https://project.supabase.co/rest/v1/social_accounts');
+
+    expect(response.status).toBe(200);
+    await expect(response.text()).resolves.toBe('[]');
   });
 });

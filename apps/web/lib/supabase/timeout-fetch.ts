@@ -20,11 +20,11 @@ function isMetadataPath(url: string): boolean {
 
 function timeoutFor(url: string, method: string): number {
   if (!url.includes('/storage/v1/object')) return SUPABASE_REQUEST_TIMEOUT_MS;
-  if (isMetadataPath(url)) return SUPABASE_REQUEST_TIMEOUT_MS;
   const upper = method.toUpperCase();
   if (upper === 'GET' || upper === 'HEAD' || upper === 'DELETE') {
     return SUPABASE_STORAGE_TRANSFER_TIMEOUT_MS;
   }
+  if (upper === 'POST' && isMetadataPath(url)) return SUPABASE_REQUEST_TIMEOUT_MS;
   return SUPABASE_STORAGE_UPLOAD_TIMEOUT_MS;
 }
 
