@@ -153,7 +153,8 @@ async function getHandler(request: Request) {
     const listAbort = new AbortController();
     const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
     const now = new Date();
-    const refreshPending = !parsed.refresh && records.some((record) => profileSyncPending(record, now));
+    const refreshPending = !parsed.refresh
+      && (profileSyncIsRunning(userId, now.getTime()) || records.some((record) => profileSyncPending(record, now)));
     const resolved = await resolveRecordsForRead(supabase, userId, records, parsed.refresh);
     const accounts: PublicAccountItem[] = [];
     for (const effectiveRecord of resolved.records) {

@@ -184,6 +184,9 @@ describe('GET /api/account', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { refreshPending?: boolean };
     expect(body.refreshPending).toBe(true);
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+    });
   });
 
   it('reports no refreshPending for a fresh profile or an explicit refresh', async () => {
@@ -205,6 +208,37 @@ describe('GET /api/account', () => {
     const refreshed = await GET(new Request('http://localhost/api/account?refresh=1'));
     const refreshedBody = (await refreshed.json()) as { refreshPending?: boolean };
     expect(refreshedBody.refreshPending).toBe(false);
+  });
+
+  it('reports refreshPending while the queued profile sync is still running', async () => {
+    mockSession();
+    const fresh = {
+      id: 'rec-inflight', provider: 'instagram', providerAccountId: 'ig-inflight', accountName: 'inflight_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
+      accountMetadata: { profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/p.jpg' },
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([fresh] as never);
+    let finishSync: () => void = () => undefined;
+    vi.mocked(syncAccountProfile).mockImplementation(() => new Promise((resolve) => {
+      finishSync = () => resolve(fresh as never);
+    }));
+
+    const idle = await GET(new Request('http://localhost/api/account'));
+    const idleBody = (await idle.json()) as { refreshPending?: boolean };
+    expect(idleBody.refreshPending).toBe(false);
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+    });
+
+    const during = await GET(new Request('http://localhost/api/account'));
+    const duringBody = (await during.json()) as { refreshPending?: boolean };
+    expect(duringBody.refreshPending).toBe(true);
+    expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+
+    finishSync();
+    await new Promise((resolve) => {
+      setTimeout(resolve, 0);
+    });
   });
 
   it('returns the stored Instagram profile, then the refreshed one on the next read', async () => {
