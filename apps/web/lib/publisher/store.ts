@@ -6,8 +6,9 @@ import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { retainSlotMedia } from '@/lib/publisher/media-retention';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
-import { readMedia, removeMedia } from '@/lib/storage/media-store';
-import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { mediaKey, readMedia, removeMedia } from '@/lib/storage/media-store';
+import { headR2Object } from '@/lib/storage/r2-objects';
+import { createVideoUploadStorage, signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 import {
   StorageNotFoundError,
   type ExpiredSlot,
@@ -21,6 +22,25 @@ export class PublisherStoreError extends Error {
     super(`[publisher-store] ${operation} failed: ${redactCredentialFragments(message)}`);
     this.name = 'PublisherStoreError';
   }
+}
+
+async function headUploadsObject(supabase: SupabaseClient, path: string): Promise<{ sizeBytes: number } | null> {
+  const head = await headR2Object(mediaKey('uploads', path));
+  if (head !== null) return head;
+  const slash = path.lastIndexOf('/');
+  const dir = slash === -1 ? '' : path.slice(0, slash);
+  const name = slash === -1 ? path : path.slice(slash + 1);
+  const { data, error } = await supabase.storage.from('uploads').list(dir, { search: name, limit: 100 });
+  if (error !== null) throw new PublisherStoreError('head storage object', error.message);
+  if (data === null) return null;
+  const entry = data.find((item) => item.name === name);
+  const size = entry?.metadata?.size;
+  return typeof size === 'number' ? { sizeBytes: size } : null;
+}
+
+async function headVideosObject(supabase: SupabaseClient, path: string): Promise<{ sizeBytes: number } | null> {
+  const facts = await createVideoUploadStorage(supabase).inspect(path);
+  return facts === null ? null : { sizeBytes: facts.sizeBytes };
 }
 
 function parseUpload(raw: unknown): VideoUploadRecord | null {
@@ -128,6 +148,24 @@ export function createPublisherStore(supabase: SupabaseClient = createSupabaseSe
       const file = await createVideoUploadStorage(supabase).open(path, maxBytes);
       if (file === null) throw new StorageNotFoundError(VIDEOS_BUCKET);
       return file;
+    },
+
+    async inspectVideoUpload(path) {
+      const storage = createVideoUploadStorage(supabase);
+      return storage.inspectRanged ? storage.inspectRanged(path) : storage.inspect(path);
+    },
+
+    async headStorageObject(bucket, path) {
+      if (bucket === 'uploads') return headUploadsObject(supabase, path);
+      if (bucket === 'videos') return headVideosObject(supabase, path);
+      throw new PublisherStoreError('head storage object', `unsupported bucket "${bucket}"`);
+    },
+
+    async signStoredMediaUrl(bucket, path, ttlSeconds) {
+      if (bucket !== 'videos' && bucket !== 'uploads') {
+        throw new PublisherStoreError('sign stored media url', `unsupported bucket "${bucket}"`);
+      }
+      return signStoredObjectReadUrl(bucket, path, ttlSeconds, supabase);
     },
 
     async removeStorageObject(bucket, path) {
