@@ -41,6 +41,25 @@ describe('defineStateMachine', () => {
     expect(() => TRAFFIC.assertTransition('red', 'green')).not.toThrow();
   });
 
+  it('never calls a state terminal unless the machine declared it one', () => {
+    const declared = defineStateMachine({
+      initial: 'a',
+      states: ['a', 'b', 'sink'],
+      transitions: { a: ['b'], b: ['a'], sink: [] },
+      terminals: ['sink'],
+    });
+    const undeclared = defineStateMachine({
+      initial: 'a',
+      states: ['a', 'b', 'sink'],
+      transitions: { a: ['b'], b: ['a'], sink: [] },
+      terminals: [],
+    });
+    expect(declared.isTerminal('sink')).toBe(true);
+    expect(undeclared.isTerminal('sink')).toBe(false);
+    expect(() => declared.assertTransition('sink', 'a')).toThrow('(it is a terminal state)');
+    expect(() => undeclared.assertTransition('sink', 'a')).toThrow('(it has no outgoing transitions)');
+  });
+
   it('enumerates every transition once', () => {
     expect(TRAFFIC.transitions()).toEqual([
       { from: 'red', to: 'green' },

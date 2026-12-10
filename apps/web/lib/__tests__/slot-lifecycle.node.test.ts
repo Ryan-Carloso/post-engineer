@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
@@ -148,6 +148,13 @@ describe('slot operations', () => {
     expect(canStartOperation('replaceMedia', 'expired')).toBe(true);
     expect(canStartOperation('replaceMedia', 'ready')).toBe(false);
     expect(canStartOperation('replaceMedia', 'publishing')).toBe(false);
+  });
+
+  it('narrows to the statuses one operation accepts, not to every status', () => {
+    const status: string = 'failed';
+    if (canStartOperation('replaceMedia', status)) {
+      expectTypeOf(status).toEqualTypeOf<'failed' | 'expired'>();
+    }
   });
 
   it('answers false for a status the machine does not know', () => {

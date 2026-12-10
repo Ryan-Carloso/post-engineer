@@ -20,7 +20,7 @@ import {
   uploadAlreadyScheduledError,
 } from '@/lib/videos/upload-slot-reference';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
-import { canStartOperation, reachableStatusesFrom, type SlotStatus } from '@/lib/contracts/slot-lifecycle';
+import { canStartOperation, reachableStatusesFrom, type SlotOperationSources } from '@/lib/contracts/slot-lifecycle';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -92,7 +92,7 @@ async function persistReplacePatch(
   serviceClient: ReturnType<typeof createSupabaseServiceClient>,
   slot: { id: string; slot_at: string },
   userId: string,
-  currentStatus: SlotStatus,
+  currentStatus: SlotOperationSources<'replaceMedia'>,
   uploadRow: ReadyUpload,
 ): Promise<NextResponse | null> {
   const contentType = uploadRow.declared_content_type ?? uploadRow.detected_content_type ?? 'video/mp4';

@@ -64,8 +64,13 @@ export function defineStateMachine<State extends string>(config: {
     assertTransition(from, to) {
       if (table[from]?.includes(to)) return;
       const allowed = table[from] ?? [];
-      const suffix = allowed.length === 0 ? 'it is a terminal state' : `allowed: ${allowed.join(', ')}`;
-      throw new Error(`Illegal transition ${from} -> ${to} (${suffix}).`);
+      if (allowed.length > 0) {
+        throw new Error(`Illegal transition ${from} -> ${to} (allowed: ${allowed.join(', ')}).`);
+      }
+      const dead = config.terminals.includes(from)
+        ? 'it is a terminal state'
+        : 'it has no outgoing transitions';
+      throw new Error(`Illegal transition ${from} -> ${to} (${dead}).`);
     },
     transitions: () => states.flatMap((from) => table[from].map((to) => ({ from, to }))),
   };

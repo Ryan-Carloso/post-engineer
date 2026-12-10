@@ -47,6 +47,8 @@ const SLOT_OPERATION_TABLE = {
 
 type SlotOperation = keyof typeof SLOT_OPERATION_TABLE;
 
+export type SlotOperationSources<Op extends SlotOperation> = (typeof SLOT_OPERATION_TABLE)[Op]['from'][number];
+
 for (const [name, operation] of Object.entries(SLOT_OPERATION_TABLE) as [SlotOperation, SlotOperationSpec][]) {
   for (const from of operation.from) {
     for (const to of operation.to) {
@@ -65,7 +67,10 @@ export function statusTargets(operation: SlotOperation): readonly SlotStatus[] {
   return SLOT_OPERATION_TABLE[operation].to;
 }
 
-export function canStartOperation(operation: SlotOperation, status: string): status is SlotStatus {
+export function canStartOperation<Op extends SlotOperation>(
+  operation: Op,
+  status: string,
+): status is SlotOperationSources<Op> {
   return (SLOT_OPERATION_TABLE[operation].from as readonly string[]).includes(status);
 }
 
