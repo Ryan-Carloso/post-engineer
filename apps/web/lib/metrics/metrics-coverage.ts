@@ -133,6 +133,16 @@ export function computeCoverage(input: {
   return { items: items.slice(0, METRICS_ROW_LIMIT), networks: coverageNetworks(counts), truncated, unknownProviders };
 }
 
+function settled<R extends { data: unknown; error: { message: string } | null }>(
+  query: PromiseLike<R> | null,
+): Promise<R> | null {
+  if (query === null) return null;
+  return Promise.resolve(query).catch((error: unknown) => ({
+    data: null,
+    error: { message: error instanceof Error ? error.message : String(error) },
+  }) as R);
+}
+
 export async function fetchCoverage(
   supabase: SupabaseClient,
   userId: string,
@@ -165,33 +175,37 @@ export async function fetchCoverage(
     }
   }
 
+  const scheduleQuery = scheduleIds.length > 0
+    ? supabase
+      .from('schedules')
+      .select('id, persona_id')
+      .eq('user_id', userId)
+      .in('id', scheduleIds)
+      .limit(scheduleIds.length)
+    : null;
+  const doneQuery = postIds.length > 0
+    ? supabase
+      .from('post_metrics_done')
+      .select('post_id')
+      .eq('metrics_window', query.window)
+      .in('post_id', postIds)
+      .limit(METRICS_ROW_LIMIT + 1)
+    : null;
+  const rowsQuery = postIds.length > 0
+    ? supabase
+      .from('post_metrics')
+      .select('post_id, provider, external_id')
+      .eq('user_id', userId)
+      .eq('metrics_window', query.window)
+      .in('post_id', postIds)
+      .order('collected_at', { ascending: false })
+      .limit(COVERAGE_ROWS_LIMIT)
+    : null;
+
   const [scheduleResult, doneResult, rowResult] = await Promise.all([
-    scheduleIds.length > 0
-      ? supabase
-        .from('schedules')
-        .select('id, persona_id')
-        .eq('user_id', userId)
-        .in('id', scheduleIds)
-        .limit(scheduleIds.length)
-      : null,
-    postIds.length > 0
-      ? supabase
-        .from('post_metrics_done')
-        .select('post_id')
-        .eq('metrics_window', query.window)
-        .in('post_id', postIds)
-        .limit(METRICS_ROW_LIMIT + 1)
-      : null,
-    postIds.length > 0
-      ? supabase
-        .from('post_metrics')
-        .select('post_id, provider, external_id')
-        .eq('user_id', userId)
-        .eq('metrics_window', query.window)
-        .in('post_id', postIds)
-        .order('collected_at', { ascending: false })
-        .limit(COVERAGE_ROWS_LIMIT)
-      : null,
+    settled(scheduleQuery),
+    settled(doneQuery),
+    settled(rowsQuery),
   ]);
 
   const personaBySchedule = new Map<string, string | null>();

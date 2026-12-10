@@ -326,20 +326,22 @@ describe('syncAccountProfile', () => {
     expect(notifyAccountBreak).not.toHaveBeenCalled();
   });
 
-  it('stores the account break class as the failure reason', async () => {
-    const failure = { response: { status: 401 }, message: 'Unauthorized' };
+  it.each([
+    ['a provider 401', { response: { status: 401 }, message: 'Unauthorized' }],
+    ['an invalid_credentials code', { name: 'BlueskyError', code: 'invalid_credentials', message: 'invalid_credentials' }],
+  ])('marks %s so the next read reports the account as broken', async (_label, failure) => {
     sources.instagram.fetch.mockRejectedValue(failure);
     const rec = record({}, { profileSyncedAt: STALE });
     await expect(
       syncAccountProfile(supabase, 'u1', rec, { now: () => NOW }),
     ).rejects.toBe(failure);
-    expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
-      supabase,
-      'u1',
-      'instagram',
-      'ig-1',
-      expect.objectContaining({ profileSyncFailedReason: 'unauthorized' }),
-    );
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown> | undefined;
+    expect(metadata).toMatchObject({
+      profileSyncFailedAt: NOW.toISOString(),
+      profileSyncFailedReason: 'unauthorized',
+    });
+    expect(credentialFailureHeld({ ...rec, accountMetadata: metadata ?? {} }, NOW)).toBe(true);
   });
 
   it('logs a failed marker write and still rethrows the original error', async () => {

@@ -18,11 +18,15 @@ async function loadEncryptedTokens(
   forceRefresh: boolean,
 ): Promise<ReadonlyMap<string, string> | undefined> {
   if (forceRefresh || records.length === 0) return undefined;
+  const abort = new AbortController();
   try {
-    return await getEncryptedTokensByIds(
-      createSupabaseServiceClient(),
-      userId,
-      records.map((record) => record.id),
+    return await withTimeout(
+      getEncryptedTokensByIds(
+        createSupabaseServiceClient(),
+        userId,
+        records.map((record) => record.id),
+      ),
+      { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: abort },
     );
   } catch (error) {
     logger.warn('[ACCOUNT] Batch token read failed; probing accounts one by one', {
@@ -32,7 +36,14 @@ async function loadEncryptedTokens(
   }
 }
 
-const profileSyncInFlight = new Set<string>();
+const PROFILE_SYNC_STALE_MS = TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT * 2 + 5_000;
+
+const profileSyncInFlight = new Map<string, number>();
+
+function profileSyncIsRunning(userId: string, now: number): boolean {
+  const startedAt = profileSyncInFlight.get(userId);
+  return startedAt !== undefined && now - startedAt < PROFILE_SYNC_STALE_MS;
+}
 
 function scheduleBackgroundProfileSync(
   supabase: Parameters<typeof listSocialAccounts>[0],
@@ -40,8 +51,10 @@ function scheduleBackgroundProfileSync(
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
   forceRefresh: boolean,
 ): void {
-  if (records.length === 0 || profileSyncInFlight.has(userId)) return;
-  profileSyncInFlight.add(userId);
+  if (records.length === 0) return;
+  const startedAt = Date.now();
+  if (!forceRefresh && profileSyncIsRunning(userId, startedAt)) return;
+  profileSyncInFlight.set(userId, startedAt);
   const task = async (): Promise<void> => {
     try {
       const tokensById = await loadEncryptedTokens(userId, records, forceRefresh);
@@ -59,7 +72,7 @@ function scheduleBackgroundProfileSync(
     } catch (error) {
       logger.error('[ACCOUNT] Background profile sync failed', error, { userId });
     } finally {
-      profileSyncInFlight.delete(userId);
+      if (profileSyncInFlight.get(userId) === startedAt) profileSyncInFlight.delete(userId);
     }
   };
   try {
