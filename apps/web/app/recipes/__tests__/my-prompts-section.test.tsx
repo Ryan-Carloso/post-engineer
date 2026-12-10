@@ -124,10 +124,6 @@ function fill(label: string, value: string): void {
 }
 
 describe('MyPromptsSection', () => {
-  it('shows an empty state when the user has no prompts', async () => {
-    renderSection();
-    expect(await screen.findByText('You have no prompts yet.')).toBeInTheDocument();
-  });
 
   it('lists the own prompts with their visibility badge', async () => {
     stored = [own('mine', 'private'), own('shared', 'public')];

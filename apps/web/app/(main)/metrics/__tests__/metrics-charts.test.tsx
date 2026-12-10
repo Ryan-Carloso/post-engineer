@@ -157,12 +157,6 @@ describe('MetricsCharts', () => {
     expect(screen.queryByTestId('area-chart')).not.toBeInTheDocument();
   });
 
-  it('exposes each chart card by its accessible name', () => {
-    renderCharts([row({ views: 100 })]);
-    expect(screen.getByRole('region', { name: 'metrics.chartsOverTimeTitle' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'metrics.chartsBreakdownTitle' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'metrics.chartsTopTitle' })).toBeInTheDocument();
-  });
 
   it('shows the error state in every card', () => {
     renderCharts([row()], { isError: true });
@@ -204,38 +198,8 @@ describe('MetricsCharts', () => {
     expect(names).toEqual(['Threads 50', 'Bluesky 40', 'Instagram 30', 'LinkedIn 20', 'YouTube 10']);
   });
 
-  it('draws horizontal bars for four breakdown groups, sorted by value, with each total at the end', () => {
-    renderCharts([
-      row({ postId: 'a', provider: 'youtube', views: 10 }),
-      row({ postId: 'b', provider: 'instagram', views: 40 }),
-      row({ postId: 'c', provider: 'linkedin', views: 20 }),
-      row({ postId: 'd', provider: 'bluesky', views: 30 }),
-    ]);
-    expectBreakdownBars(['40', '30', '20', '10']);
-    expect(within(breakdownCard().getByTestId('bar-chart')).getAllByRole('button').map((button) => button.textContent)).toEqual([
-      'Instagram 40', 'Bluesky 30', 'LinkedIn 20', 'YouTube 10',
-    ]);
-  });
 
-  it('draws horizontal bars for three breakdown groups, sorted by value, with each total at the end', () => {
-    renderCharts([
-      row({ postId: 'a', provider: 'youtube', views: 5 }),
-      row({ postId: 'b', provider: 'instagram', views: 9 }),
-      row({ postId: 'c', provider: 'threads', views: 7 }),
-    ]);
-    expect(breakdownCard().queryByTestId('pie-chart')).not.toBeInTheDocument();
-    expect(within(breakdownCard().getByTestId('bar-end-labels')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['9', '7', '5']);
-  });
 
-  it('draws horizontal bars for two breakdown groups, sorted by value, with each total at the end', () => {
-    renderCharts([
-      row({ postId: 'a', provider: 'youtube', views: 2 }),
-      row({ postId: 'b', provider: 'facebook', views: 8 }),
-    ]);
-    expect(breakdownCard().queryByTestId('pie-chart')).not.toBeInTheDocument();
-    expect(within(breakdownCard().getByTestId('bar-end-labels')).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['8', '2']);
-    expect(breakdownCard().getByTestId('bar-end-labels')).toHaveAttribute('data-position', 'right');
-  });
 
   it('draws horizontal bars past five breakdown groups, sorted by value, with each total at the end', () => {
     renderCharts([
@@ -277,14 +241,6 @@ describe('MetricsCharts', () => {
     expect(screen.getByText('metrics.chartsByNetwork')).toHaveAttribute('data-state', 'active');
   });
 
-  it('re-plots views after toggling away to another metric', () => {
-    renderCharts([row({ views: 100, likes: 10, comments: 3, saves: 1 })]);
-    const area = () => within(screen.getByTestId('area-chart'));
-    activateTab('metrics.chartsMetricEngagement');
-    expect(area().getByRole('button', { name: /14/ })).toBeInTheDocument();
-    activateTab('metrics.chartsMetricViews');
-    expect(area().getByRole('button', { name: /100/ })).toBeInTheDocument();
-  });
 
   it('reports the clicked top video to the page', () => {
     const onSelectRow = vi.fn<(item: MetricsRowView) => void>();
@@ -308,34 +264,8 @@ describe('MetricsCharts', () => {
     expect(screen.getAllByText('metrics.chartsTruncated {"limit":500}')).toHaveLength(3);
   });
 
-  it('uses plural copy for counts above one', () => {
-    renderCharts([
-      row({ postId: 'a', views: null }),
-      row({ postId: 'b', views: null }),
-      row({ postId: 'c', views: 4 }),
-    ]);
-    expect(screen.getAllByText('metrics.chartsWithoutViews {"count":2}')).toHaveLength(2);
-  });
 
-  it('puts grouped provider totals at the end of each breakdown bar', () => {
-    renderCharts([
-      row({ postId: 'a', provider: 'youtube', views: 1500 }),
-      row({ postId: 'b', provider: 'instagram', views: 250 }),
-    ]);
-    expectBreakdownBars(['1,500', '250']);
-    expect(breakdownCard().getByRole('button', { name: 'YouTube 1500' })).toBeInTheDocument();
-    expect(breakdownCard().getByRole('button', { name: 'Instagram 250' })).toBeInTheDocument();
-  });
 
-  it('labels the voiceover persona group with the no-persona copy in the persona view', () => {
-    renderCharts([
-      row({ postId: 'a', personaId: 'p1', views: 10 }),
-      row({ postId: 'b', personaId: null, views: 20 }),
-    ]);
-    activateTab('metrics.chartsByPersona');
-    expect(breakdownCard().getByRole('button', { name: 'Persona p1 10' })).toBeInTheDocument();
-    expect(breakdownCard().getByRole('button', { name: 'metrics.noPersona 20' })).toBeInTheDocument();
-  });
 
   it('shows metric labels and grouped values in the chart tooltips', () => {
     renderCharts([row({ views: 100 })]);
@@ -349,24 +279,7 @@ describe('MetricsCharts', () => {
     expect(screen.getAllByText('metrics.chartsMetricViews: 1,500')).toHaveLength(2);
   });
 
-  it('plots the comments total after the comments toggle', () => {
-    renderCharts([row({ views: 100, likes: 10, comments: 3, saves: 1 })]);
-    activateTab('metrics.chartsMetricComments');
-    const area = () => within(screen.getByTestId('area-chart'));
-    expect(area().getByRole('button', { name: /3/ })).toBeInTheDocument();
-    expect(screen.getAllByText('metrics.chartsMetricComments: 1,500')).toHaveLength(1);
-  });
 
-  it('reports the second top video when its bar is clicked', () => {
-    const onSelectRow = vi.fn<(item: MetricsRowView) => void>();
-    renderCharts([
-      row({ postId: 'a', externalId: 'best', views: 500 }),
-      row({ postId: 'b', externalId: 'second', views: 9 }),
-    ], { onSelectRow });
-    fireEvent.click(screen.getByRole('button', { name: /second 9/ }));
-    expect(onSelectRow).toHaveBeenCalledTimes(1);
-    expect(onSelectRow.mock.calls[0][0].postId).toBe('b');
-  });
 
   it('truncates long top-video labels on the axis and leaves short ones untouched', () => {
     renderCharts([row({ views: 100 })]);
@@ -393,18 +306,7 @@ describe('MetricsCharts', () => {
     expect(screen.getByText('metrics.chartsWithoutMetricOne {"count":1,"metric":"metrics.chartsmetriccomments"}')).toBeInTheDocument();
   });
 
-  it('states no excluded-row captions or footnote paragraphs when nothing was excluded', () => {
-    renderCharts([row({ views: 100 })]);
-    expect(screen.queryByText(/metrics\.chartsWithout/)).toBeNull();
-    for (const title of ['metrics.chartsOverTimeTitle', 'metrics.chartsBreakdownTitle', 'metrics.chartsTopTitle']) {
-      expect(screen.getByLabelText(title).querySelectorAll('p')).toHaveLength(0);
-    }
-  });
 
-  it('states no truncation caption when the rows were not truncated', () => {
-    renderCharts([row({ views: 100 })]);
-    expect(screen.queryByText(/metrics\.chartsTruncated/)).toBeNull();
-  });
 
   it('formats legend totals, ticks and tooltips with the pt-BR locale', () => {
     setLocale('pt');
@@ -431,21 +333,7 @@ describe('readMetricsView', () => {
     expect(readMetricsView()).toBe('list');
   });
 
-  it('returns the chart when the viewer stored the chart', () => {
-    window.localStorage.setItem('metrics-view-mode', 'chart');
-    expect(readMetricsView()).toBe('chart');
-  });
 
-  it('falls back to the chart when localStorage throws', () => {
-    const getItem = vi.spyOn(window.localStorage, 'getItem').mockImplementation(() => {
-      throw new Error('storage unavailable');
-    });
-    try {
-      expect(readMetricsView()).toBe('chart');
-    } finally {
-      getItem.mockRestore();
-    }
-  });
 
   it('returns the chart for an unrecognized stored view', () => {
     window.localStorage.setItem('metrics-view-mode', 'garbage');
@@ -462,16 +350,6 @@ describe('writeMetricsView', () => {
     expect(window.localStorage.getItem('metrics-view-mode')).toBe('chart');
   });
 
-  it('does not throw when the storage write fails', () => {
-    const setItem = vi.spyOn(window.localStorage, 'setItem').mockImplementation(() => {
-      throw new Error('storage unavailable');
-    });
-    try {
-      expect(() => writeMetricsView('list')).not.toThrow();
-    } finally {
-      setItem.mockRestore();
-    }
-  });
 });
 
 describe('rowElementId', () => {

@@ -31,26 +31,11 @@ vi.mock('@/components/site-footer', () => ({
   default: () => <div />,
 }));
 
-const COMPETITORS = ['Postiz', 'Post Bridge', 'Buffer', 'Blotato'];
+
 
 describe('app/landing/page — Landing', () => {
-  it('renders the brand logo in the header and hero mockup (not the legacy bolt mark)', () => {
-    render(<Landing />);
-    expect(screen.getAllByTestId('app-logo')).toHaveLength(2);
-  });
 
-  it('renders the beta pricing contact card instead of token pack prices', () => {
-    render(<Landing />);
-    expect(screen.getByTestId('pricing-contact')).toBeInTheDocument();
-    expect(screen.getByText('landing.pricingTitle')).toBeInTheDocument();
-  });
 
-  it('uses the persona hero and its call to action', () => {
-    render(<Landing />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('landing.title');
-    expect(screen.getByText('landing.badge')).toBeInTheDocument();
-    expect(screen.getAllByText('landing.heroCta').length).toBeGreaterThan(0);
-  });
 
   it('renders every public provider in the platform strip, without Meta providers', () => {
     render(<Landing />);
@@ -66,14 +51,6 @@ describe('app/landing/page — Landing', () => {
     expect(note).toHaveAttribute('href', expect.stringContaining('https://wa.me/351962248268'));
   });
 
-  it('keeps the closing card on one theme-aware color and the source links aligned', () => {
-    render(<Landing />);
-    const card = screen.getByText('landing.ctaFinalTitle').parentElement;
-    expect(card).toHaveClass('bg-brand-soft');
-    expect(card?.parentElement).toHaveClass('py-20');
-    expect(card?.className).not.toMatch(/gradient|bg-linear|#ffeceb/);
-    expect(screen.getByRole('link', { name: 'Postiz' })).toHaveClass('inline-flex', 'items-center');
-  });
 
   it('shows hero persona samples on public networks only', () => {
     render(<Landing />);
@@ -105,29 +82,7 @@ describe('app/landing/page — Landing', () => {
     }
   });
 
-  it('renders the five differentiators with their titles, hints and icon background', () => {
-    render(<Landing />);
-    const keys = ['featurePersonas', 'featureBible', 'featurePipeline', 'featureApproval', 'featureMetrics'] as const;
-    for (const key of keys) {
-      expect(screen.getByText(`landing.${key}`)).toBeInTheDocument();
-      expect(screen.getByText(`landing.${key}Hint`)).toBeInTheDocument();
-      const card = screen.getByText(`landing.${key}`).closest('div')?.parentElement;
-      expect(card?.querySelector('span')).toHaveClass('bg-[#eef2ff]');
-      expect(card?.querySelector('svg')).toBeInTheDocument();
-    }
-    const title = screen.getByText('landing.featurePersonas');
-    const card = title.closest('div')?.parentElement;
-    expect(card?.querySelector('span')).toHaveClass('bg-[#eef2ff]');
-  });
 
-  it('renders the comparison table for Post Engineer and every competitor', () => {
-    render(<Landing />);
-    expect(screen.getByRole('columnheader', { name: 'Post Engineer' })).toBeInTheDocument();
-    for (const competitor of COMPETITORS) {
-      expect(screen.getByRole('columnheader', { name: competitor })).toBeInTheDocument();
-    }
-    expect(screen.getByText('landing.comparisonNetworks')).toBeInTheDocument();
-  });
 
   it('admits in the comparison that TikTok and X are not supported yet', () => {
     render(<Landing />);

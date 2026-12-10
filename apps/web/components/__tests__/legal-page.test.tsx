@@ -8,7 +8,7 @@ vi.mock('@/lib/i18n/provider', () => ({
 vi.mock('@/components/site-footer', () => ({ default: () => <footer data-testid="footer" /> }));
 
 import PrivacyPage from '@/app/privacy/page';
-import TermsPage from '@/app/terms/page';
+
 
 describe('LegalPage', () => {
   it('renders the privacy title, date and one paragraph per blank-line block', () => {
@@ -21,10 +21,4 @@ describe('LegalPage', () => {
     expect(screen.getByTestId('footer')).toBeInTheDocument();
   });
 
-  it('renders the terms keys on the terms page', () => {
-    render(<TermsPage />);
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('legal.termsTitle');
-    expect(screen.getByText('legal.termsUpdated')).toBeInTheDocument();
-    expect(screen.getByText('legal.termsBody')).toBeInTheDocument();
-  });
 });

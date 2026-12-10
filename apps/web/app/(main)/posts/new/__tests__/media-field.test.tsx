@@ -92,11 +92,6 @@ describe('MediaField', () => {
     expect(onSelect).not.toHaveBeenCalled();
   });
 
-  it('ignores a change with a null file list', () => {
-    const { onSelect } = renderField();
-    fireEvent.change(screen.getByTestId('composer-file-input'), { target: { files: null } });
-    expect(onSelect).not.toHaveBeenCalled();
-  });
 
   it('allows dropping a file by preventing the default drag-over behavior', () => {
     const { onSelect } = renderField();

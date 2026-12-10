@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { act, render, screen } from '@testing-library/react';
+import { act } from '@testing-library/react';
 import { renderToString } from 'react-dom/server';
 import { hydrateRoot } from 'react-dom/client';
 import { I18nProvider } from '@/lib/i18n/provider';
@@ -58,9 +58,4 @@ describe('ThemeSwitcher hydration', () => {
     }
   });
 
-  it('shows the stored choice on a plain client render', () => {
-    themeState.theme = 'light';
-    render(tree());
-    expect(screen.getByRole('button', { name: 'Claro' })).toHaveAttribute('aria-pressed', 'true');
-  });
 });

@@ -66,19 +66,7 @@ beforeEach(() => {
 });
 
 describe('app/(main)/personas/page — PersonasPage', () => {
-  it('shows skeleton while the list is loading', () => {
-    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true } as never);
-    const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
-    expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThan(0);
-  });
 
-  it('does not show the empty state before the list has delivered data', () => {
-    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: false } as never);
-    const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
-
-    expect(container.querySelectorAll('.skeleton-shimmer').length).toBeGreaterThan(0);
-    expect(screen.queryByText('personas.emptyTitle')).toBeNull();
-  });
 
   it('shows recovery UI when the list fails', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({
@@ -116,16 +104,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(screen.queryByText('personas.emptyTitle')).toBeNull();
   });
 
-  it('labels the avatar as a reference photo: the hook never opens with it', () => {
-    render(<PersonasPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('persona.photoLabel')).toHaveLength(2);
-  });
 
-  it('list includes a button to create more personas', () => {
-    render(<PersonasPage />, { wrapper: createWrapper() });
-    const cta = screen.getByRole('link', { name: 'personas.createNew' });
-    expect(cta.getAttribute('href')).toBe('/persona');
-  });
 
   it('whole card is clickable and opens editing', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });

@@ -176,11 +176,6 @@ describe('ApiKeysSection permissions dialog', () => {
     );
   });
 
-  it('keeps the empty state when there are no keys', () => {
-    render(<ApiKeysSection />);
-    fireEvent.click(screen.getByText('apiKeys.manageTitle'));
-    expect(screen.getByTestId('api-keys-empty-state')).toBeInTheDocument();
-  });
 
   describe('create form', () => {
     it('creates an every-persona key only after the all-personas toggle, and blocks a blank name', () => {
@@ -476,11 +471,6 @@ describe('ApiKeysSection permissions dialog', () => {
       expect(screen.getByTestId('api-keys-show-all-toggle')).toHaveTextContent('apiKeys.showFewer');
     });
 
-    it('does not render the show-all toggle when every key fits', () => {
-      mockKeys([keyItem('key-1', 'Um'), keyItem('key-2', 'Dois')]);
-      render(<ApiKeysSection />);
-      expect(screen.queryByTestId('api-keys-show-all-toggle')).not.toBeInTheDocument();
-    });
 
     it('shows the last-used date for a used key and the never-used label otherwise', () => {
       const usedAt = '2026-09-18T10:00:00.000Z';

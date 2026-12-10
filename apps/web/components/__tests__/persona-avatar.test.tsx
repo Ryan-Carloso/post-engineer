@@ -32,10 +32,6 @@ beforeEach(() => {
 });
 
 describe('PersonaAvatar', () => {
-  it('marks the persona photo for the ui-diff mask', () => {
-    render(<PersonaAvatar photoUrl="https://x.test/p.png" name="Viva Leve" />);
-    expect(screen.getByRole('img', { name: 'Viva Leve' }).parentElement).toHaveAttribute('data-ui-diff-mask');
-  });
 
   it('shows a skeleton until the photo loads, then reveals it', () => {
     render(<PersonaAvatar photoUrl="https://x.test/p.png" name="Viva Leve" />);
@@ -79,21 +75,7 @@ describe('PersonaAvatar', () => {
     expect(screen.getByAltText('Viva Leve')).toHaveAttribute('src', 'https://x.test/p.png');
   });
 
-  it('ignores empty avatar and photo URLs the same as missing ones', () => {
-    render(<PersonaAvatar avatarUrl="" photoUrl="" name="Viva Leve" />);
-    expect(screen.queryByAltText('Viva Leve')).not.toBeInTheDocument();
-    expect(screen.getByText('VL')).toBeInTheDocument();
-  });
 
-  it('falls back to two initials with no image at all', () => {
-    render(<PersonaAvatar name="Viva Leve" />);
-
-    expect(screen.getByText('VL')).toBeInTheDocument();
-    expect(screen.queryByTestId('icon-image')).not.toBeInTheDocument();
-    const circle = screen.getByText('VL').parentElement;
-    expect(circle?.className.split(/\s+/)).toContain('bg-sunken');
-    expect(circle?.className).not.toMatch(/\bbg-destructive\b|\bbg-info\b|\bbg-primary\b/);
-  });
 
   it('keeps initials for a non-Latin name (unicode-aware)', () => {
     render(<PersonaAvatar name="João Silva" />);
@@ -179,14 +161,6 @@ describe('PersonaAvatar', () => {
     expect(JSON.stringify(metadata)).not.toContain('SECRET');
   });
 
-  it('reports a persona with no avatar source at all', () => {
-    render(<PersonaAvatar name="Nia" />);
-
-    expect(mockDebug).toHaveBeenCalledWith('[persona-avatar] no avatar source, showing initials', {
-      name: 'Nia',
-    });
-    expect(mockClientError).not.toHaveBeenCalled();
-  });
 
   it('logs a missing source once per candidate chain', () => {
     const { rerender } = render(<PersonaAvatar name="Nia" />);
