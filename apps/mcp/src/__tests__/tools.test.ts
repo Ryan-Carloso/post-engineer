@@ -164,6 +164,7 @@ describe('MCP Tool Handlers', () => {
   it('handleListSocialAccounts returns connected accounts', async () => {
     vi.mocked(mockClient.listSocialAccounts).mockResolvedValue({
       authenticated: true,
+      refreshPending: false,
       accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'chan-1', channelName: 'Chan', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
       message: 'Accounts retrieved from Supabase',
     });

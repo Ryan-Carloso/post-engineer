@@ -72,6 +72,7 @@ function fakeClient(reply: unknown): PostEngineerClient {
     getHeaders: () => ({ 'Content-Type': 'application/json' }),
     listSocialAccounts: vi.fn(async () => ({
       authenticated: true,
+      refreshPending: false,
       accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'UC1', channelName: 'Maria Cooks' }],
     })),
     listPersonas: vi.fn(async () => ({ personas: [] })),

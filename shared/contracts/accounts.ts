@@ -238,6 +238,7 @@ export function parsePersonaPublishingAccountsQuery(params: URLSearchParams): { 
 export const ListSocialAccountsResponseSchema = z.object({
   authenticated: z.literal(true),
   accounts: z.array(PublicAccountItemSchema),
+  refreshPending: z.boolean(),
   message: z.string(),
 });
 

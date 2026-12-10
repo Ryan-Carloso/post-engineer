@@ -140,6 +140,7 @@ describe('PostEngineerClient', () => {
   it('lists social accounts successfully', async () => {
     const mockAccounts = {
       authenticated: true,
+      refreshPending: false,
       accounts: [
         {
           provider: 'youtube',
@@ -893,7 +894,7 @@ describe('PostEngineerClient configuration', () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      text: async () => JSON.stringify({ authenticated: true, accounts: [{ provider: 'youtube', channelId: 'chan-1' }], message: 'ok' }),
+      text: async () => JSON.stringify({ authenticated: true, refreshPending: false, accounts: [{ provider: 'youtube', channelId: 'chan-1' }], message: 'ok' }),
     });
 
     await expect(new PostEngineerClient({ apiKey: 'k' }).listSocialAccounts()).rejects.toThrow('Malformed response from GET /api/account');
