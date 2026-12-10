@@ -27,7 +27,7 @@ export interface EditableSlot {
 
 const EMPTY_PROVIDERS: readonly string[] = [];
 
-export function failureField(slot: EditableSlot, firstCommentRequired: boolean): EditField | null {
+function failureField(slot: EditableSlot, firstCommentRequired: boolean): EditField | null {
   if (slot.status !== 'failed' && slot.status !== 'expired') return null;
   const error = slot.error === null ? '' : slot.error.toLowerCase();
   if (error.includes('description') || error.includes('descrição')) return 'description';
