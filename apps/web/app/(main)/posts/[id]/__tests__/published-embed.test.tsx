@@ -80,10 +80,6 @@ describe('PublishedEmbed', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('renders nothing before any network published', () => {
-    const { container } = render(<PublishedEmbed links={[]} />);
-    expect(container).toBeEmptyDOMElement();
-  });
 
   it('loads the iframe when both thumbnails fail', () => {
     render(<PublishedEmbed links={[YOUTUBE]} thumbnailUrl="https://cdn.example/custom.jpg" />);

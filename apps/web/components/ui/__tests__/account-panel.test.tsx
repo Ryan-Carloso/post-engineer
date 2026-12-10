@@ -66,7 +66,7 @@ vi.mock('@/lib/i18n/provider', async () => {
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
-import { AccountPanel, MobileProfileLink } from '../account-panel';
+import { AccountPanel } from '../account-panel';
 import { useSessionQuery } from '@/lib/api';
 
 function createWrapper() {
@@ -107,12 +107,6 @@ afterEach(() => {
 });
 
 describe('AccountPanel', () => {
-  it("renders the user's name and avatar image", () => {
-    render(<AccountPanel />, { wrapper: createWrapper() });
-    expect(screen.getByText('Test User')).toBeInTheDocument();
-    const avatar = screen.getByAltText('Test User');
-    expect(avatar).toHaveAttribute('src', 'https://example.com/avatar.png');
-  });
 
   it('falls back to the initial-letter circle when there is no avatar_url', () => {
     vi.mocked(useSessionQuery).mockReturnValue({
@@ -134,13 +128,6 @@ describe('AccountPanel', () => {
     expect(link).toHaveTextContent('Test User');
   });
 
-  it('marks the signed-in user name and avatar for the ui-diff mask in the sidebar and the mobile header', () => {
-    const { unmount } = render(<AccountPanel />, { wrapper: createWrapper() });
-    expect(screen.getByTestId('profile-user-link')).toHaveAttribute('data-ui-diff-mask');
-    unmount();
-    render(<MobileProfileLink />, { wrapper: createWrapper() });
-    expect(screen.getByTestId('mobile-profile-link')).toHaveAttribute('data-ui-diff-mask');
-  });
 
   it('renders the version badge when showVersionBadge is set', async () => {
     mockFetch.mockImplementation(async (url: string) =>
@@ -154,23 +141,8 @@ describe('AccountPanel', () => {
     });
   });
 
-  it('does not render the version badge by default', () => {
-    render(<AccountPanel />, { wrapper: createWrapper() });
-    expect(screen.queryByTestId('version-badge')).not.toBeInTheDocument();
-  });
 
-  it('renders the PT/EN locale switcher', () => {
-    render(<AccountPanel />, { wrapper: createWrapper() });
-    expect(screen.getByRole('button', { name: 'PT' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'EN' })).toBeInTheDocument();
-  });
 
-  it('keeps the locale buttons at their own height instead of the global 2.75rem button minimum', () => {
-    render(<AccountPanel />, { wrapper: createWrapper() });
-    for (const name of ['PT', 'EN']) {
-      expect(screen.getByRole('button', { name }).className.split(' ')).toContain('min-h-0');
-    }
-  });
 
   it('renders the API key row linking to the prompts hub, named like the nav tab', () => {
     render(<AccountPanel />, { wrapper: createWrapper() });

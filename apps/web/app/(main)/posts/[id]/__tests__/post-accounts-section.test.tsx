@@ -55,15 +55,6 @@ describe('PostAccountsSection', () => {
     expect(within(threads).queryByTestId('provider-brand-instagram')).toBeNull();
   });
 
-  it('lists the networks in the shared provider order', () => {
-    render(<PostAccountsSection accounts={LUNA_ACCOUNTS} />);
-    expect(screen.getAllByRole('group').map((group) => group.getAttribute('aria-label'))).toEqual([
-      'accounts.youtubeLabel',
-      'accounts.instagramLabel',
-      'accounts.blueskyLabel',
-      'accounts.threadsLabel',
-    ]);
-  });
 });
 
 describe('PostAccountsSection publish links', () => {

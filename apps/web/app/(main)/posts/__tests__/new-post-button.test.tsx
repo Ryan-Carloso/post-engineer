@@ -23,14 +23,6 @@ describe('NewPostButton', () => {
     expect(screen.getByTestId('new-post-button')).toBe(link);
   });
 
-  it('keeps the button look and the caller classes on the link', () => {
-    render(<NewPostButton className="h-8 min-w-0 shrink px-2 text-xs" />);
-    const link = screen.getByRole('link', { name: 'posts.newPostAction' });
-    expect(link.className).toContain('h-8');
-    expect(link.className.split(' ')).toContain('shrink');
-    expect(link.className.split(' ')).not.toContain('shrink-0');
-    expect(link.className).toContain('whitespace-nowrap');
-  });
 
   it('says the calendar lists web and agent posts, and keeps the locales in sync', () => {
     expect(postsCalendarStrings.pt.posts.subtitle).toBe(

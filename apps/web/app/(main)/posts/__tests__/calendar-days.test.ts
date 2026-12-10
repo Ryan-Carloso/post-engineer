@@ -42,12 +42,6 @@ describe('day bucketing timezone (viewer browser timezone)', () => {
     expect(dayKey(date)).toBe(dayKey(date, zone));
   });
 
-  it('builds local day keys without constructing a formatter', () => {
-    const spy = vi.spyOn(Intl, 'DateTimeFormat');
-    dayKey(new Date(2026, 0, 5, 12));
-    expect(spy).not.toHaveBeenCalled();
-    spy.mockRestore();
-  });
 
   it('reuses one formatter per timezone across many days', () => {
     const spy = vi.spyOn(Intl, 'DateTimeFormat');

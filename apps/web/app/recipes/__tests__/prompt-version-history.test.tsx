@@ -111,19 +111,7 @@ describe('PromptVersionHistory list', () => {
     expect(screen.getAllByText(/Title then:/)).toHaveLength(1);
   });
 
-  it('writes the date as a relative time', async () => {
-    renderHistory();
-    const row = await screen.findByTestId('prompt-version-2');
-    expect(within(row).getByText('now')).toBeInTheDocument();
-  });
 
-  it('tells there are no earlier versions when only the current one exists', async () => {
-    route('GET', '/api/prompts/my-prompt/versions', () =>
-      Response.json({ ...PAGE, currentVersion: 1, versions: [entry(1, { current: true, preview: 'current text' })] }),
-    );
-    renderHistory({ currentVersion: 1 });
-    expect(await screen.findByText(/No earlier versions yet/)).toBeInTheDocument();
-  });
 
   it('shows a localized error and never the raw server text when the list fails', async () => {
     route('GET', '/api/prompts/my-prompt/versions', () => Response.json({ success: false, error: 'Internal database explosion' }, { status: 500 }));

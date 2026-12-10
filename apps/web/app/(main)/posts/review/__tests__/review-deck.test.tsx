@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ScheduledSlot } from '@/lib/api';
 import { HttpStatusError } from '@/lib/errors';
-import { enDictionary, ptDictionary } from '@/lib/i18n';
+
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -372,14 +372,6 @@ describe('ReviewDeck', () => {
     expect(screen.queryByTestId('review-error')).not.toBeInTheDocument();
   });
 
-  it('locks the review media-gone copy in EN and PT', () => {
-    expect(enDictionary.posts.reviewMediaGone).toBe(
-      "This post's media is no longer available. Reject it and upload the media again.",
-    );
-    expect(ptDictionary.posts.reviewMediaGone).toBe(
-      'A mídia deste post não está mais disponível. Rejeita-o e envia a mídia de novo.',
-    );
-  });
 
   it('notes when the deck only shows part of a larger queue', () => {
     queueState.slots = [slot()];

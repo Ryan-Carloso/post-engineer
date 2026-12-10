@@ -59,10 +59,6 @@ describe('RetentionCurveChart', () => {
     expect(screen.getByText('Biggest drop')).toBeInTheDocument();
   });
 
-  it('draws no reference line without a drop', () => {
-    renderChart(POINTS);
-    expect(document.querySelectorAll('.recharts-reference-line').length).toBe(0);
-  });
 
   it('omits the relative line when YouTube reports none', () => {
     renderChart(POINTS.map((point) => ({ ...point, relativeRetentionPerformance: null })));

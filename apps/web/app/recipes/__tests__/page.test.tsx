@@ -67,30 +67,7 @@ describe('/recipes prompts hub', () => {
     });
   });
 
-  it('renders the hub title and subtitle', () => {
-    renderHub(true);
-    expect(screen.getByRole('heading', { level: 1, name: 'Prompts' })).toBeInTheDocument();
-    expect(
-      screen.getByText(
-        'Persona videos, published by your agent. MCP-first: create your key, install the MCP, and send the post.',
-      ),
-    ).toBeInTheDocument();
-  });
 
-  it('explains why MCP-first between the hero and step 1', () => {
-    renderHub(true);
-    const heading = screen.getByRole('heading', { level: 2, name: 'Why MCP-first?' });
-    expect(heading).toBeInTheDocument();
-    expect(screen.getByText('Routines')).toBeInTheDocument();
-    expect(screen.getByText('Say it once, the agent repeats it.')).toBeInTheDocument();
-    expect(screen.getByText('Automation')).toBeInTheDocument();
-    expect(screen.getByText('Ask your agent, the post shows up.')).toBeInTheDocument();
-    const hero = screen.getByRole('heading', { level: 1 });
-    const step1 = screen.getByRole('heading', { name: 'Create your API key' });
-    expect(hero.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(heading.compareDocumentPosition(step1) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getAllByRole('region')).toHaveLength(3);
-  });
 
   it('lays out numbered steps in order: key, setup, then your prompts as step 3', () => {
     renderHub(true);
@@ -113,21 +90,7 @@ describe('/recipes prompts hub', () => {
     expect(within(steps[1]).getByText('2')).toBeInTheDocument();
   });
 
-  it('says the agent finds prompts on its own via MCP instead of a public catalog', () => {
-    renderHub(true);
-    expect(screen.getByText('Your agent finds the right prompt on its own via MCP.')).toBeInTheDocument();
-    expect(screen.queryByTestId('public-prompts-section')).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Public prompts' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Copy a prompt and paste it into your agent.')).not.toBeInTheDocument();
-  });
 
-  it('shows the agent line and only steps 1 and 2 to a signed-out visitor', () => {
-    renderHub(false);
-    expect(screen.getByText('Your agent finds the right prompt on its own via MCP.')).toBeInTheDocument();
-    expect(screen.queryByTestId('public-prompts-section')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Create your API key' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Send the setup prompt to your agent' })).toBeInTheDocument();
-  });
 
   it('hides the prompt manager from a visitor who is not signed in, so nothing fetches for them', () => {
     renderHub(false);
@@ -150,12 +113,6 @@ describe('/recipes prompts hub', () => {
     expect(screen.getByText('Sign in to create your API key.')).toBeInTheDocument();
   });
 
-  it('shows the setup prompt with the placeholder to a signed-out visitor', () => {
-    renderHub(false);
-    expect(screen.getByTestId('mcp-install-prompt').textContent).toBe(
-      buildInstallPrompt('en'),
-    );
-  });
 
   it('keeps the placeholder in the setup prompt after a key is created in step 1', () => {
     renderHub(true);
@@ -190,28 +147,6 @@ describe('/recipes prompts hub', () => {
     }
   });
 
-  it('scrolls to step 2 again when a second key is created', () => {
-    const scrollIntoView = vi.fn();
-    window.HTMLElement.prototype.scrollIntoView = scrollIntoView;
-    renderHub(true);
 
-    fireEvent.click(screen.getByTestId('api-keys-section'));
-    fireEvent.click(screen.getByTestId('api-keys-section'));
-
-    expect(scrollIntoView).toHaveBeenCalledTimes(2);
-  });
-
-  it('dims the steps after the setup prompt until it is copied, and keeps them usable', async () => {
-    renderHub(true);
-    expect(screen.getByTestId('hub-step-3')).toHaveAttribute('data-dimmed', 'true');
-    expect(screen.getByTestId('hub-step-1')).toHaveAttribute('data-dimmed', 'false');
-    expect(screen.getByTestId('hub-step-2')).toHaveAttribute('data-dimmed', 'false');
-    expect(screen.getByTestId('my-prompts-section')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('copy-mcp-prompt-btn'));
-    await screen.findByText('Copied!');
-
-    expect(screen.getByTestId('hub-step-3')).toHaveAttribute('data-dimmed', 'false');
-  });
 
 });

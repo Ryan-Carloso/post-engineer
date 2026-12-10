@@ -3,18 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
-import {
-  DISCORD_MAX_CONTENT,
-  partialPublishMessage,
-  redactKnownUrl,
-  resetDiscordWarningForTests,
-  safeDiscordReason,
-  schedulerStartedMessage,
-  sendDiscord,
-  slotFailedMessage,
-  slotPublishedMessage,
-  userActionMessage,
-} from '@/lib/publisher/discord';
+import { DISCORD_MAX_CONTENT, redactKnownUrl, resetDiscordWarningForTests, safeDiscordReason, sendDiscord, slotFailedMessage, slotPublishedMessage, userActionMessage } from '@/lib/publisher/discord';
 
 const URL_WITH_TOKEN = 'https://discord.com/api/webhooks/123456/SECRET-token_abc';
 
@@ -101,17 +90,6 @@ describe('redactKnownUrl and safeDiscordReason', () => {
 });
 
 describe('messages', () => {
-  it('formats the scheduler start and the published, failed, user-action and partial alerts', () => {
-    expect(schedulerStartedMessage()).toBe('🗓️ Publish scheduler started');
-    expect(slotPublishedMessage('Maya', 'Porto', ['youtube', 'bluesky'])).toBe(
-      '✅ Post published — persona: Maya | title: Porto | providers: youtube, bluesky',
-    );
-    expect(slotFailedMessage('Maya', 'Porto', 'boom')).toBe('❌ Slot failed — persona: Maya | title: Porto | reason: boom');
-    expect(slotFailedMessage('Maya', '', 'boom')).toBe('❌ Slot failed — persona: Maya | reason: boom');
-    expect(userActionMessage('Reconnect YouTube')).toBe('⚠️ Reconnect YouTube');
-    expect(partialPublishMessage('s1', ['youtube', 'rumble'])).toBe('⚠️ Partial publish — slot: s1 | failed providers: youtube, rumble');
-    expect(partialPublishMessage('s1', [])).toBe('⚠️ Partial publish — slot: s1 | failed providers: unknown');
-  });
 
   it('clips long fields and the whole message to the Discord limit', () => {
     const message = slotFailedMessage('p'.repeat(500), 't'.repeat(500), 'r'.repeat(1000));

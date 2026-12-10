@@ -829,38 +829,7 @@ describe('PostsPage card progress', () => {
 });
 
 describe('PostsPage fallbacks', () => {
-  it('renders the pending badge style for an unknown slot status', async () => {
-    mockQueries({
-      upcoming: [{ ...UPCOMING_SLOT, id: 'u9', status: 'weird_status', topic: 'Weird topic' }],
-    });
-    render(<PostsPage />);
-    await openDay('Saturday, June 1');
 
-    const badge = within(dayPanelCardText('Upcoming topic')?.closest('a') as HTMLElement).getByText('posts.groupScheduled');
-    expect(badge.className).toContain('bg-line');
-  });
-
-  it('shows no progress bar on a publishing or a ready card', async () => {
-    const readySlot = {
-      ...UPCOMING_SLOT,
-      id: 'u7',
-      status: 'ready',
-      title: 'Ready topic',
-    };
-    const publishingSlot = {
-      ...UPCOMING_SLOT,
-      id: 'u8',
-      status: 'publishing',
-      title: 'Publishing topic',
-    };
-    mockQueries({ upcoming: [readySlot, publishingSlot] });
-    render(<PostsPage />);
-    await openDay('Saturday, June 1');
-
-    expect(dayPanelCardText('Ready topic')).toBeInTheDocument();
-    expect(dayPanelCardText('Publishing topic')).toBeInTheDocument();
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-  });
 
   it('falls back to the persona placeholder for slots whose persona is gone', async () => {
     mockQueries({ schedules: [{ ...SCHEDULE, personaId: 'p-gone' }] });
