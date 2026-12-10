@@ -150,7 +150,7 @@ export async function handleUpdateSlotTitle(
     const firstComment = result.firstComment ?? args.firstComment;
     const changed = [
       ...(title === undefined ? [] : [`title updated to "${title}"`]),
-      ...(args.firstComment === undefined ? [] : [`first comment set to "${args.firstComment.trim()}"`]),
+      ...(firstComment === undefined ? [] : [`first comment set to "${firstComment}"`]),
     ].join(', ');
     return {
       content: [

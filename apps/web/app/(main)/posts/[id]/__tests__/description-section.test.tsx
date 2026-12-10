@@ -26,7 +26,7 @@ describe('DescriptionSection', () => {
     expect(screen.getByText('posts.descriptionNone')).toBeInTheDocument();
     rerender(<DescriptionSection description="   " />);
     expect(screen.getByText('posts.descriptionNone')).toBeInTheDocument();
-    expect(screen.queryByText(/chars/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 
   it('never offers its own edit button; the unified editor owns editing', () => {

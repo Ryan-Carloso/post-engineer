@@ -247,7 +247,7 @@ export const PostEditor = ({
   let bannerText = t('posts.cardFailedPermanent');
   if (markedField !== null) bannerText = t(FAILED_BANNER_KEYS[markedField]);
   let stickyHint = '';
-  if (retryAfterSave && !markedFixed) stickyHint = t('posts.editFixMarkedField');
+  if (retryAfterSave && !markedFixed) stickyHint = markedField === null ? t('posts.editRetryHint') : t('posts.editFixMarkedField');
   else if (anyDirty) stickyHint = t('posts.editUnsavedChanges');
 
   return (
