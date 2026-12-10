@@ -203,12 +203,25 @@ describe('GET /api/account', () => {
       id: 'rec-4', provider: 'instagram', providerAccountId: 'ig-4', accountName: 'kept_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     }] as never);
-    vi.mocked(syncAccountProfile).mockRejectedValue(new Error('token revoked'));
+    const syncError = new Error('token revoked');
+    vi.mocked(syncAccountProfile).mockRejectedValue(syncError);
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
 
-    const res = await GET(new Request('http://localhost/api/account'));
-    expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ username: string }> };
-    expect(body.accounts[0].username).toBe('kept_handle');
+    try {
+      const res = await GET(new Request('http://localhost/api/account'));
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { accounts: Array<{ username: string }> };
+      expect(body.accounts[0].username).toBe('kept_handle');
+      await vi.waitFor(() => {
+        expect(errorSpy).toHaveBeenCalledWith(
+          '[ACCOUNT] Profile sync failed, keeping the stored profile',
+          syncError,
+          { recordId: 'rec-4', provider: 'instagram' },
+        );
+      });
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('keeps the first response ok when the background sync fails with a credential error, then flags that row', async () => {
@@ -266,6 +279,11 @@ describe('GET /api/account', () => {
       if (rec.id === 'rec-li-org') return rec;
       throw new TokenDecryptError('Invalid authentication tag length: 2');
     });
+    const syncErrors = vi.fn();
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation((message: string, error?: unknown, context?: unknown) => {
+      if (message === '[ACCOUNT] Profile sync failed, keeping the stored profile') syncErrors(error, context);
+      return 'test-log-id';
+    });
 
     const res = await GET(new Request('http://localhost/api/account'));
     expect(res.status).toBe(200);
@@ -274,6 +292,13 @@ describe('GET /api/account', () => {
     expect(body.accounts.find((account) => account.recordId === 'rec-rumble')?.status).toBe('ok');
     expect(body.accounts.find((account) => account.recordId === 'rec-3speak')?.status).toBe('ok');
     expect(body.accounts.find((account) => account.recordId === 'rec-li-org')?.status).toBe('ok');
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledTimes(3);
+    });
+    expect(syncErrors).toHaveBeenCalledTimes(2);
+    expect(syncErrors).toHaveBeenCalledWith(expect.any(TokenDecryptError), { recordId: 'rec-rumble', provider: 'rumble' });
+    expect(syncErrors).toHaveBeenCalledWith(expect.any(TokenDecryptError), { recordId: 'rec-3speak', provider: '3speak' });
+    errorSpy.mockRestore();
   });
 
   it('keeps revoked credentials ok on the first response while the background sync runs', async () => {

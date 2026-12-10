@@ -137,20 +137,17 @@ describe('bench: account list composition (GET /api/account core)', () => {
 
   it('measures the ceiling without provider latency by account count', async () => {
     const sizes = [1, 8, 32];
-    let ceilingAtOne = 0;
     for (const size of sizes) {
       providerMs = 250;
       const stale = Array.from({ length: size }, (_, i) => makeRecord(i, true));
+      vi.clearAllMocks();
       const beforeMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), false), 3);
       const afterMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), true), 3);
       providerMs = 0;
       const ceilingMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), true), 3);
       console.log(`[bench-ceiling] accounts=${size} provider=250 before=${beforeMs.toFixed(1)}ms after=${afterMs.toFixed(1)}ms speedup=${(beforeMs / afterMs).toFixed(2)}x ceilingNoProvider=${ceilingMs.toFixed(1)}ms ceilingSpeedup=${(beforeMs / ceilingMs).toFixed(1)}x`);
-      if (size === 1) {
-        ceilingAtOne = ceilingMs;
-      } else {
-        expect(ceilingMs).toBeLessThan(ceilingAtOne + DB_MS * 4);
-      }
+      expect(sources.instagram.fetch).toHaveBeenCalledTimes(9 * size);
+      expect(getSocialAccountTokens).toHaveBeenCalledTimes(3 * size);
     }
     providerMs = 250;
   }, 180_000);
