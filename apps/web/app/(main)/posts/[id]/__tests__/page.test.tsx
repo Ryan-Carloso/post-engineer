@@ -432,8 +432,8 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'u1' });
     render(<DetailPage />);
 
-    expect(screen.queryByRole('link', { name: /YouTube/ })).not.toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /Instagram/ })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('link', { name: 'posts.openOnProvider' })).toHaveLength(0);
+    expect(screen.queryByLabelText('posts.actionsLabel')).toBeNull();
   });
 
   it('shows no publish link when no link was recorded', () => {
@@ -443,7 +443,8 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'r1' });
     render(<DetailPage />);
 
-    expect(screen.queryByRole('link', { name: /YouTube/ })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('link', { name: 'posts.openOnProvider' })).toHaveLength(0);
+    expect(screen.queryByLabelText('posts.actionsLabel')).toBeNull();
   });
 
   it('embeds the published image post when its file is gone', () => {
