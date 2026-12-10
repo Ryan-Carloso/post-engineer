@@ -123,7 +123,13 @@ describe('Post details page', () => {
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
 
     cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().should('be.visible').click();
-    cy.get('textarea').clear().type('Updated E2E title');
+    cy.get('#slot-title').should('be.visible');
+    cy.get('#slot-description').should('be.visible');
+    cy.get('#slot-first-comment').should('be.visible');
+    cy.contains('button', /Editar descrição|Edit description/).should('not.exist');
+    cy.contains('button', /Editar primeiro comentário|Edit first comment/).should('not.exist');
+    cy.get('#slot-title').clear().type('Updated E2E title');
+    cy.contains(/Alterações por guardar|Unsaved changes/).should('be.visible');
     cy.contains('button', /Salvar|Save/).click();
 
     cy.wait('@updateTitle').its('request.body').should('deep.equal', {
@@ -241,12 +247,42 @@ describe('Failed post recovery', () => {
     cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
 
     cy.contains('button', /Tentar de novo|Try again/).should('not.exist');
-    cy.contains('button', /Editar primeiro comentário|Edit first comment/).scrollIntoView().click();
-    cy.contains('button', /Salvar|Save/).should('be.visible');
-    cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
+    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
     cy.contains('button', /Salvar|Save/).should('not.exist');
-    cy.contains('button', /Tentar de novo|Try again/).click();
+    cy.contains('button', /Tentar de novo|Try again/).should('be.disabled');
+    cy.get('#slot-first-comment').clear().type('Fixed E2E comment');
+    cy.contains('button', /Tentar de novo|Try again/).should('be.enabled').click();
     cy.wait('@updateComment').its('request.body').should('deep.equal', { firstComment: 'Fixed E2E comment' });
+    cy.wait('@retry');
+  });
+
+  it('marks the empty description that made the post fail and blocks retry until fixed', () => {
+    cy.intercept('GET', '/api/posts/*', {
+      ...failedSlotDetailPayload(),
+      slot: {
+        ...failedSlotDetailPayload().slot,
+        description: null,
+        error: 'slot has no video description: the agent must send one',
+      },
+    }).as('emptyDescriptionDetail');
+    cy.intercept('PATCH', '/api/schedule/slots/*', { success: true, description: 'Fixed description' }).as(
+      'updateDescription',
+    );
+    cy.intercept('POST', '/api/schedule/slots/*/retry', { success: true, status: 'ready' }).as('retry');
+    cy.visit(`/posts/${POST_DETAIL_SLOT_ID}`);
+    cy.wait('@emptyDescriptionDetail');
+
+    cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().click();
+    cy.contains(/Falhou porque a descrição está vazia|It failed because the description is empty/)
+      .scrollIntoView()
+      .should('be.visible');
+    cy.get('#slot-description').should('have.attr', 'aria-invalid', 'true');
+    cy.contains(/Descrição obrigatória|Description required/).should('be.visible');
+    cy.contains('button', /Tentar de novo|Try again/).should('be.disabled');
+
+    cy.get('#slot-description').type('Fixed description');
+    cy.contains('button', /Tentar de novo|Try again/).should('be.enabled').click();
+    cy.wait('@updateDescription').its('request.body').should('deep.equal', { description: 'Fixed description' });
     cy.wait('@retry');
   });
 

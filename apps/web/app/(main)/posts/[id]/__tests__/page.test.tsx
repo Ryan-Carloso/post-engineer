@@ -160,6 +160,7 @@ const FAILED_PAYLOAD = slotPayload({
   error: 'Upload failed',
   publishedAt: null,
   retry: 'available',
+  firstComment: 'Old comment',
 });
 
 function mockQueries(overrides: {
@@ -269,8 +270,12 @@ describe('PostDetailPage', () => {
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Viva Leve' })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
+    expect(screen.getByLabelText('posts.descriptionLabel')).toHaveValue('Line one\nLine two with links');
+    expect(screen.getByLabelText('posts.firstCommentLabel')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -308,10 +313,12 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'New title');
+    expect(screen.getByText('posts.editUnsavedChanges')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('posts.firstCommentLabel'), 'Link in bio');
     await user.click(screen.getByRole('button', { name: 'posts.save' }));
 
     const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
@@ -322,7 +329,7 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'Discarded title');
@@ -333,8 +340,12 @@ describe('PostDetailPage', () => {
     expect(screen.queryByLabelText('posts.titleLabel')).not.toBeInTheDocument();
     expect(screen.getByText('Upcoming topic')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByLabelText('posts.titleLabel')).toHaveValue('Upcoming topic');
+    expect(screen.getByLabelText('posts.descriptionLabel')).toHaveValue('Line one\nLine two with links');
+    expect(screen.getByLabelText('posts.firstCommentLabel')).toHaveValue('');
+    expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
   });
 
   it('shows each provider once, with publish links in the actions card', () => {
@@ -581,14 +592,14 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
-    expect(screen.getByRole('button', { name: 'posts.save' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
+    await user.click(screen.getByTestId('detail-header-edit'));
+    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
 
     const textarea = screen.getByLabelText('posts.titleLabel');
     await user.clear(textarea);
     await user.type(textarea, 'Fixed title');
-    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
 
     const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
@@ -602,12 +613,13 @@ describe('PostDetailPage', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
-    expect(screen.getByRole('button', { name: 'posts.save' })).toBeInTheDocument();
+    await user.click(screen.getByTestId('detail-header-edit'));
+    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
     const textarea = screen.getByDisplayValue('Old comment');
     await user.clear(textarea);
     await user.type(textarea, 'Fixed comment');
-    expect(screen.queryByRole('button', { name: 'posts.save' })).toBeNull();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
     await user.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
 
     const mutate = vi.mocked(useUpdateFirstCommentMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
@@ -632,14 +644,50 @@ describe('PostDetailPage', () => {
     expect(screen.queryByTestId('detail-retry')).not.toBeInTheDocument();
   });
 
-  it('lets a failed slot edit title, description and first comment', () => {
+  it('lets a failed slot edit title, description and first comment in one editor', async () => {
     mockQueries({ slot: FAILED_PAYLOAD });
     vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const user = userEvent.setup();
     render(<DetailPage />);
 
-    expect(screen.getByRole('button', { name: 'posts.editTitle' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.editDescription' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'posts.editFirstComment' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'posts.editDescription' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
+    await user.click(screen.getByTestId('detail-header-edit'));
+    expect(screen.getByLabelText('posts.titleLabel')).toBeInTheDocument();
+    expect(screen.getByLabelText('posts.descriptionLabel')).toBeInTheDocument();
+    expect(screen.getByLabelText('posts.firstCommentLabel')).toBeInTheDocument();
+  });
+
+  it('marks the exact field that made a failed post fail and blocks retry until it is fixed', async () => {
+    mockQueries({
+      slot: slotPayload({
+        id: 'r2',
+        status: 'failed',
+        title: 'Failed topic',
+        description: null,
+        error: 'slot has no video description: the agent must send one',
+        retry: 'available',
+        firstComment: 'Old comment',
+      }),
+    });
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    const user = userEvent.setup();
+    render(<DetailPage />);
+
+    await user.click(screen.getByTestId('detail-header-edit'));
+    expect(screen.getByText('posts.editFailedDescriptionEmpty')).toBeInTheDocument();
+    const description = screen.getByLabelText('posts.descriptionLabel');
+    expect(description).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('posts.editDescriptionFailedCause')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
+
+    await user.type(description, 'Now there is a description');
+    expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeEnabled();
+    await user.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
+
+    const mutate = vi.mocked(useUpdateSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
+    expect(mutate).toHaveBeenCalledWith({ slotId: 'r2', description: 'Now there is a description' }, expect.anything());
+    expect(retrySlotState.mutate).toHaveBeenCalledWith('r2', expect.anything());
   });
 
   it('opens the title editor when the failure banner asks to edit the post', () => {
@@ -651,7 +699,8 @@ describe('PostDetailPage', () => {
       document.dispatchEvent(new CustomEvent('post:edit-request'));
     });
 
-    expect(screen.getByRole('textbox')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'posts.titleLabel' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'posts.descriptionLabel' })).toBeInTheDocument();
   });
 
   it('redirects back to /posts after a successful deletion', async () => {
@@ -668,19 +717,20 @@ describe('PostDetailPage', () => {
 
   it('surfaces the mutation error instead of navigating away', async () => {
     vi.mocked(useUpdateSlotMutation).mockReturnValue({
-      mutate: vi.fn(),
-      mutateAsync: vi.fn().mockRejectedValue(new Error('Only a ready slot can be edited.')),
+      mutate: vi.fn((_vars: unknown, options?: { onError?: () => void }) => options?.onError?.()),
       isPending: false,
-      isError: true,
-      error: new Error('Only a pending or ready slot can be edited.'),
+      isError: false,
+      error: null,
     } as never);
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editTitle' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
+    await user.type(screen.getByLabelText('posts.titleLabel'), ' changed');
+    await user.type(screen.getByLabelText('posts.firstCommentLabel'), 'Link in bio');
     await user.click(screen.getByRole('button', { name: 'posts.save' }));
 
-    expect(await screen.findByText('Only a pending or ready slot can be edited.')).toBeInTheDocument();
+    expect(await screen.findByText('posts.editSaveError')).toBeInTheDocument();
     expect(pushMock).not.toHaveBeenCalled();
   });
 
@@ -720,7 +770,7 @@ describe('PostDetailPage', () => {
     vi.mocked(useParams).mockReturnValue({ id: 'a1' });
     render(<DetailPage />);
 
-    expect(screen.queryByRole('button', { name: 'posts.editTitle' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('detail-header-edit')).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
@@ -1028,7 +1078,7 @@ describe('PostDetailPage — first comment', () => {
     render(<DetailPage />);
 
     expect(screen.getByText('posts.firstCommentNone')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' })).toHaveValue('');
     expect(mockT).toHaveBeenCalledWith('posts.firstCommentHint', {
       networks: 'YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram',
@@ -1040,7 +1090,7 @@ describe('PostDetailPage — first comment', () => {
     const user = userEvent.setup();
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     await user.type(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }), '  Link in bio ');
     await user.click(screen.getAllByRole('button', { name: 'posts.save' })[0]);
 
@@ -1053,7 +1103,7 @@ describe('PostDetailPage — first comment', () => {
     render(<DetailPage />);
 
     expect(screen.getByText('Old comment')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     await user.clear(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }));
 
     expect(screen.getAllByRole('button', { name: 'posts.save' })[0]).toBeDisabled();
@@ -1068,7 +1118,7 @@ describe('PostDetailPage — first comment', () => {
     });
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
+    await user.click(screen.getByTestId('detail-header-edit'));
     await user.clear(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }));
     await user.click(screen.getAllByRole('button', { name: 'posts.save' })[0]);
 
@@ -1078,15 +1128,18 @@ describe('PostDetailPage — first comment', () => {
   it('shows the save error and keeps the editor open when the mutation fails', async () => {
     const user = userEvent.setup();
     vi.mocked(useUpdateFirstCommentMutation).mockReturnValue({
-      mutate: vi.fn(),
+      mutate: vi.fn((_vars: unknown, options?: { onError?: () => void }) => options?.onError?.()),
       isPending: false,
-      isError: true,
-      error: new Error('Failed to fetch'),
+      isError: false,
+      error: null,
     } as never);
     render(<DetailPage />);
 
-    await user.click(screen.getByRole('button', { name: 'posts.editFirstComment' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('posts.firstCommentSaveError');
+    await user.click(screen.getByTestId('detail-header-edit'));
+    await user.type(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' }), 'Link in bio');
+    await user.click(screen.getByRole('button', { name: 'posts.save' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('posts.editSaveError');
+    expect(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' })).toBeInTheDocument();
     expect(screen.queryByText('Failed to fetch')).not.toBeInTheDocument();
   });
 

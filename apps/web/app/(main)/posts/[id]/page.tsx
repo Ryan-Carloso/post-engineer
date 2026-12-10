@@ -9,7 +9,6 @@ import Image from 'next/image';
 import { ArrowLeft, Play } from 'lucide-react';
 import {
   usePostDetailQuery,
-  useUpdateSlotMutation,
   useDeleteSlotMutation,
   type SlotDetailPayload,
   type PostDetail,
@@ -23,7 +22,7 @@ import { MediaUnavailable } from './media-unavailable';
 import { YoutubeThumbnail } from './youtube-thumbnail';
 import { ScriptSection } from './script-section';
 import { PostMetricsPlaceholder, PostMetricsSection } from './post-metrics-section';
-import { SaveOrRetryButton } from './save-or-retry-button';
+import { PostEditor } from './post-editor';
 import { RescheduleSection } from './reschedule-section';
 import { PromptSection } from './prompt-section';
 import type { PostPromptFacts } from '@/lib/slot-detail';
@@ -271,10 +270,8 @@ export const SlotDetail = ({
 }) => {
   const { t } = useI18n();
   const router = useRouter();
-  const updateTitle = useUpdateSlotMutation();
   const deleteSlot = useDeleteSlotMutation();
   const [editing, setEditing] = useState(false);
-  const [titleDraft, setTitleDraft] = useState(slot.title ?? '');
   const [armed, setArmed] = useState(false);
   const retrying = useIsMutating({ mutationKey: RETRY_SLOT_MUTATION_KEY }) > 0;
 
@@ -288,17 +285,7 @@ export const SlotDetail = ({
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired';
   const canDelete =
     slot.status === 'ready' || slot.status === 'failed' || slot.status === 'expired' || slot.status === 'awaiting_approval';
-  const mutationError =
-    (updateTitle.isError ? updateTitle.error?.message : null) ??
-    (deleteSlot.isError ? deleteSlot.error?.message : null);
-
-  const handleSave = (onSuccess: () => void): void => {
-    updateTitle.mutate(
-      { slotId: slot.id, title: titleDraft },
-      { onSuccess },
-    );
-  };
-  const retryAfterSave = slot.status === 'failed' && slot.retry === 'available';
+  const mutationError = deleteSlot.isError ? deleteSlot.error?.message : null;
 
   const handleDelete = (): void => {
     if (!armed) {
@@ -312,9 +299,9 @@ export const SlotDetail = ({
   const failureNode = (
     <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
   );
-  const descriptionNode = <DescriptionSection description={slot.description} slotId={slot.id} canEdit={canEdit} retryAfterSave={retryAfterSave} />;
+  const descriptionNode = <DescriptionSection description={slot.description} />;
   const firstCommentNode = (
-    <FirstCommentSection slotId={slot.id} firstComment={slot.firstComment} warnings={slot.commentWarnings} canEdit={canEdit} providers={providers} retryAfterSave={retryAfterSave} />
+    <FirstCommentSection firstComment={slot.firstComment} warnings={slot.commentWarnings} />
   );
   const metricsNode = slot.status === 'published'
     ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} />
@@ -340,45 +327,15 @@ export const SlotDetail = ({
       <PostIdSection postId={slot.id} />
     </details>
   );
-  const captionNode = (
+  const captionNode = editing ? (
+    <PostEditor slot={slot} providers={providers} onDone={() => setEditing(false)} />
+  ) : (
     <div className="mt-6" id="post-editor">
-      <p className="sr-only">{t('posts.titleLabel')}</p>
-      {editing ? (
-        <div className="mt-2">
-          <label className="sr-only" htmlFor="slot-title">{t('posts.titleLabel')}</label>
-          <textarea
-            id="slot-title"
-            value={titleDraft}
-            onChange={(event) => setTitleDraft(event.target.value)}
-            rows={3}
-            className="w-full rounded-xl border border-input px-3 py-2 text-sm text-primary focus:border-primary focus:outline-none"
-          />
-          <div className="mt-2 flex flex-wrap gap-2">
-            <SaveOrRetryButton
-              slotId={slot.id}
-              dirty={titleDraft.trim() !== (slot.title === null ? '' : slot.title).trim()}
-              retryAfterSave={retryAfterSave}
-              savePending={updateTitle.isPending}
-              saveDisabled={titleDraft.trim() === ''}
-              onSave={handleSave}
-              onDone={() => setEditing(false)}
-            />
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => { setEditing(false); setTitleDraft(slot.title ?? ''); }}
-              disabled={updateTitle.isPending}
-            >
-              {t('posts.cancel')}
-            </Button>
-          </div>
-        </div>
-      ) : (
-        <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-primary">
-          {slot.title ?? t('posts.unknownTitle')}
-        </h2>
-      )}
+      <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-primary">
+        {slot.title ?? t('posts.unknownTitle')}
+      </h2>
+      {descriptionNode}
+      {firstCommentNode}
     </div>
   );
 
@@ -403,10 +360,8 @@ export const SlotDetail = ({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0" data-testid="detail-main-column">
           {mediaNode}
-          {failureNode}
+          {!editing && failureNode}
           {captionNode}
-          {descriptionNode}
-          {firstCommentNode}
         </div>
         <aside className="min-w-0 space-y-4" data-testid="detail-rail">
           <div className="rounded-2xl bg-card p-4 [&>*:first-child]:mt-0">{accountsNode}</div>
@@ -426,21 +381,11 @@ export const SlotDetail = ({
 
       {(canEdit || canDelete) && (
         <div className="mt-8 flex flex-wrap items-center gap-2 border-t border-line pt-6">
-          {canEdit && !editing && (
-            <button
-              type="button"
-              onClick={() => setEditing(true)}
-              disabled={deleteSlot.isPending}
-              className="rounded-xl border border-input px-4 py-2 text-sm font-semibold text-primary hover:bg-background"
-            >
-              {t('posts.editTitle')}
-            </button>
-          )}
           {canDelete && (
             <button
               type="button"
               onClick={handleDelete}
-              disabled={deleteSlot.isPending || updateTitle.isPending || retrying}
+              disabled={deleteSlot.isPending || retrying}
               className={`rounded-xl px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50 ${
                 armed ? 'bg-destructive-hover' : 'bg-destructive hover:bg-destructive-hover'
               }`}

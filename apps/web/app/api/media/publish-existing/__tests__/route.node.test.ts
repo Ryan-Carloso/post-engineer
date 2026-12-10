@@ -272,8 +272,6 @@ function fakeSupabase(config: FakeConfig = {}) {
         result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
         result = { data: config.boundRows ?? config.socialRows ?? [], error: null };
-      } else if (this.table === 'api_key_persona_permissions') {
-        result = { data: config.permissionRows ?? [], error: null };
       } else {
         result = { data: null, error: null };
       }
