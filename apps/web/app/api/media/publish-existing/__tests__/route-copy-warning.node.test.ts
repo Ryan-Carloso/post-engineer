@@ -60,7 +60,7 @@ const COPY_WARNING = {
   similarPost: { id: 'slot-old', title: 'Porto walk', similarity: 0.82 },
 };
 
-function fakeSupabase(events: string[], permissionRows: Record<string, unknown>[] = []) {
+function fakeSupabase(events: string[]) {
   const insert = (table: string) =>
     vi.fn(() => {
       events.push(`insert:${table}`);
@@ -72,27 +72,24 @@ function fakeSupabase(events: string[], permissionRows: Record<string, unknown>[
         })),
       };
     });
-  const personaRead = {
-    select: vi.fn(() => personaRead),
-    eq: vi.fn(() => personaRead),
-    maybeSingle: vi.fn(async () => ({ data: { ai_label: false }, error: null })),
-  };
-  const permissionRead = {
-    select: vi.fn(() => permissionRead),
-    eq: vi.fn(() => permissionRead),
-    then: (resolve: (value: { data: unknown; error: unknown }) => void) =>
-      resolve({ data: permissionRows, error: null }),
+  const query = (table: string) => {
+    const builder: Record<string, unknown> = {};
+    builder.select = vi.fn(() => builder);
+    builder.eq = vi.fn(() => builder);
+    builder.in = vi.fn(() => builder);
+    builder.maybeSingle = vi.fn(async () => ({ data: { ai_label: false }, error: null }));
+    const rows: Record<string, unknown[]> = {
+      personas: [{ id: PERSONA_ID, user_id: USER_ID }],
+      persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],
+    };
+    builder.then = (resolve: (value: unknown) => void) =>
+      resolve({ data: rows[table] ?? [], error: null });
+    return builder;
   };
   return {
-    from: vi.fn((table: string) =>
-      table === 'api_key_persona_permissions'
-        ? permissionRead
-        : { insert: insert(table), select: personaRead.select },
-    ),
+    from: vi.fn((table: string) => ({ insert: insert(table), select: query(table).select })),
   };
 }
-
-const SCHEDULE_ROWS = [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create', 'videos:upload', 'schedule'] }];
 
 function body(mode: 'scheduled' | 'asap'): Record<string, unknown> {
   const publishAt = new Date(Date.now() + 48 * 60 * 60 * 1000);
@@ -110,6 +107,7 @@ function body(mode: 'scheduled' | 'asap'): Record<string, unknown> {
     },
     tags: ['porto'],
     privacyStatus: 'public',
+    firstComment: 'Link in bio',
     ...(mode === 'scheduled' ? { idempotencyKey: 'key-scheduled' } : {}),
   };
 }
@@ -177,7 +175,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
 
   it('hands the caller auth to the check so a scoped API key stays within its personas', async () => {
     authAs({ isApiKey: true, keyId: 'key-1', personaIds: [PERSONA_ID] });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events, SCHEDULE_ROWS) as never);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('scheduled'));
 
@@ -195,8 +193,8 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
   });
 
   it('passes the warning to the approval hold path', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', approvalMode: 'approval' });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events, SCHEDULE_ROWS) as never);
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'approval' });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));
 
@@ -217,8 +215,8 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
   });
 
   it('passes the warning to the approval-hold replay so a retry keeps it', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', approvalMode: 'approval' });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events, SCHEDULE_ROWS) as never);
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'approval' });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));
 

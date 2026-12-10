@@ -230,6 +230,7 @@ describe('uploadYouTubeVideo', () => {
         part: expect.arrayContaining(['snippet', 'status']),
         requestBody: metadata,
       }),
+      { timeout: 600_000 },
     );
   });
 });
@@ -247,6 +248,7 @@ describe('setYouTubeThumbnail', () => {
     await setYouTubeThumbnail(fakeAuth, 'yt-123', { buffer: bytes, contentType: 'image/jpeg' });
 
     expect(mockThumbSet).toHaveBeenCalledTimes(1);
+    expect(mockThumbSet.mock.calls[0][1]).toEqual({ timeout: 30_000 });
     const request = mockThumbSet.mock.calls[0][0] as { videoId: string; media: { mimeType: string; body: AsyncIterable<Buffer> } };
     expect(request.videoId).toBe('yt-123');
     expect(request.media.mimeType).toBe('image/jpeg');

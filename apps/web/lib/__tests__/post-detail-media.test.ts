@@ -116,6 +116,63 @@ describe('resolveSlotMedia', () => {
     expect(storageFrom).toHaveBeenCalledWith('uploads');
   });
 
+  it('signs the stored file of a failed upload slot while its media is retained', async () => {
+    const { service, storageFrom } = fakeService({
+      upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'ready' },
+    });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+      ...UPLOAD_ROW, status: 'failed', media_expires_at: '2030-01-01T00:00:00.000Z',
+    });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+    expect(storageFrom).toHaveBeenCalledWith('videos');
+  });
+
+  it('signs a scheduled image of a failed slot while its media is retained', async () => {
+    const { service, storageFrom } = fakeService({});
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+      media_kind: 'image',
+      media_ref: 'scheduled-media/user-1/pic.jpg',
+      media_content_type: 'image/jpeg',
+      status: 'failed',
+      media_expires_at: '2030-01-01T00:00:00.000Z',
+    });
+    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' });
+    expect(storageFrom).toHaveBeenCalledWith('uploads');
+  });
+
+  it('signs a claimed upload of a failed slot while its media is retained', async () => {
+    const { service } = fakeService({
+      upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'consumed' },
+    });
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+      ...UPLOAD_ROW, status: 'failed', media_expires_at: '2030-01-01T00:00:00.000Z',
+    });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+  });
+
+  it('returns no preview url for a failed slot past its media retention', async () => {
+    for (const mediaExpiresAt of ['2020-01-01T00:00:00.000Z', null]) {
+      const { service, createSignedUrl } = fakeService({});
+      const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
+        media_kind: 'image',
+        media_ref: 'scheduled-media/user-1/pic.jpg',
+        media_content_type: 'image/jpeg',
+        status: 'failed',
+        media_expires_at: mediaExpiresAt,
+      });
+      expect(media).toEqual({ kind: 'image', url: null, contentType: 'image/jpeg' });
+      expect(createSignedUrl).not.toHaveBeenCalled();
+    }
+  });
+
+  it('returns no preview url for an expired slot, whose media is gone', async () => {
+    const { service, from, createSignedUrl } = fakeService({});
+    const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'expired' });
+    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4' });
+    expect(from).not.toHaveBeenCalled();
+    expect(createSignedUrl).not.toHaveBeenCalled();
+  });
+
   it('returns no preview url for a published upload slot whose bytes were cleaned up', async () => {
     const { service, from } = fakeService({});
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'published' });
@@ -157,12 +214,31 @@ describe('resolveCustomThumbnailUrl', () => {
     ).resolves.toBe('https://signed.test/thumb.jpg');
   });
 
-  it('returns null for a published slot, whose thumbnail upload was consumed', async () => {
-    const { service, from } = fakeService({ upload: { ...OWNED_THUMB, status: 'consumed' } });
+  it('signs the custom thumbnail of a failed slot while its media is retained', async () => {
+    const { service } = fakeService({ upload: OWNED_THUMB, signedUrl: 'https://signed.test/thumb.jpg' });
     await expect(
-      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'published' }),
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'failed' }),
+    ).resolves.toBe('https://signed.test/thumb.jpg');
+  });
+
+  it('returns null for an expired slot, whose media is gone', async () => {
+    const { service, from, createSignedUrl } = fakeService({});
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'expired' }),
     ).resolves.toBeNull();
     expect(from).not.toHaveBeenCalled();
+    expect(createSignedUrl).not.toHaveBeenCalled();
+  });
+
+  it('signs the custom thumbnail of a published slot for the facade, even once consumed', async () => {
+    const { service, createSignedUrl } = fakeService({
+      upload: { ...OWNED_THUMB, status: 'consumed' },
+      signedUrl: 'https://signed.test/thumb.jpg',
+    });
+    await expect(
+      resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'published' }),
+    ).resolves.toBe('https://signed.test/thumb.jpg');
+    expect(createSignedUrl).toHaveBeenCalled();
   });
 
   it('returns null when the slot has no custom thumbnail', async () => {

@@ -114,19 +114,16 @@ export const setPromptPersonas = (
 ): Promise<PromptCall<z.output<typeof PromptPersonasResponseSchema>>> =>
   call(`${promptPath(slug)}/personas`, PromptPersonasResponseSchema, { method: 'PUT', body: { personaIds } });
 
+const PROMPT_FAILURE_KEYS = new Map<string, TranslationKey>([
+  ['PROMPT_SLUG_TAKEN', 'userPrompts.errorSlugTaken'],
+  ['VALIDATION_FAILED', 'userPrompts.errorValidation'],
+  ['PROMPT_VERSION_CONFLICT', 'userPrompts.errorVersionConflict'],
+  ['PROMPT_VERSION_NOT_FOUND', 'userPrompts.errorVersionNotFound'],
+]);
+
 export function promptFailureKey(failure: PromptCallFailure): TranslationKey {
-  switch (failure.code) {
-    case 'PROMPT_SLUG_TAKEN':
-      return 'userPrompts.errorSlugTaken';
-    case 'VALIDATION_FAILED':
-      return 'userPrompts.errorValidation';
-    case 'PROMPT_VERSION_CONFLICT':
-      return 'userPrompts.errorVersionConflict';
-    case 'PROMPT_VERSION_NOT_FOUND':
-      return 'userPrompts.errorVersionNotFound';
-    default:
-      break;
-  }
+  const byCode = failure.code === null ? undefined : PROMPT_FAILURE_KEYS.get(failure.code);
+  if (byCode !== undefined) return byCode;
   if (failure.status === 429) return 'userPrompts.errorRateLimited';
   if (failure.status === 403) return 'userPrompts.errorForbidden';
   return 'userPrompts.errorGeneric';

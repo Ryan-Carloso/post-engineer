@@ -205,7 +205,7 @@ export function buildPublishBody(
     publishing,
     idempotencyKey,
   };
-  if (plan.personaId !== null) body.personaId = plan.personaId;
+  body.personaId = plan.personaId;
   if (plan.tags !== undefined) body.tags = plan.tags;
   if (plan.privacyStatus !== undefined) body.privacyStatus = plan.privacyStatus;
   if (plan.caption !== null) body.caption = plan.caption;

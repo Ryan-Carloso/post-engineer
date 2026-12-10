@@ -75,7 +75,7 @@ const PLAN: SubmissionPlan = {
   tags: ['vlog'],
   privacyStatus: 'public',
   firstComment: null,
-  personaId: null,
+  personaId: 'persona-1',
   pinterestBoardId: null,
   schedule: null,
 };
@@ -105,6 +105,7 @@ describe('buildPublishBody', () => {
       title: 'A day in Lisbon',
       description: 'A short vlog.',
       publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['ch-1'] } },
+      personaId: 'persona-1',
       idempotencyKey: 'key-1',
       tags: ['vlog'],
       privacyStatus: 'public',
@@ -122,11 +123,12 @@ describe('buildPublishBody', () => {
       title: 'A day in Lisbon',
       description: 'A short vlog.',
       publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['ch-1'] } },
+      personaId: 'persona-1',
       idempotencyKey: 'key-1',
     });
     expect('tags' in body).toBe(false);
     expect('privacyStatus' in body).toBe(false);
-    expect('personaId' in body).toBe(false);
+    expect(body.personaId).toBe('persona-1');
     expect('caption' in body).toBe(false);
     expect('firstComment' in body).toBe(false);
   });

@@ -1,4 +1,4 @@
-import { isSocialProvider } from '@/lib/contracts/providers';
+import { META_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
@@ -27,11 +27,19 @@ export type PublishFn = (input: PublishContentInput) => Promise<PublishContentRe
 
 type PersistOutcomes = (outcomes: AccountOutcome[], fields: Record<string, unknown>) => Promise<void>;
 
+export interface StoredMediaRef {
+  bucket: 'videos' | 'uploads';
+  path: string;
+}
+
 export interface SlotMedia {
   name: string;
-  bytes: Uint8Array<ArrayBuffer> | Blob;
+  bytes: Uint8Array<ArrayBuffer> | Blob | null;
   contentType: string;
+  storageRef?: StoredMediaRef;
 }
+
+export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
 
 export interface ProviderFailure {
   provider: string;
@@ -74,9 +82,21 @@ function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | 
   const form = new FormData();
   for (const [name, value] of plan.fields) form.append(name, value);
   appendFirstComment(form, plan.provider, firstComment);
-  const fileField = plan.provider === 'instagram' ? 'file' : 'video';
-  form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
+  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
+    form.append('storedMediaPath', media.storageRef.path);
+    form.append('storedMediaBucket', media.storageRef.bucket);
+    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
+  } else {
+    if (media.bytes === null) {
+      throw new Error(`media bytes are required to publish to ${plan.provider}`);
+    }
+    const fileField = plan.provider === 'instagram' ? 'file' : 'video';
+    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
+  }
   if (plan.provider === 'youtube' && thumbnail !== null) {
+    if (thumbnail.bytes === null) {
+      throw new Error('thumbnail bytes are required to publish to youtube');
+    }
     form.append(THUMBNAIL_FIELD, new File([thumbnail.bytes], thumbnail.name, { type: thumbnail.contentType }));
   }
   return form;

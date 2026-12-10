@@ -87,7 +87,9 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     mediaKind: 'upload',
     uploadId: '33333333-3333-4333-8333-333333333333',
     accounts: ['UC1'],
+    personaId: PERSONA_ID,
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
@@ -114,6 +116,17 @@ describe('publish_existing schema', () => {
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap' })).success).toBe(false);
     expect(PublishExistingSchema.safeParse(args({ mode: 'asap', publishAt: undefined })).success).toBe(true);
     expect(PublishExistingSchema.safeParse(args({ publishAt: 'next friday' })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ firstComment: undefined })).success).toBe(true);
+    expect(PublishExistingSchema.safeParse(args({ firstComment: '   ' })).success).toBe(false);
+  });
+
+  it('requires a personaId uuid', () => {
+    const { personaId: _personaId, ...noPersona } = args();
+    const missing = PublishExistingSchema.safeParse(noPersona);
+    expect(missing.success).toBe(false);
+    expect(JSON.stringify(missing.error?.issues)).toContain('personaId');
+    expect(PublishExistingSchema.safeParse(args({ personaId: '  ' })).success).toBe(false);
+    expect(PublishExistingSchema.safeParse(args({ personaId: 'Maria' })).success).toBe(false);
   });
 
   it('rejects the old single-provider and start + times fields', () => {
@@ -127,7 +140,9 @@ describe('publish_existing client call', () => {
   const BASE: PublishExistingInput = {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
     accounts: { youtube: ['UC1'], instagram: ['ig-1'] },
+    personaId: PERSONA_ID,
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
@@ -141,6 +156,7 @@ describe('publish_existing client call', () => {
     expect(publishBody(request)).toEqual({
       media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
       title: 'T',
+      firstComment: 'First!',
       description: 'D',
       idempotencyKey: 'key-1',
       personaId: PERSONA_ID,
@@ -163,7 +179,7 @@ describe('publish_existing client call', () => {
     const body = publishBody(request);
     expect(body.publishing).not.toHaveProperty('schedule');
     expect(body.publishing).not.toHaveProperty('pinterestBoardId');
-    for (const field of ['personaId', 'tags', 'privacyStatus', 'caption']) expect(body).not.toHaveProperty(field);
+    for (const field of ['tags', 'privacyStatus', 'caption']) expect(body).not.toHaveProperty(field);
   });
 
   it('keeps a dead-account warning and drops a malformed one', async () => {
@@ -310,6 +326,14 @@ describe('publish_existing tool handler', () => {
     expect(text).not.toMatch(/invalid_credentials|OAuthException|Unauthorized/);
   });
 
+  it('fails fast without a first comment when a target network posts one', async () => {
+    const { client, request } = fakeClient(async () => ASAP_REPLY);
+    const response = await handlePublishExisting(client, args({ firstComment: undefined }));
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('firstComment is required');
+    expect(request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
+  });
+
   it('stops before publishing when an account reference matches nothing', async () => {
     const { client, request } = fakeClient(async () => ASAP_REPLY);
     const response = await handlePublishExisting(client, args({ accounts: ['nobody'] }));
@@ -327,10 +351,8 @@ describe('publish_existing tool handler', () => {
     expect(textOf(response)).toContain("Resolved: the persona's bound accounts: youtube (UC1); instagram (ig-2).");
   });
 
-  it('asks where to publish with neither accounts nor a persona, or a persona with none bound', async () => {
+  it('asks where to publish when the persona has no bound accounts and none are given', async () => {
     const none = fakeClient(async () => SCHEDULED_REPLY);
-    const noTarget = await handlePublishExisting(none.client, args({ accounts: undefined }));
-    expect(textOf(noTarget)).toContain('say where to publish');
     const unbound = await handlePublishExisting(none.client, args({ accounts: undefined, personaId: PERSONA_ID }));
     expect(textOf(unbound)).toContain('the persona has no bound publishing accounts');
     expect(none.request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
@@ -493,7 +515,8 @@ describe('publish_existing tool on both transports', () => {
     const { client, request } = fakeClient(async () => SCHEDULED_REPLY);
     const mcp = await connect(client, 'http');
     try {
-      const called = await mcp.callTool({ name: 'publish_video', arguments: { action: 'publish_existing', ...args() } });
+      const { personaId: _personaId, ...rest } = args();
+      const called = await mcp.callTool({ name: 'publish_video', arguments: { action: 'publish_existing', persona: PERSONA_ID, ...rest } });
       expect(called.isError).toBeFalsy();
       expect(publishBody(request).publishing).toMatchObject({ providers: ['youtube'] });
     } finally {
@@ -519,7 +542,9 @@ describe('publish_existing first comment', () => {
   const BASE: PublishExistingInput = {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
     accounts: { youtube: ['UC1'], instagram: ['ig-1'] },
+    personaId: PERSONA_ID,
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',
@@ -527,13 +552,10 @@ describe('publish_existing first comment', () => {
     idempotencyKey: 'key-1',
   };
 
-  it('sends the first comment in the request body, and omits it when unset', async () => {
+  it('sends the first comment in the request body', async () => {
     const withComment = fakeClient(async () => SCHEDULED_REPLY);
     await publishExisting(withComment.client, { ...BASE, firstComment: 'Link in bio' });
     expect(publishBody(withComment.request).firstComment).toBe('Link in bio');
-    const without = fakeClient(async () => SCHEDULED_REPLY);
-    await publishExisting(without.client, BASE);
-    expect(publishBody(without.request)).not.toHaveProperty('firstComment');
   });
 
   it('passes the first comment from the tool arguments to the API', async () => {
@@ -569,7 +591,9 @@ describe('publish_existing thumbnail', () => {
   const BASE_INPUT: PublishExistingInput = {
     media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
     accounts: { youtube: ['UC1'] },
+    personaId: PERSONA_ID,
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     publishAt: '2026-12-01T20:00:00',

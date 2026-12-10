@@ -9,6 +9,8 @@ import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { validateScheduleWindow } from '@/lib/schedule-window';
 import { hasExplicitOffset } from '@/lib/timezone';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
+import { isCommentProvider } from '@/lib/contracts/providers';
+import { isSlotMutable } from '@/lib/contracts/slot-lifecycle';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { assertAccessActive } from '@/lib/access';
@@ -85,8 +87,7 @@ async function deleteHandler(
   if ('error' in owned) return owned.error;
   const slot = owned.slot;
 
-  const DELETABLE_STATUSES = new Set(['ready', 'failed', 'expired', 'awaiting_approval']);
-  if (!DELETABLE_STATUSES.has(slot.status)) {
+  if (!isSlotMutable(slot.status)) {
     return notDeletable(slot.status);
   }
 
@@ -114,13 +115,99 @@ async function deleteHandler(
   return NextResponse.json({ success: true });
 }
 
+type TextFieldResult = { ok: true; text: string } | { ok: false; error: string };
+
+function parseTextField(raw: unknown, field: string, maxLength: number): TextFieldResult | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string' || raw.trim() === '') return { ok: false, error: `${field} must be a non-empty string.` };
+  const text = raw.trim();
+  if (text.length > maxLength) return { ok: false, error: `${field} must be at most ${maxLength} characters.` };
+  return { ok: true, text };
+}
+
+type SlotAtResult = { ok: true; isoSlotAt: string } | { ok: false; status: number; error: string };
+
+function parseSlotAt(raw: unknown, publishMode: string): SlotAtResult | undefined {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string') return { ok: false, status: 400, error: 'slotAt must be an ISO date string.' };
+  if (!hasExplicitOffset(raw)) {
+    return { ok: false, status: 400, error: 'slotAt must carry an explicit timezone offset (Z or ±hh:mm).' };
+  }
+  if (publishMode === 'asap') {
+    return { ok: false, status: 409, error: 'An ASAP post has no scheduled time to move.' };
+  }
+  const window = validateScheduleWindow(raw);
+  if (!window.ok) return { ok: false, status: 400, error: window.error };
+  return { ok: true, isoSlotAt: new Date(raw).toISOString() };
+}
+
+type SlotUpdatePatch = {
+  title?: string;
+  description?: string;
+  slot_at?: string;
+  first_comment?: string | null;
+  status?: 'ready';
+  error?: null;
+  publish_attempts?: number;
+  media_claimed_at?: null;
+  media_expires_at?: null;
+  publish_not_before?: null;
+};
+
+type PatchableStatus = 'awaiting_approval' | 'failed' | 'expired' | 'ready';
+
+function patchAllowedStatuses(status: string): PatchableStatus[] {
+  if (status === 'awaiting_approval') return ['awaiting_approval'];
+  if (status === 'failed' || status === 'expired') return [status];
+  return ['ready'];
+}
+
+function applySlotAtPatch(
+  slot: OwnedSlot['slot'],
+  patch: SlotUpdatePatch,
+  slotAt: string,
+): NextResponse | null {
+  if (slot.status === 'expired') {
+    return apiErrorResponse(409, 'An expired post needs new media before it can be scheduled again.', {
+      route: 'PATCH /api/schedule/slots',
+      metadata: { status: slot.status },
+    });
+  }
+  if (slot.status === 'failed') {
+    const expiresAt = slot.media_expires_at;
+    const expires = expiresAt === null ? Number.NaN : Date.parse(expiresAt);
+    if (!Number.isFinite(expires) || expires <= Date.now()) {
+      return apiErrorResponse(409, 'This post has no media left: upload new media before scheduling it again.', {
+        route: 'PATCH /api/schedule/slots',
+        metadata: { status: slot.status },
+      });
+    }
+  }
+  patch.slot_at = slotAt;
+  if (slot.status !== 'failed') return null;
+  patch.status = 'ready';
+  patch.error = null;
+  patch.publish_attempts = 0;
+  patch.media_claimed_at = null;
+  patch.media_expires_at = null;
+  patch.publish_not_before = null;
+  return null;
+}
+
 async function updateSlotPatch(
   owned: OwnedSlot,
   userId: string,
-  patch: { title?: string; slot_at?: string; first_comment?: string | null },
+  patch: SlotUpdatePatch,
 ): Promise<NextResponse | null> {
   const serviceClient = createSupabaseServiceClient();
-  const planFailure = await validateOwnedSlotPlan(serviceClient, owned, 'PATCH /api/schedule/slots', patch.title);
+  const planFailure = await validateOwnedSlotPlan(
+    serviceClient,
+    owned,
+    'PATCH /api/schedule/slots',
+    patch.title,
+    undefined,
+    patch.description,
+  );
   if (planFailure !== null) return planFailure;
 
   const { error: updateError } = await serviceClient
@@ -128,7 +215,7 @@ async function updateSlotPatch(
     .update(patch)
     .eq('id', owned.slot.id)
     .eq('user_id', userId)
-    .in('status', owned.slot.status === 'awaiting_approval' ? ['awaiting_approval'] : ['ready'])
+    .in('status', patchAllowedStatuses(owned.slot.status))
     .select('id')
     .single();
   if (updateError) {
@@ -146,6 +233,25 @@ async function updateSlotPatch(
   return null;
 }
 
+function parseFirstCommentPatch(
+  owned: OwnedSlot,
+  rawFirstComment: unknown,
+): { firstComment: string | null } | { error: NextResponse } {
+  const checked = checkFirstComment(rawFirstComment);
+  if (!checked.ok) {
+    return { error: apiErrorResponse(400, checked.error, { route: 'PATCH /api/schedule/slots', field: 'firstComment' }) };
+  }
+  if (checked.value === null && owned.schedule.providers?.some((provider) => isCommentProvider(provider)) === true) {
+    return {
+      error: apiErrorResponse(400, 'firstComment is required: the selected networks post a first comment.', {
+        route: 'PATCH /api/schedule/slots',
+        field: 'firstComment',
+      }),
+    };
+  }
+  return { firstComment: checked.value };
+}
+
 async function patchHandler(
   request: Request,
   context: SlotRouteContext,
@@ -158,9 +264,8 @@ async function patchHandler(
   if ('error' in owned) return owned.error;
   const { slot, publishMode } = owned;
 
-  const EDITABLE_STATUSES = new Set(['ready', 'awaiting_approval']);
-  if (!EDITABLE_STATUSES.has(slot.status)) {
-    return apiErrorResponse(409, 'Only a ready or awaiting-approval slot can be edited.', {
+  if (!isSlotMutable(slot.status)) {
+    return apiErrorResponse(409, 'This slot cannot be edited in its current state.', {
       route: 'PATCH /api/schedule/slots',
       metadata: { status: slot.status },
     });
@@ -175,70 +280,52 @@ async function patchHandler(
     });
   }
   const rawTitle = (body as { title?: unknown } | null)?.title;
+  const rawDescription = (body as { description?: unknown } | null)?.description;
   const rawSlotAt = (body as { slotAt?: unknown } | null)?.slotAt;
   const rawFirstComment = (body as { firstComment?: unknown } | null)?.firstComment;
-  if (rawTitle === undefined && rawSlotAt === undefined && rawFirstComment === undefined) {
-    return apiErrorResponse(400, 'Provide title, slotAt or firstComment to update.', {
+  if (rawTitle === undefined && rawDescription === undefined && rawSlotAt === undefined && rawFirstComment === undefined) {
+    return apiErrorResponse(400, 'Provide title, description, slotAt or firstComment to update.', {
       route: 'PATCH /api/schedule/slots',
     });
   }
-  if (slot.status === 'awaiting_approval' && (rawTitle !== undefined || rawFirstComment !== undefined)) {
+  if (slot.status === 'awaiting_approval' && (rawTitle !== undefined || rawDescription !== undefined || rawFirstComment !== undefined)) {
     return apiErrorResponse(409, 'An awaiting-approval slot can only move its scheduled time.', {
       route: 'PATCH /api/schedule/slots',
       metadata: { status: slot.status },
     });
   }
-  const patch: { title?: string; slot_at?: string; first_comment?: string | null } = {};
+  const patch: SlotUpdatePatch = {};
   let firstComment: string | null | undefined;
   if (rawFirstComment !== undefined) {
-    const checked = checkFirstComment(rawFirstComment);
-    if (!checked.ok) {
-      return apiErrorResponse(400, checked.error, { route: 'PATCH /api/schedule/slots' });
-    }
-    firstComment = checked.value;
+    const parsed = parseFirstCommentPatch(owned, rawFirstComment);
+    if ('error' in parsed) return parsed.error;
+    firstComment = parsed.firstComment;
     patch.first_comment = firstComment;
   }
   if (rawSlotAt !== undefined) {
     const blocked = await assertAccessActive(auth.userId, { route: 'PATCH /api/schedule/slots' });
     if (blocked) return blocked;
   }
-  let title: string | undefined;
-  if (rawTitle !== undefined) {
-    if (typeof rawTitle !== 'string' || rawTitle.trim() === '') {
-      return apiErrorResponse(400, 'title must be a non-empty string.', {
-        route: 'PATCH /api/schedule/slots',
-      });
-    }
-    title = rawTitle.trim();
-    patch.title = title;
+  const parsedDescription = parseTextField(rawDescription, 'description', 5000);
+  if (parsedDescription !== undefined && !parsedDescription.ok) {
+    return apiErrorResponse(400, parsedDescription.error, { route: 'PATCH /api/schedule/slots' });
   }
-  let slotAt: string | undefined;
-  if (rawSlotAt !== undefined) {
-    if (typeof rawSlotAt !== 'string') {
-      return apiErrorResponse(400, 'slotAt must be an ISO date string.', {
-        route: 'PATCH /api/schedule/slots',
-      });
-    }
-    if (!hasExplicitOffset(rawSlotAt)) {
-      return apiErrorResponse(
-        400,
-        'slotAt must carry an explicit timezone offset (Z or ±hh:mm).',
-        { route: 'PATCH /api/schedule/slots' },
-      );
-    }
-    if (publishMode === 'asap') {
-      return apiErrorResponse(409, 'An ASAP post has no scheduled time to move.', {
-        route: 'PATCH /api/schedule/slots',
-      });
-    }
-    const window = validateScheduleWindow(rawSlotAt);
-    if (!window.ok) {
-      return apiErrorResponse(400, window.error, {
-        route: 'PATCH /api/schedule/slots',
-      });
-    }
-    slotAt = new Date(rawSlotAt).toISOString();
-    patch.slot_at = slotAt;
+  const description = parsedDescription?.text;
+  if (description !== undefined) patch.description = description;
+  const parsedTitle = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
+  if (parsedTitle !== undefined && !parsedTitle.ok) {
+    return apiErrorResponse(400, parsedTitle.error, { route: 'PATCH /api/schedule/slots' });
+  }
+  const title = parsedTitle?.text;
+  if (title !== undefined) patch.title = title;
+  const parsedSlotAt = parseSlotAt(rawSlotAt, publishMode);
+  if (parsedSlotAt !== undefined && !parsedSlotAt.ok) {
+    return apiErrorResponse(parsedSlotAt.status, parsedSlotAt.error, { route: 'PATCH /api/schedule/slots' });
+  }
+  const slotAt = parsedSlotAt?.isoSlotAt;
+  if (slotAt !== undefined) {
+    const slotAtFailure = applySlotAtPatch(slot, patch, slotAt);
+    if (slotAtFailure !== null) return slotAtFailure;
   }
 
   const updateFailure = await updateSlotPatch(owned, auth.userId, patch);
@@ -247,6 +334,7 @@ async function patchHandler(
   return NextResponse.json({
     success: true,
     ...(title !== undefined ? { title } : {}),
+    ...(description !== undefined ? { description } : {}),
     ...(slotAt !== undefined ? { slotAt } : {}),
     ...(firstComment !== undefined ? { firstComment } : {}),
   });

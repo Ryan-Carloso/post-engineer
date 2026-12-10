@@ -1,20 +1,11 @@
 import { HttpStatusError } from '@/lib/errors';
+import { SLOT_STATUSES, type SlotStatus } from '@/lib/contracts/slot-lifecycle';
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
 import { narrowSlotMedia, type SlotMedia } from '@/lib/slot-detail';
 
-export const SCHEDULED_POST_STATUSES = [
-  'pending',
-  'generating',
-  'ready',
-  'awaiting_approval',
-  'publishing',
-  'published',
-  'failed',
-  'expired',
-  'cancelled',
-] as const;
+export const SCHEDULED_POST_STATUSES = SLOT_STATUSES;
 
-type ScheduledPostStatus = (typeof SCHEDULED_POST_STATUSES)[number];
+type ScheduledPostStatus = SlotStatus;
 
 export interface ScheduledSlot {
   id: string;

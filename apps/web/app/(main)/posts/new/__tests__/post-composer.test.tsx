@@ -111,6 +111,10 @@ function fillText(): void {
   fireEvent.change(screen.getByLabelText('composer.descriptionLabel'), {
     target: { value: 'A short vlog.' },
   });
+  const firstComment = screen.queryByLabelText('composer.firstCommentLabel');
+  if (firstComment !== null) {
+    fireEvent.change(firstComment, { target: { value: 'First!' } });
+  }
 }
 
 function fillTags(): void {
@@ -121,6 +125,10 @@ function fillTags(): void {
 
 function pickAccount(): void {
   fireEvent.click(screen.getByTestId('account-card-select'));
+}
+
+async function choosePersona(): Promise<void> {
+  await chooseOption('composer.personaLabel', 'Ana');
 }
 
 beforeEach(() => {
@@ -138,7 +146,14 @@ beforeEach(() => {
     isLoading: false,
     isError: false,
   } as never);
-  vi.mocked(usePersonaListQuery).mockReturnValue({ data: [], isLoading: false } as never);
+  const bound = emptyPersonaDefaultAccounts();
+  bound.youtube = ['ch-1'];
+  bound.instagram = ['ig-1'];
+  bound.pinterest = ['pin-1'];
+  vi.mocked(usePersonaListQuery).mockReturnValue({
+    data: [{ id: 'persona-1', name: 'Ana', createdAt: '2026-01-01T00:00:00Z', aiLabel: false, boundAccounts: bound }],
+    isLoading: false,
+  } as never);
   vi.mocked(usePinterestBoardsQuery).mockReturnValue({
     data: [],
     isLoading: false,
@@ -168,6 +183,17 @@ describe('PostComposer', () => {
     expect(uploadMediaFile).not.toHaveBeenCalled();
   });
 
+  it('blocks the submit without a persona', () => {
+    render(<PostComposer />, { wrapper: wrapper() });
+    chooseVideo();
+    pickAccount();
+    fillText();
+    fireEvent.click(screen.getByTestId('composer-submit'));
+    expect(screen.getByText('composer.validationPersona')).toBeInTheDocument();
+    expect(uploadMediaFile).not.toHaveBeenCalled();
+    expect(publishExisting).not.toHaveBeenCalled();
+  });
+
   it('uploads the video and publishes it now to the selected account', async () => {
     vi.mocked(publishExisting).mockResolvedValue({
       mode: 'asap',
@@ -184,7 +210,7 @@ describe('PostComposer', () => {
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
     fireEvent.click(screen.getByRole('radio', { name: 'composer.modeAsap' }));
-    pickAccount();
+    await choosePersona();
     fillText();
     fillTags();
     fireEvent.click(screen.getByTestId('composer-submit'));
@@ -215,7 +241,7 @@ describe('PostComposer', () => {
     });
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
 
@@ -244,7 +270,7 @@ describe('PostComposer', () => {
     const invalidate = vi.spyOn(client, 'invalidateQueries');
     render(<PostComposer />, { wrapper: wrapper(client) });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
 
@@ -400,7 +426,7 @@ describe('PostComposer', () => {
     vi.mocked(uploadMediaFile).mockRejectedValue(new Error('mint failed'));
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(screen.getByTestId('composer-error')).toBeInTheDocument());
@@ -415,7 +441,7 @@ describe('PostComposer', () => {
     );
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(screen.getByTestId('composer-error')).toBeInTheDocument());
@@ -435,7 +461,7 @@ describe('PostComposer', () => {
       });
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(screen.getByTestId('composer-error')).toBeInTheDocument());
@@ -453,7 +479,7 @@ describe('PostComposer', () => {
     );
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(screen.getByText('composer.validationSchedule')).toBeInTheDocument());
@@ -466,7 +492,7 @@ describe('PostComposer', () => {
     );
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
-    pickAccount();
+    await choosePersona();
     fillText();
     fireEvent.click(screen.getByTestId('composer-submit'));
     await waitFor(() => expect(screen.getByText('composer.validationTimezone')).toBeInTheDocument());
@@ -488,7 +514,7 @@ describe('PostComposer', () => {
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
     fireEvent.click(screen.getByRole('radio', { name: 'composer.modeAsap' }));
-    pickAccount();
+    await choosePersona();
     fillText();
     fillTags();
     fireEvent.click(screen.getByTestId('composer-submit'));
@@ -536,7 +562,7 @@ describe('PostComposer', () => {
     render(<PostComposer />, { wrapper: wrapper() });
     chooseVideo();
     fireEvent.click(screen.getByRole('radio', { name: 'composer.modeAsap' }));
-    pickAccount();
+    await choosePersona();
     fillText();
     fillTags();
     fireEvent.click(screen.getByTestId('composer-submit'));

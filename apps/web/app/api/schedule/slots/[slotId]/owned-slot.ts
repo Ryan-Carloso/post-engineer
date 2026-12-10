@@ -3,6 +3,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { isPersonaAllowed } from '@/lib/api-keys';
+import { canStartOperation, reachableByOperation } from '@/lib/contracts/slot-lifecycle';
 import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
@@ -21,6 +22,7 @@ interface SlotRow {
   media_ref: string | null;
   media_kind: string | null;
   media_content_type: string | null;
+  media_expires_at: string | null;
   first_comment: string | null;
   youtube_tags: string[] | null;
   youtube_privacy: string | null;
@@ -52,7 +54,7 @@ export async function loadOwnedSlot(
 ): Promise<OwnedSlot | { error: NextResponse }> {
   const { data: slot, error } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, status, title, description, slot_at, media_ref, media_kind, media_content_type, first_comment, youtube_tags, youtube_privacy, thumbnail_upload_id, script_id')
+    .select('id, schedule_id, status, title, description, slot_at, media_ref, media_kind, media_content_type, media_expires_at, first_comment, youtube_tags, youtube_privacy, thumbnail_upload_id, script_id')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -102,11 +104,18 @@ export interface SlotRouteContext {
   params: Promise<{ slotId: string }>;
 }
 
-export function notAwaitingApproval(route: string, verb: 'approved' | 'rejected', status: string): NextResponse {
-  return apiErrorResponse(409, `Only an awaiting-approval slot can be ${verb}.`, {
+const APPROVAL_VERB = { approve: 'approved', reject: 'rejected' } as const;
+
+export function notAwaitingApproval(
+  route: string,
+  operation: 'approve' | 'reject',
+  status: string,
+): NextResponse {
+  return apiErrorResponse(409, `Only an awaiting-approval slot can be ${APPROVAL_VERB[operation]}.`, {
     route,
     code: ERROR_CODES.SLOT_NOT_AWAITING_APPROVAL,
     metadata: { status },
+    extra: { status, reachableByOperation: reachableByOperation(status) },
   });
 }
 
@@ -115,7 +124,7 @@ export async function loadAwaitingApprovalSlot(
   userId: string,
   personaScope: readonly string[] | null,
   route: string,
-  verb: 'approved' | 'rejected',
+  operation: 'approve' | 'reject',
 ): Promise<OwnedSlot | { error: NextResponse }> {
   const supabase = await createSupabaseServerClient();
   const resolvedSlotId = resolveSlotUuid((await context.params).slotId);
@@ -124,7 +133,9 @@ export async function loadAwaitingApprovalSlot(
   }
   const owned = await loadOwnedSlot(supabase, resolvedSlotId, userId, personaScope);
   if ('error' in owned) return owned;
-  if (owned.slot.status !== 'awaiting_approval') return { error: notAwaitingApproval(route, verb, owned.slot.status) };
+  if (!canStartOperation(operation, owned.slot.status)) {
+    return { error: notAwaitingApproval(route, operation, owned.slot.status) };
+  }
   return owned;
 }
 
@@ -144,11 +155,22 @@ export async function validateOwnedSlotPlan(
   owned: OwnedSlot,
   route: string,
   titleOverride?: string,
+  mediaOverride?: { mediaKind: string; mediaRef: string },
+  descriptionOverride?: string,
 ): Promise<NextResponse | null> {
   try {
+    const storedDescription = owned.slot.description;
+    const description = descriptionOverride === undefined ? storedDescription : descriptionOverride;
     await validateStoredPublishSlot(
       supabase,
-      { ...owned.slot, title: titleOverride ?? owned.slot.title },
+      {
+        ...owned.slot,
+        title: titleOverride ?? owned.slot.title,
+        description,
+        ...(mediaOverride === undefined
+          ? {}
+          : { media_kind: mediaOverride.mediaKind, media_ref: mediaOverride.mediaRef }),
+      },
       owned.schedule,
     );
     return null;

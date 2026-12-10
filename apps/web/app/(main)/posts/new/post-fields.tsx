@@ -55,6 +55,7 @@ export function PostFields({
   const pinterest = providers.includes('pinterest');
   const caption = providers.some((provider) => !isTitleProvider(provider));
   const firstComment = providers.some(isCommentProvider);
+  const firstCommentIssue = issueFor('firstComment');
 
   return (
     <section className="rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6" data-testid="composer-fields">
@@ -200,6 +201,9 @@ export function PostFields({
               className={INPUT_CLASS}
             />
             <p className="mt-1 text-[11px] text-muted-text">{t('composer.firstCommentHint')}</p>
+            {firstCommentIssue !== null && (
+              <InlineFieldError message={firstCommentIssue} />
+            )}
           </div>
         ) : null}
       </div>

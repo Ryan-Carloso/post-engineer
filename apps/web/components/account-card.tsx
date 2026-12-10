@@ -25,6 +25,7 @@ export interface AccountCardProps {
   onDisconnect?: () => void;
   error?: boolean;
   onReconnect?: () => void;
+  fullName?: boolean;
 }
 
 const ACCOUNT_LABEL_MIN_WIDTH_PX = 88;
@@ -50,6 +51,7 @@ export default function AccountCard({
   onDisconnect,
   error = false,
   onReconnect,
+  fullName = false,
 }: AccountCardProps) {
   const [thumbnailFailed, setThumbnailFailed] = useState(false);
   const cardRef = useRef<HTMLElement>(null);
@@ -129,15 +131,7 @@ export default function AccountCard({
       <div className="min-w-0 flex-1 leading-tight">
         <div className="flex items-center gap-2">
           <span role="img" className={cn('size-2 shrink-0 rounded-full', error ? 'bg-destructive' : 'bg-emerald-500')} aria-label={error ? t('accounts.tokenInvalid') : t('accounts.connectedAccount')} />
-          <h3
-            data-ui-diff-mask=""
-            ref={labelRef}
-            title={shownLabel}
-            style={{ minWidth: ACCOUNT_LABEL_MIN_WIDTH_PX }}
-            className="truncate text-sm font-semibold text-ink"
-          >
-            {shownLabel}
-          </h3>
+          <AccountLabel label={shownLabel} fullName={fullName} labelRef={labelRef} />
         </div>
         {error ? (
           <p ref={secondaryRef} data-ui-diff-mask="" className="mt-1 truncate text-xs text-destructive">{t('accounts.tokenInvalid')}</p>
@@ -236,3 +230,26 @@ const AccountAvatar = ({
     />
   );
 };
+
+function AccountLabel({
+  label,
+  fullName,
+  labelRef,
+}: {
+  label: string;
+  fullName: boolean;
+  labelRef: React.RefObject<HTMLHeadingElement | null>;
+}) {
+  const className = fullName ? 'text-sm font-semibold wrap-break-word text-ink' : 'truncate text-sm font-semibold text-ink';
+  return (
+    <h3
+      data-ui-diff-mask=""
+      ref={labelRef}
+      title={label}
+      style={fullName ? undefined : { minWidth: ACCOUNT_LABEL_MIN_WIDTH_PX }}
+      className={className}
+    >
+      {label}
+    </h3>
+  );
+}

@@ -5,11 +5,7 @@ import { groupAccountsByProvider, PostAccountsSection } from '../post-accounts-s
 import type { AccountCardData } from '../account-cards';
 
 vi.mock('@/lib/i18n/provider', () => ({
-  useI18n: () => ({ t: (key: string) => key, locale: 'pt', setLocale: vi.fn() }),
-}));
-
-vi.mock('@/lib/account-card-telemetry', () => ({
-  reportAccountCardDisplay: vi.fn(),
+  useI18n: () => ({ t: (key: string, vars?: Record<string, string>) => vars?.provider ? `${key}|${vars.provider}` : key, locale: 'pt', setLocale: vi.fn() }),
 }));
 
 const LUNA_ACCOUNTS: AccountCardData[] = [
@@ -52,7 +48,6 @@ describe('PostAccountsSection', () => {
     expect(within(instagram).getByRole('heading', { name: 'accounts.instagramLabel' })).toBeInTheDocument();
     expect(within(instagram).getByTestId('provider-brand-instagram')).toBeInTheDocument();
     expect(within(instagram).getByText('@luna.summer9')).toBeInTheDocument();
-    expect(within(instagram).getByText('(1)')).toBeInTheDocument();
 
     const threads = screen.getByRole('group', { name: 'accounts.threadsLabel' });
     expect(within(threads).getByTestId('provider-brand-threads')).toBeInTheDocument();
@@ -60,4 +55,30 @@ describe('PostAccountsSection', () => {
     expect(within(threads).queryByTestId('provider-brand-instagram')).toBeNull();
   });
 
+});
+
+describe('PostAccountsSection publish links', () => {
+  it('shows provider and full channel name, link lives in the actions card', () => {
+    render(
+      <PostAccountsSection
+        accounts={[{ id: 'ch-1', type: 'youtube', name: 'Projeto Europa' }]}
+        publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'ch-1' }]}
+      />,
+    );
+    expect(screen.queryByRole('link')).toBeNull();
+    const name = screen.getByText('Projeto Europa');
+    expect(name.className).not.toContain('truncate');
+    expect(name.className).toContain('wrap-break-word');
+    expect(screen.getAllByRole('group')).toHaveLength(1);
+  });
+
+  it('keeps a provider group for an unmatched publish link', () => {
+    render(
+      <PostAccountsSection
+        accounts={[]}
+        publishLinks={[{ provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc', accountId: 'gone' }]}
+      />,
+    );
+    expect(screen.getByRole('group', { name: 'accounts.youtubeLabel' })).toBeInTheDocument();
+  });
 });

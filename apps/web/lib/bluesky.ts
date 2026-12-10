@@ -1,3 +1,5 @@
+import { TIMEOUT_CONFIG, withTimeout } from './timeout';
+
 type AtpLoginResponse = {
   success: boolean;
   data?: {
@@ -39,11 +41,11 @@ type AtpAgentLike = {
   login: (args: { identifier: string; password: string }) => Promise<AtpLoginResponse>;
 };
 
-async function createAtpAgent(service: string): Promise<AtpAgentLike> {
+async function createAtpAgent(service: string, fetchImpl?: typeof fetch): Promise<AtpAgentLike> {
   const mod = (await import('@atproto/api')) as {
-    AtpAgent: new (args: { service: string }) => AtpAgentLike;
+    AtpAgent: new (args: { service: string; fetch?: typeof fetch }) => AtpAgentLike;
   };
-  return new mod.AtpAgent({ service });
+  return new mod.AtpAgent(fetchImpl === undefined ? { service } : { service, fetch: fetchImpl });
 }
 
 export const BLUESKY_CAPTION_MAX_GRAPHEMES = 300;
@@ -134,12 +136,28 @@ export async function loginToBlueskySession(
   handle: string,
   appPassword: string,
 ): Promise<BlueskySession> {
-  const agent = await createAtpAgent('https://bsky.social');
+  const loginAbort = new AbortController();
+  const agent = await createAtpAgent(
+    'https://bsky.social',
+    (input, init) => {
+      const requestSignal = input instanceof Request ? input.signal : undefined;
+      const callerSignals = [init?.signal, requestSignal].filter(
+        (candidate): candidate is AbortSignal => candidate !== undefined && candidate !== null,
+      );
+      return fetch(input, {
+        ...init,
+        signal: AbortSignal.any([...callerSignals, loginAbort.signal]),
+      });
+    },
+  );
   try {
-    const response = await agent.login({
-      identifier: handle,
-      password: appPassword,
-    });
+    const response = await withTimeout(
+      agent.login({
+        identifier: handle,
+        password: appPassword,
+      }),
+      { timeoutMs: TIMEOUT_CONFIG.CONNECTION_TIMEOUT, abortController: loginAbort },
+    );
     if (!response.success || !response.data?.did || !response.data.accessJwt) {
       throw new BlueskyError('invalid_credentials', 'Bluesky login failed.');
     }

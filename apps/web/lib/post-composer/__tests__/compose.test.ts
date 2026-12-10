@@ -22,9 +22,11 @@ function draft(overrides: Partial<ComposerDraft> = {}): ComposerDraft {
   return {
     ...createDraft('Europe/Lisbon'),
     mediaKind: 'video',
+    personaId: 'persona-1',
     accounts: { youtube: ['ch-1'] },
     title: 'A day in Lisbon',
     description: 'A short vlog about the city.',
+    firstComment: 'First!',
     tags: 'vlog, lisbon',
     mode: 'scheduled',
     publishAt: '2026-12-02T20:00',
@@ -301,16 +303,37 @@ describe('post-composer compose', () => {
     expect(result.plan.firstComment).toBe('First!');
     expect(result.plan.privacyStatus).toBeUndefined();
     expect(result.plan.pinterestBoardId).toBeNull();
-    expect(result.plan.personaId).toBeNull();
+    expect(result.plan.personaId).toBe('persona-1');
     expect(result.plan.schedule).toBeNull();
   });
 
-  it('keeps caption and first comment null when blank', () => {
-    const result = build({ mode: 'asap', caption: '   ', firstComment: '' });
+  it('keeps caption null when blank', () => {
+    const result = build({ mode: 'asap', caption: '   ' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.plan.caption).toBeNull();
-    expect(result.plan.firstComment).toBeNull();
+    expect(result.plan.firstComment).toBe('First!');
+  });
+
+  it('fails fast without a persona', () => {
+    const result = build({ personaId: null });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toContainEqual({ field: 'persona', key: 'composer.validationPersona' });
+    }
+  });
+
+  it('fails fast without a first comment on a comment network', () => {
+    const result = build({ mode: 'asap', firstComment: '   ' });
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.issues).toContainEqual({ field: 'firstComment', key: 'composer.validationFirstComment' });
+    }
+  });
+
+  it('does not require a first comment when no selected network takes one', () => {
+    const result = build({ accounts: { fanvue: ['f-1'] }, firstComment: '', mode: 'asap' });
+    expect(result.ok).toBe(true);
   });
 
   it('resolves no content type for a file without an extension', () => {

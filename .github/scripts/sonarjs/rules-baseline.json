@@ -101,7 +101,7 @@
     "sonarjs/testing-library-query-assertion": 1
   },
   "apps/web/app/(main)/posts/[id]/page.tsx": {
-    "sonarjs/no-nested-conditional": 2
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/(main)/posts/[id]/script-section.tsx": {
     "sonarjs/no-nested-conditional": 1
@@ -132,9 +132,6 @@
   },
   "apps/web/app/api/account/__tests__/route.test.ts": {
     "sonarjs/parameterized-tests": 1
-  },
-  "apps/web/app/api/api-keys/__tests__/route.test.ts": {
-    "sonarjs/no-identical-functions": 1
   },
   "apps/web/app/api/media/publish-existing/__tests__/schema.node.test.ts": {
     "sonarjs/no-identical-functions": 1

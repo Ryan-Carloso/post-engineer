@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, actionShape, byAction, type ActionOptions, offeredSpecs } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
-import { optionalPersonaRefShape, withOptionalPersona } from './refs.js';
+import { personaRefShape, withPersona } from './refs.js';
 import { CompleteVideoUploadShape, CreateVideoUploadShape, PublishUploadedVideoShape } from './publish-uploaded-shape.js';
 import { PublishExistingRemoteShape, PublishExistingShape } from './publish-existing-shape.js';
 import { IMAGE_PROVIDERS } from './contracts/providers.js';
@@ -18,7 +18,7 @@ const PUBLISH_SPECS = {
   create_upload: CreateVideoUploadShape,
   complete_upload: CompleteVideoUploadShape,
   publish_upload: PublishUploadedVideoShape,
-  publish_existing: optionalPersonaRefShape(PublishExistingShape),
+  publish_existing: personaRefShape(PublishExistingShape),
 };
 
 export function registerContentTools(server: McpServer, client: PostEngineerClient, remote: boolean): void {
@@ -40,12 +40,12 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
   );
 
   const publishOptions: ActionOptions<typeof PUBLISH_SPECS> = remote
-    ? { unavailable: ['from_file'], variants: { publish_existing: optionalPersonaRefShape(PublishExistingRemoteShape) } }
-    : { variants: { publish_existing: optionalPersonaRefShape(PublishExistingShape) } };
+    ? { unavailable: ['from_file'], variants: { publish_existing: personaRefShape(PublishExistingRemoteShape) } }
+    : { variants: { publish_existing: personaRefShape(PublishExistingShape) } };
   server.tool(
     'publish_video',
     actionDescription(
-      `Publish media you made elsewhere. ${remote ? '' : 'from_file: a local video (.mp4 or .mov) is published now. '}create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage, never via this server; expires in 15 min), published now; publishing consumes it. publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'}, with an optional thumbnailUploadId (a JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')} only; YouTube and the other networks take video), with mode asap (now) or scheduled (once, at publishAt; scheduled posts accept a promptVersionId for experiments). Publishing needs an active account: until the account is admitted to the closed beta (request access on Discord), or when the subscription is not active, the call fails with BETA_ACCESS_REQUIRED or SUBSCRIPTION_INACTIVE and names the contact link. YouTube needs title, description, tags and privacyStatus; Rumble and Fanvue title and description; the other networks a caption (publish_existing uses description). publish_existing compares the title and description with the same persona's recent posts: a near copy still publishes, and the result carries a NEAR_DUPLICATE_COPY warning naming the similar post, so vary the next posts. If a call times out, retry with the same idempotencyKey: the original result is replayed. A result with errorCode publish_unknown must NOT be retried: the post may be live, check the account first.`,
+      `Publish media you made elsewhere. Every publish action requires a persona (publish_existing takes persona by name or id; ${remote ? 'publish_upload takes' : 'from_file and publish_upload take'} personaId), and target accounts must be bound to that persona. A firstComment is required on comment networks (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram). ${remote ? '' : 'from_file: a local video (.mp4 or .mov) is published now. '}create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage, never via this server; expires in 15 min), published now; publishing consumes it. publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'}, with an optional thumbnailUploadId (a JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')} only; YouTube and the other networks take video), with mode asap (now) or scheduled (once, at publishAt; scheduled posts accept a promptVersionId for experiments). Publishing needs an active account: until the account is admitted to the closed beta (request access on Discord), or when the subscription is not active, the call fails with BETA_ACCESS_REQUIRED or SUBSCRIPTION_INACTIVE and names the contact link. YouTube needs title, description, tags and privacyStatus; Rumble and Fanvue title and description; the other networks a caption (publish_existing uses description). publish_existing compares the title and description with the same persona's recent posts: a near copy still publishes, and the result carries a NEAR_DUPLICATE_COPY warning naming the similar post, so vary the next posts. If a call times out, retry with the same idempotencyKey: the original result is replayed. A result with errorCode publish_unknown must NOT be retried: the post may be live, check the account first.`,
       offeredSpecs(PUBLISH_SPECS, publishOptions),
     ),
     actionShape(offeredSpecs(PUBLISH_SPECS, publishOptions)),
@@ -56,7 +56,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
         create_upload: async (args) => handleCreateVideoUpload(client, args),
         complete_upload: async (args) => handleCompleteVideoUpload(client, args),
         publish_upload: async (args) => handlePublishUploadedVideo(client, args),
-        publish_existing: (args) => withOptionalPersona(client, args, (resolved) => handlePublishExisting(client, resolved)),
+        publish_existing: (args) => withPersona(client, args, (resolved) => handlePublishExisting(client, resolved)),
       },
       PUBLISH_SPECS,
       'publish_video',

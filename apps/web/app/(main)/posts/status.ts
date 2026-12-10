@@ -2,6 +2,8 @@ import { CalendarX2, Check, Clock, Loader, Pause, TriangleAlert } from 'lucide-r
 import type { TranslationKey } from '@/lib/i18n';
 
 export const STATUS_STYLE: Record<string, string> = {
+  pending: 'bg-line text-ink-soft',
+  generating: 'bg-info-soft text-info',
   ready: 'bg-warning-soft text-warning',
   awaiting_approval: 'bg-warning-soft text-warning',
   publishing: 'bg-info-soft text-info',
@@ -13,7 +15,9 @@ export const STATUS_STYLE: Record<string, string> = {
 };
 
 export const STATUS_KEY: Record<string, TranslationKey> = {
-  ready: 'posts.statusReady',
+  pending: 'posts.statusPending',
+  generating: 'posts.statusGenerating',
+  ready: 'posts.statusScheduled',
   awaiting_approval: 'posts.statusAwaitingApproval',
   publishing: 'posts.statusPublishing',
   published: 'posts.statusPublished',

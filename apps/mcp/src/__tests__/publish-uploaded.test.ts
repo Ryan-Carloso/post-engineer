@@ -28,6 +28,8 @@ vi.mock('../analytics.js', () => ({
     handler(args),
 }));
 
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
+
 function fakeClient(request: ReturnType<typeof vi.fn>): PostEngineerClient {
   return {
     request,
@@ -38,10 +40,24 @@ function fakeClient(request: ReturnType<typeof vi.fn>): PostEngineerClient {
 
 describe('signed-upload schemas are JSON-only', () => {
   it('publish_uploaded_video takes an uploadId and rejects any path field', () => {
-    const base = { provider: 'instagram' as const, uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' };
+    const base = { provider: 'instagram' as const, personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' };
     expect(PublishUploadedVideoSchema.safeParse(base).success).toBe(true);
     expect(PublishUploadedVideoSchema.safeParse({ ...base, videoPath: '/tmp/v.mp4' }).success).toBe(false);
     expect(PublishUploadedVideoSchema.safeParse({ ...base, videoPath: '/tmp/v.mp4' }).success).toBe(false);
+  });
+
+  it('publish_uploaded_video requires personaId and a first comment on comment networks', () => {
+    const base = { provider: 'instagram' as const, personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' };
+    const { personaId: _personaId, ...noPersona } = base;
+    const missingPersona = PublishUploadedVideoSchema.safeParse(noPersona);
+    expect(missingPersona.success).toBe(false);
+    expect(JSON.stringify(missingPersona.error?.issues)).toContain('personaId');
+    expect(PublishUploadedVideoSchema.safeParse({ ...base, personaId: 'not-a-uuid' }).success).toBe(false);
+    const { firstComment: _firstComment, ...noComment } = base;
+    const missingComment = PublishUploadedVideoSchema.safeParse(noComment);
+    expect(missingComment.success).toBe(false);
+    expect(JSON.stringify(missingComment.error?.issues)).toContain('firstComment');
+    expect(PublishUploadedVideoSchema.safeParse({ ...noComment, provider: 'pinterest', boardId: 'b1', title: 'Pin' }).success).toBe(true);
   });
 
   it('create_video_upload accepts video and JPEG/PNG types within the size ceiling', () => {
@@ -118,6 +134,8 @@ describe('signed-upload client calls', () => {
     }));
     const result = await publishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -126,14 +144,14 @@ describe('signed-upload client calls', () => {
     const [path, init] = request.mock.calls[0] as unknown as [string, { body: string }];
     expect(path).toBe('/api/videos/publish-by-id');
     const body = JSON.parse(init.body) as Record<string, unknown>;
-    expect(body).toMatchObject({ uploadId: 'up-1', provider: 'instagram', caption: 'hi' });
+    expect(body).toMatchObject({ personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', provider: 'instagram', caption: 'hi' });
     expect(body).not.toHaveProperty('videoPath');
   });
 
   it('publishUploadedVideo fails fast on missing provider fields before any fetch', async () => {
     const request = vi.fn(async (_path: string, _init?: unknown) => ({}));
     await expect(
-      publishUploadedVideo(fakeClient(request), { provider: 'youtube', uploadId: 'up-1', accountIds: ['c1'] }),
+      publishUploadedVideo(fakeClient(request), { provider: 'youtube', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['c1'] }),
     ).rejects.toThrow(/title is required/);
     expect(request).not.toHaveBeenCalled();
   });
@@ -174,6 +192,8 @@ describe('signed-upload client calls', () => {
       .mockResolvedValueOnce({ success: false, results: [{ accountId: 'ig-2', success: false }] });
     const full = await publishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -182,6 +202,8 @@ describe('signed-upload client calls', () => {
     expect(full.results[0]).not.toHaveProperty('postId');
     const sparse = await publishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-2'],
       caption: 'hi',
@@ -193,21 +215,21 @@ describe('signed-upload client calls', () => {
   it('publishUploadedVideo rejects a malformed body, a bad provider, and empty ids', async () => {
     const request = vi.fn(async (): Promise<unknown> => ({ success: true }));
     await expect(
-      publishUploadedVideo(fakeClient(request), { provider: 'instagram', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
+      publishUploadedVideo(fakeClient(request), { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
     ).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
     request.mockResolvedValueOnce({ results: [null] });
     await expect(
-      publishUploadedVideo(fakeClient(request), { provider: 'instagram', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
+      publishUploadedVideo(fakeClient(request), { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
     ).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
     const idle = vi.fn(async () => ({}));
     await expect(
-      publishUploadedVideo(fakeClient(idle), { provider: 'tiktok' as 'instagram', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
+      publishUploadedVideo(fakeClient(idle), { provider: 'tiktok' as 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
     ).rejects.toThrow(/provider must be one of/);
     await expect(
-      publishUploadedVideo(fakeClient(idle), { provider: 'instagram', uploadId: '   ', accountIds: ['ig-1'], caption: 'hi' }),
+      publishUploadedVideo(fakeClient(idle), { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: '   ', accountIds: ['ig-1'], caption: 'hi' }),
     ).rejects.toThrow(/uploadId is required/);
     await expect(
-      publishUploadedVideo(fakeClient(idle), { provider: 'instagram', uploadId: 'up-1', accountIds: [], caption: 'hi' }),
+      publishUploadedVideo(fakeClient(idle), { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: [], caption: 'hi' }),
     ).rejects.toThrow(/At least one account ID/);
     expect(idle).not.toHaveBeenCalled();
   });
@@ -222,6 +244,8 @@ describe('signed-upload client calls', () => {
     }));
     await publishUploadedVideo(fakeClient(request), {
       provider: 'youtube',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['c1'],
       title: 'Title',
@@ -231,6 +255,8 @@ describe('signed-upload client calls', () => {
     });
     await publishUploadedVideo(fakeClient(request), {
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['pin-1'],
       title: 'Pin',
@@ -258,6 +284,8 @@ describe('publish_uploaded_video tool handler', () => {
     }));
     const response = await handlePublishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -311,6 +339,8 @@ describe('publish_uploaded_video tool handler', () => {
     }));
     const response = await handlePublishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['a'],
       caption: 'hi',
@@ -333,6 +363,8 @@ describe('publish_uploaded_video tool handler', () => {
     });
     const codedResponse = await handlePublishUploadedVideo(fakeClient(coded), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -347,6 +379,8 @@ describe('publish_uploaded_video tool handler', () => {
     });
     const plainResponse = await handlePublishUploadedVideo(fakeClient(plain), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -360,6 +394,8 @@ describe('publish_uploaded_video tool handler', () => {
     });
     const genericResponse = await handlePublishUploadedVideo(fakeClient(generic), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -430,7 +466,7 @@ describe('signed-upload tools on both transports', () => {
       const completed = await client.callTool({ name: 'publish_video', arguments: { action: 'complete_upload', uploadId: 'up-1' } });
       const published = await client.callTool({
         name: 'publish_video',
-        arguments: { action: 'publish_upload', provider: 'instagram', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' },
+        arguments: { action: 'publish_upload', provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' },
       });
       expect(created.isError).toBeFalsy();
       expect(completed.isError).toBeFalsy();
@@ -450,7 +486,7 @@ describe('publishVideoDirect local file read', () => {
       const request = vi.fn();
       const client = { request, getHeaders: () => ({}) } as unknown as PostEngineerClient;
       await expect(
-        publishVideoDirect(client, { provider: 'bluesky', videoPath: path, accountIds: ['acc-1'], caption: 'hi' }),
+        publishVideoDirect(client, { provider: 'bluesky', personaId: PERSONA_ID, firstComment: 'First!', videoPath: path, accountIds: ['acc-1'], caption: 'hi' }),
       ).rejects.toThrow(`Video "${path}" is not a regular file.`);
       expect(request).not.toHaveBeenCalled();
     } finally {
@@ -470,6 +506,7 @@ describe('publish_uploaded_video first comment', () => {
     }));
     const result = await publishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
+      personaId: PERSONA_ID,
       uploadId: 'up-1',
       accountIds: ['ig-1'],
       caption: 'hi',
@@ -479,7 +516,7 @@ describe('publish_uploaded_video first comment', () => {
     expect(result.results[0].warnings).toEqual(['FIRST_COMMENT_FAILED']);
   });
 
-  it('omits a blank first comment and rejects one over the limit in the shape', () => {
-    expect(PublishUploadedVideoSchema.safeParse({ provider: 'instagram', uploadId: 'u', accountIds: ['a'], caption: 'c', firstComment: 'x'.repeat(1001) }).success).toBe(false);
+  it('rejects a first comment over the limit in the shape', () => {
+    expect(PublishUploadedVideoSchema.safeParse({ provider: 'instagram', personaId: PERSONA_ID, uploadId: 'u', accountIds: ['a'], caption: 'c', firstComment: 'x'.repeat(1001) }).success).toBe(false);
   });
 });

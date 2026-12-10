@@ -111,6 +111,13 @@ tool, then publish it:
 4. POST /api/media/publish-existing                publish now (mode "asap")
    or schedule once at publishAt (mode "scheduled", 3h to 30d ahead)
 
+POST /api/media/publish-existing needs a firstComment (at most 1000
+characters) whenever publishing.providers names a network with a comment API:
+YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook or Telegram. Without
+it the route answers 400 with field "firstComment". Networks that take no
+comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so a request that targets
+only those may omit it.
+
 POST /api/upload-content publishes a small video directly in one multipart
 request. Read the result with GET /api/schedule/slots/{slotId}.
 
@@ -160,6 +167,7 @@ GET    /api/schedule/slots/{slotId}                           get slot
 PATCH  /api/schedule/slots/{slotId}                           update slot title
 DELETE /api/schedule/slots/{slotId}                           delete slot
 POST   /api/schedule/slots/{slotId}/retry                     retry failed slot
+POST   /api/schedule/slots/{slotId}/replace-media             replace the media of a failed or expired slot
 GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
@@ -235,7 +243,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 - `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `set`.
 - `persona_memory` — Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, then add what you learned or the user decided. Actions: `context`, `list`, `add`, `update`, `delete`.
 - `accounts` — List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards`.
-- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`.
+- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`, `replace_media`.
 - `posts` — List published posts and read one. Actions: `list`, `get`.
 - `insights` — Post metrics, the last-24-hours metrics and the YouTube retention curve. Actions: `post_metrics`, `last_day`, `retention_curve`.
 - `scripts` — Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back. Actions: `create`, `list`, `get`, `review`, `next`, `release`.

@@ -72,18 +72,13 @@ describe('/api/api-keys endpoints', () => {
       ];
 
       const mockSupabase = {
-        from: vi.fn((table: string) => {
-          if (table === 'api_key_persona_permissions') {
-            return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
-          }
-          return {
-            select: () => ({
-              eq: () => ({
-                order: async () => ({ data: mockKeys, error: null }),
-              }),
+        from: vi.fn(() => ({
+          select: () => ({
+            eq: () => ({
+              order: async () => ({ data: mockKeys, error: null }),
             }),
-          };
-        }),
+          }),
+        })),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
 
@@ -106,11 +101,6 @@ describe('/api/api-keys endpoints', () => {
     const PERSONA_B = '22222222-2222-4222-8222-222222222222';
 
     function mockSupabaseForCreate(ownedIds: string[]) {
-      const permissionsInsert = vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          single: vi.fn(async () => ({ data: null, error: null })),
-        }),
-      });
       const insert = vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           single: vi.fn(async () => ({
@@ -142,19 +132,11 @@ describe('/api/api-keys endpoints', () => {
               }),
             };
           }
-          if (table === 'api_key_persona_permissions') {
-            return {
-              delete: vi.fn().mockReturnValue({
-                eq: vi.fn(async () => ({ error: null })),
-              }),
-              insert: permissionsInsert,
-            };
-          }
           return { insert };
         }),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
-      return { mockSupabase, insert, permissionsInsert };
+      return { mockSupabase, insert };
     }
 
     it('creates a new API key and returns raw key once', async () => {
@@ -174,12 +156,6 @@ describe('/api/api-keys endpoints', () => {
               }),
             };
           }
-          if (table === 'api_key_persona_permissions') {
-            return {
-              delete: () => ({ eq: async () => ({ error: null }) }),
-              insert: vi.fn(),
-            };
-          }
           return {
             insert: vi.fn().mockReturnValue({
               select: vi.fn().mockReturnValue({
@@ -188,6 +164,8 @@ describe('/api/api-keys endpoints', () => {
                     id: 'key-new-id',
                     name: 'My Custom Agent',
                     key_prefix: 'pe_live_12345678...',
+                    persona_ids: null,
+                    approval_mode: 'approval',
                     created_at: '2026-09-18T10:00:00.000Z',
                   },
                   error: null,
@@ -202,7 +180,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'My Custom Agent' }),
+        body: JSON.stringify({ name: 'My Custom Agent', personaIds: null }),
       });
 
       const response = await POST(request);
@@ -237,54 +215,6 @@ describe('/api/api-keys endpoints', () => {
       );
     });
 
-    it('writes persona permission rows for a legacy approval-mode key', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      const { permissionsInsert } = mockSupabaseForCreate([PERSONA_A, PERSONA_B]);
-
-      const request = new Request('http://localhost:3434/api/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Scoped Agent', personaIds: [PERSONA_A], approvalMode: 'approval' }),
-      });
-
-      const response = await POST(request);
-      expect(response.status).toBe(201);
-      const data = await response.json();
-      expect(data.success).toBe(true);
-      expect(data.personaPermissions).toEqual([
-        { personaId: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'], requiresApproval: true },
-      ]);
-      expect(permissionsInsert).toHaveBeenCalledWith([
-        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'schedule'], requires_approval: true },
-      ]);
-    });
-
-    it('grants every owned persona when the legacy personaIds is null', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      const { permissionsInsert } = mockSupabaseForCreate([PERSONA_A, PERSONA_B]);
-
-      const request = new Request('http://localhost:3434/api/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Yolo Agent', approvalMode: 'yolo' }),
-      });
-
-      const response = await POST(request);
-      expect(response.status).toBe(201);
-      const data = await response.json();
-      expect(data.success).toBe(true);
-      expect(permissionsInsert).toHaveBeenCalledWith([
-        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requires_approval: false },
-        { api_key_id: 'key-new-id', persona_id: PERSONA_B, scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'], requires_approval: false },
-      ]);
-    });
-
     it('creates an approval-mode key when approvalMode is approval', async () => {
       vi.mocked(requireSupabaseSession).mockResolvedValue({
         auth: { userId: 'user-1', accessToken: 'token' },
@@ -295,7 +225,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Approval Agent', approvalMode: 'approval' }),
+        body: JSON.stringify({ name: 'Approval Agent', personaIds: null, approvalMode: 'approval' }),
       });
 
       const response = await POST(request);
@@ -318,7 +248,7 @@ describe('/api/api-keys endpoints', () => {
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Plain Agent' }),
+        body: JSON.stringify({ name: 'Plain Agent', personaIds: null }),
       });
 
       const response = await POST(request);
@@ -414,216 +344,6 @@ describe('/api/api-keys endpoints', () => {
     });
   });
 
-  describe('POST /api/api-keys with personas grants', () => {
-    const PERSONA_A = '11111111-1111-4111-8111-111111111111';
-    const PERSONA_B = '22222222-2222-4222-8222-222222222222';
-    let ipCounter = 0;
-
-    function session() {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-    }
-
-    function mockCreateGrants(options: {
-      ownedIds?: string[];
-      insertError?: unknown;
-      deleteError?: unknown;
-      personasError?: unknown;
-    } = {}) {
-      const ownedIds = options.ownedIds ?? [PERSONA_A, PERSONA_B];
-      const permissionsInsert = vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          single: vi.fn(async () => ({ data: null, error: null })),
-        }),
-      });
-      const deleteEq = vi.fn(async () => ({ error: options.deleteError ?? null }));
-      const insert = vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({
-          single: vi.fn(async () =>
-            options.insertError !== undefined
-              ? { data: null, error: options.insertError }
-              : {
-                data: {
-                  id: 'key-new-id',
-                  name: 'Dialog Key',
-                  key_prefix: 'pe_live_12345678...',
-                  persona_ids: ownedIds.length > 0 ? ownedIds : null,
-                  approval_mode:
-                      (insert.mock.calls[0]?.[0] as { approval_mode?: string } | undefined)?.approval_mode ?? 'approval',
-                  created_at: '2026-09-18T10:00:00.000Z',
-                },
-                error: null,
-              },
-          ),
-        }),
-      });
-      const mockSupabase = {
-        from: vi.fn((table: string) => {
-          if (table === 'personas') {
-            return {
-              select: vi.fn().mockReturnValue({
-                eq: vi.fn().mockReturnValue({
-                  in: vi.fn().mockResolvedValue({
-                    data: options.personasError !== undefined ? null : ownedIds.map((id) => ({ id })),
-                    error: options.personasError ?? null,
-                  }),
-                  then: (resolve: (value: { data: { id: string }[] | null; error: unknown }) => void) =>
-                    resolve({
-                      data: options.personasError !== undefined ? null : ownedIds.map((id) => ({ id })),
-                      error: options.personasError ?? null,
-                    }),
-                }),
-              }),
-            };
-          }
-          if (table === 'api_key_persona_permissions') {
-            return {
-              delete: vi.fn().mockReturnValue({ eq: deleteEq }),
-              insert: permissionsInsert,
-            };
-          }
-          return { insert };
-        }),
-      };
-      vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
-      return { insert, permissionsInsert, deleteEq };
-    }
-
-    function post(body: unknown): Promise<Response> {
-      ipCounter += 1;
-      return POST(
-        new Request('http://localhost:3434/api/api-keys', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `10.250.2.${ipCounter}` },
-          body: JSON.stringify(body),
-        }),
-      );
-    }
-
-    it('creates a key from personas grants and normalizes scope order', async () => {
-      session();
-      const { insert, permissionsInsert } = mockCreateGrants();
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['publish', 'scripts:create'], requiresApproval: false }],
-      });
-      expect(response.status).toBe(201);
-      const data = await response.json();
-      expect(data.success).toBe(true);
-      expect(data.personaIds).toEqual([PERSONA_A]);
-      expect(data.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['scripts:create', 'publish'], requiresApproval: false }]);
-      expect(data.approvalMode).toBe('yolo');
-      expect(insert).toHaveBeenCalledWith(
-        expect.objectContaining({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
-      );
-      expect(permissionsInsert).toHaveBeenCalledWith([
-        { api_key_id: 'key-new-id', persona_id: PERSONA_A, scopes: ['scripts:create', 'publish'], requires_approval: false },
-      ]);
-    });
-
-    it('creates an approval-mode key when a publish grant requires approval', async () => {
-      session();
-      mockCreateGrants();
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
-      });
-      expect(response.status).toBe(201);
-      const data = await response.json();
-      expect(data.approvalMode).toBe('approval');
-      expect(data.personaPermissions).toEqual([{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }]);
-    });
-
-    it('rejects personas together with the legacy fields', async () => {
-      session();
-      mockCreateGrants();
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
-        personaIds: [PERSONA_A],
-      });
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('Send personas, or personaIds and approvalMode, not both.');
-    });
-
-    it('rejects a blank name with personas', async () => {
-      session();
-      mockCreateGrants();
-      const response = await post({ name: '   ', personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }] });
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('name is required.');
-    });
-
-    it('rejects an over-long name with personas', async () => {
-      session();
-      mockCreateGrants();
-      const response = await post({ name: 'x'.repeat(65), personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }] });
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('name is too long.');
-    });
-
-    it.each([
-      ['a non-array personas value', 'nope', 'personas must be an array of persona grants.'],
-      ['a null grant', [null], 'Each persona grant must be an object.'],
-      ['a non-uuid persona id', [{ personaId: 'nope', scopes: [] }], 'personaId must be a persona id.'],
-      ['a repeated persona id', [{ personaId: PERSONA_A, scopes: [], requiresApproval: true }, { personaId: PERSONA_A, scopes: [], requiresApproval: true }], 'personaId is repeated.'],
-      ['a non-array scopes field', [{ personaId: PERSONA_A, scopes: 'publish' }], 'scopes must be an array.'],
-      ['an unknown scope', [{ personaId: PERSONA_A, scopes: ['fly'], requiresApproval: true }], 'scopes contain an unknown permission.'],
-    ])('rejects %s', async (_label, personas, error) => {
-      session();
-      mockCreateGrants();
-      const response = await post({ name: 'Dialog Key', personas });
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe(error);
-    });
-
-    it('rejects a persona the user does not own', async () => {
-      session();
-      mockCreateGrants({ ownedIds: [PERSONA_A] });
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_B, scopes: ['schedule'], requiresApproval: true }],
-      });
-      expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('personaIds must reference only your own personas.');
-    });
-
-    it('answers 500 when the persona ownership check fails', async () => {
-      session();
-      mockCreateGrants({ personasError: { message: 'db down' } });
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
-      });
-      expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to verify personas.');
-    });
-
-    it('answers 500 when the key insert fails', async () => {
-      session();
-      mockCreateGrants({ insertError: { message: 'db down' } });
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
-      });
-      expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to create API key.');
-    });
-
-    it('answers 500 when saving the permission rows fails', async () => {
-      session();
-      mockCreateGrants({ deleteError: { message: 'db down' } });
-      const response = await post({
-        name: 'Dialog Key',
-        personas: [{ personaId: PERSONA_A, scopes: ['schedule', 'publish'], requiresApproval: true }],
-      });
-      expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to save API key permissions.');
-    });
-  });
-
   describe('POST /api/api-keys legacy error branches', () => {
     const PERSONA_A = '11111111-1111-4111-8111-111111111111';
     const PERSONA_B = '22222222-2222-4222-8222-222222222222';
@@ -636,11 +356,8 @@ describe('/api/api-keys endpoints', () => {
       });
     }
 
-    function mockLegacy(options: { ownedIds?: string[]; deleteError?: unknown; personasError?: unknown } = {}) {
+    function mockLegacy(options: { ownedIds?: string[]; personasError?: unknown } = {}) {
       const ownedIds = options.ownedIds ?? [PERSONA_A, PERSONA_B];
-      const permissionsInsert = vi.fn().mockReturnValue({
-        select: vi.fn().mockReturnValue({ single: vi.fn(async () => ({ data: null, error: null })) }),
-      });
       const insert = vi.fn().mockReturnValue({
         select: vi.fn().mockReturnValue({
           single: vi.fn(async () => ({
@@ -675,17 +392,11 @@ describe('/api/api-keys endpoints', () => {
               }),
             };
           }
-          if (table === 'api_key_persona_permissions') {
-            return {
-              delete: vi.fn().mockReturnValue({ eq: vi.fn(async () => ({ error: options.deleteError ?? null })) }),
-              insert: permissionsInsert,
-            };
-          }
           return { insert };
         }),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
-      return { insert, permissionsInsert };
+      return { insert };
     }
 
     function postRaw(body: string): Promise<Response> {
@@ -734,54 +445,30 @@ describe('/api/api-keys endpoints', () => {
       expect((await response.json()).error).toBe('name is too long.');
     });
 
-    it('answers 500 when listing the owned personas fails', async () => {
+    it('answers 500 when the persona ownership check fails', async () => {
       session();
-      mockLegacy({ personasError: { message: 'db down' } });
-      const response = await postRaw(JSON.stringify({ name: 'Yolo Agent', approvalMode: 'yolo' }));
-      expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to create API key.');
-    });
-
-    it('answers 500 when saving the legacy permission rows fails', async () => {
-      session();
-      mockLegacy({ deleteError: { message: 'db down' } });
+      const { insert } = mockLegacy({ personasError: { message: 'db down' } });
       const response = await postRaw(
         JSON.stringify({ name: 'Scoped Agent', personaIds: [PERSONA_A], approvalMode: 'approval' }),
       );
       expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to save API key permissions.');
+      expect((await response.json()).error).toBe('Failed to verify personas.');
+      expect(insert).not.toHaveBeenCalled();
+    });
+
+    it('rejects the removed personas payload with 400', async () => {
+      session();
+      const { insert } = mockLegacy();
+      const response = await postRaw(
+        JSON.stringify({ name: 'Scoped Agent', personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] }),
+      );
+      expect(response.status).toBe(400);
+      expect((await response.json()).error).toBe('Send personaIds and approvalMode instead of personas.');
+      expect(insert).not.toHaveBeenCalled();
     });
   });
 
   describe('GET /api/api-keys error branches', () => {
-    it('answers 500 when the permissions query fails', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      const mockSupabase = {
-        from: vi.fn((table: string) => {
-          if (table === 'api_key_persona_permissions') {
-            return { select: () => ({ in: async () => ({ data: null, error: { message: 'db down' } }) }) };
-          }
-          return {
-            select: () => ({
-              eq: () => ({
-                order: async () => ({
-                  data: [{ id: 'key-1', name: 'Agent', key_prefix: 'pe_live_...', persona_ids: null, approval_mode: 'approval', created_at: '2026-09-18T10:00:00.000Z', last_used_at: null, revoked_at: null }],
-                  error: null,
-                }),
-              }),
-            }),
-          };
-        }),
-      };
-      vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
-      const response = await GET(new Request('http://localhost:3434/api/api-keys'));
-      expect(response.status).toBe(500);
-      expect((await response.json()).error).toBe('Failed to list API keys.');
-    });
-
     it('returns 429 after the apiKeyList profile limit is exhausted', async () => {
       vi.stubEnv('VERCEL', '1');
       const { RATE_LIMITS } = await import('@/lib/rate-limit');
@@ -790,16 +477,11 @@ describe('/api/api-keys endpoints', () => {
         error: null,
       });
       const mockSupabase = {
-        from: vi.fn((table: string) => {
-          if (table === 'api_key_persona_permissions') {
-            return { select: () => ({ in: async () => ({ data: [], error: null }) }) };
-          }
-          return {
-            select: () => ({
-              eq: () => ({ order: async () => ({ data: [], error: null }) }),
-            }),
-          };
-        }),
+        from: vi.fn(() => ({
+          select: () => ({
+            eq: () => ({ order: async () => ({ data: [], error: null }) }),
+          }),
+        })),
       };
       vi.mocked(createSupabaseServiceClient).mockReturnValue(mockSupabase as unknown as SupabaseClient);
       const headers = { 'x-vercel-forwarded-for': '10.250.0.4' };
@@ -859,7 +541,7 @@ describe('/api/api-keys failure logging', () => {
       new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'failing key' }),
+        body: JSON.stringify({ name: 'failing key', personaIds: null }),
       }),
     );
     expect(response.status).toBe(500);
@@ -1063,5 +745,202 @@ describe('POST /api/api-keys rate limiting', () => {
     }
     const blocked = await POST(new Request(url, { method: 'POST', headers, body: '{}' }));
     expect(blocked.status).toBe(429);
+  });
+});
+
+describe('POST /api/api-keys persona scope and approval mode', () => {
+  const PERSONA_A = '11111111-1111-4111-8111-111111111111';
+  const PERSONA_B = '22222222-2222-4222-8222-222222222222';
+  let userCounter = 0;
+
+  function nextUser(): string {
+    userCounter += 1;
+    return `scope-user-${userCounter}`;
+  }
+
+  function session(): void {
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: nextUser(), accessToken: 'token' },
+      error: null,
+    });
+  }
+
+  function createStore(options: { data?: Record<string, unknown> | null; error?: unknown; ownedIds?: string[]; personasError?: unknown } = {}) {
+    const inserted = {
+      id: 'key-new-id',
+      name: 'Agent',
+      key_prefix: 'pe_live_12345678...',
+      persona_ids: null,
+      approval_mode: 'approval',
+      created_at: '2026-09-18T10:00:00.000Z',
+      ...options.data,
+    };
+    const insert = vi.fn().mockReturnValue({
+      select: vi.fn().mockReturnValue({
+        single: vi.fn(async () => ({ data: options.data === null ? null : inserted, error: options.error ?? null })),
+      }),
+    });
+    const personaIn = vi.fn(async () => ({
+      data: (options.ownedIds ?? []).map((id) => ({ id })),
+      error: options.personasError ?? null,
+    }));
+    const supabase = {
+      from: vi.fn((table: string) => {
+        if (table === 'personas') return { select: () => ({ eq: () => ({ in: personaIn }) }) };
+        return { insert };
+      }),
+    };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(supabase as unknown as SupabaseClient);
+    return { insert, personaIn };
+  }
+
+  let ipCounter = 0;
+
+  function create(body: unknown): Promise<Response> {
+    ipCounter += 1;
+    return POST(
+      new Request('http://localhost:3434/api/api-keys', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'x-forwarded-for': `10.251.0.${ipCounter}` },
+        body: JSON.stringify(body),
+      }),
+    );
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session();
+  });
+
+  it('falls back to the default name when the name is blank', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: '   ', personaIds: null });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Default API Key' }));
+  });
+
+  it('trims the name before saving', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: '  Agent  ', personaIds: null });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
+  });
+
+  it('creates a yolo key that publishes without approval', async () => {
+    const { insert } = createStore({ data: { approval_mode: 'yolo' } });
+    const response = await create({ name: 'Yolo', personaIds: null, approvalMode: 'yolo' });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'yolo' }));
+    expect((await response.json()).approvalMode).toBe('yolo');
+  });
+
+  it('treats a null approvalMode as approval', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: 'Agent', personaIds: null, approvalMode: null });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'approval' }));
+  });
+
+  it('rejects a create body without personaIds instead of widening to every persona', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: 'Agent' });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('personaIds is required; send null to reach every persona.');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('sends an unrestricted scope when personaIds is null', async () => {
+    const { insert, personaIn } = createStore();
+    const response = await create({ name: 'Agent', personaIds: null });
+    expect(response.status).toBe(201);
+    expect(personaIn).not.toHaveBeenCalled();
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ persona_ids: null }));
+  });
+
+  it('rejects duplicate personaIds that all belong to the user', async () => {
+    const { insert } = createStore({ ownedIds: [PERSONA_A] });
+    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, PERSONA_A] });
+    expect(response.status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a personaIds array holding a non-string', async () => {
+    const { insert } = createStore({ ownedIds: [PERSONA_A] });
+    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, 5] });
+    expect(response.status).toBe(400);
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('rejects a null name', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: null });
+    expect(response.status).toBe(400);
+    expect((await response.json()).error).toBe('name must be text.');
+    expect(insert).not.toHaveBeenCalled();
+  });
+
+  it('ignores unknown body fields', async () => {
+    const { insert } = createStore();
+    const response = await create({ name: 'Agent', personaIds: null, scopes: ['publish'] });
+    expect(response.status).toBe(201);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
+  });
+
+  it('answers 500 when the insert returns no row', async () => {
+    createStore({ data: null });
+    const response = await create({ name: 'Agent', personaIds: null });
+    expect(response.status).toBe(500);
+    expect((await response.json()).error).toBe('Failed to create API key.');
+  });
+
+  it('returns an empty list when the user has no keys', async () => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: vi.fn(() => ({ select: () => ({ eq: () => ({ order: async () => ({ data: [], error: null }) }) }) })),
+    } as unknown as SupabaseClient);
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.success).toBe(true);
+    expect(body.keys).toEqual([]);
+  });
+
+  it('serializes a stored scope that is not an array as no persona', async () => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            order: async () => ({ data: [{ id: 'key-1', name: 'Agent', key_prefix: 'pe_live_1...', persona_ids: 'oops', approval_mode: 'sometimes', created_at: '2026-09-18T10:00:00.000Z', last_used_at: null, revoked_at: null }], error: null }),
+          }),
+        }),
+      })),
+    } as unknown as SupabaseClient);
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(200);
+    const data = await response.json();
+    expect(data.success).toBe(true);
+    expect(data.keys).toHaveLength(1);
+    expect(data.keys[0].personaIds).toEqual([]);
+    expect(data.keys[0].approvalMode).toBe('approval');
+  });
+
+  it('scopes the list query to the signed-in user', async () => {
+    const eq = vi.fn(() => ({ order: async () => ({ data: [], error: null }) }));
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({
+      from: vi.fn(() => ({ select: () => ({ eq }) })),
+    } as unknown as SupabaseClient);
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: 'list-owner', accessToken: 'token' },
+      error: null,
+    });
+    const response = await GET(new Request('http://localhost:3434/api/api-keys'));
+    expect(response.status).toBe(200);
+    expect(eq).toHaveBeenCalledWith('user_id', 'list-owner');
+  });
+
+  it('answers 500 when the persona ownership query fails before the insert', async () => {
+    const { insert } = createStore({ ownedIds: [PERSONA_A], personasError: { message: 'db down' } });
+    const response = await create({ name: 'Agent', personaIds: [PERSONA_A, PERSONA_B] });
+    expect(response.status).toBe(500);
+    expect(insert).not.toHaveBeenCalled();
   });
 });

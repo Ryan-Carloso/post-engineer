@@ -133,8 +133,8 @@ describe('calendar vocabulary', () => {
     expect(CALENDAR_GROUP_PILL.failed).toBe('bg-destructive-soft text-destructive');
   });
 
-  it('keeps the detail page word for a ready post', () => {
-    expect(STATUS_KEY.ready).toBe('posts.statusReady');
+  it('calls a ready post scheduled on the detail page', () => {
+    expect(STATUS_KEY.ready).toBe('posts.statusScheduled');
     expect(STATUS_KEY.publishing).toBe('posts.statusPublishing');
   });
 });

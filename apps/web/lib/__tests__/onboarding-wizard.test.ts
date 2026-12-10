@@ -58,8 +58,17 @@ describe('shouldAutoOpenOnboardingWizard', () => {
     const readError = new Error('network');
     const { client } = authClient(null, { readError });
     await expect(shouldAutoOpenOnboardingWizard(client)).resolves.toBe(false);
-    expect(logClientError).toHaveBeenCalledWith('[onboarding] account read failed; wizard stays closed', readError);
+    expect(logClientError).toHaveBeenCalledWith('[onboarding] account read failed; wizard stays closed', readError.message);
     expect(readOnboardingWizardSeen()).toBe(false);
+  });
+
+  it('logs an unknown-error reason for a non-Error account read failure', async () => {
+    const { client } = authClient(null, { readError: { code: 'x' } });
+    await expect(shouldAutoOpenOnboardingWizard(client)).resolves.toBe(false);
+    expect(logClientError).toHaveBeenCalledWith(
+      '[onboarding] account read failed; wizard stays closed',
+      'unknown error',
+    );
   });
 
   it('stays closed without a signed-in user', async () => {
@@ -87,7 +96,26 @@ describe('markOnboardingWizardSeen', () => {
     const { client } = authClient({}, { writeError });
     await markOnboardingWizardSeen(client);
     expect(readOnboardingWizardSeen()).toBe(true);
-    expect(logClientError).toHaveBeenCalledWith('[onboarding] account seen-flag write failed', writeError);
+    expect(logClientError).toHaveBeenCalledWith('[onboarding] account seen-flag write failed', writeError.message);
+  });
+
+  it('still marks the account when localStorage is blocked', async () => {
+    const read = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    const write = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new Error('blocked');
+    });
+    try {
+      const { client, updateUser } = authClient({});
+      await expect(markOnboardingWizardSeen(client)).resolves.toBeUndefined();
+      expect(logClientError).toHaveBeenCalledWith('[onboarding] seen-flag local write failed', 'blocked');
+      expect(updateUser).toHaveBeenCalledWith({ data: { [ONBOARDING_WIZARD_SEEN_METADATA_KEY]: true } });
+      expect(readOnboardingWizardSeen()).toBe(false);
+    } finally {
+      read.mockRestore();
+      write.mockRestore();
+    }
   });
 });
 
@@ -105,13 +133,34 @@ describe('useOnboardingWizardStore', () => {
   });
 
   it('never advances past the last step', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 4 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 5 });
     useOnboardingWizardStore.getState().next();
-    expect(useOnboardingWizardStore.getState().step).toBe(4);
+    expect(useOnboardingWizardStore.getState().step).toBe(5);
+  });
+
+  it('goes back without leaving the wizard or going below step 1', () => {
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
+    useOnboardingWizardStore.getState().back();
+    expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 1 });
+    useOnboardingWizardStore.getState().back();
+    useOnboardingWizardStore.getState().back();
+    expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: true, step: 1 });
+  });
+
+  it('jumps to a step and clamps nonsense values', () => {
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
+    useOnboardingWizardStore.getState().goTo(2);
+    expect(useOnboardingWizardStore.getState().step).toBe(2);
+    useOnboardingWizardStore.getState().goTo(99);
+    expect(useOnboardingWizardStore.getState().step).toBe(5);
+    useOnboardingWizardStore.getState().goTo(0);
+    expect(useOnboardingWizardStore.getState().step).toBe(1);
+    useOnboardingWizardStore.getState().goTo(Number.NaN);
+    expect(useOnboardingWizardStore.getState().step).toBe(1);
   });
 
   it('close closes and resets to step 1 without touching the seen flag', () => {
-    useOnboardingWizardStore.setState({ isOpen: true, step: 3 });
+    useOnboardingWizardStore.setState({ isOpen: true, step: 2 });
     useOnboardingWizardStore.getState().close();
     expect(useOnboardingWizardStore.getState()).toMatchObject({ isOpen: false, step: 1 });
     expect(readOnboardingWizardSeen()).toBe(false);

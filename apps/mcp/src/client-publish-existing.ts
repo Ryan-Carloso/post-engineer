@@ -138,7 +138,7 @@ export async function publishExisting(
     publishing,
     idempotencyKey: input.idempotencyKey,
   };
-  if (input.personaId !== undefined) body.personaId = input.personaId;
+  body.personaId = input.personaId;
   if (input.tags !== undefined) body.tags = input.tags;
   if (input.privacyStatus !== undefined) body.privacyStatus = input.privacyStatus;
   if (input.caption !== undefined) body.caption = input.caption;
