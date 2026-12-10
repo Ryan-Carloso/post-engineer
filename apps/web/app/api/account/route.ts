@@ -25,6 +25,7 @@ async function loadEncryptedTokens(
         createSupabaseServiceClient(),
         userId,
         records.map((record) => record.id),
+        abort.signal,
       ),
       { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: abort },
     );

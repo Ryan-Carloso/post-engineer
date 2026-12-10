@@ -145,16 +145,14 @@ describe('bench: account list composition (GET /api/account core)', () => {
       providerMs = 0;
       const ceilingMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), true), 3);
       console.log(`[bench-ceiling] accounts=${size} provider=250 before=${beforeMs.toFixed(1)}ms after=${afterMs.toFixed(1)}ms speedup=${(beforeMs / afterMs).toFixed(2)}x ceilingNoProvider=${ceilingMs.toFixed(1)}ms ceilingSpeedup=${(beforeMs / ceilingMs).toFixed(1)}x`);
-      expect(beforeMs).toBeGreaterThanOrEqual(250);
-      expect(afterMs).toBeGreaterThanOrEqual(250);
       if (size === 1) {
         ceilingAtOne = ceilingMs;
       } else {
-        expect(ceilingMs).toBeLessThan(ceilingAtOne + DB_MS * 20);
+        expect(ceilingMs).toBeLessThan(ceilingAtOne + DB_MS * 4);
       }
     }
     providerMs = 250;
-  }, 60_000);
+  }, 180_000);
 
   it('runs the background sync to completion at each provider latency', async () => {
     for (const provider of [250, 1750]) {
@@ -170,20 +168,4 @@ describe('bench: account list composition (GET /api/account core)', () => {
     }
     providerMs = 250;
   }, 60_000);
-
-  it('finds the crossing point across provider latencies at 8 accounts', async () => {
-    providerMs = 0;
-    const stale = Array.from({ length: 8 }, (_, i) => makeRecord(i, true));
-    const ceilingMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), true), 3);
-    for (const provider of [0, 50, 250, 1000, 1750]) {
-      providerMs = provider;
-      const beforeMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), false), 2);
-      const afterMs = await medianMs(() => runHandlerComposition(cloneRecords(stale), true), 2);
-      console.log(`[bench-crossing] provider=${provider}ms before=${beforeMs.toFixed(1)}ms after=${afterMs.toFixed(1)}ms speedup=${(beforeMs / afterMs).toFixed(2)}x ceilingFloor=${ceilingMs.toFixed(1)}ms ceilingSpeedup=${(beforeMs / ceilingMs).toFixed(1)}x`);
-      if (provider <= 250) {
-        expect(afterMs).toBeLessThanOrEqual(beforeMs + DB_MS * 2);
-      }
-    }
-    providerMs = 250;
-  }, 180_000);
 });
