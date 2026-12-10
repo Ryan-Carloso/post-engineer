@@ -575,7 +575,7 @@ describe('PostsPage', () => {
     expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(7);
   });
 
-  it('does not paint slots the active filter excludes while the joins are still loading', async () => {
+  it('paints no slots at all while a filter is active and the joins are still loading', async () => {
     mockQueries({ range: [{ ...UPCOMING_SLOT, id: 'filtered-out', slotAt: '2030-06-05T12:00:00.000Z', title: 'Filtered out post' }] });
     const user = userEvent.setup();
     const { rerender } = render(<PostsPage />);

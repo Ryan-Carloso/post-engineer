@@ -328,12 +328,12 @@ describe('GET /api/account', () => {
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([broken, healthy] as never);
     vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-broken') {
-        rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
-        rec.accountMetadata.profileSyncFailedReason = 'token_undecryptable';
-        throw new TokenDecryptError('Invalid authentication tag length: 2');
-      }
+      if (rec.id === 'rec-broken') throw new TokenDecryptError('Invalid authentication tag length: 2');
       return rec;
+    });
+    vi.mocked(recordProfileSyncFailure).mockImplementationOnce(async (_supabase, _userId, rec, error) => {
+      rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
+      rec.accountMetadata.profileSyncFailedReason = error instanceof TokenDecryptError ? 'token_undecryptable' : 'sync_failed';
     });
 
     const res = await GET(new Request('http://localhost/api/account'));
@@ -344,6 +344,14 @@ describe('GET /api/account', () => {
     expect(body.accounts.find((account) => account.recordId === 'rec-ok')?.status).toBe('ok');
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(2);
+    });
+    await vi.waitFor(() => {
+      expect(recordProfileSyncFailure).toHaveBeenCalledWith(
+        expect.anything(),
+        'u1',
+        expect.objectContaining({ id: 'rec-broken' }),
+        expect.any(TokenDecryptError),
+      );
     });
 
     const again = await GET(new Request('http://localhost/api/account'));

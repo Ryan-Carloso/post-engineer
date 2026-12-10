@@ -40,13 +40,18 @@ function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean
   return !joinsLoading && monthPostCount === 0;
 }
 
+function filterNeedsJoinsToEvaluate(joinsLoading: boolean, hasActiveFilter: boolean): boolean {
+  return joinsLoading && hasActiveFilter;
+}
+
 function visibleSlotsByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(
   slots: T[],
   joinsLoading: boolean,
   hasActiveFilter: boolean,
   passes: (slot: T) => boolean,
 ) {
-  if (joinsLoading) return bucketByDay(hasActiveFilter ? [] : slots);
+  if (filterNeedsJoinsToEvaluate(joinsLoading, hasActiveFilter)) return bucketByDay<T>([]);
+  if (joinsLoading) return bucketByDay(slots);
   return bucketByDay(slots.filter(passes));
 }
 
