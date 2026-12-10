@@ -39,20 +39,21 @@ describe('PostFailureNotice', () => {
     uploadState.contentType = 'video/mp4';
   });
 
-  it('offers Try again as the action of a failed post whose media is kept, with the retention days', () => {
+  it('offers no Try again on a failed post until something changes, with the retention days', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error="publish failed: Video tags are required" retry="available" />);
 
     expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
     expect(screen.getByText('posts.retryKeptHint:{"days":7}')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
-    expect(retryState.mutate).toHaveBeenCalledWith('slot-1');
+    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
+    expect(screen.queryByTestId('detail-retry')).toBeNull();
+    expect(screen.getByTestId('detail-edit-post')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /posts\.cardScheduleAgain/ })).toBeNull();
   });
 
-  it('disables Try again while the retry runs and shows a localized error when it fails', () => {
+  it('disables the partial-publish Try again while the retry runs and shows a localized error when it fails', () => {
     retryState.isPending = true;
     retryState.isError = true;
-    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
+    render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry="available" />);
 
     expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('posts.retryError');
@@ -132,7 +133,7 @@ describe('PostFailureNotice', () => {
     }
   });
 
-  it('scrolls the post editor into view when it is present on the page', () => {
+  it('opens the editor in place without scrolling the page', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
 
     const editor = document.createElement('div');
@@ -142,7 +143,7 @@ describe('PostFailureNotice', () => {
     document.body.appendChild(editor);
     try {
       fireEvent.click(screen.getByTestId('detail-edit-post'));
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).not.toHaveBeenCalled();
     } finally {
       editor.remove();
     }

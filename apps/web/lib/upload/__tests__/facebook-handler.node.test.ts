@@ -6,6 +6,10 @@ vi.mock('@/lib/upload/publish-media', () => ({
   uploadPublishMedia: vi.fn(async () => 'https://s.example/signed.mp4'),
   presignPublishMedia: vi.fn(async () => 'https://s.example/archive.mp4'),
   cleanupPublishMedia: vi.fn(async () => 0),
+  PUBLISH_MEDIA_URL_TTL_SECONDS: 3600,
+}));
+vi.mock('@/lib/videos/upload-storage', () => ({
+  signStoredObjectReadUrl: vi.fn(async () => 'https://s.example/direct.mp4'),
 }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
@@ -20,6 +24,7 @@ import { FacebookError } from '@/lib/errors';
 import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 import { publishFacebookMedia, FACEBOOK_TEXT_MAX_CHARS } from '@/lib/facebook';
 import { logger } from '@/lib/logger';
 import { postFacebookFirstComment } from '@/lib/first-comment/facebook';
@@ -210,6 +215,20 @@ describe('handleFacebookUpload', () => {
     expect(uploadPublishMedia).not.toHaveBeenCalled();
     expect(cleanupPublishMedia).not.toHaveBeenCalled();
     expect(vi.mocked(publishFacebookMedia).mock.calls[0][0].media).toEqual({ kind: 'video', url: 'https://s.example/archive.mp4' });
+  });
+
+  it('presigns the stored object directly instead of uploading a copy', async () => {
+    const fd = new FormData();
+    fd.append('storedMediaPath', 'user-1/direct-uploads/up-1.mp4');
+    fd.append('storedMediaBucket', 'videos');
+    fd.append('storedMediaKind', 'video');
+    fd.append('caption', 'my post');
+    fd.append('facebookAccountIds', '111');
+    const result = await handleFacebookUpload(fd, 'user-1');
+    expect(result.success).toBe(true);
+    expect(signStoredObjectReadUrl).toHaveBeenCalledWith('videos', 'user-1/direct-uploads/up-1.mp4', expect.any(Number));
+    expect(uploadPublishMedia).not.toHaveBeenCalled();
+    expect(vi.mocked(publishFacebookMedia).mock.calls[0][0].media).toEqual({ kind: 'video', url: 'https://s.example/direct.mp4' });
   });
 
   it('rejects an archive key that belongs to another user', async () => {

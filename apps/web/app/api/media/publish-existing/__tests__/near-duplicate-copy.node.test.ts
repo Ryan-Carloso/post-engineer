@@ -95,11 +95,16 @@ describe('nearDuplicateCopyWarning', () => {
     expect(logger.error).not.toHaveBeenCalled();
   });
 
-  it('compares a persona-less post only with persona-less schedules', async () => {
+
+  it('compares only with schedules of the named persona', async () => {
     const { client, calls } = fakeSupabase({ schedules: { data: [], error: null } });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: null, ...COPY })).resolves.toBeNull();
-    expect(calls.schedules).toContainEqual(['is', 'persona_id', null]);
+    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
+    expect(calls.schedules).toContainEqual(['eq', 'persona_id', PERSONA]);
+    expect(calls.schedules).toContainEqual(['eq', 'user_id', USER_ID]);
+    expect(calls.schedules).toContainEqual(['select', 'id']);
+    expect(calls.schedules).toContainEqual(['limit', NEAR_DUPLICATE_COPY_RECENT_POSTS]);
     expect(calls.scheduled_posts).toEqual([]);
+    expect(logger.error).not.toHaveBeenCalled();
   });
 
   it('considers only the newest N posts even when the read returns N + 1', async () => {
@@ -136,12 +141,7 @@ describe('nearDuplicateCopyWarning', () => {
     await expect(
       nearDuplicateCopyWarning(foreign.client, scoped, { userId: USER_ID, personaId: OTHER_PERSONA, ...COPY }),
     ).resolves.toBeNull();
-    const personaLess = fakeSupabase({});
-    await expect(
-      nearDuplicateCopyWarning(personaLess.client, scoped, { userId: USER_ID, personaId: null, ...COPY }),
-    ).resolves.toBeNull();
     expect(foreign.from).not.toHaveBeenCalled();
-    expect(personaLess.from).not.toHaveBeenCalled();
   });
 
   it('never reads with a persona id that is not a uuid', async () => {
@@ -186,11 +186,11 @@ describe('nearDuplicateCopyWarning', () => {
 
   it('logs a thrown read and continues without a warning', async () => {
     const { client } = fakeSupabase({ throwOn: 'schedules' });
-    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: null, ...COPY })).resolves.toBeNull();
+    await expect(nearDuplicateCopyWarning(client, {}, { userId: USER_ID, personaId: PERSONA, ...COPY })).resolves.toBeNull();
     expect(logger.error).toHaveBeenCalledWith(
       '[publish-existing] near-duplicate copy read failed',
       expect.objectContaining({ message: 'schedules exploded' }),
-      { userId: USER_ID, personaId: null },
+      { userId: USER_ID, personaId: PERSONA },
     );
   });
 

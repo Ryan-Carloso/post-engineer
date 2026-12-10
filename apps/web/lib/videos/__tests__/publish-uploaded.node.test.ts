@@ -36,6 +36,7 @@ import type {
 } from '../signed-upload';
 
 const UPLOAD_ID = '11111111-1111-4111-8111-111111111111';
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 const USER = 'user-uuid-1';
 const MP4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d, 1, 2, 3, 4]);
 const MEDIA = new Blob([new Uint8Array(MP4)]);
@@ -98,7 +99,7 @@ beforeEach(() => {
 describe('parsePublishBody', () => {
   it('accepts a complete youtube publish', () => {
     const input = parsePublishBody({
-      uploadId: UPLOAD_ID,
+      personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
       provider: 'youtube',
       accountIds: ['chan-1'],
       title: 'T',
@@ -111,29 +112,37 @@ describe('parsePublishBody', () => {
   });
 
   it('rejects a non-uuid uploadId, unknown provider and empty accounts', () => {
-    expect(() => parsePublishBody({ uploadId: '/etc/passwd', provider: 'youtube', accountIds: ['x'] })).toThrow(ValidationError);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'tiktok', accountIds: ['x'] })).toThrow(ValidationError);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: [], caption: 'c' })).toThrow(ValidationError);
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, firstComment: 'Link in bio', uploadId: '/etc/passwd', provider: 'youtube', accountIds: ['x'] })).toThrow(ValidationError);
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'tiktok', accountIds: ['x'] })).toThrow(ValidationError);
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: [], caption: 'c' })).toThrow(ValidationError);
   });
 
   it('enforces provider-specific required fields', () => {
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'youtube', accountIds: ['x'], title: 'T', description: 'D' })).toThrow(/tags/);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['x'] })).toThrow(/Caption/);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['x'], caption: 'c' })).toThrow(/boardId/);
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'youtube', accountIds: ['x'], title: 'T', description: 'D' })).toThrow(/tags/);
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['x'] })).toThrow(/Caption/);
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], caption: 'c' })).toThrow(/boardId/);
     expect(
-      parsePublishBody({ uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['x'], caption: 'c', boardId: 'b1' }).boardId,
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], caption: 'c', boardId: 'b1' }).boardId,
     ).toBe('b1');
   });
 
-  it('keeps a trimmed first comment and drops a blank one', () => {
-    const base = { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'c' };
+  it('keeps a trimmed first comment and rejects a blank or missing one on a comment network', () => {
+    const base = { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'c' };
     expect(parsePublishBody({ ...base, firstComment: '  Link in bio ' }).firstComment).toBe('Link in bio');
-    expect(parsePublishBody({ ...base, firstComment: '   ' })).not.toHaveProperty('firstComment');
-    expect(parsePublishBody(base)).not.toHaveProperty('firstComment');
+    expect(() => parsePublishBody({ ...base, firstComment: '   ' })).toThrow(/firstComment/);
+    expect(() => parsePublishBody(base)).toThrow(/firstComment/);
+  });
+
+  it('rejects a missing, blank or non-UUID personaId naming personaId', () => {
+    const base = { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['x'], caption: 'c', boardId: 'b' };
+    for (const personaId of [undefined, '   ', 'not-a-uuid']) {
+      expect(() => parsePublishBody({ ...base, personaId })).toThrow(/personaId/);
+    }
+    expect(parsePublishBody({ ...base, personaId: PERSONA_ID }).personaId).toBe(PERSONA_ID);
   });
 
   it('rejects an over-length or non-string first comment', () => {
-    const base = { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'c' };
+    const base = { personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['ig-1'], caption: 'c' };
     expect(() => parsePublishBody({ ...base, firstComment: 'x'.repeat(1001) })).toThrow(/firstComment/);
     expect(() => parsePublishBody({ ...base, firstComment: 3 })).toThrow(/firstComment/);
   });
@@ -143,7 +152,7 @@ describe('parsePublishBody', () => {
     expect(() => parsePublishBody([])).toThrow(ValidationError);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 1,
@@ -154,7 +163,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/title must be a string/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -165,7 +174,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/tags/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -176,7 +185,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/tags/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         description: 'D',
@@ -186,7 +195,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/title/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: '   ',
@@ -197,7 +206,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/title/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -207,7 +216,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/description/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -218,7 +227,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/description/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -229,7 +238,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/tags/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -239,7 +248,7 @@ describe('parsePublishBody', () => {
     ).toThrow(/privacy/);
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'youtube',
         accountIds: ['x'],
         title: 'T',
@@ -248,18 +257,18 @@ describe('parsePublishBody', () => {
         privacyStatus: 'friends',
       }),
     ).toThrow(/privacy/);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['x'], caption: '   ' })).toThrow(
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['x'], caption: '   ' })).toThrow(
       /Caption/,
     );
     expect(() =>
-      parsePublishBody({ uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['x'], boardId: '   ', caption: 'c' }),
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], boardId: '   ', caption: 'c' }),
     ).toThrow(/boardId/);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['x'], boardId: 'b' })).toThrow(
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'pinterest', accountIds: ['x'], boardId: 'b' })).toThrow(
       /description or caption/,
     );
     expect(() =>
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'pinterest',
         accountIds: ['x'],
         boardId: 'b',
@@ -267,18 +276,18 @@ describe('parsePublishBody', () => {
         caption: '   ',
       }),
     ).toThrow(/description or caption/);
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'rumble', accountIds: ['x'], description: 'D' })).toThrow(
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'rumble', accountIds: ['x'], description: 'D' })).toThrow(
       /title/,
     );
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'fanvue', accountIds: ['x'], title: 'T' })).toThrow(
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'fanvue', accountIds: ['x'], title: 'T' })).toThrow(
       /description/,
     );
-    expect(() => parsePublishBody({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['   '], caption: 'c' })).toThrow(
+    expect(() => parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['   '], caption: 'c' })).toThrow(
       /account/,
     );
     expect(
       parsePublishBody({
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio',
         provider: 'pinterest',
         accountIds: ['  x  '],
         boardId: 'b',
@@ -286,16 +295,16 @@ describe('parsePublishBody', () => {
       }).accountIds,
     ).toEqual(['x']);
     expect(
-      parsePublishBody({ uploadId: UPLOAD_ID, provider: 'rumble', accountIds: ['x'], title: 'T', description: 'D' }).provider,
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'rumble', accountIds: ['x'], title: 'T', description: 'D' }).provider,
     ).toBe('rumble');
     expect(
-      parsePublishBody({ uploadId: UPLOAD_ID, provider: 'fanvue', accountIds: ['x'], title: 'T', description: 'D' }).provider,
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'fanvue', accountIds: ['x'], title: 'T', description: 'D' }).provider,
     ).toBe('fanvue');
     expect(
-      parsePublishBody({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['x'], caption: 'hello' }).caption,
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'instagram', accountIds: ['x'], caption: 'hello' }).caption,
     ).toBe('hello');
     expect(
-      parsePublishBody({ uploadId: UPLOAD_ID, provider: 'bluesky', accountIds: ['did'], caption: 'hello' }).provider,
+      parsePublishBody({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, firstComment: 'Link in bio', provider: 'bluesky', accountIds: ['did'], caption: 'hello' }).provider,
     ).toBe('bluesky');
   });
 });
@@ -303,7 +312,7 @@ describe('parsePublishBody', () => {
 describe('buildPublishForm', () => {
   it('uses the instagram file field and ig account field', () => {
     const form = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hello' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hello' },
       MEDIA,
       'video/mp4',
     );
@@ -316,7 +325,7 @@ describe('buildPublishForm', () => {
   it('uses the youtube video field with tags and privacy status', () => {
     const form = buildPublishForm(
       {
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID,
         provider: 'youtube',
         accountIds: ['chan-1'],
         title: 'T',
@@ -334,7 +343,7 @@ describe('buildPublishForm', () => {
 
   it('fills the remaining provider fields and the mov extension', () => {
     const bareYoutube = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'youtube', accountIds: ['c1', 'c2'] },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'youtube', accountIds: ['c1', 'c2'] },
       MEDIA,
       'video/mp4',
     );
@@ -345,7 +354,7 @@ describe('buildPublishForm', () => {
     expect((bareYoutube.get('video') as File).name).toBe('upload.mp4');
 
     const instagram = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: [] },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: [] },
       MEDIA,
       'video/quicktime',
     );
@@ -354,7 +363,7 @@ describe('buildPublishForm', () => {
 
     const rumble = buildPublishForm(
       {
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID,
         provider: 'rumble',
         accountIds: ['r1', 'r2'],
         title: '  Title  ',
@@ -368,14 +377,14 @@ describe('buildPublishForm', () => {
     expect(rumble.getAll('rumbleAccountIds')).toEqual(['r1', 'r2']);
     expect((rumble.get('video') as File).name).toBe('upload.mov');
 
-    const fanvue = buildPublishForm({ uploadId: UPLOAD_ID, provider: 'fanvue', accountIds: ['f1'] }, MEDIA, 'video/mp4');
+    const fanvue = buildPublishForm({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'fanvue', accountIds: ['f1'] }, MEDIA, 'video/mp4');
     expect(fanvue.get('title')).toBe('');
     expect(fanvue.get('description')).toBe('');
     expect(fanvue.getAll('fanvueAccountIds')).toEqual(['f1']);
 
     const pinterest = buildPublishForm(
       {
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID,
         provider: 'pinterest',
         accountIds: ['p1'],
         title: '  Pin  ',
@@ -394,7 +403,7 @@ describe('buildPublishForm', () => {
 
     const pinterestCaption = buildPublishForm(
       {
-        uploadId: UPLOAD_ID,
+        personaId: PERSONA_ID, uploadId: UPLOAD_ID,
         provider: 'pinterest',
         accountIds: ['p1'],
         description: '   ',
@@ -408,7 +417,7 @@ describe('buildPublishForm', () => {
     expect(pinterestCaption.get('title')).toBe('');
 
     const bluesky = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'bluesky', accountIds: ['did:plc:1'], caption: '  hello  ' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'bluesky', accountIds: ['did:plc:1'], caption: '  hello  ' },
       MEDIA,
       'video/mp4',
     );
@@ -416,25 +425,25 @@ describe('buildPublishForm', () => {
     expect(bluesky.getAll('did')).toEqual(['did:plc:1']);
 
     const linkedin = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'linkedin', accountIds: ['li-1'], caption: 'c' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'linkedin', accountIds: ['li-1'], caption: 'c' },
       MEDIA,
       'video/mp4',
     );
     expect(linkedin.getAll('linkedinAccountIds')).toEqual(['li-1']);
     const threads = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'threads', accountIds: ['th-1'], caption: 'c' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'threads', accountIds: ['th-1'], caption: 'c' },
       MEDIA,
       'video/mp4',
     );
     expect(threads.getAll('threadsAccountIds')).toEqual(['th-1']);
     const facebook = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'facebook', accountIds: ['fb-1'], caption: 'c' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'facebook', accountIds: ['fb-1'], caption: 'c' },
       MEDIA,
       'video/mp4',
     );
     expect(facebook.getAll('facebookAccountIds')).toEqual(['fb-1']);
     const threespeak = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: '3speak', accountIds: ['sp-1'] },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: '3speak', accountIds: ['sp-1'] },
       MEDIA,
       'video/mp4',
     );
@@ -444,7 +453,7 @@ describe('buildPublishForm', () => {
 
   it("appends every network's ids under its own account field only", () => {
     for (const provider of SOCIAL_PROVIDERS) {
-      const form = buildPublishForm({ uploadId: UPLOAD_ID, provider, accountIds: ['a1'] }, MEDIA, 'video/mp4');
+      const form = buildPublishForm({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider, accountIds: ['a1'] }, MEDIA, 'video/mp4');
       expect(form.get('provider')).toBe(provider);
       expect(form.getAll(PUBLISH_ACCOUNT_FIELDS[provider])).toEqual(['a1']);
       for (const other of SOCIAL_PROVIDERS) {
@@ -458,7 +467,7 @@ describe('buildPublishForm', () => {
 describe('buildPublishForm first comment', () => {
   it.each(['youtube', 'instagram', 'threads'] as const)('adds the first comment for %s', (provider) => {
     const form = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider, accountIds: ['a'], title: 'T', description: 'D', tags: ['t'], privacyStatus: 'public', caption: 'c', firstComment: 'Link in bio' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider, accountIds: ['a'], title: 'T', description: 'D', tags: ['t'], privacyStatus: 'public', caption: 'c', firstComment: 'Link in bio' },
       MEDIA,
       'video/mp4',
     );
@@ -467,12 +476,12 @@ describe('buildPublishForm first comment', () => {
 
   it('leaves it out for a network without a comment API and when absent', () => {
     const pinterest = buildPublishForm(
-      { uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['a'], caption: 'c', boardId: 'b', firstComment: 'Link in bio' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['a'], caption: 'c', boardId: 'b', firstComment: 'Link in bio' },
       MEDIA,
       'video/mp4',
     );
     expect(pinterest.has('firstComment')).toBe(false);
-    const plain = buildPublishForm({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['a'], caption: 'c' }, MEDIA, 'video/mp4');
+    const plain = buildPublishForm({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['a'], caption: 'c' }, MEDIA, 'video/mp4');
     expect(plain.has('firstComment')).toBe(false);
   });
 });
@@ -518,7 +527,7 @@ describe('publishUploadedVideo', () => {
       store,
       storage,
       USER,
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
       'log-1',
       Date.now(),
       new Date(),
@@ -561,7 +570,7 @@ describe('publishUploadedVideo', () => {
       store,
       storage,
       USER,
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
       'log-caller',
       10,
       new Date(),
@@ -588,7 +597,7 @@ describe('publishUploadedVideo', () => {
   });
 
   it('rejects a malformed handler response and a malformed account result', async () => {
-    const input = { uploadId: UPLOAD_ID, provider: 'instagram' as const, accountIds: ['ig-1'], caption: 'hi' };
+    const input = { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram' as const, accountIds: ['ig-1'], caption: 'hi' };
     const publish = async (): Promise<unknown> => {
       const { store, storage } = readyFixture();
       return publishUploadedVideo(store, storage, USER, input, 'log-1', 1, new Date());
@@ -612,7 +621,7 @@ describe('publishUploadedVideo', () => {
       failedFixture.store,
       failedFixture.storage,
       USER,
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
       'log-caller',
       1,
       new Date(),
@@ -627,7 +636,7 @@ describe('publishUploadedVideo', () => {
       store,
       storage,
       USER,
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' },
       'log-caller',
       1,
       new Date(),
@@ -655,7 +664,7 @@ describe('publishUploadedVideo', () => {
         store,
         storage,
         USER,
-        { uploadId: UPLOAD_ID, provider, accountIds: ['a'], ...inputFields },
+        { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider, accountIds: ['a'], ...inputFields },
         'log-1',
         1,
         new Date(),
@@ -678,7 +687,7 @@ describe('publishUploadedVideo first comment warnings', () => {
       store,
       storage,
       USER,
-      { uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi', firstComment: 'Link in bio' },
+      { personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi', firstComment: 'Link in bio' },
       'log-1',
       1,
       new Date(),

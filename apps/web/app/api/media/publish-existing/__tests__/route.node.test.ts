@@ -96,15 +96,18 @@ function jsonRequest(body: unknown): Request {
   return new Request('https://post-engineer.com/api/media/publish-existing', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(withFirstComment(body)),
+    body: JSON.stringify(withDefaults(body)),
   });
 }
 
-function withFirstComment(body: unknown): unknown {
+function withDefaults(body: unknown): unknown {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) return body;
   const record = body as Record<string, unknown>;
-  if ('firstComment' in record) return record;
-  return { ...record, firstComment: DEFAULT_FIRST_COMMENT };
+  return {
+    ...('personaId' in record ? {} : { personaId: PERSONA_ID }),
+    ...('firstComment' in record ? {} : { firstComment: DEFAULT_FIRST_COMMENT }),
+    ...record,
+  };
 }
 
 function futurePublishAt(hoursAhead: number): string {
@@ -223,7 +226,7 @@ function fakeSupabase(config: FakeConfig = {}) {
       if (this.table === 'personas') {
         const next = config.personaReads?.shift();
         if (next !== undefined) return next;
-        return { data: config.personaRow ?? null, error: null };
+        return { data: config.personaRow === undefined ? { id: PERSONA_ID } : config.personaRow, error: null };
       }
       if (this.table === 'schedules') {
         const visible = !config.raceWinner || scheduleInsertAttempts > 0;
@@ -268,7 +271,7 @@ function fakeSupabase(config: FakeConfig = {}) {
       } else if (this.table === 'personas') {
         result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
-        result = { data: config.boundRows ?? [], error: null };
+        result = { data: config.boundRows ?? config.socialRows ?? [], error: null };
       } else {
         result = { data: null, error: null };
       }
@@ -359,6 +362,29 @@ afterEach(() => {
 });
 
 describe('POST /api/media/publish-existing', () => {
+  it('answers 400 naming personaId and creates nothing when personaId is missing', async () => {
+    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const response = await POST(new Request('https://post-engineer.com/api/media/publish-existing', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Ready video',
+        description: 'Edited outside.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        firstComment: DEFAULT_FIRST_COMMENT,
+      }),
+    }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field: 'personaId' });
+    expect(client.__insertedSchedules).toHaveLength(0);
+    expect(client.__insertedSlots).toHaveLength(0);
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
   it('publishes a ready upload ASAP, claiming it once for all providers', async () => {
     const client = fakeSupabase({
       socialRows: [

@@ -102,6 +102,31 @@ import { UploadContentResponseSchema } from '@/lib/contracts/media';
 import { multipartRequest } from '@/test/multipart-request';
 
 const USER_ID = 'user-1';
+const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+const ACCOUNT_FIELDS = ['accountIds','igAccountIds','did','linkedinAccountIds','threadsAccountIds','facebookAccountIds','pinterestAccountIds','threespeakAccountIds','rumbleAccountIds','fanvueAccountIds','telegramAccountIds'];
+const PROVIDERS = ['youtube','instagram','bluesky','linkedin','threads','facebook','pinterest','3speak','rumble','fanvue','telegram'];
+function personaBindingClient(extra: Record<string, unknown> = {}, requiresApproval = false) {
+  return {
+    ...extra,
+    from: (table: string) => ({
+      select: () => ({
+        eq: async () => table === 'api_key_persona_permissions'
+          ? { data: [{ api_key_id: 'key-1', persona_id: PERSONA_ID, scopes: ['scripts:create','videos:upload','schedule','publish'], requires_approval: requiresApproval }], error: null }
+          : { data: PROVIDERS.flatMap((provider) => ['acc-1','acc-2'].map((provider_account_id) => ({ provider, provider_account_id }))), error: null },
+        in: async () => ({ data: [], error: null }),
+      }),
+    }),
+  };
+}
+function personaOwnedClient(extra: Record<string, unknown> = {}, requiresApproval = false) {
+  const base = personaBindingClient(extra, requiresApproval);
+  return {
+    ...base,
+    from: (table: string) => table === 'personas'
+      ? { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: PERSONA_ID }, error: null }) }) }) }) }
+      : base.from(table),
+  };
+}
 const API_SECRET = 'engine-shared-secret';
 
 async function makeRequest(opts?: {
@@ -110,11 +135,18 @@ async function makeRequest(opts?: {
   userId?: string;
   accountIds?: string[];
   scopeKey?: string;
+  personaId?: string | null;
+  firstComment?: string | null;
 }): Promise<NextRequest> {
   const form = new FormData();
   if (opts?.provider !== null) form.append('provider', opts?.provider ?? 'youtube');
+  if (opts?.personaId !== null) form.append('personaId', opts?.personaId ?? PERSONA_ID);
+  if (opts?.firstComment !== null) form.append('firstComment', opts?.firstComment ?? 'Link in bio');
   if (opts?.provider === 'instagram') form.append('caption', 'hello');
   if (opts?.userId) form.append('userId', opts.userId);
+  if (opts?.accountIds === undefined) {
+    for (const field of ACCOUNT_FIELDS) form.append(field, 'acc-1');
+  }
   for (const accountId of opts?.accountIds ?? []) form.append('accountIds', accountId);
   if (opts?.scopeKey) form.append('publishScopeKey', opts.scopeKey);
   const req = new NextRequest(await multipartRequest('http://localhost/api/upload-content', form));
@@ -131,14 +163,7 @@ describe('POST /api/upload-content', () => {
     });
     mockApplyRateLimit.mockResolvedValue(null);
     mockAssertAccessActive.mockResolvedValue(null);
-    mockCreateSupabaseServiceClient.mockReturnValue({
-      from: () => ({
-        select: () => ({
-          eq: async () => ({ data: [], error: null }),
-          in: async () => ({ data: [], error: null }),
-        }),
-      }),
-    });
+    mockCreateSupabaseServiceClient.mockReturnValue(personaOwnedClient());
     mockHandleYoutubeUpload.mockResolvedValue({ success: true, provider: 'youtube', results: [] });
     mockHandleInstagramUpload.mockResolvedValue({ success: true, provider: 'instagram', results: [] });
     mockHandleBlueskyUpload.mockResolvedValue({ success: true, provider: 'bluesky', results: [] });
@@ -156,6 +181,24 @@ describe('POST /api/upload-content', () => {
     expect(mockHandleYoutubeUpload).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['personaId', { personaId: null }],
+    ['personaId', { personaId: 'not-a-uuid' }],
+    ['firstComment', { firstComment: null }],
+    ['firstComment', { firstComment: '   ' }],
+  ])('answers 400 naming %s and publishes nothing when it is missing or blank', async (field, opts) => {
+    mockBuildUploadErrorResponse.mockImplementation((error: unknown) =>
+      NextResponse.json(
+        { success: false, error: error instanceof Error ? error.message : 'failed', field: (error as { field?: string }).field },
+        { status: 400 },
+      ),
+    );
+    const res = await POST(await makeRequest(opts));
+    expect(res.status).toBe(400);
+    expect(await res.json()).toMatchObject({ field });
+    expect(mockHandleYoutubeUpload).not.toHaveBeenCalled();
+  });
+
   it('uses the user session and forwards the userId to the handler', async () => {
     const res = await POST(await makeRequest());
 
@@ -165,7 +208,7 @@ describe('POST /api/upload-content', () => {
     expect(userId).toBe(USER_ID);
     expect(vi.mocked(logger.info)).toHaveBeenCalledWith('[upload-content] request recebido', {
       logId: 'log-1',
-      metadata: { provider: 'youtube', userId: USER_ID, fields: ['provider'] },
+      metadata: { provider: 'youtube', userId: USER_ID, fields: ['provider', 'personaId', 'firstComment', ...ACCOUNT_FIELDS] },
     });
     expect(vi.mocked(logger.logUploadStart)).toHaveBeenCalledWith('log-1', {
       endpoint: '/api/upload-content',
@@ -231,6 +274,7 @@ describe('POST /api/upload-content', () => {
   });
 
   it('rejects an approval-mode API key without publishing', async () => {
+    mockCreateSupabaseServiceClient.mockReturnValue(personaOwnedClient({}, true));
     mockRequireSupabaseSession.mockResolvedValue({
       auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1', approvalMode: 'approval' },
       error: null,
@@ -600,14 +644,7 @@ describe('POST /api/upload-content with a personal API key', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockApplyRateLimit.mockResolvedValue(null);
-    mockCreateSupabaseServiceClient.mockReturnValue({
-      from: () => ({
-        select: () => ({
-          eq: async () => ({ data: [], error: null }),
-          in: async () => ({ data: [], error: null }),
-        }),
-      }),
-    });
+    mockCreateSupabaseServiceClient.mockReturnValue(personaOwnedClient());
     mockHandleYoutubeUpload.mockResolvedValue({ success: true, provider: 'youtube', results: [] });
     mockHandleBlueskyUpload.mockResolvedValue({ success: true, provider: 'bluesky', results: [] });
     mockHandleLinkedinUpload.mockResolvedValue({ success: true, provider: 'linkedin', results: [] });
@@ -630,6 +667,7 @@ describe('POST /api/upload-content with a personal API key', () => {
   });
 
   it('returns 403 for an approval-mode API key without publishing', async () => {
+    mockCreateSupabaseServiceClient.mockReturnValue(personaOwnedClient({}, true));
     mockRequireSupabaseSession.mockResolvedValue({
       auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1', approvalMode: 'approval' },
       error: null,
@@ -741,7 +779,7 @@ describe('POST /api/upload-content with a publish scope key', () => {
     mockApplyRateLimit.mockResolvedValue(null);
     mockHandleYoutubeUpload.mockResolvedValue({ success: true, provider: 'youtube', results: [] });
     ledger = makeLedgerFake();
-    mockCreateSupabaseServiceClient.mockReturnValue({ rpc: ledger.rpc });
+    mockCreateSupabaseServiceClient.mockReturnValue(personaOwnedClient({ rpc: ledger.rpc }));
   });
 
   it('replays an already-published account without calling the handler for it', async () => {

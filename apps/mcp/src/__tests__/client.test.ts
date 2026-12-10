@@ -439,16 +439,16 @@ describe('PostEngineerClient', () => {
     expect(JSON.parse(String(init.body))).toEqual({ title: 'New title' });
   });
 
-  it('PATCHes a trimmed first comment, and null when it is blank', async () => {
+  it('PATCHes a trimmed first comment, and rejects clearing it', async () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       text: async () => JSON.stringify({ success: true, firstComment: 'Link in bio' }),
     });
     await client.updateSlotTitle('slot-1', undefined, '  Link in bio ');
-    await client.updateSlotTitle('slot-1', 'T', '   ');
+    await expect(client.updateSlotTitle('slot-1', 'T', '   ')).rejects.toThrow(/firstComment cannot be cleared/);
     const bodies = vi.mocked(global.fetch).mock.calls.map(([, init]) => JSON.parse(String((init as RequestInit).body)) as unknown);
-    expect(bodies).toEqual([{ firstComment: 'Link in bio' }, { title: 'T', firstComment: null }]);
+    expect(bodies).toEqual([{ firstComment: 'Link in bio' }]);
   });
 
   it('refuses to update a slot with neither a title nor a first comment', async () => {
@@ -1219,6 +1219,7 @@ describe('PostEngineerClient request timeouts', () => {
 });
 
 describe('publishVideoDirect', () => {
+  const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
   let client: PostEngineerClient;
   const baseUrl = 'https://post-engineer.com';
   const apiKey = 'test-token-123';
@@ -1262,6 +1263,8 @@ describe('publishVideoDirect', () => {
 
   const youtubeInput = (videoPath: string) => ({
     provider: 'youtube' as const,
+    personaId: PERSONA_ID,
+    firstComment: 'First!',
     videoPath,
     accountIds: ['chan-1'],
     title: 'My video',
@@ -1280,6 +1283,8 @@ describe('publishVideoDirect', () => {
     );
     const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
     expect(formData.get('provider')).toBe('youtube');
+    expect(formData.get('personaId')).toBe(PERSONA_ID);
+    expect(formData.get('firstComment')).toBe('First!');
     expect(formData.get('title')).toBe('My video');
     expect(formData.get('description')).toBe('A description');
     expect(formData.get('tags')).toBe('tech,ai');
@@ -1303,6 +1308,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'instagram',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['ig-1', 'ig-2'],
       caption: 'hello world',
@@ -1319,6 +1326,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mov');
     await client.publishVideoDirect({
       provider: 'bluesky',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['did:plc:abc'],
       caption: 'hello bluesky',
@@ -1333,6 +1342,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'linkedin',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['urn:li:org:1'],
       caption: 'hello linkedin',
@@ -1347,6 +1358,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'threads',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['t-1'],
       caption: 'hello linkedin',
@@ -1361,6 +1374,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'facebook',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['page-1', 'page-2'],
       caption: 'hello facebook',
@@ -1377,6 +1392,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['user-9'],
       caption: 'the pin description',
@@ -1398,6 +1415,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['user-9'],
       caption: 'caption text',
@@ -1413,6 +1432,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['user-9'],
       description: 'description only',
@@ -1429,6 +1450,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['user-9'],
       description: '   ',
@@ -1445,6 +1468,8 @@ describe('publishVideoDirect', () => {
     await expect(
       client.publishVideoDirect({
         provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
         videoPath,
         accountIds: ['user-9'],
         boardId: 'b1',
@@ -1458,6 +1483,8 @@ describe('publishVideoDirect', () => {
     await expect(
       client.publishVideoDirect({
         provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
         videoPath,
         accountIds: ['user-9'],
         caption: 'hello pinterest',
@@ -1484,6 +1511,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     const result = await client.publishVideoDirect({
       provider: 'pinterest',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['user-9'],
       caption: 'hello pinterest',
@@ -1521,6 +1550,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     const result = await client.publishVideoDirect({
       provider: 'fanvue',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['fan-1'],
       title: 'Fan post',
@@ -1539,6 +1570,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: '3speak',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['alice'],
       caption: 'hello 3speak',
@@ -1555,6 +1588,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'fanvue',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['fan-1'],
       title: 'Fan post',
@@ -1573,7 +1608,7 @@ describe('publishVideoDirect', () => {
   it('fails fast for fanvue without a title, without fetching', async () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await expect(
-      client.publishVideoDirect({ provider: 'fanvue', videoPath, accountIds: ['fan-1'] }),
+      client.publishVideoDirect({ provider: 'fanvue', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['fan-1'] }),
     ).rejects.toThrow(/title is required for fanvue/);
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -1589,6 +1624,8 @@ describe('publishVideoDirect', () => {
     try {
       await client.publishVideoDirect({
         provider: 'fanvue',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
         videoPath,
         accountIds: ['fan-1'],
         title: 'Fan post',
@@ -1604,6 +1641,8 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await client.publishVideoDirect({
       provider: 'rumble',
+      personaId: PERSONA_ID,
+      firstComment: 'First!',
       videoPath,
       accountIds: ['chan-1', 'chan-2'],
       title: 'My video',
@@ -1622,10 +1661,10 @@ describe('publishVideoDirect', () => {
   it('fails fast when the rumble title or description is missing, without fetching', async () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await expect(
-      client.publishVideoDirect({ provider: 'rumble', videoPath, accountIds: ['chan-1'], description: 'A description' }),
+      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['chan-1'], description: 'A description' }),
     ).rejects.toThrow(/title is required for rumble/);
     await expect(
-      client.publishVideoDirect({ provider: 'rumble', videoPath, accountIds: ['chan-1'], title: 'My video' }),
+      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['chan-1'], title: 'My video' }),
     ).rejects.toThrow(/description is required for rumble/);
     expect(global.fetch).not.toHaveBeenCalled();
   });
@@ -1635,6 +1674,8 @@ describe('publishVideoDirect', () => {
     await expect(
       client.publishVideoDirect({
         provider: 'tiktok' as 'youtube',
+        personaId: PERSONA_ID,
+        firstComment: 'First!',
         videoPath,
         accountIds: ['acc-1'],
       })
@@ -1685,7 +1726,7 @@ describe('publishVideoDirect', () => {
     const videoPath = await writeTempVideo('clip.mp4');
     for (const provider of ['instagram', 'bluesky', 'linkedin'] as const) {
       await expect(
-        client.publishVideoDirect({ provider, videoPath, accountIds: ['acc-1'] })
+        client.publishVideoDirect({ provider, personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['acc-1'] })
       ).rejects.toThrow(/caption is required/);
     }
     expect(global.fetch).not.toHaveBeenCalled();

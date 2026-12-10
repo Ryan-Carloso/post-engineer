@@ -283,7 +283,7 @@ describe('contracts typecheck', () => {
     expectTypeOf(preview).exclude<undefined>().not.toHaveProperty('videos');
   });
 
-  it('pins the signed upload field names', () => {
+  it('pins the signed upload field names', async () => {
     const minted: MintVideoUploadResponse = {
       success: true, uploadId: 'up-1', signedUrl: 'https://storage.test/upload', token: 'tok',
       storagePath: 'user-1/direct-uploads/up-1.mp4', expiresAt: '2026-11-12T00:15:00.000Z', maxBytes: 8,
@@ -293,8 +293,23 @@ describe('contracts typecheck', () => {
     const completed: CompleteVideoUploadResponse = { success: true, uploadId: 'up-1', status: 'ready', contentType: 'video/mp4', sizeBytes: 8 };
     expect(completed.status).toBe('ready');
     expectTypeOf(completed).exclude<undefined>().not.toHaveProperty('state');
-    const publishBody: PublishByIdBody = { uploadId: '11111111-2222-4333-8444-555555555555', provider: 'instagram', accountIds: ['ig-1'] };
+    const publishBody: PublishByIdBody = { personaId: '33333333-3333-4333-8333-333333333333', uploadId: '11111111-2222-4333-8444-555555555555', provider: 'instagram', accountIds: ['ig-1'], firstComment: 'First!' };
     expect(publishBody.uploadId).toBe('11111111-2222-4333-8444-555555555555');
     expectTypeOf<PublishByIdBody>().not.toHaveProperty('id');
+    const missingPersona = await readBody(publishUploadedVideo, new Request('http://localhost/api/videos/publish-by-id', {
+      method: 'POST',
+      body: JSON.stringify({ uploadId: publishBody.uploadId, provider: 'instagram', accountIds: ['ig-1'], firstComment: 'First!' }),
+    }));
+    expect(missingPersona.ok).toBe(false);
+    const missingComment = await readBody(publishUploadedVideo, new Request('http://localhost/api/videos/publish-by-id', {
+      method: 'POST',
+      body: JSON.stringify({ personaId: publishBody.personaId, uploadId: publishBody.uploadId, provider: 'instagram', accountIds: ['ig-1'] }),
+    }));
+    expect(missingComment.ok).toBe(false);
+    const pinterest = await readBody(publishUploadedVideo, new Request('http://localhost/api/videos/publish-by-id', {
+      method: 'POST',
+      body: JSON.stringify({ personaId: publishBody.personaId, uploadId: publishBody.uploadId, provider: 'pinterest', accountIds: ['pin-1'] }),
+    }));
+    expect(pinterest.ok).toBe(true);
   });
 });

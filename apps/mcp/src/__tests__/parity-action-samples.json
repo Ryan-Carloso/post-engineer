@@ -430,7 +430,9 @@
           "a"
         ],
         "privacyStatus": "public",
-        "videoPath": "{{tmp:video.mp4}}"
+        "videoPath": "{{tmp:video.mp4}}",
+        "personaId": "33333333-3333-4333-8333-333333333333",
+        "firstComment": "First!"
       }
     }
   ],
@@ -449,7 +451,8 @@
         "timezone": "UTC",
         "uploadId": "22222222-2222-4222-8222-222222222222",
         "noPrompt": true,
-        "firstComment": "First!"
+        "firstComment": "First!",
+        "persona": "33333333-3333-4333-8333-333333333333"
       },
       "responses": {
         "GET /api/account": {
@@ -500,7 +503,9 @@
           "a"
         ],
         "privacyStatus": "public",
-        "uploadId": "u1"
+        "uploadId": "u1",
+        "personaId": "33333333-3333-4333-8333-333333333333",
+        "firstComment": "First!"
       }
     }
   ],

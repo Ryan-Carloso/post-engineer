@@ -73,6 +73,7 @@ export interface StoredUploadFacts {
 export interface VideoUploadStorage {
   createSignedUploadUrl(path: string, contentType: UploadContentType): Promise<{ signedUrl: string; token: string }>;
   inspect(path: string): Promise<StoredUploadFacts | null>;
+  inspectRanged?(path: string): Promise<StoredUploadFacts | null>;
   open(path: string, maxBytes: number): Promise<MediaFile | null>;
   remove(paths: string[]): Promise<{ error: { message: string } | null }>;
 }

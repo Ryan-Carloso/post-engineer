@@ -15,6 +15,10 @@ export interface InstagramLongLivedToken {
 }
 
 const INSTAGRAM_PROFILE_TIMEOUT_MS = 8000;
+const INSTAGRAM_REQUEST_TIMEOUT_MS = 15_000;
+const CONTAINER_POLL_BASE_DELAY_MS = 2_000;
+const CONTAINER_POLL_MAX_DELAY_MS = 15_000;
+const CONTAINER_POLL_DEADLINE_MS = 120_000;
 
 const INSTAGRAM_PROFILE_FIELDS =
   'id,username,name,profile_picture_url,followers_count,media_count';
@@ -32,6 +36,12 @@ export interface InstagramPublishResult {
   mediaId: string;
   postId: string;
   permalink?: string;
+}
+
+function isRetryablePollError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const axiosError = error as AxiosError;
+  return axiosError.code === 'ECONNABORTED' || axiosError.response === undefined;
 }
 
 export class InstagramService {
@@ -175,6 +185,7 @@ export class InstagramService {
           redirect_uri: this.redirectUri,
           code,
         }),
+        signal: AbortSignal.timeout(INSTAGRAM_REQUEST_TIMEOUT_MS),
       });
     } catch (networkError) {
       const rawMessage =
@@ -235,6 +246,7 @@ export class InstagramService {
           client_secret: this.clientSecret,
           access_token: shortLived.accessToken,
         },
+        timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
       });
 
       const longLived = longTokenResponse.data as {
@@ -326,6 +338,7 @@ export class InstagramService {
               ? { media_type: 'REELS', video_url: mediaUrl, ...(aiLabel ? { is_ai_generated: true } : {}) }
               : { image_url: mediaUrl }),
           },
+          timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
         }
       );
 
@@ -341,6 +354,7 @@ export class InstagramService {
             creation_id: creationId,
             access_token: accessToken,
           },
+          timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
         }
       );
 
@@ -352,6 +366,7 @@ export class InstagramService {
           `https://graph.instagram.com/${this.apiVersion}/${published.id}`,
           {
             params: { fields: 'permalink', access_token: accessToken },
+            timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
           }
         );
         permalink = (permalinkResponse.data as { permalink?: string }).permalink;
@@ -381,12 +396,16 @@ export class InstagramService {
 
   private async waitForContainer(creationId: string, accessToken: string): Promise<void> {
     const maxAttempts = 30;
+    const startedAt = Date.now();
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const remainingMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
+      if (remainingMs <= 0) break;
       try {
         const response = await axios.get(
           `https://graph.instagram.com/${this.apiVersion}/${creationId}`,
           {
             params: { fields: 'status_code', access_token: accessToken },
+            timeout: Math.min(INSTAGRAM_REQUEST_TIMEOUT_MS, remainingMs),
           }
         );
         const status = (response.data as { status_code?: string }).status_code;
@@ -397,9 +416,18 @@ export class InstagramService {
       } catch (error) {
         if (error instanceof InstagramApiError) throw error;
         logger.error('[instagram] waitForContainer polling failed', error, { creationId, attempt });
-        this.handleApiError(error, 'waitForContainer', { log: false });
+        if (!isRetryablePollError(error)) {
+          this.handleApiError(error, 'waitForContainer', { log: false });
+        }
       }
-      await new Promise((resolve) => setTimeout(resolve, 2000));
+      const budgetLeftMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
+      if (budgetLeftMs <= 0) break;
+      const delayMs = Math.min(
+        CONTAINER_POLL_BASE_DELAY_MS * 2 ** attempt,
+        CONTAINER_POLL_MAX_DELAY_MS,
+        budgetLeftMs,
+      );
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
     }
     throw new InstagramApiError('Timed out waiting for media processing', 408);
   }

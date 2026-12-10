@@ -42,8 +42,9 @@ export const PublishExistingShape = {
     .describe('Optional: a different text for the caption networks. Omit to use description.'),
   personaId: z
     .string()
-    .optional()
-    .describe('The persona id. Omit to publish without a persona.'),
+    .trim()
+    .regex(UUID_PATTERN, 'personaId is required: publish under a persona.')
+    .describe('Required: the persona id this post goes out under. Accounts must be bound to this persona.'),
   mode: z
     .enum(['asap', 'scheduled'])
     .describe("Required. 'asap' publishes now; 'scheduled' publishes once at publishAt."),
@@ -63,7 +64,8 @@ export const PublishExistingShape = {
     .trim()
     .min(1, 'firstComment is required')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
-    .describe('Required: the first comment posted right after the post goes live, on the networks that support it.'),
+    .optional()
+    .describe('Required when a target network posts a first comment (checked against the resolved accounts, including persona defaults); omit only for non-comment networks. The first comment posted right after the post goes live.'),
   promptVersionId: z
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')

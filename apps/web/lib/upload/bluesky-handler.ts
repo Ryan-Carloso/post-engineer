@@ -15,6 +15,7 @@ import {
 } from '@/lib/bluesky';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { sniffPublishMedia } from '@/lib/upload/publish-media-file';
+import { outboundFetch, OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
 
 const VIDEO_SERVICE = 'https://video.bsky.app';
 const BSKY_SERVICE = 'https://bsky.social';
@@ -148,7 +149,7 @@ async function getServiceToken(accessJwt: string, pdsHost: string): Promise<stri
   const url = new URL(`${BSKY_SERVICE}/xrpc/com.atproto.server.getServiceAuth`);
   url.searchParams.set('aud', `did:web:${pdsHost}`);
   url.searchParams.set('lxm', 'com.atproto.repo.uploadBlob');
-  const response = await fetch(url, {
+  const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessJwt}` },
   });
   if (!response.ok) {
@@ -174,7 +175,7 @@ async function uploadVideoBlob(
   uploadUrl.searchParams.set('did', args.did);
   uploadUrl.searchParams.set('name', args.filename);
 
-  const uploadResponse = await fetch(uploadUrl, {
+  const uploadResponse = await outboundFetch(uploadUrl, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${serviceToken}`,
@@ -182,7 +183,7 @@ async function uploadVideoBlob(
       'Content-Length': String(args.buffer.length),
     },
     body: new Uint8Array(args.buffer),
-  });
+  }, OUTBOUND_UPLOAD_TIMEOUT_MS);
 
   const uploadBody = (await uploadResponse.json().catch(() => ({}))) as {
     jobId?: string;
@@ -201,7 +202,7 @@ async function uploadVideoBlob(
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
     const statusUrl = new URL(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus`);
     statusUrl.searchParams.set('jobId', uploadBody.jobId);
-    const statusResponse = await fetch(statusUrl, {
+    const statusResponse = await outboundFetch(statusUrl, {
       headers: { Authorization: `Bearer ${args.accessJwt}` },
     });
     if (!statusResponse.ok) continue;
@@ -218,7 +219,7 @@ async function uploadVideoBlob(
 }
 
 async function uploadImageBlob(accessJwt: string, buffer: Buffer, mimeType: string): Promise<unknown> {
-  const response = await fetch(`${BSKY_SERVICE}/xrpc/com.atproto.repo.uploadBlob`, {
+  const response = await outboundFetch(`${BSKY_SERVICE}/xrpc/com.atproto.repo.uploadBlob`, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${accessJwt}`,
@@ -226,7 +227,7 @@ async function uploadImageBlob(accessJwt: string, buffer: Buffer, mimeType: stri
       'Content-Length': String(buffer.length),
     },
     body: new Uint8Array(buffer),
-  });
+  }, OUTBOUND_UPLOAD_TIMEOUT_MS);
   if (!response.ok) {
     throw new Error(`Bluesky image upload failed (${response.status})`);
   }
@@ -276,7 +277,7 @@ async function publishToBluesky(args: {
   };
 
   const postUrl = `${BSKY_SERVICE}/xrpc/com.atproto.repo.createRecord`;
-  const postResponse = await fetch(postUrl, {
+  const postResponse = await outboundFetch(postUrl, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${session.accessJwt}`,

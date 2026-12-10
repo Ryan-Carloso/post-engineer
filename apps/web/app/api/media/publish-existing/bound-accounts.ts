@@ -27,11 +27,10 @@ function lookupFailed(route: string, error: unknown, userId: string): NextRespon
 
 export async function loadPublishBinding(
   supabase: SupabaseClient,
-  personaId: string | null,
+  personaId: string,
   userId: string,
   route: string,
-): Promise<PersonaDefaultAccounts | null | NextResponse> {
-  if (personaId === null) return null;
+): Promise<PersonaDefaultAccounts | NextResponse> {
   const { data: persona, error: personaError } = await supabase
     .from('personas')
     .select('id')

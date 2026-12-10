@@ -259,12 +259,15 @@ describe('resolveCustomThumbnailUrl', () => {
     expect(createSignedUrl).not.toHaveBeenCalled();
   });
 
-  it('returns null for a published slot, whose thumbnail upload was consumed', async () => {
-    const { service, from } = fakeService({ upload: { ...OWNED_THUMB, status: 'consumed' } });
+  it('signs the custom thumbnail of a published slot for the facade, even once consumed', async () => {
+    const { service, createSignedUrl } = fakeService({
+      upload: { ...OWNED_THUMB, status: 'consumed' },
+      signedUrl: 'https://signed.test/thumb.jpg',
+    });
     await expect(
       resolveCustomThumbnailUrl(service, 'slot-1', 'user-1', { ...THUMB_ROW, status: 'published' }),
-    ).resolves.toBeNull();
-    expect(from).not.toHaveBeenCalled();
+    ).resolves.toBe('https://signed.test/thumb.jpg');
+    expect(createSignedUrl).toHaveBeenCalled();
   });
 
   it('returns null when the slot has no custom thumbnail', async () => {

@@ -22,12 +22,12 @@ function rejected(status: number, errorCode: string, error: string): PublishCont
   return { ok: false, status, errorCode: errorCode as never, error, cause: new Error(error) };
 }
 
-function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbnail) {
+function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbnail, media: SlotMedia = MEDIA) {
   const persisted: Array<{ outcomes: AccountOutcome[]; fields: Record<string, unknown> }> = [];
   const run = () =>
     publishSlotAccounts({
       slot,
-      media: MEDIA,
+      media,
       thumbnail,
       title: 'Porto in one minute',
       description: 'A short guide',
@@ -83,6 +83,53 @@ describe('publishSlotAccounts', () => {
     expect(form.get('file')).toBeInstanceOf(File);
     expect(form.get('video')).toBeNull();
     expect(form.getAll('igAccountIds')).toEqual(['ig-1']);
+  });
+
+  it.each(['instagram', 'threads', 'facebook'] as const)(
+    'sends %s by stored reference without any file bytes',
+    async (provider) => {
+      const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'a-1', success: true, permalink: 'p' }]));
+      const slot = makeSlot({
+        schedule: makeSchedule({ providers: [provider], accountIds: { ...emptyAccountIds(), [provider]: ['a-1'] } }),
+      });
+      const media: SlotMedia = {
+        name: 'clip.mp4',
+        bytes: null,
+        contentType: 'video/mp4',
+        storageRef: { bucket: 'videos', path: `${USER_ID}/direct-uploads/up-1.mp4` },
+      };
+      const result = await setup(slot, publish, undefined, media).run();
+      const form = publish.mock.calls[0]![0].formData;
+      expect(form.get('storedMediaPath')).toBe(`${USER_ID}/direct-uploads/up-1.mp4`);
+      expect(form.get('storedMediaBucket')).toBe('videos');
+      expect(form.get('storedMediaKind')).toBe('video');
+      expect(form.get('file')).toBeNull();
+      expect(form.get('video')).toBeNull();
+      expect(result.anyPublished).toBe(true);
+    },
+  );
+
+  it('fails fast when a byte provider has neither bytes nor a usable reference', async () => {
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u' }]));
+    const media: SlotMedia = { name: 'clip.mp4', bytes: null, contentType: 'video/mp4' };
+    await expect(setup(makeSlot(), publish, undefined, media).run()).rejects.toThrow(
+      'media bytes are required to publish to youtube',
+    );
+    expect(publish).not.toHaveBeenCalled();
+  });
+
+  it('still sends the file bytes to a byte provider even when a storage reference exists', async () => {
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u' }]));
+    const media: SlotMedia = {
+      name: 'clip.mp4',
+      bytes: new Uint8Array([1, 2, 3]),
+      contentType: 'video/mp4',
+      storageRef: { bucket: 'videos', path: `${USER_ID}/direct-uploads/up-1.mp4` },
+    };
+    await setup(makeSlot(), publish, undefined, media).run();
+    const form = publish.mock.calls[0]![0].formData;
+    expect(form.get('video')).toBeInstanceOf(File);
+    expect(form.get('storedMediaPath')).toBeNull();
   });
 
   describe('thumbnail', () => {

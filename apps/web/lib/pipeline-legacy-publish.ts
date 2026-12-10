@@ -1,12 +1,14 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ApprovalMode } from '@/lib/api-keys';
+import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
+import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { PipelineAuth } from '@/lib/pipeline-caller';
 import { pipelineCaller } from '@/lib/pipeline-caller';
 import type { SocialProvider } from '@/lib/providers/registry';
 
 export type LegacyPublishGate =
   | { ok: true; approvalMode: ApprovalMode }
-  | { ok: false; failure: { status: 403 | 500; error: string; code?: string; personaId?: string } };
+  | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; personaId?: string; field?: string } };
 
 export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
   if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
@@ -137,4 +139,42 @@ export function gateFailureExtra(
   if (failure.code !== undefined) extra.code = failure.code;
   if (failure.personaId !== undefined) extra.personaId = failure.personaId;
   return extra;
+}
+
+export async function validateDirectPersonaBinding(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string,
+  provider: SocialProvider,
+  accountIds: readonly string[],
+): Promise<Extract<LegacyPublishGate, { ok: false }> | null> {
+  let bound;
+  try {
+    bound = await getPersonaDefaultAccounts(supabase, personaId, userId);
+  } catch (error) {
+    if (typeof error === 'object' && error !== null && 'code' in error && error.code === ERROR_CODES.PERSONA_NOT_FOUND) {
+      return {
+        ok: false,
+        failure: {
+          status: 404,
+          error: formatErrorMessage(ERROR_CODES.PERSONA_NOT_FOUND),
+          code: ERROR_CODES.PERSONA_NOT_FOUND,
+          field: 'personaId',
+        },
+      };
+    }
+    return { ok: false, failure: { status: 500, error: formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), code: ERROR_CODES.INTERNAL_ERROR } };
+  }
+  if (accountIds.length === 0 || accountIds.some((accountId) => !bound[provider].includes(accountId))) {
+    return {
+      ok: false,
+      failure: {
+        status: 400,
+        error: formatErrorMessage(ERROR_CODES.ACCOUNT_NOT_BOUND_TO_PERSONA, { provider }),
+        code: ERROR_CODES.ACCOUNT_NOT_BOUND_TO_PERSONA,
+        field: 'personaId',
+      },
+    };
+  }
+  return null;
 }

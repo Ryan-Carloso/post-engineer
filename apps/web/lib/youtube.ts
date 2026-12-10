@@ -5,6 +5,10 @@ import type { OAuth2Client } from 'google-auth-library';
 import { Readable } from 'stream';
 import { logger } from '@/lib/logger';
 
+const YOUTUBE_UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+const YOUTUBE_THUMBNAIL_TIMEOUT_MS = 30_000;
+const YOUTUBE_READ_TIMEOUT_MS = 15_000;
+
 export interface YouTubeVideoMetadata {
   snippet: {
     title: string;
@@ -153,14 +157,17 @@ export async function uploadYouTubeVideo(
     videoStream = Readable.from(videoFile);
   }
 
-  const response = await youtube.videos.insert({
-    part: ['snippet', 'status'],
-    requestBody: metadata,
-    media: {
-      body: videoStream,
-      mimeType: 'video/mp4'
-    }
-  });
+  const response = await youtube.videos.insert(
+    {
+      part: ['snippet', 'status'],
+      requestBody: metadata,
+      media: {
+        body: videoStream,
+        mimeType: 'video/mp4'
+      }
+    },
+    { timeout: YOUTUBE_UPLOAD_TIMEOUT_MS },
+  );
 
   if (!response.data.id) {
     throw new Error('Failed to upload video - no video ID returned');
@@ -178,10 +185,13 @@ export async function setYouTubeThumbnail(
   thumbnail: { buffer: Buffer; contentType: string },
 ): Promise<void> {
   const youtube = getYouTubeClient(authClient);
-  await youtube.thumbnails.set({
-    videoId,
-    media: { mimeType: thumbnail.contentType, body: Readable.from(thumbnail.buffer) },
-  });
+  await youtube.thumbnails.set(
+    {
+      videoId,
+      media: { mimeType: thumbnail.contentType, body: Readable.from(thumbnail.buffer) },
+    },
+    { timeout: YOUTUBE_THUMBNAIL_TIMEOUT_MS },
+  );
 }
 
 export async function getYouTubeVideoInfo(
@@ -190,10 +200,13 @@ export async function getYouTubeVideoInfo(
 ): Promise<unknown> {
   const youtube = getYouTubeClient(authClient);
 
-  const response = await youtube.videos.list({
-    part: ['snippet', 'status', 'statistics', 'contentDetails'],
-    id: [videoId]
-  });
+  const response = await youtube.videos.list(
+    {
+      part: ['snippet', 'status', 'statistics', 'contentDetails'],
+      id: [videoId]
+    },
+    { timeout: YOUTUBE_READ_TIMEOUT_MS },
+  );
 
   if (!response.data.items || response.data.items.length === 0) {
     throw new Error('Video not found');

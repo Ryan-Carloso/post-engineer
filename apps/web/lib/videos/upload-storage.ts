@@ -5,6 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { R2NotConfiguredError, presignR2Get } from '@/lib/storage/r2';
 import { deleteR2Object, getR2Object, headR2Object, presignR2Put, readR2ObjectStart } from '@/lib/storage/r2-objects';
+import { signMediaReadUrl } from '@/lib/storage/media-store';
 import { MediaOverLimitError, spoolToMediaFile } from '@/lib/storage/spooled-media';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createLegacyVideoUploadStorage, type LegacyVideoUploadStorage } from '@/lib/videos/legacy-upload-storage';
@@ -57,6 +58,14 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
         const header = await readR2ObjectStart(path, UPLOAD_HEADER_BYTES);
         return header === null ? null : { sizeBytes: head.sizeBytes, header };
       }),
+    inspectRanged: (path) =>
+      guarded(async () => {
+        const head = await headR2Object(path);
+        if (head === null) return legacy.inspectRanged ? legacy.inspectRanged(path) : legacy.inspect(path);
+        if (head.sizeBytes === 0) return { sizeBytes: 0, header: Buffer.alloc(0) };
+        const header = await readR2ObjectStart(path, UPLOAD_HEADER_BYTES);
+        return header === null ? null : { sizeBytes: head.sizeBytes, header };
+      }),
     open: (path, maxBytes) =>
       guarded(async () => {
         const response = await getR2Object(path);
@@ -78,4 +87,16 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
 export async function signVideoUploadReadUrl(path: string, ttlSeconds: number, client: SupabaseClient): Promise<string> {
   if ((await headR2Object(path)) !== null) return presignR2Get(path, ttlSeconds);
   return legacyStorage(client).signReadUrl(path, ttlSeconds);
+}
+
+export async function signStoredObjectReadUrl(
+  bucket: 'videos' | 'uploads',
+  path: string,
+  ttlSeconds: number,
+  client?: SupabaseClient,
+): Promise<string> {
+  if (bucket === 'videos') {
+    return signVideoUploadReadUrl(path, ttlSeconds, client ?? createSupabaseServiceClient());
+  }
+  return signMediaReadUrl('uploads', path, ttlSeconds, client);
 }

@@ -60,7 +60,7 @@ const BodySchema = z
     media: MediaSchema,
     title: z.string().max(100, 'title must be at most 100 characters.'),
     description: z.string().max(5000, 'description must be at most 5000 characters.'),
-    personaId: z.string().optional(),
+    personaId: z.string({ error: () => 'personaId is required: publish under a persona.' }).regex(UUID_PATTERN, 'personaId must be a persona id.'),
     publishing: PublishingSchema,
     tags: z.array(z.string()).optional(),
     privacyStatus: z.string().optional(),
@@ -79,7 +79,7 @@ export interface PublishExistingRequest {
   media: PublishExistingMediaInput;
   title: string;
   description: string;
-  personaId: string | null;
+  personaId: string;
   publishing: {
     mode: 'asap' | 'scheduled';
     providers: Provider[];
@@ -96,6 +96,10 @@ export interface PublishExistingRequest {
   scriptId?: string | undefined;
   idempotencyKey: string | undefined;
 }
+
+export type HeldPublishExistingRequest = Omit<PublishExistingRequest, 'personaId'> & {
+  personaId: string | null;
+};
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -215,7 +219,7 @@ export function checkPublishExistingSemantics(
       media: input.media,
       title: title.value,
       description: description.value,
-      personaId: input.personaId?.trim() ? input.personaId.trim() : null,
+      personaId: input.personaId.trim(),
       publishing: {
         mode,
         providers: providers.value,

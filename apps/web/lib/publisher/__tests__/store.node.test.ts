@@ -245,3 +245,102 @@ describe('storage', () => {
     await expect(createPublisherStore(gone.client).openVideoUpload('u/a.mp4', 10)).rejects.toThrow(StorageNotFoundError);
   });
 });
+
+function storedClient(buckets: Record<string, Record<string, unknown>>) {
+  const from = vi.fn((bucket: string) => buckets[bucket] ?? {});
+  return { client: fake({ storage: { from } }), from };
+}
+
+describe('stored media helpers', () => {
+  const MP4_BLOB = new Blob([new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 1, 2, 3])]);
+
+  it('inspects a legacy video upload with a bounded ranged read and reports a missing one as null', async () => {
+    const fetched: Array<{ method: string; range: string | null }> = [];
+    vi.stubGlobal(
+      'fetch',
+      async (input: Request | string, init?: RequestInit) => {
+        const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+        const rangeHeader = new Headers(init?.headers).get('range') ?? (input instanceof Request ? input.headers.get('range') : null);
+        fetched.push({ method, range: rangeHeader });
+        if (method === 'HEAD') {
+          return new Response(null, { status: 200, headers: { 'content-length': String(MP4_BLOB.size) } });
+        }
+        return new Response(new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 1, 2, 3]).slice(0, 16), {
+          status: 206,
+          headers: { 'content-range': `bytes 0-15/${MP4_BLOB.size}` },
+        });
+      },
+    );
+    try {
+      const present = storedClient({
+        videos: {
+          createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'https://legacy.test/signed' }, error: null })),
+          download: vi.fn(async () => {
+            throw new Error('download must not be called by the ranged inspect');
+          }),
+        },
+      });
+      const facts = await createPublisherStore(present.client).inspectVideoUpload!('u/a.mp4');
+      expect(facts?.sizeBytes).toBe(MP4_BLOB.size);
+      expect(facts?.header.subarray(4, 8).toString('latin1')).toBe('ftyp');
+      expect(fetched).toContainEqual({ method: 'HEAD', range: null });
+      expect(fetched.some((call) => call.range !== null)).toBe(true);
+
+      const gone = storedClient({
+        videos: { createSignedUrl: vi.fn(async () => ({ data: null, error: { message: 'Object not found' } })) },
+      });
+      expect(await createPublisherStore(gone.client).inspectVideoUpload!('u/a.mp4')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('signs stored media URLs in both buckets and rejects an unsupported bucket', async () => {
+    const videos = { createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'https://legacy.test/videos' }, error: null })) };
+    const uploads = { createSignedUrl: vi.fn(async () => ({ data: { signedUrl: 'https://legacy.test/uploads' }, error: null })) };
+    const { client, from } = storedClient({ videos, uploads });
+    const store = createPublisherStore(client);
+    await expect(store.signStoredMediaUrl!('videos', 'u/a.mp4', 3600)).resolves.toBe('https://legacy.test/videos');
+    expect(from).toHaveBeenNthCalledWith(1, 'videos');
+    expect(videos.createSignedUrl).toHaveBeenCalledWith('u/a.mp4', 3600);
+    expect(uploads.createSignedUrl).not.toHaveBeenCalled();
+    await expect(store.signStoredMediaUrl!('uploads', 'scheduled-media/u1/img.jpg', 3600)).resolves.toBe('https://legacy.test/uploads');
+    expect(from).toHaveBeenNthCalledWith(2, 'uploads');
+    expect(uploads.createSignedUrl).toHaveBeenCalledWith('scheduled-media/u1/img.jpg', 3600);
+    expect(videos.createSignedUrl).toHaveBeenCalledTimes(1);
+    await expect(store.signStoredMediaUrl!('secrets', 'u/a.mp4', 3600)).rejects.toThrow(/unsupported bucket/);
+  });
+
+  it('heads an uploads object through the legacy listing when R2 misses', async () => {
+    const list = vi.fn(async () => ({ data: [{ name: 'img.jpg', metadata: { size: 777 } }], error: null }));
+    const { client, from } = storedClient({ uploads: { list } });
+    const head = await createPublisherStore(client).headStorageObject!('uploads', 'scheduled-media/u1/img.jpg');
+    expect(head).toEqual({ sizeBytes: 777 });
+    expect(from).toHaveBeenCalledWith('uploads');
+    expect(list).toHaveBeenCalledWith('scheduled-media/u1', { search: 'img.jpg', limit: 100 });
+
+    const { client: siblingClient } = storedClient({
+      uploads: {
+        list: vi.fn(async () => ({
+          data: [
+            { name: 'img.jpg.bak', metadata: { size: 1 } },
+            { name: 'img.jpg', metadata: { size: 777 } },
+          ],
+          error: null,
+        })),
+      },
+    });
+    expect(await createPublisherStore(siblingClient).headStorageObject!('uploads', 'scheduled-media/u1/img.jpg')).toEqual({
+      sizeBytes: 777,
+    });
+
+    const missing = storedClient({ uploads: { list: vi.fn(async () => ({ data: [], error: null })) } });
+    expect(await createPublisherStore(missing.client).headStorageObject!('uploads', 'scheduled-media/u1/img.jpg')).toBeNull();
+  });
+
+  it('heads a videos object through inspect and rejects an unsupported bucket', async () => {
+    const present = storedClient({ videos: { download: vi.fn(async () => ({ data: MP4_BLOB, error: null })) } });
+    expect(await createPublisherStore(present.client).headStorageObject!('videos', 'u/a.mp4')).toEqual({ sizeBytes: MP4_BLOB.size });
+    await expect(createPublisherStore(present.client).headStorageObject!('secrets', 'u/a.mp4')).rejects.toThrow(/unsupported bucket/);
+  });
+});

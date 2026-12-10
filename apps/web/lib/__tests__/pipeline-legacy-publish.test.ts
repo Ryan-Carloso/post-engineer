@@ -3,6 +3,7 @@ import {
   resolveDirectPublishGate,
   resolveLegacyPublishGate,
   resolvePublishExistingGate,
+  validateDirectPersonaBinding,
 } from '@/lib/pipeline-legacy-publish';
 
 const KEY_ID = 'key-1';
@@ -232,6 +233,45 @@ describe('resolveDirectPublishGate', () => {
     ).resolves.toEqual({
       ok: false,
       failure: { status: 500, error: 'Failed to read persona permissions.' },
+    });
+  });
+});
+
+describe('validateDirectPersonaBinding', () => {
+  function bindingSupabase() {
+    return {
+      from: (table: string) => {
+        if (table === 'personas') {
+          return {
+            select: () => ({
+              eq: () => ({
+                eq: () => ({ maybeSingle: async () => ({ data: { id: PERSONA_ID }, error: null }) }),
+              }),
+            }),
+          };
+        }
+        return {
+          select: () => ({
+            eq: async () => ({
+              data: [{ provider: 'youtube', provider_account_id: 'ch-auto' }],
+              error: null,
+            }),
+          }),
+        };
+      },
+    } as never;
+  }
+
+  it('accepts only accounts bound to the named persona', async () => {
+    const supabase = bindingSupabase();
+    await expect(validateDirectPersonaBinding(supabase, 'user-1', PERSONA_ID, 'youtube', ['ch-auto'])).resolves.toBeNull();
+    await expect(validateDirectPersonaBinding(supabase, 'user-1', PERSONA_ID, 'youtube', ['ch-unbound'])).resolves.toMatchObject({
+      ok: false,
+      failure: { status: 400, field: 'personaId' },
+    });
+    await expect(validateDirectPersonaBinding(supabase, 'user-1', PERSONA_ID, 'youtube', [])).resolves.toMatchObject({
+      ok: false,
+      failure: { status: 400, field: 'personaId' },
     });
   });
 });
