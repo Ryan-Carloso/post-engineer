@@ -318,10 +318,13 @@ async function resolveImage(
   const contentType = slot.mediaContentType ?? 'image/jpeg';
   const extension = contentType === 'image/png' ? 'png' : 'jpg';
   const ref = slot.mediaRef;
-  const storageRef = { bucket: 'uploads' as const, path: ref };
+  const storageRef =
+    slot.userId !== null && ref.startsWith(`scheduled-media/${slot.userId}/`)
+      ? { bucket: 'uploads' as const, path: ref }
+      : undefined;
   const needsBytes = slot.schedule.providers.some((provider) => !URL_INGEST_PROVIDERS.has(provider));
   const headStorageObject = store.headStorageObject;
-  if (!needsBytes && headStorageObject !== undefined) {
+  if (!needsBytes && storageRef !== undefined && headStorageObject !== undefined) {
     const present = await readOrDefer(slot, 'image', failPermanently, async () => {
       const head = await headStorageObject(UPLOADS_BUCKET, ref);
       if (head === null) throw new StorageNotFoundError(UPLOADS_BUCKET);

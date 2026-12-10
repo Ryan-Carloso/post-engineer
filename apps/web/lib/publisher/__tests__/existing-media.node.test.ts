@@ -170,12 +170,12 @@ describe('resolveExistingMedia', () => {
   });
 
   it('still downloads the upload when a byte provider shares the slot', async () => {
-    const store = makeStore({
-      inspectVideoUpload: vi.fn(async () => ({ sizeBytes: 42, header: MP4_HEADER })),
-    });
+    const inspectVideoUpload = vi.fn(async () => ({ sizeBytes: 42, header: MP4_HEADER }));
+    const store = makeStore({ inspectVideoUpload });
     const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram', 'youtube'] }) });
     const resolved = await resolveExistingMedia(store, fail, slot, NOW, false);
     expect(store.openVideoUpload).toHaveBeenCalled();
+    expect(inspectVideoUpload).not.toHaveBeenCalled();
     expect(resolved?.media.bytes).not.toBeNull();
     expect(resolved?.media.storageRef).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
   });
