@@ -66,7 +66,7 @@
   "apps/web/lib/upload/bluesky-handler.ts": 22,
   "apps/web/lib/upload/facebook-handler.ts": 18,
   "apps/web/lib/upload/fanvue-handler.ts": 22,
-  "apps/web/lib/upload/handlers.ts": 32,
+  "apps/web/lib/upload/handlers.ts": 20,
   "apps/web/lib/upload/linkedin-handler.ts": 23,
   "apps/web/lib/upload/pinterest-handler.ts": 34,
   "apps/web/lib/upload/rumble-handler.ts": 19,

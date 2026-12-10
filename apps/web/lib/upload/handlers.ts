@@ -259,7 +259,7 @@ async function resolveInstagramPublishMedia(
     return {
       publicUrl: stored.url,
       detectedType: stored.kind === 'video' ? 'video/mp4' : 'image/jpeg',
-      storagePath: String(formData.get('storedMediaPath')),
+      storagePath: String(formData.get('storedMediaPath') ?? '').trim(),
       fileSize: 0,
       usedArchive: true,
     };

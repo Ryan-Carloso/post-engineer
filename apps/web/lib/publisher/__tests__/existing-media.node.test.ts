@@ -180,6 +180,43 @@ describe('resolveExistingMedia', () => {
     expect(resolved?.media.storageRef).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
   });
 
+  it('fails permanently when the inspected upload is gone or oversized, without claiming', async () => {
+    const slot = makeSlot({ schedule: makeSchedule({ providers: ['instagram'] }) });
+    const gone = makeStore({ inspectVideoUpload: vi.fn(async () => null) });
+    expect(await resolveExistingMedia(gone, fail, slot, NOW, false)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled upload file is gone');
+    expect(gone.claimVideoUpload).not.toHaveBeenCalled();
+
+    const oversized = makeStore({
+      inspectVideoUpload: vi.fn(async () => ({ sizeBytes: 201 * 1024 * 1024, header: MP4_HEADER })),
+    });
+    expect(await resolveExistingMedia(oversized, fail, slot, NOW, false)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled upload file is invalid: video exceeds the maximum size');
+    expect(oversized.claimVideoUpload).not.toHaveBeenCalled();
+  });
+
+  it('fails permanently when a URL-ingest-only image is gone, and defers when the probe fails', async () => {
+    const slot = makeSlot({
+      mediaKind: 'image',
+      mediaRef: IMAGE_REF,
+      mediaContentType: 'image/png',
+      schedule: makeSchedule({ providers: ['facebook'] }),
+    });
+    const gone = makeStore({ headStorageObject: vi.fn(async () => null) });
+    expect(await resolveExistingMedia(gone, fail, slot, NOW, false)).toBeNull();
+    expect(fail).toHaveBeenCalledWith('scheduled image file is gone');
+    expect(gone.downloadStorageObject).not.toHaveBeenCalled();
+
+    fail.mockClear();
+    const down = makeStore({
+      headStorageObject: vi.fn(async () => {
+        throw new Error('r2 down');
+      }),
+    });
+    expect(await resolveExistingMedia(down, fail, slot, NOW, false)).toBeNull();
+    expect(fail).not.toHaveBeenCalled();
+  });
+
   it('never downloads a scheduled image for URL-ingest-only slots', async () => {
     const store = makeStore();
     const slot = makeSlot({

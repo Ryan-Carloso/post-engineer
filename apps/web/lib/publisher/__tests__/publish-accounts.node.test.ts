@@ -109,6 +109,15 @@ describe('publishSlotAccounts', () => {
     },
   );
 
+  it('fails fast when a byte provider has neither bytes nor a usable reference', async () => {
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u' }]));
+    const media: SlotMedia = { name: 'clip.mp4', bytes: null, contentType: 'video/mp4' };
+    await expect(setup(makeSlot(), publish, undefined, media).run()).rejects.toThrow(
+      'media bytes are required to publish to youtube',
+    );
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it('still sends the file bytes to a byte provider even when a storage reference exists', async () => {
     const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'u' }]));
     const media: SlotMedia = {

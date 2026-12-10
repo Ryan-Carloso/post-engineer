@@ -488,6 +488,30 @@ describe('handleInstagramUpload', () => {
     );
   });
 
+  it('rejects a request that sends both a file and a stored reference', async () => {
+    const file = new File([new Uint8Array(50)], 'clip.mp4', { type: 'video/mp4' });
+    const fd = makeFormData(
+      {
+        caption: 'Test',
+        storedMediaPath: 'u1/direct-uploads/up-1.mp4',
+        storedMediaBucket: 'videos',
+        storedMediaKind: 'video',
+      },
+      file,
+    );
+    await expect(handleInstagramUpload(fd, OWNER_USER_ID, logId, startTime)).rejects.toThrow(
+      'Send either a file or storedMediaPath, not both',
+    );
+  });
+
+  it('rejects partial stored-media fields before signing anything', async () => {
+    const { signStoredObjectReadUrl } = await import('@/lib/videos/upload-storage');
+    vi.mocked(signStoredObjectReadUrl).mockClear();
+    const fd = makeFormData({ caption: 'Test', storedMediaPath: 'u1/direct-uploads/up-1.mp4' });
+    await expect(handleInstagramUpload(fd, OWNER_USER_ID, logId, startTime)).rejects.toThrow(/sent together/);
+    expect(signStoredObjectReadUrl).not.toHaveBeenCalled();
+  });
+
   it('rejects an archive key that belongs to another user', async () => {
     const { presignPublishMedia } = await import('@/lib/upload/publish-media');
     vi.mocked(presignPublishMedia).mockClear();

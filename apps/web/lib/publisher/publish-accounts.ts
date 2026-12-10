@@ -1,4 +1,4 @@
-import { isSocialProvider } from '@/lib/contracts/providers';
+import { META_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
@@ -39,7 +39,7 @@ export interface SlotMedia {
   storageRef?: StoredMediaRef;
 }
 
-export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(['instagram', 'threads', 'facebook']);
+export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
 
 export interface ProviderFailure {
   provider: string;
