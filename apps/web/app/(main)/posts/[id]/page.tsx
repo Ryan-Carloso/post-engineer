@@ -386,7 +386,7 @@ export const SlotDetail = ({
             <button
               type="button"
               onClick={handleDelete}
-              disabled={deleteSlot.isPending || retrying}
+              disabled={deleteSlot.isPending || retrying || editing}
               className={`rounded-xl px-4 py-2 text-sm font-semibold text-destructive-foreground disabled:opacity-50 ${
                 armed ? 'bg-destructive-hover' : 'bg-destructive hover:bg-destructive-hover'
               }`}

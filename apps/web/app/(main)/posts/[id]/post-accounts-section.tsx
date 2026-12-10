@@ -53,7 +53,10 @@ export function PostAccountsSection({
                     <ProviderBrandIcon provider={group.provider} />
                     <div className="min-w-0">
                       <h3 className="text-base font-bold text-ink">{label}</h3>
-                      <p className="wrap-break-word text-sm text-muted-foreground">{account.handle ?? account.name}</p>
+                      <p className="wrap-break-word text-sm text-muted-foreground">{account.name}</p>
+                      {account.handle !== undefined && account.handle !== account.name && (
+                        <p className="wrap-break-word text-sm text-muted-foreground">{account.handle}</p>
+                      )}
                     </div>
                   </div>
                 ))}
