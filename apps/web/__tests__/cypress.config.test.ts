@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { captureSettleTimeoutMs, determinismCss, loadingIndicatorSelector, normalizeScrollForScreenshot, shouldCaptureUiScreenshots, sidebarFooterSettled } from '../cypress/capture-mode';
+import { captureSettleTimeoutMs, determinismCss, freezeWindowDate, loadingIndicatorSelector, normalizeScrollForScreenshot, screenshotFrozenNowMs, shouldCaptureUiScreenshots, sidebarFooterSettled } from '../cypress/capture-mode';
 
 describe('Cypress CI screenshot mode', () => {
   it('enables viewport captures only when the CI flag is exactly true', () => {
@@ -55,6 +55,20 @@ describe('Cypress CI screenshot mode', () => {
     expect(footer.scrollTop).toBe(0);
     expect(footer.scrollLeft).toBe(0);
     expect(dialog.scrollTop).toBe(300);
+  });
+
+  it('freezes the app window date at the fixed screenshot instant without touching real timers', () => {
+    const frozen = new Date(2026, 11, 9, 10, 0, 0, 0);
+    expect(screenshotFrozenNowMs).toBe(frozen.getTime());
+    const win = { Date } as unknown as Window;
+    freezeWindowDate(win, screenshotFrozenNowMs);
+    const appWin = win as unknown as { Date: DateConstructor };
+    expect(new appWin.Date().getTime()).toBe(screenshotFrozenNowMs);
+    expect(appWin.Date.now()).toBe(screenshotFrozenNowMs);
+    expect(new appWin.Date(2001, 0, 2).getFullYear()).toBe(2001);
+    expect(appWin.Date.parse('2026-12-09T10:00:00.000Z')).toBe(Date.parse('2026-12-09T10:00:00.000Z'));
+    expect(new appWin.Date()).toBeInstanceOf(Date);
+    expect(Date.now()).not.toBe(screenshotFrozenNowMs);
   });
 
   it('treats the sidebar footer as pending until its async usage card loads', () => {

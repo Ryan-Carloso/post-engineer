@@ -14,6 +14,22 @@ export const determinismCss = [
 
 export const captureSettleTimeoutMs = 5000;
 
+export const screenshotFrozenNowMs = new Date(2026, 11, 9, 10, 0, 0, 0).getTime();
+
+export function freezeWindowDate(win: Window, nowMs: number): void {
+  const RealDate = win.Date;
+  class FrozenDate extends RealDate {
+    constructor(...args: ConstructorParameters<DateConstructor>) {
+      super(...(args.length === 0 ? [nowMs] as ConstructorParameters<DateConstructor> : args));
+    }
+
+    static override now(): number {
+      return nowMs;
+    }
+  }
+  win.Date = FrozenDate as DateConstructor;
+}
+
 export function sidebarFooterSettled(win: Window): boolean {
   if (win.document.querySelector('[data-sidebar-footer]') === null) return true;
   return win.document.querySelector('[data-testid="beta-usage-card"]') !== null;
