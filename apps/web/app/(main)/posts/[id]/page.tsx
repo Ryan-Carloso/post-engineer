@@ -125,7 +125,6 @@ const DetailHeader = ({
   const { t } = useI18n();
   const handleEdit = (): void => {
     document.dispatchEvent(new CustomEvent('post:edit-request'));
-    document.getElementById('post-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
   const initials = title.split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase();
   return (

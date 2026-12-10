@@ -85,6 +85,7 @@ const EditorField = ({
   maxLength,
   placeholder,
   hint,
+  first = false,
   onChange,
 }: {
   field: EditField;
@@ -96,17 +97,18 @@ const EditorField = ({
   maxLength?: number;
   placeholder?: string;
   hint?: string;
+  first?: boolean;
   onChange: (value: string) => void;
 }) => {
   const { t } = useI18n();
   const fieldId = field === 'firstComment' ? 'slot-first-comment' : `slot-${field}`;
   const errorId = `${fieldId}-error`;
   return (
-    <section className="mt-6">
+    <section className={first ? undefined : 'mt-6'}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label
           htmlFor={fieldId}
-          className={`text-sm font-bold ${invalid ? 'text-destructive' : 'text-primary'}`}
+          className={`text-xs font-semibold ${invalid ? 'text-destructive' : 'text-muted-foreground'}`}
         >
           {t(FIELD_LABEL_KEYS[field])}
           {dirty && <span aria-hidden className="ml-2 inline-block size-2 rounded-full bg-amber-400" />}
@@ -255,7 +257,7 @@ export const PostEditor = ({
           <span>{bannerText}</span>
         </p>
       )}
-      {fields.map(({ field, rows, maxLength, placeholder }) => {
+      {fields.map(({ field, rows, maxLength, placeholder }, index) => {
         const blank = required[field] && drafts[field].trim() === '';
         const marked = markedField === field && !markedFixed;
         return (
@@ -266,6 +268,7 @@ export const PostEditor = ({
             dirty={dirty[field]}
             invalid={blank || marked}
             marked={marked}
+            first={index === 0 && !failed}
             rows={rows}
             maxLength={maxLength}
             placeholder={placeholder}

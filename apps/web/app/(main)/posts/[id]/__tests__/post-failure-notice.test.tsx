@@ -133,7 +133,7 @@ describe('PostFailureNotice', () => {
     }
   });
 
-  it('scrolls the post editor into view when it is present on the page', () => {
+  it('opens the editor in place without scrolling the page', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
 
     const editor = document.createElement('div');
@@ -143,7 +143,7 @@ describe('PostFailureNotice', () => {
     document.body.appendChild(editor);
     try {
       fireEvent.click(screen.getByTestId('detail-edit-post'));
-      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).not.toHaveBeenCalled();
     } finally {
       editor.remove();
     }

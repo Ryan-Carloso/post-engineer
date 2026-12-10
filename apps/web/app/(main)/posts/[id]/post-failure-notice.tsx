@@ -19,14 +19,12 @@ import { PublishAccountNotices } from '../publish-user-notice';
 
 type SlotRetry = 'available' | 'media_expired' | null;
 
-const EDITOR_ELEMENT_ID = 'post-editor';
 
 const EditPostButton = () => {
   const { t } = useI18n();
 
   const handleClick = (): void => {
     document.dispatchEvent(new CustomEvent('post:edit-request'));
-    document.getElementById(EDITOR_ELEMENT_ID)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   };
 
   return (
