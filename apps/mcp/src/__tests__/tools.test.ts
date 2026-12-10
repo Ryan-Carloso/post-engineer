@@ -175,6 +175,51 @@ describe('MCP Tool Handlers', () => {
     expect(textOf(response)).toContain('chan-1');
   });
 
+  it('handleListSocialAccounts refreshes before answering while the profile sync is pending', async () => {
+    const listSocialAccounts = vi.mocked(mockClient.listSocialAccounts);
+    listSocialAccounts.mockReset();
+    listSocialAccounts
+      .mockResolvedValueOnce({
+        authenticated: true,
+        refreshPending: true,
+        accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'chan-1', channelName: 'Stale Chan', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
+        message: 'Accounts retrieved from Supabase',
+      })
+      .mockResolvedValueOnce({
+        authenticated: true,
+        refreshPending: false,
+        accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'chan-1', channelName: 'Fresh Chan', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
+        message: 'Accounts retrieved from Supabase',
+      });
+
+    const response = await handleListSocialAccounts(mockClient);
+
+    expect(listSocialAccounts).toHaveBeenCalledTimes(2);
+    expect(listSocialAccounts).toHaveBeenNthCalledWith(2, { refresh: true });
+    expect(textOf(response)).toContain('Fresh Chan');
+    expect(textOf(response)).not.toContain('Stale Chan');
+  });
+
+  it('handleListSocialAccounts keeps the stored listing when the refresh fails', async () => {
+    const listSocialAccounts = vi.mocked(mockClient.listSocialAccounts);
+    listSocialAccounts.mockReset();
+    listSocialAccounts
+      .mockResolvedValueOnce({
+        authenticated: true,
+        refreshPending: true,
+        accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'chan-1', channelName: 'Stale Chan', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
+        message: 'Accounts retrieved from Supabase',
+      })
+      .mockRejectedValueOnce(new Error('Failed to list social accounts: 429 Too Many Requests.'));
+
+    const response = await handleListSocialAccounts(mockClient);
+
+    expect(listSocialAccounts).toHaveBeenCalledTimes(2);
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('Stale Chan');
+    expect(textOf(response)).not.toContain('Too Many Requests');
+  });
+
   it('handleGetPersonaPublishingAccounts returns the persona defaults', async () => {
     vi.mocked(mockClient.request).mockResolvedValue({
       success: true,
