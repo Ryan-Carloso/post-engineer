@@ -1,6 +1,6 @@
 import { describe, expect, it, vi, beforeEach, afterEach } from 'vitest';
-import { TimeoutError } from '../errors';
-import { supabaseTimeoutFetch } from '../supabase/timeout-fetch';
+import { TimeoutError } from '@/lib/errors';
+import { supabaseTimeoutFetch } from '../timeout-fetch';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
