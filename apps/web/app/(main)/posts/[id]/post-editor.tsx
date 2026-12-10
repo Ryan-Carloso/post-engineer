@@ -28,7 +28,7 @@ export interface EditableSlot {
 const EMPTY_PROVIDERS: readonly string[] = [];
 
 function failureField(slot: EditableSlot, firstCommentRequired: boolean): EditField | null {
-  if (slot.status !== 'failed' && slot.status !== 'expired') return null;
+  if (slot.status !== 'failed') return null;
   const error = slot.error === null ? '' : slot.error.toLowerCase();
   if (error.includes('description') || error.includes('descrição')) return 'description';
   if (error.includes('first comment') || error.includes('primeiro comentário')) return 'firstComment';
@@ -199,7 +199,7 @@ export const PostEditor = ({
   const updateFirstComment = useUpdateFirstCommentMutation();
   const retry = useRetrySlotMutation();
   const [drafts, setDrafts] = useState<Record<EditField, string>>(() => originalDrafts(slot));
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [failure, setFailure] = useState<'save' | 'retry' | null>(null);
   const [saving, setSaving] = useState(false);
   const { required, dirty, anyDirty, retryAfterSave, markedField, markedFixed, primaryDisabled } =
     editorState(slot, providers, drafts, saving);
@@ -207,7 +207,7 @@ export const PostEditor = ({
 
   const handlePrimary = async (): Promise<void> => {
     setSaving(true);
-    setSaveFailed(false);
+    setFailure(null);
     try {
       const slotFields: { slotId: string; title?: string; description?: string } = { slotId: slot.id };
       if (dirty.title) slotFields.title = drafts.title.trim();
@@ -222,11 +222,16 @@ export const PostEditor = ({
         });
       }
       if (retryAfterSave) {
-        await mutateAsync(retry.mutate, slot.id);
+        try {
+          await mutateAsync(retry.mutate, slot.id);
+        } catch {
+          setFailure('retry');
+          return;
+        }
       }
       onDone();
     } catch {
-      setSaveFailed(true);
+      setFailure('save');
     } finally {
       setSaving(false);
     }
@@ -281,9 +286,9 @@ export const PostEditor = ({
           />
         );
       })}
-      {saveFailed && (
+      {failure !== null && (
         <p className="mt-4 text-sm text-destructive" role="alert">
-          {retryAfterSave ? t('posts.retryError') : t('posts.editSaveError')}
+          {failure === 'retry' ? t('posts.retryError') : t('posts.editSaveError')}
         </p>
       )}
       <div className="sticky bottom-0 z-10 mt-6 flex flex-wrap items-center gap-3 border-t border-line bg-background/95 py-3 backdrop-blur">

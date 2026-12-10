@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { PublishLink } from '@/lib/publish-links';
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -46,13 +46,31 @@ describe('PublishedEmbed', () => {
     );
   });
 
-  it('falls back to thumbnail plus provider link when the embed fails', () => {
-    render(<PublishedEmbed links={[YOUTUBE]} />);
-    fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
-    fireEvent.error(screen.getByTitle('posts.publishedEmbedTitle|YouTube'));
-    expect(screen.queryByTitle('posts.publishedEmbedTitle|YouTube')).not.toBeInTheDocument();
-    expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'posts.openOnProvider|YouTube' })).toHaveAttribute('href', YOUTUBE.url);
+  it('falls back to thumbnail plus provider link when the embed never loads', () => {
+    vi.useFakeTimers();
+    try {
+      render(<PublishedEmbed links={[YOUTUBE]} />);
+      fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
+      act(() => { vi.advanceTimersByTime(10_000); });
+      expect(screen.queryByTitle('posts.publishedEmbedTitle|YouTube')).not.toBeInTheDocument();
+      expect(screen.getByRole('img', { name: 'posts.youtubeThumbnailTitle|' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'posts.openOnProvider|YouTube' })).toHaveAttribute('href', YOUTUBE.url);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the embed when it loads before the timeout', () => {
+    vi.useFakeTimers();
+    try {
+      render(<PublishedEmbed links={[YOUTUBE]} />);
+      fireEvent.click(screen.getByRole('button', { name: 'posts.playVideo|' }));
+      fireEvent.load(screen.getByTitle('posts.publishedEmbedTitle|YouTube'));
+      act(() => { vi.advanceTimersByTime(20_000); });
+      expect(screen.getByTitle('posts.publishedEmbedTitle|YouTube')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('renders nothing when no published network can be framed', () => {
@@ -74,16 +92,21 @@ describe('PublishedEmbed', () => {
     expect(screen.getByTitle('posts.publishedEmbedTitle|YouTube')).toBeInTheDocument();
   });
 
-  it('shows the provider link panel when a posterless embed fails', () => {
-    render(<PublishedEmbed links={[{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }]} />);
-    const frame = screen.getByTitle('posts.publishedEmbedTitle|Instagram');
-    expect(frame).toHaveAttribute('src', expect.stringContaining('instagram.com/p/Cabc123/embed'));
-    fireEvent.error(frame);
-    expect(screen.queryByTitle('posts.publishedEmbedTitle|Instagram')).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'posts.openOnProvider|Instagram' })).toHaveAttribute(
-      'href',
-      'https://www.instagram.com/p/Cabc123/',
-    );
+  it('shows the provider link panel when a posterless embed never loads', () => {
+    vi.useFakeTimers();
+    try {
+      render(<PublishedEmbed links={[{ provider: 'instagram', url: 'https://www.instagram.com/p/Cabc123/' }]} />);
+      const frame = screen.getByTitle('posts.publishedEmbedTitle|Instagram');
+      expect(frame).toHaveAttribute('src', expect.stringContaining('instagram.com/p/Cabc123/embed'));
+      act(() => { vi.advanceTimersByTime(10_000); });
+      expect(screen.queryByTitle('posts.publishedEmbedTitle|Instagram')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'posts.openOnProvider|Instagram' })).toHaveAttribute(
+        'href',
+        'https://www.instagram.com/p/Cabc123/',
+      );
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('uses a custom thumbnail facade for a non-YouTube embed', () => {

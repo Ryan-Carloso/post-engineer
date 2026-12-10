@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Image from 'next/image';
 import { Play } from 'lucide-react';
 import type { EmbedProvider } from '@/lib/contracts/providers';
@@ -22,6 +22,8 @@ const EMBED_FRAME_CLASS: Record<EmbedProvider, string> = {
   linkedin: 'mx-auto aspect-video w-full max-w-2xl',
 };
 
+const EMBED_LOAD_TIMEOUT_MS = 10_000;
+
 export function PublishedEmbed({
   links,
   thumbnailUrl = null,
@@ -34,7 +36,7 @@ export function PublishedEmbed({
   const [failed, setFailed] = useState(false);
   const [customFailed, setCustomFailed] = useState(false);
   const [posterFailed, setPosterFailed] = useState(false);
-  const frameRef = useRef<HTMLIFrameElement>(null);
+  const [loaded, setLoaded] = useState(false);
   const embed = resolvePublishEmbed(links);
   const provider = embed === null ? '' : PROVIDER_LABELS[embed.provider];
   const providerThumbnail = embed?.provider === 'youtube' ? youtubeThumbnailUrl(links) : null;
@@ -43,13 +45,12 @@ export function PublishedEmbed({
   if (posterFailed) posterUrl = null;
   let embedUrl = '';
   if (embed !== null) embedUrl = embed.provider === 'youtube' ? `${embed.embedUrl}?autoplay=1` : embed.embedUrl;
+  const frameVisible = embed !== null && !failed && (posterUrl === null || playing);
   useEffect(() => {
-    const frame = frameRef.current;
-    if (frame === null) return;
-    const onError = (): void => setFailed(true);
-    frame.addEventListener('error', onError);
-    return () => frame.removeEventListener('error', onError);
-  }, [playing, failed, posterUrl]);
+    if (!frameVisible || loaded) return;
+    const timer = window.setTimeout(() => setFailed(true), EMBED_LOAD_TIMEOUT_MS);
+    return () => window.clearTimeout(timer);
+  }, [frameVisible, loaded]);
   if (embed === null) return null;
   const openLink = (
     <a
@@ -104,7 +105,7 @@ export function PublishedEmbed({
     <div className="mt-4">
       <div className="overflow-hidden rounded-2xl bg-black">
         <iframe
-          ref={frameRef}
+          onLoad={() => setLoaded(true)}
           src={embedUrl}
           title={t('posts.publishedEmbedTitle', { provider })}
           className={cn('block border-0', EMBED_FRAME_CLASS[embed.provider])}
