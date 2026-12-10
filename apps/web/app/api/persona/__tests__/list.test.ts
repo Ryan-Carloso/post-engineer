@@ -93,6 +93,7 @@ function mockSupabase(
     bindingsError?: { message: string } | null;
     bindings?: typeof BINDING_ROWS;
     signErrorPaths?: string[];
+    signThrowPaths?: string[];
     signEmptyUrlPaths?: string[];
     signNullDataPaths?: string[];
     isApiKey?: boolean;
@@ -152,6 +153,9 @@ function mockSupabase(
           signed.push(path);
           if (overrides.signErrorPaths?.includes(path)) {
             return { data: { signedUrl: 'https://bad.example/signed' }, error: { message: 'sign failed' } };
+          }
+          if (overrides.signThrowPaths?.includes(path)) {
+            throw new Error('signed url transport failed');
           }
           if (overrides.signEmptyUrlPaths?.includes(path)) {
             return { data: { signedUrl: '' }, error: null };
@@ -319,6 +323,25 @@ describe('GET /api/persona/list', () => {
     expect(call?.[1]).toMatchObject({ message: 'sign failed' });
   });
 
+  it('swallows a thrown signing failure without an unhandled rejection', async () => {
+    const errorSpy = vi.spyOn(logger, 'error');
+    mockSupabase({ signThrowPaths: [`${USER_ID}/foto.png`] });
+    const leaked = vi.fn();
+    process.on('unhandledRejection', leaked);
+    try {
+      const res = await GET(new Request('http://localhost:3434/api/persona/list'));
+      const body = (await res.json()) as { personas: Array<{ photoUrl?: string }> };
+
+      expect(res.status).toBe(200);
+      expect(body.personas[0].photoUrl).toBeUndefined();
+      expect(errorSpy.mock.calls.some((call) => String(call[0]).includes('photo sign failed'))).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(leaked).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', leaked);
+    }
+  });
+
   it('logs an Error cause when createSignedUrl returns no signedUrl and no error', async () => {
     const errorSpy = vi.spyOn(logger, 'error');
     mockSupabase({ signEmptyUrlPaths: [`${USER_ID}/foto.png`] });
@@ -419,13 +442,12 @@ describe('GET /api/persona/list', () => {
     await vi.waitFor(() => {
       expect(events).toContain('sign');
     });
-    expect(events).not.toContain('bindings');
 
     releaseBindings();
     const res = await responsePromise;
 
     expect(res.status).toBe(200);
-    expect(events.indexOf('sign')).toBeLessThan(events.indexOf('bindings'));
+    expect(events).toEqual(['sign', 'bindings']);
   });
 
 });

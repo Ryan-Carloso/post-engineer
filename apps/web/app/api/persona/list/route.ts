@@ -67,7 +67,6 @@ async function getHandler(request: Request): Promise<NextResponse> {
     try {
       bindingsByPersona = await getPersonaDefaultAccountsForPersonas(supabase, personaIds);
     } catch (error) {
-      void Promise.allSettled(photoUrlPromises);
       logger.error('[api/persona/list] persona_default_accounts query failed', error);
       return NextResponse.json(
         { success: false, error: 'Failed to list personas.' },
