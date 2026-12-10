@@ -11,7 +11,6 @@
   "apps/web/app/(main)/posts/new/post-composer.tsx": 30,
   "apps/web/app/(main)/posts/page.tsx": 34,
   "apps/web/app/(main)/posts/pipeline-board.tsx": 25,
-  "apps/web/app/api/account/route.ts": 16,
   "apps/web/app/api/api-keys/[id]/route.ts": 27,
   "apps/web/app/api/instagram-auth/callback/route.ts": 21,
   "apps/web/app/api/linkedin-auth/callback/route.ts": 16,
