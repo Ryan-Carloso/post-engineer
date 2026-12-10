@@ -124,11 +124,11 @@ describe('Post details page', () => {
 
     cy.contains('button', /^Editar$|^Edit$/).scrollIntoView().should('be.visible').click();
     cy.get('#slot-title').should('be.visible');
-    cy.get('#slot-description').should('be.visible');
-    cy.get('#slot-first-comment').should('be.visible');
+    cy.get('#slot-description').scrollIntoView().should('be.visible');
+    cy.get('#slot-first-comment').scrollIntoView().should('be.visible');
     cy.contains('button', /Editar descrição|Edit description/).should('not.exist');
     cy.contains('button', /Editar primeiro comentário|Edit first comment/).should('not.exist');
-    cy.get('#slot-title').clear().type('Updated E2E title');
+    cy.get('#slot-title').scrollIntoView().clear().type('Updated E2E title');
     cy.contains(/Alterações por guardar|Unsaved changes/).should('be.visible');
     cy.contains('button', /Salvar|Save/).click();
 
