@@ -34,6 +34,12 @@ export function validateApiKeyFormat(rawKey: string): boolean {
   return rawKey.length >= MIN_KEY_LENGTH;
 }
 
+export function storedPersonaIds(value: unknown): string[] | null {
+  if (value === null) return null;
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === 'string');
+}
+
 export interface ResolvedApiKey {
   userId: string;
   keyId: string;
@@ -68,11 +74,7 @@ export async function resolveApiKey(
 
   await touchApiKeyLastUsed(supabase, data.id as string, data.last_used_at);
 
-  const personaIds = Array.isArray(data.persona_ids)
-    ? (data.persona_ids as unknown[]).filter(
-      (value): value is string => typeof value === 'string',
-    )
-    : null;
+  const personaIds = storedPersonaIds(data.persona_ids);
 
   return {
     userId: data.user_id as string,

@@ -1,3 +1,5 @@
+import { freezeWindowDate, screenshotFrozenNowMs } from '../capture-mode';
+
 const SCHEDULE_ID = 'sched-e2e-approval';
 const ASAP_SCHEDULE_ID = 'sched-e2e-approval-asap';
 const FRESH_SLOT_ID = 'slot-e2e-await-fresh';
@@ -7,6 +9,7 @@ const ASAP_SLOT_ID = 'slot-e2e-await-asap';
 function visitPosts(path = '/posts') {
   cy.visit(path, {
     onBeforeLoad(win) {
+      freezeWindowDate(win, screenshotFrozenNowMs);
       win.localStorage.setItem('post-engineer-onboarding-wizard-seen', '1');
       win.localStorage.setItem('social-hub-locale', 'pt');
     },
@@ -31,8 +34,8 @@ function postAccountsPayload() {
         channelName: 'E2E Channel',
         email: 'e2e@example.com',
         thumbnail: null,
-        connectedAt: Date.now(),
-        lastUsed: Date.now(),
+        connectedAt: screenshotFrozenNowMs,
+        lastUsed: screenshotFrozenNowMs,
       },
     ],
   };
@@ -98,7 +101,7 @@ function freshSlot() {
   return {
     id: FRESH_SLOT_ID,
     schedule_id: SCHEDULE_ID,
-    slot_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    slot_at: new Date(screenshotFrozenNowMs + 24 * 60 * 60 * 1000).toISOString(),
     status: 'awaiting_approval',
     title: 'Held video',
     description: 'Edited outside.',
@@ -110,7 +113,7 @@ function expiredSlot() {
   return {
     id: EXPIRED_SLOT_ID,
     schedule_id: SCHEDULE_ID,
-    slot_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    slot_at: new Date(screenshotFrozenNowMs - 10 * 60 * 1000).toISOString(),
     status: 'awaiting_approval',
     title: 'Late video',
     description: 'Edited outside.',
@@ -122,7 +125,7 @@ function asapSlot() {
   return {
     id: ASAP_SLOT_ID,
     schedule_id: ASAP_SCHEDULE_ID,
-    slot_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
+    slot_at: new Date(screenshotFrozenNowMs - 10 * 60 * 1000).toISOString(),
     status: 'awaiting_approval',
     title: 'ASAP hold',
     description: 'Edited outside.',
@@ -190,7 +193,7 @@ describe('Posts approval calendar', () => {
   const ready = {
     id: 'slot-e2e-ready',
     schedule_id: SCHEDULE_ID,
-    slot_at: new Date(Date.now() + SEPARATE_DAY_OFFSET_DAYS * 24 * 60 * 60 * 1000).toISOString(),
+    slot_at: new Date(screenshotFrozenNowMs + SEPARATE_DAY_OFFSET_DAYS * 24 * 60 * 60 * 1000).toISOString(),
     status: 'ready',
     title: 'Ready video',
     description: 'Goes out.',
@@ -360,7 +363,7 @@ function pipelineAttentionPost() {
     pipelineError: null,
     script: 'Acorda e grava.',
     rejectedReason: null,
-    slotAt: new Date().toISOString(),
+    slotAt: new Date(screenshotFrozenNowMs).toISOString(),
     status: 'pending',
     personaId: 'persona-e2e-1',
     personaName: 'E2E Persona',

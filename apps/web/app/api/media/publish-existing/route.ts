@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
+import { isPersonaAllowed } from '@/lib/api-keys';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { attachCreationTotal } from '@/lib/creation-totals';
-import { isPersonaAllowed } from '@/lib/api-keys';
 import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -209,18 +209,20 @@ async function postHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  const gate = await resolvePublishExistingGate(supabase, auth, personaId, input.publishing.mode);
+  const gate = await resolvePublishExistingGate(
+    supabase,
+    auth,
+    personaId,
+    input.publishing.providers,
+    input.publishing.accounts,
+  );
   if (!gate.ok) {
     return apiErrorResponse(gate.failure.status, gate.failure.error, {
       route: ROUTE,
       code: gate.failure.code,
-      extra:
-        gate.failure.personaId !== undefined
-          ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
-          : undefined,
+      extra: gateFailureExtra(gate.failure),
     });
   }
-
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,

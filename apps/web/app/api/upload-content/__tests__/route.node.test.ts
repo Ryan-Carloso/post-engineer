@@ -260,7 +260,7 @@ describe('POST /api/upload-content', () => {
 
   it('applies the access gate for an API-key caller', async () => {
     mockRequireSupabaseSession.mockResolvedValue({
-      auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1' },
+      auth: { userId: 'key-user', accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'yolo' },
       error: null,
     });
 
@@ -652,7 +652,7 @@ describe('POST /api/upload-content with a personal API key', () => {
 
   it('passes the request to requireSupabaseSession so personal API keys are accepted', async () => {
     mockRequireSupabaseSession.mockResolvedValue({
-      auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1' },
+      auth: { userId: KEY_USER, accessToken: 'pe_live_abc123', isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'yolo' },
       error: null,
     });
 

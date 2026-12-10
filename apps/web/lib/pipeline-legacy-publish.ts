@@ -4,86 +4,141 @@ import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { PipelineAuth } from '@/lib/pipeline-caller';
 import { pipelineCaller } from '@/lib/pipeline-caller';
-import type { PipelineScope } from '@/lib/pipeline-contract';
-import { missingScope } from '@/lib/pipeline-permissions';
 import type { SocialProvider } from '@/lib/providers/registry';
-import type { PipelineCaller } from '@/lib/pipeline-posts';
 
 export type LegacyPublishGate =
   | { ok: true; approvalMode: ApprovalMode }
-  | {
-      ok: false;
-      failure: {
-        status: 400 | 403 | 404 | 500;
-        error: string;
-        code?: string;
-        field?: string;
-        personaId?: string;
-        scope?: PipelineScope;
-      };
-    };
+  | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; personaId?: string; field?: string } };
 
-function noPermissionsFailure(): LegacyPublishGate {
-  return { ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } };
-}
-
-function missingScopeFailure(personaId: string, scope: PipelineScope): LegacyPublishGate {
-  return {
-    ok: false,
-    failure: { status: 403, error: `Missing scope ${scope} for persona ${personaId}.`, code: 'missing_scope', personaId, scope },
-  };
-}
-
-async function loadCaller(
-  supabase: SupabaseClient,
-  auth: PipelineAuth,
-): Promise<PipelineCaller | Extract<LegacyPublishGate, { ok: false }>> {
-  const caller = await pipelineCaller(supabase, auth);
+export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
+  if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
+  const caller = pipelineCaller(auth);
   if (!caller.ok) {
     const status = caller.failure.status === 403 ? 403 : 500;
     return { ok: false, failure: { status, error: caller.failure.error } };
   }
-  return caller.value;
-}
-
-export async function resolvePublishExistingGate(
-  supabase: SupabaseClient,
-  auth: PipelineAuth,
-  personaId: string,
-  mode: 'asap' | 'scheduled',
-): Promise<LegacyPublishGate> {
-  if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
-  const loaded = await loadCaller(supabase, auth);
-  if ('failure' in loaded) return loaded;
-  const caller = loaded;
-  if (caller.grants === 'all') return { ok: true, approvalMode: auth.approvalMode ?? 'yolo' };
-  if (caller.grants.length === 0) return noPermissionsFailure();
-  if (mode === 'scheduled') {
-    if (missingScope(caller.grants, personaId, 'schedule')) return missingScopeFailure(personaId, 'schedule');
-    const grant = caller.grants.find((item) => item.personaId === personaId);
-    return { ok: true, approvalMode: grant?.requiresApproval === false ? 'yolo' : 'approval' };
+  if (
+    personaId !== null &&
+    personaId !== undefined &&
+    caller.value.personaIds !== null &&
+    !caller.value.personaIds.includes(personaId)
+  ) {
+    return {
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access the selected persona.',
+        code: 'PERSONA_SCOPE_DENIED',
+        personaId,
+      },
+    };
   }
-  const hasSchedule = !missingScope(caller.grants, personaId, 'schedule');
-  const hasPublish = !missingScope(caller.grants, personaId, 'publish');
-  if (!hasSchedule && !hasPublish) return missingScopeFailure(personaId, 'publish');
-  const grant = caller.grants.find((item) => item.personaId === personaId);
-  return { ok: true, approvalMode: grant?.requiresApproval === false ? 'yolo' : 'approval' };
+  if (caller.value.personaIds !== null && caller.value.personaIds.length === 0) {
+    return {
+      ok: false,
+      failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
+    };
+  }
+  return { ok: true, approvalMode: caller.value.approvalMode };
 }
 
 export async function resolveDirectPublishGate(
   supabase: SupabaseClient,
   auth: PipelineAuth,
-  personaId: string,
+  provider: SocialProvider,
+  accountIds: readonly string[],
 ): Promise<LegacyPublishGate> {
-  if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
-  const loaded = await loadCaller(supabase, auth);
-  if ('failure' in loaded) return loaded;
-  const caller = loaded;
-  if (caller.grants === 'all') return { ok: true, approvalMode: auth.approvalMode ?? 'yolo' };
-  if (caller.grants.length === 0) return noPermissionsFailure();
-  if (missingScope(caller.grants, personaId, 'publish')) return missingScopeFailure(personaId, 'publish');
-  const grant = caller.grants.find((item) => item.personaId === personaId);
-  return { ok: true, approvalMode: grant?.requiresApproval === false ? 'yolo' : 'approval' };
+  const gate = resolveLegacyPublishGate(auth);
+  if (!gate.ok || auth.isApiKey !== true) return gate;
+  if (auth.personaIds === null || auth.personaIds === undefined) return gate;
+  if (auth.personaIds.length === 0) {
+    return { ok: false, failure: { status: 403, error: 'API key has no persona permissions.' } };
+  }
+  if (accountIds.length === 0) return gate;
+  const { data: personas, error: personasError } = await supabase
+    .from('personas')
+    .select('id')
+    .eq('user_id', auth.userId);
+  if (personasError) {
+    return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
+  }
+  const ownedPersonaIds = (personas === null ? [] : personas)
+    .map((row) => (row as { id: unknown }).id)
+    .filter((id): id is string => typeof id === 'string');
+  const { data: defaults, error: defaultsError } = await supabase
+    .from('persona_default_accounts')
+    .select('persona_id, provider_account_id')
+    .in('persona_id', ownedPersonaIds)
+    .eq('provider', provider)
+    .in('provider_account_id', [...accountIds]);
+  if (defaultsError) {
+    return { ok: false, failure: { status: 500, error: 'Failed to read persona permissions.' } };
+  }
+  const scope = new Set(auth.personaIds);
+  const outsideRow = (defaults === null ? [] : defaults).find((row) => {
+    const personaId = (row as { persona_id: unknown }).persona_id;
+    return typeof personaId === 'string' && !scope.has(personaId);
+  });
+  const outside = outsideRow !== undefined;
+  if (outside) {
+    return {
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'API key is not scoped to the persona bound to this account.',
+        code: 'PERSONA_SCOPE_DENIED',
+        personaId: (outsideRow as { persona_id: string }).persona_id,
+      },
+    };
+  }
+  const boundAccountIds = new Set(
+    (defaults === null ? [] : defaults)
+      .filter((row) => scope.has((row as { persona_id: unknown }).persona_id as string))
+      .map((row) => (row as { provider_account_id: unknown }).provider_account_id)
+      .filter((id): id is string => typeof id === 'string'),
+  );
+  if (accountIds.some((accountId) => !boundAccountIds.has(accountId))) {
+    return {
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'API key is not scoped to the persona bound to this account.',
+        code: 'PERSONA_SCOPE_DENIED',
+      },
+    };
+  }
+  return gate;
+}
+
+export async function resolvePublishExistingGate(
+  supabase: SupabaseClient,
+  auth: PipelineAuth,
+  personaId: string | null,
+  providers: readonly SocialProvider[],
+  accounts: Record<string, string[] | undefined> | undefined,
+): Promise<LegacyPublishGate> {
+  const gate = resolveLegacyPublishGate(auth, personaId);
+  if (!gate.ok) return gate;
+  for (const provider of providers) {
+    const accountIds = accounts === undefined ? undefined : accounts[provider];
+    const accountGate = await resolveDirectPublishGate(
+      supabase,
+      auth,
+      provider,
+      accountIds === undefined ? [] : accountIds,
+    );
+    if (!accountGate.ok) return accountGate;
+  }
+  return gate;
+}
+
+export function gateFailureExtra(
+  failure: Extract<LegacyPublishGate, { ok: false }>['failure'],
+): { code?: string; personaId?: string } {
+  const extra: { code?: string; personaId?: string } = {};
+  if (failure.code !== undefined) extra.code = failure.code;
+  if (failure.personaId !== undefined) extra.personaId = failure.personaId;
+  return extra;
 }
 
 export async function validateDirectPersonaBinding(

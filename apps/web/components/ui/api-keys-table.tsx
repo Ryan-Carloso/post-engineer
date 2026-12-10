@@ -6,7 +6,6 @@ import type { ApiKeyItem } from '@/lib/api-keys-client';
 import { useI18n } from '@/lib/i18n/provider';
 import { Button } from '@/components/ui/button';
 import type { PermissionPersona } from '@/components/ui/api-key-permissions-form';
-import { grantIsAutomatic } from '@/lib/pipeline-permissions';
 
 const MAX_VISIBLE_KEYS = 4;
 
@@ -70,20 +69,11 @@ export default function ApiKeysTable({
   const personaNames = new Map(personas.map((persona) => [persona.id, persona.name]));
 
   const scopeLabel = (key: ApiKeyItem): string => {
-    const permissions = key.personaPermissions ?? [];
-    if (permissions.length > 0) {
-      return permissions
-        .flatMap((grant) => {
-          const name = personaNames.get(grant.personaId);
-          if (name === undefined) return [];
-          const access = grantIsAutomatic(grant) ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
-          return [`${name}: ${access}`];
-        })
-        .join(' · ');
-    }
-    if (key.personaIds === null || key.personaIds === undefined) return t('apiKeys.scopeAll');
+    const access = key.approvalMode === 'yolo' ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
+    if (key.personaIds === null || key.personaIds === undefined) return `${t('apiKeys.scopeAll')} · ${access}`;
+    if (key.personaIds.length === 0) return `${t('apiKeys.scopeNone')} · ${access}`;
     const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
-    return t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') });
+    return `${t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') })} · ${access}`;
   };
   const lastUsedLabel = (key: ApiKeyItem): string =>
     key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString() : t('apiKeys.neverUsed');

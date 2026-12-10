@@ -9,7 +9,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
-import { resolveDirectPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
 import { parsePublishBody, publishUploadedVideo } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
@@ -46,15 +46,20 @@ async function postHandler(request: Request): Promise<NextResponse> {
   try {
     const input = parsePublishBody(body);
     const supabase = createSupabaseServiceClient();
-    const gate = await resolveDirectPublishGate(supabase, auth, input.personaId);
+    const personaGate = resolveLegacyPublishGate(auth, input.personaId);
+    if (!personaGate.ok) {
+      return apiErrorResponse(personaGate.failure.status, personaGate.failure.error, {
+        route: ROUTE,
+        code: personaGate.failure.code,
+        extra: gateFailureExtra(personaGate.failure),
+      });
+    }
+    const gate = await resolveDirectPublishGate(supabase, auth, input.provider, input.accountIds);
     if (!gate.ok) {
       return apiErrorResponse(gate.failure.status, gate.failure.error, {
         route: ROUTE,
         code: gate.failure.code,
-        extra:
-          gate.failure.personaId !== undefined
-            ? { personaId: gate.failure.personaId, scope: gate.failure.scope }
-            : undefined,
+        extra: gateFailureExtra(gate.failure),
       });
     }
     if (gate.approvalMode === 'approval') {

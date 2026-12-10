@@ -321,14 +321,17 @@ def main() -> int:
     )
 
 
+    _, _, vibe_tail = text.partition("Run Vibe review (primary)")
+    vibe_step = vibe_tail.split("\n      - name:", 1)[0]
     vibe_checks = [
         ("vibe is the primary reviewer with a pinned CLI and price cap",
-         all(x in text for x in ("Run Vibe review (primary)", "mistral-vibe==3.2.1",
-             "--model deepseek-v4-1-flash-1017", "--max-price 0.50",
+         bool(vibe_tail) and all(x in vibe_step for x in ("mistral-vibe==3.2.1",
+             "--model deepseek-v4-1-flash-1017", "--max-price 0.50", "--thinking max",
+             "--max-turns 5", "--time-limit 600",
              "--enabled-tools read_file", "extract-vibe-review.py"))),
         ("opencode race is only the fallback when vibe did not produce a review",
          "steps.vibe.outputs.vibe_ok != 'true'" in text
-         and text.index("Run Vibe review (primary)") < text.index("Run OpenCode review (parallel race)")),
+         and bool(vibe_tail) and "Run OpenCode review (parallel race)" in vibe_tail),
         ("vibe reviews the full diff, never incremental-only",
          "PR diff (full, lockfiles/generated/images omitted)" in text and "cat pr.diff" in text),
         ("model diff omits images",

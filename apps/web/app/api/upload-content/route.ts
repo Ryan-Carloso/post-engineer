@@ -11,7 +11,7 @@ import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from '@/lib/p
 import { PUBLISH_ACCOUNT_FIELDS, isCommentProvider } from '@/lib/contracts/providers';
 import { checkFirstComment, FIRST_COMMENT_FIELD } from '@/lib/contracts/first-comment';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { resolveDirectPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { boundedFormDataFailureResponse, readBoundedFormData } from '@/lib/upload/bounded-form-data';
 import { UPLOAD_CONTENT_MAX_BODY_BYTES, hasOversizeMedia } from '@/lib/upload/upload-content-limits';
@@ -66,14 +66,21 @@ async function directGateFailure(
   accountIds: string[],
 ): Promise<NextResponse | null> {
   const supabase = createSupabaseServiceClient();
-  const gate = await resolveDirectPublishGate(supabase, upload, personaId);
+  const personaGate = resolveLegacyPublishGate(upload, personaId);
+  if (!personaGate.ok) {
+    return NextResponse.json(
+      { success: false, error: personaGate.failure.error, ...gateFailureExtra(personaGate.failure) },
+      { status: personaGate.failure.status },
+    );
+  }
+  const gate = await resolveDirectPublishGate(supabase, upload, provider, accountIds);
   if (!gate.ok) {
     return NextResponse.json(
       {
         success: false,
         error: gate.failure.error,
         ...(gate.failure.code !== undefined
-          ? { code: gate.failure.code, personaId: gate.failure.personaId, scope: gate.failure.scope }
+          ? { code: gate.failure.code, personaId: gate.failure.personaId }
           : {}),
       },
       { status: gate.failure.status },

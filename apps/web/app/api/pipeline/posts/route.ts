@@ -4,7 +4,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { attachCreationTotal } from '@/lib/creation-totals';
 import { logger } from '@/lib/logger';
 import { pipelineCaller } from '@/lib/pipeline-caller';
-import { isPersonaUuid } from '@/lib/pipeline-permissions';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { pipelineFailureResponse } from '@/lib/pipeline-http';
 import { createPipelinePost, listPipelinePosts } from '@/lib/pipeline-posts';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -40,12 +40,12 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.pipelineList, auth.userId);
   if (limited) return limited;
   const supabase = createSupabaseServiceClient();
-  const caller = await pipelineCaller(supabase, auth);
+  const caller = pipelineCaller(auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);
   const url = new URL(request.url);
   const personaId = url.searchParams.get('personaId');
   const provider = url.searchParams.get('provider');
-  if (personaId !== null && !isPersonaUuid(personaId)) {
+  if (personaId !== null && !isUuid(personaId)) {
     return NextResponse.json({ success: false, error: 'personaId must be a persona id.' }, { status: 400 });
   }
   const listed = await listPipelinePosts(supabase, caller.value, {
@@ -74,7 +74,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
   const input = parsedBody.body;
   const supabase = createSupabaseServiceClient();
-  const caller = await pipelineCaller(supabase, auth);
+  const caller = pipelineCaller(auth);
   if (!caller.ok) return pipelineFailureResponse(caller.failure);
   const created = await createPipelinePost(supabase, caller.value, {
     personaId: input.personaId,

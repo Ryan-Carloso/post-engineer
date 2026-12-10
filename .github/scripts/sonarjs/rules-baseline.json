@@ -133,9 +133,6 @@
   "apps/web/app/api/account/__tests__/route.test.ts": {
     "sonarjs/parameterized-tests": 1
   },
-  "apps/web/app/api/api-keys/__tests__/route.test.ts": {
-    "sonarjs/no-identical-functions": 1
-  },
   "apps/web/app/api/media/publish-existing/__tests__/schema.node.test.ts": {
     "sonarjs/no-identical-functions": 1
   },
