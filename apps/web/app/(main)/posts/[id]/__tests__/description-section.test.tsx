@@ -35,6 +35,17 @@ describe('DescriptionSection', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  it('labels the section for assistive tech', () => {
+    render(<DescriptionSection description="Copy" />);
+    expect(screen.getByLabelText('posts.descriptionLabel')).toBeInTheDocument();
+  });
+
+  it('keeps long descriptions intact', () => {
+    const long = 'word '.repeat(200).trim();
+    render(<DescriptionSection description={long} />);
+    expect(screen.getByText(long)).toBeInTheDocument();
+  });
+
   it('shows the description read-only', () => {
     render(<DescriptionSection description="Read only" />);
     expect(screen.getByText('Read only')).toBeInTheDocument();
