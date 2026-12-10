@@ -210,7 +210,7 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect((await response.json()).key.personaIds).toEqual([PERSONA_A]);
   });
 
-  it('removes the persona scope when personaIds is null, without checking personas', async () => {
+  it('widens the key to every persona when personaIds is null, without checking personas', async () => {
     const { update, personaIn } = installSupabase({
       existing: { id: KEY_ID, revoked_at: null },
       updated: updatedRow({ persona_ids: null }),
@@ -219,6 +219,7 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect(response.status).toBe(200);
     expect(update).toHaveBeenCalledWith({ persona_ids: null, approval_mode: 'approval' });
     expect(personaIn).not.toHaveBeenCalled();
+    expect((await response.json()).key.personaIds).toBeNull();
   });
 
   it('rejects personas that belong to another user with 400 and never updates', async () => {
