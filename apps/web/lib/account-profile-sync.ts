@@ -62,7 +62,7 @@ const CREDENTIAL_FAILURE_REASONS: ReadonlySet<string> = new Set([
   'TokenDecryptError',
 ]);
 
-function isHeldCredentialFailure(error: unknown): boolean {
+export function isCredentialSyncFailure(error: unknown): boolean {
   const reason = classifyAccountBreak(error);
   return reason !== null && CREDENTIAL_FAILURE_REASONS.has(reason);
 }
@@ -139,7 +139,7 @@ async function probeStoredCredential(
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
     reportOwnerAccountBreak(record, error);
-    if (isHeldCredentialFailure(error)) {
+    if (isCredentialSyncFailure(error)) {
       await writeFailureMarker(supabase, userId, record, error, now, signal);
     }
     throw error;

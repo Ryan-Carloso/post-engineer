@@ -12,7 +12,11 @@ vi.mock('@/lib/social-accounts', () => ({
 
 vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/account-profile-sync')>();
-  return { syncAccountProfile: vi.fn(), credentialFailureHeld: actual.credentialFailureHeld };
+  return {
+    syncAccountProfile: vi.fn(),
+    credentialFailureHeld: actual.credentialFailureHeld,
+    isCredentialSyncFailure: actual.isCredentialSyncFailure,
+  };
 });
 
 vi.mock('@/lib/supabase/service', () => ({
@@ -595,6 +599,44 @@ describe('GET /api/account', () => {
     await vi.waitFor(() => {
       expect(settled).toBe(true);
     });
+  });
+
+  it('returns the refreshed profile in the same response for an explicit refresh', async () => {
+    mockSession();
+    const stored = {
+      id: 'rec-explicit', provider: 'instagram', providerAccountId: 'ig-explicit', accountName: 'old_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: { profilePictureUrl: 'https://x.test/old.jpg' },
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
+    vi.mocked(syncAccountProfile).mockResolvedValue({
+      ...stored, accountName: 'new_handle', accountMetadata: { profilePictureUrl: 'https://x.test/new.jpg' },
+    } as never);
+
+    const res = await GET(new Request('http://localhost/api/account?refresh=1'));
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accounts: Array<{ username: string; profilePictureUrl?: string }> };
+    expect(body.accounts[0].username).toBe('new_handle');
+    expect(body.accounts[0].profilePictureUrl).toBe('https://x.test/new.jpg');
+    expect(syncAccountProfile).toHaveBeenCalledWith(expect.anything(), 'u1', stored, expect.objectContaining({ force: true }));
+  });
+
+  it('flags a dead credential in the same response for an explicit refresh', async () => {
+    mockSession();
+    const stored = {
+      id: 'rec-dead-explicit', provider: 'youtube', providerAccountId: 'chan-dead-explicit', accountName: 'dead_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
+    vi.mocked(syncAccountProfile).mockRejectedValue(Object.assign(new Error('YOUTUBE_CHANNEL_FAILED: status 401'), { status: 401 }));
+    const errorSpy = vi.spyOn(logger, 'error').mockImplementation(() => 'test-log-id');
+    try {
+      const res = await GET(new Request('http://localhost/api/account?refresh=1'));
+      expect(res.status).toBe(200);
+      const body = (await res.json()) as { accounts: Array<{ recordId: string; status?: string }> };
+      expect(body.accounts.find((account) => account.recordId === 'rec-dead-explicit')?.status).toBe('error');
+    } finally {
+      errorSpy.mockRestore();
+    }
   });
 
   it('does not drop an explicit refresh while a sync is in flight, and still skips duplicate reads', async () => {

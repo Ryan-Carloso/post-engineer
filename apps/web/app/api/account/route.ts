@@ -1,10 +1,10 @@
 import { NextResponse, after } from 'next/server';
-import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds } from '@/lib/social-accounts';
+import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds, type SocialAccountRecord } from '@/lib/social-accounts';
 import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from '@/lib/providers/registry';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { syncAccountProfile, credentialFailureHeld } from '@/lib/account-profile-sync';
+import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure } from '@/lib/account-profile-sync';
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
@@ -45,24 +45,63 @@ function profileSyncIsRunning(userId: string, now: number): boolean {
   return startedAt !== undefined && now - startedAt < PROFILE_SYNC_STALE_MS;
 }
 
+function accountStatus(record: SocialAccountRecord, now: Date, failedRecordIds: ReadonlySet<string>): 'ok' | 'error' {
+  const broken = failedRecordIds.has(record.id) || credentialFailureHeld(record, now) || record.needsReconnect === true;
+  return broken ? 'error' : 'ok';
+}
+
+async function resolveRecordsForRead(
+  supabase: Parameters<typeof listSocialAccounts>[0],
+  userId: string,
+  records: Awaited<ReturnType<typeof listSocialAccounts>>,
+  refresh: boolean,
+): Promise<{ records: Awaited<ReturnType<typeof listSocialAccounts>>; failedRecordIds: ReadonlySet<string> }> {
+  const failedRecordIds = new Set<string>();
+  if (!refresh) {
+    scheduleBackgroundProfileSync(supabase, userId, records);
+    return { records, failedRecordIds };
+  }
+  return { records: await syncRecordsForRefresh(supabase, userId, records, failedRecordIds), failedRecordIds };
+}
+
+function syncRecordsForRefresh(
+  supabase: Parameters<typeof listSocialAccounts>[0],
+  userId: string,
+  records: Awaited<ReturnType<typeof listSocialAccounts>>,
+  failedRecordIds: Set<string>,
+): Promise<Awaited<ReturnType<typeof listSocialAccounts>>> {
+  return Promise.all(records.map(async (record) => {
+    const syncAbort = new AbortController();
+    try {
+      return await withTimeout(
+        syncAccountProfile(supabase, userId, record, { force: true, signal: syncAbort.signal }),
+        { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: syncAbort },
+      );
+    } catch (error) {
+      logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
+      if (isCredentialSyncFailure(error)) failedRecordIds.add(record.id);
+      return record;
+    }
+  }));
+}
+
 function scheduleBackgroundProfileSync(
   supabase: Parameters<typeof listSocialAccounts>[0],
   userId: string,
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
-  forceRefresh: boolean,
 ): void {
   if (records.length === 0) return;
   const startedAt = Date.now();
-  if (!forceRefresh && profileSyncIsRunning(userId, startedAt)) return;
+  if (profileSyncIsRunning(userId, startedAt)) return;
   profileSyncInFlight.set(userId, startedAt);
   const task = async (): Promise<void> => {
     try {
-      const tokensById = await loadEncryptedTokens(userId, records, forceRefresh);
+      const tokensById = await loadEncryptedTokens(userId, records, false);
       await Promise.all(records.map(async (record) => {
         const syncAbort = new AbortController();
         try {
           await withTimeout(
-            syncAccountProfile(supabase, userId, record, { force: forceRefresh, signal: syncAbort.signal, tokensById }),
+            syncAccountProfile(supabase, userId, record, { force: false, signal: syncAbort.signal, tokensById }),
             { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT, abortController: syncAbort },
           );
         } catch (error) {
@@ -111,12 +150,11 @@ async function getHandler(request: Request) {
   try {
     const listAbort = new AbortController();
     const records = await withTimeout(listSocialAccounts(supabase, userId, undefined, listAbort.signal), { timeoutMs: TIMEOUT_CONFIG.ACCOUNT_LIST_TIMEOUT, abortController: listAbort });
-    scheduleBackgroundProfileSync(supabase, userId, records, parsed.refresh);
+    const resolved = await resolveRecordsForRead(supabase, userId, records, parsed.refresh);
     const now = new Date();
     const accounts: PublicAccountItem[] = [];
-    for (const effectiveRecord of records) {
-      const broken = credentialFailureHeld(effectiveRecord, now) || effectiveRecord.needsReconnect === true;
-      const mapped = toPublicAccountSafe(effectiveRecord, broken ? 'error' : 'ok');
+    for (const effectiveRecord of resolved.records) {
+      const mapped = toPublicAccountSafe(effectiveRecord, accountStatus(effectiveRecord, now, resolved.failedRecordIds));
       if (mapped) {
         accounts.push(mapped);
       } else {

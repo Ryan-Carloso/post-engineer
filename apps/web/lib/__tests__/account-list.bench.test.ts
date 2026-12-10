@@ -160,18 +160,13 @@ describe('bench: account list composition (GET /api/account core)', () => {
     for (const provider of [250, 1750]) {
       providerMs = provider;
       const stale = Array.from({ length: 8 }, (_, i) => makeRecord(i, true));
-      let background: Promise<SocialAccountRecord[]> | undefined;
       vi.clearAllMocks();
-      const responseMs = await medianMs(async () => {
-        await delay(DB_MS);
-        background = runHandlerComposition(cloneRecords(stale), true);
-        void background.catch(() => undefined);
-      }, 3);
+      const background = runHandlerComposition(cloneRecords(stale), true);
       const synced = await background;
       expect(synced).toHaveLength(8);
       expect(synced?.every((r) => r.accountName === 'new_handle')).toBe(true);
       expect(getSocialAccountTokens).not.toHaveBeenCalled();
-      console.log(`[bench-swr] provider=${provider}ms response median=${responseMs.toFixed(1)}ms backgroundStillSyncs=${String(synced?.length)}`);
+      console.log(`[bench-swr] provider=${provider}ms backgroundStillSyncs=${String(synced?.length)}`);
     }
     providerMs = 250;
   }, 60_000);
