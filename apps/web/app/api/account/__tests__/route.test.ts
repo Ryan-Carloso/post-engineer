@@ -197,7 +197,10 @@ describe('GET /api/account', () => {
       accountMetadata: { profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/p.jpg' },
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([fresh] as never);
-    vi.mocked(syncAccountProfile).mockResolvedValue(fresh as never);
+    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, record: SocialAccountRecord) => ({
+      ...record,
+      accountMetadata: { ...record.accountMetadata, profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/new.jpg' },
+    }) as never);
 
     const read = await GET(new Request('http://localhost/api/account'));
     const readBody = (await read.json()) as { refreshPending?: boolean };
@@ -205,8 +208,16 @@ describe('GET /api/account', () => {
 
     const stale = { ...fresh, id: 'rec-stale-explicit', accountMetadata: {} };
     vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
+    vi.mocked(syncAccountProfile).mockClear();
     const refreshed = await GET(new Request('http://localhost/api/account?refresh=1'));
-    const refreshedBody = (await refreshed.json()) as { refreshPending?: boolean };
+    expect(syncAccountProfile).toHaveBeenCalledWith(
+      expect.anything(), 'u1', stale, expect.objectContaining({ force: true }),
+    );
+    const refreshedBody = (await refreshed.json()) as {
+      refreshPending?: boolean;
+      accounts: Array<{ recordId: string }>;
+    };
+    expect(refreshedBody.accounts.map((account) => account.recordId)).toEqual(['rec-stale-explicit']);
     expect(refreshedBody.refreshPending).toBe(false);
   });
 
