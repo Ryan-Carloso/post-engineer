@@ -5,10 +5,18 @@ import { supabaseTimeoutFetch } from '../timeout-fetch';
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
 
+function elapsedOf(promise: Promise<Response>): () => number {
+  const startedAt = Date.now();
+  let elapsed = Number.POSITIVE_INFINITY;
+  promise.catch(() => { elapsed = Date.now() - startedAt; });
+  return () => elapsed;
+}
+
 describe('supabaseTimeoutFetch', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     mockFetch.mockReset();
+    mockFetch.mockReturnValue(new Promise<Response>(() => {}));
   });
 
   afterEach(() => {
@@ -16,8 +24,6 @@ describe('supabaseTimeoutFetch', () => {
   });
 
   it('bounds a hung PostgREST call at 15s instead of leaving the request open', async () => {
-    mockFetch.mockReturnValue(new Promise<Response>(() => {}));
-
     const promise = supabaseTimeoutFetch('https://project.supabase.co/rest/v1/scheduled_posts', {
       method: 'POST',
       body: '{}',
@@ -31,22 +37,47 @@ describe('supabaseTimeoutFetch', () => {
     expect(signal.aborted).toBe(true);
   });
 
-  it('gives storage object transfers a longer budget than REST calls', async () => {
-    mockFetch.mockReturnValue(new Promise<Response>(() => {}));
-
+  it('lets a storage upload outlive the 120s transfer budget, matching the YouTube upload window', async () => {
     const upload = supabaseTimeoutFetch('https://project.supabase.co/storage/v1/object/publish/clip.mp4', {
       method: 'POST',
     });
-    let settledAt = Number.POSITIVE_INFINITY;
+    const elapsed = elapsedOf(upload);
     const rejection = expect(upload).rejects.toBeInstanceOf(TimeoutError);
-    upload.catch(() => { settledAt = Date.now(); });
 
-    await vi.advanceTimersByTimeAsync(119_000);
-    expect(settledAt).toBe(Number.POSITIVE_INFINITY);
+    await vi.advanceTimersByTimeAsync(599_000);
+    expect(elapsed()).toBe(Number.POSITIVE_INFINITY);
 
     await vi.advanceTimersByTimeAsync(1_000);
     await rejection;
-    expect(settledAt).toBeGreaterThan(15_000);
+    expect(elapsed()).toBe(600_000);
+  });
+
+  it('keeps storage downloads on the 120s transfer budget', async () => {
+    const download = supabaseTimeoutFetch('https://project.supabase.co/storage/v1/object/publish/clip.mp4', {
+      method: 'GET',
+    });
+    const elapsed = elapsedOf(download);
+    const rejection = expect(download).rejects.toBeInstanceOf(TimeoutError);
+
+    await vi.advanceTimersByTimeAsync(119_000);
+    expect(elapsed()).toBe(Number.POSITIVE_INFINITY);
+
+    await vi.advanceTimersByTimeAsync(1_000);
+    await rejection;
+    expect(elapsed()).toBe(120_000);
+  });
+
+  it('keeps storage metadata calls on the 15s request budget instead of an upload budget', async () => {
+    const list = supabaseTimeoutFetch('https://project.supabase.co/storage/v1/object/list/publish', {
+      method: 'POST',
+      body: JSON.stringify({ prefix: '' }),
+    });
+    const elapsed = elapsedOf(list);
+    const rejection = expect(list).rejects.toBeInstanceOf(TimeoutError);
+
+    await vi.advanceTimersByTimeAsync(15_000);
+    await rejection;
+    expect(elapsed()).toBe(15_000);
   });
 
   it('passes through a response that arrives before the deadline', async () => {
