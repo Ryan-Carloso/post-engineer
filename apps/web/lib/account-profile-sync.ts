@@ -85,8 +85,7 @@ export function profileNeedsSync(record: SocialAccountRecord, pictureKey: string
 
 export function profileSyncPending(record: SocialAccountRecord, now: Date): boolean {
   const source = PROFILE_SOURCES[record.provider];
-  if (source === undefined) return false;
-  if (credentialFailureHeld(record, now)) return false;
+  if (source === undefined || !source.applies(record)) return false;
   return profileNeedsSync(record, source.pictureKey, now);
 }
 

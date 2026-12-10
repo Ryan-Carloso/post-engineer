@@ -17,6 +17,7 @@ vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promi
 
 import {
   credentialFailureHeld,
+  profileSyncPending,
   ACCOUNT_PROFILE_SYNC_MAX_AGE_MS,
   ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS,
   mergeProfileMetadata,
@@ -585,6 +586,52 @@ describe('syncAccountProfile', () => {
     const rec = record({ provider: 'bluesky', providerAccountId: 'did:plc:x' }, { profileSyncedAt: STALE });
     await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'bluesky', 'did:plc:x');
+  });
+});
+
+describe('profileSyncPending', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(sources)) delete sources[key];
+    sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
+    sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
+  });
+
+  it('is true for a stale row the sync will refresh', () => {
+    expect(profileSyncPending(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
+  });
+
+  it('is false for a row the sync skips, however stale it is', () => {
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(false);
+  });
+
+  it('is false for a provider without a profile source', () => {
+    expect(profileSyncPending(record({ provider: 'youtube' }, { profileSyncedAt: undefined }), NOW)).toBe(false);
+  });
+
+  it('is false once a failed attempt is inside the cooldown', () => {
+    expect(
+      profileSyncPending(record({}, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
+    ).toBe(false);
+  });
+
+  it('is true again after the cooldown expires', () => {
+    expect(
+      profileSyncPending(record({}, { profileSyncedAt: undefined, profileSyncFailedAt: TWO_HOURS_AGO }), NOW),
+    ).toBe(true);
+  });
+
+  it('stops reporting pending once a transient fetch failure has written its marker', async () => {
+    vi.mocked(updateSocialAccountMetadata).mockReset();
+    vi.mocked(updateSocialAccountMetadata).mockResolvedValue(undefined);
+    const failure = new Error('provider 500');
+    sources.instagram.fetch.mockRejectedValue(failure);
+    const rec = record({}, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(metadata.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
   });
 });
 

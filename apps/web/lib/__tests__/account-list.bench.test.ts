@@ -152,17 +152,16 @@ describe('bench: account list composition (GET /api/account core)', () => {
     providerMs = 250;
   }, 180_000);
 
-  it('runs the background sync to completion at each provider latency', async () => {
+  it('syncs every stale account at each provider latency', async () => {
     for (const provider of [250, 1750]) {
       providerMs = provider;
       const stale = Array.from({ length: 8 }, (_, i) => makeRecord(i, true));
       vi.clearAllMocks();
-      const background = runHandlerComposition(cloneRecords(stale), true);
-      const synced = await background;
-      expect(synced).toHaveLength(8);
-      expect(synced?.every((r) => r.accountName === 'new_handle')).toBe(true);
+      const synced = await runHandlerComposition(cloneRecords(stale), true);
+      expect(sources.instagram.fetch).toHaveBeenCalledTimes(8);
+      expect(synced.every((r) => r.accountName === 'new_handle')).toBe(true);
       expect(getSocialAccountTokens).not.toHaveBeenCalled();
-      console.log(`[bench-swr] provider=${provider}ms backgroundStillSyncs=${String(synced?.length)}`);
+      console.log(`[bench-swr] provider=${provider}ms syncedAccounts=${String(synced.length)}`);
     }
     providerMs = 250;
   }, 60_000);
