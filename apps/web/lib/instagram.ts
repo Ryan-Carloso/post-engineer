@@ -38,6 +38,12 @@ export interface InstagramPublishResult {
   permalink?: string;
 }
 
+function isRetryablePollError(error: unknown): boolean {
+  if (!axios.isAxiosError(error)) return false;
+  const axiosError = error as AxiosError;
+  return axiosError.code === 'ECONNABORTED' || axiosError.response === undefined;
+}
+
 export class InstagramService {
   private static apiVersion = 'v23.0';
 
@@ -410,7 +416,9 @@ export class InstagramService {
       } catch (error) {
         if (error instanceof InstagramApiError) throw error;
         logger.error('[instagram] waitForContainer polling failed', error, { creationId, attempt });
-        this.handleApiError(error, 'waitForContainer', { log: false });
+        if (!isRetryablePollError(error)) {
+          this.handleApiError(error, 'waitForContainer', { log: false });
+        }
       }
       const budgetLeftMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
       if (budgetLeftMs <= 0) break;

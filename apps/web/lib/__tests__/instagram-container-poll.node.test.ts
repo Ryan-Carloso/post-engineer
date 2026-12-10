@@ -77,6 +77,41 @@ describe('InstagramService container poll budget', () => {
     );
   });
 
+  it('keeps polling through a request timeout instead of aborting on the first one', async () => {
+    mockPost.mockResolvedValue({ data: { id: 'slow-container' } });
+    mockGet.mockRejectedValue({ isAxiosError: true, code: 'ECONNABORTED', message: 'timeout of 15000ms exceeded' });
+
+    const service = new InstagramService();
+    const publish = service
+      .publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true)
+      .catch((caught: unknown) => caught);
+
+    await vi.advanceTimersByTimeAsync(DEADLINE_MS + 60_000);
+    const error = await publish;
+
+    expect(error).toBeInstanceOf(InstagramApiError);
+    expect((error as InstagramApiError).message).toContain('Timed out waiting for media processing');
+    expect(mockGet.mock.calls.length).toBeGreaterThan(1);
+  });
+
+  it('aborts on the first hard API error instead of retrying it', async () => {
+    mockPost.mockResolvedValue({ data: { id: 'rejected-container' } });
+    mockGet.mockRejectedValue({
+      isAxiosError: true,
+      message: 'Request failed with status code 400',
+      response: { status: 400, data: { error: { message: 'bad request' } } },
+    });
+
+    const service = new InstagramService();
+    const error = await service
+      .publishMedia('user', 'tok', 'cap', 'https://example.com/vid.mp4', true)
+      .catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(InstagramApiError);
+    expect((error as InstagramApiError).message).toContain('bad request');
+    expect(mockGet.mock.calls).toHaveLength(1);
+  });
+
   it('keeps polling while the container is still processing, then publishes once it finishes', async () => {
     mockPost
       .mockResolvedValueOnce({ data: { id: 'slow-container' } })
