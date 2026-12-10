@@ -17,17 +17,18 @@ export const captureSettleTimeoutMs = 5000;
 export const screenshotFrozenNowMs = new Date(2026, 11, 9, 10, 0, 0, 0).getTime();
 
 export function freezeWindowDate(win: Window, nowMs: number): void {
-  const RealDate = win.Date;
+  const datedWin = win as Window & { Date: DateConstructor };
+  const RealDate = datedWin.Date;
   class FrozenDate extends RealDate {
-    constructor(...args: ConstructorParameters<DateConstructor>) {
-      super(...(args.length === 0 ? [nowMs] as ConstructorParameters<DateConstructor> : args));
+    constructor(...args: unknown[]) {
+      super(...((args.length === 0 ? [nowMs] : args) as ConstructorParameters<DateConstructor>));
     }
 
     static override now(): number {
       return nowMs;
     }
   }
-  win.Date = FrozenDate as DateConstructor;
+  datedWin.Date = FrozenDate as DateConstructor;
 }
 
 export function sidebarFooterSettled(win: Window): boolean {
