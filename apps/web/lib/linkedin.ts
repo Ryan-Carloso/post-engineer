@@ -8,6 +8,8 @@ export const LINKEDIN_SCOPES = ['openid', 'profile', 'w_member_social'] as const
 
 const LINKEDIN_API = 'https://api.linkedin.com';
 const LINKEDIN_AUTH = 'https://www.linkedin.com/oauth/v2';
+const LINKEDIN_JSON_TIMEOUT_MS = 15_000;
+const LINKEDIN_UPLOAD_TIMEOUT_MS = 120_000;
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -55,6 +57,7 @@ export async function exchangeLinkedInCodeForToken(code: string, redirectUriOver
     method: 'POST',
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   const payload = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok || typeof payload.access_token !== 'string') {
@@ -77,7 +80,7 @@ export async function fetchLinkedInMemberProfile(
 ): Promise<{ id: string; name: string | null; picture: string | null }> {
   const response = await fetch(`${LINKEDIN_API}/v2/userinfo`, {
     headers: linkedinHeaders(accessToken),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new LinkedinError(`LINKEDIN_PROFILE_FAILED: status ${response.status}`, response.status);
@@ -101,7 +104,10 @@ export async function fetchLinkedInAdminOrganizations(accessToken: string): Prom
       organizationalEntity,
       organizationName~localized
     ))`,
-    { headers: linkedinHeaders(accessToken) },
+    {
+      headers: linkedinHeaders(accessToken),
+      signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
+    },
   );
   if (!response.ok) {
     throw new LinkedinError(`LINKEDIN_ORGS_FAILED: status ${response.status}`, response.status);
@@ -152,6 +158,7 @@ export async function initializeLinkedInVideoUpload(
     body: JSON.stringify({
       initializeUploadRequest: { owner: ownerUrn, fileSizeBytes: sizeBytes, uploadCaptions: false, uploadThumbnail: false },
     }),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new LinkedinError(`LINKEDIN_INIT_FAILED: status ${response.status}`, response.status);
@@ -183,6 +190,7 @@ export async function uploadLinkedInVideoParts(
         'Content-Range': `bytes ${instruction.firstByte}-${instruction.lastByte}/${parts.reduce((sum, current) => sum + current.length, 0)}`,
       },
       body: new Uint8Array(part),
+      signal: AbortSignal.timeout(LINKEDIN_UPLOAD_TIMEOUT_MS),
     });
     if (!response.ok) {
       throw new LinkedinError(`LINKEDIN_PART_FAILED: part ${instruction.partNumber} status ${response.status}`, response.status);
@@ -201,6 +209,7 @@ export async function finalizeLinkedInVideoUpload(
     body: JSON.stringify({
       finalizeUploadRequest: { video: videoUrn, uploadToken },
     }),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new LinkedinError(`LINKEDIN_FINALIZE_FAILED: status ${response.status}`, response.status);
@@ -212,6 +221,7 @@ export async function uploadLinkedInImage(accessToken: string, ownerUrn: string,
     method: 'POST',
     headers: { ...linkedinHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify({ initializeUploadRequest: { owner: ownerUrn } }),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new LinkedinError(`LINKEDIN_INIT_FAILED: status ${response.status}`, response.status);
@@ -226,6 +236,7 @@ export async function uploadLinkedInImage(accessToken: string, ownerUrn: string,
     method: 'PUT',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/octet-stream' },
     body: new Uint8Array(bytes),
+    signal: AbortSignal.timeout(LINKEDIN_UPLOAD_TIMEOUT_MS),
   });
   if (!put.ok) {
     throw new LinkedinError(`LINKEDIN_PART_FAILED: image status ${put.status}`, put.status);
@@ -248,6 +259,7 @@ async function createPost(accessToken: string, requestBody: PostRequestBody): Pr
     method: 'POST',
     headers: { ...linkedinHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify(requestBody),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     const errorBody = (await response.json().catch(() => ({}))) as { message?: string };
@@ -305,7 +317,7 @@ export async function createLinkedInOrganizationPost(
 export async function getLinkedInSocialActions(accessToken: string, postUrn: string): Promise<unknown> {
   const response = await fetch(`${LINKEDIN_API}/rest/socialActions/${encodeURIComponent(postUrn)}`, {
     headers: linkedinHeaders(accessToken),
-    signal: AbortSignal.timeout(15_000),
+    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new LinkedinError(`LinkedIn social actions failed (${response.status})`, response.status);
