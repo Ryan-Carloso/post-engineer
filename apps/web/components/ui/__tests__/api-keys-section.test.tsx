@@ -443,6 +443,15 @@ describe('ApiKeysSection permissions dialog', () => {
       );
     });
 
+    it('counts scoped personas even when their names have not loaded', () => {
+      mockPersonas([]);
+      mockKeys([keyItem('key-1', 'Legada', { personaIds: ['persona-a', 'persona-b'] })]);
+      render(<ApiKeysSection />);
+      expect(screen.getByTestId('api-key-scope-key-1')).toHaveTextContent(
+        'apiKeys.scopeSome:{"count":2,"names":""}',
+      );
+    });
+
     it('offers no edit or revoke action on a revoked key', () => {
       mockKeys([keyItem('key-1', 'Revogada', { revokedAt: '2026-09-20T10:00:00.000Z' })]);
       render(<ApiKeysSection />);
