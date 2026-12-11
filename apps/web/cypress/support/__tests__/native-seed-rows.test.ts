@@ -1,4 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
+import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import { nextEventAtOf } from '@/lib/publisher/outcomes';
+import { loadOutcomes } from '@/lib/publisher/types';
 import {
   SEED_ACCOUNTS,
   SEED_KEEPER_SLOT_ID,
@@ -19,7 +22,14 @@ import {
 
 const USER_ID = 'user-e2e-1';
 const NOW = new Date('2031-05-06T07:08:09.000Z');
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const encrypt = (payload: { access_token: string }): string => `encrypted:${payload.access_token}`;
+
+function idsOf(body: Record<string, unknown>): string[] {
+  return ['id', 'persona_id', 'schedule_id']
+    .map((key) => body[key])
+    .filter((value): value is string => typeof value === 'string' && value !== USER_ID);
+}
 
 function outcomesOf(body: Record<string, unknown>): Array<Record<string, unknown>> {
   const outcomes = body.publish_outcomes;
@@ -88,7 +98,7 @@ describe('native E2E seed rows', () => {
       user_id: USER_ID,
       status: 'ready',
       media_kind: 'upload',
-      media_ref: 'e2e-native/clip.mp4',
+      media_ref: `e2e-native/${seedScenarioOf('edit').slotId}.mp4`,
       youtube_tags: ['e2e', 'native'],
       slot_at: new Date(NOW.getTime() + SEED_SLOT_LEAD_MS).toISOString(),
     });
@@ -145,6 +155,54 @@ describe('native E2E seed rows', () => {
       'scheduled_posts',
       'scheduled_posts',
     ]);
-    expect(rows.at(-1)?.body.id).toBe(seedScenarioOf('delete').slotId);
+    expect(rows.at(-1)?.table).toBe('scheduled_posts');
+    expect(scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'delete', encrypt }).body.id).toBe(
+      seedScenarioOf('delete').slotId,
+    );
+  });
+
+  it('gives every seeded row a canonical UUID, because the id columns are uuid in Postgres', () => {
+    const declared = [
+      SEED_PERSONA_ID,
+      SEED_SCHEDULE_ID,
+      SEED_KEEPER_SLOT_ID,
+      ...SEED_ACCOUNTS.map((account) => account.id),
+      ...seedScenarioNames().map((scenario) => seedScenarioOf(scenario).slotId),
+    ];
+    expect(new Set(declared).size).toBe(declared.length);
+    for (const scenario of seedScenarioNames()) {
+      const ids = seedRows({ userId: USER_ID, now: NOW, scenario, encrypt }).flatMap((row) => idsOf(row.body));
+      expect(ids.length).toBeGreaterThan(declared.length - 1);
+      for (const id of ids) expect(id).toMatch(UUID_PATTERN);
+    }
+  });
+
+  it('fills every schedule account column, because each one is NOT NULL', () => {
+    const body = scheduleRow(USER_ID).body;
+    const empty = Object.values(SCHEDULE_ACCOUNT_COLUMNS).filter((column) => !Array.isArray(body[column]));
+    expect(empty).toEqual([]);
+    expect(body.times).toEqual([]);
+  });
+
+  it('stores one media reference per slot, because an upload reference is unique while the slot is ready', () => {
+    const refs = seedScenarioNames().map((scenario) => {
+      const keeper = keeperSlotRow(USER_ID, NOW).body.media_ref;
+      const slot = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario, encrypt }).body.media_ref;
+      expect(keeper).not.toBe(slot);
+      return slot;
+    });
+    expect(new Set(refs).size).toBe(refs.length);
+  });
+
+  it('leaves each native account the same next event the publisher computes', () => {
+    for (const scenario of seedScenarioNames()) {
+      const body = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario, encrypt }).body;
+      const outcomes = loadOutcomes(body.publish_outcomes);
+      expect(outcomes).toHaveLength(SEED_ACCOUNTS.length);
+      for (const outcome of outcomes) {
+        const expected = nextEventAtOf(outcome, String(body.slot_at), NOW);
+        expect(outcome.nextEventAt).toBe(expected?.toISOString());
+      }
+    }
   });
 });

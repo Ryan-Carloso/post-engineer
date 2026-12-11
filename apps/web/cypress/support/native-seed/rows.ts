@@ -1,10 +1,16 @@
+import type { Database } from '../../../lib/supabase/database.gen';
+
 type NativeSeedNetwork = 'youtube' | 'facebook' | 'fanvue';
 
-export interface SeedRow {
-  table: string;
-  onConflict: string;
-  body: Record<string, unknown>;
-}
+type SeedTable = 'personas' | 'schedules' | 'social_accounts' | 'persona_default_accounts' | 'scheduled_posts';
+
+type SeedInsert<T extends SeedTable> = Database['public']['Tables'][T]['Insert'];
+
+export type SeedRow = {
+  [T in SeedTable]: { table: T; onConflict: string; body: SeedInsert<T> };
+}[SeedTable];
+
+type SeedRowOf<T extends SeedTable> = Extract<SeedRow, { table: T }>;
 
 export interface SeedAccount {
   id: string;
@@ -52,21 +58,21 @@ const SEED_SCENARIOS: readonly NativeSeedScenario[] = [
 
 export const SEED_ACCOUNTS: readonly SeedAccount[] = [
   {
-    id: 'a11c0f00-0000-4000-8000-0000000e2f1',
+    id: 'a11c0f00-0000-4000-8000-0000000e2f01',
     provider: 'youtube',
     accountId: 'UC-e2e-native-youtube',
     label: 'E2E Native YouTube Channel',
     remoteId: 'ytNativeVideo1',
   },
   {
-    id: 'a11c0f00-0000-4000-8000-0000000e2f2',
+    id: 'a11c0f00-0000-4000-8000-0000000e2f02',
     provider: 'facebook',
     accountId: 'page-e2e-native-facebook',
     label: 'E2E Native Facebook Page',
     remoteId: 'fbNativeVideo1',
   },
   {
-    id: 'a11c0f00-0000-4000-8000-0000000e2f3',
+    id: 'a11c0f00-0000-4000-8000-0000000e2f03',
     provider: 'fanvue',
     accountId: 'creator-e2e-native-fanvue',
     label: 'E2E Native Fanvue Creator',
@@ -76,7 +82,7 @@ export const SEED_ACCOUNTS: readonly SeedAccount[] = [
 
 const SLOT_TITLE = 'E2E native scheduled post';
 const SLOT_DESCRIPTION = 'The E2E native scheduling spec drives these edits.';
-const SLOT_MEDIA_REF = 'e2e-native/clip.mp4';
+const SLOT_MEDIA_PREFIX = 'e2e-native';
 
 export function seedScenarioNames(): string[] {
   return SEED_SCENARIOS.map((scenario) => scenario.name);
@@ -90,11 +96,21 @@ export function seedScenarioOf(name: unknown): NativeSeedScenario {
   return scenario;
 }
 
-function accountColumn(provider: NativeSeedNetwork): string {
-  return `${provider}_account_ids`;
+function accountIdsOf(provider: NativeSeedNetwork): string[] {
+  return SEED_ACCOUNTS.filter((account) => account.provider === provider).map((account) => account.accountId);
 }
 
-function outcomeOf(account: SeedAccount, publishAt: string): Record<string, unknown> {
+const ACCESS_CHECK_LEAD_MS = 15 * MINUTE_MS;
+const CONFIRM_LEAD_MS = 5 * MINUTE_MS;
+
+function nativeNextEventAt(publishAt: string, now: Date): string {
+  const publishAtMs = Date.parse(publishAt);
+  const accessCheckAt = publishAtMs - ACCESS_CHECK_LEAD_MS;
+  if (accessCheckAt > now.getTime()) return new Date(accessCheckAt).toISOString();
+  return new Date(Math.max(publishAtMs + CONFIRM_LEAD_MS, now.getTime())).toISOString();
+}
+
+function outcomeOf(account: SeedAccount, publishAt: string, now: Date): Record<string, unknown> {
   return {
     provider: account.provider,
     accountId: account.accountId,
@@ -106,6 +122,7 @@ function outcomeOf(account: SeedAccount, publishAt: string): Record<string, unkn
     notice: null,
     error: null,
     retryAt: null,
+    nextEventAt: nativeNextEventAt(publishAt, now),
     native: {
       network: account.provider,
       remoteId: account.remoteId,
@@ -116,7 +133,7 @@ function outcomeOf(account: SeedAccount, publishAt: string): Record<string, unkn
   };
 }
 
-function slotBody(id: string, userId: string, slotAt: string, publishAt: string): Record<string, unknown> {
+function slotBody(id: string, userId: string, now: Date, slotAt: string, publishAt: string): SeedInsert<'scheduled_posts'> {
   return {
     id,
     user_id: userId,
@@ -126,7 +143,7 @@ function slotBody(id: string, userId: string, slotAt: string, publishAt: string)
     title: SLOT_TITLE,
     description: SLOT_DESCRIPTION,
     media_kind: 'upload',
-    media_ref: SLOT_MEDIA_REF,
+    media_ref: `${SLOT_MEDIA_PREFIX}/${id}.mp4`,
     media_content_type: 'video/mp4',
     youtube_tags: ['e2e', 'native'],
     youtube_privacy: 'private',
@@ -134,11 +151,11 @@ function slotBody(id: string, userId: string, slotAt: string, publishAt: string)
     publish_not_before: null,
     media_expires_at: null,
     dispatch_at: null,
-    publish_outcomes: SEED_ACCOUNTS.map((account) => outcomeOf(account, publishAt)),
+    publish_outcomes: SEED_ACCOUNTS.map((account) => outcomeOf(account, publishAt, now)),
   };
 }
 
-export function personaRow(userId: string): SeedRow {
+export function personaRow(userId: string): SeedRowOf<'personas'> {
   return {
     table: 'personas',
     onConflict: 'id',
@@ -146,9 +163,7 @@ export function personaRow(userId: string): SeedRow {
   };
 }
 
-export function scheduleRow(userId: string): SeedRow {
-  const accountColumns: Record<string, string[]> = {};
-  for (const account of SEED_ACCOUNTS) accountColumns[accountColumn(account.provider)] = [account.accountId];
+export function scheduleRow(userId: string): SeedRowOf<'schedules'> {
   return {
     table: 'schedules',
     onConflict: 'id',
@@ -160,12 +175,23 @@ export function scheduleRow(userId: string): SeedRow {
       publish_mode: 'scheduled',
       timezone: SEED_TIMEZONE,
       active: true,
-      ...accountColumns,
+      times: [],
+      youtube_account_ids: accountIdsOf('youtube'),
+      instagram_account_ids: [],
+      bluesky_account_ids: [],
+      linkedin_account_ids: [],
+      threads_account_ids: [],
+      facebook_account_ids: accountIdsOf('facebook'),
+      pinterest_account_ids: [],
+      threespeak_account_ids: [],
+      rumble_account_ids: [],
+      fanvue_account_ids: accountIdsOf('fanvue'),
+      telegram_account_ids: [],
     },
   };
 }
 
-export function accountRows(userId: string, now: Date, encrypt: (payload: SeedTokenPayload) => string): SeedRow[] {
+export function accountRows(userId: string, now: Date, encrypt: (payload: SeedTokenPayload) => string): SeedRowOf<'social_accounts'>[] {
   return SEED_ACCOUNTS.map((account) => ({
     table: 'social_accounts',
     onConflict: 'id',
@@ -186,7 +212,7 @@ export function accountRows(userId: string, now: Date, encrypt: (payload: SeedTo
   }));
 }
 
-export function accountBindingRows(): SeedRow[] {
+export function accountBindingRows(): SeedRowOf<'persona_default_accounts'>[] {
   return SEED_ACCOUNTS.map((account) => ({
     table: 'persona_default_accounts',
     onConflict: 'persona_id,provider,provider_account_id',
@@ -194,23 +220,23 @@ export function accountBindingRows(): SeedRow[] {
   }));
 }
 
-export function keeperSlotRow(userId: string, now: Date): SeedRow {
+export function keeperSlotRow(userId: string, now: Date): SeedRowOf<'scheduled_posts'> {
   const slotAt = new Date(now.getTime() + 2 * SEED_SLOT_LEAD_MS).toISOString();
   return {
     table: 'scheduled_posts',
     onConflict: 'id',
-    body: { ...slotBody(SEED_KEEPER_SLOT_ID, userId, slotAt, slotAt), publish_outcomes: [] },
+    body: { ...slotBody(SEED_KEEPER_SLOT_ID, userId, now, slotAt, slotAt), publish_outcomes: [] },
   };
 }
 
-export function scenarioSlotRow(input: SeedInput): SeedRow {
+export function scenarioSlotRow(input: SeedInput): SeedRowOf<'scheduled_posts'> {
   const scenario = seedScenarioOf(input.scenario);
   const slotAt = new Date(input.now.getTime() + SEED_SLOT_LEAD_MS).toISOString();
   const publishAt = new Date(input.now.getTime() + scenario.publishLeadMs).toISOString();
   return {
     table: 'scheduled_posts',
     onConflict: 'id',
-    body: slotBody(scenario.slotId, input.userId, slotAt, publishAt),
+    body: slotBody(scenario.slotId, input.userId, input.now, slotAt, publishAt),
   };
 }
 
