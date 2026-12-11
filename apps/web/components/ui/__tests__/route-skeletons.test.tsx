@@ -37,7 +37,7 @@ describe('hand-written route skeletons', () => {
 describe('BoneyardSkeleton', () => {
   it('shows the fallback when no bones were captured for the name', () => {
     render(
-      <BoneyardSkeleton name="not-captured-yet" loading fallback={<p>fallback body</p>}>
+      <BoneyardSkeleton name={'not-captured-yet' as never} loading fallback={<p>fallback body</p>}>
         <p>real body</p>
       </BoneyardSkeleton>,
     );
