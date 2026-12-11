@@ -50,7 +50,7 @@ import { syncAccountProfile } from '@/lib/account-profile-sync';
 import { DisconnectAccountResponseSchema, ListSocialAccountsResponseSchema } from '@/lib/contracts/accounts';
 import { TokenDecryptError } from '@/lib/token-crypto';
 import { TIMEOUT_CONFIG } from '@/lib/timeout';
-import { AccountNotFoundError } from '@/lib/errors';
+import { AccountNotFoundError, TimeoutError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 
 function mockSession(userId = 'u1') {
@@ -281,14 +281,18 @@ describe('GET /api/account', () => {
     await refreshing;
   });
 
-  it('keeps reporting refreshPending when an explicit refresh fails', async () => {
+  it('keeps the stored profile and leaves the marker to the sync when an explicit refresh fails', async () => {
     mockSession();
     const stale = {
       id: 'rec-refresh-failed', provider: 'instagram', providerAccountId: 'ig-refresh-failed', accountName: 'old_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
-    vi.mocked(syncAccountProfile).mockRejectedValue(new Error('provider exploded'));
+    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
+      rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
+      rec.accountMetadata.profileSyncFailedReason = 'Error';
+      throw new Error('provider exploded');
+    });
     vi.mocked(recordProfileSyncFailure).mockClear();
 
     const res = await GET(new Request('http://localhost/api/account?refresh=1'));
@@ -296,8 +300,27 @@ describe('GET /api/account', () => {
     expect(res.status).toBe(200);
     const body = (await res.json()) as { refreshPending?: boolean; accounts: Array<{ username: string }> };
     expect(body.accounts[0].username).toBe('old_handle');
-    expect(body.refreshPending).toBe(true);
-    expect(recordProfileSyncFailure).toHaveBeenCalledTimes(1);
+    expect(body.refreshPending).toBe(false);
+    expect(recordProfileSyncFailure).not.toHaveBeenCalled();
+  });
+
+  it('writes the terminal marker when an explicit refresh times out', async () => {
+    mockSession('u-timeout');
+    const stale = {
+      id: 'rec-refresh-timeout', provider: 'instagram', providerAccountId: 'ig-refresh-timeout', accountName: 'timeout_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
+    const timeout = new TimeoutError('Operation timed out after 15000ms', 15_000);
+    vi.mocked(syncAccountProfile).mockRejectedValue(timeout);
+    vi.mocked(recordProfileSyncFailure).mockClear();
+
+    const res = await GET(new Request('http://localhost/api/account?refresh=1'));
+
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { accounts: Array<{ username: string }> };
+    expect(body.accounts[0].username).toBe('timeout_handle');
+    expect(recordProfileSyncFailure).toHaveBeenCalledWith(expect.anything(), 'u-timeout', stale, timeout);
   });
 
   it('returns the stored Instagram profile, then the refreshed one on the next read', async () => {
@@ -368,13 +391,14 @@ describe('GET /api/account', () => {
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([broken, healthy] as never);
     vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      if (rec.id === 'rec-broken') throw new TokenDecryptError('Invalid authentication tag length: 2');
+      if (rec.id === 'rec-broken') {
+        rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
+        rec.accountMetadata.profileSyncFailedReason = 'token_undecryptable';
+        throw new TokenDecryptError('Invalid authentication tag length: 2');
+      }
       return rec;
     });
-    vi.mocked(recordProfileSyncFailure).mockImplementationOnce(async (_supabase, _userId, rec, error) => {
-      rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
-      rec.accountMetadata.profileSyncFailedReason = error instanceof TokenDecryptError ? 'token_undecryptable' : 'sync_failed';
-    });
+    vi.mocked(recordProfileSyncFailure).mockClear();
 
     const res = await GET(new Request('http://localhost/api/account'));
     expect(res.status).toBe(200);
@@ -386,13 +410,9 @@ describe('GET /api/account', () => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(2);
     });
     await vi.waitFor(() => {
-      expect(recordProfileSyncFailure).toHaveBeenCalledWith(
-        expect.anything(),
-        'u1',
-        expect.objectContaining({ id: 'rec-broken' }),
-        expect.any(TokenDecryptError),
-      );
+      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
     });
+    expect(recordProfileSyncFailure).not.toHaveBeenCalled();
 
     const again = await GET(new Request('http://localhost/api/account'));
     const next = (await again.json()) as { accounts: Array<{ recordId: string; status?: string }> };
@@ -863,7 +883,7 @@ describe('GET /api/account', () => {
   });
 
   it('queues nothing when every row is inside a credential cooldown', async () => {
-    mockSession();
+    mockSession('u-cooldown');
     const held = {
       id: 'rec-held', provider: 'instagram', providerAccountId: 'ig-held', accountName: 'held_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,

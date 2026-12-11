@@ -74,7 +74,7 @@ function syncRecordsForRefresh(
     } catch (error) {
       logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
       if (isCredentialSyncFailure(error)) failedRecordIds.add(record.id);
-      await recordProfileSyncFailure(supabase, userId, record, error);
+      if (error instanceof TimeoutError) await recordProfileSyncFailure(supabase, userId, record, error);
       return record;
     }
   }));
@@ -104,7 +104,7 @@ function scheduleBackgroundProfileSync(
           );
         } catch (error) {
           logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
-          await recordProfileSyncFailure(supabase, userId, record, error);
+          if (error instanceof TimeoutError) await recordProfileSyncFailure(supabase, userId, record, error);
         }
       }));
     } catch (error) {
