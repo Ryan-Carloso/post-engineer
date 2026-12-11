@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
-import { createPostEngineerMcpServerWithCatalog } from '../index.js';
+import { PROMPT_CATALOG_TTL_MS, createPostEngineerMcpServerWithCatalog } from '../index.js';
 import { PostEngineerClient } from '../client.js';
 import { PROMPT_CATALOG_MAX_ENTRIES, formatPromptCatalog } from '../tools-prompts.js';
 
@@ -130,6 +130,25 @@ describe('prompt catalog in the prompts tool description', () => {
     }
     await createPostEngineerMcpServerWithCatalog(firstClient, 'http', 'caller-first');
     expect(fetchMock).toHaveBeenCalledTimes(302);
+  });
+
+  it('reuses a catalog for a few minutes, then fetches it again', async () => {
+    const fetchMock = vi.fn(async () => json(200, { success: true, prompts: [] }));
+    vi.stubGlobal('fetch', fetchMock);
+    let now = Date.parse('2026-12-11T10:00:00Z');
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    clientCounter += 1;
+    const stdioClient = new PostEngineerClient({ apiKey: `pe_test_${clientCounter}`, baseUrl: BASE_URL });
+    await createPostEngineerMcpServerWithCatalog(stdioClient);
+    await createPostEngineerMcpServerWithCatalog(stdioClient, 'http', 'caller-ttl');
+    now += PROMPT_CATALOG_TTL_MS - 1;
+    await createPostEngineerMcpServerWithCatalog(stdioClient);
+    await createPostEngineerMcpServerWithCatalog(stdioClient, 'http', 'caller-ttl');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    now += 1;
+    await createPostEngineerMcpServerWithCatalog(stdioClient);
+    await createPostEngineerMcpServerWithCatalog(stdioClient, 'http', 'caller-ttl');
+    expect(fetchMock).toHaveBeenCalledTimes(4);
   });
 
   it('does not advertise the MCP prompts capability', async () => {
