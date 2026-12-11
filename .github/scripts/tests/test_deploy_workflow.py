@@ -69,3 +69,9 @@ def test_schema_drift_check_runs_the_committed_script_with_the_database_url(work
     assert "SUPABASE_DB_URL" in check["run"]
     assert "SUPABASE_DB_PASSWORD" in check["env"]
     assert "SUPABASE_PROJECT_ID" in check["env"]
+
+
+def test_schema_drift_check_installs_the_psql_client_it_shells_out_to(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
+    assert "apt-get install -y -qq postgresql-client" in check["run"]

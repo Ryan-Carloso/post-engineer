@@ -50,7 +50,7 @@ jobs:
           node-version: '22'
 
       - name: Test CI policy and reporting scripts
-        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
+        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/schema-drift/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
 
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
