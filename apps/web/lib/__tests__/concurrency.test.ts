@@ -28,6 +28,15 @@ describe('mapWithConcurrency', () => {
     expect(seen).toEqual([1, 2, 3]);
   });
 
+  it('rejects when a task rejects instead of resolving partial results', async () => {
+    await expect(
+      mapWithConcurrency([1, 2, 3], 2, async (value) => {
+        if (value === 2) throw new Error('signing failed');
+        return value;
+      }),
+    ).rejects.toThrow('signing failed');
+  });
+
   it('returns an empty list without running anything', async () => {
     let calls = 0;
     const results = await mapWithConcurrency([], 4, async () => {

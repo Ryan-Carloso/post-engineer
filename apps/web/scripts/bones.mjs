@@ -60,7 +60,11 @@ function compactBones() {
     const lines = Object.entries(data.breakpoints).map(
       ([width, breakpoint]) => `    ${JSON.stringify(String(width))}: ${JSON.stringify(breakpoint)}`,
     );
-    writeFileSync(filePath, `{\n  "breakpoints": {\n${lines.join(',\n')}\n  }\n}\n`);
+    const rest = Object.entries(data)
+      .filter(([key]) => key !== 'breakpoints')
+      .map(([key, value]) => `,\n  ${JSON.stringify(key)}: ${JSON.stringify(value)}`)
+      .join('');
+    writeFileSync(filePath, `{\n  "breakpoints": {\n${lines.join(',\n')}\n  }${rest}\n}\n`);
   }
 }
 
@@ -90,6 +94,14 @@ if (!registryOnly) {
   } else {
     for (const route of config.routes) {
       runCli([`${origin}${route}`, '--force', '--no-scan', ...forwarded]);
+    }
+    const postId = process.env.BONEYARD_POST_ID;
+    if (postId !== undefined && postId !== '') {
+      runCli([`${origin}/posts/${encodeURIComponent(postId)}`, '--force', '--no-scan', ...forwarded]);
+    } else {
+      process.stderr.write(
+        'bones: post-detail NOT regenerated (needs a real post); set BONEYARD_POST_ID=<post id> and re-run, or its capture goes stale\n',
+      );
     }
   }
 }
