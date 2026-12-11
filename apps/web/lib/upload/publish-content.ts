@@ -1,7 +1,9 @@
 import 'server-only';
 
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import type { SocialProvider } from '@/lib/providers/registry';
+import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { PUBLISH_HANDLERS, type PublishHandlerResponse, type PublishWaits } from '@/lib/upload/publish-handlers';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
 import { uploadErrorStatus, uploadRejectionCode } from '@/lib/upload/upload-error-status';
@@ -10,6 +12,8 @@ import {
   isValidPublishScopeKey,
   mergePartitionResults,
   partitionPublishAccounts,
+  type LedgerClaimIntents,
+  type LedgerGranted,
   type PublishLedgerPartition,
 } from '@/lib/upload/publish-ledger';
 import { releaseGrantedClaims, settlePartition } from '@/lib/upload/publish-ledger-settle';
@@ -23,11 +27,13 @@ export interface PublishContentInput {
   logId: string;
   startTime: number;
   waits?: PublishWaits;
+  ledgerIntents?: LedgerClaimIntents;
 }
 
 interface PublishContentCompleted {
   ok: true;
   response: PublishHandlerResponse;
+  ledgerClaims?: LedgerGranted[];
 }
 
 export interface PublishContentRejected {
@@ -57,13 +63,57 @@ function callHandler(input: PublishContentInput, form: FormData): Promise<Publis
   return waits === undefined ? handler(form, userId, logId, startTime) : handler(form, userId, logId, startTime, waits);
 }
 
-async function dispatch(input: PublishContentInput): Promise<PublishHandlerResponse> {
+interface Dispatched {
+  response: PublishHandlerResponse;
+  ledgerClaims: LedgerGranted[];
+}
+
+function grantedClaimsOf(partition: PublishLedgerPartition | null): LedgerGranted[] {
+  if (partition === null) return [];
+  return partition.granted.map((granted) => ({
+    accountId: granted.accountId,
+    claimToken: granted.claimToken,
+    scopeKey: partition.scopeKey,
+  }));
+}
+
+function withMergedResults(response: PublishHandlerResponse, results: ContentUploadAccountResult[]): PublishHandlerResponse {
+  return {
+    ...response,
+    success: results.some((result) => result.success),
+    successCount: results.filter((result) => result.success).length,
+    results,
+  };
+}
+
+function parkedAccountsOf(response: PublishHandlerResponse): Set<string> {
+  const pending = response.pending;
+  return new Set(pending === undefined ? [] : pending.map((item) => item.accountId));
+}
+
+async function settleResponse(
+  ledgerClient: SupabaseClient,
+  partition: PublishLedgerPartition,
+  response: PublishHandlerResponse,
+): Promise<Dispatched> {
+  const merged = await settlePartition(ledgerClient, partition, response.results, parkedAccountsOf(response));
+  return { response: withMergedResults(response, merged), ledgerClaims: grantedClaimsOf(partition) };
+}
+
+async function dispatch(input: PublishContentInput): Promise<Dispatched> {
   const { provider, userId, formData, scopeKeyRaw } = input;
   const scopeKey = isValidPublishScopeKey(scopeKeyRaw) ? scopeKeyRaw : null;
   const ledgerClient = scopeKey !== null ? createPublishLedgerClient() : null;
   let partition: PublishLedgerPartition | null = null;
   if (scopeKey !== null && ledgerClient !== null) {
-    partition = await partitionPublishAccounts(ledgerClient, scopeKey, provider, userId, formData);
+    partition = await partitionPublishAccounts(
+      ledgerClient,
+      scopeKey,
+      provider,
+      userId,
+      formData,
+      input.ledgerIntents ?? {},
+    );
   }
 
   const stopHeartbeat =
@@ -72,12 +122,7 @@ async function dispatch(input: PublishContentInput): Promise<PublishHandlerRespo
       : null;
   try {
     if (partition !== null && partition.granted.length === 0) {
-      const results = mergePartitionResults(partition, []);
-      return {
-        success: results.some((result) => result.success),
-        successCount: results.filter((result) => result.success).length,
-        results,
-      };
+      return { response: withMergedResults({ success: false, results: [] }, mergePartitionResults(partition, [])), ledgerClaims: [] };
     }
     const handlerForm = partition !== null ? partition.formData : formData;
     let response: PublishHandlerResponse;
@@ -89,16 +134,8 @@ async function dispatch(input: PublishContentInput): Promise<PublishHandlerRespo
       }
       throw error;
     }
-    if (partition !== null && ledgerClient !== null) {
-      const merged = await settlePartition(ledgerClient, partition, response.results);
-      return {
-        ...response,
-        success: merged.some((result) => result.success),
-        successCount: merged.filter((result) => result.success).length,
-        results: merged,
-      };
-    }
-    return response;
+    if (partition !== null && ledgerClient !== null) return settleResponse(ledgerClient, partition, response);
+    return { response, ledgerClaims: [] };
   } finally {
     stopHeartbeat?.();
   }
@@ -106,13 +143,13 @@ async function dispatch(input: PublishContentInput): Promise<PublishHandlerRespo
 
 export async function publishContent(input: PublishContentInput): Promise<PublishContentResult> {
   try {
-    const response = await dispatch(input);
+    const { response, ledgerClaims } = await dispatch(input);
     logger.info('[upload-content] handler finalizado', {
       provider: input.provider,
       success: response.success,
       logId: input.logId,
     });
-    return { ok: true, response };
+    return { ok: true, response, ledgerClaims };
   } catch (error) {
     return rejection(error);
   }

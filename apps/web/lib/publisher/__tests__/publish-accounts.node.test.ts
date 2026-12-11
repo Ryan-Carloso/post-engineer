@@ -4,7 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
-import { PUBLISH_CALL_TIMEOUT_MS } from '@/lib/publisher/constants';
+import { ATTEMPT_LEASE_SECONDS, PUBLISH_CALL_TIMEOUT_MS } from '@/lib/publisher/constants';
 import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
@@ -37,6 +37,7 @@ function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbn
       },
       clock: () => NOW,
       logId: 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
     });
   return { run, persisted };
 }
@@ -486,6 +487,7 @@ describe('publishSlotAccounts with a wake-up work budget', () => {
       },
       clock: () => NOW,
       logId: 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
       wait: wait(),
     });
     return { promise, persisted };

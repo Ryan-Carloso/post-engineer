@@ -30,8 +30,8 @@ export function nextDelaySeconds(attempts: number): number | null {
   return PUBLISH_RETRY_DELAY_SECONDS[Math.min(index, PUBLISH_RETRY_DELAY_SECONDS.length - 1)] ?? null;
 }
 
-export function leaseIso(now: Date): string {
-  return new Date(now.getTime() + ATTEMPT_LEASE_SECONDS * 1000).toISOString();
+export function leaseIso(now: Date, leaseSeconds: number): string {
+  return new Date(now.getTime() + leaseSeconds * 1000).toISOString();
 }
 
 function providerLabel(provider: string): string {

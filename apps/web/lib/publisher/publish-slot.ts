@@ -23,6 +23,7 @@ import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
 import { isSeededOutcome } from '@/lib/native/seed';
 import { nativeWaiting } from '@/lib/publisher/native-accounts';
+import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { publishSlotAccounts, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
@@ -50,7 +51,10 @@ export interface PublishSlotDeps {
   newLogId: () => string;
   onPublished?: (userId: string) => Promise<unknown>;
   workBudgetMs?: number;
+  leaseSeconds: number;
   native?: NativePublisherDeps;
+  syncDispatch?: (slotId: string) => Promise<unknown>;
+  renewLedger?: RenewLedger;
 }
 
 interface FailOptions {
@@ -309,6 +313,7 @@ async function publishResolvedSlot(
   const thumbnail = await resolveSlotThumbnail(store, slot);
   const wait = workWait(deps);
 
+  const syncDispatch = deps.syncDispatch;
   const result = await publishSlotAccounts({
     slot,
     media,
@@ -319,8 +324,11 @@ async function publishResolvedSlot(
     persistOutcomes: (outcomes, fields) => store.updateSlot(slot.id, { publish_outcomes: outcomes, ...fields }),
     clock,
     logId: deps.newLogId(),
+    leaseSeconds: deps.leaseSeconds,
     ...(wait === undefined ? {} : { wait }),
     ...(deps.native === undefined ? {} : { native: deps.native }),
+    ...(syncDispatch === undefined ? {} : { syncAlarm: () => syncDispatch(slot.id) }),
+    ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
   });
 
   await reportAccountResults(deps, slot, result);

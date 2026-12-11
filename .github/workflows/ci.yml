@@ -563,6 +563,10 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-access-lapse.sql
+      - name: Check the publish ledger refuses an orphaned claim
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-publish-ledger-orphan.sql
 
       - name: Check the schema snapshot is up to date
         run: |

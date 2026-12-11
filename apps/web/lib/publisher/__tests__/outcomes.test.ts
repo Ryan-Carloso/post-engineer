@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ATTEMPT_LEASE_SECONDS, WAKEUP_ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import {
   blankOutcome,
   classifyFailure,
@@ -31,8 +32,9 @@ describe('nextDelaySeconds and leaseIso', () => {
     expect(nextDelaySeconds(0)).toBe(30);
   });
 
-  it('parks a 30 minute attempt lease', () => {
-    expect(leaseIso(NOW)).toBe('2026-11-27T12:30:00.000Z');
+  it('parks the attempt lease it is given, not a fixed one', () => {
+    expect(leaseIso(NOW, ATTEMPT_LEASE_SECONDS)).toBe('2026-11-27T12:30:00.000Z');
+    expect(leaseIso(NOW, WAKEUP_ATTEMPT_LEASE_SECONDS)).toBe('2026-11-27T12:06:00.000Z');
   });
 });
 

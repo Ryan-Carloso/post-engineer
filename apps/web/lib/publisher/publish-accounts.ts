@@ -5,6 +5,8 @@ import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { PublishContentInput, PublishContentResult } from '@/lib/upload/publish-content';
+import { slotPublishScopeKey } from '@/lib/upload/ledger-contract';
+import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import {
   maxAttemptsOf,
   providerOrder,
@@ -62,8 +64,11 @@ export interface PublishAccountsInput {
   persistOutcomes: PersistOutcomes;
   clock: () => Date;
   logId: string;
+  leaseSeconds: number;
   wait?: PublishWait;
   native?: NativePublisherDeps;
+  syncAlarm?: () => Promise<unknown>;
+  renewLedger?: RenewLedger;
 }
 
 export interface NativeUploadTarget {
@@ -157,6 +162,8 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     persistOutcomes,
     clock,
     logId,
+    scopeKey: slotPublishScopeKey(slot.id, media.name),
+    leaseSeconds: input.leaseSeconds,
     indexed,
     legacySlot: outcomes.length === 0,
     published: new Set(
@@ -166,6 +173,8 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     noteError,
     ...(input.wait === undefined ? {} : { wait: input.wait }),
     ...(input.native === undefined ? {} : { native: input.native }),
+    ...(input.syncAlarm === undefined ? {} : { syncAlarm: input.syncAlarm }),
+    ...(input.renewLedger === undefined ? {} : { renewLedger: input.renewLedger }),
   };
 
   if (await nativeExpired(input, persistOutcomes)) {

@@ -3,6 +3,9 @@ import 'server-only';
 import { logger } from '@/lib/logger';
 import { publishContent } from '@/lib/upload/publish-content';
 import { ATTEMPT_LEASE_SECONDS, PUBLISH_DUE_MAX_SLOTS_PER_TICK, PUBLISH_DUE_TICK_BUDGET_MS } from '@/lib/publisher/constants';
+import { createPublishLedgerClient } from '@/lib/upload/publish-ledger';
+import { renewPublishLedger } from '@/lib/upload/publish-ledger-renewal';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { schedulerStartedMessage, sendDiscord } from '@/lib/publisher/discord';
 import { trackPublishEvent } from '@/lib/publisher/events';
 import { createOutageTracker, isConnectionFailure } from '@/lib/publisher/outage';
@@ -28,7 +31,10 @@ export function createPublishSlotDeps(clock: () => Date = () => new Date()): Pub
     mailThumbnail: (mail) => notifyThumbnailNotApplied(mail),
     newLogId: () => logger.generateLogId(),
     onPublished: (userId) => syncMetricsAlarm(userId),
+    leaseSeconds: ATTEMPT_LEASE_SECONDS,
     native: createNativePublisherDeps(clock, store),
+    syncDispatch: syncSlotDispatch,
+    renewLedger: (input) => renewPublishLedger(createPublishLedgerClient(), input),
   };
 }
 

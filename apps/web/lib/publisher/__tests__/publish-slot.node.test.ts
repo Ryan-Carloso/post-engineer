@@ -6,6 +6,7 @@ vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 import { logger } from '@/lib/logger';
 import { failedOutcomes, failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import type { PublishFn } from '@/lib/publisher/publish-accounts';
+import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
@@ -34,6 +35,7 @@ function build(publish: PublishFn, storeOverrides: Partial<PublisherStore> = {})
     mailPartial: vi.fn(async () => undefined),
     mailThumbnail: vi.fn(async () => undefined),
     newLogId: () => 'log-1',
+    leaseSeconds: ATTEMPT_LEASE_SECONDS,
   };
   return { deps, store, events };
 }

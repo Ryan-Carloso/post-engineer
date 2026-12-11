@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import type { NativeAdapter } from '@/lib/native/adapter';
+import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
@@ -60,6 +61,7 @@ function setup(slot: PublishSlot, publish: PublishFn, media: SlotMedia = MEDIA, 
       },
       clock: () => NOW,
       logId: 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
       ...(native === null ? {} : { native }),
     });
   return { run, persisted };

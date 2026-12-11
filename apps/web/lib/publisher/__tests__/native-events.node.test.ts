@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import type { NativeAdapter, NativeTarget } from '@/lib/native/adapter';
+import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
@@ -85,6 +86,7 @@ function build(input: {
     mailPartial: vi.fn(async () => undefined),
     mailThumbnail: vi.fn(async () => undefined),
     newLogId: () => 'log-1',
+    leaseSeconds: ATTEMPT_LEASE_SECONDS,
     native,
   };
   const slot = slotWith(input.outcomes);

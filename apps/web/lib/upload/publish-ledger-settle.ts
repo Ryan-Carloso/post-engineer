@@ -39,8 +39,9 @@ export async function settlePartition(
   supabase: SupabaseClient,
   partition: PublishLedgerPartition,
   results: ContentUploadAccountResult[] | undefined,
+  parked: ReadonlySet<string>,
 ): Promise<ContentUploadAccountResult[]> {
-  const unrecorded = await recordPartitionResults(supabase, partition, results);
+  const unrecorded = await recordPartitionResults(supabase, partition, results, parked);
   await Promise.all(
     unrecorded.map((accountId) => {
       const granted = partition.granted.find((item) => item.accountId === accountId);
