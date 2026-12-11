@@ -12,10 +12,19 @@ import {
   loginToBlueskySession,
   truncateBlueskyCaption,
   validateVideoForBluesky,
+  type BlueskySession,
 } from '@/lib/bluesky';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { sniffPublishMedia } from '@/lib/upload/publish-media-file';
 import { outboundFetch, OUTBOUND_UPLOAD_TIMEOUT_MS } from '@/lib/outbound-fetch';
+import {
+  publishCallOf,
+  remoteAccountResult,
+  remoteCallFor,
+  runRemoteSteps,
+  type PendingRemote,
+  type PublishCall,
+} from '@/lib/upload/remote-work';
 
 const VIDEO_SERVICE = 'https://video.bsky.app';
 const BSKY_SERVICE = 'https://bsky.social';
@@ -30,6 +39,7 @@ interface BlueskyAccountResult {
   error?: string;
   errorCode?: string;
   warnings?: FirstCommentWarningCode[];
+  pendingRemote?: PendingRemote;
 }
 
 export interface BlueskyUploadResponse {
@@ -54,8 +64,9 @@ interface BlueskyPostRecord {
 export async function handleBlueskyUpload(
   formData: FormData,
   ownerUserId: string,
-  signal?: AbortSignal,
+  waits?: PublishCall | AbortSignal,
 ): Promise<BlueskyUploadResponse> {
+  const call = publishCallOf(waits);
   const dids = getAccountIdsFromFormData(formData, 'did');
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) {
@@ -97,54 +108,79 @@ export async function handleBlueskyUpload(
   }
 
   const caption = truncateBlueskyCaption(captionRaw.trim());
+  const mimeType = image !== null ? image.contentType : rawFile.type || 'video/mp4';
 
-  const supabase = createSupabaseServiceClient();
   const results: BlueskyAccountResult[] = [];
-
   for (const did of dids) {
-    try {
-      const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, 'bluesky', did);
-      const appPassword = tokens.access_token;
-      const handle = typeof tokens.handle === 'string' ? tokens.handle : did;
-      if (typeof appPassword !== 'string' || appPassword === '') {
-        rememberDeadCredential('bluesky', did, ownerUserId);
-        results.push(accountFailure(did, 'Bluesky credential not found', 'token_missing'));
-        continue;
-      }
-
-      const published = await publishToBluesky({
-        appPassword,
-        handle,
-        did,
-        caption,
-        buffer,
-        mimeType: image !== null ? image.contentType : rawFile.type || 'video/mp4',
-        kind: image !== null ? 'image' : 'video',
-        signal,
-      });
-
-      await touchSocialAccount(supabase, ownerUserId, 'bluesky', did);
-      results.push({
-        accountId: did,
-        success: true,
-        postId: published.uri,
-        ...(await attemptFirstComment({ provider: 'bluesky', accountId: did, text: firstComment.text }, async (text) => {
-          await postBlueskyFirstComment({
-            accessJwt: published.accessJwt,
-            did: published.did,
-            post: { uri: published.uri, cid: published.cid },
-            text,
-          });
-          return 'posted';
-        })),
-      });
-    } catch (error) {
-      reportAccountUnauthorized('bluesky', did, ownerUserId, error);
-      results.push(accountFailure(did, error));
-    }
+    results.push(await publishAccount({
+      ownerUserId,
+      did,
+      caption,
+      buffer,
+      mimeType,
+      kind: image !== null ? 'image' : 'video',
+      firstCommentText: firstComment.text,
+      call,
+    }));
   }
 
   return { success: results.some((result) => result.success), results };
+}
+
+interface BlueskyAccountInput {
+  ownerUserId: string;
+  did: string;
+  caption: string;
+  buffer: Buffer;
+  mimeType: string;
+  kind: 'video' | 'image';
+  firstCommentText: string | null;
+  call: PublishCall | undefined;
+}
+
+async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccountResult> {
+  const supabase = createSupabaseServiceClient();
+  const { did, ownerUserId } = input;
+  try {
+    const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, 'bluesky', did);
+    const appPassword = tokens.access_token;
+    const handle = typeof tokens.handle === 'string' ? tokens.handle : did;
+    if (typeof appPassword !== 'string' || appPassword === '') {
+      rememberDeadCredential('bluesky', did, ownerUserId);
+      return accountFailure(did, 'Bluesky credential not found', 'token_missing');
+    }
+
+    const published = await publishToBluesky({
+      appPassword,
+      handle,
+      did,
+      caption: input.caption,
+      buffer: input.buffer,
+      mimeType: input.mimeType,
+      kind: input.kind,
+    }, input.call);
+
+    await touchSocialAccount(supabase, ownerUserId, 'bluesky', did);
+    return {
+      accountId: did,
+      success: true,
+      postId: published.uri,
+      ...(await attemptFirstComment({ provider: 'bluesky', accountId: did, text: input.firstCommentText }, async (text) => {
+        await postBlueskyFirstComment({
+          accessJwt: published.accessJwt,
+          did: published.did,
+          post: { uri: published.uri, cid: published.cid },
+          text,
+        });
+        return 'posted';
+      })),
+    };
+  } catch (error) {
+    const remote = remoteAccountResult(did, error);
+    if (remote !== null) return remote;
+    reportAccountUnauthorized('bluesky', did, ownerUserId, error);
+    return accountFailure(did, error);
+  }
 }
 
 async function getServiceToken(accessJwt: string, pdsHost: string, signal?: AbortSignal): Promise<string> {
@@ -172,7 +208,7 @@ async function uploadVideoBlob(
     filename: string;
     signal?: AbortSignal;
   },
-): Promise<unknown> {
+): Promise<string> {
   const serviceToken = await getServiceToken(args.accessJwt, args.pdsHost, args.signal);
 
   const uploadUrl = new URL(`${VIDEO_SERVICE}/xrpc/app.bsky.video.uploadVideo`);
@@ -201,24 +237,34 @@ async function uploadVideoBlob(
       `Bluesky video upload failed (${uploadResponse.status}${errorName ? `: ${errorName}` : ''})`,
     );
   }
+  return uploadBody.jobId;
+}
 
+type VideoJobRead = { state: 'processing' } | { state: 'failed' } | { state: 'ready'; blob: unknown };
+
+async function readVideoJob(accessJwt: string, jobId: string): Promise<VideoJobRead> {
+  const statusUrl = new URL(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus`);
+  statusUrl.searchParams.set('jobId', jobId);
+  const statusResponse = await outboundFetch(statusUrl, {
+    headers: { Authorization: `Bearer ${accessJwt}` },
+  });
+  if (!statusResponse.ok) return { state: 'processing' };
+  const status = (await statusResponse.json().catch(() => ({}))) as {
+    jobStatus?: { state?: string; blob?: unknown };
+  };
+  const job = status.jobStatus;
+  if (job?.blob !== undefined && job.blob !== null) return { state: 'ready', blob: job.blob };
+  if (job?.state === 'JOB_STATE_FAILED') return { state: 'failed' };
+  return { state: 'processing' };
+}
+
+async function awaitVideoJob(accessJwt: string, jobId: string): Promise<unknown> {
   const deadline = Date.now() + POLL_MAX_MS;
   while (Date.now() < deadline) {
     await new Promise((resolve) => setTimeout(resolve, POLL_INTERVAL_MS));
-    const statusUrl = new URL(`${VIDEO_SERVICE}/xrpc/app.bsky.video.getJobStatus`);
-    statusUrl.searchParams.set('jobId', uploadBody.jobId);
-    const statusResponse = await outboundFetch(statusUrl, {
-      headers: { Authorization: `Bearer ${args.accessJwt}` },
-    });
-    if (!statusResponse.ok) continue;
-    const status = (await statusResponse.json()) as {
-      jobStatus?: { state?: string; blob?: unknown };
-    };
-    const job = status.jobStatus;
-    if (job?.blob) return job.blob;
-    if (job?.state === 'JOB_STATE_FAILED') {
-      throw new Error('Bluesky video processing failed');
-    }
+    const job = await readVideoJob(accessJwt, jobId);
+    if (job.state === 'ready') return job.blob;
+    if (job.state === 'failed') throw new Error('Bluesky video processing failed');
   }
   throw new Error('Bluesky video processing timed out');
 }
@@ -249,7 +295,7 @@ async function uploadImageBlob(
   return body.blob;
 }
 
-async function publishToBluesky(args: {
+interface BlueskyPublishArgs {
   appPassword: string;
   handle: string;
   did: string;
@@ -258,34 +304,28 @@ async function publishToBluesky(args: {
   mimeType: string;
   kind: 'video' | 'image';
   signal?: AbortSignal;
-}): Promise<{ uri: string; cid: string; accessJwt: string; did: string }> {
+}
+
+type BlueskyPublished = { uri: string; cid: string; accessJwt: string; did: string };
+type BlueskyRecord = { uri: string; cid: string };
+
+async function openSession(args: BlueskyPublishArgs): Promise<BlueskySession> {
   const session = await loginToBlueskySession(args.handle, args.appPassword);
   if (session.emailConfirmed === false) {
     throw new BlueskyError('email_not_verified', 'Bluesky email is not verified.');
   }
-  const embed: BlueskyPostRecord['embed'] = args.kind === 'image'
-    ? {
-      $type: 'app.bsky.embed.images',
-      images: [
-        { alt: '', image: await uploadImageBlob(session.accessJwt, args.buffer, args.mimeType, args.signal) },
-      ],
-    }
-    : {
-      $type: 'app.bsky.embed.video',
-      video: await uploadVideoBlob({
-        accessJwt: session.accessJwt,
-        pdsHost: session.pdsHost,
-        did: session.did,
-        buffer: args.buffer,
-        mimeType: args.mimeType,
-        filename: 'video.mp4',
-        ...(args.signal === undefined ? {} : { signal: args.signal }),
-      }),
-    };
+  return session;
+}
 
+async function createRecord(
+  session: BlueskySession,
+  caption: string,
+  embed: BlueskyPostRecord['embed'],
+  signal?: AbortSignal,
+): Promise<BlueskyRecord> {
   const record: BlueskyPostRecord = {
     $type: 'app.bsky.feed.post',
-    text: args.caption.slice(0, Math.min(args.caption.length, countBlueskyGraphemes(args.caption) + 1)),
+    text: caption.slice(0, Math.min(caption.length, countBlueskyGraphemes(caption) + 1)),
     createdAt: new Date().toISOString(),
     langs: ['pt'],
     embed,
@@ -303,7 +343,7 @@ async function publishToBluesky(args: {
       collection: 'app.bsky.feed.post',
       record,
     }),
-    ...(args.signal === undefined ? {} : { signal: args.signal }),
+    ...(signal === undefined ? {} : { signal }),
   });
   if (!postResponse.ok) {
     throw new Error(`Bluesky post failed (${postResponse.status})`);
@@ -312,7 +352,55 @@ async function publishToBluesky(args: {
   return {
     uri: postBody.uri ?? `at://${session.did}/app.bsky.feed.post/unknown`,
     cid: postBody.cid ?? '',
-    accessJwt: session.accessJwt,
-    did: session.did,
   };
+}
+
+async function publishImage(args: BlueskyPublishArgs): Promise<BlueskyPublished> {
+  const session = await openSession(args);
+  const image = await uploadImageBlob(session.accessJwt, args.buffer, args.mimeType, args.signal);
+  const record = await createRecord(session, args.caption, {
+    $type: 'app.bsky.embed.images',
+    images: [{ alt: '', image }],
+  }, args.signal);
+  return { ...record, accessJwt: session.accessJwt, did: session.did };
+}
+
+async function startVideoJob(session: BlueskySession, args: BlueskyPublishArgs): Promise<string> {
+  return uploadVideoBlob({
+    accessJwt: session.accessJwt,
+    pdsHost: session.pdsHost,
+    did: session.did,
+    buffer: args.buffer,
+    mimeType: args.mimeType,
+    filename: 'video.mp4',
+    ...(args.signal === undefined ? {} : { signal: args.signal }),
+  });
+}
+
+async function publishVideo(args: BlueskyPublishArgs, call: PublishCall | undefined): Promise<BlueskyPublished> {
+  if (call === undefined) {
+    const session = await openSession(args);
+    const blob = await awaitVideoJob(session.accessJwt, await startVideoJob(session, args));
+    const record = await createRecord(session, args.caption, { $type: 'app.bsky.embed.video', video: blob }, args.signal);
+    return { ...record, accessJwt: session.accessJwt, did: session.did };
+  }
+  return runRemoteSteps<BlueskyPublished, unknown>(remoteCallFor(call, args.did), {
+    label: 'Bluesky video job',
+    create: async () => startVideoJob(await openSession(args), args),
+    check: async (jobId) => {
+      const job = await readVideoJob((await openSession(args)).accessJwt, jobId);
+      if (job.state === 'failed') throw new Error('Bluesky video processing failed');
+      return job.state === 'ready' ? { state: 'ready', data: job.blob } : { state: 'processing' };
+    },
+    finish: async (_jobId, blob) => {
+      const session = await openSession(args);
+      const record = await createRecord(session, args.caption, { $type: 'app.bsky.embed.video', video: blob }, args.signal);
+      return { ...record, accessJwt: session.accessJwt, did: session.did };
+    },
+  });
+}
+
+async function publishToBluesky(args: BlueskyPublishArgs, call: PublishCall | undefined): Promise<BlueskyPublished> {
+  const publishArgs: BlueskyPublishArgs = call === undefined ? args : { ...args, signal: call.signal };
+  return publishArgs.kind === 'image' ? publishImage(publishArgs) : publishVideo(publishArgs, call);
 }

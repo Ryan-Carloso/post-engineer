@@ -21,7 +21,11 @@ vi.mock('@/lib/videos/upload-storage', () => ({
 }));
 vi.mock('@/lib/pinterest-tokens', () => ({ getValidPinterestAccessToken: vi.fn(async () => 'at-1') }));
 vi.mock('@/lib/fanvue-tokens', () => ({ getValidFanvueAccessToken: vi.fn(async () => 'at-1') }));
-vi.mock('@/lib/fanvue-media', () => ({ uploadVideoToFanvueVault: vi.fn(async () => 'media-1') }));
+vi.mock('@/lib/fanvue-media', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/fanvue-media')>()),
+  uploadVideoToFanvueVault: vi.fn(async () => 'media-1'),
+  fetchFanvueMedia: vi.fn(async () => ({ status: 'ready' })),
+}));
 vi.mock('@atproto/api', () => ({ AtpAgent: class { login = mockLogin; } }));
 
 vi.mock('@/lib/facebook', async (importOriginal) => ({
@@ -43,7 +47,7 @@ vi.mock('@/lib/rumble', async (importOriginal) => ({
 }));
 vi.mock('@/lib/threespeak', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/threespeak')>()),
-  publishThreespeakVideo: vi.fn(),
+  publishThreespeakUploadedVideo: vi.fn(),
 }));
 vi.mock('@/lib/fanvue-posts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/fanvue-posts')>()),
@@ -64,7 +68,7 @@ import { publishPinterestImage } from '@/lib/pinterest';
 import { uploadRumbleVideo } from '@/lib/rumble';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
 import { publishToTelegram } from '@/lib/telegram';
-import { publishThreespeakVideo } from '@/lib/threespeak';
+import { THREESPEAK_TUS_ENDPOINT, publishThreespeakUploadedVideo } from '@/lib/threespeak';
 import { handleBlueskyUpload } from '@/lib/upload/bluesky-handler';
 import { handleFacebookUpload } from '@/lib/upload/facebook-handler';
 import { handleFanvueUpload } from '@/lib/upload/fanvue-handler';
@@ -183,7 +187,7 @@ beforeEach(() => {
   vi.mocked(publishToTelegram).mockResolvedValue({ messageId: 9, chatId: '-1001' });
   vi.mocked(publishPinterestImage).mockResolvedValue({ pinId: '1', permalink: 'https://p/pin/1/' });
   vi.mocked(uploadRumbleVideo).mockResolvedValue({ videoId: 'v1', url: null });
-  vi.mocked(publishThreespeakVideo).mockResolvedValue({ videoId: 'v1', permalink: null });
+  vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'v1', permalink: null });
   vi.mocked(createFanvuePost).mockResolvedValue({ postId: 'post-1' });
   vi.mocked(uploadLinkedInImage).mockResolvedValue('urn:li:image:1');
   vi.mocked(createLinkedInMemberPost).mockResolvedValue('urn:li:share:1');
@@ -264,13 +268,17 @@ describe('every provider handler hands the invocation deadline to its network ca
   });
 
   it('3Speak', async () => {
-    const fetchMock = vi.fn<typeof fetch>(async () => new Response('{}', { status: 200 }));
+    const fetchMock = vi.fn<typeof fetch>(async (_input, init) => {
+      const method = String((init as RequestInit | undefined)?.method ?? 'GET');
+      if (method === 'POST') {
+        return new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}up-1` } });
+      }
+      return new Response(null, { status: 204, headers: { 'Upload-Offset': String(MP4.length) } });
+    });
     vi.stubGlobal('fetch', fetchMock);
     const { signal, abort } = shotSignal();
-    await handleThreespeakUpload(threespeakForm(), 'user-1', signal);
-    const request = vi.mocked(publishThreespeakVideo).mock.calls[0]?.[1];
-    expect(typeof request).toBe('function');
-    await request?.('https://example.test/upload', {});
+    const result = await handleThreespeakUpload(threespeakForm(), 'user-1', signal);
+    expect(result.success).toBe(true);
     abortsWith(requestSignals(fetchMock), abort);
     vi.unstubAllGlobals();
   });

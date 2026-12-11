@@ -296,10 +296,9 @@ describe('uploadVideoToFanvueVault', () => {
       mockFetch.mockResolvedValueOnce(new Response(null, { status: 200, headers: { etag: `"e${part}"` } }));
     }
     mockFetch.mockResolvedValueOnce(jsonResponse({ status: 'processing' }));
-    mockFetch.mockResolvedValueOnce(jsonResponse({ status: 'ready' }));
   }
 
-  it('uploads every part, completes the session, waits for ready and returns the media uuid', async () => {
+  it('uploads every part, completes the session and returns the media uuid without waiting for ready', async () => {
     queueSuccess(3);
 
     await expect(
@@ -311,7 +310,7 @@ describe('uploadVideoToFanvueVault', () => {
       }),
     ).resolves.toBe('media-1');
 
-    expect(mockFetch).toHaveBeenCalledTimes(7);
+    expect(mockFetch).toHaveBeenCalledTimes(6);
 
     const signed = call(1);
     expect(signed.url.searchParams.get('from')).toBe('1');
@@ -332,7 +331,6 @@ describe('uploadVideoToFanvueVault', () => {
         { PartNumber: 3, ETag: '"e3"' },
       ],
     });
-    expect(`${call(6).url.pathname}`).toBe('/media/media-1');
   });
 
   it('rejects a session whose totalParts does not cover the whole file', async () => {

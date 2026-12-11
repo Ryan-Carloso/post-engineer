@@ -46,20 +46,20 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
       ? handleInstagramUpload(formData, ownerUserId, logId, startTime)
       : handleInstagramUpload(formData, ownerUserId, logId, startTime, waits.call),
   bluesky: (formData, ownerUserId, _logId, _startTime, waits) =>
-    handleBlueskyUpload(formData, ownerUserId, waits?.signal),
+    handleBlueskyUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   linkedin: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleLinkedinUpload(formData, ownerUserId, waits?.signal),
   threads: (formData, ownerUserId, _logId, _startTime, waits) => handleThreadsUpload(formData, ownerUserId, waits?.call),
   facebook: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleFacebookUpload(formData, ownerUserId, waits?.signal),
   pinterest: (formData, ownerUserId, _logId, _startTime, waits) =>
-    handlePinterestUpload(formData, ownerUserId, waits?.signal),
+    handlePinterestUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   '3speak': (formData, ownerUserId, _logId, _startTime, waits) =>
-    handleThreespeakUpload(formData, ownerUserId, waits?.signal),
+    handleThreespeakUpload(formData, ownerUserId, waits?.hop ?? waits?.signal),
   rumble: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleRumbleUpload(formData, ownerUserId, waits?.signal),
   fanvue: (formData, ownerUserId, _logId, _startTime, waits) =>
-    handleFanvueUpload(formData, ownerUserId, waits?.signal),
+    handleFanvueUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   telegram: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleTelegramUpload(formData, ownerUserId, waits?.signal),
 };

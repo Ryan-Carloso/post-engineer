@@ -1,4 +1,4 @@
-import { META_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
+import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
@@ -164,11 +164,9 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
 }
 
-const LONG_UPLOAD_PROVIDERS: readonly string[] = ['youtube', 'linkedin'];
-
 export function providerOrder(providers: string[], budgeted: boolean): string[] {
   if (!budgeted) return providers;
-  const long = (provider: string): boolean => LONG_UPLOAD_PROVIDERS.includes(provider);
+  const long = (provider: string): boolean => (RESUMABLE_UPLOAD_PROVIDERS as readonly string[]).includes(provider);
   return [...providers.filter((p) => !long(p)), ...providers.filter(long)];
 }
 

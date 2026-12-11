@@ -90,10 +90,10 @@ function failWith<S extends ResumableStateBase, R>(protocol: ResumableProtocol<S
 }
 
 async function restart<S extends ResumableStateBase, R>(
-  protocol: ResumableProtocol<S, R>,
+  context: DriveContext<S, R>,
   state: S,
-  bytes: Uint8Array,
 ): Promise<S> {
+  const { protocol, bytes } = context;
   if (state.restarts >= MAX_RESTARTS) {
     throw failWith(protocol, {
       message: 'the upload session expired again after ' + String(state.restarts) + ' restarts',
@@ -101,7 +101,7 @@ async function restart<S extends ResumableStateBase, R>(
       retryable: true,
     });
   }
-  const next = await protocol.start(bytes, AbortSignal.timeout(START_TIMEOUT_MS));
+  const next = await protocol.start(bytes, context.clock.signal(START_TIMEOUT_MS));
   return { ...next, restarts: state.restarts + 1 };
 }
 
@@ -173,7 +173,7 @@ async function applyOutcome<S extends ResumableStateBase, R>(
     return;
   }
   if (outcome.kind === 'expired') {
-    loop.state = await restart(context.protocol, loop.state, context.bytes);
+    loop.state = await restart(context, loop.state);
     loop.verifying = false;
     return;
   }
@@ -222,8 +222,8 @@ export function createResumableUpload<S extends ResumableStateBase, R>(
   const sleep = options.sleep ?? defaultSleep;
   const chunkTimeoutMs = options.chunkTimeoutMs ?? CHUNK_TIMEOUT_MS;
   return {
-    async start(bytes) {
-      const state = await protocol.start(bytes, AbortSignal.timeout(START_TIMEOUT_MS));
+    async start(bytes, deadline) {
+      const state = await protocol.start(bytes, hopClock(deadline, now).signal(START_TIMEOUT_MS));
       freshStates.add(state);
       return state;
     },
@@ -231,7 +231,7 @@ export function createResumableUpload<S extends ResumableStateBase, R>(
       const clock = hopClock(deadline, now);
       const context: DriveContext<S, R> = { protocol, bytes, clock, now, sleep, chunkTimeoutMs };
       if (bytes.length !== protocol.totalOf(state)) {
-        const fresh = await protocol.start(bytes, AbortSignal.timeout(START_TIMEOUT_MS));
+        const fresh = await protocol.start(bytes, clock.signal(START_TIMEOUT_MS));
         freshStates.add(fresh);
         return drive(context, fresh);
       }
@@ -247,7 +247,7 @@ export async function stepUpload<S, R>(
   deadline?: UploadDeadline,
 ): Promise<ResumableStep<S, R>> {
   if (state !== undefined) return upload.continue(state, bytes, deadline);
-  return upload.continue(await upload.start(bytes), bytes, deadline);
+  return upload.continue(await upload.start(bytes, deadline), bytes, deadline);
 }
 
 export async function uploadToCompletion<S, R>(

@@ -29,6 +29,6 @@ export interface ResumableProtocol<S extends ResumableStateBase, R> {
 }
 
 export interface ResumableUpload<S, R> {
-  start(bytes: Uint8Array): Promise<S>;
+  start(bytes: Uint8Array, deadline?: UploadDeadline): Promise<S>;
   continue(state: S, bytes: Uint8Array, deadline?: UploadDeadline): Promise<ResumableStep<S, R>>;
 }
