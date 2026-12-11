@@ -24,6 +24,7 @@ interface NativeFixture {
   syncedVersion?: number;
   remoteUrl?: string;
   outOfSyncReason?: string;
+  resyncable?: boolean;
 }
 
 function outcomeOf(
@@ -56,6 +57,7 @@ function outcomeOf(
       status: native.status ?? 'scheduled',
       ...(native.remoteUrl === undefined ? {} : { remoteUrl: native.remoteUrl }),
       ...(native.outOfSyncReason === undefined ? {} : { outOfSyncReason: native.outOfSyncReason }),
+      ...(native.resyncable === undefined ? {} : { resyncable: native.resyncable }),
     },
   };
 }
@@ -201,6 +203,7 @@ describe('syncNativeEdit', () => {
       outOfSyncReason: 'Facebook has no way to reschedule a post',
     });
     expect(slot.outcomes[0]?.nextEventAt).toBeUndefined();
+    expect(nativeAt(slot).resyncable).toBeUndefined();
     expect(recording.saved).toHaveLength(1);
   });
 
@@ -380,7 +383,7 @@ describe('cancelNativeForSlot', () => {
         outcomeOf('facebook', 'acct-fb', { remoteId: '1_2', remoteUrl: 'https://www.facebook.com/1_2' }),
       ],
     });
-    const { deps } = harness({ remove: failure('unsupported', 'Facebook refused the delete') });
+    const { deps, recording } = harness({ remove: failure('unsupported', 'Facebook refused the delete') });
 
     const result = await cancelNativeForSlot({ slot }, deps);
 
@@ -393,7 +396,18 @@ describe('cancelNativeForSlot', () => {
     expect(nativeAt(slot)).toMatchObject({
       status: 'out_of_sync',
       outOfSyncReason: 'Facebook refused the delete',
+      resyncable: false,
     });
+    expect(recording.saved).toHaveLength(1);
+  });
+
+  it('keeps an account resyncable when the network never refused the delete', async () => {
+    const slot = slotOf({ outcomes: [outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1' })] });
+    const { deps } = harness({ remove: failure('transient', 'YouTube timed out') });
+
+    await cancelNativeForSlot({ slot }, deps);
+
+    expect(nativeAt(slot).resyncable).toBeUndefined();
   });
 
   it('reports every account that could not be cleared', async () => {
@@ -468,6 +482,43 @@ describe('resyncNativeAccount', () => {
       expect(result.refusal.status).toBe(409);
       expect(result.refusal.message).toBe('This account has no post scheduled on Facebook.');
     }
+  });
+
+  it('refuses to resync an account whose delete the network already refused', async () => {
+    const slot = slotOf({
+      outcomes: [
+        outcomeOf('facebook', 'acct-fb', {
+          remoteId: '1_2',
+          status: 'out_of_sync',
+          remoteUrl: 'https://www.facebook.com/1_2',
+          resyncable: false,
+        }),
+      ],
+    });
+    const { deps, recording } = harness();
+
+    const result = await resyncNativeAccount({ slot, provider: 'facebook', accountId: 'acct-fb' }, deps);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.refusal.status).toBe(409);
+      expect(result.refusal.code).toBe('NATIVE_OPEN_ON_NETWORK');
+      expect(result.refusal.message).toContain('https://www.facebook.com/1_2');
+    }
+    expect(recording.removes).toHaveLength(0);
+    expect(nativeAt(slot).status).toBe('out_of_sync');
+  });
+
+  it('remembers the refused delete when a resync finds the network will not remove the item', async () => {
+    const slot = slotOf({ outcomes: [outcomeOf('youtube', 'acct-yt', { remoteId: 'vid-1', status: 'out_of_sync' })] });
+    const { deps, recording } = harness({ remove: failure('unsupported', 'YouTube refused the delete') });
+
+    const result = await resyncNativeAccount({ slot, provider: 'youtube', accountId: 'acct-yt' }, deps);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.refusal.code).toBe('NATIVE_OPEN_ON_NETWORK');
+    expect(nativeAt(slot)).toMatchObject({ status: 'out_of_sync', resyncable: false });
+    expect(recording.saved).toHaveLength(1);
   });
 
   it('refuses a resync once the item is about to publish', async () => {

@@ -12,6 +12,7 @@ import {
   type NativeRefusal,
 } from '@/lib/native/sync-messages';
 import {
+  isResyncable,
   nativeEventTimes,
   nativeWindowFor,
   type NativeFailureCode,
@@ -165,12 +166,18 @@ function markScheduled(outcome: NativeOutcome): void {
   outcome.retryAt = null;
 }
 
-function markOutOfSync(outcome: NativeOutcome, network: NativeNetwork, reason: string): void {
+function markOutOfSync(
+  outcome: NativeOutcome,
+  network: NativeNetwork,
+  reason: string,
+  options: { remoteDeleteRefused?: boolean } = {},
+): void {
   outcome.native = {
     ...outcome.native,
     network,
     status: 'out_of_sync',
     outOfSyncReason: scrubErrorText(reason, REASON_MAX_CHARS),
+    ...(options.remoteDeleteRefused === true ? { resyncable: false } : {}),
   };
   delete outcome.nextEventAt;
 }
@@ -252,6 +259,7 @@ function commitEdit(item: AppliedEdit, slot: NativeSyncSlot, plan: NativeEditPla
   };
   delete item.outcome.native.checks;
   delete item.outcome.native.outOfSyncReason;
+  delete item.outcome.native.resyncable;
   markScheduled(item.outcome);
   setNextEvent(item.outcome, plan.slotAt, slot.publishNotBefore, now);
 }
@@ -290,7 +298,7 @@ async function removeOne(
   const removed = await deps.adapter(network).remove(targetOf(outcome, slot, slot.userId));
   if (removed.ok || removed.code === 'not_found') return { ok: true };
   if (removed.code === 'unsupported') {
-    markOutOfSync(outcome, network, removed.message);
+    markOutOfSync(outcome, network, removed.message, { remoteDeleteRefused: true });
     return { ok: false, refusal: openOnNetworkRefusal(network, outcome.native.remoteUrl ?? null) };
   }
   markOutOfSync(outcome, network, removed.message);
@@ -301,6 +309,7 @@ function markCancelled(outcome: NativeOutcome): void {
   outcome.native = { ...outcome.native, status: 'cancelled' };
   delete outcome.native.checks;
   delete outcome.native.outOfSyncReason;
+  delete outcome.native.resyncable;
   delete outcome.nextEventAt;
 }
 
@@ -372,11 +381,17 @@ export async function resyncNativeAccount(
   const { slot, provider, accountId } = input;
   const outcome = findNativeOutcome(slot, provider, accountId);
   if (outcome === null) return { ok: false, refusal: notScheduledRefusal(provider) };
+  if (!isResyncable(outcome.native)) {
+    return { ok: false, refusal: openOnNetworkRefusal(provider, outcome.native.remoteUrl ?? null) };
+  }
   const now = deps.clock();
   const frozen = assertNotFrozen({ ...slot, outcomes: [outcome] }, now);
   if (frozen !== null) return { ok: false, refusal: frozen };
   const attempt = await removeOne(outcome, slot, deps);
-  if (!attempt.ok) return { ok: false, refusal: attempt.refusal };
+  if (!attempt.ok) {
+    await deps.saveOutcomes(slot.id, slot.outcomes);
+    return { ok: false, refusal: attempt.refusal };
+  }
   resetToPending(outcome);
   outcome.nextEventAt = now.toISOString();
   await deps.saveOutcomes(slot.id, slot.outcomes);
