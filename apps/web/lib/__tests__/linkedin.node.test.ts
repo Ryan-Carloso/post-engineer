@@ -145,6 +145,9 @@ describe('video upload flow', () => {
 
     expect(result.video).toBe('urn:li:video:V1');
     expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch.mock.calls[1][0]).toBe('https://upload.linkedin.com/part1');
+    expect(mockFetch.mock.calls[1][1].method).toBe('PUT');
+    expect(String(mockFetch.mock.calls[2][0])).toContain('finalizeUpload');
     const finalizeBody = JSON.parse(String(mockFetch.mock.calls[2][1].body)) as { finalizeUploadRequest: unknown };
     expect(finalizeBody.finalizeUploadRequest).toEqual({ video: 'urn:li:video:V1', uploadToken: 'ut-1', uploadedPartIds: ['etag-1'] });
   });
