@@ -14,7 +14,11 @@ vi.mock('@/lib/videos/upload-storage', () => ({
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/fanvue-tokens', () => ({ getValidFanvueAccessToken: vi.fn(async () => 'at-1') }));
-vi.mock('@/lib/fanvue-media', () => ({ uploadVideoToFanvueVault: vi.fn(async () => 'media-1') }));
+vi.mock('@/lib/fanvue-media', () => ({
+  fetchFanvueMedia: vi.fn(async () => ({ status: 'ready', errorReason: null })),
+  uploadVideoToFanvueVault: vi.fn(async () => 'media-1'),
+  waitForFanvueMediaReady: vi.fn(async () => ({ status: 'ready', errorReason: null })),
+}));
 vi.mock('@/lib/fanvue-posts', () => ({ createFanvuePost: vi.fn(), FANVUE_POST_TEXT_MAX_LENGTH: 5000 }));
 vi.mock('@/lib/facebook', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/facebook')>()),

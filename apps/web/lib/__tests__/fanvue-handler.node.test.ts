@@ -6,7 +6,9 @@ vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: 
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/fanvue-tokens', () => ({ getValidFanvueAccessToken: vi.fn(async () => 'at-1') }));
 vi.mock('@/lib/fanvue-media', () => ({
+  fetchFanvueMedia: vi.fn(),
   uploadVideoToFanvueVault: vi.fn(),
+  waitForFanvueMediaReady: vi.fn(async () => ({ status: 'ready', errorReason: null })),
 }));
 vi.mock('@/lib/fanvue-posts', () => ({
   createFanvuePost: vi.fn(),

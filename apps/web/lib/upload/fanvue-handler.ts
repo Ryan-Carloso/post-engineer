@@ -1,14 +1,16 @@
 import crypto from 'crypto';
+import { FanvueError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { touchSocialAccount } from '@/lib/social-accounts';
 import { getValidFanvueAccessToken } from '@/lib/fanvue-tokens';
-import { uploadVideoToFanvueVault } from '@/lib/fanvue-media';
-import { createFanvuePost, FANVUE_POST_TEXT_MAX_LENGTH } from '@/lib/fanvue-posts';
+import { fetchFanvueMedia, uploadVideoToFanvueVault, waitForFanvueMediaReady, type UploadVideoToFanvueVaultInput } from '@/lib/fanvue-media';
+import { createFanvuePost, FANVUE_POST_TEXT_MAX_LENGTH, type FanvuePublishResult } from '@/lib/fanvue-posts';
 import { fanvueScheduleFields } from '@/lib/native/fanvue';
 import { reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { accountFailure } from '@/lib/upload/account-error';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
+import { remoteAccountResult, remoteCallFor, runRemoteSteps, type PendingRemote, type PublishCall } from '@/lib/upload/remote-work';
 
 interface FanvueAccountResult {
   accountId: string;
@@ -16,6 +18,7 @@ interface FanvueAccountResult {
   postId?: string;
   error?: string;
   errorCode?: string;
+  pendingRemote?: PendingRemote;
 }
 
 export interface FanvueUploadResponse {
@@ -99,28 +102,65 @@ interface FanvueAccountInput {
   ownerUserId: string;
 }
 
-async function publishFanvueAccount(input: FanvueAccountInput): Promise<FanvueAccountResult> {
+async function publishFanvueAccount(
+  input: FanvueAccountInput,
+  call: PublishCall | undefined,
+): Promise<FanvueAccountResult> {
   const supabase = createSupabaseServiceClient();
   const accessToken = await getValidFanvueAccessToken(supabase, input.ownerUserId, input.accountId);
-  const mediaUuid = await uploadVideoToFanvueVault({
+  const upload = {
     accessToken,
     video: input.video.buffer,
     filename: input.video.filename,
     contentType: input.video.contentType,
-  });
-  const published = await createFanvuePost({
-    accessToken,
-    mediaUuid,
-    text: input.form.content,
-    ...(input.form.publishAt === null ? {} : { publishAt: input.form.publishAt }),
-  });
+  };
+  const post = (mediaUuid: string): Promise<FanvuePublishResult> =>
+    createFanvuePost({
+      accessToken,
+      mediaUuid,
+      text: input.form.content,
+      ...(input.form.publishAt === null ? {} : { publishAt: input.form.publishAt }),
+    });
+  const published = call === undefined
+    ? await post(await uploadAndAwaitFanvueMedia(upload))
+    : await postWhenFanvueMediaReady(input.accountId, upload, post, call);
   await touchSocialAccount(supabase, input.ownerUserId, 'fanvue', input.accountId);
   return { accountId: input.accountId, success: true, postId: published.postId };
+}
+
+async function uploadAndAwaitFanvueMedia(upload: UploadVideoToFanvueVaultInput): Promise<string> {
+  const mediaUuid = await uploadVideoToFanvueVault(upload);
+  await waitForFanvueMediaReady(upload.accessToken, mediaUuid);
+  return mediaUuid;
+}
+
+async function postWhenFanvueMediaReady(
+  accountId: string,
+  upload: UploadVideoToFanvueVaultInput,
+  post: (mediaUuid: string) => Promise<FanvuePublishResult>,
+  call: PublishCall,
+): Promise<FanvuePublishResult> {
+  return runRemoteSteps(remoteCallFor(call, accountId), {
+    label: 'Fanvue media',
+    create: () => uploadVideoToFanvueVault(upload),
+    check: async (mediaUuid) => {
+      const media = await fetchFanvueMedia(upload.accessToken, mediaUuid);
+      if (media.status === 'error') {
+        throw new FanvueError(
+          `FANVUE_UPLOAD_FAILED: media processing failed (${media.errorReason ?? 'unknown'})`,
+          502,
+        );
+      }
+      return media.status === 'ready' ? { state: 'ready', data: null } : { state: 'processing' };
+    },
+    finish: (mediaUuid) => post(mediaUuid),
+  });
 }
 
 export async function handleFanvueUpload(
   formData: FormData,
   ownerUserId: string,
+  call?: PublishCall,
 ): Promise<FanvueUploadResponse> {
   const read = readFanvueForm(formData);
   if (!read.ok) return rejected(read.error);
@@ -130,8 +170,13 @@ export async function handleFanvueUpload(
   const results: FanvueAccountResult[] = [];
   for (const accountId of read.form.accountIds) {
     try {
-      results.push(await publishFanvueAccount({ form: read.form, video: video.video, accountId, ownerUserId }));
+      results.push(await publishFanvueAccount({ form: read.form, video: video.video, accountId, ownerUserId }, call));
     } catch (error) {
+      const remote = remoteAccountResult(accountId, error);
+      if (remote !== null) {
+        results.push(remote);
+        continue;
+      }
       const message = error instanceof Error ? error.message : 'Unknown error';
       logger.warn('upload-content/fanvue: one account failed (continuing with the rest)', {
         metadata: { accountId, error: message },

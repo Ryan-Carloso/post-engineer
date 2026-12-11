@@ -144,6 +144,8 @@ export interface PublishCall {
   signal: AbortSignal;
   resumeFor: (accountId: string) => PendingRemote | null;
   remember: (accountId: string, remote: PendingRemote) => Promise<void>;
+  clock?: () => Date;
+  sleep?: (milliseconds: number) => Promise<void>;
 }
 
 export function remoteCallFor(call: PublishCall, accountId: string): RemoteCall {
@@ -151,6 +153,8 @@ export function remoteCallFor(call: PublishCall, accountId: string): RemoteCall 
     signal: call.signal,
     resume: call.resumeFor(accountId),
     remember: (remote) => call.remember(accountId, remote),
+    ...(call.clock === undefined ? {} : { clock: call.clock }),
+    ...(call.sleep === undefined ? {} : { sleep: call.sleep }),
   };
 }
 

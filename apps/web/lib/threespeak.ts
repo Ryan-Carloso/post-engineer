@@ -10,8 +10,6 @@ const THREESPEAK_TITLE_MAX_CHARS = 200;
 export const THREESPEAK_VIDEO_MAX_BYTES = 2 * 1024 * 1024 * 1024;
 
 const JSON_TIMEOUT_MS = 30_000;
-const TUS_TIMEOUT_MS = 120_000;
-const TUS_CHUNK_BYTES = 5 * 1024 * 1024;
 
 export class ThreespeakError extends Error {
   readonly code: 'invalid_credentials' | 'login_failed' | 'upload_failed' | 'register_failed' | 'publish_failed' | 'unknown';
@@ -153,103 +151,6 @@ function parseMvhd(moov: Buffer): number | null {
   return null;
 }
 
-function tusMetadata(filename: string, contentType: string): string {
-  const encode = (value: string): string => Buffer.from(value, 'utf8').toString('base64');
-  return `filename ${encode(filename)},filetype ${encode(contentType)}`;
-}
-
-async function tusHeadOffset(uploadUrl: string, fetchFn: typeof fetch): Promise<number> {
-  const response = await fetchFn(uploadUrl, {
-    method: 'HEAD',
-    headers: { 'Tus-Resumable': '1.0.0' },
-    signal: AbortSignal.timeout(TUS_TIMEOUT_MS),
-  });
-  if (!response.ok) {
-    throw new ThreespeakError('upload_failed', `3Speak upload status check failed (HTTP ${response.status}).`, {
-      status: response.status,
-    });
-  }
-  const offset = Number(response.headers.get('Upload-Offset'));
-  if (!Number.isFinite(offset) || offset < 0) {
-    throw new ThreespeakError('upload_failed', '3Speak upload returned no offset.');
-  }
-  return offset;
-}
-
-export async function tusUploadVideo(
-  video: Buffer,
-  filename: string,
-  contentType: string,
-  fetchFn: typeof fetch = fetch,
-): Promise<string> {
-  let createResponse: Response;
-  try {
-    createResponse = await fetchFn(THREESPEAK_TUS_ENDPOINT, {
-      method: 'POST',
-      headers: {
-        'Tus-Resumable': '1.0.0',
-        'Upload-Length': String(video.length),
-        'Upload-Metadata': tusMetadata(filename, contentType),
-      },
-      signal: AbortSignal.timeout(TUS_TIMEOUT_MS),
-    });
-  } catch (error) {
-    throw new ThreespeakError('upload_failed', `3Speak upload failed: ${errorMessage(error)}`, { cause: error });
-  }
-  if (createResponse.status !== 201) {
-    throw new ThreespeakError('upload_failed', `3Speak upload creation failed (HTTP ${createResponse.status}).`, {
-      status: createResponse.status,
-    });
-  }
-  const location = createResponse.headers.get('Location');
-  if (location === null || location === '') {
-    throw new ThreespeakError('upload_failed', '3Speak upload creation returned no location.');
-  }
-  const uploadUrl = location.startsWith('http') ? location : `${THREESPEAK_TUS_ENDPOINT}${location.replace(/^\//, '')}`;
-
-  let offset = 0;
-  let resumed = false;
-  while (offset < video.length) {
-    const chunk = video.subarray(offset, Math.min(video.length, offset + TUS_CHUNK_BYTES));
-    let response: Response;
-    try {
-      response = await fetchFn(uploadUrl, {
-        method: 'PATCH',
-        headers: {
-          'Tus-Resumable': '1.0.0',
-          'Content-Type': 'application/offset+octet-stream',
-          'Upload-Offset': String(offset),
-        },
-        body: chunk as unknown as BodyInit,
-        signal: AbortSignal.timeout(TUS_TIMEOUT_MS),
-      });
-    } catch (error) {
-      if (resumed) {
-        throw new ThreespeakError('upload_failed', `3Speak upload failed: ${errorMessage(error)}`, { cause: error });
-      }
-      resumed = true;
-      offset = await tusHeadOffset(uploadUrl, fetchFn);
-      continue;
-    }
-    if (response.status !== 204) {
-      if (!resumed) {
-        resumed = true;
-        offset = await tusHeadOffset(uploadUrl, fetchFn);
-        continue;
-      }
-      throw new ThreespeakError('upload_failed', `3Speak upload failed (HTTP ${response.status}).`, {
-        status: response.status,
-      });
-    }
-    const serverOffset = Number(response.headers.get('Upload-Offset'));
-    offset = Number.isFinite(serverOffset) && serverOffset > offset ? serverOffset : offset + chunk.length;
-  }
-
-  return uploadUrl.startsWith(THREESPEAK_TUS_ENDPOINT)
-    ? uploadUrl.slice(THREESPEAK_TUS_ENDPOINT.length)
-    : uploadUrl;
-}
-
 export interface ThreespeakUploadInfoInput {
   videoUrl: string;
   oFilename: string;
@@ -357,29 +258,28 @@ export function threespeakWatchUrl(owner: string, permlink: string): string {
   return `${THREESPEAK_WATCH_ORIGIN}/watch?v=${owner}/${permlink}`;
 }
 
-export interface PublishThreespeakVideoInput {
+export interface PublishThreespeakUploadedInput {
   username: string;
   postingKey: string;
-  video: Buffer;
+  videoUrl: string;
   filename: string;
-  contentType: string;
+  size: number;
+  duration: number;
   caption: string;
 }
 
-export async function publishThreespeakVideo(
-  input: PublishThreespeakVideoInput,
+export async function publishThreespeakUploadedVideo(
+  input: PublishThreespeakUploadedInput,
   fetchFn: typeof fetch = fetch,
 ): Promise<{ videoId: string; permalink: string | null }> {
   const { username, accessToken } = await loginToThreespeak(input.username, input.postingKey, fetchFn);
-  const videoUrl = await tusUploadVideo(input.video, input.filename, input.contentType, fetchFn);
-  const duration = parseMp4DurationSeconds(input.video) ?? 0;
   const { videoId } = await registerThreespeakVideo(
     accessToken,
     {
-      videoUrl,
+      videoUrl: input.videoUrl,
       oFilename: input.filename,
-      size: input.video.length,
-      duration,
+      size: input.size,
+      duration: input.duration,
       thumbnail: '',
       owner: username,
       isReel: false,

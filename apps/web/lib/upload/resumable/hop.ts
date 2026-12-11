@@ -1,9 +1,10 @@
 import { attachedUploadState } from './driver';
 import type { LinkedInUploadState } from './linkedin';
+import type { ThreespeakUploadState } from './threespeak';
 import type { UploadDeadline } from './types';
 import type { YouTubeUploadState } from './youtube';
 
-export type ResumableUploadState = YouTubeUploadState | LinkedInUploadState;
+export type ResumableUploadState = YouTubeUploadState | LinkedInUploadState | ThreespeakUploadState;
 
 export interface UploadHop {
   deadline?: UploadDeadline;
@@ -55,6 +56,7 @@ export function parseUploadState(raw: unknown): ResumableUploadState | null {
   if (!isRecord(raw) || raw.v !== 1 || !isCount(raw.restarts)) return null;
   if (raw.kind === 'youtube' && isOffsetState(raw)) return raw as unknown as YouTubeUploadState;
   if (raw.kind === 'linkedin' && isLinkedInState(raw)) return raw as unknown as LinkedInUploadState;
+  if (raw.kind === 'threespeak' && isOffsetState(raw)) return raw as unknown as ThreespeakUploadState;
   return null;
 }
 

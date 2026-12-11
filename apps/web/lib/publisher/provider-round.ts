@@ -150,7 +150,7 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
 }
 
-const LONG_UPLOAD_PROVIDERS: readonly string[] = ['youtube', 'linkedin'];
+const LONG_UPLOAD_PROVIDERS: readonly string[] = ['youtube', 'linkedin', '3speak'];
 
 export function providerOrder(providers: string[], budgeted: boolean): string[] {
   if (!budgeted) return providers;
