@@ -1,4 +1,4 @@
-import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
+import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { NATIVE_PROVIDERS, OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
 
 const object = (properties, required = []) => ({
   type: 'object',
@@ -140,7 +140,7 @@ export const operationSchemas = {
   'POST /api/schedule/slots/[slotId]/native/resync': {
     description: 'Removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, so an account the network refused to edit publishes with the data on the site. Only an account that has an item on that network can be resynced.',
     request: object({
-      provider: { type: 'string', enum: ['youtube', 'facebook', 'fanvue'] },
+      provider: { type: 'string', enum: [...NATIVE_PROVIDERS] },
       accountId: { type: 'string' },
     }),
     response: success(),
