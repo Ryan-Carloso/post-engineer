@@ -17,7 +17,6 @@ vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promi
 
 import {
   credentialFailureHeld,
-  profileSyncHasWork,
   profileSyncPending,
   recordProfileSyncFailure,
   ACCOUNT_PROFILE_SYNC_MAX_AGE_MS,
@@ -451,11 +450,41 @@ describe('syncAccountProfile', () => {
     }));
   });
 
-  it('returns a non-applies row when the probe decrypts its token', async () => {
+  it('stamps the credential check on a non-applies row when the probe decrypts its token', async () => {
     const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
     expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
     expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'rumble', 'chan-1');
     expect(sources.rumble.fetch).not.toHaveBeenCalled();
+    expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
+      supabase,
+      'u1',
+      'rumble',
+      'chan-1',
+      expect.objectContaining({ profileSyncedAt: NOW.toISOString() }),
+    );
+    expect(profileSyncPending({ ...rec, accountMetadata: { ...rec.accountMetadata, profileSyncedAt: NOW.toISOString() } }, NOW)).toBe(false);
+  });
+
+  it('skips the stamp when the caller aborts the probe', async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+
+    await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: abort.signal });
+
+    expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
+  });
+
+  it('writes a marker when a non-applies row fails a probe outside the credential reasons', async () => {
+    const failure = new Error('connection reset');
+    vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(failure);
+    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(written.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: written }, NOW)).toBe(false);
   });
 
   it('flags a fresh row whose stored token is undecryptable', async () => {
@@ -592,34 +621,6 @@ describe('syncAccountProfile', () => {
   });
 });
 
-describe('profileSyncHasWork', () => {
-  beforeEach(() => {
-    for (const key of Object.keys(sources)) delete sources[key];
-    sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
-    sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
-  });
-
-  it('is true for a row the sync will refresh or probe', () => {
-    expect(profileSyncHasWork(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
-    expect(profileSyncHasWork(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
-    expect(profileSyncHasWork(record({ provider: 'rumble' }, { profileSyncedAt: new Date(NOW.getTime()).toISOString() }), NOW)).toBe(true);
-  });
-
-  it('is false for a profile the sync would skip', () => {
-    expect(profileSyncHasWork(record({}, { profileSyncedAt: new Date(NOW.getTime()).toISOString() }), NOW)).toBe(false);
-  });
-
-  it('is false for a provider without a profile source', () => {
-    expect(profileSyncHasWork(record({ provider: 'youtube' }, { profileSyncedAt: undefined }), NOW)).toBe(false);
-  });
-
-  it('is false while a credential failure is held', () => {
-    expect(
-      profileSyncHasWork(record({}, { profileSyncFailedAt: TEN_MINUTES_AGO, profileSyncFailedReason: 'token_undecryptable' }), NOW),
-    ).toBe(false);
-  });
-});
-
 describe('profileSyncPending', () => {
   beforeEach(() => {
     for (const key of Object.keys(sources)) delete sources[key];
@@ -627,12 +628,21 @@ describe('profileSyncPending', () => {
     sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
   });
 
-  it('is true for a stale row the sync will refresh', () => {
+  it('is true for a row the sync will refresh or probe', () => {
     expect(profileSyncPending(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: STALE }), NOW)).toBe(true);
   });
 
-  it('is false for a row the sync skips, however stale it is', () => {
-    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(false);
+  it('is false for a row checked within the max age', () => {
+    expect(profileSyncPending(record({}, { profileSyncedAt: RECENT }), NOW)).toBe(false);
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: RECENT }), NOW)).toBe(false);
+  });
+
+  it('ignores an expired picture on a provider with no profile read', () => {
+    expect(
+      profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: RECENT, profilePictureUrl: EXPIRED_PIC }), NOW),
+    ).toBe(false);
   });
 
   it('is false for a provider without a profile source', () => {
@@ -642,6 +652,9 @@ describe('profileSyncPending', () => {
   it('is false once a failed attempt is inside the cooldown', () => {
     expect(
       profileSyncPending(record({}, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
+    ).toBe(false);
+    expect(
+      profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
     ).toBe(false);
   });
 

@@ -24,7 +24,6 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
     syncAccountProfile: vi.fn(),
     credentialFailureHeld: actual.credentialFailureHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
-    profileSyncHasWork: actual.profileSyncHasWork,
     profileSyncPending: actual.profileSyncPending,
     recordProfileSyncFailure: vi.fn(async () => undefined),
   };
@@ -240,9 +239,6 @@ describe('GET /api/account', () => {
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(1);
     });
-
-    stored.accountMetadata.profileSyncedAt = new Date().toISOString();
-    stored.accountMetadata.profilePictureUrl = 'https://x.test/p.jpg';
 
     const during = await GET(new Request('http://localhost/api/account'));
     const duringBody = (await during.json()) as { refreshPending?: boolean };
@@ -901,6 +897,46 @@ describe('GET /api/account', () => {
       accountMetadata: { profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/p.jpg' },
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([fresh] as never);
+
+    const res = await GET(new Request('http://localhost/api/account'));
+
+    const body = (await res.json()) as { refreshPending?: boolean };
+    expect(body.refreshPending).toBe(false);
+    expect(syncAccountProfile).not.toHaveBeenCalled();
+    expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
+  });
+
+  it('reports pending and queues a credential check for a stale probe-only row', async () => {
+    mockSession('u-probe');
+    const probeOnly = {
+      id: 'rec-telegram', provider: 'telegram', providerAccountId: 'tg-1', accountName: 'probe_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([probeOnly] as never);
+    vi.mocked(syncAccountProfile).mockResolvedValue(probeOnly as never);
+
+    const res = await GET(new Request('http://localhost/api/account'));
+
+    const body = (await res.json()) as { refreshPending?: boolean };
+    expect(body.refreshPending).toBe(true);
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledWith(
+        expect.anything(),
+        'u-probe',
+        expect.objectContaining({ provider: 'telegram' }),
+        expect.objectContaining({ force: false }),
+      );
+    });
+  });
+
+  it('queues nothing for a probe-only row whose credential check is fresh', async () => {
+    mockSession('u-probe-fresh');
+    const probeOnly = {
+      id: 'rec-telegram-fresh', provider: 'telegram', providerAccountId: 'tg-2', accountName: 'probe_fresh',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
+      accountMetadata: { profileSyncedAt: new Date().toISOString() },
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([probeOnly] as never);
 
     const res = await GET(new Request('http://localhost/api/account'));
 

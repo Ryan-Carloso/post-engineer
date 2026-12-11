@@ -15,7 +15,6 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
     syncAccountProfile: vi.fn(),
     credentialFailureHeld: actual.credentialFailureHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
-    profileSyncHasWork: actual.profileSyncHasWork,
     profileSyncPending: actual.profileSyncPending,
     recordProfileSyncFailure: vi.fn(async () => undefined),
   };
