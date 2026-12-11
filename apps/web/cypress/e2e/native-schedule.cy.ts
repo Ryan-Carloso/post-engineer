@@ -233,6 +233,7 @@ describe('Native scheduling on the network', () => {
       cy.get(`[data-testid="native-resync-facebook-${accountOf(1).accountId}"]`)
         .scrollIntoView()
         .should('be.visible')
+        .and('contain.text', /Cancel on Facebook and schedule again|Cancelar no Facebook e agendar de novo/)
         .click();
       cy.wait('@postDetailAfterResync');
 
