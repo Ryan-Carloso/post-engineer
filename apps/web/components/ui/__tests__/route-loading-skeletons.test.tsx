@@ -11,7 +11,7 @@ import ScriptsLoading from '@/app/(main)/posts/scripts/loading';
 import RecipesLoading from '@/app/recipes/loading';
 import PostsLoading from '@/app/(main)/posts/loading';
 import { I18nProvider } from '@/lib/i18n/provider';
-import { SkeletonParagraph, SkeletonTitle } from '../skeleton-blocks';
+import { SkeletonChips, SkeletonField, SkeletonParagraph, SkeletonTitle } from '../skeleton-blocks';
 
 const CASES: Array<{ name: string; route: string; Loading: () => React.JSX.Element }> = [
   { name: 'accounts', route: 'accounts', Loading: AccountsLoading },
@@ -47,7 +47,12 @@ describe('route loading screens', () => {
 describe('skeleton blocks', () => {
   it('draws the title with an optional icon tile and a paragraph of the asked length', () => {
     const { container, rerender } = render(<SkeletonTitle icon />);
-    expect(container.querySelectorAll('.skeleton-shimmer')).toHaveLength(3);
+    const withIcon = [...container.querySelectorAll('.skeleton-shimmer')].map((el) => el.className);
+    expect(withIcon).toEqual([
+      'skeleton-shimmer size-10 shrink-0 rounded-xl',
+      'skeleton-shimmer h-6 w-48 rounded',
+      'skeleton-shimmer h-3.5 w-64 max-w-full rounded',
+    ]);
 
     rerender(
       <div>
@@ -55,6 +60,32 @@ describe('skeleton blocks', () => {
         <SkeletonParagraph lines={4} />
       </div>,
     );
-    expect(container.querySelectorAll('.skeleton-shimmer')).toHaveLength(6);
+    const blocks = [...container.querySelectorAll('.skeleton-shimmer')].map((el) => el.className);
+    expect(blocks).toEqual([
+      'skeleton-shimmer h-6 w-48 rounded',
+      'skeleton-shimmer h-3.5 w-64 max-w-full rounded',
+      'skeleton-shimmer h-3.5 rounded w-full',
+      'skeleton-shimmer h-3.5 rounded w-full',
+      'skeleton-shimmer h-3.5 rounded w-full',
+      'skeleton-shimmer h-3.5 rounded w-3/5',
+    ]);
+  });
+
+  it('draws fields and chips at the asked width and count', () => {
+    const { container } = render(
+      <div>
+        <SkeletonField />
+        <SkeletonField wide />
+        <SkeletonChips count={3} />
+      </div>,
+    );
+    const blocks = [...container.querySelectorAll('.skeleton-shimmer')].map((el) => el.className);
+    expect(blocks).toEqual([
+      'skeleton-shimmer h-10 rounded-lg w-32',
+      'skeleton-shimmer h-10 rounded-lg w-full',
+      'skeleton-shimmer h-6 w-20 rounded-full',
+      'skeleton-shimmer h-6 w-20 rounded-full',
+      'skeleton-shimmer h-6 w-20 rounded-full',
+    ]);
   });
 });
