@@ -6,6 +6,7 @@ import {
   graphApiBase,
   graphVideoApiBase,
   youtubeApiBase,
+  youtubeUploadBase,
   type EnvLike,
 } from '@/lib/native/base-urls';
 
@@ -13,6 +14,7 @@ const VERSION = 'v21.0';
 const REAL_GRAPH = 'https://graph.facebook.com/v21.0';
 const REAL_GRAPH_VIDEO = 'https://graph-video.facebook.com/v21.0';
 const REAL_YOUTUBE = 'https://www.googleapis.com/youtube/v3';
+const REAL_YOUTUBE_UPLOAD = 'https://www.googleapis.com/upload/youtube/v3';
 const REAL_FANVUE = 'https://api.fanvue.com';
 const FAKE = 'http://127.0.0.1:3457';
 
@@ -27,6 +29,7 @@ afterEach(() => {
 describe('native base urls without the E2E flag', () => {
   it('uses the production hosts by default', () => {
     expect(youtubeApiBase({})).toBe(REAL_YOUTUBE);
+    expect(youtubeUploadBase({})).toBe(REAL_YOUTUBE_UPLOAD);
     expect(graphApiBase(VERSION, {})).toBe(REAL_GRAPH);
     expect(graphVideoApiBase(VERSION, {})).toBe(REAL_GRAPH_VIDEO);
     expect(fanvueApiBase({})).toBe(REAL_FANVUE);
@@ -80,6 +83,7 @@ describe('native base urls with the E2E flag', () => {
     expect(graphApiBase(VERSION, input)).toBe(`${FAKE}/graph/${VERSION}`);
     expect(graphVideoApiBase(VERSION, input)).toBe(`${FAKE}/graph-video/${VERSION}`);
     expect(fanvueApiBase(input)).toBe(`${FAKE}/fanvue`);
+    expect(youtubeUploadBase(input)).toBe(`${FAKE}/upload/youtube/v3`);
   });
 
   it('falls back to the default fake port when none is configured', () => {

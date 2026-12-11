@@ -12,6 +12,7 @@ const DEFAULT_FAKE_PORT = '3457';
 const FAKE_ORIGIN = 'http://127.0.0.1';
 
 const YOUTUBE_API_BASE = 'https://www.googleapis.com/youtube/v3';
+const YOUTUBE_UPLOAD_BASE = 'https://www.googleapis.com/upload/youtube/v3';
 const GRAPH_API_HOST = 'https://graph.facebook.com';
 const GRAPH_VIDEO_API_HOST = 'https://graph-video.facebook.com';
 const FANVUE_API_BASE = 'https://api.fanvue.com';
@@ -38,6 +39,11 @@ function fakeOrigin(port: string, path: string): string {
 export function youtubeApiBase(env: EnvLike = process.env): string {
   const port = fakeNetworkPort(env);
   return port === null ? YOUTUBE_API_BASE : fakeOrigin(port, '/youtube/v3');
+}
+
+export function youtubeUploadBase(env: EnvLike = process.env): string {
+  const port = fakeNetworkPort(env);
+  return port === null ? YOUTUBE_UPLOAD_BASE : fakeOrigin(port, '/upload/youtube/v3');
 }
 
 export function graphApiBase(version: string, env: EnvLike = process.env): string {

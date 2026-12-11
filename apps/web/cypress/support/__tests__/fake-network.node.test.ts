@@ -71,6 +71,30 @@ describe('the fake network server', () => {
     expect(server.calls()[0]).toMatchObject({ network: 'youtube', method: 'DELETE', query: { id: 'yt-1' } });
   });
 
+  it('accepts a YouTube thumbnail for a video it already knows', async () => {
+    await youtubeVideo('yt-1');
+
+    const response = await fetch(url('/upload/youtube/v3/thumbnails/set?videoId=yt-1'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg', ...authorization() },
+      body: Buffer.from([0xff, 0xd8, 0xff]).toString('binary'),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({ kind: 'youtube#thumbnailSetResponse' });
+    expect(server.calls()[1]).toMatchObject({ network: 'youtube', method: 'POST', query: { videoId: 'yt-1' } });
+  });
+
+  it('answers a thumbnail for an unknown video with 404', async () => {
+    const response = await fetch(url('/upload/youtube/v3/thumbnails/set?videoId=nope'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'image/jpeg', ...authorization() },
+      body: Buffer.from([0xff, 0xd8, 0xff]).toString('binary'),
+    });
+
+    expect(response.status).toBe(404);
+  });
+
   it('stores the Graph update form and deletes the Graph object', async () => {
     const update = await fetch(url(`/graph/${VERSION}/fb-1`), {
       method: 'POST',
