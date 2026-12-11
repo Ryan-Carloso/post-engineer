@@ -79,6 +79,11 @@ function openPost(slotId: string, alias: string): void {
 
 describe('Native scheduling on the network', () => {
   before(() => {
+    if (Cypress.env('fakeNetworks') !== true) {
+      throw new Error(
+        'Start the app and Cypress with E2E_FAKE_NETWORKS=1, E2E_FAKE_NETWORKS_PORT=3457 and NODE_ENV=test so the native adapters call the fake network instead of the real one (see apps/web/ENV.md).',
+      );
+    }
     cy.task('fakeNetwork:start');
   });
 

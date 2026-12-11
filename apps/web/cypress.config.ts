@@ -42,6 +42,7 @@ export default defineConfig({
       e2eTestEmail: process.env.E2E_TEST_EMAIL,
       e2eTestPassword: process.env.E2E_TEST_PASSWORD,
       captureUiScreenshots: shouldCaptureUiScreenshots(process.env),
+      fakeNetworks: process.env.E2E_FAKE_NETWORKS === '1',
       codeCoverage: {
         url: '/api/coverage',
         include: [

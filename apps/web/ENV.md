@@ -87,4 +87,6 @@ Nothing here substitutes for a real-network run. Proving that the networks accep
 - Facebook: a test Page with a page access token, and Meta approval for scheduled publishing, inside the 10 minute to 6 month window.
 - Fanvue: a test creator account with an OAuth token.
 
+To run it locally, start the app and Cypress with `E2E_FAKE_NETWORKS=1`, `E2E_FAKE_NETWORKS_PORT=3457` and `NODE_ENV=test`, or with `SCHEDULER_ENABLED=false` and a `next dev`, which is not production either. The spec refuses to start when the flag is missing, so a run can never fall back to the real network hosts.
+
 Until those test accounts exist, this spec asserts our request shape only, never a real publish.
