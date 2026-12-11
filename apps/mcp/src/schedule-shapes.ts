@@ -102,6 +102,17 @@ export const RetrySlotShape = {
 
 export const RetrySlotSchema = z.object(RetrySlotShape);
 
+export const RetrySlotDispatchShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The ready or publishing slot whose wake-up is missing. Setting it again succeeds when the wake-up service answers; a slot whose status has no wake-up is refused.',
+    ),
+};
+
+export const RetrySlotDispatchSchema = z.object(RetrySlotDispatchShape);
+
 export const ReplaceSlotMediaShape = {
   slotId: z
     .string()

@@ -1,3 +1,4 @@
+import { callSignalFetch } from '@/lib/call-signal';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { publishThreespeakVideo, THREESPEAK_VIDEO_MAX_BYTES } from '@/lib/threespeak';
@@ -24,6 +25,7 @@ function rejected(error: string): ThreespeakUploadResponse {
 export async function handleThreespeakUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<ThreespeakUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'threespeakAccountIds');
   const captionRaw = formData.get('caption');
@@ -59,14 +61,17 @@ export async function handleThreespeakUpload(
         continue;
       }
 
-      const published = await publishThreespeakVideo({
-        username,
-        postingKey,
-        video: buffer,
-        filename: rawFile.name,
-        contentType,
-        caption,
-      });
+      const published = await publishThreespeakVideo(
+        {
+          username,
+          postingKey,
+          video: buffer,
+          filename: rawFile.name,
+          contentType,
+          caption,
+        },
+        callSignalFetch(signal),
+      );
 
       await touchSocialAccount(supabase, ownerUserId, '3speak', accountId);
       results.push({

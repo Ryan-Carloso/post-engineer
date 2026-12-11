@@ -104,8 +104,8 @@ describe('alarm delivery', () => {
     expect(entry.state.storage.deleteAlarmCalls).toBe(0);
   });
 
-  it.each([400, 401, 403, 404])('treats %i as permanent: cleared and no retry', async (status) => {
-    const { calls, fetchImpl } = scripted([status]);
+  it('treats a 400 as permanent: cleared and no retry', async () => {
+    const { calls, fetchImpl } = scripted([400]);
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     await entry.wakeup.alarm();
@@ -113,6 +113,17 @@ describe('alarm delivery', () => {
     expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3 });
     expect(entry.state.storage.setAlarmCalls).toEqual([AT]);
     expect(errors).toHaveBeenCalled();
+  });
+
+  it.each([401, 403, 404])('arms the 30 s retry after a %i so the fire is not dropped', async (status) => {
+    const { calls, fetchImpl } = scripted([status]);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
+    await entry.wakeup.alarm();
+    expect(calls).toHaveLength(1);
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: 1 });
+    expect(entry.state.storage.setAlarmCalls).toEqual([AT, AT + RETRY_BACKOFF_MS[0]]);
+    expect(entry.state.storage.deleteAlarmCalls).toBe(0);
   });
 });
 

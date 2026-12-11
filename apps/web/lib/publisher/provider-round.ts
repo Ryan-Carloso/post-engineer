@@ -3,7 +3,7 @@ import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
-import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
+import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
 import {
   ledgerIntentsOf,
@@ -11,14 +11,14 @@ import {
   renewParkedClaims,
   type RenewLedger,
 } from '@/lib/publisher/round-ledger';
-import type { LedgerClaimIntents } from '@/lib/upload/ledger-contract';
 import { settleSeededOutcomes } from '@/lib/native/seed';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
-import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import {
   blankOutcome,
+  continueOutcome,
   exhaustOutcome,
   failOutcome,
   indexOutcomes,
@@ -33,6 +33,7 @@ import {
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
+import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
@@ -44,8 +45,8 @@ import type {
   PublishWait,
   SlotMedia,
 } from '@/lib/publisher/publish-accounts';
-import { parsePendingRemote, PUBLISH_PROCESSING_CODE, type PublishCall } from '@/lib/upload/remote-work';
-import type { PendingUpload, UploadHop } from '@/lib/upload/resumable/hop';
+import { parsePendingRemote, PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import type { PendingUpload } from '@/lib/upload/resumable/hop';
 
 export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
 
@@ -85,6 +86,7 @@ interface TargetContext {
   thumbnailUnavailable: boolean;
   native: NativeUploadTarget | undefined;
   now: Date;
+  deadlineCut: boolean;
 }
 
 function completeTarget(
@@ -115,6 +117,9 @@ function finishOutcome(
   failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
+  if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {
+    continueOutcome(outcome, context.now);
+  }
 }
 
 function settleOutcome(
@@ -143,11 +148,12 @@ function settleResponse(
   provider: string,
   now: Date,
   native: NativeUploadTarget | undefined,
+  deadlineCut: boolean,
 ): void {
   const targets = targetsFromResults(startedIds, response.results);
   const parked = new Map<string, PendingUpload>();
   if (response.pending !== undefined) for (const item of response.pending) parked.set(item.accountId, item);
-  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked };
+  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked, deadlineCut };
   for (const outcome of started) settleOutcome(outcome, targets.get(outcome.accountId), context);
 }
 
@@ -197,55 +203,6 @@ function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | 
 
 function processingRemote(source: Record<string, unknown>): ReturnType<typeof parsePendingRemote> {
   return source.errorCode === PUBLISH_PROCESSING_CODE ? parsePendingRemote(source.pendingRemote) : null;
-}
-
-function waitsFor(
-  wait: PublishWait,
-  started: AccountOutcome[],
-  persist: PersistOutcomes,
-  outcomes: AccountOutcome[],
-): { call: PublishCall; hop: UploadHop } {
-  const byAccount = new Map(started.map((outcome) => [outcome.accountId, outcome]));
-  const states: Record<string, NonNullable<AccountOutcome['uploadState']>> = {};
-  for (const outcome of started) if (outcome.uploadState !== undefined) states[outcome.accountId] = outcome.uploadState;
-  return {
-    call: {
-      signal: wait.signal,
-      resumeFor: (accountId) => byAccount.get(accountId)?.pendingRemote ?? null,
-      remember: async (accountId, remote) => {
-        const outcome = byAccount.get(accountId);
-        if (outcome === undefined) return;
-        outcome.pendingRemote = remote;
-        await persist(outcomes, {});
-      },
-    },
-    hop: { deadline: wait.deadline, states },
-  };
-}
-
-function timedOut(limitMs: number): PublishContentRejected {
-  const error = `publish timed out after ${limitMs >= 60_000 ? Math.round(limitMs / 60_000) + ' minutes' : Math.round(limitMs / 1000) + ' seconds'}`;
-  return { ok: false, status: 504, errorCode: 'transient', error, cause: new Error(error) };
-}
-
-function callLimitMs(input: PublishContentInput, now: Date): number {
-  const deadline = input.waits?.hop?.deadline;
-  if (!(deadline instanceof Date)) return PUBLISH_CALL_TIMEOUT_MS;
-  const grace = WAKEUP_CALL_DEADLINE_MS - WAKEUP_WORK_BUDGET_MS;
-  return Math.max(1_000, deadline.getTime() + grace - now.getTime());
-}
-
-async function publishWithTimeout(publish: PublishFn, input: PublishContentInput, now: Date): Promise<PublishContentResult> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const limitMs = callLimitMs(input, now);
-  const deadline = new Promise<PublishContentResult>((resolve) => {
-    timer = setTimeout(() => resolve(timedOut(limitMs)), limitMs);
-  });
-  try {
-    return await Promise.race([publish(input), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
@@ -323,24 +280,42 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
   }
 }
 
-async function callProvider(round: ProviderRound, plan: ProviderPlan, form: FormData, started: AccountOutcome[]): Promise<PublishContentResult> {
-  const { slot, publish, logId, clock } = round;
-  const waits = round.wait === undefined ? undefined : waitsFor(round.wait, started, round.persistOutcomes, slot.outcomes);
-  const owner = slot.userId === null ? slot.schedule.userId : slot.userId;
-  const ledgerIntents: LedgerClaimIntents = ledgerIntentsOf(started);
-  return publishWithTimeout(publish, {
-    provider: plan.provider,
-    userId: owner === null ? '' : owner,
-    formData: form,
-    scopeKeyRaw: round.scopeKey,
-    logId,
-    startTime: Date.now(),
-    ...(waits === undefined ? {} : { waits }),
-    ...(Object.keys(ledgerIntents).length === 0 ? {} : { ledgerIntents }),
-  }, clock());
+function budgetSpent(round: ProviderRound): boolean {
+  if (round.wait === undefined) return false;
+  return round.clock().getTime() >= round.wait.deadline.getTime();
 }
 
-export async function runProviderRound(round: ProviderRound, provider: string): Promise<void> {
+function deadlineRetry(
+  round: ProviderRound,
+  result?: PublishContentResult | CallDeadlineExpired,
+): boolean {
+  if (result !== undefined) {
+    if (deadlineExpired(result)) return true;
+    if (result.ok) return false;
+  }
+  return round.wait !== undefined && round.wait.signal.aborted;
+}
+
+async function noteCutCall(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<void> {
+  logger.warn('[publisher] the invocation deadline cut a provider call short; the account continues in the next hop', {
+    slotId: round.slot.id,
+    provider,
+  });
+  await noteDeadline(round, started);
+}
+
+function noteDeadline(round: ProviderRound, started: AccountOutcome[]): Promise<void> {
+  for (const outcome of started) continueOutcome(outcome, round.clock());
+  round.result.budgetExhausted = true;
+  return round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
+}
+
+interface RoundStart {
+  pending: string[];
+  nativePlan: NativePlan | null;
+}
+
+async function startRound(round: ProviderRound, provider: string): Promise<RoundStart | null> {
   const { slot, media, clock } = round;
   const nativePlan = round.native === undefined ? null : nativePlanOf(slot, provider, clock());
   const pending = pendingAccounts({
@@ -354,9 +329,47 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   });
   const settled = settleSeededOutcomes(slot.outcomes, provider, new Set(pending));
   if (settled && pending.length === 0) await round.persistOutcomes(slot.outcomes, {});
-  if (pending.length === 0) return;
+  if (pending.length === 0) return null;
+  if (budgetSpent(round)) {
+    round.result.budgetExhausted = true;
+    return null;
+  }
+  return { pending, nativePlan };
+}
 
-  const started = startAttempts({ slot, provider, pending, media, indexed: round.indexed, outcomes: slot.outcomes, legacySlot: round.legacySlot });
+async function noteCallFailure(
+  round: ProviderRound,
+  provider: string,
+  started: AccountOutcome[],
+  error: unknown,
+): Promise<void> {
+  if (deadlineRetry(round)) {
+    await noteDeadline(round, started);
+    return;
+  }
+  const message = errorMessageOf(error);
+  for (const outcome of started) failOutcome(outcome, message, null, round.clock());
+  round.result.providerFailures.push({ provider, status: null, message });
+  round.noteError(message);
+  logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
+  await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
+}
+
+export async function runProviderRound(round: ProviderRound, provider: string): Promise<void> {
+  const { slot, media, clock } = round;
+  const start = await startRound(round, provider);
+  if (start === null) return;
+  const nativePlan = start.nativePlan;
+
+  const started = startAttempts({
+    slot,
+    provider,
+    pending: start.pending,
+    media,
+    indexed: round.indexed,
+    outcomes: slot.outcomes,
+    legacySlot: round.legacySlot,
+  });
   if (started.length === 0) return;
 
   await round.persistOutcomes(slot.outcomes, {
@@ -372,16 +385,21 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
   const nativeTarget = nativeTargetFor(slot, nativePlan);
   if (nativeTarget !== undefined) form.append('publishAt', nativeTarget.publishAt.toISOString());
-  let publishResult: PublishContentResult;
+  let publishResult: PublishContentResult | CallDeadlineExpired;
   try {
-    publishResult = await callProvider(round, plan, form, started);
+    publishResult = await callProvider({ ...round, ledgerIntents: ledgerIntentsOf(started) }, plan, form, started);
   } catch (error) {
-    const message = errorMessageOf(error);
-    for (const outcome of started) failOutcome(outcome, message, null, clock());
-    round.result.providerFailures.push({ provider, status: null, message });
-    round.noteError(message);
-    logger.error('[publisher] publish call threw', error, { slotId: slot.id, provider });
-    await round.persistOutcomes(slot.outcomes, { publish_attempts: maxAttemptsOf(slot.outcomes) });
+    await noteCallFailure(round, provider, started, error);
+    return;
+  }
+
+  if (deadlineExpired(publishResult)) {
+    await noteCutCall(round, provider, started);
+    return;
+  }
+
+  if (!publishResult.ok && deadlineRetry(round)) {
+    await noteCutCall(round, provider, started);
     return;
   }
 
@@ -404,6 +422,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       provider,
       clock(),
       nativeTarget,
+      round.wait !== undefined && round.wait.signal.aborted,
     );
     rememberLedgerClaims(started, publishResult.ledgerClaims);
   }

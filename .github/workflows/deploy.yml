@@ -43,3 +43,16 @@ jobs:
           supabase link --project-ref "$SUPABASE_PROJECT_ID" --password "$SUPABASE_DB_PASSWORD"
           supabase db push --yes --linked --include-all
           echo "production migrations up to date"
+
+      - name: Check the production schema matches the code
+        env:
+          SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
+          SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${SUPABASE_PROJECT_ID:?SUPABASE_PROJECT_ID secret is not set}"
+          : "${SUPABASE_DB_PASSWORD:?SUPABASE_DB_PASSWORD secret is not set}"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client
+          export SUPABASE_DB_URL="postgresql://postgres:${SUPABASE_DB_PASSWORD}@db.${SUPABASE_PROJECT_ID}.supabase.co:5432/postgres"
+          node .github/scripts/schema-drift/check.mjs

@@ -250,8 +250,12 @@ export async function stepUpload<S, R>(
   return upload.continue(await upload.start(bytes), bytes, deadline);
 }
 
-export async function uploadToCompletion<S, R>(upload: ResumableUpload<S, R>, bytes: Uint8Array): Promise<R> {
-  const step = await stepUpload(upload, undefined, bytes);
+export async function uploadToCompletion<S, R>(
+  upload: ResumableUpload<S, R>,
+  bytes: Uint8Array,
+  deadline?: UploadDeadline,
+): Promise<R> {
+  const step = await stepUpload(upload, undefined, bytes, deadline);
   if (!step.done) throw new Error('upload stopped before it finished without a deadline');
   return step.result;
 }

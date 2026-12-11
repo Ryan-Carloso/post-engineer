@@ -35,6 +35,7 @@ export interface LinkedinUploadResponse {
 export async function handleLinkedinUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<LinkedinUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'linkedinAccountIds');
   const firstComment = readFirstCommentField(formData);
@@ -88,15 +89,15 @@ export async function handleLinkedinUpload(
       const ownerUrn = isOrganization ? accountId : `urn:li:person:${accountId}`;
       let mediaUrn: string;
       if (isImage) {
-        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer);
+        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer, signal);
       } else {
         const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
-        mediaUrn = (await uploadToCompletion(upload, buffer)).video;
+        mediaUrn = (await uploadToCompletion(upload, buffer, signal)).video;
       }
 
       const postId = isOrganization
-        ? await createLinkedInOrganizationPost(accessToken, accountId, mediaUrn, captionRaw.trim())
-        : await createLinkedInMemberPost(accessToken, accountId, mediaUrn, captionRaw.trim());
+        ? await createLinkedInOrganizationPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal)
+        : await createLinkedInMemberPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal);
 
       await touchSocialAccount(supabase, ownerUserId, 'linkedin', accountId);
       results.push({

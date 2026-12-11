@@ -266,6 +266,17 @@ export const retrySlot = defineEndpoint({
   response: RetrySlotResponseSchema,
 });
 
+const RetrySlotDispatchResponseSchema = z.object({
+  success: z.boolean(),
+  scheduled: z.boolean(),
+});
+
+export const retrySlotDispatch = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/dispatch',
+  response: RetrySlotDispatchResponseSchema,
+});
+
 export const replaceSlotMedia = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/replace-media',

@@ -41,6 +41,7 @@ import { DescriptionSection } from './description-section';
 import { resolvePublishEmbed, youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { DetailSkeleton } from './detail-skeleton';
 import { NativeAccountsSection } from './native-accounts-section';
+import { DispatchNotice } from './dispatch-notice';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -346,6 +347,7 @@ export const SlotDetail = ({
   };
 
   const mediaNode = slotMediaNode(slot, publishLinks);
+  const dispatchNode = slot.dispatch?.scheduled === false ? <DispatchNotice slotId={slot.id} /> : null;
   const failureNode = (
     <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
   );
@@ -420,6 +422,7 @@ export const SlotDetail = ({
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <div className="min-w-0" data-testid="detail-main-column">
           {mediaNode}
+          {dispatchNode}
           {(!editing || slot.status === 'expired') && failureNode}
           {captionNode}
         </div>

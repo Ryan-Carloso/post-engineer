@@ -21,12 +21,14 @@ import {
   nativeSyncDeps,
 } from '@/lib/native/sync-store';
 import type { NativeNetwork } from '@/lib/native/types';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 export interface NativeEditRequest {
   slotAt?: string;
   title?: string;
   description?: string;
+  thumbnail?: YoutubeThumbnail;
 }
 
 function nativeEditOf(request: NativeEditRequest): NativeSyncEdit {
@@ -34,7 +36,17 @@ function nativeEditOf(request: NativeEditRequest): NativeSyncEdit {
     ...(request.slotAt === undefined ? {} : { slotAt: request.slotAt }),
     ...(request.title === undefined ? {} : { title: request.title }),
     ...(request.description === undefined ? {} : { description: request.description }),
+    ...(request.thumbnail === undefined ? {} : { thumbnail: request.thumbnail }),
   };
+}
+
+function editsSomething(edit: NativeSyncEdit): boolean {
+  return (
+    edit.slotAt !== undefined ||
+    edit.title !== undefined ||
+    edit.description !== undefined ||
+    edit.thumbnail !== undefined
+  );
 }
 
 export function nativeRefusalResponse(route: string, refusal: NativeRefusal): NextResponse {
@@ -52,7 +64,7 @@ export async function syncNativeOnEdit(
   request: NativeEditRequest,
 ): Promise<NextResponse | null> {
   const edit = nativeEditOf(request);
-  if (edit.slotAt === undefined && edit.title === undefined && edit.description === undefined) return null;
+  if (!editsSomething(edit)) return null;
   const slot = await loadNativeSyncSlot(createSupabaseServiceClient(), slotId, userId);
   if (slot === null) return null;
   const result = await syncNativeEdit({ slot, edit }, nativeSyncDeps());

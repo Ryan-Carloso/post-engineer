@@ -556,6 +556,14 @@
       }
     }
   ],
+  "schedules.retry_dispatch": [
+    {
+      "args": {
+        "action": "retry_dispatch",
+        "slotId": "sl1"
+      }
+    }
+  ],
   "schedules.retry_slot": [
     {
       "args": {

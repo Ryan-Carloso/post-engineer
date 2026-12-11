@@ -700,6 +700,7 @@ describe('slot tools', () => {
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
     retrySlot: vi.fn(),
+    retrySlotDispatch: vi.fn(),
     replaceSlotMedia: vi.fn(),
     resyncNativeSlot: vi.fn(),
   } as unknown as PostEngineerClient;
@@ -907,6 +908,25 @@ describe('slot tools', () => {
     expect(textOf(response)).toContain('media of this post expired');
   });
 
+  it('handleRetrySlotDispatch sets the missing wake-up again', async () => {
+    const { handleRetrySlotDispatch } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlotDispatch).mockResolvedValue({ success: true, scheduled: true });
+
+    const response = await handleRetrySlotDispatch(mockClient, { slotId: 'slot-1' });
+    expect(mockClient.retrySlotDispatch).toHaveBeenCalledWith('slot-1');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('Slot slot-1 is scheduled again');
+  });
+
+  it('handleRetrySlotDispatch surfaces a wake-up service failure as a tool error', async () => {
+    const { handleRetrySlotDispatch } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlotDispatch).mockRejectedValue(new Error('Could not set the wake-up.'));
+
+    const response = await handleRetrySlotDispatch(mockClient, { slotId: 'slot-1' });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('Could not set the wake-up.');
+  });
+
   it('handleReplaceSlotMedia binds the new upload and queues the slot again', async () => {
     const { handleReplaceSlotMedia } = await import('../tools.js');
     vi.mocked(mockClient.replaceSlotMedia).mockResolvedValue({ success: true, status: 'ready' });
@@ -930,6 +950,13 @@ describe('slot tools', () => {
     const { RetrySlotSchema } = await import('../tools.js');
     expect(RetrySlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
     expect(RetrySlotSchema.safeParse({ slotId: '' }).success).toBe(false);
+  });
+
+  it('RetrySlotDispatchSchema requires a non-empty slotId', async () => {
+    const { RetrySlotDispatchSchema } = await import('../tools.js');
+    expect(RetrySlotDispatchSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+    expect(RetrySlotDispatchSchema.safeParse({ slotId: '' }).success).toBe(false);
+    expect(RetrySlotDispatchSchema.safeParse({}).success).toBe(false);
   });
 
   it('ReplaceSlotMediaSchema requires a slotId and an uploadId', async () => {

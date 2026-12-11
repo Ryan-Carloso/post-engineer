@@ -8,6 +8,7 @@ export const UNKNOWN_NETWORK: FakeCallNetwork = 'unknown';
 
 export function networkOfPath(path: string): FakeCallNetwork {
   if (path.startsWith('/youtube/v3/')) return 'youtube';
+  if (path.startsWith('/upload/youtube/v3/')) return 'youtube';
   if (path.startsWith('/graph/') || path.startsWith('/graph-video/')) return 'facebook';
   if (path.startsWith('/fanvue/')) return 'fanvue';
   return UNKNOWN_NETWORK;

@@ -44,6 +44,7 @@ function mediaOf(file: File): { kind: MediaKind; field: string } | null {
 export async function handleTelegramUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<TelegramUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'telegramAccountIds');
   const firstComment = readFirstCommentField(formData);
@@ -86,6 +87,7 @@ export async function handleTelegramUpload(
         file: new Blob([buffer], { type: rawFile.type }),
         filename: rawFile.name === '' ? 'file' : rawFile.name,
         caption,
+        signal,
       });
       await touchSocialAccount(supabase, ownerUserId, 'telegram', accountId);
       const url = telegramPostUrl(username, published.messageId);

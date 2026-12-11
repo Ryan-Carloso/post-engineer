@@ -49,6 +49,7 @@ export interface AccountPublishResult {
   maxAttempts: number;
   anyRetrying: boolean;
   anyPublished: boolean;
+  budgetExhausted: boolean;
   newUserNotices: string[];
   providerFailures: ProviderFailure[];
   failureReason: string;
@@ -144,6 +145,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     maxAttempts: 0,
     anyRetrying: false,
     anyPublished: false,
+    budgetExhausted: false,
     newUserNotices: [],
     providerFailures: [],
     failureReason: '',
@@ -185,6 +187,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
 
   for (const provider of providerOrder(slot.schedule.providers, input.wait !== undefined)) {
     await runProviderRound(round, provider);
+    if (result.budgetExhausted) break;
   }
 
   summarize(result, alreadyUser);

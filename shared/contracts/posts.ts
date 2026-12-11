@@ -46,6 +46,10 @@ export const SlotMediaSchema = z.object({
   contentType: z.string().nullable(),
 });
 
+const SlotDispatchSchema = z.object({
+  scheduled: z.boolean(),
+});
+
 const SlotPostSchema = z.object({
   id: z.string(),
   scheduleId: z.string(),
@@ -63,6 +67,7 @@ const SlotPostSchema = z.object({
   media: SlotMediaSchema.nullable().optional(),
   customThumbnailUrl: z.string().nullable().optional(),
   retry: z.enum(['available', 'media_expired']).nullable(),
+  dispatch: SlotDispatchSchema.optional(),
 });
 
 const SlotScheduleSchema = z.object({
