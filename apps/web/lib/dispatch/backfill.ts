@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AlarmDeps, AlarmSyncResult } from '@/lib/dispatch/alarm-sync';
 import { createSlotDispatchStore } from '@/lib/dispatch/dispatch';
+import { createNativeSeedStore } from '@/lib/native/seed-wiring';
+import { seedNativeSlotWith } from '@/lib/native/seed';
 import { syncMediaExpiryWith } from '@/lib/dispatch/media-expiry';
 import { syncMetricsAlarmWith, type MetricsAlarmResult } from '@/lib/dispatch/metrics-dispatch';
 import { syncSlotDispatchWith, type SlotDispatchResult } from '@/lib/dispatch/slot-dispatch';
@@ -114,18 +116,30 @@ async function runMetrics(deps: BackfillDeps, options: BackfillOptions): Promise
   return runPhase(deps, options, 'metrics', batches, (row) => syncMetricsAlarmWith(alarmDeps, String(row.id)));
 }
 
+async function seedNativeSlot(deps: BackfillDeps, native: ReturnType<typeof createNativeSeedStore>, slotId: string): Promise<void> {
+  try {
+    await seedNativeSlotWith({ store: native, clock: deps.clock }, slotId);
+  } catch (error) {
+    deps.log(`slots: native upload step not seeded for ${slotId}: ${error instanceof Error ? error.message : 'unknown error'}`);
+  }
+}
+
 export async function runDispatchBackfill(deps: BackfillDeps, options: BackfillOptions): Promise<BackfillReport> {
   const { supabase } = deps;
   const read = (phase: BackfillPhase, table: string, columns: string, narrow: (query: Filterable) => Filterable) =>
     pages((afterId, limit) => narrow(byId(supabase, table, columns)(afterId, limit)), options.batchSize, phase);
   const slotDeps = { store: createSlotDispatchStore(supabase), wakeup: deps.wakeup, clock: deps.clock, logger: deps.logger };
+  const native = createNativeSeedStore(supabase);
 
   const slots = await runPhase(
     deps,
     options,
     'slots',
     read('slots', 'scheduled_posts', 'id', (query) => query.in('status', ['ready', 'publishing'])),
-    (row) => syncSlotDispatchWith(slotDeps, String(row.id)),
+    async (row) => {
+      await seedNativeSlot(deps, native, String(row.id));
+      return syncSlotDispatchWith(slotDeps, String(row.id));
+    },
   );
   const uploads = await runPhase(
     deps,

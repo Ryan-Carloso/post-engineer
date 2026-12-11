@@ -12,6 +12,7 @@ const NOW = new Date('2030-01-01T10:00:00.000Z');
 function harness(overrides: Partial<ActivityHookStore> = {}, deps: Partial<ActivityHookDeps> = {}) {
   const store: ActivityHookStore = {
     claim: vi.fn(async () => true),
+    nativeSeedSlots: vi.fn(async () => []),
     rearmSlots: vi.fn(async () => ['slot-1', 'slot-2']),
     tokenAccounts: vi.fn(async () => [{ id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z' }]),
     metricsAlarmStale: vi.fn(async () => true),
@@ -20,6 +21,7 @@ function harness(overrides: Partial<ActivityHookStore> = {}, deps: Partial<Activ
   const warn = vi.fn();
   const full: ActivityHookDeps = {
     store,
+    seedNative: vi.fn(async (ids: readonly string[]) => ids.map(() => 'seeded')),
     syncSlots: vi.fn(async (ids: readonly string[]) => ids.map(() => 'scheduled')),
     syncToken: vi.fn(async () => 'scheduled'),
     syncMetrics: vi.fn(async () => 'scheduled'),
@@ -63,6 +65,38 @@ describe('runActivityHookWith', () => {
   it('counts only the slots whose alarm was set or cancelled', async () => {
     const h = harness({}, { syncSlots: vi.fn(async () => ['scheduled', 'failed', 'cancelled']) });
     expect((await runActivityHookWith(h.deps, USER)).slots).toBe(2);
+  });
+
+  it('seeds the native upload step of ready slots before it re-arms them', async () => {
+    const h = harness({
+      nativeSeedSlots: vi.fn(async () => ['slot-1', 'slot-2']),
+      rearmSlots: vi.fn(async () => ['slot-1']),
+    });
+    const report = await runActivityHookWith(h.deps, USER);
+
+    expect(h.store.nativeSeedSlots).toHaveBeenCalledWith(USER, NOW);
+    expect(h.deps.seedNative).toHaveBeenCalledWith(['slot-1', 'slot-2']);
+    expect(vi.mocked(h.store.nativeSeedSlots).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(h.store.rearmSlots).mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(report.native).toBe(2);
+    expect(report.slots).toBe(1);
+  });
+
+  it('counts only the slots where the upload step was written', async () => {
+    const h = harness(
+      { nativeSeedSlots: vi.fn(async () => ['slot-1', 'slot-2', 'slot-3']) },
+      { seedNative: vi.fn(async () => ['seeded', 'unchanged', 'failed']) },
+    );
+
+    expect((await runActivityHookWith(h.deps, USER)).native).toBe(1);
+  });
+
+  it('calls no native seed when the user has no ready slot', async () => {
+    const h = harness({ nativeSeedSlots: vi.fn(async () => []) });
+
+    expect((await runActivityHookWith(h.deps, USER)).native).toBe(0);
+    expect(h.deps.seedNative).not.toHaveBeenCalled();
   });
 
   it('sets every Instagram and Threads token alarm again from its stored expiry', async () => {

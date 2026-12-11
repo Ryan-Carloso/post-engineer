@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const client = vi.hoisted(() => ({ current: null as unknown }));
+
+vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => client.current }));
+vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
+
+import { fakeSupabase, uuid } from '@/lib/dispatch/__tests__/backfill-fake';
+import { logger } from '@/lib/logger';
+import { createNativeSeedStore, seedNativeSlot, seedNativeSlots } from '@/lib/native/seed-wiring';
+
+const SLOT_ID = uuid(1);
+const SCHEDULE_ID = uuid(2);
+const UPLOAD_ID = uuid(3);
+const SLOT_AT = '2026-12-14T12:00:00.000Z';
+
+type Row = Record<string, unknown>;
+
+function schedule(overrides: Row = {}): Row {
+  return {
+    id: SCHEDULE_ID,
+    providers: ['youtube', 'instagram'],
+    youtube_account_ids: ['yt-1'],
+    instagram_account_ids: ['ig-1'],
+    facebook_account_ids: [],
+    fanvue_account_ids: [],
+    ...overrides,
+  };
+}
+
+function slotRow(overrides: Row = {}): Row {
+  return {
+    id: SLOT_ID,
+    schedule_id: SCHEDULE_ID,
+    status: 'ready',
+    slot_at: SLOT_AT,
+    media_kind: 'upload',
+    media_ref: UPLOAD_ID,
+    publish_outcomes: [],
+    ...overrides,
+  };
+}
+
+function harness(slot: Row = slotRow(), upload: Row = { id: UPLOAD_ID, status: 'ready' }) {
+  const db = fakeSupabase({
+    tables: { scheduled_posts: [slot], schedules: [schedule()], video_uploads: [upload] },
+    rpc: () => ({ data: null, error: { message: 'no rpc expected' } }),
+  });
+  client.current = db.client;
+  return { slot, db };
+}
+
+describe('the native seed store', () => {
+  it('reads the slot, its accounts and the stored upload', async () => {
+    const { db } = harness();
+    const target = await createNativeSeedStore(db.client as never).readTarget(SLOT_ID);
+
+    expect(target?.slot).toMatchObject({ status: 'ready', slotAt: SLOT_AT, mediaKind: 'upload', mediaStored: true });
+    expect(target?.accounts).toEqual([
+      { provider: 'youtube', accountId: 'yt-1' },
+      { provider: 'instagram', accountId: 'ig-1' },
+    ]);
+  });
+
+  it('reports media that is still uploading as not stored', async () => {
+    const { db } = harness(slotRow(), { id: UPLOAD_ID, status: 'pending' });
+    const target = await createNativeSeedStore(db.client as never).readTarget(SLOT_ID);
+
+    expect(target?.slot.mediaStored).toBe(false);
+  });
+
+  it('returns null for a slot that is gone', async () => {
+    const { db } = harness(slotRow({ id: uuid(9) }));
+
+    expect(await createNativeSeedStore(db.client as never).readTarget(SLOT_ID)).toBeNull();
+  });
+
+  it('appends the seeded outcome to the ones the slot already carries', async () => {
+    const stored = { provider: 'instagram', accountId: 'ig-1', video: 'image.jpg', status: 'retrying' };
+    const slot = slotRow({ publish_outcomes: [stored] });
+    const { db } = harness(slot);
+
+    await createNativeSeedStore(db.client as never).appendOutcomes(SLOT_ID, [
+      { provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload', attempts: 0, code: null, requiresUser: false, notice: null, error: null, retryAt: null },
+    ]);
+
+    expect(slot.publish_outcomes).toEqual([
+      stored,
+      { provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload', attempts: 0, code: null, requiresUser: false, notice: null, error: null, retryAt: null },
+    ]);
+  });
+});
+
+describe('seedNativeSlot', () => {
+  beforeEach(() => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.clearAllMocks();
+  });
+
+  it('seeds the native upload step and leaves the alarm account alone', async () => {
+    const { slot } = harness();
+
+    expect(await seedNativeSlot(SLOT_ID)).toBe('seeded');
+    const written = slot.publish_outcomes as Array<Record<string, unknown>>;
+    expect(written).toHaveLength(1);
+    expect(written[0]).toMatchObject({ provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload' });
+    expect(Date.parse(String(written[0]?.nextEventAt))).toBeLessThanOrEqual(Date.now());
+    expect(Date.parse(String(written[0]?.nextEventAt))).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it('does nothing for a slot that waits for approval', async () => {
+    const { slot } = harness(slotRow({ status: 'awaiting_approval' }));
+
+    expect(await seedNativeSlot(SLOT_ID)).toBe('unchanged');
+    expect(slot.publish_outcomes).toEqual([]);
+  });
+
+  it('is safe to run again', async () => {
+    const { slot } = harness();
+
+    expect(await seedNativeSlot(SLOT_ID)).toBe('seeded');
+    const afterFirst = JSON.parse(JSON.stringify(slot.publish_outcomes));
+    expect(await seedNativeSlot(SLOT_ID)).toBe('unchanged');
+    expect(slot.publish_outcomes).toEqual(afterFirst);
+  });
+
+  it('does nothing without the wake-up dispatch, which has no alarm to set', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'interval');
+    const { slot } = harness();
+
+    expect(await seedNativeSlot(SLOT_ID)).toBe('skipped');
+    expect(slot.publish_outcomes).toEqual([]);
+  });
+
+  it('reports a failed write instead of failing the request that made the slot publishable', async () => {
+    const { db } = harness();
+    db.client.from = vi.fn(() => {
+      throw new Error('scheduled_posts is down');
+    }) as never;
+
+    expect(await seedNativeSlot(SLOT_ID)).toBe('failed');
+    expect(logger.warn).toHaveBeenCalledWith(expect.stringContaining('[native]'), expect.objectContaining({ slotId: SLOT_ID }));
+  });
+
+  it('seeds a batch of slots once each', async () => {
+    const { slot } = harness();
+
+    expect(await seedNativeSlots([SLOT_ID, SLOT_ID])).toEqual(['seeded']);
+    expect(slot.publish_outcomes).toHaveLength(1);
+  });
+});

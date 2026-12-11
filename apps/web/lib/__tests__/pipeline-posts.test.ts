@@ -11,6 +11,8 @@ vi.mock('@/lib/storage/r2-objects', () => ({
 
 const syncSlotDispatch = vi.hoisted(() => vi.fn(async (_slotId: string) => 'scheduled'));
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch }));
+const seedNativeSlot = vi.hoisted(() => vi.fn(async (_slotId: string) => 'seeded'));
+vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot }));
 
 import {
   createPipelinePost,
@@ -846,6 +848,33 @@ describe('updatePipelinePost transitions', () => {
     if (!result.ok) return;
     expect(result.value.status).toBe('ready');
     expect(store.scheduled_posts[0]?.status).toBe('ready');
+    expect(syncSlotDispatch).toHaveBeenCalledWith('post-1');
+  });
+
+  it('seeds the native upload step of a queued pipeline post before its alarm', async () => {
+    const store = tables();
+    seedNativeSlot.mockClear();
+    syncSlotDispatch.mockClear();
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(seedNativeSlot).toHaveBeenCalledWith('post-1');
+    expect(seedNativeSlot.mock.invocationCallOrder[0]).toBeLessThan(
+      syncSlotDispatch.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('seeds nothing while the post waits for approval', async () => {
+    const store = tables();
+    seedNativeSlot.mockClear();
+    const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(seedNativeSlot).not.toHaveBeenCalled();
     expect(syncSlotDispatch).toHaveBeenCalledWith('post-1');
   });
 

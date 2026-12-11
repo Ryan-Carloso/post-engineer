@@ -28,6 +28,7 @@ export interface DirectSlotDeps {
   store: VideoUploadStore;
   storage: VideoUploadStorage;
   syncDispatch: (slotId: string) => Promise<unknown>;
+  seedNative: (slotId: string) => Promise<unknown>;
   clock: () => Date;
   newId: () => string;
 }
@@ -190,6 +191,7 @@ export async function queueDirectPublish(
   const scheduleId = deps.newId();
   await insertSchedule(deps, userId, input, scheduleId, slotAt);
   const slotId = await insertSlot(deps, userId, input, row, scheduleId, slotAt, text);
+  await deps.seedNative(slotId);
   await syncDispatchQuietly(deps, slotId, logId);
   logger.info('[publish-by-id] slot queued', { logId, metadata: { slotId, uploadId: row.id, provider: input.provider } });
   return { id: slotId, slotAt, status: 'ready' };

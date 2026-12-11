@@ -1,6 +1,12 @@
 import { runAfterResponse } from '@/lib/after-response';
 import { logger } from '@/lib/logger';
-import { BINDING_RETRY_DELAY_SECONDS, SLOT_FAILED, SLOT_PUBLISHED, SLOT_PUBLISHING } from '@/lib/publisher/constants';
+import {
+  BINDING_RETRY_DELAY_SECONDS,
+  SLOT_FAILED,
+  SLOT_PUBLISHED,
+  SLOT_PUBLISHING,
+  SLOT_READY,
+} from '@/lib/publisher/constants';
 import {
   partialFailureProperties,
   providerFailedProperties,
@@ -15,6 +21,7 @@ import {
 } from '@/lib/publisher/existing-media';
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
+import { isSeededOutcome } from '@/lib/native/seed';
 import { nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
@@ -209,6 +216,18 @@ async function holdSlot(
   });
 }
 
+async function waitForPublishTime(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+): Promise<void> {
+  await deps.store.updateSlot(slot.id, {
+    status: SLOT_READY,
+    publish_not_before: null,
+    publish_outcomes: result.outcomes,
+  });
+}
+
 async function keepForRetry(
   deps: PublishSlotDeps,
   slot: PublishSlot,
@@ -314,6 +333,11 @@ async function publishResolvedSlot(
 
   if (nativeWaiting(result.outcomes)) {
     await holdSlot(deps, slot, result);
+    return false;
+  }
+
+  if (result.outcomes.some(isSeededOutcome)) {
+    await waitForPublishTime(deps, slot, result);
     return false;
   }
 

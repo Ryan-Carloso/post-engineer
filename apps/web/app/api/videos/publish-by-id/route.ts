@@ -12,6 +12,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { gateFailureExtra, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { parsePublishBody } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
@@ -83,6 +84,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
         store: createSupabaseVideoUploadStore(),
         storage: createVideoUploadStorage(),
         syncDispatch: syncSlotDispatch,
+        seedNative: seedNativeSlot,
         clock: () => new Date(),
         newId: randomUUID,
       },

@@ -44,6 +44,7 @@ import {
 import { replayAsapHold, scheduleAsapHold, type AsapSlotKind } from './asap-hold';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlots } from '@/lib/native/seed-wiring';
 import type { PublishExistingContext } from './context';
 import {
   checkPublishExistingSemantics,
@@ -140,6 +141,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   if (slotsError || inserted === null) {
     return rollbackSlotInsert(ctx, slotsError, media, scheduleId);
   }
+  await seedNativeSlots(toSlotSummaries(inserted).map((row) => row.id));
   await syncSlotsDispatch(toSlotSummaries(inserted).map((row) => row.id));
   trackApiEvent('publish_existing_scheduled', {
     userId,

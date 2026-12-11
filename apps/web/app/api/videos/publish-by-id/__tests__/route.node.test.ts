@@ -60,6 +60,7 @@ vi.mock('@/lib/videos/publish-uploaded', async () => {
 
 vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn(() => ({})) }));
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'interval') }));
+vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot: vi.fn(async () => 'seeded') }));
 vi.mock('../direct-slot', async () => {
   const { VideoUploadError } = await import('@/lib/videos/signed-upload');
   return {
@@ -77,6 +78,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { queueDirectPublish } from '../direct-slot';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import { assertAccessActive } from '@/lib/access';
@@ -120,6 +122,7 @@ describe('POST /api/videos/publish-by-id', () => {
     expect(call?.[1]).toBe('user-uuid-1');
     expect(call?.[2]).toMatchObject({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'] });
     expect(call?.[0].syncDispatch).toBe(syncSlotDispatch);
+    expect(call?.[0].seedNative).toBe(seedNativeSlot);
   });
 
   it('maps a consumed upload to 409', async () => {

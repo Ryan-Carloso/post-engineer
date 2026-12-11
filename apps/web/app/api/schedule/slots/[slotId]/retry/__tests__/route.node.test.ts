@@ -19,6 +19,9 @@ vi.mock('@/lib/dispatch/media-expiry', () => ({
 vi.mock('@/lib/dispatch/dispatch', () => ({
   syncSlotDispatch: vi.fn(async () => 'scheduled'),
 }));
+vi.mock('@/lib/native/seed-wiring', () => ({
+  seedNativeSlot: vi.fn(async () => 'seeded'),
+}));
 vi.mock('@/lib/access', () => ({
   assertAccessActive: vi.fn(async () => null),
 }));
@@ -31,6 +34,7 @@ import { POST } from '../route';
 import { logger } from '@/lib/logger';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { RetrySlotResponseSchema } from '@/lib/contracts/schedule';
 import { assertAccessActive } from '@/lib/access';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -122,6 +126,14 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
     expect(syncSlotDispatch).toHaveBeenCalledWith(SLOT_ID);
   });
 
+  it('seeds the native upload step before it sets the slot alarm', async () => {
+    expect((await retry()).status).toBe(200);
+
+    const seed = vi.mocked(seedNativeSlot);
+    expect(seed).toHaveBeenCalledWith(SLOT_ID);
+    expect(seed.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(syncSlotDispatch).mock.invocationCallOrder[0] ?? 0);
+  });
+
   it('moves no media alarm when the retry is refused', async () => {
     client = mockClient({ rpcResult: 'media_expired' });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
@@ -129,6 +141,7 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
     expect((await retry()).status).toBe(410);
     expect(syncSlotMediaExpiry).not.toHaveBeenCalled();
     expect(syncSlotDispatch).not.toHaveBeenCalled();
+    expect(seedNativeSlot).not.toHaveBeenCalled();
   });
 
   it('returns 409 naming the description and never requeues a legacy slot without one', async () => {
