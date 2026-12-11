@@ -3,13 +3,13 @@ import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
-import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
+import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
 import { settleSeededOutcomes } from '@/lib/native/seed';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
-import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import {
   blankOutcome,
   continueOutcome,
@@ -27,6 +27,7 @@ import {
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
+import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
 import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
@@ -38,8 +39,8 @@ import type {
   PublishWait,
   SlotMedia,
 } from '@/lib/publisher/publish-accounts';
-import { parsePendingRemote, PUBLISH_PROCESSING_CODE, type PublishCall } from '@/lib/upload/remote-work';
-import type { PendingUpload, UploadHop } from '@/lib/upload/resumable/hop';
+import { parsePendingRemote, PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import type { PendingUpload } from '@/lib/upload/resumable/hop';
 
 export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
 
@@ -197,68 +198,6 @@ function processingRemote(source: Record<string, unknown>): ReturnType<typeof pa
   return source.errorCode === PUBLISH_PROCESSING_CODE ? parsePendingRemote(source.pendingRemote) : null;
 }
 
-function waitsFor(
-  wait: PublishWait,
-  started: AccountOutcome[],
-  persist: PersistOutcomes,
-  outcomes: AccountOutcome[],
-): { call: PublishCall; hop: UploadHop; signal: AbortSignal } {
-  const byAccount = new Map(started.map((outcome) => [outcome.accountId, outcome]));
-  const states: Record<string, NonNullable<AccountOutcome['uploadState']>> = {};
-  for (const outcome of started) if (outcome.uploadState !== undefined) states[outcome.accountId] = outcome.uploadState;
-  return {
-    call: {
-      signal: wait.signal,
-      resumeFor: (accountId) => byAccount.get(accountId)?.pendingRemote ?? null,
-      remember: async (accountId, remote) => {
-        const outcome = byAccount.get(accountId);
-        if (outcome === undefined) return;
-        outcome.pendingRemote = remote;
-        await persist(outcomes, {});
-      },
-    },
-    hop: { deadline: wait.deadline, states },
-    signal: wait.signal,
-  };
-}
-
-interface CallDeadlineExpired {
-  deadlineExpired: true;
-}
-
-function timedOut(limitMs: number): PublishContentRejected {
-  const error = `publish timed out after ${limitMs >= 60_000 ? Math.round(limitMs / 60_000) + ' minutes' : Math.round(limitMs / 1000) + ' seconds'}`;
-  return { ok: false, status: 504, errorCode: 'transient', error, cause: new Error(error) };
-}
-
-function callLimit(input: PublishContentInput, now: Date): { limitMs: number; invocationDeadline: boolean } {
-  const deadline = input.waits?.hop?.deadline;
-  if (!(deadline instanceof Date)) return { limitMs: PUBLISH_CALL_TIMEOUT_MS, invocationDeadline: false };
-  const grace = WAKEUP_CALL_DEADLINE_MS - WAKEUP_WORK_BUDGET_MS;
-  return { limitMs: Math.max(1_000, deadline.getTime() + grace - now.getTime()), invocationDeadline: true };
-}
-
-function deadlineExpired(result: PublishContentResult | CallDeadlineExpired): result is CallDeadlineExpired {
-  return 'deadlineExpired' in result;
-}
-
-async function publishWithTimeout(
-  publish: PublishFn,
-  input: PublishContentInput,
-  now: Date,
-): Promise<PublishContentResult | CallDeadlineExpired> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const { limitMs, invocationDeadline } = callLimit(input, now);
-  const deadline = new Promise<PublishContentResult | CallDeadlineExpired>((resolve) => {
-    timer = setTimeout(() => resolve(invocationDeadline ? { deadlineExpired: true } : timedOut(limitMs)), limitMs);
-  });
-  try {
-    return await Promise.race([publish(input), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
 function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
   const warnings = outcome.warnings === undefined ? [] : outcome.warnings;
   if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
@@ -328,26 +267,6 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
     await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
     return null;
   }
-}
-
-async function callProvider(
-  round: ProviderRound,
-  plan: ProviderPlan,
-  form: FormData,
-  started: AccountOutcome[],
-): Promise<PublishContentResult | CallDeadlineExpired> {
-  const { slot, media, publish, logId, clock } = round;
-  const waits = round.wait === undefined ? undefined : waitsFor(round.wait, started, round.persistOutcomes, slot.outcomes);
-  const owner = slot.userId === null ? slot.schedule.userId : slot.userId;
-  return publishWithTimeout(publish, {
-    provider: plan.provider,
-    userId: owner === null ? '' : owner,
-    formData: form,
-    scopeKeyRaw: `slot:${slot.id}:video:${media.name}`,
-    logId,
-    startTime: Date.now(),
-    ...(waits === undefined ? {} : { waits }),
-  }, clock());
 }
 
 function budgetSpent(round: ProviderRound): boolean {
