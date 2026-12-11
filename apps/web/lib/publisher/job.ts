@@ -9,14 +9,16 @@ import { createOutageTracker, isConnectionFailure } from '@/lib/publisher/outage
 import { notifyPublishFailed, notifyPublishPartial, notifyThumbnailNotApplied } from '@/lib/publisher/owner-mail';
 import { failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { runPublishDue } from '@/lib/publisher/run-due';
+import { createNativePublisherDeps } from '@/lib/publisher/native-wiring';
 import { createPublisherStore } from '@/lib/publisher/store';
 import { syncMetricsAlarm } from '@/lib/metrics/metrics-alarm';
 
 const outage = createOutageTracker(logger);
 
 export function createPublishSlotDeps(clock: () => Date = () => new Date()): PublishSlotDeps {
+  const store = createPublisherStore();
   return {
-    store: createPublisherStore(),
+    store,
     publish: publishContent,
     clock,
     track: trackPublishEvent,
@@ -26,6 +28,7 @@ export function createPublishSlotDeps(clock: () => Date = () => new Date()): Pub
     mailThumbnail: (mail) => notifyThumbnailNotApplied(mail),
     newLogId: () => logger.generateLogId(),
     onPublished: (userId) => syncMetricsAlarm(userId),
+    native: createNativePublisherDeps(clock, store),
   };
 }
 

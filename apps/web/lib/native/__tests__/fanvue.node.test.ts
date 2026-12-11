@@ -9,10 +9,8 @@ import {
   readFanvueScheduledStatus,
   updateFanvueScheduled,
   type FanvueScheduledStatus,
-  type NativeFailureCode,
-  type NativeResult,
-  type NativeStatus,
 } from '@/lib/native/fanvue';
+import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import { FANVUE_API_BASE, FANVUE_API_VERSION } from '@/lib/fanvue-http';
 
 const NOW = new Date('2026-12-11T12:00:00.000Z');

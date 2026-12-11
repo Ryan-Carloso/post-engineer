@@ -1,4 +1,5 @@
 import { redactCredentialFragments } from '@/lib/scrub';
+import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import { youtubeInsertBody } from '@/lib/upload/resumable/youtube';
 import type { YouTubeVideoMetadata } from '@/lib/youtube';
 
@@ -24,9 +25,6 @@ const CARRIED_STATUS_FIELDS: readonly string[] = [
   'containsSyntheticMedia',
 ];
 
-export type NativeFailureCode = 'unsupported' | 'not_found' | 'unauthorized' | 'window' | 'rejected' | 'transient';
-export type NativeResult<T> = { ok: true; value: T } | { ok: false; code: NativeFailureCode; message: string };
-export type NativeStatus = 'scheduled' | 'published' | 'pending' | 'missing';
 
 type JsonRecord = Record<string, unknown>;
 

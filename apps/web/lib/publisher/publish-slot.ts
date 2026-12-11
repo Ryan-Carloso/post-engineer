@@ -15,6 +15,8 @@ import {
 } from '@/lib/publisher/existing-media';
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
+import { nativeWaiting } from '@/lib/publisher/native-accounts';
+import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
 import { publishSlotAccounts, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
@@ -41,6 +43,7 @@ export interface PublishSlotDeps {
   newLogId: () => string;
   onPublished?: (userId: string) => Promise<unknown>;
   workBudgetMs?: number;
+  native?: NativePublisherDeps;
 }
 
 interface FailOptions {
@@ -179,6 +182,103 @@ function workWait(deps: PublishSlotDeps): PublishWait | undefined {
   return { signal: AbortSignal.timeout(budget), deadline: new Date(deps.clock().getTime() + budget) };
 }
 
+async function reportAccountResults(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+): Promise<void> {
+  for (const failure of result.providerFailures) {
+    deps.track('publish_provider_failed', providerFailedProperties(slot, failure));
+  }
+  for (const notice of result.newUserNotices) {
+    await runAfterResponse('discord user action', () => deps.discord(userActionMessage(notice)));
+  }
+}
+
+async function holdSlot(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+  notBefore?: string,
+): Promise<void> {
+  await deps.store.updateSlot(slot.id, {
+    status: SLOT_PUBLISHING,
+    ...(notBefore === undefined ? {} : { publish_not_before: notBefore }),
+    publish_outcomes: result.outcomes,
+    publish_attempts: result.maxAttempts,
+  });
+}
+
+async function keepForRetry(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+): Promise<void> {
+  await holdSlot(deps, slot, result, soonestRetry(result.outcomes, deps.clock()));
+  deps.track(
+    'video_publish_failed',
+    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+  );
+}
+
+interface PublishedNames {
+  title: string;
+  description: string;
+  personaName: string;
+}
+
+async function finishPublished(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  result: Awaited<ReturnType<typeof publishSlotAccounts>>,
+  mediaCleanup: MediaCleanup,
+  thumbnail: Awaited<ReturnType<typeof resolveSlotThumbnail>>,
+  names: PublishedNames,
+): Promise<void> {
+  const { store, clock } = deps;
+  const { title, personaName } = names;
+  const outcomeFields = { publish_outcomes: result.outcomes, publish_attempts: result.maxAttempts };
+  await store.updateSlot(slot.id, {
+    status: SLOT_PUBLISHED,
+    published_at: clock().toISOString(),
+    publish_not_before: null,
+    ...outcomeFields,
+  });
+  await noteSlotPublished(deps, slot);
+  if (allAccountsPublished(result.outcomes)) {
+    await cleanupExistingMedia(store, slot.id, mediaCleanup);
+    await discardSlotThumbnail(store, slot.id, thumbnail, clock());
+  } else {
+    await keepMediaForRetry(deps, slot.id);
+  }
+  deps.track('video_published', { ...publishTrackingContext(slot), providers: result.publishedProviders });
+  const notices = thumbnailNotices(result.outcomes);
+  if (notices.length > 0) {
+    await runAfterResponse('owner thumbnail mail', () =>
+      deps.mailThumbnail({ userId: slot.userId, slotId: slot.id, title, persona: slot.schedule.personaName, notices }),
+    );
+  }
+  await runAfterResponse('discord published', () => deps.discord(slotPublishedMessage(personaName, title, result.publishedProviders)));
+  if (result.failedProviders.length > 0) {
+    deps.track(
+      'video_publish_partial_failure',
+      partialFailureProperties(slot, result.failedProviders, result.publishedProviders, result.firstError),
+    );
+    if (result.nonUserFailedProviders.length > 0) {
+      await runAfterResponse('discord partial', () => deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders)));
+    }
+    await runAfterResponse('owner partial mail', () =>
+      deps.mailPartial({
+        userId: slot.userId,
+        slotId: slot.id,
+        title,
+        persona: slot.schedule.personaName,
+        failures: failedOutcomes(result.outcomes),
+      }),
+    );
+  }
+}
+
 async function publishResolvedSlot(
   deps: PublishSlotDeps,
   slot: PublishSlot,
@@ -201,69 +301,24 @@ async function publishResolvedSlot(
     clock,
     logId: deps.newLogId(),
     ...(wait === undefined ? {} : { wait }),
+    ...(deps.native === undefined ? {} : { native: deps.native }),
   });
 
-  for (const failure of result.providerFailures) {
-    deps.track('publish_provider_failed', providerFailedProperties(slot, failure));
-  }
-  for (const notice of result.newUserNotices) {
-    await runAfterResponse('discord user action', () => deps.discord(userActionMessage(notice)));
+  await reportAccountResults(deps, slot, result);
+
+  if (result.expired) return false;
+  if (result.anyRetrying) {
+    await keepForRetry(deps, slot, result);
+    return false;
   }
 
-  const outcomeFields = { publish_outcomes: result.outcomes, publish_attempts: result.maxAttempts };
-  if (result.anyRetrying) {
-    await store.updateSlot(slot.id, {
-      status: SLOT_PUBLISHING,
-      publish_not_before: soonestRetry(result.outcomes, clock()),
-      ...outcomeFields,
-    });
-    deps.track(
-      'video_publish_failed',
-      publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
-    );
+  if (nativeWaiting(result.outcomes)) {
+    await holdSlot(deps, slot, result);
     return false;
   }
 
   if (result.anyPublished) {
-    await store.updateSlot(slot.id, {
-      status: SLOT_PUBLISHED,
-      published_at: clock().toISOString(),
-      publish_not_before: null,
-      ...outcomeFields,
-    });
-    await noteSlotPublished(deps, slot);
-    if (allAccountsPublished(result.outcomes)) {
-      await cleanupExistingMedia(store, slot.id, mediaCleanup);
-      await discardSlotThumbnail(store, slot.id, thumbnail, clock());
-    } else {
-      await keepMediaForRetry(deps, slot.id);
-    }
-    deps.track('video_published', { ...publishTrackingContext(slot), providers: result.publishedProviders });
-    const notices = thumbnailNotices(result.outcomes);
-    if (notices.length > 0) {
-      await runAfterResponse('owner thumbnail mail', () =>
-        deps.mailThumbnail({ userId: slot.userId, slotId: slot.id, title, persona: slot.schedule.personaName, notices }),
-      );
-    }
-    await runAfterResponse('discord published', () => deps.discord(slotPublishedMessage(personaName, title, result.publishedProviders)));
-    if (result.failedProviders.length > 0) {
-      deps.track(
-        'video_publish_partial_failure',
-        partialFailureProperties(slot, result.failedProviders, result.publishedProviders, result.firstError),
-      );
-      if (result.nonUserFailedProviders.length > 0) {
-        await runAfterResponse('discord partial', () => deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders)));
-      }
-      await runAfterResponse('owner partial mail', () =>
-        deps.mailPartial({
-          userId: slot.userId,
-          slotId: slot.id,
-          title,
-          persona: slot.schedule.personaName,
-          failures: failedOutcomes(result.outcomes),
-        }),
-      );
-    }
+    await finishPublished(deps, slot, result, mediaCleanup, thumbnail, { title, description, personaName });
     return true;
   }
 

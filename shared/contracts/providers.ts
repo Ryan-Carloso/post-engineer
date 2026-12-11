@@ -15,6 +15,13 @@ export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
 
+export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
+export type NativeProvider = (typeof NATIVE_PROVIDERS)[number];
+
+export function isNativeProvider(value: unknown): value is NativeProvider {
+  return typeof value === 'string' && (NATIVE_PROVIDERS as readonly string[]).includes(value);
+}
+
 export const PUBLIC_PROVIDERS: readonly SocialProvider[] = SOCIAL_PROVIDERS.filter(
   (provider) => !(META_PROVIDERS as readonly string[]).includes(provider),
 );
@@ -42,13 +49,6 @@ type ImageProvider = (typeof IMAGE_PROVIDERS)[number];
 
 export function isImageProvider(value: unknown): value is ImageProvider {
   return typeof value === 'string' && (IMAGE_PROVIDERS as readonly string[]).includes(value);
-}
-
-export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
-export type NativeProvider = (typeof NATIVE_PROVIDERS)[number];
-
-export function isNativeProvider(value: unknown): value is NativeProvider {
-  return typeof value === 'string' && (NATIVE_PROVIDERS as readonly string[]).includes(value);
 }
 
 export const TITLE_PROVIDERS = ['youtube', 'rumble', 'fanvue'] as const satisfies readonly SocialProvider[];

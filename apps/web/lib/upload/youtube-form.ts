@@ -3,7 +3,8 @@ import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts
 import { readFirstCommentField } from '@/lib/first-comment/attempt';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { readThumbnailField } from '@/lib/upload/youtube-thumbnail';
-import type { YouTubeUploadOptions } from '@/lib/youtube';
+import { createVideoMetadata, type YouTubeUploadOptions, type YouTubeVideoMetadata } from '@/lib/youtube';
+import { youtubeInsertBody } from '@/lib/upload/resumable/youtube';
 
 interface YoutubeForm {
   video: File;
@@ -11,6 +12,7 @@ interface YoutubeForm {
   firstCommentText: string | null;
   thumbnail: Awaited<ReturnType<typeof readThumbnailField>>;
   metadata: YouTubeUploadOptions;
+  publishAt?: string;
 }
 
 function requireText(value: FormDataEntryValue | null, message: string, field: string): string {
@@ -41,6 +43,15 @@ function readYoutubePrivacy(formData: FormData): 'public' | 'private' | 'unliste
   return privacyStatus;
 }
 
+function readPublishAt(formData: FormData): string | undefined {
+  const raw = formData.get('publishAt');
+  if (raw === null) return undefined;
+  if (typeof raw !== 'string' || raw.trim() === '' || Number.isNaN(Date.parse(raw))) {
+    throw new ValidationError('publishAt must be an ISO date', 'publishAt');
+  }
+  return new Date(raw).toISOString();
+}
+
 export async function readYoutubeForm(formData: FormData): Promise<YoutubeForm> {
   const accountIds = getAccountIdsFromFormData(formData, 'accountIds');
   if (accountIds.length === 0) throw new ValidationError('At least one account ID is required', 'accountIds');
@@ -57,6 +68,18 @@ export async function readYoutubeForm(formData: FormData): Promise<YoutubeForm> 
   if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
   const thumbnail = await readThumbnailField(formData);
   const metadata = { title: title.trim(), description: description.trim(), tags, privacyStatus, aiLabel: aiLabelRaw === 'true' };
-  return { video, accountIds, firstCommentText: firstComment.text, thumbnail, metadata };
+  const publishAt = readPublishAt(formData);
+  return {
+    video,
+    accountIds,
+    firstCommentText: firstComment.text,
+    thumbnail,
+    metadata,
+    ...(publishAt === undefined ? {} : { publishAt }),
+  };
 }
 
+export function youtubeUploadMetadata(metadata: YouTubeUploadOptions, publishAt: string | undefined): YouTubeVideoMetadata {
+  const created = createVideoMetadata(metadata);
+  return publishAt === undefined ? created : youtubeInsertBody(created, publishAt);
+}
