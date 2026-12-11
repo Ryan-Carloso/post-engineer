@@ -9,7 +9,7 @@ export type MetricsClaim =
   | { outcome: 'missing' }
   | { outcome: 'stale'; confirmed: boolean };
 
-export interface MetricsFireLogger {
+interface MetricsFireLogger {
   warn(message: string, metadata?: Record<string, unknown>): unknown;
   error(message: string, error: unknown, metadata?: Record<string, unknown>): unknown;
 }
