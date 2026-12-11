@@ -345,6 +345,32 @@ describe('publishSlotAccounts', () => {
     }
   });
 
+  it('a provider call that hangs is aborted at the deadline and the account continues', async () => {
+    const signals: AbortSignal[] = [];
+    const publish = vi.fn<PublishFn>(
+      (input) =>
+        new Promise<PublishContentResult>((_resolve, reject) => {
+          const signal = input.waits?.signal;
+          if (signal === undefined) throw new Error('the provider call needs the invocation signal');
+          signals.push(signal);
+          signal.addEventListener('abort', () => reject(new Error('The operation was aborted')));
+        }),
+    );
+    const { run, persisted } = runWithWait(
+      makeSlot(),
+      publish,
+      { signal: AbortSignal.timeout(20), deadline: new Date(NOW.getTime() + WAKEUP_WORK_BUDGET_MS) },
+    );
+    const result = await run;
+
+    expect(signals).toHaveLength(1);
+    expect(signals[0]?.aborted).toBe(true);
+    expect(result.budgetExhausted).toBe(true);
+    expect(result.outcomes[0]).toMatchObject({ status: 'retrying', attempts: 0, retryAt: NOW.toISOString() });
+    expect(persisted.at(-1)!.fields).toMatchObject({ publish_attempts: 0 });
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
   it('a provider call aborted by the invocation signal does not spend an attempt', async () => {
     const controller = new AbortController();
     const publish = vi.fn<PublishFn>(

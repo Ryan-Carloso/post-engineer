@@ -107,7 +107,7 @@ export const RetrySlotDispatchShape = {
     .string()
     .min(1, 'slotId is required')
     .describe(
-      'The ready or publishing slot whose wake-up is missing. Setting it again succeeds when the wake-up service answers; a slot whose status has no wake-up is refused.',
+      'The ready or publishing slot whose wake-up is missing: posts (action: get) reports "not scheduled" when such a post lost its alarm. Setting it again succeeds when the wake-up service answers; a slot whose status has no wake-up is refused.',
     ),
 };
 

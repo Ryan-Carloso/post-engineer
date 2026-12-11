@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
+import { WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
 import { failedOutcomes, failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { DISPATCH_HOPS_EXHAUSTED_MESSAGE } from '@/lib/publisher/outcomes';
 import type { PublishFn } from '@/lib/publisher/publish-accounts';
@@ -609,6 +610,24 @@ describe('publishSlot', () => {
     expect(deps.mailFailed).not.toHaveBeenCalled();
   });
 
+  it('gives every provider call one signal that ends at the invocation deadline', async () => {
+    const signal = new AbortController().signal;
+    const timeout = vi.spyOn(AbortSignal, 'timeout').mockImplementation(() => signal);
+    try {
+      const publish = publishedOk();
+      const { deps } = build(publish);
+      await publishSlot({ ...deps, workBudgetMs: WAKEUP_WORK_BUDGET_MS }, twoProviders());
+
+      expect(timeout).toHaveBeenCalledWith(WAKEUP_CALL_DEADLINE_MS);
+      expect(WAKEUP_CALL_DEADLINE_MS).toBe(270_000);
+      expect(WAKEUP_WORK_BUDGET_MS).toBe(240_000);
+      const signals = vi.mocked(publish).mock.calls.map(([input]) => input.waits?.signal);
+      expect(signals).toEqual([signal, signal]);
+    } finally {
+      timeout.mockRestore();
+    }
+  });
+
   it('never re-publishes an account that already published when the slot continues', async () => {
     let now = new Date(NOW);
     const publish = vi.fn<PublishFn>(async (input) => {
@@ -654,6 +673,8 @@ describe('publishSlot', () => {
       publish_not_before: null,
     });
     expect(final.store.updates.some((update) => update.publish_not_before === now.toISOString())).toBe(false);
+    const outcomes = final.store.updates.at(-1)!.publish_outcomes as Array<Record<string, unknown>>;
+    expect(outcomes.some((outcome) => outcome.status === 'retrying')).toBe(false);
   });
 
   it('sends the slot first comment through to the publish form', async () => {

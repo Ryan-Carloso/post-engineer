@@ -168,7 +168,7 @@ GET    /api/schedule/slots/{slotId}                           get slot
 PATCH  /api/schedule/slots/{slotId}                           update slot title
 DELETE /api/schedule/slots/{slotId}                           delete slot
 POST   /api/schedule/slots/{slotId}/retry                     retry failed slot
-POST   /api/schedule/slots/{slotId}/dispatch                  set the wake-up of a post the site shows as not scheduled
+POST   /api/schedule/slots/{slotId}/dispatch                  set the wake-up of a ready or publishing post again when the app shows it as not scheduled
 POST   /api/schedule/slots/{slotId}/replace-media             replace the media of a failed or expired slot
 POST   /api/schedule/slots/{slotId}/native/resync             remove the post scheduled on YouTube, Facebook or Fanvue and upload it again
 GET    /api/posts/{id}                                        get post

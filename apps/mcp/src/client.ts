@@ -266,15 +266,6 @@ export class PostEngineerClient {
     return parseContractResponse(retrySlotContract, raw);
   }
 
-  async retrySlotDispatch(slotId: string): Promise<ResponseOf<typeof retrySlotDispatchContract>> {
-    const raw = await this.request(
-      `/api/schedule/slots/${encodeURIComponent(slotId)}/dispatch`,
-      { method: 'POST', headers: this.getHeaders() },
-      'retry slot dispatch'
-    );
-    return parseContractResponse(retrySlotDispatchContract, raw);
-  }
-
   async replaceSlotMedia(
     slotId: string,
     uploadId: string
@@ -289,6 +280,15 @@ export class PostEngineerClient {
       'replace slot media'
     );
     return parseContractResponse(replaceSlotMediaContract, raw);
+  }
+
+  async retrySlotDispatch(slotId: string): Promise<ResponseOf<typeof retrySlotDispatchContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/dispatch`,
+      { method: 'POST', headers: this.getHeaders() },
+      'retry slot dispatch'
+    );
+    return parseContractResponse(retrySlotDispatchContract, raw);
   }
 
   async resyncNativeSlot(
