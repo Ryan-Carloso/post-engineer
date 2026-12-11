@@ -14,7 +14,7 @@ import {
   resolveExistingMedia,
 } from '@/lib/publisher/existing-media';
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
-import { leaseIso, nextDelaySeconds } from '@/lib/publisher/outcomes';
+import { nextDelaySeconds } from '@/lib/publisher/outcomes';
 import { nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
@@ -199,11 +199,11 @@ async function holdSlot(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   result: Awaited<ReturnType<typeof publishSlotAccounts>>,
-  notBefore: string,
+  notBefore?: string,
 ): Promise<void> {
   await deps.store.updateSlot(slot.id, {
     status: SLOT_PUBLISHING,
-    publish_not_before: notBefore,
+    ...(notBefore === undefined ? {} : { publish_not_before: notBefore }),
     publish_outcomes: result.outcomes,
     publish_attempts: result.maxAttempts,
   });
@@ -313,7 +313,7 @@ async function publishResolvedSlot(
   }
 
   if (nativeWaiting(result.outcomes)) {
-    await holdSlot(deps, slot, result, leaseIso(clock()));
+    await holdSlot(deps, slot, result);
     return false;
   }
 

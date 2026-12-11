@@ -118,6 +118,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
       nextEventAt: ACCESS_CHECK_AT,
     });
     expect(statusOf(store)).toBe('publishing');
+    expect(store.updates.at(-1)).not.toHaveProperty('publish_not_before');
   });
 
   it('publishes Instagram at its own time and keeps the YouTube item untouched', async () => {
