@@ -40,6 +40,7 @@ export interface CounterContext {
 export interface DuePost {
   id: string;
   userId: string;
+  publishedAt: string | null;
   publishOutcomes: unknown[];
   window: MetricsWindow;
   collectedKeys: Set<string>;
@@ -52,6 +53,7 @@ interface MetricsRow extends MetricsCounters {
   accountId: string;
   externalId: string;
   window: MetricsWindow;
+  ageSeconds: number | null;
 }
 
 export interface MetricsTarget {
@@ -72,6 +74,8 @@ export interface PostMetricsDeps {
   markDone: (postId: string, window: MetricsWindow) => Promise<void>;
   track: (event: string, properties: Record<string, unknown>) => void;
   now: () => Date;
+  maxPosts?: number;
+  budgetMs?: number;
 }
 
 export interface PostMetricsReport {
@@ -163,15 +167,24 @@ export function metricsTargets(publishResults: unknown[]): MetricsTargetsResult 
   return result;
 }
 
+export function postAgeSeconds(publishedAt: string | null, at: Date): number | null {
+  if (publishedAt === null) return null;
+  const published = Date.parse(publishedAt);
+  if (Number.isNaN(published)) return null;
+  return Math.max(0, Math.round((at.getTime() - published) / 1000));
+}
+
 export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMetricsReport> {
   const startedAt = deps.now();
   const report: PostMetricsReport = { checked: 0, recorded: 0, errors: [], truncated: false };
+  const maxPosts = deps.maxPosts ?? MAX_POSTS_PER_RUN;
+  const budgetMs = deps.budgetMs ?? RUN_TIME_BUDGET_MS;
 
-  const posts = await deps.listDuePosts(startedAt, MAX_POSTS_PER_RUN + 1);
-  if (posts.length > MAX_POSTS_PER_RUN) report.truncated = true;
+  const posts = await deps.listDuePosts(startedAt, maxPosts + 1);
+  if (posts.length > maxPosts) report.truncated = true;
 
-  for (const post of posts.slice(0, MAX_POSTS_PER_RUN)) {
-    if (deps.now().getTime() - startedAt.getTime() > RUN_TIME_BUDGET_MS) {
+  for (const post of posts.slice(0, maxPosts)) {
+    if (deps.now().getTime() - startedAt.getTime() > budgetMs) {
       report.truncated = true;
       break;
     }
@@ -199,10 +212,16 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
           });
           continue;
         }
-        const counters = await deps.fetchCounters(post.userId, resolved, { window: post.window, now: deps.now() });
+        const readAt = deps.now();
+        const counters = await deps.fetchCounters(post.userId, resolved, { window: post.window, now: readAt });
         if (counters.retention?.status === 'scope_missing') missingAnalyticsScope = true;
         const tag = await deps.saveMetrics({
-          postId: post.id, userId: post.userId, window: post.window, ...resolved, ...counters,
+          postId: post.id,
+          userId: post.userId,
+          window: post.window,
+          ageSeconds: postAgeSeconds(post.publishedAt, readAt),
+          ...resolved,
+          ...counters,
         });
         report.recorded += 1;
         deps.track('post_metrics_collected', {
@@ -273,49 +292,36 @@ export async function collectPostMetrics(deps: PostMetricsDeps): Promise<PostMet
   return report;
 }
 
-export function createPostMetricsStore(
-  supabase: SupabaseClient,
-): Pick<PostMetricsDeps, 'listDuePosts' | 'saveMetrics' | 'markDone'> {
+function duePostsFromRows(data: unknown): DuePost[] {
+  const posts: DuePost[] = [];
+  for (const row of (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>) {
+    const window = row.metrics_window;
+    if (
+      typeof row.post_id !== 'string'
+      || typeof row.user_id !== 'string'
+      || !isMetricsWindow(window)
+    ) {
+      continue;
+    }
+    const keys = Array.isArray(row.collected_keys)
+      ? row.collected_keys.filter((key): key is string => typeof key === 'string')
+      : [];
+    posts.push({
+      id: row.post_id,
+      userId: row.user_id,
+      publishedAt: typeof row.published_at === 'string' ? row.published_at : null,
+      publishOutcomes: Array.isArray(row.publish_outcomes) ? row.publish_outcomes : [],
+      window,
+      collectedKeys: new Set(keys),
+    });
+  }
+  return posts;
+}
+
+type MetricsWriters = Pick<PostMetricsDeps, 'saveMetrics' | 'markDone'>;
+
+function createMetricsWriters(supabase: SupabaseClient): MetricsWriters {
   return {
-    async listDuePosts(now, limit) {
-      const { data, error } = await supabase.rpc('find_post_metrics_due', {
-        p_now: now.toISOString(),
-        p_limit: limit,
-      });
-      if (error) throw new Error(`due posts lookup failed: ${error.message}`);
-      const posts: DuePost[] = [];
-      const seen = new Set<string>();
-      for (const row of (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>) {
-        const window = row.metrics_window;
-        if (
-          typeof row.post_id !== 'string'
-          || typeof row.user_id !== 'string'
-          || !isMetricsWindow(window)
-        ) {
-          continue;
-        }
-        const keys = Array.isArray(row.collected_keys)
-          ? row.collected_keys.filter((key): key is string => typeof key === 'string')
-          : [];
-        posts.push({
-          id: row.post_id,
-          userId: row.user_id,
-          publishOutcomes: Array.isArray(row.publish_outcomes) ? row.publish_outcomes : [],
-          window,
-          collectedKeys: new Set(keys),
-        });
-        seen.add(`${row.post_id}:${window}`);
-      }
-      const reopened = await findReopenedPosts(
-        supabase,
-        now,
-        seen,
-        Math.max(0, MAX_POSTS_PER_RUN - posts.length),
-        metricsTargets,
-        targetKey,
-      );
-      return [...posts, ...reopened];
-    },
     async saveMetrics(row) {
       const { data, error } = await supabase.from('post_metrics').upsert(
         {
@@ -329,6 +335,7 @@ export function createPostMetricsStore(
           likes: row.likes,
           comments: row.comments,
           saves: row.saves,
+          age_seconds: row.ageSeconds,
           ...retentionColumns(row.retention),
         },
         { onConflict: 'post_id,provider,external_id,metrics_window' },
@@ -344,5 +351,49 @@ export function createPostMetricsStore(
         .upsert({ post_id: postId, metrics_window: window }, { onConflict: 'post_id,metrics_window' });
       if (error) throw new Error(`mark done failed: ${error.message}`);
     },
+  };
+}
+
+export function createPostMetricsStore(
+  supabase: SupabaseClient,
+): Pick<PostMetricsDeps, 'listDuePosts' | 'saveMetrics' | 'markDone'> {
+  return {
+    async listDuePosts(now, limit) {
+      const { data, error } = await supabase.rpc('find_post_metrics_due', {
+        p_now: now.toISOString(),
+        p_limit: limit,
+      });
+      if (error) throw new Error(`due posts lookup failed: ${error.message}`);
+      const posts = duePostsFromRows(data);
+      const seen = new Set(posts.map((post) => `${post.id}:${post.window}`));
+      const reopened = await findReopenedPosts(
+        supabase,
+        now,
+        seen,
+        Math.max(0, MAX_POSTS_PER_RUN - posts.length),
+        metricsTargets,
+        targetKey,
+      );
+      return [...posts, ...reopened];
+    },
+    ...createMetricsWriters(supabase),
+  };
+}
+
+export function createUserPostMetricsStore(
+  supabase: SupabaseClient,
+  userId: string,
+): Pick<PostMetricsDeps, 'listDuePosts' | 'saveMetrics' | 'markDone'> {
+  return {
+    async listDuePosts(now, limit) {
+      const { data, error } = await supabase.rpc('find_user_post_metrics_due', {
+        p_user_id: userId,
+        p_now: now.toISOString(),
+        p_limit: limit,
+      });
+      if (error) throw new Error(`due posts lookup failed: ${error.message}`);
+      return duePostsFromRows(data).filter((post) => post.userId === userId);
+    },
+    ...createMetricsWriters(supabase),
   };
 }

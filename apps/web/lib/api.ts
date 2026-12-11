@@ -13,6 +13,7 @@ import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-war
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
 import {
   narrowDailyMetrics,
+  narrowLiveCounts,
   narrowPostMetrics,
   narrowPostPrompt,
   narrowPostScript,
@@ -25,6 +26,7 @@ import {
 } from './slot-detail';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
+import type { LiveCountView } from '@/lib/contracts/metrics';
 
 export type { PersonaRecord };
 
@@ -372,6 +374,7 @@ export interface SlotDetailPayload {
   script: PostScriptFacts | null;
   metrics: PostMetricsWindow[];
   dailyMetrics: PostDailyMetric[];
+  live: LiveCountView[];
 }
 
 export type PostDetail = SlotDetailPayload;
@@ -395,6 +398,7 @@ export async function fetchPostDetail(id: string): Promise<PostDetail | null> {
     script: narrowPostScript((data as Record<string, unknown>).script),
     metrics: narrowPostMetrics((data as Record<string, unknown>).metrics),
     dailyMetrics: narrowDailyMetrics((data as Record<string, unknown>).dailyMetrics),
+    live: narrowLiveCounts((data as Record<string, unknown>).live),
   };
 }
 

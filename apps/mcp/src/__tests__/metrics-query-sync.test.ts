@@ -28,8 +28,10 @@ describe('get_post_metrics contract sync with GET /api/metrics', () => {
 
   it('accepts the same windows', () => {
     const list = METRICS_WINDOWS.map((w) => `'${w}'`).join(', ');
-    expect(metricsQuery).toContain(`export const METRICS_WINDOWS = [${list}] as const`);
-    expect(contract).toContain('if (!isMetricsWindow(window))');
+    expect(contract).toContain(`export const METRICS_WINDOWS = [${list}] as const`);
+    expect(metricsQuery).toContain("from '@/lib/contracts/metrics'");
+    expect(metricsQuery).toMatch(/\bMETRICS_WINDOWS,/);
+    expect(contract).toContain('if (!isReadableMetricsWindow(window))');
   });
 
   it('validates retention-curve video ids with the same pattern', () => {

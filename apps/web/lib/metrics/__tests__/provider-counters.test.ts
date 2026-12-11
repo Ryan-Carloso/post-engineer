@@ -17,6 +17,7 @@ vi.mock('@/lib/instagram', () => ({
 import {
   COUNTER_FETCHERS,
   blueskyCounters,
+  fetchLiveCounters,
   fetchProviderCounters,
   instagramCounters,
   linkedinCounters,
@@ -217,5 +218,23 @@ describe('fetchProviderCounters (rumble)', () => {
     const counters = await fetchProviderCounters('user-1', { provider: 'rumble', accountId: 'chan-1', externalId: 'vid-1' }, CTX);
     expect(counters).toEqual({ views: null, likes: null, comments: null, saves: null });
     expect(getSocialAccountTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchLiveCounters', () => {
+  it('reads YouTube statistics only, with no Analytics query', async () => {
+    vi.mocked(getAuthenticatedClient).mockResolvedValue('client' as never);
+    vi.mocked(getYouTubeVideoInfo).mockResolvedValue({ statistics: { viewCount: '42', likeCount: '3', commentCount: '1' } });
+    const counters = await fetchLiveCounters('user-1', { provider: 'youtube', accountId: 'yt', externalId: 'vid' });
+    expect(getYouTubeVideoInfo).toHaveBeenCalledWith('client', 'vid');
+    expect(youtubeRetention).not.toHaveBeenCalled();
+    expect(counters).toEqual({ views: 42, likes: 3, comments: 1, saves: null });
+  });
+
+  it('reads other networks through their usual counters', async () => {
+    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'tok' } } as never);
+    getMediaInsights.mockResolvedValue({ views: 5, likes: 1, comments: 0, saved: 0 });
+    const counters = await fetchLiveCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' });
+    expect(counters).toEqual({ views: 5, likes: 1, comments: 0, saves: 0 });
   });
 });

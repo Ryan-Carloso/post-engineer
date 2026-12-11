@@ -33,11 +33,12 @@ describe('contracts shared source', () => {
     }
   });
 
-  it('pins the shared METRICS_WINDOWS to metrics-query.ts', () => {
+  it('metrics-query.ts re-exports the shared METRICS_WINDOWS instead of keeping its own list', () => {
     const root = findRepoRoot(import.meta.url);
     const metricsQuery = readFileSync(join(root, 'apps', 'web', 'lib', 'metrics', 'metrics-query.ts'), 'utf8');
-    const list = METRICS_WINDOWS.map((window) => `'${window}'`).join(', ');
-    expect(metricsQuery).toContain(`export const METRICS_WINDOWS = [${list}] as const;`);
+    expect(METRICS_WINDOWS).toEqual(['3d', '7d', '28d']);
+    expect(metricsQuery).not.toContain('export const METRICS_WINDOWS');
+    expect(metricsQuery).toMatch(/\bMETRICS_WINDOWS,\n[\s\S]*?\} from '@\/lib\/contracts\/metrics';/);
   });
 
   it('pins the shared YOUTUBE_VIDEO_ID to youtube-analytics.ts', () => {

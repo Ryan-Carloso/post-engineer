@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
 import { FirstCommentWarningSchema } from './first-comment.js';
-import { MetricsRowSchema, METRICS_WINDOWS } from './metrics.js';
+import { LiveCountSchema, MetricsRowSchema, METRICS_WINDOWS } from './metrics.js';
 import { SOCIAL_PROVIDERS } from './providers.js';
 
 const PublishLinkSchema = z.object({
@@ -110,6 +110,7 @@ export const SlotDetailSchema = z.object({
   script: PostScriptSchema.nullable(),
   metrics: PostMetricsSchema,
   dailyMetrics: PostDailyMetricsSchema.optional(),
+  live: z.array(LiveCountSchema).optional(),
 });
 
 export const GetPostResponseSchema = z.object({
@@ -120,6 +121,7 @@ export const GetPostResponseSchema = z.object({
   script: PostScriptSchema.nullable(),
   metrics: PostMetricsSchema,
   dailyMetrics: PostDailyMetricsSchema.optional(),
+  live: z.array(LiveCountSchema).optional(),
 });
 
 export const getPost = defineEndpoint({

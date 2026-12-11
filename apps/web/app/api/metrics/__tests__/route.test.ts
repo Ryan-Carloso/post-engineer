@@ -7,12 +7,14 @@ vi.mock('@/lib/rate-limit', () => ({
   RATE_LIMITS: { metrics: { name: 'metrics', limit: 60, windowMs: 60_000 } },
 }));
 vi.mock('@/lib/logger', () => ({ logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/metrics/live-counts-store', () => ({ liveCountsFor: vi.fn(async () => []) }));
 
 import { GET } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { logger } from '@/lib/logger';
+import { liveCountsFor } from '@/lib/metrics/live-counts-store';
 import { METRICS_NONE, METRICS_ROW_LIMIT } from '@/lib/metrics/metrics-query';
 import { MetricsResponseSchema } from '@/lib/contracts/metrics';
 
@@ -21,7 +23,7 @@ const PERSONA = '11111111-2222-4333-8444-555555555555';
 function row(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     post_id: 'post-1', persona_id: PERSONA, provider: 'youtube', account_id: 'yt', external_id: 'v1',
-    views: 10, likes: 2, comments: 1, saves: null, collected_at: '2026-10-21T12:00:00Z',
+    views: 10, likes: 2, comments: 1, saves: null, collected_at: '2026-10-21T12:00:00Z', age_seconds: 260_000,
     analytics_status: null, analytics_views: null, engaged_views: null, average_view_duration_seconds: null,
     average_view_percentage: null, content_type: null, analytics_end_date: null,
     ...overrides,
@@ -77,7 +79,7 @@ beforeEach(() => {
 
 describe('GET /api/metrics', () => {
   it('returns the caller rows for the window, filtered by user_id', async () => {
-    const publishedAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     const { calls, from, invocations } = mockQuery(
       { data: [row()], error: null },
       {
@@ -87,12 +89,12 @@ describe('GET /api/metrics', () => {
         ],
       },
     );
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
 
     expect(response.status).toBe(200);
     expect(from).toHaveBeenCalledWith('post_metrics');
     expect(calls).toContainEqual(['eq', 'user_id', 'user-1']);
-    expect(calls).toContainEqual(['eq', 'metrics_window', '24h']);
+    expect(calls).toContainEqual(['eq', 'metrics_window', '3d']);
     expect(calls).toContainEqual(['limit', METRICS_ROW_LIMIT + 1]);
     expect(applyRateLimit).toHaveBeenCalled();
     const body = await response.json();
@@ -103,11 +105,12 @@ describe('GET /api/metrics', () => {
       coverageByNetwork: [],
       coverageTruncated: false,
       asOf: '2026-10-21T12:00:00Z',
+      live: [],
       rows: [{
         postId: 'post-1', personaId: PERSONA, provider: 'youtube', accountId: 'yt', externalId: 'v1',
         publishedAt, views: 10, likes: 2, comments: 1, saves: null, collectedAt: '2026-10-21T12:00:00Z',
         analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-        averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
+        averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: 72.2,
       }],
     });
     expect(MetricsResponseSchema.safeParse(body).success).toBe(true);
@@ -121,8 +124,32 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['limit', METRICS_ROW_LIMIT]);
   });
 
+  it('adds the live counts for the same persona, network and account filters', async () => {
+    const live = [{
+      postId: 'post-1', personaId: PERSONA, provider: 'youtube', accountId: 'yt', externalId: 'v1',
+      publishedAt: '2026-10-18T12:00:00.000Z', views: 99, likes: 2, comments: 1, saves: null,
+      fetchedAt: '2026-10-21T12:00:00.000Z', viewsPerDay: 33,
+    }];
+    vi.mocked(liveCountsFor).mockResolvedValueOnce(live as never);
+    mockQuery({ data: [], error: null });
+    const body = await (await get(`?window=7d&persona=${PERSONA}&provider=youtube&account=yt`)).json();
+    expect(body.live).toEqual(live);
+    expect(MetricsResponseSchema.safeParse(body).success).toBe(true);
+    expect(liveCountsFor).toHaveBeenCalledWith(
+      expect.anything(), 'user-1', { personaId: PERSONA, personaIds: null }, { provider: 'youtube', accountId: 'yt' },
+    );
+  });
+
+  it('still reads old 24h snapshots as history, with no coverage', async () => {
+    const { calls } = mockQuery({ data: [], error: null });
+    const response = await get('?window=24h');
+    expect(response.status).toBe(200);
+    expect(calls).toContainEqual(['eq', 'metrics_window', '24h']);
+    expect((await response.json()).coverage).toEqual([]);
+  });
+
   it('maps the YouTube Analytics columns, derives stayed-to-watch and the provisional flag', async () => {
-    const publishedAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     const { calls } = mockQuery(
       {
         data: [
@@ -178,7 +205,7 @@ describe('GET /api/metrics', () => {
       auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
     } as never);
     const { calls } = mockQuery({ data: [], error: null });
-    await get('?window=24h');
+    await get('?window=3d');
     expect(calls).toContainEqual(['or', `persona_id.in.(${PERSONA}),persona_id.is.null`]);
   });
 
@@ -187,7 +214,7 @@ describe('GET /api/metrics', () => {
       auth: { userId: 'user-1', isApiKey: true, personaIds: [] }, error: null,
     } as never);
     const { calls } = mockQuery({ data: [], error: null });
-    await get('?window=24h');
+    await get('?window=3d');
     expect(calls).toContainEqual(['is', 'persona_id', null]);
   });
 
@@ -195,7 +222,7 @@ describe('GET /api/metrics', () => {
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
     } as never);
-    const publishedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString();
     const youtube = { provider: 'youtube', accountId: 'yt', status: 'published', videoUrl: 'https://youtu.be/v2' };
     mockQuery(
       { data: [], error: null },
@@ -219,7 +246,7 @@ describe('GET /api/metrics', () => {
         post_metrics: { data: [], error: null },
       },
     );
-    const body = await (await get('?window=24h')).json();
+    const body = await (await get('?window=3d')).json();
     expect(body.coverage.map((item: { postId: string }) => item.postId).sort()).toEqual(['post-own']);
   });
 
@@ -228,28 +255,28 @@ describe('GET /api/metrics', () => {
       auth: { userId: 'user-1', isApiKey: true, personaIds: ['bad,id)', PERSONA] }, error: null,
     } as never);
     const { calls } = mockQuery({ data: [], error: null });
-    await get('?window=24h');
+    await get('?window=3d');
     expect(calls).toContainEqual(['or', `persona_id.in.(${PERSONA}),persona_id.is.null`]);
 
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: { userId: 'user-1', isApiKey: true, personaIds: ['bad,id)'] }, error: null,
     } as never);
     const second = mockQuery({ data: [], error: null });
-    await get('?window=24h');
+    await get('?window=3d');
     expect(second.calls).toContainEqual(['is', 'persona_id', null]);
   });
 
   it('returns the rate-limit response before parsing or querying', async () => {
     vi.mocked(applyRateLimit).mockResolvedValueOnce(new Response('slow down', { status: 429 }) as never);
     const { calls } = mockQuery({ data: [], error: null });
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(429);
     expect(calls).toHaveLength(0);
   });
 
   it('logs a stable template for 400s instead of the caller-controlled detail', async () => {
     mockQuery({ data: [], error: null });
-    const response = await get('?window=24h&bogus=1');
+    const response = await get('?window=3d&bogus=1');
     expect(response.status).toBe(400);
     expect(logger.warn).toHaveBeenCalledWith(
       '[GET /api/metrics] 400 Invalid metrics query.',
@@ -258,7 +285,7 @@ describe('GET /api/metrics', () => {
   });
 
   it('flags truncation when more rows than the cap exist', async () => {
-    const publishedAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     mockQuery(
       { data: Array.from({ length: METRICS_ROW_LIMIT + 1 }, (_, i) => row({ external_id: `v${i}` })), error: null },
       {
@@ -268,7 +295,7 @@ describe('GET /api/metrics', () => {
         ],
       },
     );
-    const body = await (await get('?window=24h')).json();
+    const body = await (await get('?window=3d')).json();
     expect(body.truncated).toBe(true);
     expect(body.rows).toHaveLength(METRICS_ROW_LIMIT);
     expect(body.rows[0]).toMatchObject({ publishedAt });
@@ -276,7 +303,7 @@ describe('GET /api/metrics', () => {
 
   it('logs and drops rows with an unknown provider', async () => {
     mockQuery({ data: [row({ provider: 'tiktok' })], error: null });
-    const body = await (await get('?window=24h')).json();
+    const body = await (await get('?window=3d')).json();
     expect(body.rows).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[api/metrics] skipped row with unknown provider', { provider: 'tiktok' });
   });
@@ -284,11 +311,11 @@ describe('GET /api/metrics', () => {
   it.each([
     [''],
     ['?window=30d'],
-    ['?window=24h&persona=abc'],
-    ['?window=24h&provider=tiktok'],
-    ['?window=24h&foo=1'],
-    ['?window=24h&window=7d'],
-    ['?window=24h&account='],
+    ['?window=3d&persona=abc'],
+    ['?window=3d&provider=tiktok'],
+    ['?window=3d&foo=1'],
+    ['?window=3d&window=7d'],
+    ['?window=3d&account='],
   ])('rejects %s with 400 before querying', async (query) => {
     const { from } = mockQuery({ data: [], error: null });
     const response = await get(query);
@@ -298,13 +325,13 @@ describe('GET /api/metrics', () => {
 
   it('returns a logged 500 on a query error', async () => {
     mockQuery({ data: null, error: { message: 'boom' } });
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith('[api/metrics] query failed', { message: 'boom' });
   });
 
   it('returns coverage for a published video with no snapshot, and asOf as the newest collected_at', async () => {
-    const publishedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString();
     mockQuery(
       { data: [row(), row({ post_id: 'post-2', collected_at: '2026-10-22T08:00:00Z' })], error: null },
       {
@@ -324,7 +351,7 @@ describe('GET /api/metrics', () => {
         post_metrics: { data: [row(), row({ post_id: 'post-2', collected_at: '2026-10-22T08:00:00Z' })], error: null },
       },
     );
-    const body = await (await get('?window=24h')).json();
+    const body = await (await get('?window=3d')).json();
     expect(body.asOf).toBe('2026-10-22T08:00:00Z');
     expect(body.coverageTruncated).toBe(false);
     expect(body.coverageByNetwork).toEqual([{
@@ -340,7 +367,7 @@ describe('GET /api/metrics', () => {
   });
 
   it('serves the rows with empty coverage when the coverage read fails', async () => {
-    const publishedAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     mockQuery(
       { data: [row()], error: null },
       {
@@ -350,7 +377,7 @@ describe('GET /api/metrics', () => {
         ],
       },
     );
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.rows).toHaveLength(1);
@@ -366,13 +393,13 @@ describe('GET /api/metrics', () => {
       auth: null, error: new Response(null, { status: 401 }),
     } as never);
     const { from } = mockQuery({ data: [], error: null });
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(401);
     expect(from).not.toHaveBeenCalled();
   });
 
   it('exposes no out-of-scope publish date to a persona-scoped API key', async () => {
-    const ownPublishedAt = new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString();
+    const ownPublishedAt = new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString();
     const otherPublishedAt = new Date(Date.now() - 72 * 60 * 60 * 1000).toISOString();
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
@@ -386,7 +413,7 @@ describe('GET /api/metrics', () => {
         ],
       },
     );
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.rows).toHaveLength(1);
@@ -401,7 +428,7 @@ describe('GET /api/metrics', () => {
   });
 
   it('keeps another persona out of coverageByNetwork for a scoped key', async () => {
-    const publishedAt = new Date(Date.now() - 25 * 60 * 60 * 1000).toISOString();
+    const publishedAt = new Date(Date.now() - 73 * 60 * 60 * 1000).toISOString();
     const other = '99999999-8888-4777-8666-555555555555';
     vi.mocked(requireSupabaseSession).mockResolvedValue({
       auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA] }, error: null,
@@ -438,7 +465,7 @@ describe('GET /api/metrics', () => {
         post_metrics: { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
       },
     );
-    const body = await (await get('?window=24h')).json();
+    const body = await (await get('?window=3d')).json();
     expect(body.coverage.map((item: { postId: string }) => item.postId)).toEqual(['post-own']);
     expect(body.coverageByNetwork).toEqual([{
       provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
@@ -451,7 +478,7 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       { scheduled_posts: [{ data: null, error: { message: 'boom' } }] },
     );
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith('[api/metrics] publish-date lookup failed', { message: 'boom' });
     const body = await response.json();
@@ -463,12 +490,12 @@ describe('GET /api/metrics', () => {
       { data: [row(), row({ post_id: 'post-2' })], error: null },
       {
         scheduled_posts: [
-          { data: [{ id: 'post-1', user_id: 'user-1', published_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() }], error: null },
+          { data: [{ id: 'post-1', user_id: 'user-1', published_at: new Date(Date.now() - 80 * 60 * 60 * 1000).toISOString() }], error: null },
           { data: [], error: null },
         ],
       },
     );
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith('[api/metrics] publish-date lookup failed', expect.any(Error));
     const body = await response.json();
@@ -485,7 +512,7 @@ describe('GET /api/metrics', () => {
         ],
       },
     );
-    const response = await get('?window=24h');
+    const response = await get('?window=3d');
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith('[api/metrics] publish-date lookup failed', expect.any(Error));
   });

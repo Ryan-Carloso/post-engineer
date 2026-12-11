@@ -14,8 +14,10 @@ import {
   AnalyticsAuthError,
   aggregateVideoStats,
   analyticsDate,
+  dailySeriesFromTable,
   isInsufficientScopeError,
   queryRetentionCurve,
+  queryVideoDailySeries,
   queryVideoStats,
   reportTable,
 } from '@/lib/youtube-analytics';
@@ -167,5 +169,39 @@ describe('youtube-analytics helpers', () => {
 
   it('formats dates as UTC YYYY-MM-DD', () => {
     expect(analyticsDate(new Date('2026-11-07T23:30:00Z'))).toBe('2026-11-07');
+  });
+});
+
+describe('youtube-analytics queryVideoDailySeries', () => {
+  const dayHeaders = [{ name: 'day' }, { name: 'views' }, { name: 'likes' }, { name: 'comments' }];
+
+  it('queries one video by day and returns the days in order', async () => {
+    mockQuery.mockResolvedValueOnce({
+      data: { columnHeaders: dayHeaders, rows: [['2026-10-03', 40, 2, 1], ['2026-10-02', 100, 5, 'x'], ['junk', 1, 1, 1]] },
+    });
+    const result = await queryVideoDailySeries(client, range);
+    expect(mockQuery).toHaveBeenCalledWith(expect.objectContaining({
+      ids: 'channel==MINE',
+      metrics: 'views,likes,comments',
+      dimensions: 'day',
+      filters: 'video==abc_DEF-123',
+      sort: 'day',
+    }), { timeout: 20_000 });
+    expect(result).toEqual({
+      kind: 'ok',
+      days: [
+        { date: '2026-10-02', views: 100, likes: 5, comments: null },
+        { date: '2026-10-03', views: 40, likes: 2, comments: 1 },
+      ],
+    });
+  });
+
+  it('maps the insufficient-scope 403 to scope_missing', async () => {
+    mockQuery.mockRejectedValueOnce(gaxiosError(403, 'insufficientPermissions'));
+    expect(await queryVideoDailySeries(client, range)).toEqual({ kind: 'scope_missing' });
+  });
+
+  it('reads an empty report as no days', () => {
+    expect(dailySeriesFromTable([])).toEqual([]);
   });
 });

@@ -112,6 +112,7 @@ describe('GET /api/posts/[id]', () => {
       script: null,
       metrics: [],
       dailyMetrics: [],
+      live: [],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);
@@ -168,6 +169,7 @@ describe('GET /api/posts/[id]', () => {
       script: null,
       metrics: [],
       dailyMetrics: [],
+      live: [],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);

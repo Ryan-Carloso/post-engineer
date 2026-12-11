@@ -1,9 +1,10 @@
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { syncMetricsAlarm } from '@/lib/metrics/metrics-alarm';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { reachableByOperation, statusSources } from '@/lib/contracts/slot-lifecycle';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
@@ -218,6 +219,11 @@ async function validateHeldPlan(
   }
 }
 
+async function noteHeldPublished(serviceClient: SupabaseClient, userId: string, slot: HeldSlot): Promise<void> {
+  if (slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
+  after(() => syncMetricsAlarm(userId));
+}
+
 function heldPersonaId(schedule: PublishScheduleRow): string | null {
   return schedule.persona_id;
 }
@@ -397,7 +403,7 @@ export async function publishHeldSlot(options: {
         });
       }
       logger.error('[api/schedule/slots] held publish stopped part-way after publishing', error, { slotId: slot.id, userId });
-      if (slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
+      await noteHeldPublished(serviceClient, userId, slot);
       await keepHeldMedia(serviceClient, slot.id, userId);
       await releaseAsapLedger(ledger, error);
       return NextResponse.json({ success: true, status: 'published', publishes: partial });
@@ -435,7 +441,7 @@ export async function publishHeldSlot(options: {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
-  if (anyPublished && slot.script_id !== null) await markVideoScriptUsed(serviceClient, userId, slot.script_id, 'api/schedule/slots');
+  if (anyPublished) await noteHeldPublished(serviceClient, userId, slot);
   if (!allAccountsPublished(outcomes)) await keepHeldMedia(serviceClient, slot.id, userId);
   return NextResponse.json({ success: true, status: finalStatus, publishes });
 }

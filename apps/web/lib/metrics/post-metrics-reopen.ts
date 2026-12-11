@@ -101,7 +101,14 @@ export async function findReopenedPosts(
       if (now.getTime() < opensAt.getTime() || now.getTime() >= closesAt.getTime()) continue;
       const collectedKeys = collectedByPostWindow.get(`${record.id}:${window}`) ?? new Set<string>();
       if (!found.targets.some((target) => !collectedKeys.has(targetKey(target)))) continue;
-      reopened.push({ id: record.id, userId: record.user_id, publishOutcomes: outcomes, window, collectedKeys });
+      reopened.push({
+        id: record.id,
+        userId: record.user_id,
+        publishedAt: record.published_at,
+        publishOutcomes: outcomes,
+        window,
+        collectedKeys,
+      });
       if (reopened.length >= budget) return reopened;
     }
   }

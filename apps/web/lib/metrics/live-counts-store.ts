@@ -1,0 +1,269 @@
+import 'server-only';
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { logger } from '@/lib/logger';
+import { isSocialProvider } from '@/lib/providers/registry';
+import { getAuthenticatedClient } from '@/lib/upload/handlers';
+import { analyticsDate, queryVideoDailySeries } from '@/lib/youtube-analytics';
+import {
+  METRICS_REFRESH_MIN_AGE_MS,
+  readLiveCounts,
+  type LiveCountsDeps,
+  type LiveFilter,
+  type LivePost,
+  type LiveReading,
+  type LiveTarget,
+} from './live-counts';
+import { METRICS_NONE, numericOrNull, type LiveCountView } from './metrics-query';
+import { postInPersonaScope } from './post-scope';
+import { fetchLiveCounters } from './provider-counters';
+import { parseDailySeries, readYouTubeSeries, type SeriesDeps, type TargetSeries } from './youtube-series';
+import { resolveYouTubeMetricsTarget } from './youtube-account-resolution';
+
+const LIVE_POST_SCAN = 200;
+
+export interface LivePostScope {
+  personaId: string | null;
+  personaIds: ReadonlyArray<string> | null;
+  postId?: string;
+}
+
+async function readSchedulePersonas(
+  supabase: SupabaseClient,
+  userId: string,
+  records: Array<Record<string, unknown>>,
+): Promise<Map<string, string | null>> {
+  const scheduleIds = [...new Set(records
+    .map((record) => (typeof record.schedule_id === 'string' ? record.schedule_id : null))
+    .filter((id): id is string => id !== null))];
+  const personaBySchedule = new Map<string, string | null>();
+  if (scheduleIds.length === 0) return personaBySchedule;
+  const { data, error } = await supabase
+    .from('schedules')
+    .select('id, persona_id')
+    .eq('user_id', userId)
+    .in('id', scheduleIds)
+    .limit(scheduleIds.length);
+  if (error) throw new Error(`live schedules lookup failed: ${error.message}`);
+  for (const record of Array.isArray(data) ? data : []) {
+    if (typeof record.id !== 'string') continue;
+    personaBySchedule.set(record.id, typeof record.persona_id === 'string' ? record.persona_id : null);
+  }
+  return personaBySchedule;
+}
+
+function personaMatches(filter: string | null, personaId: string | null): boolean {
+  if (filter === METRICS_NONE) return personaId === null;
+  return filter === null || personaId === filter;
+}
+
+function toLivePost(record: Record<string, unknown>, personaBySchedule: Map<string, string | null>): LivePost | null {
+  if (typeof record.id !== 'string' || typeof record.published_at !== 'string') return null;
+  const scheduleId = typeof record.schedule_id === 'string' ? record.schedule_id : null;
+  return {
+    id: record.id,
+    personaId: scheduleId === null ? null : (personaBySchedule.get(scheduleId) ?? null),
+    publishedAt: record.published_at,
+    outcomes: Array.isArray(record.publish_outcomes) ? record.publish_outcomes : [],
+  };
+}
+
+export async function loadLivePosts(
+  supabase: SupabaseClient,
+  userId: string,
+  scope: LivePostScope,
+): Promise<LivePost[]> {
+  let select = supabase
+    .from('scheduled_posts')
+    .select('id, schedule_id, published_at, publish_outcomes')
+    .eq('user_id', userId)
+    .eq('status', 'published')
+    .not('published_at', 'is', null);
+  if (scope.postId !== undefined) select = select.eq('id', scope.postId);
+  const { data, error } = await select
+    .order('published_at', { ascending: false })
+    .order('id', { ascending: true })
+    .limit(LIVE_POST_SCAN);
+  if (error) throw new Error(`live posts lookup failed: ${error.message}`);
+  const records = Array.isArray(data) ? (data as Array<Record<string, unknown>>) : [];
+  const personaBySchedule = await readSchedulePersonas(supabase, userId, records);
+  return records
+    .map((record) => toLivePost(record, personaBySchedule))
+    .filter((post): post is LivePost => post !== null
+      && personaMatches(scope.personaId, post.personaId)
+      && postInPersonaScope(post.personaId, scope.personaIds));
+}
+
+function claimFor(supabase: SupabaseClient, series: boolean): LiveCountsDeps['claim'] {
+  return async (userId, targets, now) => {
+    const { data, error } = await supabase.rpc('claim_post_metrics_refresh', {
+      p_user_id: userId,
+      p_targets: targets.map((target) => ({
+        post_id: target.postId,
+        provider: target.provider,
+        account_id: target.accountId,
+        external_id: target.externalId,
+      })),
+      p_now: now.toISOString(),
+      p_min_age: `${Math.round(METRICS_REFRESH_MIN_AGE_MS / 1000)} seconds`,
+      p_series: series,
+    });
+    if (error) throw new Error(`live refresh claim failed: ${error.message}`);
+    const claimed = new Set<string>();
+    for (const row of (Array.isArray(data) ? data : []) as Array<Record<string, unknown>>) {
+      if (typeof row.post_id === 'string' && typeof row.provider === 'string' && typeof row.external_id === 'string') {
+        claimed.add(`${row.post_id}:${row.provider}:${row.external_id}`);
+      }
+    }
+    return claimed;
+  };
+}
+
+async function readLatestRows(
+  supabase: SupabaseClient,
+  userId: string,
+  postIds: string[],
+  columns: string,
+): Promise<Array<Record<string, unknown>>> {
+  if (postIds.length === 0) return [];
+  const { data, error } = await supabase
+    .from('post_metrics_latest')
+    .select(columns)
+    .eq('user_id', userId)
+    .in('post_id', postIds)
+    .limit(postIds.length * 20);
+  if (error) throw new Error(`live readings lookup failed: ${error.message}`);
+  return Array.isArray(data) ? (data as unknown as Array<Record<string, unknown>>) : [];
+}
+
+function targetMatch(supabase: SupabaseClient, userId: string, target: LiveTarget, values: Record<string, unknown>) {
+  return supabase
+    .from('post_metrics_latest')
+    .update({ ...values, account_id: target.accountId })
+    .eq('user_id', userId)
+    .eq('post_id', target.postId)
+    .eq('provider', target.provider)
+    .eq('external_id', target.externalId);
+}
+
+function liveDeps(supabase: SupabaseClient): LiveCountsDeps {
+  return {
+    claim: claimFor(supabase, false),
+    async readLatest(userId, postIds) {
+      const rows = await readLatestRows(
+        supabase, userId, postIds, 'post_id, provider, account_id, external_id, views, likes, comments, saves, fetched_at',
+      );
+      const readings: LiveReading[] = [];
+      for (const row of rows) {
+        if (typeof row.post_id !== 'string' || !isSocialProvider(row.provider)) continue;
+        if (typeof row.account_id !== 'string' || typeof row.external_id !== 'string') continue;
+        readings.push({
+          postId: row.post_id,
+          provider: row.provider,
+          accountId: row.account_id,
+          externalId: row.external_id,
+          views: numericOrNull(row.views),
+          likes: numericOrNull(row.likes),
+          comments: numericOrNull(row.comments),
+          saves: numericOrNull(row.saves),
+          fetchedAt: typeof row.fetched_at === 'string' ? row.fetched_at : null,
+        });
+      }
+      return readings;
+    },
+    fetchCounters: fetchLiveCounters,
+    resolveTarget: resolveYouTubeMetricsTarget,
+    async save(userId, target, counters, fetchedAt) {
+      const { error } = await targetMatch(supabase, userId, target, {
+        views: counters.views,
+        likes: counters.likes,
+        comments: counters.comments,
+        saves: counters.saves,
+        fetched_at: fetchedAt.toISOString(),
+      });
+      if (error) throw new Error(`live reading write failed: ${error.message}`);
+    },
+    now: () => new Date(),
+    logger,
+  };
+}
+
+function seriesDeps(supabase: SupabaseClient): SeriesDeps {
+  return {
+    claim: claimFor(supabase, true),
+    async readSeries(userId, postIds) {
+      const rows = await readLatestRows(supabase, userId, postIds, 'post_id, provider, external_id, daily_series, series_fetched_at');
+      return rows
+        .filter((row) => typeof row.post_id === 'string' && typeof row.provider === 'string' && typeof row.external_id === 'string')
+        .map((row) => ({
+          postId: row.post_id as string,
+          provider: row.provider as string,
+          externalId: row.external_id as string,
+          days: parseDailySeries(row.daily_series),
+          fetchedAt: typeof row.series_fetched_at === 'string' ? row.series_fetched_at : null,
+        }));
+    },
+    async fetchSeries(userId, target) {
+      const client = await getAuthenticatedClient(userId, target.accountId);
+      const result = await queryVideoDailySeries(client, {
+        videoId: target.externalId,
+        startDate: analyticsDate(new Date(target.publishedAt)),
+        endDate: analyticsDate(new Date()),
+      });
+      return result.kind === 'ok' ? result.days : null;
+    },
+    async saveSeries(userId, target, days, fetchedAt) {
+      const { error } = await targetMatch(supabase, userId, target, {
+        daily_series: days,
+        series_fetched_at: fetchedAt.toISOString(),
+      });
+      if (error) throw new Error(`YouTube series write failed: ${error.message}`);
+    },
+    resolveTarget: resolveYouTubeMetricsTarget,
+    now: () => new Date(),
+    logger,
+  };
+}
+
+export async function liveCountsForPosts(
+  supabase: SupabaseClient,
+  userId: string,
+  posts: readonly LivePost[],
+  filter: LiveFilter,
+): Promise<LiveCountView[]> {
+  try {
+    return await readLiveCounts(liveDeps(supabase), userId, posts, filter);
+  } catch (error) {
+    logger.warn('[metrics-live] live counts unavailable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
+}
+
+export async function liveCountsFor(
+  supabase: SupabaseClient,
+  userId: string,
+  scope: LivePostScope,
+  filter: LiveFilter,
+): Promise<LiveCountView[]> {
+  let posts: LivePost[];
+  try {
+    posts = await loadLivePosts(supabase, userId, scope);
+  } catch (error) {
+    logger.warn('[metrics-live] live posts unavailable', {
+      error: error instanceof Error ? error.message : String(error),
+    });
+    return [];
+  }
+  return liveCountsForPosts(supabase, userId, posts, filter);
+}
+
+export async function youtubeSeriesFor(
+  supabase: SupabaseClient,
+  userId: string,
+  posts: readonly LivePost[],
+  accountId: string | null,
+): Promise<TargetSeries[]> {
+  return readYouTubeSeries(seriesDeps(supabase), userId, posts, { accountId });
+}

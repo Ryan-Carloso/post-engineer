@@ -117,6 +117,7 @@ describe('contracts typecheck', () => {
           contentType: 'video',
           analyticsStatus: 'ok',
           provisional: false,
+          ageHours: 72,
           collectedAt: '2026-11-14T10:00:00.000Z',
         },
       ],
@@ -132,8 +133,23 @@ describe('contracts typecheck', () => {
       }],
       coverageTruncated: false,
       asOf: '2026-11-14T10:00:00.000Z',
+      live: [{
+        postId: 'p-1',
+        personaId: null,
+        provider: 'youtube',
+        accountId: 'UC-1',
+        externalId: 'vid_1',
+        publishedAt: '2026-11-12T10:00:00.000Z',
+        views: 12,
+        likes: 2,
+        comments: 1,
+        saves: null,
+        fetchedAt: '2026-11-14T10:00:00.000Z',
+        viewsPerDay: 6,
+      }],
     };
     expect(metrics.rows[0]?.postId).toBe('p-1');
+    expect(metrics.live[0]?.viewsPerDay).toBe(6);
     expectTypeOf(metrics.rows[0]).exclude<undefined>().not.toHaveProperty('post_id');
     const curve: RetentionCurveResponse = {
       success: true,

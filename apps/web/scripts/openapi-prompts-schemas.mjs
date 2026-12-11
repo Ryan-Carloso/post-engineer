@@ -165,7 +165,7 @@ export function promptOperationSchemas({ success, object, str }) {
     },
     'GET /api/experiments': {
       query: [
-        { name: 'window', required: false, enum: ['24h', '7d', '28d'] },
+        { name: 'window', required: false, enum: ['3d', '7d', '28d'] },
         {
           name: 'personaId',
           required: false,

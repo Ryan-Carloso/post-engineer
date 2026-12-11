@@ -30,7 +30,7 @@ export const GetPostMetricsShape = {
   window: z
     .enum(METRICS_WINDOWS)
     .describe(
-      'Snapshot window: 24h (first day after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final).',
+      'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
   persona: metricsFilter
     .refine((value) => value === METRICS_NONE || UUID.test(value), {
@@ -102,5 +102,5 @@ export async function handleGetLast24hMetrics(
   client: PostEngineerClient,
   args: z.infer<typeof GetLast24hMetricsSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getLast24hMetrics(client, args), 'getting last 24 hours metrics');
+  return handleLibraryCall(() => getLast24hMetrics(client, args), 'getting the last YouTube day metrics');
 }

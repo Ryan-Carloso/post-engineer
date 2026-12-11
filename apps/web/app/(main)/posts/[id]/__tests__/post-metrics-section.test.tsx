@@ -23,7 +23,7 @@ vi.mock('../../../metrics/metrics-row', () => ({
 import { PostMetricsSection } from '../post-metrics-section';
 
 const EMPTY = [
-  { window: '24h' as const, entries: [] },
+  { window: '3d' as const, entries: [] },
   { window: '7d' as const, entries: [] },
   { window: '28d' as const, entries: [] },
 ];
@@ -31,7 +31,7 @@ const EMPTY = [
 describe('PostMetricsSection', () => {
   it('renders clean Penpot-style day pills with no offset focus outline', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
-    const selected = screen.getByRole('tab', { name: 'posts.metricsRange1d' });
+    const selected = screen.getByRole('tab', { name: 'posts.metricsRange3d' });
     const unselected = screen.getByRole('tab', { name: 'posts.metricsRange7d' });
     expect(selected.className).toContain('h-9');
     expect(selected.className).toContain('bg-[#38a8f8]');
@@ -43,7 +43,7 @@ describe('PostMetricsSection', () => {
 
   it('shows the due date of each empty window, never a dateless not-collected', () => {
     render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
-    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');
+    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 11, 2026');
     fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange7d' }));
     expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 15, 2026');
     fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange28d' }));
@@ -65,7 +65,7 @@ describe('PostMetricsSection', () => {
     expect(screen.queryByText(/posts\.metricsDue/)).toBeNull();
   });
 
-  it('charts daily views for the last 1D, 7D and 28D ranges', () => {
+  it('charts daily views for the last 3D, 7D and 28D ranges', () => {
     const daily = [
       { provider: 'youtube' as const, externalId: 'vid-1', views: 100, likes: null, comments: null, saves: null, collectedAt: '2026-12-01T12:00:00.000Z', snapshotDate: '2026-12-01' },
       { provider: 'youtube' as const, externalId: 'vid-1', views: 200, likes: null, comments: null, saves: null, collectedAt: '2026-12-07T12:00:00.000Z', snapshotDate: '2026-12-07' },
@@ -75,8 +75,8 @@ describe('PostMetricsSection', () => {
     const { container } = render(
       <PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-01T12:00:00.000Z" daily={daily} />,
     );
-    expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange1d' })).toBeInTheDocument();
-    expect(container.querySelectorAll('rect')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange3d' })).toBeInTheDocument();
+    expect(container.querySelectorAll('rect')).toHaveLength(2);
     expect(screen.getByText('350')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: 'posts.metricsRange7d' }));
     expect(screen.getByRole('img', { name: 'posts.metricsChartViews posts.metricsRange7d' })).toBeInTheDocument();
@@ -104,12 +104,12 @@ describe('PostMetricsSection', () => {
       postId: 'u1', personaId: 'p1', provider: 'youtube' as const, accountId: 'ch1', externalId: 'vid-1',
       publishedAt: '2026-12-08T12:00:00.000Z', views: 42, likes: null, comments: null, saves: null,
       analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-      averageViewPercentage: null, contentType: null, analyticsStatus: null,
+      averageViewPercentage: null, contentType: null, ageHours: 72, analyticsStatus: null,
       provisional: true, collected: true, collectedAt: '2026-12-09T12:00:00.000Z',
     };
     render(
       <PostMetricsSection
-        windows={[{ window: '24h', entries: [entry] }, EMPTY[1], EMPTY[2]]}
+        windows={[{ window: '3d', entries: [entry] }, EMPTY[1], EMPTY[2]]}
         accounts={[]}
         publishedAt="2026-12-08T12:00:00.000Z"
       />,
@@ -123,18 +123,51 @@ describe('PostMetricsSection', () => {
       postId: 'u1', personaId: 'p1', provider: 'youtube' as const, accountId: 'ch1', externalId: 'vid-1',
       publishedAt: '2026-12-08T12:00:00.000Z', views: 10, likes: null, comments: null, saves: null,
       analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-      averageViewPercentage: null, contentType: null, analyticsStatus: 'scope_missing' as const,
+      averageViewPercentage: null, contentType: null, ageHours: 72, analyticsStatus: 'scope_missing' as const,
       provisional: false, collected: false, collectedAt: '2026-12-09T12:00:00.000Z',
     };
     render(
       <PostMetricsSection
-        windows={[{ window: '24h', entries: [entry] }, EMPTY[1], EMPTY[2]]}
+        windows={[{ window: '3d', entries: [entry] }, EMPTY[1], EMPTY[2]]}
         accounts={[{ id: 'ch1', type: 'youtube', name: 'Projeto Europa' }]}
         publishedAt="2026-12-08T12:00:00.000Z"
       />,
     );
     expect(screen.getByText('posts.metricsScopeMissing')).toBeInTheDocument();
-    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 9, 2026');
+    expect(screen.getByText(/posts\.metricsDue/)).toHaveTextContent('Dec 11, 2026');
     expect(screen.getByText(/Projeto Europa 10/)).toBeInTheDocument();
+  });
+
+  it('lists the live count with its read time and views per day', () => {
+    render(
+      <PostMetricsSection
+        windows={EMPTY}
+        accounts={[{ id: 'ch1', type: 'youtube', name: 'Projeto Europa' }]}
+        publishedAt="2026-12-08T12:00:00.000Z"
+        live={[
+          {
+            postId: 'u1', personaId: null, provider: 'youtube', accountId: 'ch1', externalId: 'vid-1',
+            publishedAt: '2026-12-08T12:00:00.000Z', views: 900, likes: 3, comments: 1, saves: null,
+            fetchedAt: '2026-12-10T12:00:00.000Z', viewsPerDay: 450,
+          },
+          {
+            postId: 'u1', personaId: null, provider: 'instagram', accountId: 'ig1', externalId: 'ig-1',
+            publishedAt: '2026-12-08T12:00:00.000Z', views: null, likes: null, comments: null, saves: null,
+            fetchedAt: null, viewsPerDay: null,
+          },
+        ]}
+      />,
+    );
+    expect(screen.getByText('posts.metricsLive')).toBeInTheDocument();
+    expect(screen.getByText('Projeto Europa')).toBeInTheDocument();
+    expect(screen.getByText('900')).toBeInTheDocument();
+    expect(screen.getByText(/posts\.metricsLiveRead/)).toHaveTextContent('Dec 10, 2026');
+    expect(screen.getByText('posts.metricsLivePerDay')).toBeInTheDocument();
+    expect(screen.getByText('posts.metricsLiveUnread')).toBeInTheDocument();
+  });
+
+  it('shows no live block when nothing was read', () => {
+    render(<PostMetricsSection windows={EMPTY} accounts={[]} publishedAt="2026-12-08T12:00:00.000Z" />);
+    expect(screen.queryByText('posts.metricsLive')).toBeNull();
   });
 });

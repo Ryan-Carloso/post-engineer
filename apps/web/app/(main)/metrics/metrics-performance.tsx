@@ -18,6 +18,7 @@ import {
   type Last24hResponse,
   type MetricsQuery,
   type MetricsRowView,
+  type MetricsWindow,
 } from '@/lib/metrics/metrics-query';
 import { sortByViews, summarize, useMetricsQuery, type MetricsFetchResult } from '@/lib/metrics/metrics-dashboard';
 import { sparkline, type SparklineTrend } from '@/lib/metrics/metrics-sparkline-data';
@@ -25,6 +26,7 @@ import { toLast24hQuery, useLast24hQuery, type Last24hFetchResult } from '@/lib/
 import { MetricsRow } from './metrics-row';
 import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, writeMetricsView, type MetricsView } from './metrics-charts';
 import { MetricsCoverageCard } from './metrics-coverage-card';
+import { MetricsLiveCard } from './metrics-live-card';
 import {
   ActiveFilterChips,
   EMPTY_FILTERS,
@@ -34,13 +36,13 @@ import {
 import { Last24hView } from './last-24h-view';
 import { MetricsStatePanel } from './metrics-state-panel';
 
-type MetricsPeriod = 'last24h' | MetricsQuery['window'];
+type MetricsPeriod = 'last24h' | MetricsWindow;
 
-const PERIODS: readonly MetricsPeriod[] = ['last24h', '24h', '7d', '28d'];
+const PERIODS: readonly MetricsPeriod[] = ['last24h', '3d', '7d', '28d'];
 
 const PERIOD_LABEL: Record<MetricsPeriod, TranslationKey> = {
   last24h: 'metrics.last24h',
-  '24h': 'metrics.windowFirst24h',
+  '3d': 'metrics.windowFirst3d',
   '7d': 'metrics.windowFirst7d',
   '28d': 'metrics.windowFirst28d',
 };
@@ -151,7 +153,7 @@ function listedFilters(query: MetricsQuery): Array<{ key: keyof MetricsFilterPat
 
 function useMetricsPerformance(personaId: string) {
   const { t, locale } = useI18n();
-  const [query, setQuery] = useState<MetricsQuery>({ window: '24h', personaId, accountId: null, provider: null });
+  const [query, setQuery] = useState<MetricsQuery>({ window: '3d', personaId, accountId: null, provider: null });
   const [period, setPeriod] = useState<MetricsPeriod>('last24h');
   const mounted = useMounted();
   const [view, setView] = useState<MetricsView>(() => readMetricsView());
@@ -198,6 +200,7 @@ function useMetricsPerformance(personaId: string) {
     sorted,
     summary: summarize(rows),
     tiles,
+    live: data === null ? [] : data.live,
     coverage: data === null ? [] : data.coverage,
     coverageByNetwork: data === null ? [] : data.coverageByNetwork,
     coverageTruncated: data !== null && data.coverageTruncated,
@@ -289,6 +292,12 @@ function LifeWindowSection({ model }: { model: PerformanceModel }): React.ReactE
     <>
       {model.needsReconnect && <ReconnectBanner />}
       {model.rows.length > 0 && <LifeWindowTotals model={model} />}
+      <MetricsLiveCard
+        live={model.live}
+        accountLabel={(id) => model.accountLabels.get(id) ?? id}
+        formatNumber={model.formatNumber}
+        formatDateTime={model.formatDateTime}
+      />
       {model.effectiveView === 'chart' ? <LifeWindowCharts model={model} /> : <LifeWindowList model={model} />}
       {model.data !== null && (
         <MetricsCoverageCard

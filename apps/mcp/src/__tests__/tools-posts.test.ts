@@ -101,10 +101,27 @@ const METRICS_ROW = {
   analyticsStatus: 'ok',
   provisional: false,
   collectedAt: '2026-11-14T10:00:00.000Z',
+  ageHours: 72.4,
 };
 const METRICS_RESPONSE = {
   success: true,
   rows: [METRICS_ROW],
+  live: [
+    {
+      postId: 'p-1',
+      personaId: PERSONA,
+      provider: 'youtube',
+      accountId: 'UC-1',
+      externalId: 'vid_1',
+      publishedAt: '2026-11-12T10:00:00.000Z',
+      views: 30,
+      likes: 3,
+      comments: 1,
+      saves: null,
+      fetchedAt: '2026-11-14T10:00:00.000Z',
+      viewsPerDay: 15,
+    },
+  ],
   truncated: false,
   coverage: [],
   coverageByNetwork: [],
@@ -157,11 +174,13 @@ describe('getPostMetrics', () => {
 });
 
 describe('GetPostMetricsSchema', () => {
-  it('requires a window of 24h, 7d or 28d', () => {
+  it('requires a window of 3d, 7d or 28d and rejects the retired 24h', () => {
     expect(GetPostMetricsSchema.safeParse({}).success).toBe(false);
     expect(GetPostMetricsSchema.safeParse({ window: '30d' }).success).toBe(false);
-    expect(GetPostMetricsSchema.safeParse({ window: '24h' }).success).toBe(true);
-    expect(GetPostMetricsSchema.safeParse({ window: '28d' }).success).toBe(true);
+    expect(GetPostMetricsSchema.safeParse({ window: '24h' }).success).toBe(false);
+    for (const window of ['3d', '7d', '28d']) {
+      expect(GetPostMetricsSchema.safeParse({ window }).success).toBe(true);
+    }
   });
 
   it('accepts a uuid or the none sentinel as persona, nothing else', () => {
@@ -199,15 +218,15 @@ describe('get_post / get_post_metrics handlers', () => {
 
   it('handleGetPostMetrics returns rows and truncated', async () => {
     const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
-    const result = await handleGetPostMetrics(fakeClient(request), { window: '24h' });
+    const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
     expect(JSON.parse(textOf(result))).toEqual(METRICS_RESPONSE);
   });
 
   it('handleGetPostMetrics maps failures to an error response', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('window must be 24h or 7d.'));
-    const result = await handleGetPostMetrics(fakeClient(request), { window: '24h' });
+    const request = vi.fn().mockRejectedValue(new Error('window must be 3d, 7d or 28d.'));
+    const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting post metrics: window must be 24h or 7d.');
+    expect(textOf(result)).toBe('Error getting post metrics: window must be 3d, 7d or 28d.');
   });
 });
 

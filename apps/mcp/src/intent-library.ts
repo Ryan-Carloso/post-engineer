@@ -92,7 +92,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
 
   server.tool(
     'insights',
-    actionDescription('How your posts performed. post_metrics: per-network metrics of published posts (views, likes, comments, average view duration, published date), filterable by persona, network, account and window. last_day: the views and engagement each video gained in the last 24 hours (the difference between two daily readings, not a lifetime total), with totals, filterable by persona, network and account; a video published less than 24 hours ago counts everything since publishing, a video with no reading from about a day earlier lands in skipped.noBaseline, and a counter that went backwards counts as 0 (counterResets). ' + RETENTION_CURVE_DESCRIPTION, INSIGHTS_SPECS),
+    actionDescription('How your posts performed. post_metrics: per-network snapshots of published posts at 3, 7 and 28 days (views, likes, comments, average view duration, published date, ageHours: the real age at the reading), filterable by persona, network, account and window, plus live: the current count of up to 50 recent posts with fetchedAt and viewsPerDay. last_day: YouTube only, the views and engagement of the latest full day YouTube Analytics reports for each video, with totals, filterable by persona, account and provider (any other network answers empty); a video published that day counts everything since publishing, and a video with no reported day yet lands in skipped.noBaseline. ' + RETENTION_CURVE_DESCRIPTION, INSIGHTS_SPECS),
     actionShape(INSIGHTS_SPECS),
     READ_ONLY,
     byAction(
