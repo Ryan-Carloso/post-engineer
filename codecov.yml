@@ -81,7 +81,6 @@ coverage:
     - "apps/web/components/month-view-event-item.tsx"
     - "apps/web/components/month-view-grid.tsx"
     - "apps/web/components/month-view.tsx"
-    - "apps/web/bones/**"
     - "apps/web/components/ui/avatar.tsx"
     - "apps/web/components/ui/dropdown-menu.tsx"
     - "apps/web/components/ui/separator.tsx"
@@ -106,7 +105,6 @@ coverage:
     - "apps/web/lib/time-input.ts"
     - "apps/web/lib/time-zones.ts"
     - "apps/web/lib/timezone-label.ts"
-    - "apps/web/scripts/bones.mjs"
   status:
     project:
       default:
