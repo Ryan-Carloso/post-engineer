@@ -2,6 +2,7 @@ import 'server-only';
 
 import { getValidFanvueAccessToken } from '@/lib/fanvue-tokens';
 import type { NativeTokenRequest } from '@/lib/native/adapter';
+import { fakeNativeNetworksEnabled } from '@/lib/native/base-urls';
 import type { NativeNetwork } from '@/lib/native/types';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
@@ -32,6 +33,19 @@ const LOOKUPS: Record<NativeNetwork, (request: NativeTokenRequest) => Promise<st
   fanvue: fanvueToken,
 };
 
+async function storedToken(network: NativeNetwork, request: NativeTokenRequest): Promise<string> {
+  const { tokens } = await getSocialAccountTokens(
+    createSupabaseServiceClient(),
+    request.userId,
+    network,
+    request.accountId,
+  );
+  const token = tokens.access_token;
+  if (typeof token !== 'string' || token === '') throw new Error(`no ${network} token is stored for this account`);
+  return token;
+}
+
 export async function resolveNativeToken(network: NativeNetwork, request: NativeTokenRequest): Promise<string> {
+  if (fakeNativeNetworksEnabled()) return storedToken(network, request);
   return LOOKUPS[network](request);
 }

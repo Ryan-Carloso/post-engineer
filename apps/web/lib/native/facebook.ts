@@ -1,6 +1,7 @@
 import { TimeoutError } from '@/lib/errors';
 import { absolutePermalink, FACEBOOK_API_VERSION } from '@/lib/facebook';
 import { readMetaErrorCode } from '@/lib/meta-error-code';
+import { graphApiBase, graphVideoApiBase } from '@/lib/native/base-urls';
 import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import { redactCredentialFragments } from '@/lib/scrub';
 import { withTimeout } from '@/lib/timeout';
@@ -55,8 +56,6 @@ export interface FacebookUpdated {
   publishAt: Date;
 }
 
-const GRAPH = `https://graph.facebook.com/${FACEBOOK_API_VERSION}`;
-const GRAPH_VIDEO = `https://graph-video.facebook.com/${FACEBOOK_API_VERSION}`;
 const REQUEST_TIMEOUT_MS = 15_000;
 const MIN_LEAD_MS = 10 * 60 * 1000;
 const FEED_MAX_LEAD_MS = 30 * 24 * 60 * 60 * 1000;
@@ -68,6 +67,14 @@ const OBJECT_GONE_CODE = 100;
 const TRANSIENT_CODES = new Set([1, 2, 4, 17, 32, 341, 613]);
 
 type JsonRecord = Record<string, unknown>;
+
+function graphUrl(): string {
+  return graphApiBase(FACEBOOK_API_VERSION);
+}
+
+function graphVideoUrl(): string {
+  return graphVideoApiBase(FACEBOOK_API_VERSION);
+}
 
 interface GraphAnswer {
   status: number;
@@ -131,7 +138,7 @@ export function facebookScheduleParams(input: FacebookScheduleTargetInput): Nati
 
 export function facebookScheduleUrl(pageId: string, kind: FacebookScheduledKind): string {
   const page = encodeURIComponent(pageId);
-  return kind === 'video' ? `${GRAPH_VIDEO}/${page}/videos` : `${GRAPH}/${page}/feed`;
+  return kind === 'video' ? `${graphVideoUrl()}/${page}/videos` : `${graphUrl()}/${page}/feed`;
 }
 
 function bearer(pageAccessToken: string): Record<string, string> {
@@ -206,7 +213,7 @@ export async function updateFacebookScheduled(
   const fields: Record<string, string> = { scheduled_publish_time: String(unixSeconds(input.publishAt)) };
   fields[input.kind === 'video' ? 'description' : 'message'] = input.message;
   const answer = await sendGraph(
-    `${GRAPH}/${encodeURIComponent(input.itemId)}`,
+    `${graphUrl()}/${encodeURIComponent(input.itemId)}`,
     formPost(fields, input.pageAccessToken),
     input,
   );
@@ -223,7 +230,7 @@ export async function deleteFacebookScheduled(
   input: FacebookScheduledRef & FacebookCallOptions,
 ): Promise<NativeResult<FacebookDeleted>> {
   const answer = await sendGraph(
-    `${GRAPH}/${encodeURIComponent(input.itemId)}`,
+    `${graphUrl()}/${encodeURIComponent(input.itemId)}`,
     { method: 'DELETE', headers: bearer(input.pageAccessToken) },
     input,
   );
@@ -268,7 +275,7 @@ export async function readFacebookScheduledStatus(
   const fields = input.kind === 'video' ? VIDEO_FIELDS : FEED_FIELDS;
   const query = new URLSearchParams({ fields }).toString();
   const answer = await sendGraph(
-    `${GRAPH}/${encodeURIComponent(input.itemId)}?${query}`,
+    `${graphUrl()}/${encodeURIComponent(input.itemId)}?${query}`,
     { headers: bearer(input.pageAccessToken) },
     input,
   );

@@ -4,6 +4,13 @@ import { loadEnvConfig } from '@next/env';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { shouldCaptureUiScreenshots } from './cypress/capture-mode';
+import {
+  fakeNetworkCalls,
+  resetFakeNetworkCalls,
+  scriptFakeNetworkFailure,
+  startFakeNetworkTask,
+} from './cypress/support/fake-network/tasks';
+import { readSeededSlot, seedNativeScenario } from './cypress/support/native-seed/tasks';
 
 loadEnvConfig(process.cwd());
 
@@ -53,6 +60,13 @@ export default defineConfig({
     setupNodeEvents(on, config) {
       registerCodeCoverageTasks(on, config);
       on('task', {
+        'fakeNetwork:start': (): ReturnType<typeof startFakeNetworkTask> => startFakeNetworkTask(),
+        'fakeNetwork:calls': (): ReturnType<typeof fakeNetworkCalls> => fakeNetworkCalls(),
+        'fakeNetwork:reset': (): ReturnType<typeof resetFakeNetworkCalls> => resetFakeNetworkCalls(),
+        'fakeNetwork:failNext': (rule: unknown): ReturnType<typeof scriptFakeNetworkFailure> =>
+          scriptFakeNetworkFailure(rule),
+        'native:seed': (scenario: unknown): ReturnType<typeof seedNativeScenario> => seedNativeScenario(scenario),
+        'native:slot': (slotId: unknown): ReturnType<typeof readSeededSlot> => readSeededSlot(slotId),
         logE2EPasswordGrant(attempt: unknown): null {
           if (typeof attempt !== 'number' || !Number.isInteger(attempt) || attempt < 1) {
             throw new Error('logE2EPasswordGrant expected a positive attempt number');

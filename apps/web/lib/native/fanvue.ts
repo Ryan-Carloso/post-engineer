@@ -1,5 +1,4 @@
 import {
-  FANVUE_API_BASE,
   FANVUE_API_VERSION,
   bearer,
   isRecord,
@@ -9,6 +8,7 @@ import {
   type JsonRecord,
 } from '@/lib/fanvue-http';
 import { FANVUE_POST_TEXT_MAX_LENGTH } from '@/lib/fanvue-posts';
+import { fanvueApiBase } from '@/lib/native/base-urls';
 import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 
 export const FANVUE_NATIVE_TIMEOUT_MS = 15_000;
@@ -246,7 +246,7 @@ function requestSignal(callerSignal: AbortSignal | undefined): AbortSignal {
 async function sendFanvueRequest(request: FanvueRequest): Promise<FanvueReply> {
   const fetchImpl = request.fetchImpl ?? fetch;
   try {
-    const response = await fetchImpl(`${FANVUE_API_BASE}${request.path}`, {
+    const response = await fetchImpl(`${fanvueApiBase()}${request.path}`, {
       method: request.method,
       headers: requestHeaders(request.token, request.body !== undefined),
       body: request.body === undefined ? undefined : JSON.stringify(request.body),
