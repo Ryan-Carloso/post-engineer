@@ -21,7 +21,14 @@ import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
-import { remoteAccountResult, remoteCallFor, runRemoteSteps, type PendingRemote, type PublishCall } from '@/lib/upload/remote-work';
+import {
+  publishCallOf,
+  remoteAccountResult,
+  remoteCallFor,
+  runRemoteSteps,
+  type PendingRemote,
+  type PublishCall,
+} from '@/lib/upload/remote-work';
 
 interface ThreadsAccountResult {
   accountId: string;
@@ -101,8 +108,9 @@ function readThreadsForm(formData: FormData): ThreadsForm {
 export async function handleThreadsUpload(
   formData: FormData,
   ownerUserId: string,
-  call?: PublishCall,
+  waits?: PublishCall | AbortSignal,
 ): Promise<ThreadsUploadResponse> {
+  const call = publishCallOf(waits);
   const form = readThreadsForm(formData);
   if ('error' in form) return rejected(form.error);
   const { accountIds, aiLabel, caption, firstCommentText, rawFile } = form;
@@ -156,7 +164,13 @@ export async function handleThreadsUpload(
         postId: published.postId,
         ...(published.permalink === null ? {} : { permalink: published.permalink }),
         ...(await attemptFirstComment({ provider: 'threads', accountId, text: firstCommentText }, async (text) => {
-          await postThreadsFirstComment({ accessToken, userId: accountId, postId: published.postId, text });
+          await postThreadsFirstComment({
+            accessToken,
+            userId: accountId,
+            postId: published.postId,
+            text,
+            signal: call?.signal,
+          });
           return 'posted';
         })),
       });

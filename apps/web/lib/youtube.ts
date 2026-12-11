@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { google } from 'googleapis';
+import { withCallSignal } from '@/lib/call-signal';
 import type { OAuth2Client } from 'google-auth-library';
 import { Readable } from 'stream';
 import { logger } from '@/lib/logger';
@@ -194,6 +195,7 @@ export async function setYouTubeThumbnail(
   authClient: OAuth2Client,
   videoId: string,
   thumbnail: { buffer: Buffer; contentType: string },
+  callSignal?: AbortSignal,
 ): Promise<void> {
   const youtube = getYouTubeClient(authClient);
   await youtube.thumbnails.set(
@@ -201,7 +203,7 @@ export async function setYouTubeThumbnail(
       videoId,
       media: { mimeType: thumbnail.contentType, body: Readable.from(thumbnail.buffer) },
     },
-    { timeout: YOUTUBE_THUMBNAIL_TIMEOUT_MS },
+    { timeout: YOUTUBE_THUMBNAIL_TIMEOUT_MS, signal: withCallSignal(callSignal, YOUTUBE_THUMBNAIL_TIMEOUT_MS) },
   );
 }
 

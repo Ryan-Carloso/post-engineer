@@ -38,24 +38,21 @@ export type PublishHandler = (
 
 export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
   youtube: (formData, ownerUserId, logId, startTime, waits) =>
-    waits?.hop === undefined
-      ? handleYoutubeUpload(formData, ownerUserId, logId, startTime)
-      : handleYoutubeUpload(formData, ownerUserId, logId, startTime, waits.hop),
+    handleYoutubeUpload(formData, ownerUserId, logId, startTime, waits?.hop, waits?.signal),
   instagram: (formData, ownerUserId, logId, startTime, waits) =>
-    waits?.call === undefined
-      ? handleInstagramUpload(formData, ownerUserId, logId, startTime)
-      : handleInstagramUpload(formData, ownerUserId, logId, startTime, waits.call),
+    handleInstagramUpload(formData, ownerUserId, logId, startTime, waits?.call, waits?.signal),
   bluesky: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleBlueskyUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   linkedin: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleLinkedinUpload(formData, ownerUserId, waits?.signal),
-  threads: (formData, ownerUserId, _logId, _startTime, waits) => handleThreadsUpload(formData, ownerUserId, waits?.call),
+  threads: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleThreadsUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   facebook: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleFacebookUpload(formData, ownerUserId, waits?.signal),
   pinterest: (formData, ownerUserId, _logId, _startTime, waits) =>
     handlePinterestUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
   '3speak': (formData, ownerUserId, _logId, _startTime, waits) =>
-    handleThreespeakUpload(formData, ownerUserId, waits?.hop ?? waits?.signal),
+    handleThreespeakUpload(formData, ownerUserId, waits?.hop ?? waits?.signal, waits?.signal),
   rumble: (formData, ownerUserId, _logId, _startTime, waits) =>
     handleRumbleUpload(formData, ownerUserId, waits?.signal),
   fanvue: (formData, ownerUserId, _logId, _startTime, waits) =>

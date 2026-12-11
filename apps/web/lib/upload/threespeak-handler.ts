@@ -38,6 +38,7 @@ interface ThreespeakAccountInput {
   contentType: string;
   buffer: Buffer;
   hop: UploadHop | undefined;
+  signal: AbortSignal | undefined;
 }
 
 async function publishAccount(input: ThreespeakAccountInput): Promise<{
@@ -77,6 +78,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
       size: input.buffer.length,
       duration: parseMp4DurationSeconds(input.buffer) ?? 0,
       caption: input.caption,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
     });
 
     await touchSocialAccount(supabase, ownerUserId, '3speak', accountId);
@@ -102,8 +104,10 @@ export async function handleThreespeakUpload(
   formData: FormData,
   ownerUserId: string,
   waits?: UploadHop | AbortSignal,
+  callSignal?: AbortSignal,
 ): Promise<ThreespeakUploadResponse> {
   const hop: UploadHop | undefined = waits instanceof AbortSignal ? { deadline: waits } : waits;
+  const signal = callSignal ?? (waits instanceof AbortSignal ? waits : undefined);
   const accountIds = getAccountIdsFromFormData(formData, 'threespeakAccountIds');
   const captionRaw = formData.get('caption');
   const rawFile = formData.get('video');
@@ -130,6 +134,7 @@ export async function handleThreespeakUpload(
       contentType,
       buffer,
       hop,
+      signal,
     });
     results.push(settled.result);
     if (settled.pending !== null) pending.push(settled.pending);

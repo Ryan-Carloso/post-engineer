@@ -1,4 +1,4 @@
-import { canDeleteRemote, isNativeNetwork, isNativeStatus, parseNativeState, type NativeState } from './types';
+import { isNativeNetwork, isNativeStatus, isResyncable, parseNativeState, type NativeState } from './types';
 
 export interface NativeAccountState {
   provider: NativeState['network'];
@@ -32,8 +32,8 @@ function isIsoDate(value: unknown): value is string {
   return typeof value === 'string' && !Number.isNaN(Date.parse(value));
 }
 
-function canResyncOf(provider: NativeState['network'], status: NativeState['status']): boolean {
-  return status === 'out_of_sync' && canDeleteRemote(provider);
+function canResyncOf(status: NativeState['status'], resyncable: boolean): boolean {
+  return status === 'out_of_sync' && resyncable;
 }
 
 function stateOf(native: NativeState, accountId: string): NativeAccountState {
@@ -44,7 +44,7 @@ function stateOf(native: NativeState, accountId: string): NativeAccountState {
     publishAt: native.publishAt,
     remoteUrl: native.remoteUrl ?? null,
     outOfSyncReason: native.outOfSyncReason ?? null,
-    canResync: canResyncOf(native.network, native.status),
+    canResync: canResyncOf(native.status, isResyncable(native)),
   };
 }
 
@@ -88,7 +88,7 @@ function narrowNativeAccount(entry: unknown): NativeAccountSummary | null {
     publishAt,
     remoteUrl: httpsUrl(entry.remoteUrl),
     outOfSyncReason: nonEmptyString(entry.outOfSyncReason),
-    canResync: entry.canResync === true && canResyncOf(provider, status),
+    canResync: entry.canResync === true && status === 'out_of_sync',
   };
 }
 

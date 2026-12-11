@@ -12,6 +12,7 @@ export async function postBlueskyFirstComment(input: {
   did: string;
   post: BlueskyPostRef;
   text: string;
+  signal?: AbortSignal;
 }): Promise<string> {
   if (input.post.cid === '') throw new FirstCommentError('BLUESKY_COMMENT_FAILED: the publish returned no cid', 502);
   const body = await commentRequest(
@@ -30,6 +31,7 @@ export async function postBlueskyFirstComment(input: {
       },
       { Authorization: `Bearer ${input.accessJwt}` },
     ),
+    input.signal,
   );
   return typeof body.uri === 'string' ? body.uri : '';
 }

@@ -57,6 +57,30 @@ describe('nativeAccountStates', () => {
     expect(nativeAccountStates([outcome({}, { status: 'cancelled' })])[0]?.canResync).toBe(false);
   });
 
+  it('stops offering a resync once the network refused the delete', () => {
+    const [state] = nativeAccountStates([
+      outcome(
+        { provider: 'facebook', accountId: 'page-1' },
+        { network: 'facebook', status: 'out_of_sync', remoteUrl: 'https://www.facebook.com/1_2', resyncable: false },
+      ),
+    ]);
+    expect(state).toMatchObject({
+      status: 'out_of_sync',
+      remoteUrl: 'https://www.facebook.com/1_2',
+      canResync: false,
+    });
+  });
+
+  it('keeps a first edit refusal resyncable so the delete can still be tried', () => {
+    const [state] = nativeAccountStates([
+      outcome(
+        { provider: 'facebook', accountId: 'page-1' },
+        { network: 'facebook', status: 'out_of_sync', outOfSyncReason: 'Facebook cannot reschedule a video' },
+      ),
+    ]);
+    expect(state).toMatchObject({ canResync: true });
+  });
+
   it('carries the confirmed account and its public URL', () => {
     const [state] = nativeAccountStates([
       outcome({ provider: 'fanvue', accountId: 'fan-1' }, { network: 'fanvue', status: 'confirmed', remoteUrl: 'https://fanvue.com/p/1' }),
@@ -112,6 +136,10 @@ describe('narrowNativeAccounts', () => {
 
   it('drops a resync flag the server set without an out-of-sync state', () => {
     expect(narrowNativeAccounts([{ ...summary, status: 'scheduled' }])[0]?.canResync).toBe(false);
+  });
+
+  it('trusts the server when it answers that the delete is unsupported', () => {
+    expect(narrowNativeAccounts([{ ...summary, canResync: false }])[0]?.canResync).toBe(false);
   });
 
   it('refuses a foreign network, a bad status and a missing identifier', () => {

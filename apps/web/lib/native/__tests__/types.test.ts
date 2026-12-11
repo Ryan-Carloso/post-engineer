@@ -3,6 +3,7 @@ import {
   fanvueNativeWindow,
   facebookNativeWindow,
   isNativeNetwork,
+  isResyncable,
   NATIVE_CONFIRM_BACKOFF_SECONDS,
   NATIVE_MAX_CONFIRM_CHECKS,
   NATIVE_NETWORKS,
@@ -41,6 +42,15 @@ describe('native networks', () => {
     for (const network of NATIVE_NETWORKS) expect(canDeleteRemote(network)).toBe(true);
   });
 
+  it('treats a network that never refused a delete as resyncable', () => {
+    for (const network of NATIVE_NETWORKS) expect(isResyncable({ network })).toBe(true);
+    expect(isResyncable({ network: 'facebook', resyncable: true })).toBe(true);
+  });
+
+  it('marks an item whose delete the network refused as not resyncable', () => {
+    for (const network of NATIVE_NETWORKS) expect(isResyncable({ network, resyncable: false })).toBe(false);
+  });
+
   it('caps the confirm checks at three with a growing gap', () => {
     expect(NATIVE_MAX_CONFIRM_CHECKS).toBe(3);
     expect([...NATIVE_CONFIRM_BACKOFF_SECONDS]).toEqual([300, 900]);
@@ -63,6 +73,14 @@ describe('parseNativeState', () => {
     ).toMatchObject({ remoteUrl: 'https://youtu.be/vid-1', checks: 1, outOfSyncReason: 'the network refused the edit' });
   });
 
+  it('remembers that the network refused the delete', () => {
+    expect(parseNativeState(state({ status: 'out_of_sync', resyncable: false }))).toMatchObject({
+      status: 'out_of_sync',
+      resyncable: false,
+    });
+    expect(parseNativeState(state({ status: 'out_of_sync' }))).not.toHaveProperty('resyncable');
+  });
+
   it('rejects a state that is not a scheduling record', () => {
     for (const raw of [
       null,
@@ -82,11 +100,14 @@ describe('parseNativeState', () => {
   });
 
   it('drops optional fields that do not typecheck instead of rejecting the state', () => {
-    const parsed = parseNativeState(state({ remoteUrl: 'http://insecure', checks: -2, outOfSyncReason: '' }));
+    const parsed = parseNativeState(
+      state({ remoteUrl: 'http://insecure', checks: -2, outOfSyncReason: '', resyncable: 'no' }),
+    );
     expect(parsed).not.toBeNull();
     expect(parsed).not.toHaveProperty('remoteUrl');
     expect(parsed).not.toHaveProperty('checks');
     expect(parsed).not.toHaveProperty('outOfSyncReason');
+    expect(parsed).not.toHaveProperty('resyncable');
   });
 });
 

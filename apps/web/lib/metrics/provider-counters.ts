@@ -3,6 +3,8 @@ import 'server-only';
 import { getYouTubeVideoInfo } from '@/lib/youtube';
 import { getAuthenticatedClient } from '@/lib/upload/handlers';
 import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
+import { TOKEN_REFRESH_PROVIDERS, type TokenRefreshProvider } from '@/lib/social-token-refresh';
 import { InstagramService } from '@/lib/instagram';
 import { getLinkedInSocialActions } from '@/lib/linkedin';
 import { getThreadsInsights } from '@/lib/threads';
@@ -92,9 +94,20 @@ export function facebookCounters(insights: Record<string, number>): MetricsCount
   };
 }
 
+function refreshesBeforeUse(provider: MeasuredProvider): provider is TokenRefreshProvider {
+  return (TOKEN_REFRESH_PROVIDERS as readonly string[]).includes(provider);
+}
+
+function accessTokens(userId: string, provider: MeasuredProvider, accountId: string) {
+  const supabase = createSupabaseServiceClient();
+  return refreshesBeforeUse(provider)
+    ? getFreshSocialAccountTokens(supabase, userId, provider, accountId)
+    : getSocialAccountTokens(supabase, userId, provider, accountId);
+}
+
 async function ownerAccessToken(userId: string, provider: MeasuredProvider, accountId: string): Promise<string> {
   const label = PROVIDER_LABELS[provider];
-  const { tokens } = await getSocialAccountTokens(createSupabaseServiceClient(), userId, provider, accountId);
+  const { tokens } = await accessTokens(userId, provider, accountId);
   if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
     throw new Error(`${label} token not found`);
   }

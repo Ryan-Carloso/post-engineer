@@ -171,6 +171,7 @@ async function publishAccount(input: BlueskyAccountInput): Promise<BlueskyAccoun
           did: published.did,
           post: { uri: published.uri, cid: published.cid },
           text,
+          signal: input.call?.signal,
         });
         return 'posted';
       })),

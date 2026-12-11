@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import type { NativeAccountSummary } from '@/lib/native/accounts';
+import { narrowNativeAccounts, type NativeAccountSummary } from '@/lib/native/accounts';
 
 const mockT = vi.fn((key: string, vars?: Record<string, unknown>) =>
   vars === undefined ? key : `${key}|${Object.keys(vars).sort().join(',')}`,
@@ -146,6 +146,35 @@ describe('NativeAccountsSection', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(link).toHaveTextContent('posts.nativeOpen|network');
     expect(screen.queryByTestId('native-resync-facebook-page-1')).not.toBeInTheDocument();
+  });
+
+  it('offers only the open link after the network refused to cancel the item', () => {
+    const [refused] = narrowNativeAccounts([
+      {
+        ...account({ provider: 'facebook', accountId: 'page-1', status: 'out_of_sync', remoteUrl: 'https://www.facebook.com/1_2' }),
+        canResync: false,
+      },
+    ]);
+    if (refused === undefined) throw new Error('the account was dropped');
+    renderSection([refused]);
+
+    expect(screen.getByTestId('native-open-facebook-page-1')).toHaveTextContent('posts.nativeOpen|network');
+    expect(screen.queryByTestId('native-resync-facebook-page-1')).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+
+  it('offers only the resync button while a delete is still possible', () => {
+    const [refused] = narrowNativeAccounts([
+      {
+        ...account({ status: 'out_of_sync', remoteUrl: 'https://youtu.be/vid-1' }),
+        canResync: true,
+      },
+    ]);
+    if (refused === undefined) throw new Error('the account was dropped');
+    renderSection([refused]);
+
+    expect(screen.getByTestId('native-resync-youtube-acct-1')).toHaveTextContent('posts.nativeResync|network');
+    expect(screen.queryByTestId('native-open-youtube-acct-1')).not.toBeInTheDocument();
   });
 
   it('offers no action when the network gave no link to edit', () => {

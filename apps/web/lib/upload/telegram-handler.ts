@@ -97,7 +97,7 @@ export async function handleTelegramUpload(
         postId: String(published.messageId),
         ...(url === null ? {} : { permalink: url }),
         ...(await attemptFirstComment({ provider: 'telegram', accountId, text: firstComment.text }, (text) =>
-          postTelegramFirstComment({ botToken, chatId: accountId, messageId: published.messageId, text }),
+          postTelegramFirstComment({ botToken, chatId: accountId, messageId: published.messageId, text, signal }),
         )),
       });
     } catch (error) {

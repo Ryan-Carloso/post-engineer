@@ -20,6 +20,10 @@ export function canDeleteRemote(network: NativeNetwork): boolean {
   return REMOTE_DELETE_SUPPORT[network];
 }
 
+export function isResyncable(native: Pick<NativeState, 'network' | 'resyncable'>): boolean {
+  return native.resyncable ?? canDeleteRemote(native.network);
+}
+
 export interface NativeState {
   network: NativeNetwork;
   remoteId: string;
@@ -29,6 +33,7 @@ export interface NativeState {
   remoteUrl?: string;
   checks?: number;
   outOfSyncReason?: string;
+  resyncable?: boolean;
 }
 
 export const NATIVE_MAX_CONFIRM_CHECKS = 3;
@@ -93,6 +98,7 @@ export function parseNativeState(raw: unknown): NativeState | null {
   if (typeof raw.outOfSyncReason === 'string' && raw.outOfSyncReason !== '') {
     state.outOfSyncReason = raw.outOfSyncReason;
   }
+  if (typeof raw.resyncable === 'boolean') state.resyncable = raw.resyncable;
   return state;
 }
 
