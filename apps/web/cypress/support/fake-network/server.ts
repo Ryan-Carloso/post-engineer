@@ -1,6 +1,6 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { fakeNetworkReply, networkOfPath, UNKNOWN_NETWORK } from './router';
-import { addFailure, createFakeState, recordCall, resetCalls, takeFailure, type FakeState } from './state';
+import { addFailure, createFakeState, recordCall, resetFakeState, takeFailure, type FakeState } from './state';
 import type { FakeCall, FakeFailRule, FakeNetworkName, FakeReply, FakeRequest } from './types';
 
 const MAX_BODY_BYTES = 1024 * 1024;
@@ -139,7 +139,7 @@ export async function startFakeNetwork(port: number, host = DEFAULT_HOST): Promi
   return {
     port: addressPort(server),
     calls: () => state.calls.map((call) => ({ ...call })),
-    reset: () => resetCalls(state),
+    reset: () => resetFakeState(state),
     failNext: (rule) => addFailure(state, rule),
     close: () =>
       new Promise<void>((resolve, reject) => {

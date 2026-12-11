@@ -622,6 +622,24 @@ describe('PostDetailPage', () => {
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
   });
 
+  it('keeps the post and shows the network refusal the delete route returned', () => {
+    mockQueries({ slot: slotPayload({ id: 'r2', status: 'ready' }) });
+    vi.mocked(useDeleteSlotMutation).mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn().mockResolvedValue(undefined),
+      isPending: false,
+      isError: true,
+      error: new Error(
+        'The scheduled post is still live on Facebook (Facebook is down), so this post was not deleted. Remove it on Facebook or try again.',
+      ),
+    } as never);
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByText(/still live on Facebook \(Facebook is down\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
   it('offers no Try again on an unchanged failed slot and disables Delete while a retry runs', () => {
     mockIsMutating.mockReturnValue(1);
     mockQueries({ slot: FAILED_PAYLOAD });

@@ -79,7 +79,7 @@ export async function fakeNetworkCalls(env: FakeNetworkEnv = process.env): Promi
   return server.calls();
 }
 
-export async function resetFakeNetworkCalls(env: FakeNetworkEnv = process.env): Promise<null> {
+export async function resetFakeNetwork(env: FakeNetworkEnv = process.env): Promise<null> {
   const server = await fakeServer(env);
   server.reset();
   return null;
