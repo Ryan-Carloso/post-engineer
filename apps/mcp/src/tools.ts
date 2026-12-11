@@ -11,6 +11,8 @@ import {
   ListPostsSchema,
   ListPostsShape,
   ListSchedulesShape,
+  RetrySlotDispatchSchema,
+  RetrySlotDispatchShape,
   RetrySlotSchema,
   RetrySlotShape,
   ReplaceSlotMediaSchema,
@@ -36,6 +38,8 @@ export {
   ListSchedulesShape,
   PublishVideoDirectSchema,
   PublishVideoDirectShape,
+  RetrySlotDispatchSchema,
+  RetrySlotDispatchShape,
   RetrySlotSchema,
   RetrySlotShape,
   ReplaceSlotMediaSchema,
@@ -219,6 +223,17 @@ export async function handleRetrySlot(
     () => client.retrySlot(args.slotId),
     'retrying slot',
     `Slot ${args.slotId} queued for a retry: the accounts that failed publish again shortly`
+  );
+}
+
+export async function handleRetrySlotDispatch(
+  client: PostEngineerClient,
+  args: z.infer<typeof RetrySlotDispatchSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.retrySlotDispatch(args.slotId),
+    'setting the wake-up',
+    `Slot ${args.slotId} is scheduled again: its wake-up is set`
   );
 }
 

@@ -421,6 +421,12 @@
       "action": "replace_media"
     }
   ],
+  "POST /api/schedule/slots/[slotId]/dispatch": [
+    {
+      "tool": "schedules",
+      "action": "retry_dispatch"
+    }
+  ],
   "POST /api/schedule/slots/[slotId]/native/resync": [
     {
       "tool": "schedules",
