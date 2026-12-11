@@ -95,8 +95,31 @@ select pg_temp.expect_value(
   '2026-12-30 00:00:00+00', 'an uncollected passed mark is retried a day later');
 
 select pg_temp.expect_value(
-  $$select (pg_temp.plan('2027-01-02T00:00:00Z', true)->>'at')$$,
-  null, 'a mark older than its 72 h grace ends the chain');
+  $$select string_agg(right(post_id::text, 2) || '/' || metrics_window, ',' order by post_id, metrics_window)
+    from public.find_user_post_metrics_due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2027-01-02T00:00:00Z', 50)$$,
+  '01/28d,02/28d', 'a mark five days past its window is still collected');
+
+select pg_temp.expect_value(
+  $$select string_agg(right(post_id::text, 2) || '/' || metrics_window, ',' order by post_id, metrics_window)
+    from public.find_user_post_metrics_due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2028-06-01T00:00:00Z', 50)$$,
+  '01/28d,02/28d', 'a mark a year and a half late has no cutoff');
+
+select pg_temp.expect_value(
+  $$select (pg_temp.plan('2027-01-02T00:00:00Z', true)->>'at')::timestamptz::text$$,
+  '2027-01-03 00:00:00+00', 'a missed mark keeps the alarm armed instead of ending the chain');
+
+insert into public.post_metrics_done (post_id, metrics_window) values
+  ('20000000-0000-0000-0000-000000000001', '28d'),
+  ('20000000-0000-0000-0000-000000000002', '28d');
+
+select pg_temp.expect_value(
+  $$select string_agg(right(post_id::text, 2) || '/' || metrics_window, ',' order by post_id, metrics_window)
+    from public.find_user_post_metrics_due('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', '2027-01-03T00:00:00Z', 50)$$,
+  null, 'a collected mark leaves nothing due');
+
+select pg_temp.expect_value(
+  $$select (pg_temp.plan('2027-01-03T00:00:00Z', true)->>'at')$$,
+  null, 'the last collected mark ends the chain');
 
 select pg_temp.expect_value(
   $$select metrics_alarm_at::text from public.user_profiles where id = 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb'$$,
