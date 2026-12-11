@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   isSeededOutcome,
-  seedNativeOutcomes,
+  seedSlotOutcomes,
   settleSeededOutcomes,
   type OutcomeRow,
   type SeedAccount,
@@ -37,43 +37,64 @@ function outcome(overrides: Partial<OutcomeRow>): OutcomeRow {
 const YOUTUBE: SeedAccount = { provider: 'youtube', accountId: 'yt-1' };
 const INSTAGRAM: SeedAccount = { provider: 'instagram', accountId: 'ig-1' };
 
-function seed(accounts: SeedAccount[], overrides: Partial<SeedableSlot> = {}, now: Date = NOW) {
-  return seedNativeOutcomes({ slot: slot(overrides), accounts, now });
+function placeholder(provider: string, accountId: string, nextEventAt: string | null = null): AccountOutcome {
+  return {
+    provider,
+    accountId,
+    video: '',
+    status: 'scheduled_pending',
+    attempts: 0,
+    code: null,
+    requiresUser: false,
+    notice: null,
+    error: null,
+    retryAt: null,
+    ...(nextEventAt === null ? {} : { nextEventAt }),
+  };
 }
 
-describe('seedNativeOutcomes', () => {
+function seed(accounts: SeedAccount[], overrides: Partial<SeedableSlot> = {}, now: Date = NOW) {
+  return seedSlotOutcomes({ slot: slot(overrides), accounts, now });
+}
+
+describe('seedSlotOutcomes', () => {
   it('writes a pending outcome that wakes the slot now for the upload step', () => {
     const result = seed([YOUTUBE]);
 
     expect(result.seeded).toEqual(['youtube:yt-1']);
-    expect(result.placeholders).toEqual([
-      {
-        provider: 'youtube',
-        accountId: 'yt-1',
-        video: '',
-        status: 'native_upload',
-        attempts: 0,
-        code: null,
-        requiresUser: false,
-        notice: null,
-        error: null,
-        retryAt: null,
-        nextEventAt: NOW.toISOString(),
-      },
-    ]);
+    expect(result.placeholders).toEqual([placeholder('youtube', 'yt-1', NOW.toISOString())]);
     expect(isSeededOutcome(result.placeholders[0] as AccountOutcome)).toBe(true);
   });
 
-  it('seeds only the native account of a mixed post', () => {
+  it('writes a pending outcome for the alarm account of a mixed post too', () => {
     const result = seed([YOUTUBE, INSTAGRAM]);
 
-    expect(result.seeded).toEqual(['youtube:yt-1']);
-    expect(result.placeholders.map((item) => item.provider)).toEqual(['youtube']);
+    expect(result.seeded).toEqual(['youtube:yt-1', 'instagram:ig-1']);
+    expect(result.placeholders).toEqual([
+      placeholder('youtube', 'yt-1', NOW.toISOString()),
+      placeholder('instagram', 'ig-1'),
+    ]);
+  });
+
+  it('leaves the publish time to the slot floor for an account the network cannot schedule ahead', () => {
+    const pinned = seed([INSTAGRAM]);
+
+    expect(pinned.seeded).toEqual(['instagram:ig-1']);
+    expect(pinned.placeholders[0]).not.toHaveProperty('nextEventAt');
+    expect(seed([YOUTUBE], { mediaKind: 'image' }).placeholders.map((item) => item.provider)).toEqual(['youtube']);
+    expect(
+      seed([{ provider: 'facebook', accountId: 'fb-1' }], { mediaKind: 'image' }).placeholders[0],
+    ).not.toHaveProperty('nextEventAt');
+    expect(
+      seed([{ provider: 'fanvue', accountId: 'fv-1' }], {
+        slotAt: new Date(NOW.getTime() + 400 * DAY_MS).toISOString(),
+      }).placeholders[0],
+    ).not.toHaveProperty('nextEventAt');
   });
 
   it('seeds nothing for a post that waits for approval', () => {
     for (const status of ['awaiting_approval', 'publishing', 'pending', 'failed', null]) {
-      const result = seed([YOUTUBE], { status });
+      const result = seed([YOUTUBE, INSTAGRAM], { status });
 
       expect(result.seeded).toEqual([]);
       expect(result.placeholders).toEqual([]);
@@ -81,18 +102,7 @@ describe('seedNativeOutcomes', () => {
   });
 
   it('seeds nothing until the media is stored', () => {
-    expect(seed([YOUTUBE], { mediaStored: false }).seeded).toEqual([]);
-  });
-
-  it('leaves accounts the network cannot schedule ahead to the alarm', () => {
-    expect(seed([INSTAGRAM]).seeded).toEqual([]);
-    expect(seed([YOUTUBE], { mediaKind: 'image' }).seeded).toEqual([]);
-    expect(seed([{ provider: 'facebook', accountId: 'fb-1' }], { mediaKind: 'image' }).seeded).toEqual([]);
-    expect(
-      seed([{ provider: 'fanvue', accountId: 'fv-1' }], {
-        slotAt: new Date(NOW.getTime() + 400 * DAY_MS).toISOString(),
-      }).seeded,
-    ).toEqual([]);
+    expect(seed([YOUTUBE, INSTAGRAM], { mediaStored: false }).seeded).toEqual([]);
   });
 
   it('never resets an account that is already scheduled on the network', () => {
@@ -109,16 +119,16 @@ describe('seedNativeOutcomes', () => {
     expect(seed([YOUTUBE], { outcomes: [outcome({ status: 'published' })] }).seeded).toEqual([]);
   });
 
-  it('keeps the upload step of the first call when it runs again later', () => {
-    const first = seed([YOUTUBE]);
+  it('keeps the placeholder of the first call when it runs again later', () => {
+    const first = seed([YOUTUBE, INSTAGRAM]);
     const later = new Date(NOW.getTime() + 60 * 60 * 1000);
-    const second = seed([YOUTUBE], { outcomes: first.placeholders }, later);
+    const second = seed([YOUTUBE, INSTAGRAM], { outcomes: first.placeholders }, later);
 
     expect(second.seeded).toEqual([]);
     expect(second.placeholders).toEqual([]);
   });
 
-  it('leaves the accounts that still publish through the alarm untouched', () => {
+  it('seeds an account that already carries a real outcome only once', () => {
     const instagram = outcome({ provider: 'instagram', accountId: 'ig-1', video: 'image.jpg' });
 
     const result = seed([YOUTUBE, INSTAGRAM], { outcomes: [instagram] });
@@ -130,28 +140,34 @@ describe('seedNativeOutcomes', () => {
   it('reads outcomes it cannot make sense of without failing', () => {
     const stored = [outcome({ provider: 'instagram', accountId: 'ig-1' }), 'not-an-outcome', { provider: 7 }];
 
-    expect(seed([YOUTUBE], { outcomes: stored }).seeded).toEqual(['youtube:yt-1']);
-  });
-});
+    expect(seed([YOUTUBE, INSTAGRAM], { outcomes: stored }).seeded).toEqual(['youtube:yt-1']);
+  });});
 
 describe('settleSeededOutcomes', () => {
-  function placeholder(provider: string, accountId: string, nextEventAt = NOW.toISOString()): OutcomeRow {
-    return outcome({ provider, accountId, video: '', status: 'native_upload', nextEventAt });
+  function seededRow(provider: string, accountId: string, nextEventAt?: string): OutcomeRow {
+    return outcome({ provider, accountId, video: '', status: 'scheduled_pending', ...(nextEventAt === undefined ? {} : { nextEventAt }) });
   }
 
   it('removes the placeholder of an account whose attempt starts', () => {
     const published = outcome({ provider: 'youtube', accountId: 'yt-2', status: 'published' });
-    const outcomes = [placeholder('youtube', 'yt-1'), published];
+    const outcomes = [seededRow('youtube', 'yt-1', NOW.toISOString()), published];
 
     expect(settleSeededOutcomes(outcomes, 'youtube', new Set(['yt-1']))).toBe(true);
     expect(outcomes).toEqual([published]);
   });
 
   it('leaves the upload step to the publish time when the account is not due', () => {
-    const outcomes = [placeholder('youtube', 'yt-1')];
+    const outcomes = [seededRow('youtube', 'yt-1', NOW.toISOString())];
 
     expect(settleSeededOutcomes(outcomes, 'youtube', new Set())).toBe(true);
-    expect(outcomes).toEqual([outcome({ provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload' })]);
+    expect(outcomes).toEqual([seededRow('youtube', 'yt-1')]);
+  });
+
+  it('keeps an alarm placeholder until its own account starts, because it carries no next event', () => {
+    const outcomes = [seededRow('instagram', 'ig-1')];
+
+    expect(settleSeededOutcomes(outcomes, 'instagram', new Set())).toBe(false);
+    expect(outcomes).toEqual([seededRow('instagram', 'ig-1')]);
   });
 
   it('reports no change when the provider carries no placeholder', () => {

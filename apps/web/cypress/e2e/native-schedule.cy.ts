@@ -298,6 +298,20 @@ describe('Native scheduling on the network', () => {
     });
   });
 
+  it('keeps the publish time of the account the alarm publishes after the native upload', () => {
+    seedScenario('mixed').then((slotId) => {
+      cy.task<SeededSlotAnswer>('native:slot', slotId).then((slot) => {
+        expect(Date.parse(String(slot.dispatchAt))).to.equal(Date.parse(slot.slotAt));
+        expect(slot.outcomes.map((outcome) => outcome.provider)).to.deep.equal(['youtube', 'instagram']);
+        expect(slot.outcomes[0]?.native).to.equal('youtube');
+        expect(slot.outcomes[1]?.status).to.equal('scheduled_pending');
+        cy.wrap(slot.outcomes[1]?.native).should('be.null');
+        cy.wrap(slot.outcomes[1]?.nextEventAt).should('be.null');
+        return cy.wrap(slot.dispatchAt).should('not.be.null');
+      });
+    });
+  });
+
   it('refuses an edit inside the freeze window without calling the network', () => {
     seedScenario('freeze').then((slotId) => {
       cy.task('fakeNetwork:reset');

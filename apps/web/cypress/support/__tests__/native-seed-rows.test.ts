@@ -1,11 +1,17 @@
 import { describe, it, expect, vi } from 'vitest';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import { seedSlotOutcomes } from '@/lib/native/seed';
 import { nativeEventTimes } from '@/lib/native/types';
-import { nextEventAtOf } from '@/lib/publisher/outcomes';
+import { applyNativeUpload } from '@/lib/publisher/native-accounts';
+import { blankOutcome, nextEventAtOf } from '@/lib/publisher/outcomes';
 import { loadOutcomes } from '@/lib/publisher/types';
 import {
   SEED_ACCOUNTS,
   SEED_KEEPER_SLOT_ID,
+  SEED_MIXED_ACCOUNT,
+  SEED_MIXED_ACCOUNT_ID,
+  SEED_MIXED_LEAD_MS,
+  SEED_MIXED_SCHEDULE_ID,
   SEED_PERSONA_ID,
   SEED_SCHEDULE_ID,
   SEED_SLOT_LEAD_MS,
@@ -13,6 +19,9 @@ import {
   accountBindingRows,
   accountRows,
   keeperSlotRow,
+  mixedAccountRow,
+  mixedBindingRow,
+  mixedScheduleRow,
   personaRow,
   scheduleRow,
   scenarioSlotRow,
@@ -137,8 +146,18 @@ describe('native E2E seed rows', () => {
   });
 
   it('lists the scenarios the spec and the seed script share', () => {
-    expect(seedScenarioNames()).toEqual(['edit', 'delete', 'delete-refused', 'out-of-sync', 'freeze', 'access-lapse']);
+    expect(seedScenarioNames()).toEqual([
+      'edit',
+      'delete',
+      'delete-refused',
+      'out-of-sync',
+      'freeze',
+      'access-lapse',
+      'mixed',
+    ]);
     expect(seedScenarioOf('freeze').publishLeadMs).toBe(90_000);
+    expect(seedScenarioOf('mixed').publishLeadMs).toBe(SEED_MIXED_LEAD_MS);
+    expect(seedScenarioOf('mixed').slotLeadMs).toBe(SEED_MIXED_LEAD_MS);
     expect(() => seedScenarioOf('nope')).toThrow(/unknown native seed scenario nope/);
   });
 
@@ -159,6 +178,41 @@ describe('native E2E seed rows', () => {
     const nextEventAt = outcomesOf(row.body).map((outcome) => Date.parse(String(outcome.nextEventAt)));
     expect(nextEventAt.every((at) => at <= NOW.getTime())).toBe(true);
     expect(outcomesOf(row.body).every((outcome) => outcome.status === 'scheduled')).toBe(true);
+  });
+
+  it('adds the instagram account, its schedule and its binding to the mixed row set', () => {
+    const rows = seedRows({ userId: USER_ID, now: NOW, scenario: 'mixed', encrypt });
+    const tables = rows.map((row) => row.table);
+
+    expect(tables).toEqual([
+      'personas',
+      'social_accounts',
+      'social_accounts',
+      'social_accounts',
+      'social_accounts',
+      'persona_default_accounts',
+      'persona_default_accounts',
+      'persona_default_accounts',
+      'persona_default_accounts',
+      'schedules',
+      'schedules',
+      'scheduled_posts',
+      'scheduled_posts',
+    ]);
+    expect(mixedAccountRow(USER_ID, NOW, encrypt).body).toMatchObject({
+      id: SEED_MIXED_ACCOUNT_ID,
+      provider: 'instagram',
+      provider_account_id: SEED_MIXED_ACCOUNT.accountId,
+    });
+    expect(mixedBindingRow().body).toMatchObject({ provider: 'instagram' });
+    expect(mixedScheduleRow(USER_ID).body).toMatchObject({
+      id: SEED_MIXED_SCHEDULE_ID,
+      providers: ['youtube', 'instagram'],
+      instagram_account_ids: [SEED_MIXED_ACCOUNT.accountId],
+      facebook_account_ids: [],
+      fanvue_account_ids: [],
+    });
+    expect(tables.filter((table) => table === 'scheduled_posts')).toHaveLength(2);
   });
 
   it('builds the whole idempotent row set for one scenario', () => {
@@ -186,14 +240,19 @@ describe('native E2E seed rows', () => {
       SEED_PERSONA_ID,
       SEED_SCHEDULE_ID,
       SEED_KEEPER_SLOT_ID,
+      SEED_MIXED_SCHEDULE_ID,
+      SEED_MIXED_ACCOUNT_ID,
       ...SEED_ACCOUNTS.map((account) => account.id),
       ...seedScenarioNames().map((scenario) => seedScenarioOf(scenario).slotId),
     ];
     expect(new Set(declared).size).toBe(declared.length);
     for (const scenario of seedScenarioNames()) {
       const ids = seedRows({ userId: USER_ID, now: NOW, scenario, encrypt }).flatMap((row) => idsOf(row.body));
-      expect(ids.length).toBeGreaterThan(declared.length - 1);
-      for (const id of ids) expect(id).toMatch(UUID_PATTERN);
+      expect(ids.length).toBeGreaterThan(0);
+      for (const id of ids) {
+        expect(declared).toContain(id);
+        expect(id).toMatch(UUID_PATTERN);
+      }
     }
   });
 
@@ -202,6 +261,45 @@ describe('native E2E seed rows', () => {
     const empty = Object.values(SCHEDULE_ACCOUNT_COLUMNS).filter((column) => !Array.isArray(body[column]));
     expect(empty).toEqual([]);
     expect(body.times).toEqual([]);
+  });
+
+  it('seeds the mixed post with the uploaded youtube item and the account the alarm publishes', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'mixed', encrypt });
+    const slotAt = new Date(NOW.getTime() + SEED_MIXED_LEAD_MS).toISOString();
+
+    expect(row.body).toMatchObject({ schedule_id: SEED_MIXED_SCHEDULE_ID, slot_at: slotAt, status: 'ready' });
+    const outcomes = outcomesOf(row.body);
+    expect(outcomes.map((outcome) => outcome.provider)).toEqual(['youtube', SEED_MIXED_ACCOUNT.provider]);
+    expect(outcomes[1]).toMatchObject({
+      accountId: SEED_MIXED_ACCOUNT.accountId,
+      video: '',
+      status: 'scheduled_pending',
+    });
+    expect(outcomes[1]).not.toHaveProperty('nextEventAt');
+  });
+
+  it('writes the mixed rows exactly as the publisher and the seed write them', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'mixed', encrypt });
+    const slotAt = new Date(NOW.getTime() + SEED_MIXED_LEAD_MS).toISOString();
+    const [seededYoutube, seededInstagram] = loadOutcomes(row.body.publish_outcomes);
+    const youtube = SEED_ACCOUNTS.find((account) => account.provider === 'youtube');
+    if (youtube === undefined) throw new Error('the native seed has no youtube account');
+    const uploaded = blankOutcome('youtube', youtube.accountId, 'e2e-native-video', 1);
+    applyNativeUpload(uploaded, {
+      network: 'youtube',
+      publishAt: new Date(slotAt),
+      slotAt,
+      now: NOW,
+      source: { videoId: youtube.remoteId },
+    });
+    const { placeholders } = seedSlotOutcomes({
+      slot: { status: 'ready', slotAt, mediaKind: 'upload', mediaStored: true, outcomes: [] },
+      accounts: [{ provider: SEED_MIXED_ACCOUNT.provider, accountId: SEED_MIXED_ACCOUNT.accountId }],
+      now: NOW,
+    });
+
+    expect(seededYoutube).toEqual(uploaded);
+    expect(seededInstagram).toEqual(placeholders[0]);
   });
 
   it('stores one media reference per slot, because an upload reference is unique while the slot is ready', () => {
@@ -215,7 +313,7 @@ describe('native E2E seed rows', () => {
   });
 
   it('leaves each native account the same next event the publisher computes', () => {
-    for (const scenario of seedScenarioNames().filter((name) => name !== 'access-lapse')) {
+    for (const scenario of seedScenarioNames().filter((name) => name !== 'access-lapse' && name !== 'mixed')) {
       const body = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario, encrypt }).body;
       const outcomes = loadOutcomes(body.publish_outcomes);
       expect(outcomes).toHaveLength(SEED_ACCOUNTS.length);

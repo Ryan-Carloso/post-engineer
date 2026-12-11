@@ -3,10 +3,11 @@ set -euo pipefail
 
 db_url="${1:?usage: check-publish-claim-concurrency.sh <db-url>}"
 slot_id="77777777-7777-7777-7777-777777777777"
+fired_slot_id="77777777-7777-7777-7777-777777777778"
 user_id="77777777-7777-7777-7777-777777777771"
 schedule_id="77777777-7777-7777-7777-777777777772"
 workdir="$(mktemp -d)"
-trap 'psql "$db_url" -q -v ON_ERROR_STOP=1 -c "delete from public.scheduled_posts where id = '"'"'$slot_id'"'"'; delete from public.schedules where id = '"'"'$schedule_id'"'"'; delete from public.user_profiles where id = '"'"'$user_id'"'"';" >/dev/null; rm -rf "$workdir"' EXIT
+trap 'psql "$db_url" -q -v ON_ERROR_STOP=1 -c "delete from public.scheduled_posts where id in ('\''$slot_id'\'', '\''$fired_slot_id'\''); delete from public.schedules where id = '\''$schedule_id'\''; delete from public.user_profiles where id = '\''$user_id'\'';" >/dev/null; rm -rf "$workdir"' EXIT
 
 psql "$db_url" -q -v ON_ERROR_STOP=1 <<SQL
 insert into public.user_profiles (id, access_until) values ('$user_id', now() + interval '30 days');
@@ -16,27 +17,40 @@ insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, t
 values ('$slot_id', '$schedule_id', '$user_id', now() - interval '1 minute', 'ready', 'title', 'description', 'upload', '$slot_id');
 SQL
 
-claim_sql="select coalesce(public.claim_next_publish_slot(now(), interval '30 minutes')->>'id', 'none')"
-
-(psql "$db_url" -q -At -v ON_ERROR_STOP=1 <<SQL > "$workdir/first.out"
+race() {
+  local claim_sql="$1"
+  (psql "$db_url" -q -At -v ON_ERROR_STOP=1 <<SQL > "$workdir/first.out"
 begin;
 $claim_sql;
 select pg_sleep(3);
 commit;
 SQL
 ) &
-first_pid=$!
+  local first_pid=$!
+  sleep 1
+  psql "$db_url" -q -At -v ON_ERROR_STOP=1 -c "$claim_sql" > "$workdir/second.out"
+  wait "$first_pid"
+  head -n 1 "$workdir/first.out"
+  head -n 1 "$workdir/second.out"
+}
 
-sleep 1
-second="$(psql "$db_url" -q -At -v ON_ERROR_STOP=1 -c "$claim_sql")"
-wait "$first_pid"
-first="$(head -n 1 "$workdir/first.out")"
-
-claimed=0
-[ "$first" = "$slot_id" ] && claimed=$((claimed + 1))
-[ "$second" = "$slot_id" ] && claimed=$((claimed + 1))
-if [ "$claimed" -ne 1 ] || [ "$first" != "$slot_id" ] || [ "$second" != "none" ]; then
-  echo "expected exactly one session to claim the slot: first=$first second=$second" >&2
+tick_claim="select coalesce(public.claim_next_publish_slot(now(), interval '30 minutes')->>'id', 'none')"
+readarray -t tick < <(race "$tick_claim")
+if [ "${tick[0]}" != "$slot_id" ] || [ "${tick[1]}" != "none" ]; then
+  echo "expected exactly one tick session to claim the slot: first=${tick[0]} second=${tick[1]}" >&2
   exit 1
 fi
-echo "exactly one of two concurrent sessions claimed the slot"
+echo "exactly one of two concurrent tick claims claimed the slot"
+
+psql "$db_url" -q -v ON_ERROR_STOP=1 <<SQL
+insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, description, media_kind, media_ref)
+values ('$fired_slot_id', '$schedule_id', '$user_id', now() - interval '1 minute', 'ready', 'title', 'description', 'image', 'slot-image.png');
+SQL
+
+fire_claim="select coalesce(public.claim_publish_slot('$fired_slot_id', (select dispatch_version from public.scheduled_posts where id = '$fired_slot_id'), now(), interval '6 minutes')->>'outcome', 'none')"
+readarray -t fired < <(race "$fire_claim")
+if [ "${fired[0]}" != "claimed" ] || [ "${fired[1]}" != "locked" ]; then
+  echo "expected one fired claim to win and the other to see a locked row: first=${fired[0]} second=${fired[1]}" >&2
+  exit 1
+fi
+echo "one of two concurrent fires claimed the slot and the other answered locked"
