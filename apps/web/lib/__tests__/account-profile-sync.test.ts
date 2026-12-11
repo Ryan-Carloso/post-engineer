@@ -528,7 +528,7 @@ describe('syncAccountProfile', () => {
     expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
   });
 
-  it('drops the stored picture when the fetch returns none, so the row stops reporting pending', async () => {
+  it('drops an expired stored picture when the fetch returns none, so the row stops reporting pending', async () => {
     sources.instagram.fetch.mockResolvedValue({ accountName: 'same', pictureUrl: null, metadata: { username: 'same' } });
     const rec = record({}, { profileSyncedAt: STALE, profilePictureUrl: EXPIRED_PIC });
 
@@ -537,6 +537,18 @@ describe('syncAccountProfile', () => {
     const written = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown> | undefined;
     expect(written).not.toHaveProperty('profilePictureUrl');
     expect(synced.accountMetadata.profilePictureUrl).toBeUndefined();
+    expect(profileSyncPending(synced, NOW)).toBe(false);
+  });
+
+  it('keeps a still-valid stored picture when the fetch omits it', async () => {
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'same', pictureUrl: null, metadata: { username: 'same' } });
+    const rec = record({}, { profileSyncedAt: STALE, profilePictureUrl: FRESH_PIC });
+
+    const synced = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown> | undefined;
+    expect(written?.profilePictureUrl).toBe(FRESH_PIC);
+    expect(synced.accountMetadata.profilePictureUrl).toBe(FRESH_PIC);
     expect(profileSyncPending(synced, NOW)).toBe(false);
   });
 

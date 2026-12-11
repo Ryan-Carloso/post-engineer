@@ -93,6 +93,13 @@ export function profileSyncPending(record: SocialAccountRecord, now: Date): bool
   return profileNeedsSync(record, source.applies(record) ? source.pictureKey : null, now);
 }
 
+function pictureIsDead(record: SocialAccountRecord, pictureKey: string, now: Date): boolean {
+  const picture = record.accountMetadata[pictureKey];
+  if (typeof picture !== 'string') return false;
+  const expiresAtMs = pictureUrlExpiresAt(picture);
+  return expiresAtMs !== null && expiresAtMs < now.getTime();
+}
+
 function verifiedMetadata(stored: Record<string, unknown>, now: Date): Record<string, unknown> {
   const metadata: Record<string, unknown> = { ...stored, profileSyncedAt: now.toISOString() };
   delete metadata.profileSyncFailedAt;
@@ -263,9 +270,11 @@ async function writeSyncedProfile(
     });
 
     const metadata = mergeProfileMetadata(record.accountMetadata, fetched, now);
+    const fetchOmittedPicture = fetched.pictureUrl === null || fetched.pictureUrl === undefined;
     if (
-      (fetched.pictureUrl === null || fetched.pictureUrl === undefined)
+      fetchOmittedPicture
       && metadata[source.pictureKey] === record.accountMetadata[source.pictureKey]
+      && pictureIsDead(record, source.pictureKey, now)
     ) {
       delete metadata[source.pictureKey];
     }
