@@ -929,6 +929,35 @@ describe('GET /api/account', () => {
     });
   });
 
+  it('reports the dead credential on the next read once the queued probe writes its marker', async () => {
+    mockSession('u-probe-dead');
+    const probeOnly = {
+      id: 'rec-telegram-dead', provider: 'telegram', providerAccountId: 'tg-3', accountName: 'probe_dead',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} as Record<string, unknown>,
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([probeOnly] as never);
+
+    const first = await GET(new Request('http://localhost/api/account'));
+    expect(((await first.json()) as { refreshPending?: boolean }).refreshPending).toBe(true);
+    await vi.waitFor(() => {
+      expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+    });
+
+    probeOnly.accountMetadata.profileSyncFailedAt = new Date().toISOString();
+    probeOnly.accountMetadata.profileSyncFailedReason = 'TokenDecryptError';
+
+    await vi.waitFor(async () => {
+      const second = await GET(new Request('http://localhost/api/account'));
+      const body = (await second.json()) as {
+        refreshPending?: boolean;
+        accounts: Array<{ recordId: string; status: string }>;
+      };
+      expect(body.refreshPending).toBe(false);
+      expect(body.accounts.find((account) => account.recordId === 'rec-telegram-dead')?.status).toBe('error');
+    });
+    expect(syncAccountProfile).toHaveBeenCalledTimes(1);
+  });
+
   it('queues nothing for a probe-only row whose credential check is fresh', async () => {
     mockSession('u-probe-fresh');
     const probeOnly = {
