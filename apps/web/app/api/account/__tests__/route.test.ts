@@ -281,18 +281,14 @@ describe('GET /api/account', () => {
     await refreshing;
   });
 
-  it('keeps the stored profile and leaves the marker to the sync when an explicit refresh fails', async () => {
+  it('excludes a row whose explicit refresh just failed from refreshPending', async () => {
     mockSession();
     const stale = {
       id: 'rec-refresh-failed', provider: 'instagram', providerAccountId: 'ig-refresh-failed', accountName: 'old_handle',
       createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {},
     };
     vi.mocked(listSocialAccounts).mockResolvedValue([stale] as never);
-    vi.mocked(syncAccountProfile).mockImplementation(async (_supabase: unknown, _userId: string, rec: SocialAccountRecord) => {
-      rec.accountMetadata.profileSyncFailedAt = new Date().toISOString();
-      rec.accountMetadata.profileSyncFailedReason = 'Error';
-      throw new Error('provider exploded');
-    });
+    vi.mocked(syncAccountProfile).mockRejectedValue(new Error('provider exploded'));
     vi.mocked(recordProfileSyncFailure).mockClear();
 
     const res = await GET(new Request('http://localhost/api/account?refresh=1'));
@@ -318,8 +314,9 @@ describe('GET /api/account', () => {
     const res = await GET(new Request('http://localhost/api/account?refresh=1'));
 
     expect(res.status).toBe(200);
-    const body = (await res.json()) as { accounts: Array<{ username: string }> };
+    const body = (await res.json()) as { refreshPending?: boolean; accounts: Array<{ username: string }> };
     expect(body.accounts[0].username).toBe('timeout_handle');
+    expect(body.refreshPending).toBe(false);
     expect(recordProfileSyncFailure).toHaveBeenCalledWith(expect.anything(), 'u-timeout', stale, timeout);
   });
 

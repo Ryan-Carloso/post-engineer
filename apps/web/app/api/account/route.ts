@@ -48,13 +48,19 @@ async function resolveRecordsForRead(
   userId: string,
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
   refresh: boolean,
-): Promise<{ records: Awaited<ReturnType<typeof listSocialAccounts>>; failedRecordIds: ReadonlySet<string> }> {
+): Promise<{
+  records: Awaited<ReturnType<typeof listSocialAccounts>>;
+  failedRecordIds: ReadonlySet<string>;
+  refreshFailedIds: ReadonlySet<string>;
+}> {
   const failedRecordIds = new Set<string>();
+  const refreshFailedIds = new Set<string>();
   if (!refresh) {
     scheduleBackgroundProfileSync(supabase, userId, records);
-    return { records, failedRecordIds };
+    return { records, failedRecordIds, refreshFailedIds };
   }
-  return { records: await syncRecordsForRefresh(supabase, userId, records, failedRecordIds), failedRecordIds };
+  const refreshed = await syncRecordsForRefresh(supabase, userId, records, failedRecordIds, refreshFailedIds);
+  return { records: refreshed, failedRecordIds, refreshFailedIds };
 }
 
 function syncRecordsForRefresh(
@@ -62,6 +68,7 @@ function syncRecordsForRefresh(
   userId: string,
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
   failedRecordIds: Set<string>,
+  refreshFailedIds: Set<string>,
 ): Promise<Awaited<ReturnType<typeof listSocialAccounts>>> {
   const syncToken = claimProfileSync(userId, Date.now());
   const syncs = Promise.all(records.map(async (record) => {
@@ -74,6 +81,7 @@ function syncRecordsForRefresh(
     } catch (error) {
       logger.error('[ACCOUNT] Profile sync failed, keeping the stored profile', error, { recordId: record.id, provider: record.provider });
       if (isCredentialSyncFailure(error)) failedRecordIds.add(record.id);
+      refreshFailedIds.add(record.id);
       if (error instanceof TimeoutError) await recordProfileSyncFailure(supabase, userId, record, error);
       return record;
     }
@@ -152,7 +160,8 @@ async function getHandler(request: Request) {
     const now = new Date();
     const syncWasRunning = profileSyncIsRunning(userId, now.getTime());
     const resolved = await resolveRecordsForRead(supabase, userId, records, parsed.refresh);
-    const refreshPending = syncWasRunning || resolved.records.some((record) => profileSyncPending(record, now));
+    const refreshPending = syncWasRunning
+      || resolved.records.some((record) => !resolved.refreshFailedIds.has(record.id) && profileSyncPending(record, now));
     const accounts: PublicAccountItem[] = [];
     for (const effectiveRecord of resolved.records) {
       const mapped = toPublicAccountSafe(effectiveRecord, accountStatus(effectiveRecord, now, resolved.failedRecordIds));
