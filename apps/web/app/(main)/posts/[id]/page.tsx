@@ -90,36 +90,36 @@ export default function PostDetailPage() {
 
   return (
     <BoneyardSkeleton name="post-detail" loading={false} fallback={<DetailSkeleton />}>
-    <div className="mx-auto max-w-6xl">
-      <DetailHeader
-        title={personaName}
-        canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
-        statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusScheduled')}
-        statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
-        celebrating={celebrating}
-        statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
-      />
-      {slot && slotDetail && (
-        <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
-      )}
-      {slot && slotDetail && (
-        <SlotDetail
-          slot={slot}
-          accounts={accounts}
-          locale={locale}
-          timezone={slotDetail.schedule.timezone}
-          publishMode={slotDetail.schedule.publishMode}
-          publishLinks={slotDetail.slot.publishLinks ?? []}
-          prompt={slotDetail.prompt}
-          script={slotDetail.script}
-          metrics={slotDetail.metrics}
-          dailyMetrics={slotDetail.dailyMetrics}
-          providers={slotDetail.schedule.providers}
-          personaName={personaName}
-          statusLabel={t(STATUS_KEY[slotDisplayStatus(slot.status, hasAccess)] ?? 'posts.statusScheduled')}
+      <div className="mx-auto max-w-6xl">
+        <DetailHeader
+          title={personaName}
+          canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
+          statusLabel={t(STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusScheduled')}
+          statusStyle={STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready}
+          celebrating={celebrating}
+          statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
         />
-      )}
-    </div>
+        {slot && slotDetail && (
+          <ApprovalSection slot={slot} publishMode={slotDetail.schedule.publishMode} />
+        )}
+        {slot && slotDetail && (
+          <SlotDetail
+            slot={slot}
+            accounts={accounts}
+            locale={locale}
+            timezone={slotDetail.schedule.timezone}
+            publishMode={slotDetail.schedule.publishMode}
+            publishLinks={slotDetail.slot.publishLinks ?? []}
+            prompt={slotDetail.prompt}
+            script={slotDetail.script}
+            metrics={slotDetail.metrics}
+            dailyMetrics={slotDetail.dailyMetrics}
+            providers={slotDetail.schedule.providers}
+            personaName={personaName}
+            statusLabel={t(STATUS_KEY[slotDisplayStatus(slot.status, hasAccess)] ?? 'posts.statusScheduled')}
+          />
+        )}
+      </div>
     </BoneyardSkeleton>
   );
 }
@@ -374,7 +374,7 @@ export const SlotDetail = ({
     <PostEditor slot={slot} providers={providers} onDone={(saved) => { setEditing(false); if (saved) setEditSaved(true); }} />
   ) : (
     <div className="mt-6" id="post-editor">
-      <h2 className="text-2xl font-bold leading-tight tracking-[-0.02em] text-primary">
+      <h2 className="text-2xl leading-tight font-bold tracking-[-0.02em] text-primary">
         {slot.title ?? t('posts.unknownTitle')}
       </h2>
       {descriptionNode}

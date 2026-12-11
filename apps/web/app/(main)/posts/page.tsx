@@ -69,6 +69,53 @@ function DayCards({
   );
 }
 
+function isEmptyStatePending(
+  monthIsEmpty: boolean,
+  joinsReady: boolean,
+  askHasAnyPost: boolean,
+  hasAnyPostLoading: boolean,
+): boolean {
+  return monthIsEmpty && (!joinsReady || (askHasAnyPost && hasAnyPostLoading));
+}
+
+function monthEmptyNoteKey(state: {
+  isMobile: boolean;
+  isAccountEmpty: boolean;
+  showingPreviousMonth: boolean;
+  isLoading: boolean;
+  emptyStatePending: boolean;
+  monthIsEmpty: boolean;
+  hasActiveFilter: boolean;
+}): TranslationKey | null {
+  if (
+    state.isMobile ||
+    state.isAccountEmpty ||
+    state.showingPreviousMonth ||
+    state.isLoading ||
+    state.emptyStatePending ||
+    !state.monthIsEmpty
+  ) {
+    return null;
+  }
+  return state.hasActiveFilter ? 'posts.filterMonthEmptyTitle' : 'posts.calendarMonthEmptyTitle';
+}
+
+function shouldAskHasAnyPost(state: {
+  joinsReady: boolean;
+  showingPreviousMonth: boolean;
+  scheduleCount: number;
+  showsTodayMonth: boolean;
+  rangeSlotCount: number | undefined;
+}): boolean {
+  return (
+    state.joinsReady &&
+    !state.showingPreviousMonth &&
+    state.scheduleCount > 0 &&
+    state.showsTodayMonth &&
+    state.rangeSlotCount === 0
+  );
+}
+
 export default function PostsPage() {
   const { t, locale } = useI18n();
   const todayKey = dayKey(new Date());
@@ -118,13 +165,13 @@ export default function PostsPage() {
   );
 
   const showsTodayMonth = todayKey.startsWith(`${monthKey(cursor.year, cursor.month)}-`);
-  const askHasAnyPost =
-    joinsReady &&
-    !showingPreviousMonth &&
-    joins.scheduleById.size > 0 &&
-    showsTodayMonth &&
-    rangeQuery.data !== undefined &&
-    rangeQuery.data.slots.length === 0;
+  const askHasAnyPost = shouldAskHasAnyPost({
+    joinsReady,
+    showingPreviousMonth,
+    scheduleCount: joins.scheduleById.size,
+    showsTodayMonth,
+    rangeSlotCount: rangeQuery.data?.slots.length,
+  });
   const hasAnyPostQuery = useHasAnyPostQuery(askHasAnyPost);
   const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
 
@@ -191,13 +238,16 @@ export default function PostsPage() {
       ? t('posts.calendarDayPostCountOne')
       : t('posts.calendarDayPostCountMany', { count: selectedSlots.length });
   const showInlineSection = isMobile || isAccountEmpty;
-  const emptyStatePending = monthIsEmpty && (!joinsReady || (askHasAnyPost && hasAnyPostQuery.isLoading));
-  const monthNoteKey: TranslationKey | null =
-    isMobile || isAccountEmpty || showingPreviousMonth || isLoading || emptyStatePending || !monthIsEmpty
-      ? null
-      : hasActiveFilter
-        ? 'posts.filterMonthEmptyTitle'
-        : 'posts.calendarMonthEmptyTitle';
+  const emptyStatePending = isEmptyStatePending(monthIsEmpty, joinsReady, askHasAnyPost, hasAnyPostQuery.isLoading);
+  const monthNoteKey = monthEmptyNoteKey({
+    isMobile,
+    isAccountEmpty,
+    showingPreviousMonth,
+    isLoading,
+    emptyStatePending,
+    monthIsEmpty,
+    hasActiveFilter,
+  });
   const selectedDayHeading =
     selectedKey === null ? null : t('posts.calendarDayHeading', { date: dayFormat.format(dateFromKey(selectedKey)) });
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
