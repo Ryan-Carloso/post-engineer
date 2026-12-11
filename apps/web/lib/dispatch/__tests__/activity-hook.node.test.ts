@@ -4,7 +4,6 @@ import {
   runActivityHookWith,
   type ActivityHookDeps,
   type ActivityHookStore,
-  type OverdueMedia,
 } from '@/lib/dispatch/activity-hook';
 
 const USER = '00000000-0000-4000-8000-0000000000a1';
@@ -16,7 +15,6 @@ function harness(overrides: Partial<ActivityHookStore> = {}, deps: Partial<Activ
     rearmSlots: vi.fn(async () => ['slot-1', 'slot-2']),
     tokenAccounts: vi.fn(async () => [{ id: 'acct-1', expiresAt: '2030-02-01T00:00:00.000Z' }]),
     metricsAlarmStale: vi.fn(async () => true),
-    overdueMedia: vi.fn(async (): Promise<OverdueMedia[]> => [{ kind: 'video_upload', id: 'upload-1' }]),
     ...overrides,
   };
   const warn = vi.fn();
@@ -24,7 +22,6 @@ function harness(overrides: Partial<ActivityHookStore> = {}, deps: Partial<Activ
     store,
     syncSlots: vi.fn(async (ids: readonly string[]) => ids.map(() => 'scheduled')),
     syncToken: vi.fn(async () => 'scheduled'),
-    syncMedia: vi.fn(async () => 'scheduled'),
     syncMetrics: vi.fn(async () => 'scheduled'),
     clock: () => NOW,
     logger: { warn },
@@ -41,7 +38,7 @@ describe('runActivityHookWith', () => {
   it('does nothing beyond the claim when another run holds the hour', async () => {
     const h = harness({ claim: vi.fn(async () => false) });
     const report = await runActivityHookWith(h.deps, USER);
-    expect(report).toMatchObject({ claimed: false, slots: 0, tokens: 0, media: 0, metrics: false });
+    expect(report).toMatchObject({ claimed: false, slots: 0, tokens: 0, metrics: false });
     expect(h.store.claim).toHaveBeenCalledWith(USER, NOW);
     expect(h.store.rearmSlots).not.toHaveBeenCalled();
     expect(h.deps.syncToken).not.toHaveBeenCalled();
@@ -90,19 +87,6 @@ describe('runActivityHookWith', () => {
     const fresh = harness({ metricsAlarmStale: vi.fn(async () => false) });
     expect((await runActivityHookWith(fresh.deps, USER)).metrics).toBe(false);
     expect(fresh.deps.syncMetrics).not.toHaveBeenCalled();
-  });
-
-  it('sets overdue media alarms at now, so the Worker accepts a version above the retired one', async () => {
-    const h = harness({
-      overdueMedia: vi.fn(async (): Promise<OverdueMedia[]> => [
-        { kind: 'video_upload', id: 'upload-1' },
-        { kind: 'slot_image', id: 'slot-9' },
-      ]),
-    });
-    const report = await runActivityHookWith(h.deps, USER);
-    expect(h.deps.syncMedia).toHaveBeenCalledWith({ kind: 'video_upload', id: 'upload-1' }, NOW);
-    expect(h.deps.syncMedia).toHaveBeenCalledWith({ kind: 'slot_image', id: 'slot-9' }, NOW);
-    expect(report.media).toBe(2);
   });
 
   it('logs a failed claim once and never throws', async () => {

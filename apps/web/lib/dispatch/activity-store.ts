@@ -2,21 +2,15 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   ACTIVITY_HOOK_MIN_INTERVAL_MS,
   ACTIVITY_MAX_ACCOUNTS,
-  ACTIVITY_MAX_MEDIA,
   ACTIVITY_MAX_SLOTS,
   ACTIVITY_OVERDUE_GRACE_MS,
   type ActivityHookStore,
-  type OverdueMedia,
   type TokenAccountExpiry,
 } from '@/lib/dispatch/activity-hook';
 import { TOKEN_REFRESH_PROVIDERS } from '@/lib/social-token-refresh';
 
 function seconds(ms: number): string {
   return `${Math.round(ms / 1000)} seconds`;
-}
-
-function overdueBefore(now: Date): string {
-  return new Date(now.getTime() - ACTIVITY_OVERDUE_GRACE_MS).toISOString();
 }
 
 function idsOf(data: unknown, label: string): string[] {
@@ -80,32 +74,6 @@ export function createActivityHookStore(supabase: SupabaseClient): ActivityHookS
       if (row.metrics_alarm_set_at === null) return true;
       return typeof row.metrics_alarm_at === 'string'
         && Date.parse(row.metrics_alarm_at) <= now.getTime() - ACTIVITY_OVERDUE_GRACE_MS;
-    },
-    async overdueMedia(userId, now) {
-      const before = overdueBefore(now);
-      const uploads = await supabase
-        .from('video_uploads')
-        .select('id')
-        .eq('user_id', userId)
-        .in('status', ['pending', 'ready'])
-        .lte('expires_at', before)
-        .order('expires_at', { ascending: true })
-        .limit(ACTIVITY_MAX_MEDIA);
-      if (uploads.error) throw new Error(`video_uploads expiry read failed: ${uploads.error.message}`);
-      const items: OverdueMedia[] = idsOf(uploads.data, 'video_uploads').map((id) => ({ kind: 'video_upload', id }));
-      const room = ACTIVITY_MAX_MEDIA - items.length;
-      if (room <= 0) return items;
-      const images = await supabase
-        .from('scheduled_posts')
-        .select('id')
-        .eq('user_id', userId)
-        .eq('media_kind', 'image')
-        .in('status', ['failed', 'published'])
-        .lte('media_expires_at', before)
-        .order('media_expires_at', { ascending: true })
-        .limit(room);
-      if (images.error) throw new Error(`scheduled_posts image expiry read failed: ${images.error.message}`);
-      return [...items, ...idsOf(images.data, 'scheduled_posts').map((id): OverdueMedia => ({ kind: 'slot_image', id }))];
     },
   };
 }

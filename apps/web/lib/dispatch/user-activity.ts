@@ -6,7 +6,6 @@ import { runActivityHookWith, type ActivityHookDeps } from '@/lib/dispatch/activ
 import { createActivityHookStore } from '@/lib/dispatch/activity-store';
 import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { createSlotDispatchStore, defaultWakeupClient } from '@/lib/dispatch/dispatch';
-import { syncMediaExpiryWith } from '@/lib/dispatch/media-expiry';
 import { syncSlotsDispatchWith } from '@/lib/dispatch/slot-dispatch';
 import { syncTokenAlarmWith } from '@/lib/dispatch/token-alarm';
 import { logger } from '@/lib/logger';
@@ -36,7 +35,6 @@ function activityDeps(): ActivityHookDeps {
     store: createActivityHookStore(supabase),
     syncSlots: (slotIds) => syncSlotsDispatchWith(slots, slotIds),
     syncToken: (accountId, expiresAt) => syncTokenAlarmWith(alarms, accountId, expiresAt),
-    syncMedia: (item, at) => syncMediaExpiryWith(alarms, item.kind, item.id, at),
     syncMetrics: (userId) => syncMetricsAlarm(userId),
     clock,
     logger,

@@ -1,10 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
-import { ACTIVITY_MAX_ACCOUNTS, ACTIVITY_MAX_MEDIA, ACTIVITY_MAX_SLOTS } from '@/lib/dispatch/activity-hook';
+import { ACTIVITY_MAX_ACCOUNTS, ACTIVITY_MAX_SLOTS } from '@/lib/dispatch/activity-hook';
 import { createActivityHookStore } from '@/lib/dispatch/activity-store';
 
 const USER = '00000000-0000-4000-8000-0000000000a1';
 const NOW = new Date('2030-01-01T10:00:00.000Z');
-const GRACE_BEFORE = '2030-01-01T09:58:00.000Z';
 
 type Result = { data: unknown; error: { message: string } | null };
 
@@ -109,39 +108,5 @@ describe('createActivityHookStore', () => {
     expect(await createActivityHookStore(missing.client).metricsAlarmStale(USER, NOW)).toBe(false);
     const failed = fakeSupabase({ user_profiles: { data: null, error: { message: 'boom' } } });
     await expect(createActivityHookStore(failed.client).metricsAlarmStale(USER, NOW)).rejects.toThrow('boom');
-  });
-
-  it('lists overdue uploads and slot images with the sweep\'s own conditions', async () => {
-    const fake = fakeSupabase({
-      video_uploads: { data: [{ id: 'upload-1' }], error: null },
-      scheduled_posts: { data: [{ id: 'slot-1' }], error: null },
-    });
-    expect(await createActivityHookStore(fake.client).overdueMedia(USER, NOW)).toEqual([
-      { kind: 'video_upload', id: 'upload-1' },
-      { kind: 'slot_image', id: 'slot-1' },
-    ]);
-    expect(fake.called('video_uploads', 'in')).toEqual([['status', ['pending', 'ready']]]);
-    expect(fake.called('video_uploads', 'lte')).toEqual([['expires_at', GRACE_BEFORE]]);
-    expect(fake.called('scheduled_posts', 'eq')).toEqual([['user_id', USER], ['media_kind', 'image']]);
-    expect(fake.called('scheduled_posts', 'in')).toEqual([['status', ['failed', 'published']]]);
-    expect(fake.called('scheduled_posts', 'lte')).toEqual([['media_expires_at', GRACE_BEFORE]]);
-    expect(fake.called('scheduled_posts', 'limit')).toEqual([[ACTIVITY_MAX_MEDIA - 1]]);
-  });
-
-  it('skips slot images once uploads fill the bound', async () => {
-    const uploads = Array.from({ length: ACTIVITY_MAX_MEDIA }, (_, index) => ({ id: `upload-${index}` }));
-    const fake = fakeSupabase({ video_uploads: { data: uploads, error: null } });
-    expect(await createActivityHookStore(fake.client).overdueMedia(USER, NOW)).toHaveLength(ACTIVITY_MAX_MEDIA);
-    expect(fake.called('scheduled_posts', 'select')).toEqual([]);
-  });
-
-  it('raises a failed media read', async () => {
-    const uploads = fakeSupabase({ video_uploads: { data: null, error: { message: 'uploads down' } } });
-    await expect(createActivityHookStore(uploads.client).overdueMedia(USER, NOW)).rejects.toThrow('uploads down');
-    const images = fakeSupabase({
-      video_uploads: { data: [], error: null },
-      scheduled_posts: { data: null, error: { message: 'images down' } },
-    });
-    await expect(createActivityHookStore(images.client).overdueMedia(USER, NOW)).rejects.toThrow('images down');
   });
 });

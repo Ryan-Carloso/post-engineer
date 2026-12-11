@@ -97,7 +97,7 @@ describe('runUserActivity', () => {
     expect(mocks.runActivityHookWith).not.toHaveBeenCalled();
   });
 
-  it('wires slots, tokens, media and metrics to the existing alarm code', async () => {
+  it('wires slots, tokens and metrics to the existing alarm code', async () => {
     const userId = freshUser();
     const slotRead = { maybeSingle: vi.fn(async () => ({ data: null, error: null })) };
     const chain = { select: () => chain, eq: () => chain, ...slotRead };
@@ -111,10 +111,6 @@ describe('runUserActivity', () => {
     const expires = new Date(deps.clock().getTime() + 60 * 24 * 60 * 60 * 1000).toISOString();
     expect(await deps.syncToken('acct-1', expires)).toBe('scheduled');
     expect(mocks.wakeup.set).toHaveBeenCalledWith('token:acct-1', expect.any(Date), expect.any(Number));
-
-    const at = new Date('2030-01-01T10:00:00.000Z');
-    expect(await deps.syncMedia({ kind: 'video_upload', id: 'upload-1' }, at)).toBe('scheduled');
-    expect(mocks.wakeup.set).toHaveBeenCalledWith('media:video_upload:upload-1', at, at.getTime());
 
     expect(await deps.syncMetrics(userId)).toBe('scheduled');
     expect(mocks.syncMetricsAlarm).toHaveBeenCalledWith(userId);

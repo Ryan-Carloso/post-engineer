@@ -1,20 +1,12 @@
-import type { MediaWakeupKind } from '@/lib/dispatch/keys';
-
 export const ACTIVITY_HOOK_MIN_INTERVAL_MS = 60 * 60 * 1000;
 export const ACTIVITY_HOOK_BUDGET_MS = 45_000;
 export const ACTIVITY_OVERDUE_GRACE_MS = 2 * 60 * 1000;
 export const ACTIVITY_MAX_SLOTS = 50;
 export const ACTIVITY_MAX_ACCOUNTS = 20;
-export const ACTIVITY_MAX_MEDIA = 20;
 
 export interface TokenAccountExpiry {
   id: string;
   expiresAt: string;
-}
-
-export interface OverdueMedia {
-  kind: MediaWakeupKind;
-  id: string;
 }
 
 export interface ActivityHookStore {
@@ -22,7 +14,6 @@ export interface ActivityHookStore {
   rearmSlots(userId: string, now: Date): Promise<string[]>;
   tokenAccounts(userId: string, now: Date): Promise<TokenAccountExpiry[]>;
   metricsAlarmStale(userId: string, now: Date): Promise<boolean>;
-  overdueMedia(userId: string, now: Date): Promise<OverdueMedia[]>;
 }
 
 interface ActivityLogger {
@@ -33,7 +24,6 @@ export interface ActivityHookDeps {
   store: ActivityHookStore;
   syncSlots(slotIds: readonly string[]): Promise<readonly string[]>;
   syncToken(accountId: string, expiresAt: string): Promise<string>;
-  syncMedia(item: OverdueMedia, at: Date): Promise<string>;
   syncMetrics(userId: string): Promise<string>;
   clock: () => Date;
   logger: ActivityLogger;
@@ -44,7 +34,6 @@ export interface ActivityHookReport {
   claimed: boolean;
   slots: number;
   tokens: number;
-  media: number;
   metrics: boolean;
   budgetSpent: boolean;
 }
@@ -76,12 +65,7 @@ const rearmMetrics: Step = async (deps, userId, now, report) => {
   report.metrics = SET_RESULTS.has(await deps.syncMetrics(userId));
 };
 
-const rearmMedia: Step = async (deps, userId, now, report) => {
-  const items = await deps.store.overdueMedia(userId, now);
-  report.media = countSet(await Promise.all(items.map((item) => deps.syncMedia(item, now))));
-};
-
-const STEPS: readonly Step[] = [rearmSlots, rearmTokens, rearmMetrics, rearmMedia];
+const STEPS: readonly Step[] = [rearmSlots, rearmTokens, rearmMetrics];
 
 async function repair(
   deps: ActivityHookDeps,
@@ -112,7 +96,7 @@ async function withinBudget(work: Promise<boolean>, budgetMs: number): Promise<b
 const FAILED_MESSAGE = '[activity] activity hook failed; it runs again on a later activity';
 
 export async function runActivityHookWith(deps: ActivityHookDeps, userId: string): Promise<ActivityHookReport> {
-  const report: ActivityHookReport = { claimed: false, slots: 0, tokens: 0, media: 0, metrics: false, budgetSpent: false };
+  const report: ActivityHookReport = { claimed: false, slots: 0, tokens: 0, metrics: false, budgetSpent: false };
   let now: Date;
   try {
     now = deps.clock();
