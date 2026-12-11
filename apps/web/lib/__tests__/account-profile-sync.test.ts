@@ -468,6 +468,31 @@ describe('syncAccountProfile', () => {
     expect(profileSyncPending(verified, NOW)).toBe(false);
   });
 
+  it('writes a marker when the metadata write fails after a successful fetch', async () => {
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'new_handle', pictureUrl: null, metadata: {} });
+    const failure = new Error('database down');
+    vi.mocked(updateSocialAccountMetadata).mockRejectedValueOnce(failure);
+    const rec = record({}, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[1]?.[4] as Record<string, unknown> | undefined;
+    expect(written?.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: written ?? {} }, NOW)).toBe(false);
+  });
+
+  it('writes a marker when the credential stamp write fails', async () => {
+    const failure = new Error('database down');
+    vi.mocked(updateSocialAccountMetadata).mockRejectedValueOnce(failure);
+    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[1]?.[4] as Record<string, unknown> | undefined;
+    expect(written?.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: written ?? {} }, NOW)).toBe(false);
+  });
+
   it('skips the stamp when the caller aborts the probe', async () => {
     const abort = new AbortController();
     abort.abort();

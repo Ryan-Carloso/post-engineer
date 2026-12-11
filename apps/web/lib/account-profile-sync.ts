@@ -146,14 +146,12 @@ export async function recordProfileSyncFailure(
 interface CredentialProbeOptions {
   signal?: AbortSignal;
   encryptedTokens?: string;
-  persistEveryFailure?: boolean;
 }
 
 async function probeStoredCredential(
   supabase: SupabaseClient,
   userId: string,
   record: SocialAccountRecord,
-  now: Date,
   options: CredentialProbeOptions = {},
 ): Promise<void> {
   try {
@@ -165,9 +163,6 @@ async function probeStoredCredential(
   } catch (error) {
     reportProfileFetchFailed(record.provider, 'sync', error);
     reportOwnerAccountBreak(record, error);
-    if (options.persistEveryFailure === true || isCredentialSyncFailure(error)) {
-      await writeFailureMarker(supabase, userId, record, error, now, options.signal);
-    }
     throw error;
   }
 }
@@ -179,21 +174,25 @@ async function verifyStoredCredential(
   now: Date,
   options: AccountProfileSyncOptions,
 ): Promise<SocialAccountRecord> {
-  await probeStoredCredential(supabase, userId, record, now, {
-    signal: options.signal,
-    encryptedTokens: options.tokensById?.get(record.id),
-    persistEveryFailure: true,
-  });
-  if (options.signal?.aborted) return record;
-  const accountMetadata = verifiedMetadata(record.accountMetadata, now);
-  await updateSocialAccountMetadata(
-    supabase,
-    userId,
-    record.provider,
-    record.providerAccountId,
-    accountMetadata,
-  );
-  return { ...record, accountMetadata };
+  try {
+    await probeStoredCredential(supabase, userId, record, {
+      signal: options.signal,
+      encryptedTokens: options.tokensById?.get(record.id),
+    });
+    if (options.signal?.aborted) return record;
+    const accountMetadata = verifiedMetadata(record.accountMetadata, now);
+    await updateSocialAccountMetadata(
+      supabase,
+      userId,
+      record.provider,
+      record.providerAccountId,
+      accountMetadata,
+    );
+    return { ...record, accountMetadata };
+  } catch (error) {
+    await writeFailureMarker(supabase, userId, record, error, now, options.signal);
+    throw error;
+  }
 }
 
 export async function syncAccountProfile(
@@ -215,10 +214,17 @@ export async function syncAccountProfile(
   }
   const due = options.force === true || profileNeedsSync(record, source.pictureKey, now);
   if (!due) {
-    await probeStoredCredential(supabase, userId, record, now, {
-      signal: options.signal,
-      encryptedTokens: options.tokensById?.get(record.id),
-    });
+    try {
+      await probeStoredCredential(supabase, userId, record, {
+        signal: options.signal,
+        encryptedTokens: options.tokensById?.get(record.id),
+      });
+    } catch (error) {
+      if (isCredentialSyncFailure(error)) {
+        await writeFailureMarker(supabase, userId, record, error, now, options.signal);
+      }
+      throw error;
+    }
     return record;
   }
 
@@ -235,30 +241,37 @@ export async function syncAccountProfile(
     throw error;
   }
 
-  if (record.provider === 'bluesky') {
-    await probeStoredCredential(supabase, userId, record, now, {
-      signal: options.signal,
-      encryptedTokens: options.tokensById?.get(record.id),
+  let metadata: Record<string, unknown>;
+  let accountName: string | null;
+  try {
+    if (record.provider === 'bluesky') {
+      await probeStoredCredential(supabase, userId, record, {
+        signal: options.signal,
+        encryptedTokens: options.tokensById?.get(record.id),
+      });
+    }
+
+    const previousPicture = record.accountMetadata[source.pictureKey];
+    reportProfileFetched(record.provider, 'sync', fetched, {
+      accountName: record.accountName,
+      pictureUrl: typeof previousPicture === 'string' ? previousPicture : null,
     });
+
+    metadata = mergeProfileMetadata(record.accountMetadata, fetched, now);
+    accountName = fetched.accountName ?? record.accountName;
+    if (options.signal?.aborted) return record;
+    await updateSocialAccountMetadata(
+      supabase,
+      userId,
+      record.provider,
+      record.providerAccountId,
+      metadata,
+      fetched.accountName ?? undefined,
+    );
+  } catch (error) {
+    await writeFailureMarker(supabase, userId, record, error, now, options.signal);
+    throw error;
   }
-
-  const previousPicture = record.accountMetadata[source.pictureKey];
-  reportProfileFetched(record.provider, 'sync', fetched, {
-    accountName: record.accountName,
-    pictureUrl: typeof previousPicture === 'string' ? previousPicture : null,
-  });
-
-  const metadata = mergeProfileMetadata(record.accountMetadata, fetched, now);
-  const accountName = fetched.accountName ?? record.accountName;
-  if (options.signal?.aborted) return record;
-  await updateSocialAccountMetadata(
-    supabase,
-    userId,
-    record.provider,
-    record.providerAccountId,
-    metadata,
-    fetched.accountName ?? undefined,
-  );
 
   logger.info('[ACCOUNT] Profile synced', {
     recordId: record.id,
