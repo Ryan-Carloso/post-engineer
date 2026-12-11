@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { noticeSummary } from './publish-notices.js';
-import { publishWarningSuffix } from './publish-warnings.js';
+import { queuedPublishText } from './queued-publish.js';
 import {
   CancelScheduleSchema,
   CancelScheduleShape,
@@ -344,32 +344,9 @@ export async function handlePublishVideoDirect(
       description: args.description,
       tags: args.tags,
       privacyStatus: args.privacyStatus,
-      caption: args.caption, boardId: args.boardId, firstComment: args.firstComment, idempotencyKey: args.idempotencyKey,
+      caption: args.caption, boardId: args.boardId, firstComment: args.firstComment,
     });
-    const lines = result.results.map((account) => {
-      if (account.success) {
-        const link = account.videoUrl ?? account.permalink ?? account.postId ?? account.videoId ?? '';
-        return `- ${account.accountId}: published${link ? ` (${link})` : ''}${publishWarningSuffix(account)}`;
-      }
-      return `- ${account.accountId}: FAILED — ${account.error ?? 'unknown error'}`;
-    });
-    return {
-      content: [
-        {
-          type: 'text',
-          text:
-            `Direct publish to ${result.provider}: ${result.successCount}/${result.results.length} accounts succeeded.\n` +
-            lines.join('\n') +
-            `\n${JSON.stringify({
-              success: result.success,
-              provider: result.provider,
-              successCount: result.successCount,
-              results: result.results,
-              logId: result.logId,
-            })}`,
-        },
-      ],
-    };
+    return { content: [{ type: 'text', text: queuedPublishText(result) }] };
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {
       return {

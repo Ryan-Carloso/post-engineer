@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { NextResponse } from 'next/server';
 
 import { apiErrorResponse } from '@/lib/api-error';
@@ -10,13 +11,15 @@ import { assertAccessActive } from '@/lib/access';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { buildUploadErrorResponse } from '@/lib/upload/handlers';
 import { gateFailureExtra, resolveDirectPublishGate, resolveLegacyPublishGate, validateDirectPersonaBinding } from '@/lib/pipeline-legacy-publish';
-import { parsePublishBody, publishUploadedVideo } from '@/lib/videos/publish-uploaded';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { parsePublishBody } from '@/lib/videos/publish-uploaded';
 import {
   VideoUploadError,
   createSupabaseVideoUploadStore,
 } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { queueDirectPublish } from './direct-slot';
 
 const ROUTE = 'POST /api/videos/publish-by-id';
 
@@ -74,17 +77,20 @@ async function postHandler(request: Request): Promise<NextResponse> {
       });
     }
     await assertUploadNotScheduled(supabase, auth.userId, input.uploadId);
-    const response = await publishUploadedVideo(
-      createSupabaseVideoUploadStore(),
-      createVideoUploadStorage(),
+    const slot = await queueDirectPublish(
+      {
+        supabase,
+        store: createSupabaseVideoUploadStore(),
+        storage: createVideoUploadStorage(),
+        syncDispatch: syncSlotDispatch,
+        clock: () => new Date(),
+        newId: randomUUID,
+      },
       auth.userId,
       input,
       logId,
-      startTime,
-      new Date(),
     );
-    const results = 'results' in response ? response.results : [];
-    return NextResponse.json({ ...response, successCount: results.filter((r) => r.success).length });
+    return NextResponse.json({ success: true, status: 'queued', provider: input.provider, slot, logId });
   } catch (error) {
     if (error instanceof VideoUploadError) {
       return apiErrorResponse(error.status, error.message, { route: ROUTE, code: error.code });

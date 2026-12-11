@@ -1,3 +1,4 @@
+import { runAfterResponse } from '../after-response';
 import { trackApiEvent } from '../analytics';
 import { classifyAccountBreak, httpStatusOf, isUnauthorizedError } from '../account-break';
 import { markAccountNeedsReconnect } from '../account-needs-reconnect';
@@ -18,7 +19,7 @@ export function rememberDeadCredential(
   accountId: string,
   ownerUserId: string,
 ): void {
-  void markAccountNeedsReconnect(ownerUserId, provider, accountId);
+  void runAfterResponse('mark account needs reconnect', () => markAccountNeedsReconnect(ownerUserId, provider, accountId));
 }
 
 export function reportAccountUnauthorized(
@@ -40,15 +41,11 @@ export function reportAccountUnauthorized(
     rememberDeadCredential(provider, accountId, ownerUserId);
   }
   if (breakClass === null) return;
-  const pending = notifyAccountBreak({
-    userId: ownerUserId,
-    provider,
-    accountId,
-    error,
-  });
-  if (pending && typeof pending.catch === 'function') {
-    void pending.catch((notifyError: unknown) => {
+  void runAfterResponse('account break alert', async () => {
+    try {
+      await notifyAccountBreak({ userId: ownerUserId, provider, accountId, error });
+    } catch (notifyError) {
       logger.error('[ACCOUNT] Owner alert failed', new Error(errorName(notifyError)));
-    });
-  }
+    }
+  });
 }

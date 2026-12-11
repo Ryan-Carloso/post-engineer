@@ -6,6 +6,13 @@ vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promise.resolve()) }));
 vi.mock('@/lib/account-needs-reconnect', () => ({ markAccountNeedsReconnect }));
+const afterTasks = vi.hoisted(() => ({ inRequest: false, tasks: [] as Array<() => unknown> }));
+vi.mock('next/server', () => ({
+  after: (task: () => unknown) => {
+    if (!afterTasks.inRequest) throw new Error('`after` was called outside a request scope.');
+    afterTasks.tasks.push(task);
+  },
+}));
 
 import { trackApiEvent } from '@/lib/analytics';
 import { FacebookError, InstagramApiError, ThreadsError } from '@/lib/errors';
@@ -24,6 +31,8 @@ beforeEach(() => {
   vi.mocked(logger.error).mockClear();
   vi.mocked(notifyAccountBreak).mockClear();
   markAccountNeedsReconnect.mockClear();
+  afterTasks.inRequest = false;
+  afterTasks.tasks.length = 0;
 });
 
 describe('httpStatusOf', () => {
@@ -163,6 +172,19 @@ describe('reportAccountUnauthorized', () => {
       accountId: 'did:plc:1',
       error,
     });
+  });
+
+  it('inside a request, hands the reconnect mark and the owner mail to after() with their promises', async () => {
+    afterTasks.inRequest = true;
+    reportAccountUnauthorized('youtube', 'UC123', 'user-1', new Error('Unauthorized'));
+    expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
+    expect(notifyAccountBreak).not.toHaveBeenCalled();
+    expect(afterTasks.tasks).toHaveLength(2);
+    const results = afterTasks.tasks.map((task) => task());
+    for (const result of results) expect(result).toBeInstanceOf(Promise);
+    await Promise.all(results);
+    expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'youtube', 'UC123');
+    expect(notifyAccountBreak).toHaveBeenCalledTimes(1);
   });
 
   it('logs when the owner email fails', async () => {

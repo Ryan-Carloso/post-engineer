@@ -1,9 +1,7 @@
 import { z } from 'zod';
 
-import { detectMagicMimeType } from '@/lib/media/magic-bytes';
 import { checkFirstComment, type FirstCommentCheck } from '@/lib/contracts/first-comment';
 import { IMAGE_PROVIDERS, isCommentProvider, isImageProvider } from '@/lib/contracts/providers';
-import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
 import { isPrivacyStatus } from '@/lib/types';
 import { resolveTitle } from './request-title';
 import {
@@ -16,8 +14,6 @@ import {
   type Checked,
   type ValidationIssue,
 } from './validation-issues';
-
-export const IMAGE_MAX_BYTES = MAX_IMAGE_UPLOAD_BYTES;
 
 export const SCHEDULED_MEDIA_KINDS = ['upload', 'image'] as const;
 export type ScheduledMediaKind = (typeof SCHEDULED_MEDIA_KINDS)[number];
@@ -109,16 +105,25 @@ function toIssues(error: z.ZodError): ValidationIssue[] {
   return error.issues.map((issue) => invalid(issue.message, issue.path.join('.') || undefined));
 }
 
+export const INLINE_IMAGE_RETIRED_MESSAGE =
+  'media.kind image (base64 imageData) is no longer accepted. Upload the JPEG or PNG instead: POST /api/videos/upload-url, ' +
+  "PUT the bytes to its signedUrl, POST /api/videos/uploads/{uploadId}/complete, then send media { kind: 'upload', uploadId }.";
+
+export function inlineImageRetiredIssue(): ValidationIssue {
+  return invalid(INLINE_IMAGE_RETIRED_MESSAGE, 'media.kind');
+}
+
 export function parsePublishExistingBody(body: unknown): Checked<z.infer<typeof BodySchema>> {
   if (!isRecord(body)) {
     return { ok: false, issues: [invalid('A JSON body is required.', undefined)] };
   }
   if (isRecord(body.media) && typeof body.media.kind === 'string') {
     const kind = body.media.kind;
-    if (kind !== 'upload' && kind !== 'image') {
+    if (kind === 'image') return { ok: false, issues: [inlineImageRetiredIssue()] };
+    if (kind !== 'upload') {
       return {
         ok: false,
-        issues: [invalid('media.kind must be one of: upload, image.', 'media.kind')],
+        issues: [invalid('media.kind must be upload.', 'media.kind')],
       };
     }
   }
@@ -237,35 +242,6 @@ export function checkPublishExistingSemantics(
       idempotencyKey: input.idempotencyKey,
     },
   };
-}
-
-export function decodeImageMedia(media: {
-  imageData: string;
-  contentType: ImageContentType;
-}): Checked<{ buffer: Buffer; contentType: ImageContentType }> {
-  const { imageData, contentType } = media;
-  const compact = imageData.replace(/\s/g, '');
-  const buffer = compact.length > 0 && compact.length % 4 === 0 ? Buffer.from(compact, 'base64') : Buffer.alloc(0);
-  if (compact.length === 0 || buffer.toString('base64') !== compact) {
-    return { ok: false, issues: [invalid('media.imageData must be base64-encoded bytes.', 'media.imageData')] };
-  }
-  if (buffer.length === 0) {
-    return { ok: false, issues: [invalid('media.imageData is empty.', 'media.imageData')] };
-  }
-  if (buffer.length > IMAGE_MAX_BYTES) {
-    return {
-      ok: false,
-      issues: [invalid('Image is too large. Maximum is 8 MB.', 'media.imageData')],
-    };
-  }
-  const detected = detectMagicMimeType(buffer);
-  if (detected !== contentType) {
-    return {
-      ok: false,
-      issues: [invalid('The image content does not match the declared content type.', 'media.imageData')],
-    };
-  }
-  return { ok: true, value: { buffer, contentType } };
 }
 
 function thumbnailIssue(

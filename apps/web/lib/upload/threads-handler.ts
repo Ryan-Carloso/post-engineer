@@ -8,6 +8,7 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
+import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
@@ -114,7 +115,7 @@ export async function handleThreadsUpload(
   }
 
   if (!staged.usedArchive) {
-    void cleanupPublishMedia('threads');
+    await runAfterResponse('threads publish media cleanup', () => cleanupPublishMedia('threads'));
   }
 
   return { success: results.some((result) => result.success), results };

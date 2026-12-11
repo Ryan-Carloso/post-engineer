@@ -40,7 +40,6 @@ export interface PublishVideoDirectInput {
   caption?: string;
   boardId?: string;
   firstComment?: string;
-  idempotencyKey?: string;
 }
 
 export interface PublishUploadedVideoInput {
@@ -73,9 +72,7 @@ export interface CompletedVideoUpload {
 }
 
 export interface PublishExistingInput {
-  media:
-    | { kind: 'upload'; uploadId: string }
-    | { kind: 'image'; imageData: string; contentType: 'image/jpeg' | 'image/png' };
+  media: { kind: 'upload'; uploadId: string };
   accounts: Partial<Record<SocialProvider, string[]>>;
   title: string;
   description: string;
@@ -157,10 +154,10 @@ export interface DirectPublishAccountResult {
   warnings?: PublishWarningCode[];
 }
 
-export interface DirectPublishResult {
-  success: boolean;
-  provider: string;
-  results: DirectPublishAccountResult[];
-  successCount: number;
+export interface QueuedPublishResult {
+  success: true;
+  status: 'queued';
+  provider: SocialProvider;
+  slot: { id: string; slotAt: string; status: 'ready' };
   logId: string;
 }

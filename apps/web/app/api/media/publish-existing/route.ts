@@ -45,7 +45,7 @@ import { replayAsapHold, scheduleAsapHold } from './asap-hold';
 import type { PublishExistingContext } from './context';
 import {
   checkPublishExistingSemantics,
-  decodeImageMedia,
+  inlineImageRetiredIssue,
   parsePublishExistingBody,
   type ImageContentType,
 } from './schema';
@@ -337,7 +337,6 @@ async function verifyMedia(
 ): Promise<VerifiedMedia | NextResponse> {
   const { userId } = auth;
   let uploadRow: VideoUploadRow | null = null;
-  let image: { buffer: Buffer; contentType: ImageContentType } | null = null;
   let thumbnailRow: VideoUploadRow | null = null;
   let thumbnail: YoutubeThumbnail | null = null;
   try {
@@ -346,9 +345,7 @@ async function verifyMedia(
       assertUploadFitsProviders(uploadRow, input.publishing.providers);
       await assertUploadNotScheduled(supabase, userId, input.media.uploadId);
     } else {
-      const decoded = decodeImageMedia(input.media);
-      if (!decoded.ok) return rejectInvalidRequest(decoded.issues);
-      image = decoded.value;
+      return rejectInvalidRequest([inlineImageRetiredIssue()]);
     }
     if (input.thumbnailUploadId !== undefined) {
       const verifiedThumbnail = await verifyThumbnailUpload(supabase, userId, input.thumbnailUploadId, readThumbnailBytes, new Date());
@@ -365,7 +362,7 @@ async function verifyMedia(
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
-  return { uploadRow, image, thumbnailRow, thumbnail };
+  return { uploadRow, image: null, thumbnailRow, thumbnail };
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

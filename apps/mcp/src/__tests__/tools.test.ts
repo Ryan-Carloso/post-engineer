@@ -1126,16 +1126,13 @@ describe('publish video direct tool', () => {
     expect(PublishVideoDirectSchema.safeParse({ ...noComment, provider: 'pinterest', boardId: 'b1', caption: 'pin' }).success).toBe(true);
   });
 
-  it('handlePublishVideoDirect summarizes per-account results as human text + machine JSON', async () => {
+  it('handlePublishVideoDirect reports the queued slot and says to poll it', async () => {
     const { handlePublishVideoDirect } = await import('../tools.js');
     vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({
       success: true,
+      status: 'queued',
       provider: 'youtube',
-      results: [
-        { accountId: 'chan-1', success: true, videoId: 'vid-1', videoUrl: 'https://youtu.be/vid-1' },
-        { accountId: 'chan-2', success: false, error: 'quota exceeded' },
-      ],
-      successCount: 1,
+      slot: { id: 'slot-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
       logId: 'log-1',
     });
 
@@ -1152,10 +1149,9 @@ describe('publish video direct tool', () => {
     });
     expect(response.isError).toBeUndefined();
     const text = textOf(response);
-    expect(text).toContain('1/2');
-    expect(text).toContain('chan-1');
-    expect(text).toContain('quota exceeded');
-    expect(text).toContain('"successCount":1');
+    expect(text).toContain('Queued for youtube: post slot-1 is due now (status ready).');
+    expect(text).toContain('poll posts (action: get, id: slot-1)');
+    expect(text).toContain('"status":"queued"');
   });
 
   it('handlePublishVideoDirect surfaces API errors with the structured contract', async () => {
@@ -1175,36 +1171,6 @@ describe('publish video direct tool', () => {
     });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('"code":"UPLOAD_ERROR"');
-  });
-
-  it('handlePublishVideoDirect forwards the idempotency key so a retry replays instead of reposting', async () => {
-    const { handlePublishVideoDirect } = await import('../tools.js');
-    vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({
-      success: true,
-      provider: 'youtube',
-      results: [
-        { accountId: 'chan-1', success: true, videoId: 'vid-1', videoUrl: 'https://youtu.be/vid-1' },
-      ],
-      successCount: 1,
-      logId: 'log-1',
-    });
-
-    const response = await handlePublishVideoDirect(mockClient, {
-      provider: 'youtube',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath: '/tmp/clip.mp4',
-      accountIds: ['chan-1'],
-      title: 't',
-      description: 'd',
-      tags: ['x'],
-      privacyStatus: 'unlisted',
-      idempotencyKey: 'retry-1',
-    });
-    expect(response.isError).toBeUndefined();
-    expect(vi.mocked(mockClient.publishVideoDirect).mock.calls[0][0]).toMatchObject({
-      idempotencyKey: 'retry-1',
-    });
   });
 
   it('handlePublishVideoDirect rejects missing persona and first comment before publishing', async () => {
@@ -1236,15 +1202,13 @@ describe('publish video direct tool', () => {
     expect(mockClient.publishVideoDirect).not.toHaveBeenCalled();
   });
 
-  it('handlePublishVideoDirect forwards the pinterest boardId and shows the pin link', async () => {
+  it('handlePublishVideoDirect forwards the pinterest boardId', async () => {
     const { handlePublishVideoDirect } = await import('../tools.js');
     vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({
       success: true,
+      status: 'queued',
       provider: 'pinterest',
-      results: [
-        { accountId: 'user-9', success: true, postId: '123456789', permalink: 'https://www.pinterest.com/pin/123456789/' },
-      ],
-      successCount: 1,
+      slot: { id: 'slot-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
       logId: 'log-1',
     });
 
@@ -1264,6 +1228,6 @@ describe('publish video direct tool', () => {
       boardId: 'b1',
       title: 'My pin',
     });
-    expect(textOf(response)).toContain('https://www.pinterest.com/pin/123456789/');
+    expect(textOf(response)).toContain('Queued for pinterest');
   });
 });

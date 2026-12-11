@@ -1,6 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+vi.mock('@/lib/persona-photo-upload', async () => (await import('@/test/persona-photo-upload-mock')).personaPhotoUploadMock());
+import { PHOTO_UPLOAD_ID } from '@/test/persona-photo-upload-mock';
 
 vi.mock('@/lib/request-auth', () => ({ requireSupabaseSession: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
@@ -82,7 +84,7 @@ function createRequest(withPhoto = false): Request {
   const form = new FormData();
   form.set('name', 'Projeto Europa');
   form.set('publishingAccounts', JSON.stringify({ youtube: ['acct-1'] }));
-  if (withPhoto) form.set('photo', new File(['png'], 'foto.png', { type: 'image/png' }));
+  if (withPhoto) form.set('photoUploadId', PHOTO_UPLOAD_ID);
   return new Request('http://localhost/api/persona', { method: 'POST', body: form });
 }
 
@@ -134,7 +136,7 @@ describe('POST /api/persona with an API key', () => {
     expect(body.success).toBe(false);
     expect(body.error).toBe('Failed to give the API key access to the new persona.');
     expect(calls.deletedPersonas).toHaveLength(1);
-    expect(calls.removedPaths).toHaveLength(1);
+    expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
     expect(errorSpy).toHaveBeenCalledWith(
       '[api/persona] key grant failed; rolling back creation',
       { code: '57014' },
@@ -150,7 +152,7 @@ describe('POST /api/persona with an API key', () => {
     const response = await POST(createRequest(true));
 
     expect(response.status).toBe(500);
-    expect(calls.removedPaths).toHaveLength(1);
+    expect(calls.removedPaths.filter((paths) => paths.some((path) => path.endsWith('/photo.png')))).toHaveLength(1);
     expect(errorSpy).toHaveBeenCalledWith(
       '[api/persona] creation rollback failed after key grant',
       { code: '08006' },

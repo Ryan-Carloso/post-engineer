@@ -120,3 +120,21 @@ describe('USER_NOTICE_OUTCOME_FILTER', () => {
     expect(USER_NOTICE_OUTCOME_FILTER).toBe('[{"requiresUser":true}]');
   });
 });
+
+describe('upload session URIs in publish results', () => {
+  const uri = 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=SECRET2';
+
+  it('never returns one in a notice or the slot error', () => {
+    const presented = presentPublishRow({
+      id: 's1',
+      error: `upload to ${uri} timed out`,
+      publish_outcomes: [
+        { provider: 'youtube', accountId: 'y1', status: 'failed', code: 'upload_failed', notice: `PUT ${uri} failed`, session: { uri } },
+      ],
+    });
+    const text = JSON.stringify(presented);
+    expect(text).not.toContain('SECRET2');
+    expect(text).not.toContain('publish_outcomes');
+    expect(presented.error).toBe('upload to [upload-url] timed out');
+  });
+});

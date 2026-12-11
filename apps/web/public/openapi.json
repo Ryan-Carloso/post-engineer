@@ -1635,10 +1635,10 @@
                     "type": "string",
                     "description": "Required on create."
                   },
-                  "photo": {
+                  "photoUploadId": {
                     "type": "string",
-                    "format": "binary",
-                    "description": "Optional. PNG, JPEG or WebP."
+                    "format": "uuid",
+                    "description": "Optional. The uploadId of a completed persona photo upload (POST /api/persona/photo-upload-url, PUT, then complete). A photo file in the form is refused."
                   },
                   "publishingAccounts": {
                     "type": "string",
@@ -1742,10 +1742,10 @@
                     "type": "string",
                     "description": "Required on create."
                   },
-                  "photo": {
+                  "photoUploadId": {
                     "type": "string",
-                    "format": "binary",
-                    "description": "Optional. PNG, JPEG or WebP."
+                    "format": "uuid",
+                    "description": "Optional. The uploadId of a completed persona photo upload (POST /api/persona/photo-upload-url, PUT, then complete). A photo file in the form is refused."
                   },
                   "publishingAccounts": {
                     "type": "string",
@@ -1851,6 +1851,155 @@
             }
           }
         ]
+      }
+    },
+    "/api/persona/photo-upload-url": {
+      "post": {
+        "operationId": "post_personas_update",
+        "summary": "personas update",
+        "tags": [
+          "persona"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "uploadId": {
+                      "type": "string"
+                    },
+                    "signedUrl": {
+                      "type": "string"
+                    },
+                    "expiresAt": {
+                      "type": "string"
+                    },
+                    "maxBytes": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "VIDEO_UPLOAD_TOO_LARGE: declared size over the 10 MB photo limit.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "502": {
+            "description": "The signed upload URL could not be created.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "STORAGE_NOT_CONFIGURED: media storage is not configured on this server.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "contentType": {
+                    "type": "string",
+                    "enum": [
+                      "image/jpeg",
+                      "image/png",
+                      "image/webp"
+                    ]
+                  },
+                  "sizeBytes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10485760
+                  }
+                },
+                "required": [
+                  "contentType",
+                  "sizeBytes"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Mint a signed upload for a persona photo: PUT the image to signedUrl with Content-Type equal to contentType within five minutes, complete it with POST /api/videos/uploads/{uploadId}/complete, then send photoUploadId to POST or PATCH /api/persona."
       }
     },
     "/api/media/publish-existing": {
@@ -2083,35 +2232,9 @@
                           "kind",
                           "uploadId"
                         ]
-                      },
-                      {
-                        "type": "object",
-                        "properties": {
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "image"
-                            ]
-                          },
-                          "imageData": {
-                            "type": "string",
-                            "description": "Base64 image bytes (JPEG or PNG, at most 8 MB)."
-                          },
-                          "contentType": {
-                            "type": "string",
-                            "enum": [
-                              "image/jpeg",
-                              "image/png"
-                            ]
-                          }
-                        },
-                        "required": [
-                          "kind",
-                          "imageData",
-                          "contentType"
-                        ]
                       }
-                    ]
+                    ],
+                    "description": "A completed signed upload (video, or a JPEG/PNG image up to 8 MB). Inline base64 images (kind image) are refused with 400."
                   },
                   "title": {
                     "type": "string"
@@ -4415,135 +4538,6 @@
         }
       }
     },
-    "/api/upload-content": {
-      "post": {
-        "operationId": "post_publish_video_from_file",
-        "summary": "publish video from file",
-        "tags": [
-          "upload-content"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "402": {
-            "description": "BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "413": {
-            "description": "VIDEO_UPLOAD_TOO_LARGE: a video over the 200 MB limit.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "multipart/form-data": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "provider": {
-                    "type": "string",
-                    "enum": [
-                      "youtube",
-                      "instagram",
-                      "bluesky",
-                      "linkedin",
-                      "threads",
-                      "facebook",
-                      "pinterest",
-                      "3speak",
-                      "rumble",
-                      "fanvue",
-                      "telegram"
-                    ]
-                  },
-                  "userId": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "provider"
-                ]
-              }
-            }
-          }
-        },
-        "description": "Provider-specific form fields (video file, title, caption) are read by the provider handler; see the MCP publish_video (action: from_file) tool."
-      }
-    },
     "/api/videos/upload-url": {
       "post": {
         "operationId": "post_publish_video_create_upload",
@@ -4751,7 +4745,10 @@
                         "video/mp4",
                         "video/quicktime",
                         "image/jpeg",
-                        "image/png"
+                        "image/png",
+                        "image/jpeg",
+                        "image/png",
+                        "image/webp"
                       ]
                     },
                     "sizeBytes": {
@@ -4895,6 +4892,12 @@
                         true
                       ]
                     },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "queued"
+                      ]
+                    },
                     "provider": {
                       "type": "string",
                       "enum": [
@@ -4911,26 +4914,27 @@
                         "telegram"
                       ]
                     },
-                    "results": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "properties": {
-                          "accountId": {
-                            "type": "string"
-                          },
-                          "success": {
-                            "type": "boolean"
-                          }
+                    "slot": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
                         },
-                        "required": [
-                          "accountId",
-                          "success"
-                        ]
-                      }
-                    },
-                    "successCount": {
-                      "type": "integer"
+                        "slotAt": {
+                          "type": "string"
+                        },
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ready"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "slotAt",
+                        "status"
+                      ]
                     },
                     "logId": {
                       "type": "string"
@@ -4984,7 +4988,7 @@
             }
           },
           "409": {
-            "description": "The upload is not completed yet, or was already used to publish.",
+            "description": "The upload is not completed yet, was already used to publish, or a scheduled post already holds it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5118,7 +5122,7 @@
             }
           }
         },
-        "description": "Publish a completed signed-upload video by uploadId — the remote replacement for publish_video (action: from_file). Single-use: one publish consumes the upload. Provider field rules mirror publish_video (action: from_file) (YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption)."
+        "description": "Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption."
       }
     },
     "/api/prompts": {

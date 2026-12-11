@@ -90,7 +90,6 @@ describe('public/openapi.json', () => {
     expect(statuses('/api/media/publish-existing', 'post')).toEqual(expect.arrayContaining(['402', '409', '410', '502']));
     expect(statuses('/api/videos/upload-url', 'post')).toEqual(expect.arrayContaining(['402', '413']));
     expect(statuses('/api/videos/publish-by-id', 'post')).toEqual(expect.arrayContaining(['402', '409']));
-    expect(statuses('/api/upload-content', 'post')).toEqual(expect.arrayContaining(['402']));
   });
 
   it('documents the optional persona filter of the experiments comparison', () => {

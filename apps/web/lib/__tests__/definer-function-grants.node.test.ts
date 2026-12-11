@@ -142,6 +142,7 @@ describe('definer-function-grants', () => {
         'find_post_metrics_due',
         'find_user_post_metrics_due',
         'grant_created_persona_to_api_key',
+        'hit_rate_limit',
         'link_stripe_customer',
         'mark_publish_unknown',
         'monthly_published_posts',

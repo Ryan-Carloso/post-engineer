@@ -1,3 +1,4 @@
+import { runAfterResponse } from '@/lib/after-response';
 import { logger } from '@/lib/logger';
 import { BINDING_RETRY_DELAY_SECONDS, SLOT_FAILED, SLOT_PUBLISHED, SLOT_PUBLISHING } from '@/lib/publisher/constants';
 import {
@@ -68,14 +69,16 @@ export async function failSlotPermanently(
   if (options.outcomes !== undefined) fields.publish_outcomes = options.outcomes;
   await deps.store.updateSlot(slot.id, fields);
   await keepMediaForRetry(deps, slot.id);
-  void deps.mailFailed({
-    userId: slot.userId,
-    slotId: slot.id,
-    title: slot.title ?? '',
-    reason,
-    persona: slot.schedule.personaName,
-    failures: failedOutcomes(options.outcomes),
-  });
+  await runAfterResponse('owner failure mail', () =>
+    deps.mailFailed({
+      userId: slot.userId,
+      slotId: slot.id,
+      title: slot.title ?? '',
+      reason,
+      persona: slot.schedule.personaName,
+      failures: failedOutcomes(options.outcomes),
+    }),
+  );
 }
 
 async function keepMediaForRetry(deps: PublishSlotDeps, slotId: string): Promise<void> {
@@ -194,7 +197,9 @@ async function publishResolvedSlot(
   for (const failure of result.providerFailures) {
     deps.track('publish_provider_failed', providerFailedProperties(slot, failure));
   }
-  for (const notice of result.newUserNotices) void deps.discord(userActionMessage(notice));
+  for (const notice of result.newUserNotices) {
+    await runAfterResponse('discord user action', () => deps.discord(userActionMessage(notice)));
+  }
 
   const outcomeFields = { publish_outcomes: result.outcomes, publish_attempts: result.maxAttempts };
   if (result.anyRetrying) {
@@ -227,24 +232,28 @@ async function publishResolvedSlot(
     deps.track('video_published', { ...publishTrackingContext(slot), providers: result.publishedProviders });
     const notices = thumbnailNotices(result.outcomes);
     if (notices.length > 0) {
-      void deps.mailThumbnail({ userId: slot.userId, slotId: slot.id, title, persona: slot.schedule.personaName, notices });
+      await runAfterResponse('owner thumbnail mail', () =>
+        deps.mailThumbnail({ userId: slot.userId, slotId: slot.id, title, persona: slot.schedule.personaName, notices }),
+      );
     }
-    void deps.discord(slotPublishedMessage(personaName, title, result.publishedProviders));
+    await runAfterResponse('discord published', () => deps.discord(slotPublishedMessage(personaName, title, result.publishedProviders)));
     if (result.failedProviders.length > 0) {
       deps.track(
         'video_publish_partial_failure',
         partialFailureProperties(slot, result.failedProviders, result.publishedProviders, result.firstError),
       );
       if (result.nonUserFailedProviders.length > 0) {
-        void deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders));
+        await runAfterResponse('discord partial', () => deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders)));
       }
-      void deps.mailPartial({
-        userId: slot.userId,
-        slotId: slot.id,
-        title,
-        persona: slot.schedule.personaName,
-        failures: failedOutcomes(result.outcomes),
-      });
+      await runAfterResponse('owner partial mail', () =>
+        deps.mailPartial({
+          userId: slot.userId,
+          slotId: slot.id,
+          title,
+          persona: slot.schedule.personaName,
+          failures: failedOutcomes(result.outcomes),
+        }),
+      );
     }
     return true;
   }
@@ -259,6 +268,6 @@ async function publishResolvedSlot(
     'video_publish_failed',
     publishFailedProperties(slot, result.failureReason, { retryable: false, attempts: result.maxAttempts }),
   );
-  void deps.discord(slotFailedMessage(personaName, title, reason));
+  await runAfterResponse('discord failed', () => deps.discord(slotFailedMessage(personaName, title, reason)));
   return false;
 }

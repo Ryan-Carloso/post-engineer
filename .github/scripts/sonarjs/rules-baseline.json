@@ -54,12 +54,6 @@
     "sonarjs/no-nested-conditional": 1,
     "sonarjs/no-nested-template-literals": 2
   },
-  "apps/mcp/src/tools-publish-uploaded.ts": {
-    "sonarjs/no-nested-template-literals": 1
-  },
-  "apps/mcp/src/tools.ts": {
-    "sonarjs/no-nested-template-literals": 1
-  },
   "apps/web/app/__tests__/theme-tokens.node.test.ts": {
     "sonarjs/regex-complexity": 1,
     "sonarjs/super-linear-regex": 2
@@ -158,12 +152,6 @@
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/telegram-connect/route.ts": {
-    "sonarjs/no-nested-conditional": 1
-  },
-  "apps/web/app/api/upload-content/__tests__/route.node.test.ts": {
-    "sonarjs/prefer-specific-assertions": 1
-  },
-  "apps/web/app/api/upload-content/route.ts": {
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/auth/callback/__tests__/route.test.ts": {

@@ -1,4 +1,4 @@
-import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts';
+import { personaCardFormFields, personaCardOperationSchemas } from './openapi-persona-card-schemas.mjs'; import { personaBibleOperationSchemas } from './openapi-persona-bible-schemas.mjs'; import { personaMemoryOperationSchemas } from './openapi-persona-memory-schemas.mjs'; import { personaPipelineOperationSchemas } from './openapi-persona-pipeline-schemas.mjs'; import { metricsOperationSchemas } from './openapi-metrics-schemas.mjs'; import { videoOperationSchemas } from './openapi-videos-schemas.mjs'; import { promptOperationSchemas } from './openapi-prompts-schemas.mjs'; import { videoScriptOperationSchemas } from './openapi-video-scripts-schemas.mjs'; import { OAUTH_CONNECT_PROVIDERS, SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS as providers } from '../../../shared/contracts/providers.ts'; import { MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
 
 const object = (properties, required = []) => ({
   type: 'object',
@@ -26,7 +26,7 @@ const success = (properties) => object({ success: { type: 'boolean', enum: [true
 
 const personaFields = { ...personaCardFormFields,
   name: { type: 'string', description: 'Required on create.' },
-  photo: { type: 'string', format: 'binary', description: 'Optional. PNG, JPEG or WebP.' },
+  photoUploadId: { type: 'string', format: 'uuid', description: 'Optional. The uploadId of a completed persona photo upload (POST /api/persona/photo-upload-url, PUT, then complete). A photo file in the form is refused.' },
   publishingAccounts: { type: 'string', description: 'Create only: JSON object of account ids per provider.' },
 };
 const multipart = 'multipart/form-data';
@@ -73,6 +73,23 @@ export const operationSchemas = {
     contentType: multipart,
     request: object(personaFields, ['name']),
     response: success({ personaId: str }),
+  },
+  'POST /api/persona/photo-upload-url': {
+    description:
+      'Mint a signed upload for a persona photo: PUT the image to signedUrl with Content-Type equal to contentType within five minutes, complete it with POST /api/videos/uploads/{uploadId}/complete, then send photoUploadId to POST or PATCH /api/persona.',
+    request: object(
+      {
+        contentType: { type: 'string', enum: [...PERSONA_PHOTO_CONTENT_TYPES] },
+        sizeBytes: { type: 'integer', minimum: 1, maximum: MAX_PERSONA_PHOTO_BYTES },
+      },
+      ['contentType', 'sizeBytes'],
+    ),
+    response: success({ uploadId: str, signedUrl: str, expiresAt: str, maxBytes: { type: 'integer' } }),
+    extraResponses: {
+      413: 'VIDEO_UPLOAD_TOO_LARGE: declared size over the 10 MB photo limit.',
+      502: 'The signed upload URL could not be created.',
+      503: 'STORAGE_NOT_CONFIGURED: media storage is not configured on this server.',
+    },
   },
   'PATCH /api/persona': {
     query: personaIdQuery,
@@ -207,15 +224,8 @@ export const operationSchemas = {
               { kind: { type: 'string', enum: ['upload'] }, uploadId: { type: 'string', format: 'uuid' } },
               ['kind', 'uploadId'],
             ),
-            object(
-              {
-                kind: { type: 'string', enum: ['image'] },
-                imageData: { type: 'string', description: 'Base64 image bytes (JPEG or PNG, at most 8 MB).' },
-                contentType: { type: 'string', enum: ['image/jpeg', 'image/png'] },
-              },
-              ['kind', 'imageData', 'contentType'],
-            ),
           ],
+          description: 'A completed signed upload (video, or a JPEG/PNG image up to 8 MB). Inline base64 images (kind image) are refused with 400.',
         },
         title: str,
         description: str,
@@ -351,15 +361,5 @@ export const operationSchemas = {
     }, ['status']),
     response: success({ post: anyObject }),
     extraResponses: { 403: 'The key is not scoped to this persona.', 409: 'That status change is not allowed.' },
-  },
-  'POST /api/upload-content': {
-    contentType: multipart,
-    description: 'Provider-specific form fields (video file, title, caption) are read by the provider handler; see the MCP publish_video (action: from_file) tool.',
-    request: object({ provider: { type: 'string', enum: providers }, userId: str }, ['provider']),
-    response: object({ success: { type: 'boolean' } }, ['success']),
-    extraResponses: {
-      402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
-      413: 'VIDEO_UPLOAD_TOO_LARGE: a video over the 200 MB limit.',
-    },
   },
 };

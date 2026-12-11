@@ -81,7 +81,6 @@ table['POST /api/pipeline/items'] = 'pipeline_item_enqueued';
 table['POST /api/pipeline/claim'] = 'pipeline_item_claimed';
 table['POST /api/pipeline/submit'] = 'pipeline_item_submitted';
 table['POST /api/pipeline/reject'] = 'pipeline_item_rejected';
-table['POST /api/upload-content'] = 'content_uploaded';
 table['POST /api/videos/upload-url'] = 'video_upload_signed_url_created';
 table['POST /api/videos/uploads/[uploadId]/complete'] = 'video_upload_completed';
 table['POST /api/videos/publish-by-id'] = 'video_published_by_id';

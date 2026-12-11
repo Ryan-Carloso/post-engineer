@@ -17,6 +17,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts/upload-types';
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
 import { InstagramService } from '@/lib/instagram';
+import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
 import { resolveStoredPublishMedia } from '@/lib/upload/publish-media-file';
 import { httpStatusOf, rememberDeadCredential, reportAccountUnauthorized } from './account-unauthorized';
@@ -427,7 +428,7 @@ export async function handleInstagramUpload(
   }
 
   if (!usedArchive) {
-    void cleanupPublishMedia('instagram');
+    await runAfterResponse('instagram publish media cleanup', () => cleanupPublishMedia('instagram'));
   }
 
   logger.info('Content upload (instagram) finished', {

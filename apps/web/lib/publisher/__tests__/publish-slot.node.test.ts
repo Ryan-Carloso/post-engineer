@@ -75,6 +75,31 @@ describe('publishSlot', () => {
     expect(deps.mailPartial).not.toHaveBeenCalled();
   });
 
+  it('outside a request, the owner mail and Discord post finish before publishSlot returns', async () => {
+    const finished: string[] = [];
+    const publish = vi.fn<PublishFn>(async () => rejected(400, 'publish_rejected', 'bad media'));
+    const { deps } = build(publish);
+    deps.mailFailed = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      finished.push('mail');
+    });
+    deps.discord = vi.fn(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      finished.push('discord');
+    });
+    await publishSlot(deps, makeSlot());
+    expect(finished).toEqual(['mail', 'discord']);
+  });
+
+  it('a failed owner mail is logged and never fails the publish', async () => {
+    const { deps } = build(publishedOk());
+    deps.discord = vi.fn(async () => {
+      throw new Error('discord down');
+    });
+    await expect(publishSlot(deps, makeSlot())).resolves.toBe(true);
+    expect(logger.error).toHaveBeenCalledWith('[after-response] discord published failed', expect.any(Error));
+  });
+
   it('a resumed slot does not emit video_publish_started again', async () => {
     const { deps, events } = build(publishedOk());
     await publishSlot(deps, makeSlot({ resumed: true }));

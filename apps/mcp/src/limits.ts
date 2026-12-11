@@ -1,7 +1,5 @@
 import { MAX_VIDEO_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_MB } from './contracts/videos.js';
 
-export const DIRECT_PUBLISH_TIMEOUT_MS = 600_000;
-
 export const MAX_PERSONA_PHOTO_BYTES = 10 * 1024 * 1024;
 export const MAX_PERSONA_PHOTO_MB = MAX_PERSONA_PHOTO_BYTES / (1024 * 1024);
 
