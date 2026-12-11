@@ -82,11 +82,11 @@ describe('alarm delivery', () => {
     const { fetchImpl } = scripted([200]);
     const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     await entry.wakeup.alarm();
-    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3 });
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 2 });
     expect(entry.state.storage.deleteAlarmCalls).toBe(0);
   });
 
-  it('keeps a PUT that lands while the delivery is in flight', async () => {
+  it('keeps a higher version that lands while the delivery is in flight', async () => {
     const rescheduledAt = AT + 3_600_000;
     let liveEnv: WakeupEnv | null = null;
     const fetchImpl = (async () => {
@@ -98,10 +98,61 @@ describe('alarm delivery', () => {
     const { h, entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     liveEnv = h.env;
     await entry.wakeup.alarm();
-    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: rescheduledAt, version: 4, attempt: 0 });
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: rescheduledAt, version: 4, attempt: 0, seq: 2 });
     expect(entry.state.storage.alarm).toBe(rescheduledAt);
     expect(entry.state.storage.setAlarmCalls).toEqual([AT, rescheduledAt]);
     expect(entry.state.storage.deleteAlarmCalls).toBe(0);
+  });
+
+  it('keeps a same-version PUT that lands while a fire is in flight, so the next fire still delivers', async () => {
+    const resyncedAt = AT + 1_800_000;
+    let liveEnv: WakeupEnv | null = null;
+    const bodies: string[] = [];
+    const fetchImpl = (async (_input: string | URL | Request, init?: RequestInit) => {
+      bodies.push(String(init?.body));
+      if (bodies.length === 1) {
+        if (liveEnv === null) throw new Error('harness not ready');
+        const response = await worker.fetch(putRequest(SLOT_KEY, { at: resyncedAt, version: 3 }), liveEnv);
+        expect(response.status).toBe(200);
+      }
+      return new Response(null, { status: 200 });
+    }) as typeof fetch;
+    const { h, entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
+    liveEnv = h.env;
+    await entry.wakeup.alarm();
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: resyncedAt, version: 3, attempt: 0, seq: 2 });
+    expect(entry.state.storage.alarm).toBe(resyncedAt);
+    await entry.wakeup.alarm();
+    expect(bodies.map((body) => JSON.parse(body))).toEqual([
+      { key: SLOT_KEY, at: AT, version: 3 },
+      { key: SLOT_KEY, at: resyncedAt, version: 3 },
+    ]);
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 3 });
+  });
+
+  it('leaves the alarm to a same-version PUT that landed during a failing delivery', async () => {
+    const resyncedAt = AT + 600_000;
+    let liveEnv: WakeupEnv | null = null;
+    const fetchImpl = (async () => {
+      if (liveEnv === null) throw new Error('harness not ready');
+      await worker.fetch(putRequest(SLOT_KEY, { at: resyncedAt, version: 3 }), liveEnv);
+      return new Response(null, { status: 500 });
+    }) as typeof fetch;
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { h, entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
+    liveEnv = h.env;
+    await entry.wakeup.alarm();
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: resyncedAt, version: 3, attempt: 0, seq: 2 });
+    expect(entry.state.storage.alarm).toBe(resyncedAt);
+  });
+
+  it('treats a duplicate delivery of the same write as harmless', async () => {
+    const { calls, fetchImpl } = scripted([200, 200]);
+    const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
+    await entry.wakeup.alarm();
+    await entry.wakeup.alarm();
+    expect(calls).toHaveLength(1);
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 2 });
   });
 
   it('treats a 400 as permanent: cleared and no retry', async () => {
@@ -110,7 +161,7 @@ describe('alarm delivery', () => {
     const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     await entry.wakeup.alarm();
     expect(calls).toHaveLength(1);
-    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3 });
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 2 });
     expect(entry.state.storage.setAlarmCalls).toEqual([AT]);
     expect(errors).toHaveBeenCalled();
   });
@@ -121,7 +172,7 @@ describe('alarm delivery', () => {
     const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     await entry.wakeup.alarm();
     expect(calls).toHaveLength(1);
-    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: 1 });
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: 1, seq: 2 });
     expect(entry.state.storage.setAlarmCalls).toEqual([AT, AT + RETRY_BACKOFF_MS[0]]);
     expect(entry.state.storage.deleteAlarmCalls).toBe(0);
   });
@@ -137,7 +188,7 @@ describe('alarm retries', () => {
     const retryTimes: number[] = [];
     for (let retry = 1; retry <= RETRY_BACKOFF_MS.length; retry++) {
       await expect(entry.wakeup.alarm()).resolves.toBeUndefined();
-      expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: retry });
+      expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: retry, seq: retry + 1 });
       retryTimes.push(storage.alarm as number);
       clock = storage.alarm as number;
     }
@@ -151,7 +202,7 @@ describe('alarm retries', () => {
     ]);
     await expect(entry.wakeup.alarm()).resolves.toBeUndefined();
     expect(calls).toHaveLength(7);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3 });
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 8 });
     expect(storage.setAlarmCalls).toHaveLength(7);
     await entry.wakeup.alarm();
     expect(calls).toHaveLength(7);
@@ -185,7 +236,7 @@ describe('alarm retries', () => {
     const { h, entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     liveEnv = h.env;
     await entry.wakeup.alarm();
-    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT + 99, version: 9, attempt: 0 });
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT + 99, version: 9, attempt: 0, seq: 2 });
     expect(entry.state.storage.alarm).toBe(AT + 99);
     expect(entry.state.storage.setAlarmCalls).toEqual([AT, AT + 99]);
   });
@@ -200,7 +251,8 @@ describe('alarm retries', () => {
     const { h, entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
     liveEnv = h.env;
     await entry.wakeup.alarm();
-    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3 });
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 2 });
+    expect(entry.state.storage.deleteAlarmCalls).toBe(1);
   });
 
   it('aborts a delivery that takes longer than 30 seconds and retries', async () => {

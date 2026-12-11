@@ -8,6 +8,7 @@ All requests need `Authorization: Bearer <WAKEUP_API_TOKEN>`.
 
 - `PUT /v1/wakeups/<key>` with `{"at": <epoch ms>, "version": <integer>}` schedules or moves the wakeup. A lower version than the stored one is ignored.
 - `DELETE /v1/wakeups/<key>?version=<integer>` cancels it. PUTs at or below a cancelled version are ignored afterwards.
+- Every stored record carries a `seq` that only grows, so a 2xx clears the exact record that fired and never a PUT or DELETE that landed while the fire was in flight. A same-version PUT (an app re-sync) is a new write and survives; a duplicate delivery of the same write stays harmless.
 
 Keys: `slot:<uuid>`, `media:video_upload:<uuid>`, `media:slot_image:<uuid>`, `token:<uuid>`, `metrics:<uuid>`. The kind picks the route on `VERCEL_ORIGIN`:
 

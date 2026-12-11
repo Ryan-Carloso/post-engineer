@@ -142,7 +142,7 @@ describe('versioned scheduling', () => {
     expect(await put(h, AT, 1)).toEqual({ scheduled: true, at: AT, version: 1 });
     const storage = h.object(SLOT_KEY).state.storage;
     expect(storage.setAlarmCalls).toEqual([AT]);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 1, attempt: 0 });
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 1, attempt: 0, seq: 1 });
   });
 
   it('replaces the alarm on a newer PUT', async () => {
@@ -151,7 +151,7 @@ describe('versioned scheduling', () => {
     await put(h, AT + 1000, 2);
     const storage = h.object(SLOT_KEY).state.storage;
     expect(storage.alarm).toBe(AT + 1000);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT + 1000, version: 2, attempt: 0 });
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT + 1000, version: 2, attempt: 0, seq: 2 });
   });
 
   it('ignores a PUT with a lower version', async () => {
@@ -163,13 +163,13 @@ describe('versioned scheduling', () => {
     expect(storage.setAlarmCalls).toEqual([AT]);
   });
 
-  it('treats an equal version as idempotent', async () => {
+  it('stores an equal-version PUT as a new write, so a re-sync during a fire is kept', async () => {
     const h = harness();
     await put(h, AT, 5);
     expect(await put(h, AT, 5)).toEqual({ scheduled: true, at: AT, version: 5 });
     const storage = h.object(SLOT_KEY).state.storage;
     expect(storage.setAlarmCalls).toEqual([AT, AT]);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 5, attempt: 0 });
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 5, attempt: 0, seq: 2 });
   });
 
   it('removes the record and the alarm on DELETE', async () => {
@@ -179,7 +179,7 @@ describe('versioned scheduling', () => {
     const storage = h.object(SLOT_KEY).state.storage;
     expect(storage.alarm).toBeNull();
     expect(storage.deleteAlarmCalls).toBe(1);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 2 });
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 2, seq: 2 });
   });
 
   it('ignores a DELETE with a lower version', async () => {
@@ -201,7 +201,7 @@ describe('versioned scheduling', () => {
     expect(storage.alarm).toBeNull();
     expect(await put(h, AT + 7, 5)).toEqual({ scheduled: true, at: AT + 7, version: 5 });
     expect(storage.alarm).toBe(AT + 7);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT + 7, version: 5, attempt: 0 });
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT + 7, version: 5, attempt: 0, seq: 2 });
   });
 
   it('ignores PUTs at or below a cancelled version after DELETE', async () => {
