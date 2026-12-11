@@ -50,6 +50,7 @@
       "responses": {
         "GET /api/account": {
           "authenticated": true,
+          "refreshPending": false,
           "accounts": [
             {
               "provider": "youtube",
@@ -97,6 +98,7 @@
       "responses": {
         "GET /api/account": {
           "authenticated": true,
+          "refreshPending": false,
           "accounts": [
             {
               "provider": "youtube",
@@ -455,6 +457,7 @@
       "responses": {
         "GET /api/account": {
           "authenticated": true,
+          "refreshPending": false,
           "accounts": [
             {
               "provider": "youtube",

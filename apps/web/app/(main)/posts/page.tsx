@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
 import { RANGE_MAX_SLOTS, useHasAnyPostQuery, useScheduleRangeQuery } from '@/lib/schedule-range';
+import type { ScheduledSlot } from '@/lib/api';
 import { useAccessQuery } from '@/lib/access-query';
 import { slotDisplayStatus } from './status';
 import { cn } from '@/lib/utils';
@@ -29,6 +30,30 @@ import { PageHeader } from '@/components/ui/page-header';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
 const MOBILE_QUERY = '(max-width: 767px)';
+
+function monthNoteKeyFor(isMobile: boolean, isAccountEmpty: boolean, monthIsEmpty: boolean, hasActiveFilter: boolean): TranslationKey | null {
+  if (isMobile || isAccountEmpty || !monthIsEmpty) return null;
+  return hasActiveFilter ? 'posts.filterMonthEmptyTitle' : 'posts.calendarMonthEmptyTitle';
+}
+
+function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean {
+  return !joinsLoading && monthPostCount === 0;
+}
+
+function filterNeedsJoinsToEvaluate(joinsLoading: boolean, hasActiveFilter: boolean): boolean {
+  return joinsLoading && hasActiveFilter;
+}
+
+function visibleSlotsByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(
+  slots: T[],
+  joinsLoading: boolean,
+  hasActiveFilter: boolean,
+  passes: (slot: T) => boolean,
+) {
+  if (filterNeedsJoinsToEvaluate(joinsLoading, hasActiveFilter)) return bucketByDay<T>([]);
+  if (joinsLoading) return bucketByDay(slots);
+  return bucketByDay(slots.filter(passes));
+}
 
 function useIsMobile(): boolean {
   const [isMobile, setIsMobile] = useState(false);
@@ -75,12 +100,13 @@ export default function PostsPage() {
   }, [accessQuery.data?.active, rangeRefetch]);
   useJoinsCoverSlots(rangeQuery.data?.slots, joins);
   const passes = filters.passes;
+  const hasActiveFilter = filters.hasActiveFilter;
   const slotsByDay = useMemo(
-    () => bucketByDay((rangeQuery.data?.slots ?? []).filter(passes)),
-    [rangeQuery.data, passes],
+    () => visibleSlotsByDay(rangeQuery.data?.slots ?? [], joins.isLoading, hasActiveFilter, passes),
+    [rangeQuery.data, passes, joins.isLoading, hasActiveFilter],
   );
   const monthPostCount = countMonthPosts(slotsByDay, cursor.year, cursor.month);
-  const monthIsEmpty = monthPostCount === 0;
+  const monthIsEmpty = monthIsEmptyFor(joins.isLoading, monthPostCount);
   const selectedKey = monthIsEmpty
     ? null
     : (pickedKey ?? defaultDayForMonth(cursor.year, cursor.month, todayKey, slotsByDay.keys()));
@@ -97,6 +123,7 @@ export default function PostsPage() {
   const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
 
   const isLoading = rangeQuery.isLoading || joins.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
+  const calendarLoading = rangeQuery.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
   const isError = rangeQuery.isError || joins.isError;
   const isAccountEmpty = !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
   const loadErrorKey: TranslationKey = rangeQuery.isError ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting';
@@ -151,7 +178,6 @@ export default function PostsPage() {
   const monthLabel = new Intl.DateTimeFormat(INTL_TAG[locale], { month: 'long', year: 'numeric' }).format(
     new Date(cursor.year, cursor.month, 1),
   );
-  const hasActiveFilter = filters.hasActiveFilter;
   const handleClearFilters = filters.clear;
   const emptyReason = hasActiveFilter ? 'filter' : !monthIsEmpty ? 'day' : 'month';
   const dayCount =
@@ -159,25 +185,24 @@ export default function PostsPage() {
       ? t('posts.calendarDayPostCountOne')
       : t('posts.calendarDayPostCountMany', { count: selectedSlots.length });
   const showInlineSection = isMobile || isAccountEmpty;
-  const monthNoteKey: TranslationKey | null =
-    isMobile || isAccountEmpty || !monthIsEmpty
-      ? null
-      : hasActiveFilter
-        ? 'posts.filterMonthEmptyTitle'
-        : 'posts.calendarMonthEmptyTitle';
+  const monthNoteKey = monthNoteKeyFor(isMobile, isAccountEmpty, monthIsEmpty, hasActiveFilter);
   const selectedDayHeading =
     selectedKey === null ? null : t('posts.calendarDayHeading', { date: dayFormat.format(dateFromKey(selectedKey)) });
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
-  const dayCards =
-    selectedSlots.length === 0 ? (
-      dayEmptyState
-    ) : (
+  let dayCards: React.ReactNode;
+  if (joins.isLoading) {
+    dayCards = <CalendarLoadingSkeleton weeks={1} />;
+  } else if (selectedSlots.length === 0) {
+    dayCards = dayEmptyState;
+  } else {
+    dayCards = (
       <div className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
         {selectedSlots.map((slot) => (
           <SlotCard key={slot.id} slot={slot} joins={joins} timeOnly hasAccess={hasAccess} />
         ))}
       </div>
     );
+  }
   const monthWeeks = gridDays.filter((week) => week.some((day) => day.inMonth)).length;
 
   return (
@@ -200,7 +225,7 @@ export default function PostsPage() {
 
       <div className="mt-4 sm:mt-6">
         <div className="min-w-0 flex-1">
-          {isLoading ? (
+          {calendarLoading ? (
             <CalendarLoadingSkeleton weeks={monthWeeks} />
           ) : (
             <div className="flex flex-col">

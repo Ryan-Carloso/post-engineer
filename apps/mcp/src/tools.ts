@@ -73,7 +73,11 @@ export async function handleListPersonas(
 export async function handleListSocialAccounts(
   client: PostEngineerClient
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.listSocialAccounts(), 'listing social accounts');
+  return handleLibraryCall(async () => {
+    const listing = await client.listSocialAccounts();
+    if (!listing.refreshPending) return listing;
+    return client.listSocialAccounts({ refresh: true }).catch(() => listing);
+  }, 'listing social accounts');
 }
 
 export async function handleListSchedules(

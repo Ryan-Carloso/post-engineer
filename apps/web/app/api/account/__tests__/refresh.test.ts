@@ -11,7 +11,13 @@ vi.mock('@/lib/social-accounts', () => ({
 
 vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/account-profile-sync')>();
-  return { syncAccountProfile: vi.fn(), credentialFailureHeld: actual.credentialFailureHeld };
+  return {
+    syncAccountProfile: vi.fn(),
+    credentialFailureHeld: actual.credentialFailureHeld,
+    isCredentialSyncFailure: actual.isCredentialSyncFailure,
+    profileSyncPending: actual.profileSyncPending,
+    recordProfileSyncFailure: vi.fn(async () => undefined),
+  };
 });
 
 vi.mock('@/lib/supabase/service', () => ({
