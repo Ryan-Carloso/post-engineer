@@ -27,7 +27,7 @@ export function parseMetricsAlarmPlan(data: unknown): MetricsAlarmPlan | null {
   return { at, version };
 }
 
-function createMetricsAlarmStore(supabase: SupabaseClient): MetricsAlarmStore {
+export function createMetricsAlarmStore(supabase: SupabaseClient): MetricsAlarmStore {
   return {
     async planMetricsAlarm(userId, now, fired) {
       const { data, error } = await supabase.rpc('plan_metrics_alarm', {

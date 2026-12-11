@@ -5,9 +5,9 @@ import { callName, chainReadsTable, stringArg } from '../cli/source-scan.mjs';
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
 const ts = require('typescript');
 
-export const SYNC_MARKERS = new Set(['syncSlotDispatch', 'syncSlotsDispatch']);
-export const DISPATCH_COLUMNS = new Set(['status', 'slot_at', 'publish_not_before']);
-export const SLOT_WRITING_RPCS = {
+const SYNC_MARKERS = new Set(['syncSlotDispatch', 'syncSlotsDispatch']);
+const DISPATCH_COLUMNS = new Set(['status', 'slot_at', 'publish_not_before']);
+const SLOT_WRITING_RPCS = {
   delete_slot_if_not_last: 'slot-rpc',
   retry_failed_slot: 'slot-rpc',
   claim_publish_slot: 'slot-rpc',

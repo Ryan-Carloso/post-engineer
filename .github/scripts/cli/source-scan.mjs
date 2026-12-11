@@ -155,3 +155,18 @@ export function runAllowlistScan(root, { scanSource, parseAllowlist, allowlistPa
   const { entries, errors } = parseAllowlist(JSON.parse(readFileSync(join(root, allowlistPath), 'utf8')));
   return { scans, entries, errors };
 }
+
+export function runSinkCheck(root, { scanSource, parseAllowlist, allowlistPath, findViolations }) {
+  const { scans, entries, errors } = runAllowlistScan(root, { scanSource, parseAllowlist, allowlistPath });
+  const violations = [
+    ...errors.map((message) => ({ file: allowlistPath, line: 1, message })),
+    ...findViolations(scans, entries),
+  ];
+  return { sinks: scans.flatMap((scan) => scan.sinks), violations };
+}
+
+export function runSinkCheckCli(label, run) {
+  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
+  const { sinks, violations } = run(root);
+  process.exit(reportSinkCheck(label, sinks, violations));
+}
