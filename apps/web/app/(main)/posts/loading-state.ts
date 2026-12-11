@@ -1,6 +1,7 @@
 export interface PostsLoadingState {
   showPageSkeleton: boolean;
   rangePending: boolean;
+  dayCardsPending: boolean;
 }
 
 export function postsLoadingState(input: {
@@ -9,13 +10,16 @@ export function postsLoadingState(input: {
   joinsIsLoading: boolean;
   checkAnyPost: boolean;
   anyPostQueryIsLoading: boolean;
+  accountsLoading: boolean;
+  selectedSlotCount: number;
 }): PostsLoadingState {
   const pending =
     input.rangeIsLoading ||
     input.joinsIsLoading ||
     (input.checkAnyPost && input.anyPostQueryIsLoading);
-  return {
-    showPageSkeleton: pending && !input.rangeIsPlaceholder,
-    rangePending: input.rangeIsPlaceholder,
-  };
+  const showPageSkeleton = pending && !input.rangeIsPlaceholder;
+  const rangePending = input.rangeIsPlaceholder;
+  const dayCardsPending =
+    input.rangeIsPlaceholder || (input.accountsLoading && input.selectedSlotCount > 0);
+  return { showPageSkeleton, rangePending, dayCardsPending };
 }

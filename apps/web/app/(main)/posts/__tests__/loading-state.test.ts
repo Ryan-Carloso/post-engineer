@@ -7,6 +7,8 @@ const loaded = {
   joinsIsLoading: false,
   checkAnyPost: false,
   anyPostQueryIsLoading: false,
+  accountsLoading: false,
+  selectedSlotCount: 0,
 };
 
 describe('postsLoadingState', () => {
@@ -22,8 +24,24 @@ describe('postsLoadingState', () => {
     expect(state.rangePending).toBe(true);
   });
 
-  it('does not treat stale placeholder data as a pending month once real data arrives', () => {
-    expect(postsLoadingState(loaded)).toEqual({ showPageSkeleton: false, rangePending: false });
+  it('clears the pending month once placeholder data is replaced by real data', () => {
+    expect(postsLoadingState({ ...loaded, rangeIsPlaceholder: true }).rangePending).toBe(true);
+    expect(postsLoadingState({ ...loaded, rangeIsPlaceholder: false })).toEqual({
+      showPageSkeleton: false,
+      rangePending: false,
+      dayCardsPending: false,
+    });
+  });
+
+  it('skeletons the day cards while account labels load, without the page skeleton', () => {
+    const state = postsLoadingState({ ...loaded, accountsLoading: true, selectedSlotCount: 2 });
+    expect(state.dayCardsPending).toBe(true);
+    expect(state.showPageSkeleton).toBe(false);
+  });
+
+  it('shows the empty day state instead of card skeletons when no slot is selected', () => {
+    const state = postsLoadingState({ ...loaded, accountsLoading: true, selectedSlotCount: 0 });
+    expect(state.dayCardsPending).toBe(false);
   });
 
   it('ignores the any-post read when the month already has posts', () => {

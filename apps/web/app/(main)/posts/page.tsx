@@ -101,12 +101,14 @@ export default function PostsPage() {
 
   const isLoading = rangeQuery.isLoading || joins.isLoading || (askHasAnyPost && hasAnyPostQuery.isLoading);
   const isError = rangeQuery.isError || joins.isError;
-  const { showPageSkeleton, rangePending } = postsLoadingState({
+  const { showPageSkeleton, rangePending, dayCardsPending } = postsLoadingState({
     rangeIsLoading: rangeQuery.isLoading,
     rangeIsPlaceholder: rangeQuery.isPlaceholderData === true,
     joinsIsLoading: joins.isLoading,
     checkAnyPost: askHasAnyPost,
     anyPostQueryIsLoading: hasAnyPostQuery.isLoading,
+    accountsLoading: joins.accountsLoading,
+    selectedSlotCount: selectedSlots.length,
   });
   useMonthPrefetch(cursor.year, cursor.month, locale, !showPageSkeleton && !isError);
   const isAccountEmpty = !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
@@ -181,7 +183,7 @@ export default function PostsPage() {
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
   const dayCards = (
     <DayPosts
-      pending={rangePending || (joins.accountsLoading && selectedSlots.length > 0)}
+      pending={dayCardsPending}
       slots={selectedSlots}
       joins={joins}
       hasAccess={hasAccess}
