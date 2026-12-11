@@ -80,7 +80,7 @@ describe('classifyChangedPaths', () => {
   });
 
   it('does not run Cypress when nothing changed', () => {
-    assert.deepEqual(classifyChangedPaths([]), { cypress: false, migrations: false });
+    assert.deepEqual(classifyChangedPaths([]), { cypress: false, migrations: false, wakeup: false });
   });
 
   it('runs migration validation for database and CI definition changes', () => {
@@ -101,6 +101,44 @@ describe('classifyChangedPaths', () => {
     ]) {
       assert.equal(classifyChangedPaths([file]).migrations, false, file);
     }
+  });
+});
+
+describe('wakeup job gating', () => {
+  it('runs the Worker tests for every path that feeds the Worker or its workspace install', () => {
+    for (const file of [
+      'apps/wakeup/src/wakeup.ts',
+      'apps/wakeup/src/__tests__/alarm.test.ts',
+      'apps/wakeup/wrangler.toml',
+      'apps/wakeup/project.json',
+      'package.json',
+      'pnpm-lock.yaml',
+      'pnpm-workspace.yaml',
+      'nx.json',
+      'tsconfig.base.json',
+      '.github/actions/setup-pnpm/action.yml',
+      '.github/scripts/ci-changes/detect.mjs',
+      '.github/workflows/ci.yml',
+    ]) {
+      assert.equal(classifyChangedPaths([file]).wakeup, true, file);
+    }
+  });
+
+  it('skips the Worker tests for the web app, the MCP app, the database and documentation', () => {
+    for (const file of [
+      'apps/web/lib/metrics/metrics-fire.ts',
+      'apps/mcp/src/index.ts',
+      'supabase/migrations/130_metrics-missed-marks.sql',
+      'README.md',
+      '.github/workflows/mutation.yml',
+      '.github/workflows/frontend-ci.yml',
+    ]) {
+      assert.equal(classifyChangedPaths([file]).wakeup, false, file);
+    }
+  });
+
+  it('runs the Worker tests when any one changed path is the Worker among unrelated ones', () => {
+    assert.equal(classifyChangedPaths(['README.md', 'apps/wakeup/README.md']).wakeup, true);
   });
 });
 

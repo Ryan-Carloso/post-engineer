@@ -171,6 +171,38 @@ jobs:
           fail_ci_if_error: true
           verbose: true
 
+  wakeup:
+    needs: [ci-change-detection]
+    if: ${{ !cancelled() && needs.ci-change-detection.outputs.wakeup != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Test the wake-up Worker
+        run: pnpm exec nx test wakeup
+
+      - name: Typecheck the wake-up Worker
+        run: pnpm exec nx typecheck wakeup
+
+      - name: Validate the Wrangler configuration without deploying
+        working-directory: apps/wakeup
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |-
+          set -euo pipefail
+          pnpm dlx wrangler@4.58.0 deploy --dry-run --outdir /tmp/wakeup-dry-run --env=""
+          pnpm dlx wrangler@4.58.0 deploy --dry-run --outdir /tmp/wakeup-dry-run-preview --env preview
+
   ci-change-detection:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -179,6 +211,7 @@ jobs:
     outputs:
       cypress: ${{ steps.detect.outputs.cypress || steps.branch.outputs.cypress }}
       migrations: ${{ steps.detect.outputs.migrations || steps.branch.outputs.migrations }}
+      wakeup: ${{ steps.detect.outputs.wakeup || steps.branch.outputs.wakeup }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -203,6 +236,7 @@ jobs:
         run: |
           echo "cypress=true" >> "$GITHUB_OUTPUT"
           echo "migrations=true" >> "$GITHUB_OUTPUT"
+          echo "wakeup=true" >> "$GITHUB_OUTPUT"
 
   cypress:
     needs: [ci-change-detection]

@@ -32,6 +32,17 @@ const MIGRATION_FILES = new Set([
   '.github/workflows/ci.yml',
 ]);
 
+const WAKEUP_PREFIXES = ['apps/wakeup/', '.github/scripts/ci-changes/', '.github/actions/setup-pnpm/'];
+
+const WAKEUP_FILES = new Set([
+  'package.json',
+  'pnpm-lock.yaml',
+  'pnpm-workspace.yaml',
+  'nx.json',
+  'tsconfig.base.json',
+  '.github/workflows/ci.yml',
+]);
+
 function matches(file, prefixes, files) {
   return files.has(file) || prefixes.some((prefix) => file.startsWith(prefix));
 }
@@ -40,6 +51,7 @@ export function classifyChangedPaths(paths) {
   return {
     cypress: paths.some((file) => matches(file, CYPRESS_PREFIXES, CYPRESS_FILES)),
     migrations: paths.some((file) => matches(file, MIGRATION_PREFIXES, MIGRATION_FILES)),
+    wakeup: paths.some((file) => matches(file, WAKEUP_PREFIXES, WAKEUP_FILES)),
   };
 }
 
@@ -63,6 +75,7 @@ function main() {
   const outputs = classifyChangedPaths(changedPaths(base, head));
   process.stdout.write(`cypress=${String(outputs.cypress)}\n`);
   process.stdout.write(`migrations=${String(outputs.migrations)}\n`);
+  process.stdout.write(`wakeup=${String(outputs.wakeup)}\n`);
 }
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
