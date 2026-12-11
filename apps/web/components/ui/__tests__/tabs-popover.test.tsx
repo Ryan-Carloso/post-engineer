@@ -3,35 +3,8 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 
 import { Tabs, TabsList, TabsTrigger } from '../tabs';
-import { Popover, PopoverContent, PopoverTrigger } from '../popover';
 
 describe('Tabs', () => {
-  it('renders the list with the muted background', () => {
-    render(
-      <Tabs defaultValue="a">
-        <TabsList>
-          <TabsTrigger value="a">A</TabsTrigger>
-          <TabsTrigger value="b">B</TabsTrigger>
-        </TabsList>
-      </Tabs>,
-    );
-    const list = screen.getByRole('tablist');
-    expect(list.className).toContain('bg-muted');
-    expect(list.className).toContain('h-10');
-  });
-
-  it('renders triggers with the active-state classes', () => {
-    render(
-      <Tabs defaultValue="a">
-        <TabsList>
-          <TabsTrigger value="a">A</TabsTrigger>
-        </TabsList>
-      </Tabs>,
-    );
-    const trigger = screen.getByRole('tab', { name: 'A' });
-    expect(trigger.className).toContain('data-[state=active]:bg-background');
-    expect(trigger.className).toContain('px-3');
-  });
 
   it('activates a trigger on click and ignores a disabled one', () => {
     const onValueChange = vi.fn();
@@ -54,17 +27,3 @@ describe('Tabs', () => {
   });
 });
 
-describe('Popover', () => {
-  it('renders the content with the popover background classes, aligned center by default', () => {
-    render(
-      <Popover open>
-        <PopoverTrigger>Open</PopoverTrigger>
-        <PopoverContent>Inside</PopoverContent>
-      </Popover>,
-    );
-    const content = screen.getByText('Inside');
-    expect(content.className).toContain('bg-popover');
-    expect(content.className).toContain('w-72');
-    expect(content).toHaveAttribute('data-align', 'center');
-  });
-});

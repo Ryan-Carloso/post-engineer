@@ -3,7 +3,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { CalendarPlus } from 'lucide-react';
 
 vi.mock('@/lib/i18n/provider', () => {
   function I18nProvider({ children }: { children: ReactNode }) {
@@ -14,52 +13,7 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n, I18nProvider };
 });
 
-import { AccountEmptyState, DayEmptyState, EmptyState } from '../day-section';
-
-describe('EmptyState', () => {
-  it('renders the roomy layout without an action by default', () => {
-    const { container } = render(<EmptyState icon={CalendarPlus} title="Title" description="Hint" />);
-    expect(screen.getByText('Title')).toBeInTheDocument();
-    expect(screen.getByText('Hint')).toBeInTheDocument();
-    const state = container.querySelector('[data-empty-state]');
-    expect(state).not.toBeNull();
-    expect(state?.className).toContain('gap-2');
-    expect(state?.className).toContain('px-6');
-    expect(state?.className).toContain('py-10');
-    expect(state?.querySelector('.size-10')).not.toBeNull();
-  });
-
-  it('renders the compact layout with an action', () => {
-    const { container } = render(
-      <EmptyState
-        compact
-        icon={CalendarPlus}
-        title="Title"
-        description="Hint"
-        action={<button type="button">Do it</button>}
-      />,
-    );
-    const state = container.querySelector('[data-empty-state]');
-    expect(state).not.toBeNull();
-    expect(state?.className).toContain('gap-1.5');
-    expect(state?.className).toContain('px-4');
-    expect(state?.className).toContain('py-6');
-    expect(screen.getByRole('button', { name: 'Do it' })).toBeInTheDocument();
-  });
-});
-
-describe('AccountEmptyState', () => {
-  it('links New post to the web composer', () => {
-    render(<AccountEmptyState />);
-    expect(screen.getByText('posts.accountEmptyTitle')).toBeInTheDocument();
-    expect(screen.getByText('posts.accountEmptyHint')).toBeInTheDocument();
-    const link = screen.getByRole('link', { name: 'posts.newPostAction' });
-    expect(link).toHaveAttribute('href', '/posts/new');
-    expect(link.className).toContain('h-9');
-    expect(link.className).toContain('shrink-0');
-    expect(link.className).toContain('whitespace-nowrap');
-  });
-});
+import { DayEmptyState } from '../day-section';
 
 describe('DayEmptyState', () => {
   it('offers to clear the filters when a filter empties the day', async () => {

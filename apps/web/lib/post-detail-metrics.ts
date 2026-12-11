@@ -4,7 +4,7 @@ import { METRICS_WINDOWS, isAnalyticsStatus, isMetricsWindow, type MetricsWindow
 import { isProvisional, stayedToWatchPct } from '@/lib/metrics/metrics-query';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { logger } from '@/lib/logger';
-import type { PostMetricEntry, PostMetricsWindow } from './slot-detail';
+import type { PostDailyMetric, PostMetricEntry, PostMetricsWindow } from './slot-detail';
 
 function numberOrNull(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
@@ -77,4 +77,39 @@ export async function readPostMetrics(
     });
   }
   return METRICS_WINDOWS.map((window) => ({ window, entries: [...(byWindow.get(window)?.values() ?? [])] }));
+}
+
+export async function readDailyMetrics(
+  supabase: SupabaseClient,
+  slotId: string,
+  userId: string,
+): Promise<PostDailyMetric[]> {
+  const { data, error } = await supabase
+    .from('post_metrics_daily')
+    .select('provider, external_id, views, likes, comments, saves, collected_at, snapshot_date')
+    .eq('user_id', userId)
+    .eq('post_id', slotId)
+    .order('collected_at', { ascending: false })
+    .limit(400);
+  if (error) {
+    logger.error('[post-detail] daily metrics lookup failed', error, { slotId });
+    return [];
+  }
+  const daily: PostDailyMetric[] = [];
+  for (const raw of Array.isArray(data) ? data : []) {
+    const record = raw as Record<string, unknown>;
+    if (!isSocialProvider(record.provider)) continue;
+    if (typeof record.external_id !== 'string' || typeof record.collected_at !== 'string') continue;
+    daily.push({
+      provider: record.provider,
+      externalId: record.external_id,
+      views: numberOrNull(record.views),
+      likes: numberOrNull(record.likes),
+      comments: numberOrNull(record.comments),
+      saves: numberOrNull(record.saves),
+      collectedAt: record.collected_at,
+      snapshotDate: typeof record.snapshot_date === 'string' ? record.snapshot_date : record.collected_at.slice(0, 10),
+    });
+  }
+  return daily;
 }

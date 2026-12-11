@@ -1,6 +1,8 @@
 import crypto from 'crypto';
 import { MAX_IMAGE_UPLOAD_BYTES } from '@/lib/contracts/videos';
-import { presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { PUBLISH_MEDIA_URL_TTL_SECONDS, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { storedPathBelongs } from '@/lib/upload/stored-media-path';
+import { signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 
 export { MAX_IMAGE_UPLOAD_BYTES };
 
@@ -29,6 +31,41 @@ export type StagedPublishMedia =
   | { ok: true; kind: 'video' | 'image'; url: string; usedArchive: boolean }
   | { ok: false; error: string };
 
+export interface StoredPublishMediaFields {
+  path: FormDataEntryValue | null;
+  bucket: FormDataEntryValue | null;
+  kind: FormDataEntryValue | null;
+}
+
+function storedFieldText(value: FormDataEntryValue | null): string | null {
+  if (value === null) return null;
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+export async function resolveStoredPublishMedia(
+  fields: StoredPublishMediaFields,
+  ownerUserId: string,
+): Promise<StagedPublishMedia | null> {
+  const path = storedFieldText(fields.path);
+  const bucket = storedFieldText(fields.bucket);
+  const kind = storedFieldText(fields.kind);
+  if (path === null && bucket === null && kind === null) return null;
+  if (path === null || path === '' || bucket === null || bucket === '' || kind === null || kind === '') {
+    return { ok: false, error: 'storedMediaPath, storedMediaBucket and storedMediaKind must be sent together' };
+  }
+  if (bucket !== 'videos' && bucket !== 'uploads') {
+    return { ok: false, error: 'storedMediaBucket must be "videos" or "uploads"' };
+  }
+  if (kind !== 'video' && kind !== 'image') {
+    return { ok: false, error: 'storedMediaKind must be "video" or "image"' };
+  }
+  if (!storedPathBelongs(bucket, path, ownerUserId)) {
+    return { ok: false, error: 'storedMediaPath is invalid or does not belong to this user' };
+  }
+  const url = await signStoredObjectReadUrl(bucket, path, PUBLISH_MEDIA_URL_TTL_SECONDS);
+  return { ok: true, kind, url, usedArchive: true };
+}
+
 export interface StagePublishMediaInput {
   provider: 'threads' | 'facebook';
   label: string;
@@ -37,6 +74,21 @@ export interface StagePublishMediaInput {
   ownerUserId: string;
   maxVideoBytes: number;
   maxVideoLabel: string;
+}
+
+export async function stageFormPublishMedia(
+  input: StagePublishMediaInput & { stored: StoredPublishMediaFields },
+): Promise<StagedPublishMedia> {
+  const { path, bucket, kind } = input.stored;
+  const hasStored = path !== null || bucket !== null || kind !== null;
+  if (hasStored && input.rawFile instanceof File) {
+    return { ok: false, error: 'Send either a file or storedMediaPath, not both' };
+  }
+  if (hasStored && input.storagePathRaw !== null) {
+    return { ok: false, error: 'Send either videoStoragePath or storedMediaPath, not both' };
+  }
+  const stored = await resolveStoredPublishMedia(input.stored, input.ownerUserId);
+  return stored ?? stagePublishMedia(input);
 }
 
 export async function stagePublishMedia(input: StagePublishMediaInput): Promise<StagedPublishMedia> {

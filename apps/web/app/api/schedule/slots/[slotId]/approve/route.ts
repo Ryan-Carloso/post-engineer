@@ -4,6 +4,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { personaScopeOf } from '@/lib/post-detail';
+import { statusSources } from '@/lib/contracts/slot-lifecycle';
 import { loadAwaitingApprovalSlot, notAwaitingApproval, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
@@ -39,12 +40,12 @@ async function approveScheduledSlot(
     .update({ status: 'ready' })
     .eq('id', slot.id)
     .eq('user_id', userId)
-    .in('status', ['awaiting_approval'])
+    .in('status', [...statusSources('approve')])
     .select('id')
     .single();
   if (updateError) {
     if ((updateError as { code?: string }).code === 'PGRST116') {
-      return notAwaitingApproval(ROUTE, 'approved', slot.status);
+      return notAwaitingApproval(ROUTE, 'approve', slot.status);
     }
     return apiErrorResponse(500, 'Failed to approve slot.', {
       route: ROUTE,
@@ -62,7 +63,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   if (auth.isApiKey === true || auth.isOAuth === true) {
     return apiErrorResponse(403, 'API keys cannot approve posts. Sign in to approve.', { route: ROUTE });
   }
-  const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'approved');
+  const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'approve');
   if ('error' in owned) return owned.error;
   const { slot, publishMode } = owned;
 

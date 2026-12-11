@@ -7,9 +7,6 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { cn } from '@/lib/utils';
 
-export { EmptyState } from '@/components/ui/empty-state';
-
-export const CREATE_POSTS_HREF = '/recipes';
 export const NEW_POST_HREF = '/posts/new';
 
 export function NewPostButton({ className, testId }: { className?: string; testId?: string }) {

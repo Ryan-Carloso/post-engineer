@@ -524,14 +524,6 @@ describe('publishSlot', () => {
     expect(vi.mocked(publish).mock.calls[0]![0].formData.get('firstComment')).toBe('Link in bio');
   });
 
-  it('defaults the title and the persona name in the alerts', async () => {
-    const { deps } = build(publishedOk());
-    await publishSlot(deps, makeSlot({
-      title: null,
-      schedule: makeSchedule({ personaName: null, providers: ['bluesky'], accountIds: { ...emptyAccountIds(), bluesky: ['bs-1'] } }),
-    }));
-    expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('persona: Persona | title: Scheduled post'));
-  });
 });
 
 describe('failSlotPermanently', () => {

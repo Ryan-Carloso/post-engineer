@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { MAX_PUBLISH_IMAGE_MB } from './limits.js';
 import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PublishVideoDirectShape } from './publish-direct-shape.js';
+import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,8 +42,9 @@ export const PublishExistingShape = {
     .describe('Optional: a different text for the caption networks. Omit to use description.'),
   personaId: z
     .string()
-    .optional()
-    .describe('The persona id. Omit to publish without a persona.'),
+    .trim()
+    .regex(UUID_PATTERN, 'personaId is required: publish under a persona.')
+    .describe('Required: the persona id this post goes out under. Accounts must be bound to this persona.'),
   mode: z
     .enum(['asap', 'scheduled'])
     .describe("Required. 'asap' publishes now; 'scheduled' publishes once at publishAt."),
@@ -57,7 +59,13 @@ export const PublishExistingShape = {
   tags: PublishVideoDirectShape.tags.describe('YouTube only: required with mode asap (scheduled derives them from the title).'),
   privacyStatus: PublishVideoDirectShape.privacyStatus.describe('YouTube only: required with mode asap.'),
   boardId: PublishVideoDirectShape.boardId,
-  firstComment: PublishVideoDirectShape.firstComment,
+  firstComment: z
+    .string()
+    .trim()
+    .min(1, 'firstComment is required')
+    .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
+    .optional()
+    .describe('Required when a target network posts a first comment (checked against the resolved accounts, including persona defaults); omit only for non-comment networks. The first comment posted right after the post goes live.'),
   promptVersionId: z
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')

@@ -2187,8 +2187,9 @@
                   },
                   "firstComment": {
                     "type": "string",
+                    "minLength": 1,
                     "maxLength": 1000,
-                    "description": "Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
+                    "description": "Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram): 400 with field \"firstComment\" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned."
                   },
                   "thumbnailUploadId": {
                     "type": "string",
@@ -8860,7 +8861,7 @@
             }
           },
           "403": {
-            "description": "Missing scope for the persona.",
+            "description": "The key is not scoped to this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -8981,7 +8982,7 @@
             }
           },
           "403": {
-            "description": "Missing scope scripts:create for the persona.",
+            "description": "The key is not scoped to this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9040,7 +9041,7 @@
             }
           }
         },
-        "description": "Create a pipeline post in the prompt stage. Requires scripts:create on the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest."
+        "description": "Create a pipeline post in the prompt stage. The key must be scoped to the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest."
       }
     },
     "/api/pipeline/posts/{id}": {
@@ -9102,7 +9103,7 @@
             }
           },
           "403": {
-            "description": "Missing scope for the persona.",
+            "description": "The key is not scoped to this persona.",
             "content": {
               "application/json": {
                 "schema": {
@@ -9202,7 +9203,7 @@
             }
           }
         ],
-        "description": "Move a pipeline post. A missing scope returns 403 and the post stays in its current stage."
+        "description": "Move a pipeline post. A key scoped to another persona returns 403 and the post stays in its current stage."
       }
     },
     "/api/persona/bible": {
@@ -11303,6 +11304,126 @@
           }
         },
         "description": "Send a claimed item to the reject target of its human-approval node and keep the comment. Past the loop cap the item fails."
+      }
+    },
+    "/api/schedule/slots/{slotId}/replace-media": {
+      "post": {
+        "operationId": "post_schedules_replace_media",
+        "summary": "schedules replace media",
+        "tags": [
+          "schedule"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "ready"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "SLOT_NOT_REPLACEABLE or VIDEO_UPLOAD_CONSUMED: only a failed or expired post can be re-media'd, and a finished upload can be used by one slot only.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "uploadId": {
+                    "type": "string",
+                    "format": "uuid"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "slotId",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description, first comment and the custom thumbnail stay."
       }
     }
   }

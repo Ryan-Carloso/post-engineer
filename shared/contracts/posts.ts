@@ -8,6 +8,7 @@ import { SOCIAL_PROVIDERS } from './providers.js';
 const PublishLinkSchema = z.object({
   provider: z.enum(SOCIAL_PROVIDERS),
   url: z.string(),
+  accountId: z.string().optional(),
 });
 
 export const PublishUserNoticeSchema = z.object({
@@ -89,12 +90,26 @@ const PostMetricsWindowSchema = z.object({
 
 const PostMetricsSchema = z.array(PostMetricsWindowSchema);
 
+const PostDailyMetricSchema = z.object({
+  provider: z.enum(SOCIAL_PROVIDERS),
+  externalId: z.string(),
+  views: z.number().nullable(),
+  likes: z.number().nullable(),
+  comments: z.number().nullable(),
+  saves: z.number().nullable(),
+  collectedAt: z.string(),
+  snapshotDate: z.string().optional(),
+});
+
+const PostDailyMetricsSchema = z.array(PostDailyMetricSchema);
+
 export const SlotDetailSchema = z.object({
   slot: SlotPostSchema,
   schedule: SlotScheduleSchema,
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
   script: PostScriptSchema.nullable(),
   metrics: PostMetricsSchema,
+  dailyMetrics: PostDailyMetricsSchema.optional(),
 });
 
 export const GetPostResponseSchema = z.object({
@@ -104,6 +119,7 @@ export const GetPostResponseSchema = z.object({
   persona: z.object({ id: z.string(), name: z.string() }).nullable(),
   script: PostScriptSchema.nullable(),
   metrics: PostMetricsSchema,
+  dailyMetrics: PostDailyMetricsSchema.optional(),
 });
 
 export const getPost = defineEndpoint({

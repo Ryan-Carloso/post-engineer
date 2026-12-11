@@ -64,23 +64,15 @@
     "sonarjs/regex-complexity": 1,
     "sonarjs/super-linear-regex": 2
   },
-  "apps/web/app/(main)/__tests__/layout.test.tsx": {
-    "sonarjs/prefer-specific-assertions": 1
-  },
   "apps/web/app/(main)/accounts/__tests__/page.test.tsx": {
-    "sonarjs/no-duplicate-test-title": 1,
     "sonarjs/no-extra-arguments": 1,
-    "sonarjs/no-nested-conditional": 11,
-    "sonarjs/parameterized-tests": 1
+    "sonarjs/no-nested-conditional": 11
   },
   "apps/web/app/(main)/metrics/__tests__/metrics-breakdown-bars.test.tsx": {
     "sonarjs/no-invariant-returns": 1
   },
   "apps/web/app/(main)/metrics/__tests__/metrics-dashboard.test.tsx": {
     "sonarjs/prefer-specific-assertions": 2
-  },
-  "apps/web/app/(main)/metrics/__tests__/metrics-row.test.tsx": {
-    "sonarjs/no-all-duplicated-branches": 1
   },
   "apps/web/app/(main)/metrics/experiments-view.tsx": {
     "sonarjs/no-nested-conditional": 3
@@ -101,7 +93,7 @@
     "sonarjs/testing-library-query-assertion": 1
   },
   "apps/web/app/(main)/posts/[id]/page.tsx": {
-    "sonarjs/no-nested-conditional": 2
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/(main)/posts/[id]/script-section.tsx": {
     "sonarjs/no-nested-conditional": 1
@@ -132,9 +124,6 @@
   },
   "apps/web/app/api/account/__tests__/route.test.ts": {
     "sonarjs/parameterized-tests": 1
-  },
-  "apps/web/app/api/api-keys/__tests__/route.test.ts": {
-    "sonarjs/no-identical-functions": 1
   },
   "apps/web/app/api/media/publish-existing/__tests__/schema.node.test.ts": {
     "sonarjs/no-identical-functions": 1
@@ -256,9 +245,6 @@
   },
   "apps/web/lib/__tests__/token-crypto.test.ts": {
     "sonarjs/prefer-specific-assertions": 1
-  },
-  "apps/web/lib/__tests__/types.test.ts": {
-    "sonarjs/no-trivial-assertions": 1
   },
   "apps/web/lib/api-error-reporting.ts": {
     "sonarjs/no-nested-template-literals": 1

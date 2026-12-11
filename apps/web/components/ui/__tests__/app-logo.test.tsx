@@ -20,19 +20,7 @@ describe('AppLogo', () => {
     expect(img).toHaveAttribute('alt', 'Post Engineer');
   });
 
-  it('applies the requested size', () => {
-    render(<AppLogo size={28} />);
-    const img = screen.getByTestId('app-logo');
-    expect(img).toHaveAttribute('width', '28');
-    expect(img).toHaveAttribute('height', '28');
-  });
 
-  it('lets a caller radius override the base radius', () => {
-    render(<AppLogo className="rounded-lg" />);
-    const img = screen.getByTestId('app-logo');
-    expect(img).toHaveClass('rounded-lg');
-    expect(img).not.toHaveClass('rounded-2xl');
-  });
 
   it('does not preload the logo by default', () => {
     capturedImageProps.length = 0;

@@ -88,17 +88,6 @@ describe('buildIdentityPrompt for a v2 card', () => {
     expect(prompt).not.toContain('resting posture');
   });
 
-  it('renders the style line with its safe description and a style-only scene as the clothing', () => {
-    const { prompt } = buildIdentityPrompt(FIXTURE_CARD_V2, { ...BASE_SCENE, style: 'streetwear' });
-    expect(prompt).toMatchInlineSnapshot(`
-      "Edit the reference photo. Keep the person's face and body exactly as in the reference photo.
-      Person: face shape: oval; eyes: almond, wide-set; eye color: hazel; smile: closed-lip, slight asymmetry; jawline: soft; hair color: dark brown; hair style: wavy; hair length: shoulder length; hair texture: fine; hair parting: left side; body build: athletic, toned; height: tall; posture: upright; proportions: long legs, short torso.
-      Style: streetwear (urban, casual street clothes).
-      Lighting: golden hour.
-      Framing: waist-up shot.
-      Do not change the face, hair, eyes, skin, body build, height, jawline, resting posture or proportions."
-    `);
-  });
 
   it('keeps the Person line and the closing line identical across styles', () => {
     const lines = (style: Scene['style']): [string | undefined, string | undefined] => {

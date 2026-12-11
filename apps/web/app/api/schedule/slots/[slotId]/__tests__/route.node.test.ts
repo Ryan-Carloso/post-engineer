@@ -433,6 +433,56 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 
+  it('saves a description on a failed slot that had none', async () => {
+    const client = mockSlotsClient({
+      slot: {
+        id: 'slot-1',
+        schedule_id: 's1',
+        status: 'failed',
+        title: 'Old',
+        description: null,
+        media_kind: 'upload',
+        media_ref: 'upload-1',
+        youtube_tags: null,
+        youtube_privacy: null,
+      },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { description: 'Fresh copy' });
+
+    expect(response.status).toBe(200);
+    const updateCall = client.calls.find((c) => c.op === 'update');
+    expect(updateCall?.args?.[0]).toEqual({ description: 'Fresh copy' });
+  });
+
+  it('refuses to reschedule an expired slot whose media is gone', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: {
+        id: 'slot-1',
+        schedule_id: 's1',
+        status: 'expired',
+        title: 'Old',
+        description: 'D',
+        media_kind: 'upload',
+        media_ref: 'upload-1',
+        youtube_tags: null,
+        youtube_privacy: null,
+      },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
   it('reschedules a ready slot within the window', async () => {
     const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
     const client = mockSlotsClient({
@@ -646,9 +696,22 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ first_comment: 'Link in bio' });
     });
 
-    it.each([null, '', '   '])('clears the first comment for %j', async (value) => {
+    it.each([null, '', '   '])('rejects clearing the first comment for %j on a comment network', async (value) => {
       const client = readySlot();
       const response = await patchSlot(SLOT_ID, { firstComment: value });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({ field: 'firstComment' });
+      expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+    });
+
+    it('clears the first comment when no selected network posts one', async () => {
+      const client = mockSlotsClient({
+        slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+        schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['pinterest'], pinterest_account_ids: ['p1'], pinterest_board_id: 'board-1' },
+      });
+      mockAuth();
+      vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+      const response = await patchSlot(SLOT_ID, { firstComment: null });
       expect(response.status).toBe(200);
       expect(await response.json()).toEqual({ success: true, firstComment: null });
       expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ first_comment: null });
@@ -803,6 +866,95 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     expect(response.status).toBe(404);
     expect(client.calls.some((call) => call.op === 'update')).toBe(false);
+  });
+
+  const planValidFailedSlot = {
+    id: 'slot-1',
+    schedule_id: 's1',
+    status: 'failed',
+    title: 'Old',
+    description: 'D',
+    media_kind: 'upload',
+    media_ref: 'upload-1',
+    media_expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+    youtube_tags: null,
+    youtube_privacy: null,
+  };
+  const planValidSchedule = {
+    id: 's1',
+    user_id: USER_ID,
+    persona_id: null,
+    providers: ['youtube'],
+    youtube_account_ids: ['UC1'],
+    pinterest_board_id: null,
+  };
+
+  it('updates the title of a failed slot without changing its queue status', async () => {
+    const client = mockSlotsClient({
+      slot: planValidFailedSlot,
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { title: 'Fixed title' });
+
+    expect(response.status).toBe(200);
+    expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({ title: 'Fixed title' });
+    expect(client.calls.find((c) => c.op === 'in')?.args?.[1]).toEqual(['failed']);
+  });
+
+  it('re-queues a failed slot when its scheduled time moves', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: planValidFailedSlot,
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(200);
+    expect(client.calls.find((c) => c.op === 'update')?.args?.[0]).toEqual({
+      slot_at: slotAt,
+      status: 'ready',
+      error: null,
+      publish_attempts: 0,
+      media_claimed_at: null,
+      media_expires_at: null,
+      publish_not_before: null,
+    });
+  });
+
+  it('refuses to re-queue a failed slot whose media expired', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: { ...planValidFailedSlot, media_expires_at: '2020-01-01T00:00:00.000Z' },
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
+  });
+
+  it('refuses to re-queue a failed slot with no media retention window', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: { ...planValidFailedSlot, media_expires_at: null },
+      schedule: planValidSchedule,
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { slotAt });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((c) => c.op === 'update')).toBe(false);
   });
 });
 
@@ -1180,8 +1332,8 @@ describe('GET /api/schedule/slots/[slotId] published links', () => {
 
     const body = await getBody();
     expect(body.slot.publishLinks).toEqual([
-      { provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc' },
-      { provider: 'instagram', url: 'https://www.instagram.com/p/xyz/' },
+      { provider: 'youtube', accountId: 'ch1', url: 'https://www.youtube.com/watch?v=abc' },
+      { provider: 'instagram', accountId: 'ig1', url: 'https://www.instagram.com/p/xyz/' },
     ]);
   });
 
@@ -1192,7 +1344,7 @@ describe('GET /api/schedule/slots/[slotId] published links', () => {
 
     const body = await getBody();
     expect(body.slot.publishLinks).toEqual([
-      { provider: 'bluesky', url: 'https://bsky.app/profile/did:plc:abc/post/xyz' },
+      { provider: 'bluesky', accountId: 'bsky1', url: 'https://bsky.app/profile/did:plc:abc/post/xyz' },
     ]);
   });
 

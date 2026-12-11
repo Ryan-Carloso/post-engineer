@@ -5,6 +5,8 @@ import type { OAuth2Client } from 'google-auth-library';
 import { logger } from '@/lib/logger';
 import { httpStatusOf } from '@/lib/upload/account-unauthorized';
 
+const YOUTUBE_ANALYTICS_TIMEOUT_MS = 20_000;
+
 export interface VideoAnalyticsStats {
   views: number;
   engagedViews: number;
@@ -76,7 +78,10 @@ export function isInsufficientScopeError(error: unknown): boolean {
 
 async function runQuery(client: OAuth2Client, params: Record<string, string>): Promise<unknown> {
   const analytics = google.youtubeAnalytics({ version: 'v2', auth: client as never });
-  const response = await analytics.reports.query({ ids: 'channel==MINE', ...params });
+  const response = await analytics.reports.query(
+    { ids: 'channel==MINE', ...params },
+    { timeout: YOUTUBE_ANALYTICS_TIMEOUT_MS },
+  );
   return response.data;
 }
 

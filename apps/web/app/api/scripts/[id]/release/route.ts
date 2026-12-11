@@ -4,6 +4,7 @@ import { RATE_LIMITS } from '@/lib/rate-limit';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ReleaseVideoScriptBodySchema } from '@/lib/contracts/video-scripts';
 import { VIDEO_SCRIPT_COLUMNS, presentVideoScript } from '@/lib/video-scripts/present';
+import { VIDEO_SCRIPT_IN_PRODUCTION } from '@/lib/contracts/video-script-lifecycle';
 import {
   authenticateScriptCaller,
   parseScriptBody,
@@ -39,7 +40,7 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
     )
     .eq('id', scriptId)
     .eq('user_id', caller.userId)
-    .eq('status', 'in_production')
+    .eq('status', VIDEO_SCRIPT_IN_PRODUCTION)
     .select(VIDEO_SCRIPT_COLUMNS);
   if (error !== null) return scriptInternalError(ROUTE, error);
   const released: unknown = Array.isArray(data) ? data[0] : undefined;

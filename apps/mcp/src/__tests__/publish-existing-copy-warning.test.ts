@@ -51,10 +51,14 @@ const HELD_PUBLISHED_REPLY = {
   slot: { id: 'slot-held', slotAt: '2026-12-01T20:00:00.000Z', status: 'published' },
 };
 
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
+
 const BASE: PublishExistingInput = {
   media: { kind: 'upload', uploadId: '33333333-3333-4333-8333-333333333333' },
   accounts: { youtube: ['UC1'] },
+  personaId: PERSONA_ID,
   title: 'T',
+  firstComment: 'First!',
   description: 'D',
   mode: 'scheduled',
   publishAt: '2026-12-01T20:00:00',
@@ -83,7 +87,9 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     mediaKind: 'upload',
     uploadId: '33333333-3333-4333-8333-333333333333',
     accounts: ['UC1'],
+    personaId: PERSONA_ID,
     title: 'T',
+    firstComment: 'First!',
     description: 'D',
     mode: 'scheduled',
     noPrompt: true,

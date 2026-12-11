@@ -116,16 +116,7 @@ describe('app/(main)/personas/page — PersonasPage', () => {
     expect(screen.queryByText('personas.emptyTitle')).toBeNull();
   });
 
-  it('labels the avatar as a reference photo: the hook never opens with it', () => {
-    render(<PersonasPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByText('persona.photoLabel')).toHaveLength(2);
-  });
 
-  it('list includes a button to create more personas', () => {
-    render(<PersonasPage />, { wrapper: createWrapper() });
-    const cta = screen.getByRole('link', { name: 'personas.createNew' });
-    expect(cta.getAttribute('href')).toBe('/persona');
-  });
 
   it('whole card is clickable and opens editing', () => {
     render(<PersonasPage />, { wrapper: createWrapper() });

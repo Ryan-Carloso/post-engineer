@@ -19,7 +19,7 @@ import {
 import type { MetricsQuery } from '@/lib/metrics/metrics-query';
 import { isSocialProvider } from '@/lib/providers/registry';
 
-export const FILTER_ALL = 'all';
+const FILTER_ALL = 'all';
 
 interface FilterOption {
   value: string;

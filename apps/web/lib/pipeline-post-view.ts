@@ -23,7 +23,7 @@ export interface StoredPost {
   thumbnail_upload_id: string | null;
 }
 
-export const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
+export const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready', 'awaiting_approval']);
 
 export const POST_COLUMNS =
   'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';

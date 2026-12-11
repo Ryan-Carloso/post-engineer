@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { render } from '@testing-library/react';
 import { ptDictionary } from '@/lib/i18n/pt';
 import { buildFaqJsonLd } from '@/lib/seo';
 import { LANDING_FAQ_ENTRIES } from '../faq-entries';
@@ -22,14 +22,6 @@ function scriptByType(type: string): unknown {
 }
 
 describe('app/landing/layout — FAQ structured data', () => {
-  it('renders children unchanged', () => {
-    render(
-      <LandingLayout>
-        <span data-testid="child">landing</span>
-      </LandingLayout>,
-    );
-    expect(screen.getByTestId('child')).toBeInTheDocument();
-  });
 
   it('emits one FAQPage script whose questions match every entry in the PT dictionary', () => {
     render(

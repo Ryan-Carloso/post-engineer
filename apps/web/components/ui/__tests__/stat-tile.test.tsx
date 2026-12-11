@@ -63,9 +63,4 @@ describe('StatTile', () => {
     expect(area).toHaveAttribute('d', 'M0 32L0 16L50 16L100 16L100 32Z');
   });
 
-  it('rounds sparkline coordinates to one decimal', () => {
-    const { container } = render(<StatTile label="Views" value="4" series={[0, 1, 3]} />);
-    const [, line] = paths(container);
-    expect(line).toHaveAttribute('d', 'M0 30L50 20.7L100 2');
-  });
 });

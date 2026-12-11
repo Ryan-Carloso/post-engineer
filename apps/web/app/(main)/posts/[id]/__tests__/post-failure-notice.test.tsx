@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({
@@ -13,6 +13,17 @@ const retryState = vi.hoisted(() => ({ isPending: false, isError: false, mutate:
 vi.mock('@/lib/api-approval', () => ({
   useRetrySlotMutation: () => retryState,
 }));
+const replaceState = vi.hoisted(() => ({ isPending: false, isError: false, mutate: vi.fn() }));
+vi.mock('@/lib/api-replace-media', () => ({
+  useReplaceSlotMediaMutation: () => replaceState,
+}));
+const uploadState = vi.hoisted(() => ({ upload: vi.fn(), contentType: null as string | null }));
+vi.mock('@/lib/post-composer/request', () => ({
+  uploadMediaFile: (...args: unknown[]) => uploadState.upload(...args),
+}));
+vi.mock('@/lib/post-composer/compose', () => ({
+  resolveMediaContentType: () => uploadState.contentType,
+}));
 
 import { PostFailureNotice } from '../post-failure-notice';
 
@@ -21,22 +32,28 @@ describe('PostFailureNotice', () => {
     retryState.isPending = false;
     retryState.isError = false;
     retryState.mutate.mockReset();
+    replaceState.isPending = false;
+    replaceState.isError = false;
+    replaceState.mutate.mockReset();
+    uploadState.upload.mockReset();
+    uploadState.contentType = 'video/mp4';
   });
 
-  it('offers Try again as the action of a failed post whose media is kept, with the retention days', () => {
+  it('offers no Try again on a failed post until something changes, with the retention days', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error="publish failed: Video tags are required" retry="available" />);
 
     expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
     expect(screen.getByText('posts.retryKeptHint:{"days":7}')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: /posts\.retryButton/ }));
-    expect(retryState.mutate).toHaveBeenCalledWith('slot-1');
+    expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
+    expect(screen.queryByTestId('detail-retry')).toBeNull();
+    expect(screen.getByTestId('detail-edit-post')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /posts\.cardScheduleAgain/ })).toBeNull();
   });
 
-  it('disables Try again while the retry runs and shows a localized error when it fails', () => {
+  it('disables the partial-publish Try again while the retry runs and shows a localized error when it fails', () => {
     retryState.isPending = true;
     retryState.isError = true;
-    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
+    render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry="available" />);
 
     expect(screen.getByRole('button', { name: /posts\.retryButton/ })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('posts.retryError');
@@ -62,6 +79,13 @@ describe('PostFailureNotice', () => {
     expect(document.querySelector('[data-post-failure] details')).toBeNull();
   });
 
+  it('tells the user an expired post expired and offers to edit it', () => {
+    render(<PostFailureNotice slotId="slot-1" status="expired" error={null} retry="media_expired" />);
+
+    expect(screen.getByText('posts.cardExpired')).toBeInTheDocument();
+    expect(screen.getByTestId('detail-edit-post')).toBeInTheDocument();
+  });
+
   it('flags a published post where some accounts failed and offers the retry', () => {
     render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry="available" />);
 
@@ -78,6 +102,53 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByText('stale engine text')).toBeNull();
   });
 
+  it('renders a primary Edit post button for a failed post and asks the page to open its editors', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error="publish failed" retry="available" />);
+
+    const listener = vi.fn();
+    document.addEventListener('post:edit-request', listener);
+    try {
+      const edit = screen.getByTestId('detail-edit-post');
+      expect(edit).toHaveTextContent('posts.editPost');
+      fireEvent.click(edit);
+      expect(listener).toHaveBeenCalledTimes(1);
+    } finally {
+      document.removeEventListener('post:edit-request', listener);
+    }
+  });
+
+  it('renders the Edit post button for a failed post whose media expired', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="media_expired" />);
+
+    expect(screen.getByTestId('detail-edit-post')).toHaveTextContent('posts.editPost');
+  });
+
+  it('hides the Edit post button for a fully published post and for non-failed statuses', () => {
+    const { rerender } = render(<PostFailureNotice slotId="slot-1" status="published" error={null} retry={null} />);
+    expect(screen.queryByTestId('detail-edit-post')).toBeNull();
+
+    for (const status of ['awaiting', 'scheduled', 'publishing', 'partial']) {
+      rerender(<PostFailureNotice slotId="slot-1" status={status} error={null} retry={null} />);
+      expect(screen.queryByTestId('detail-edit-post')).toBeNull();
+    }
+  });
+
+  it('opens the editor in place without scrolling the page', () => {
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="available" />);
+
+    const editor = document.createElement('div');
+    editor.id = 'post-editor';
+    const scrollIntoView = vi.fn();
+    editor.scrollIntoView = scrollIntoView;
+    document.body.appendChild(editor);
+    try {
+      fireEvent.click(screen.getByTestId('detail-edit-post'));
+      expect(scrollIntoView).not.toHaveBeenCalled();
+    } finally {
+      editor.remove();
+    }
+  });
+
   it('renders the provider notice below the failure block', () => {
     render(
       <PostFailureNotice
@@ -89,5 +160,34 @@ describe('PostFailureNotice', () => {
       />,
     );
     expect(screen.getByRole('alert')).toHaveTextContent('posts.userNoticeReconnect');
+  });
+
+  it('uploads the picked file and binds the new upload to the slot', async () => {
+    uploadState.upload.mockResolvedValue({ uploadId: 'upload-1' });
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="media_expired" />);
+
+    const file = new File(['clip'], 'clip.mp4', { type: 'video/mp4' });
+    fireEvent.change(screen.getByLabelText('posts.replaceMedia'), { target: { files: [file] } });
+
+    await screen.findByRole('button', { name: /posts\.replaceMedia/ });
+    expect(uploadState.upload).toHaveBeenCalledWith(file, 'video/mp4', expect.any(Function));
+    await waitFor(() =>
+      expect(replaceState.mutate).toHaveBeenCalledWith(
+        { slotId: 'slot-1', uploadId: 'upload-1' },
+        expect.anything(),
+      ),
+    );
+  });
+
+  it('never uploads a file whose type is not media', () => {
+    uploadState.contentType = null;
+    render(<PostFailureNotice slotId="slot-1" status="failed" error={null} retry="media_expired" />);
+
+    const file = new File(['notes'], 'notes.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('posts.replaceMedia'), { target: { files: [file] } });
+
+    expect(uploadState.upload).not.toHaveBeenCalled();
+    expect(replaceState.mutate).not.toHaveBeenCalled();
+    expect(screen.getByText('posts.replaceMediaError')).toBeInTheDocument();
   });
 });

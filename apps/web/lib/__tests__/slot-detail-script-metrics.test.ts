@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { narrowPostMetrics, narrowPostScript } from '../slot-detail';
+import { narrowDailyMetrics, narrowPostMetrics, narrowPostScript } from '../slot-detail';
 
 describe('narrowPostScript', () => {
   it('returns the script facts for a well-formed payload', () => {
@@ -133,5 +133,18 @@ describe('narrowPostMetrics', () => {
         entries: [{ ...validEntry, provisional: false, collected: false }],
       },
     ]);
+  });
+});
+
+describe('narrowDailyMetrics', () => {
+  it('keeps well-formed daily rows and drops the rest', () => {
+    expect(narrowDailyMetrics([
+      { provider: 'youtube', externalId: 'vid-1', views: 321, likes: 9, comments: 2, saves: null, collectedAt: '2026-12-08T20:00:00.000Z' },
+      { provider: 'tiktok', externalId: 'x', views: 1, likes: 0, comments: 0, saves: 0, collectedAt: '2026-12-08T20:00:00.000Z' },
+      'nope',
+    ])).toEqual([
+      { provider: 'youtube', externalId: 'vid-1', views: 321, likes: 9, comments: 2, saves: null, collectedAt: '2026-12-08T20:00:00.000Z', snapshotDate: '2026-12-08' },
+    ]);
+    expect(narrowDailyMetrics(undefined)).toEqual([]);
   });
 });

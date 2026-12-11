@@ -20,7 +20,7 @@ export async function validateAccounts(
   userId: string,
   providers: Provider[],
   accounts: Record<string, string[] | undefined>,
-  bound: PersonaDefaultAccounts | null,
+  bound: PersonaDefaultAccounts,
 ): Promise<ValidatedAccounts | NextResponse> {
   const { data: rows, error } = await supabase
     .from('social_accounts')
@@ -60,7 +60,7 @@ export async function validateAccounts(
           field,
         );
       }
-      if (bound !== null && totalBoundAccounts(bound) === 0) {
+      if (totalBoundAccounts(bound) === 0) {
         return validationFailed(
           ERROR_CODES.PERSONA_NO_BOUND_ACCOUNTS,
           formatErrorMessage(ERROR_CODES.PERSONA_NO_BOUND_ACCOUNTS),
@@ -69,15 +69,13 @@ export async function validateAccounts(
       }
       return validationFailed(
         ERROR_CODES.INVALID_PROVIDER_ACCOUNT,
-        bound !== null
-          ? `Select at least one ${provider} account bound to this persona.`
-          : `Select at least one ${provider} account to publish to.`,
+        `Select at least one ${provider} account bound to this persona.`,
         field,
       );
     }
     for (const id of ids) {
       if (byProvider.get(provider)?.has(id)) {
-        if (bound !== null && !bound[provider].includes(id)) {
+        if (!bound[provider].includes(id)) {
           return validationFailed(
             ERROR_CODES.ACCOUNT_NOT_BOUND_TO_PERSONA,
             formatErrorMessage(ERROR_CODES.ACCOUNT_NOT_BOUND_TO_PERSONA, { provider }),

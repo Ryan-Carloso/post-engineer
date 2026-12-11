@@ -4,12 +4,13 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
+import { VIDEO_SCRIPT_IN_PRODUCTION } from '@/lib/contracts/video-script-lifecycle';
 
 export async function validatePublishScript(
   supabase: SupabaseClient,
   userId: string,
   scriptId: string,
-  personaId: string | null,
+  personaId: string,
   route: string,
 ): Promise<NextResponse | null> {
   const { data, error } = await supabase
@@ -32,14 +33,14 @@ export async function validatePublishScript(
       field: 'scriptId',
     });
   }
-  if (personaId === null || row.persona_id !== personaId) {
+  if (row.persona_id !== personaId) {
     return apiErrorResponse(400, 'scriptId belongs to another persona: pass the personaId of the script.', {
       route,
       code: ERROR_CODES.VALIDATION_FAILED,
       field: 'scriptId',
     });
   }
-  if (row.status !== 'in_production') {
+  if (row.status !== VIDEO_SCRIPT_IN_PRODUCTION) {
     return apiErrorResponse(409, formatErrorMessage(ERROR_CODES.SCRIPT_STATE_CONFLICT), {
       route,
       code: ERROR_CODES.SCRIPT_STATE_CONFLICT,

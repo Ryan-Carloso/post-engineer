@@ -1,26 +1,29 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { isApprovalMode, type ApprovalMode } from '@/lib/api-keys';
-import { LEGACY_APPROVAL_SCOPES, PIPELINE_SCOPES, type PipelineScope } from '@/lib/pipeline-contract';
+import type { ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { approvalModeForGrants, parsePersonaGrants, replaceKeyGrants, type PersonaGrant } from '@/lib/pipeline-permissions';
-import { isUuid, listOwnedPersonaIds, parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from '../key-input';
+import { isUuid, parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from '../key-input';
 import { z } from 'zod';
 
 const patchApiKeyBodySchema = z.object({
   name: z.string().optional(),
   approvalMode: z.enum(['approval', 'yolo']).optional(),
   personaIds: z.union([z.null(), z.array(z.string())]).optional(),
-  personas: z.unknown().optional(),
 });
 
 function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextResponse {
   if (typeof input !== 'object' || input === null || Array.isArray(input)) {
     return NextResponse.json({ success: false, error: 'Body must be a JSON object.' }, { status: 400 });
+  }
+  if ('personas' in input) {
+    return NextResponse.json(
+      { success: false, error: 'Send personaIds and approvalMode instead of personas.' },
+      { status: 400 },
+    );
   }
   const parsed = patchApiKeyBodySchema.safeParse(input);
   if (parsed.success) return parsed.data as Record<string, unknown>;
@@ -104,14 +107,6 @@ async function patchHandler(
   if (parsedInput instanceof NextResponse) return parsedInput;
   const input = parsedInput;
 
-  const grantUpdate = input.personas !== undefined ? parsePersonaGrants(input.personas) : null;
-  if (grantUpdate !== null && !grantUpdate.ok) {
-    return NextResponse.json({ success: false, error: grantUpdate.error }, { status: 400 });
-  }
-  if (grantUpdate !== null && (input.approvalMode !== undefined || input.personaIds !== undefined)) {
-    return NextResponse.json({ success: false, error: 'Send personas, or personaIds and approvalMode, not both.' }, { status: 400 });
-  }
-
   const changes: { approval_mode?: ApprovalMode; persona_ids?: string[] | null; name?: string } = {};
   if (input.name !== undefined) {
     if (typeof input.name !== 'string' || input.name.trim().length === 0) {
@@ -122,10 +117,6 @@ async function patchHandler(
       return NextResponse.json({ success: false, error: 'name is too long.' }, { status: 400 });
     }
     changes.name = name;
-  }
-  if (grantUpdate !== null && grantUpdate.ok) {
-    changes.persona_ids = grantUpdate.grants.map((grant) => grant.personaId);
-    changes.approval_mode = approvalModeForGrants(grantUpdate.grants);
   }
   if (input.approvalMode !== undefined) {
     const mode = parseApprovalMode(input.approvalMode);
@@ -184,33 +175,7 @@ async function patchHandler(
     return NextResponse.json({ success: false, error: 'API key is revoked.' }, { status: 409 });
   }
 
-  if (grantUpdate !== null && grantUpdate.ok) {
-    const saved = await replaceKeyGrants(supabase, id, grantUpdate.grants);
-    if (saved) return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
-  }
-
-  const legacyChanged = grantUpdate === null && (input.approvalMode !== undefined || input.personaIds !== undefined);
-  if (legacyChanged) {
-    const mode = isApprovalMode(updated.approval_mode) ? updated.approval_mode : 'approval';
-    const scopes: PipelineScope[] = mode === 'yolo' ? [...PIPELINE_SCOPES] : [...LEGACY_APPROVAL_SCOPES];
-    const ids = Array.isArray(updated.persona_ids)
-      ? (updated.persona_ids as string[])
-      : await listOwnedPersonaIds(supabase, auth.userId);
-    if (ids === null) {
-      return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
-    }
-    const grants: PersonaGrant[] = ids.map((personaId) => ({ personaId, scopes }));
-    const saved = await replaceKeyGrants(supabase, id, grants);
-    if (saved) return NextResponse.json({ success: false, error: 'Failed to save API key permissions.' }, { status: 500 });
-    const key = serializeKey(updated);
-    return NextResponse.json({ success: true, key: { ...key, personaPermissions: grants } });
-  }
-
-  const key = serializeKey(updated);
-  return NextResponse.json({
-    success: true,
-    key: grantUpdate !== null && grantUpdate.ok ? { ...key, personaPermissions: grantUpdate.grants } : key,
-  });
+  return NextResponse.json({ success: true, key: serializeKey(updated) });
 }
 
 export const PATCH = withApiErrorReporting('PATCH /api/api-keys/[id]', patchHandler, { getUserId: resolveReportingUserId });

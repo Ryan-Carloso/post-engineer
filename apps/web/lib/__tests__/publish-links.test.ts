@@ -12,6 +12,18 @@ describe('resolvePublishLinks', () => {
     ]);
   });
 
+  it('keeps the account id so the detail page can put the link on its account row', () => {
+    expect(
+      resolvePublishLinks([
+        { provider: 'youtube', accountId: 'ch1', videoUrl: 'https://www.youtube.com/watch?v=abc123' },
+        { provider: 'bluesky', accountId: 'did:plc:abc123', postId: 'at://did:plc:abc123/app.bsky.feed.post/xyz789' },
+      ]),
+    ).toEqual([
+      { provider: 'youtube', url: 'https://www.youtube.com/watch?v=abc123', accountId: 'ch1' },
+      { provider: 'bluesky', url: 'https://bsky.app/profile/did:plc:abc123/post/xyz789', accountId: 'did:plc:abc123' },
+    ]);
+  });
+
   it('uses the 3Speak permalink as-is', () => {
     expect(
       resolvePublishLinks([

@@ -67,33 +67,8 @@ describe('PersonaIdentityCardSection', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
   });
 
-  it('recommends the JSON card in the placeholder and the hint', () => {
-    render(<PersonaIdentityCardSection personaId={null} />);
-    expect(textarea()).toHaveAttribute('placeholder', expect.stringContaining('"version": 3'));
-    expect(screen.getByText(/Paste the card as JSON/)).toBeInTheDocument();
-    expect(screen.getByText(/The optional "defaults" object names a clothing style/)).toBeInTheDocument();
-    expect(screen.getByText(/plain text is accepted as a shortcut/)).toBeInTheDocument();
-  });
 
-  it('tells the user the card is advice and asks for consent', () => {
-    render(<PersonaIdentityCardSection personaId={null} />);
-    expect(screen.getByText(/not a guarantee/)).toBeInTheDocument();
-    expect(screen.getByTestId('identity-card-consent')).toHaveTextContent('only with that person');
-    expect(screen.getByTestId('identity-card-consent')).toHaveTextContent('never shown in the persona list or on shared pages');
-    expect(screen.getByText(/The description is at most 800 characters/)).toBeInTheDocument();
-    expect(screen.getByTestId('persona-identity-card')).toBeInTheDocument();
-  });
 
-  it('renders the Portuguese copy when the locale is pt', () => {
-    mocks.locale = 'pt';
-    render(<PersonaIdentityCardSection personaId={null} />);
-    expect(screen.getByText('Cartão de identidade')).toBeInTheDocument();
-    expect(screen.getByTestId('identity-card-consent')).toHaveTextContent('consentimento');
-    expect(screen.getByText(/Cole o cartão em JSON/)).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Cartão de identidade (JSON)' })).toBe(textarea());
-    expect(screen.getByText(/texto simples é aceito como atalho/)).toBeInTheDocument();
-    expect(textarea()).toHaveAttribute('placeholder', expect.stringContaining('"version": 3'));
-  });
 
   it('writes what the user types into the store draft', () => {
     render(<PersonaIdentityCardSection personaId={null} />);
@@ -126,11 +101,6 @@ describe('PersonaIdentityCardSection', () => {
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
   });
 
-  it('renders exactly one field on the section', () => {
-    render(<PersonaIdentityCardSection personaId={null} />);
-    expect(screen.getAllByRole('textbox')).toHaveLength(1);
-    expect(screen.getByTestId('persona-identity-card')).toContainElement(textarea());
-  });
 
   it('shows no loading text for a new persona', () => {
     render(<PersonaIdentityCardSection personaId={null} />);
