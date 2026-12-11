@@ -8,6 +8,7 @@ on:
 
 jobs:
   lint:
+    name: provider-lists
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
