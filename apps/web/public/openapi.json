@@ -2246,6 +2246,13 @@
                         "additionalProperties": true
                       }
                     },
+                    "live": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
                     "truncated": {
                       "type": "boolean"
                     }
@@ -2306,7 +2313,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "24h",
+                "3d",
                 "7d",
                 "28d"
               ]
@@ -6885,7 +6892,7 @@
             "schema": {
               "type": "string",
               "enum": [
-                "24h",
+                "3d",
                 "7d",
                 "28d"
               ]
