@@ -1,9 +1,10 @@
+import { youtubeApiBase } from '@/lib/native/base-urls';
 import { redactCredentialFragments } from '@/lib/scrub';
 import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import { youtubeInsertBody } from '@/lib/upload/resumable/youtube';
 import type { YouTubeVideoMetadata } from '@/lib/youtube';
 
-const YOUTUBE_VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos';
+const VIDEOS_PATH = '/videos';
 export const YOUTUBE_WATCH_URL = 'https://www.youtube.com/watch?v=';
 const REQUEST_TIMEOUT_MS = 15_000;
 const MESSAGE_MAX_CHARS = 200;
@@ -27,6 +28,10 @@ const CARRIED_STATUS_FIELDS: readonly string[] = [
 
 
 type JsonRecord = Record<string, unknown>;
+
+function videosUrl(): string {
+  return youtubeApiBase() + VIDEOS_PATH;
+}
 
 interface YoutubeCall {
   token: string;
@@ -173,7 +178,7 @@ async function objectBody(response: Response): Promise<NativeResult<JsonRecord>>
 }
 
 async function listVideo(call: YoutubeCall, videoId: string, part: string): Promise<NativeResult<JsonRecord[]>> {
-  const url = YOUTUBE_VIDEOS_URL + '?part=' + encodeURIComponent(part) + '&id=' + encodeURIComponent(videoId);
+  const url = videosUrl() + '?part=' + encodeURIComponent(part) + '&id=' + encodeURIComponent(videoId);
   const response = await request(call, url, { method: 'GET' });
   if (!response.ok) return response;
   const body = await objectBody(response.value);
@@ -255,7 +260,7 @@ export async function updateYoutubeScheduled(
   if (!fields.ok) return fields;
   const response = await request(
     input,
-    YOUTUBE_VIDEOS_URL + '?part=snippet,status',
+    videosUrl() + '?part=snippet,status',
     {
       method: 'PUT',
       body: JSON.stringify(updateBody(input.videoId, fields.value, status, window.value)),
@@ -267,7 +272,7 @@ export async function updateYoutubeScheduled(
 }
 
 export async function deleteYoutubeScheduled(input: YoutubeTarget): Promise<NativeResult<{ videoId: string }>> {
-  const url = YOUTUBE_VIDEOS_URL + '?id=' + encodeURIComponent(input.videoId);
+  const url = videosUrl() + '?id=' + encodeURIComponent(input.videoId);
   const response = await request(input, url, { method: 'DELETE' });
   if (!response.ok) return response;
   return { ok: true, value: { videoId: input.videoId } };

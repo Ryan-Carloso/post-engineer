@@ -1,0 +1,150 @@
+import { describe, it, expect, vi } from 'vitest';
+import {
+  SEED_ACCOUNTS,
+  SEED_KEEPER_SLOT_ID,
+  SEED_PERSONA_ID,
+  SEED_SCHEDULE_ID,
+  SEED_SLOT_LEAD_MS,
+  SEED_TIMEZONE,
+  accountBindingRows,
+  accountRows,
+  keeperSlotRow,
+  personaRow,
+  scheduleRow,
+  scenarioSlotRow,
+  seedRows,
+  seedScenarioNames,
+  seedScenarioOf,
+} from '../native-seed/rows';
+
+const USER_ID = 'user-e2e-1';
+const NOW = new Date('2031-05-06T07:08:09.000Z');
+const encrypt = (payload: { access_token: string }): string => `encrypted:${payload.access_token}`;
+
+function outcomesOf(body: Record<string, unknown>): Array<Record<string, unknown>> {
+  const outcomes = body.publish_outcomes;
+  if (!Array.isArray(outcomes)) throw new Error('publish_outcomes is not a list');
+  return outcomes as Array<Record<string, unknown>>;
+}
+
+describe('native E2E seed rows', () => {
+  it('upserts the persona, the schedule and the account bindings by their primary keys', () => {
+    expect(personaRow(USER_ID)).toEqual({
+      table: 'personas',
+      onConflict: 'id',
+      body: { id: SEED_PERSONA_ID, user_id: USER_ID, name: 'E2E Native Persona', ai_label: true },
+    });
+
+    const schedule = scheduleRow(USER_ID).body;
+    expect(schedule).toMatchObject({
+      id: SEED_SCHEDULE_ID,
+      user_id: USER_ID,
+      persona_id: SEED_PERSONA_ID,
+      providers: ['youtube', 'facebook', 'fanvue'],
+      youtube_account_ids: ['UC-e2e-native-youtube'],
+      facebook_account_ids: ['page-e2e-native-facebook'],
+      fanvue_account_ids: ['creator-e2e-native-fanvue'],
+      publish_mode: 'scheduled',
+      timezone: SEED_TIMEZONE,
+    });
+
+    const bindings = accountBindingRows();
+    expect(bindings).toHaveLength(SEED_ACCOUNTS.length);
+    expect(bindings[0]).toEqual({
+      table: 'persona_default_accounts',
+      onConflict: 'persona_id,provider,provider_account_id',
+      body: { persona_id: SEED_PERSONA_ID, provider: 'youtube', provider_account_id: 'UC-e2e-native-youtube' },
+    });
+  });
+
+  it('stores every account token through the injected encrypt helper', () => {
+    const rows = accountRows(USER_ID, NOW, encrypt);
+    expect(rows.map((row) => row.body.encrypted_tokens)).toEqual([
+      'encrypted:fake-youtube-access-token',
+      'encrypted:fake-facebook-access-token',
+      'encrypted:fake-fanvue-access-token',
+    ]);
+    expect(rows[0]?.body).toMatchObject({
+      provider: 'youtube',
+      provider_account_id: 'UC-e2e-native-youtube',
+      account_name: 'E2E Native YouTube Channel',
+      needs_reconnect: false,
+    });
+    expect(rows.map((row) => row.onConflict)).toEqual(['id', 'id', 'id']);
+  });
+
+  it('keeps the tokens valid for a year from the seed time', () => {
+    const spy = vi.fn((payload: { expiry_date: number }) => `token:${payload.expiry_date}`);
+    accountRows(USER_ID, NOW, spy);
+    expect(spy).toHaveBeenCalledTimes(SEED_ACCOUNTS.length);
+    expect(spy.mock.calls[0]?.[0].expiry_date).toBe(NOW.getTime() + 365 * 24 * 60 * 60 * 1000);
+  });
+
+  it('seeds a ready slot whose native outcomes point at the three fake items', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'edit', encrypt });
+    expect(row.table).toBe('scheduled_posts');
+    expect(row.body).toMatchObject({
+      schedule_id: SEED_SCHEDULE_ID,
+      user_id: USER_ID,
+      status: 'ready',
+      media_kind: 'upload',
+      media_ref: 'e2e-native/clip.mp4',
+      youtube_tags: ['e2e', 'native'],
+      slot_at: new Date(NOW.getTime() + SEED_SLOT_LEAD_MS).toISOString(),
+    });
+    const outcomes = outcomesOf(row.body);
+    expect(outcomes.map((outcome) => outcome.accountId)).toEqual([
+      'UC-e2e-native-youtube',
+      'page-e2e-native-facebook',
+      'creator-e2e-native-fanvue',
+    ]);
+    expect(outcomes[0]).toMatchObject({
+      provider: 'youtube',
+      status: 'scheduled',
+      native: {
+        network: 'youtube',
+        remoteId: 'ytNativeVideo1',
+        publishAt: new Date(NOW.getTime() + SEED_SLOT_LEAD_MS).toISOString(),
+        syncedVersion: 1,
+        status: 'scheduled',
+      },
+    });
+  });
+
+  it('puts the freeze slot ninety seconds from its network publish time inside a far slot', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'freeze', encrypt });
+    const outcomes = outcomesOf(row.body);
+    const native = outcomes[0]?.native as Record<string, unknown>;
+    expect(native.publishAt).toBe(new Date(NOW.getTime() + 90_000).toISOString());
+    expect(row.body.slot_at).toBe(new Date(NOW.getTime() + SEED_SLOT_LEAD_MS).toISOString());
+  });
+
+  it('seeds a keeper slot with no outcomes so the schedule is never on its last slot', () => {
+    const row = keeperSlotRow(USER_ID, NOW);
+    expect(row.body.id).toBe(SEED_KEEPER_SLOT_ID);
+    expect(row.body.publish_outcomes).toEqual([]);
+  });
+
+  it('lists the scenarios the spec and the seed script share', () => {
+    expect(seedScenarioNames()).toEqual(['edit', 'delete', 'delete-refused', 'out-of-sync', 'freeze']);
+    expect(seedScenarioOf('freeze').publishLeadMs).toBe(90_000);
+    expect(() => seedScenarioOf('nope')).toThrow(/unknown native seed scenario nope/);
+  });
+
+  it('builds the whole idempotent row set for one scenario', () => {
+    const rows = seedRows({ userId: USER_ID, now: NOW, scenario: 'delete', encrypt });
+    expect(rows.map((row) => row.table)).toEqual([
+      'personas',
+      'social_accounts',
+      'social_accounts',
+      'social_accounts',
+      'persona_default_accounts',
+      'persona_default_accounts',
+      'persona_default_accounts',
+      'schedules',
+      'scheduled_posts',
+      'scheduled_posts',
+    ]);
+    expect(rows.at(-1)?.body.id).toBe(seedScenarioOf('delete').slotId);
+  });
+});

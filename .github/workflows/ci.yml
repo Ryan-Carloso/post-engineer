@@ -221,6 +221,9 @@ jobs:
       CYPRESS_COVERAGE: "1"
       CYPRESS_CAPTURE_UI_SCREENSHOTS: "true"
       TESTING: "1"
+      E2E_FAKE_NETWORKS: "1"
+      E2E_FAKE_NETWORKS_PORT: "3457"
+      SCHEDULER_ENABLED: "false"
     defaults:
       run:
         working-directory: apps/web
@@ -303,6 +306,10 @@ jobs:
 
       - name: Start app server
         shell: bash
+        env:
+          NODE_ENV: test
+          E2E_FAKE_NETWORKS: "1"
+          E2E_FAKE_NETWORKS_PORT: "3457"
         run: |
           set -euo pipefail
           (pnpm exec next start -p 3434 > /tmp/next-start.log 2>&1 &)
