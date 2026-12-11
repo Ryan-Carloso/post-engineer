@@ -1,11 +1,13 @@
-import { cleanupExistingMedia, expiredSlotCleanup } from '@/lib/publisher/existing-media';
+import { removeScheduledForLapsedAccess } from '@/lib/publisher/native-events';
+import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { publishClaimed, type PublishClaimedDeps } from '@/lib/publisher/run-due';
 import type { ExpiredSlot, PublisherStore } from '@/lib/publisher/store-types';
 import type { PublishSlot } from '@/lib/publisher/types';
 
 export type SlotClaim =
   | { outcome: 'claimed'; slot: PublishSlot }
-  | { outcome: 'locked' | 'missing' | 'not_claimable' | 'stale' | 'not_due' | 'access_lapsed' };
+  | { outcome: 'access_lapsed'; slot: PublishSlot }
+  | { outcome: 'locked' | 'missing' | 'not_claimable' | 'stale' | 'not_due' };
 
 export interface SlotClaimStore {
   claimSlotById(slotId: string, version: number, now: Date, leaseSeconds: number): Promise<SlotClaim>;
@@ -17,6 +19,7 @@ export interface RunOneDeps extends PublishClaimedDeps {
   store: PublisherStore;
   clock: () => Date;
   leaseSeconds: number;
+  native: NativePublisherDeps;
   syncDispatch: (slotId: string) => Promise<unknown>;
 }
 
@@ -25,14 +28,13 @@ export type FiredSlotAnswer =
   | { status: 200; outcome: Exclude<SlotClaim['outcome'], 'claimed' | 'locked'> }
   | { status: 503; outcome: 'locked' };
 
-async function expireLapsedSlot(deps: RunOneDeps, slotId: string): Promise<void> {
-  const expired = await deps.claims.expireInactiveSlot(slotId, deps.clock());
-  if (expired === null) return;
-  try {
-    await cleanupExistingMedia(deps.store, expired.id, await expiredSlotCleanup(deps.store, expired));
-  } catch (error) {
-    deps.logger.error('[publisher] expired slot media cleanup failed', error, { slotId });
-  }
+async function clearLapsedSchedules(deps: RunOneDeps, slot: PublishSlot): Promise<void> {
+  await removeScheduledForLapsedAccess({
+    slot,
+    deps: deps.native,
+    now: deps.clock(),
+    persist: (fields) => deps.store.updateSlot(slot.id, fields),
+  });
 }
 
 export async function answerFiredSlot(deps: RunOneDeps, slotId: string, version: number): Promise<FiredSlotAnswer> {
@@ -60,7 +62,7 @@ export async function answerFiredSlot(deps: RunOneDeps, slotId: string, version:
       await deps.syncDispatch(slotId);
       return { status: 200, outcome: claim.outcome };
     case 'access_lapsed':
-      await expireLapsedSlot(deps, slotId);
+      await clearLapsedSchedules(deps, claim.slot);
       await deps.syncDispatch(slotId);
       return { status: 200, outcome: claim.outcome };
     case 'missing':

@@ -107,3 +107,52 @@ export async function readSeededSlot(slotId: unknown, env: NodeJS.ProcessEnv = p
   const row = rows[0];
   return row === undefined ? null : slotOf(row);
 }
+
+const LOCAL_STACK = /^http:\/\/(127\.0\.0\.1|localhost):/;
+
+export interface E2EAccessResult {
+  userId: string;
+  accessUntil: string;
+}
+
+function localStack(base: string): string {
+  if (!LOCAL_STACK.test(base)) {
+    throw new Error(`native:access only touches a local Supabase stack (got ${base})`);
+  }
+  return base;
+}
+
+function accessUntilOf(value: unknown): string {
+  const until = typeof value === 'object' && value !== null ? (value as Record<string, unknown>).until : undefined;
+  if (typeof until !== 'string' || Number.isNaN(Date.parse(until))) {
+    throw new Error('native:access needs an until instant');
+  }
+  return until;
+}
+
+async function e2eUserId(base: string, key: string, email: string): Promise<string> {
+  const headers = { apikey: key, Authorization: `Bearer ${key}`, Prefer: 'return=minimal' };
+  const response = await fetch(`${base}/auth/v1/admin/users?page=1&per_page=200`, { headers });
+  if (!response.ok) throw new Error(`the auth admin user list answered ${response.status}`);
+  const body: unknown = await response.json();
+  const users = typeof body === 'object' && body !== null ? records((body as Record<string, unknown>).users) : [];
+  const user = users.find((entry) => entry.email === email);
+  if (user === undefined || typeof user.id !== 'string') {
+    throw new Error(`the E2E user ${email} is not seeded; run cypress/supabase/seed-e2e.sh first`);
+  }
+  return user.id;
+}
+
+export async function setE2EAccess(input: unknown, env: NodeJS.ProcessEnv = process.env): Promise<E2EAccessResult> {
+  const accessUntil = accessUntilOf(input);
+  const base = localStack(requiredEnv(env, SUPABASE_URL_KEY));
+  const key = requiredEnv(env, SERVICE_KEY);
+  const userId = await e2eUserId(base, key, requiredEnv(env, TEST_EMAIL_KEY));
+  const response = await fetch(`${base}/rest/v1/user_profiles?id=eq.${encodeURIComponent(userId)}`, {
+    method: 'PATCH',
+    headers: { apikey: key, Authorization: `Bearer ${key}`, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+    body: JSON.stringify({ access_until: accessUntil }),
+  });
+  if (!response.ok) throw new Error(`the user_profiles access change answered ${response.status}`);
+  return { userId, accessUntil };
+}

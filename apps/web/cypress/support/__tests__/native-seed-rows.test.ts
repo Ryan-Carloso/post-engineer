@@ -1,4 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
+import { nativeEventTimes } from '@/lib/native/types';
 import {
   SEED_ACCOUNTS,
   SEED_KEEPER_SLOT_ID,
@@ -126,9 +127,28 @@ describe('native E2E seed rows', () => {
   });
 
   it('lists the scenarios the spec and the seed script share', () => {
-    expect(seedScenarioNames()).toEqual(['edit', 'delete', 'delete-refused', 'out-of-sync', 'freeze']);
+    expect(seedScenarioNames()).toEqual(['edit', 'delete', 'delete-refused', 'out-of-sync', 'freeze', 'access-lapse']);
     expect(seedScenarioOf('freeze').publishLeadMs).toBe(90_000);
     expect(() => seedScenarioOf('nope')).toThrow(/unknown native seed scenario nope/);
+  });
+
+  it('seeds the access check the app itself would schedule next', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'edit', encrypt });
+    const native = outcomesOf(row.body)[0]?.native as Record<string, unknown>;
+    const times = nativeEventTimes(String(native.publishAt), NOW);
+    expect(times).not.toBeNull();
+    expect(outcomesOf(row.body).map((outcome) => outcome.nextEventAt)).toEqual([
+      times?.accessCheckAt.toISOString(),
+      times?.accessCheckAt.toISOString(),
+      times?.accessCheckAt.toISOString(),
+    ]);
+  });
+
+  it('seeds the access-lapse slot with its access check already due', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'access-lapse', encrypt });
+    const nextEventAt = outcomesOf(row.body).map((outcome) => Date.parse(String(outcome.nextEventAt)));
+    expect(nextEventAt.every((at) => at <= NOW.getTime())).toBe(true);
+    expect(outcomesOf(row.body).every((outcome) => outcome.status === 'scheduled')).toBe(true);
   });
 
   it('builds the whole idempotent row set for one scenario', () => {

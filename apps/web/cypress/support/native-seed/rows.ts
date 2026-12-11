@@ -34,6 +34,7 @@ export interface SeedInput {
 }
 
 const MINUTE_MS = 60 * 1000;
+const ACCESS_CHECK_LEAD_MS = 15 * MINUTE_MS;
 
 export const SEED_PERSONA_ID = 'a11c0f00-0000-4000-8000-0000000e2e01';
 export const SEED_SCHEDULE_ID = 'a11c0f00-0000-4000-8000-0000000e2e02';
@@ -48,6 +49,7 @@ const SEED_SCENARIOS: readonly NativeSeedScenario[] = [
   { name: 'delete-refused', slotId: 'a11c0f00-0000-4000-8000-0000000000a3', publishLeadMs: SEED_SLOT_LEAD_MS },
   { name: 'out-of-sync', slotId: 'a11c0f00-0000-4000-8000-0000000000a4', publishLeadMs: SEED_SLOT_LEAD_MS },
   { name: 'freeze', slotId: 'a11c0f00-0000-4000-8000-0000000000a5', publishLeadMs: 90 * 1000 },
+  { name: 'access-lapse', slotId: 'a11c0f00-0000-4000-8000-0000000000a6', publishLeadMs: 10 * MINUTE_MS },
 ];
 
 export const SEED_ACCOUNTS: readonly SeedAccount[] = [
@@ -94,6 +96,10 @@ function accountColumn(provider: NativeSeedNetwork): string {
   return `${provider}_account_ids`;
 }
 
+function nextEventAtOf(publishAt: string): string {
+  return new Date(Date.parse(publishAt) - ACCESS_CHECK_LEAD_MS).toISOString();
+}
+
 function outcomeOf(account: SeedAccount, publishAt: string): Record<string, unknown> {
   return {
     provider: account.provider,
@@ -113,6 +119,7 @@ function outcomeOf(account: SeedAccount, publishAt: string): Record<string, unkn
       syncedVersion: 1,
       status: 'scheduled',
     },
+    nextEventAt: nextEventAtOf(publishAt),
   };
 }
 

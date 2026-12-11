@@ -20,6 +20,11 @@ interface YoutubeUpdateBody {
   status: { privacyStatus: string; publishAt: string };
 }
 
+interface FireAnswer {
+  status: number;
+  outcome: string | null;
+}
+
 interface RefusalBody {
   success: boolean;
   code: string;
@@ -34,6 +39,8 @@ const LONG_WAIT = { timeout: 20_000 };
 const DELETE_BUTTON = /Apagar|Delete/;
 const DELETE_CONFIRM = /Confirmar exclusão|Confirm deletion/;
 const FACEBOOK_REFUSAL = 'Scheduled posts cannot be edited';
+const LAPSED_ACCESS_UNTIL = '2020-01-01T00:00:00Z';
+const RESTORED_ACCESS_UNTIL = '2999-01-01T00:00:00Z';
 
 function accountOf(index: number): { accountId: string; remoteId: string } {
   const account = SEED_ACCOUNTS[index];
@@ -89,6 +96,10 @@ describe('Native scheduling on the network', () => {
 
   beforeEach(() => {
     cy.loginE2EUser();
+  });
+
+  afterEach(() => {
+    cy.task('native:access', { until: RESTORED_ACCESS_UNTIL });
   });
 
   it('sends the new publish time and text to YouTube videos.update', () => {
@@ -246,6 +257,28 @@ describe('Native scheduling on the network', () => {
         expect(facebook?.native).to.equal(null);
         expect(facebook?.status).to.equal('pending');
         expect(facebook?.nextEventAt).to.not.equal(null);
+      });
+    });
+  });
+
+  it('deletes every scheduled item and expires the post when the access lapsed', () => {
+    seedScenario('access-lapse').then((slotId) => {
+      cy.task('fakeNetwork:reset');
+      cy.task('native:access', { until: LAPSED_ACCESS_UNTIL });
+
+      cy.task<FireAnswer>('native:fire', slotId).then((answer) => {
+        expect(answer).to.deep.equal({ status: 200, outcome: 'access_lapsed' });
+      });
+
+      fakeCalls().then((calls) => {
+        expect(onlyCallOf(calls, 'youtube', 'DELETE').query.id).to.equal(accountOf(0).remoteId);
+        expect(onlyCallOf(calls, 'facebook', 'DELETE').path.endsWith(`/${accountOf(1).remoteId}`)).to.equal(true);
+        expect(onlyCallOf(calls, 'fanvue', 'DELETE').path).to.equal(`/fanvue/posts/${accountOf(2).remoteId}`);
+      });
+
+      cy.task<SeededSlotAnswer>('native:slot', slotId).then((slot) => {
+        expect(slot.status).to.equal('expired');
+        expect(slot.outcomes.map((outcome) => outcome.status)).to.deep.equal(['failed', 'failed', 'failed']);
       });
     });
   });

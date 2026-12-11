@@ -224,6 +224,9 @@ jobs:
       E2E_FAKE_NETWORKS: "1"
       E2E_FAKE_NETWORKS_PORT: "3457"
       SCHEDULER_ENABLED: "false"
+      WAKEUP_URL: https://wakeup.e2e.invalid
+      WAKEUP_API_TOKEN: e2e-wakeup-token
+      WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
     defaults:
       run:
         working-directory: apps/web
@@ -555,6 +558,11 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-next-event.sql
+
+      - name: Check the native access lapse
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-access-lapse.sql
 
       - name: Check the schema snapshot is up to date
         run: |

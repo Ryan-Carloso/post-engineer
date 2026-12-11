@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { decryptTokens } from '@/lib/token-crypto';
-import { readSeededSlot, seedNativeScenario } from '../native-seed/tasks';
+import { readSeededSlot, seedNativeScenario, setE2EAccess } from '../native-seed/tasks';
 import { SEED_KEEPER_SLOT_ID, seedScenarioOf } from '../native-seed/rows';
 
 const EMAIL = 'native-e2e@post-engineer.test';
@@ -50,6 +50,10 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
         publish_outcomes: [{ provider: 'facebook', accountId: 'page-1', status: 'out_of_sync', native: { network: 'facebook' } }],
       },
     ]);
+    return;
+  }
+  if (url.pathname === '/rest/v1/user_profiles') {
+    json(response, 204, null);
     return;
   }
   if (url.pathname.startsWith('/rest/v1/')) {
@@ -159,5 +163,24 @@ describe('the native E2E seed script', () => {
 
   it('refuses to read a slot without an id', async () => {
     await expect(readSeededSlot('', seedEnv(baseUrl))).rejects.toThrow(/needs a slot id/);
+  });
+
+  it('moves the access of the E2E user through the profile row', async () => {
+    seen = [];
+    const result = await setE2EAccess({ until: '2020-01-01T00:00:00Z' }, seedEnv(baseUrl));
+
+    expect(result).toEqual({ userId: USER_ID, accessUntil: '2020-01-01T00:00:00Z' });
+    const patch = seen.find((request) => request.method === 'PATCH');
+    expect(patch?.path).toBe('/rest/v1/user_profiles');
+    expect(patch?.query).toBe(`?id=eq.${USER_ID}`);
+    expect(patch?.body).toEqual({ access_until: '2020-01-01T00:00:00Z' });
+  });
+
+  it('refuses an access change without an instant or off a local stack', async () => {
+    await expect(setE2EAccess({ until: 'soon' }, seedEnv(baseUrl))).rejects.toThrow(/needs an until instant/);
+    await expect(setE2EAccess('2020-01-01T00:00:00Z', seedEnv(baseUrl))).rejects.toThrow(/needs an until instant/);
+    await expect(setE2EAccess({ until: '2020-01-01T00:00:00Z' }, seedEnv('https://project.supabase.co'))).rejects.toThrow(
+      /only touches a local Supabase stack/,
+    );
   });
 });
