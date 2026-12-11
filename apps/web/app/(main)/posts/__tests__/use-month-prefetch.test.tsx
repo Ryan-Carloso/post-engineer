@@ -14,9 +14,10 @@ vi.mock('@/lib/schedule-range', () => ({
 import { useMonthPrefetch } from '../use-month-prefetch';
 
 function wrapper(client: QueryClient) {
-  return ({ children }: { children: ReactNode }) => (
-    <QueryClientProvider client={client}>{children}</QueryClientProvider>
-  );
+  function PrefetchWrapper({ children }: { children: ReactNode }) {
+    return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  }
+  return PrefetchWrapper;
 }
 
 function prefetchedMonths(spy: { mock: { calls: unknown[][] } }): unknown[] {
