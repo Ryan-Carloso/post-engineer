@@ -4,7 +4,7 @@ import { nativeConfirmAt, nativeEventTimes, type NativeState } from '@/lib/nativ
 import {
   ATTEMPT_LEASE_SECONDS,
   MAX_PUBLISH_ATTEMPTS,
-  PUBLISH_IN_PROGRESS_DELAY_SECONDS,
+  PUBLISH_IN_PROGRESS_DELAYS_SECONDS,
   PUBLISH_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
 import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
@@ -16,6 +16,7 @@ const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 't
 const NON_USER_CODES: readonly string[] = ['transient', 'publish_rejected', 'publish_in_progress'];
 const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
+const NATIVE_SCHEDULED_STATUS = 'scheduled';
 const LINK_FIELDS = ['videoUrl', 'permalink', 'postId'] as const;
 
 export type OutcomeKey = `${string}\u0000${string}\u0000${string}`;
@@ -123,6 +124,20 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   delete outcome.pendingRemote;
 }
 
+export interface InProgressWait {
+  delaySeconds: number;
+  exhausted: boolean;
+}
+
+export function inProgressWait(waitedSeconds: number): InProgressWait {
+  let spent = 0;
+  for (const delaySeconds of PUBLISH_IN_PROGRESS_DELAYS_SECONDS) {
+    if (waitedSeconds < spent + delaySeconds) return { delaySeconds, exhausted: false };
+    spent += delaySeconds;
+  }
+  return { delaySeconds: 0, exhausted: true };
+}
+
 function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date): void {
   outcome.status = 'retrying';
   outcome.code = code;
@@ -143,12 +158,38 @@ export function uploadPendingOutcome(outcome: AccountOutcome, state: ResumableUp
   outcome.uploadState = state;
 }
 
+export const DISPATCH_HOPS_EXHAUSTED_MESSAGE =
+  'publish did not finish inside the dispatch hop limit, so the accounts still pending were not published';
+
+export function continueOutcome(outcome: AccountOutcome, now: Date): void {
+  waitWithoutAttempt(outcome, 'transient', now);
+}
+
+function pendingOutcome(outcome: AccountOutcome): boolean {
+  if (isTerminal(outcome)) return false;
+  return outcome.native?.status !== NATIVE_SCHEDULED_STATUS;
+}
+
+export function failPendingOutcomes(outcomes: AccountOutcome[], message: string): void {
+  for (const outcome of outcomes) {
+    if (!pendingOutcome(outcome)) continue;
+    outcome.status = 'failed';
+    outcome.code = 'retries_exhausted';
+    outcome.requiresUser = false;
+    outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
+    outcome.error = scrubErrorText(message, 200);
+    outcome.retryAt = null;
+    delete outcome.pendingRemote;
+    delete outcome.uploadState;
+  }
+}
+
 export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
   delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
-    const waited = (outcome.inProgressWaitSeconds ?? 0) + PUBLISH_IN_PROGRESS_DELAY_SECONDS;
-    if (waited >= ATTEMPT_LEASE_SECONDS) {
+    const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
+    if (wait.exhausted) {
       delete outcome.pendingRemote;
       outcome.requiresUser = true;
       outcome.status = 'failed';
@@ -157,13 +198,13 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
       outcome.retryAt = null;
       return;
     }
-    outcome.inProgressWaitSeconds = waited;
+    outcome.inProgressWaitSeconds = (outcome.inProgressWaitSeconds ?? 0) + wait.delaySeconds;
     outcome.requiresUser = false;
     outcome.status = 'retrying';
     outcome.code = 'publish_in_progress';
     outcome.notice = null;
     outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
-    outcome.retryAt = new Date(now.getTime() + PUBLISH_IN_PROGRESS_DELAY_SECONDS * 1000).toISOString();
+    outcome.retryAt = new Date(now.getTime() + wait.delaySeconds * 1000).toISOString();
     return;
   }
   const { code, requiresUser } = classifyFailure(errorCode);

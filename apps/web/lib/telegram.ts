@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { TelegramError } from '@/lib/errors';
 
 export const TELEGRAM_API_BASE = 'https://api.telegram.org';
@@ -51,7 +52,7 @@ function codeFor(errorCode: number, description: string): TelegramError['code'] 
 export async function callBotApi(
   botToken: string,
   method: string,
-  init: { form?: FormData; json?: Record<string, unknown> },
+  init: { form?: FormData; json?: Record<string, unknown>; signal?: AbortSignal },
 ): Promise<Record<string, unknown>> {
   let response: Response;
   try {
@@ -59,7 +60,7 @@ export async function callBotApi(
       method: 'POST',
       body: init.form ?? JSON.stringify(init.json ?? {}),
       headers: init.form === undefined ? { 'content-type': 'application/json' } : undefined,
-      signal: AbortSignal.timeout(TELEGRAM_TIMEOUT_MS),
+      signal: withCallSignal(init.signal, TELEGRAM_TIMEOUT_MS),
     });
   } catch (error) {
     throw new TelegramError(
@@ -134,6 +135,7 @@ export interface TelegramPublishInput {
   file: Blob;
   filename: string;
   caption: string;
+  signal?: AbortSignal;
 }
 
 export async function publishToTelegram(input: TelegramPublishInput): Promise<TelegramPublishResult> {
@@ -150,7 +152,10 @@ export async function publishToTelegram(input: TelegramPublishInput): Promise<Te
   form.append(field, input.file, input.filename);
   if (input.caption !== '') form.append('caption', input.caption);
   if (input.kind === 'video') form.append('supports_streaming', 'true');
-  const result = await callBotApi(input.botToken, method, { form });
+  const result = await callBotApi(input.botToken, method, {
+    form,
+    ...(input.signal === undefined ? {} : { signal: input.signal }),
+  });
   if (typeof result.message_id !== 'number' || !isRecord(result.chat)) {
     throw new TelegramError('publish_failed', 'TELEGRAM_API_ERROR: invalid publish response', 502);
   }

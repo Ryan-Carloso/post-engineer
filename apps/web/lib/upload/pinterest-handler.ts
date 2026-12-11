@@ -36,6 +36,7 @@ function rejected(error: string): PinterestUploadResponse {
 export async function handlePinterestUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<PinterestUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'pinterestAccountIds');
   const aiLabelRaw = formData.get('aiLabel');
@@ -90,7 +91,7 @@ export async function handlePinterestUpload(
 
       const text = { title, description };
       const published = media.kind === 'image'
-        ? await publishPinterestImage({ accessToken, boardId, image: media.buffer, contentType: media.contentType, aiLabel: aiLabelRaw === 'true', ...text })
+        ? await publishPinterestImage({ accessToken, boardId, image: media.buffer, contentType: media.contentType, aiLabel: aiLabelRaw === 'true', ...text, signal })
         : await publishPinterestVideo({
           accessToken,
           boardId,
@@ -100,6 +101,7 @@ export async function handlePinterestUpload(
           aiLabel: aiLabelRaw === 'true',
           ...text,
           ...(coverImageUrl === undefined ? {} : { coverImageUrl }),
+          signal,
         });
 
       await touchSocialAccount(supabase, ownerUserId, 'pinterest', accountId);

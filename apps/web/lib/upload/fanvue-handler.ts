@@ -97,6 +97,7 @@ interface FanvueAccountInput {
   video: FanvueVideo;
   accountId: string;
   ownerUserId: string;
+  signal?: AbortSignal;
 }
 
 async function publishFanvueAccount(input: FanvueAccountInput): Promise<FanvueAccountResult> {
@@ -113,6 +114,7 @@ async function publishFanvueAccount(input: FanvueAccountInput): Promise<FanvueAc
     mediaUuid,
     text: input.form.content,
     ...(input.form.publishAt === null ? {} : { publishAt: input.form.publishAt }),
+    signal: input.signal,
   });
   await touchSocialAccount(supabase, input.ownerUserId, 'fanvue', input.accountId);
   return { accountId: input.accountId, success: true, postId: published.postId };
@@ -121,6 +123,7 @@ async function publishFanvueAccount(input: FanvueAccountInput): Promise<FanvueAc
 export async function handleFanvueUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<FanvueUploadResponse> {
   const read = readFanvueForm(formData);
   if (!read.ok) return rejected(read.error);
@@ -130,7 +133,15 @@ export async function handleFanvueUpload(
   const results: FanvueAccountResult[] = [];
   for (const accountId of read.form.accountIds) {
     try {
-      results.push(await publishFanvueAccount({ form: read.form, video: video.video, accountId, ownerUserId }));
+      results.push(
+        await publishFanvueAccount({
+          form: read.form,
+          video: video.video,
+          accountId,
+          ownerUserId,
+          signal,
+        }),
+      );
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Unknown error';
       logger.warn('upload-content/fanvue: one account failed (continuing with the rest)', {

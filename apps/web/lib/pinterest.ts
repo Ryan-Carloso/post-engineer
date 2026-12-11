@@ -345,6 +345,7 @@ export interface PublishPinterestImageInput {
   title?: string;
   description?: string;
   aiLabel?: boolean;
+  signal?: AbortSignal;
 }
 
 export async function publishPinterestImage(input: PublishPinterestImageInput): Promise<PinterestPublishResult> {
@@ -355,5 +356,5 @@ export async function publishPinterestImage(input: PublishPinterestImageInput): 
   if (typeof input.title === 'string' && input.title !== '') pinBody.title = input.title;
   if (typeof input.description === 'string' && input.description !== '') pinBody.description = input.description;
   if (input.aiLabel === true) pinBody.ai_disclosures = { values: ['SYNTHETIC_PERFORMER'] };
-  return createPin(input.accessToken, pinBody);
+  return createPin(input.accessToken, pinBody, input.signal);
 }
