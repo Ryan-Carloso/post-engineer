@@ -516,9 +516,14 @@ describe('syncAccountProfile', () => {
     expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
   });
 
-  it('skips a probe-only row whose credential check is fresh', async () => {
-    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' });
-    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
+  it('skips a probe-only row that is fresh or inside the failure cooldown', async () => {
+    const fresh = record({ provider: 'rumble', providerAccountId: 'chan-1' });
+    expect(await syncAccountProfile(supabase, 'u1', fresh, { now: () => NOW })).toBe(fresh);
+    const cooling = record(
+      { provider: 'rumble', providerAccountId: 'chan-2' },
+      { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO },
+    );
+    expect(await syncAccountProfile(supabase, 'u1', cooling, { now: () => NOW })).toBe(cooling);
     expect(vi.mocked(getSocialAccountTokens)).not.toHaveBeenCalled();
     expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
   });
