@@ -65,18 +65,26 @@ const rearmMetrics: Step = async (deps, userId, now, report) => {
   report.metrics = SET_RESULTS.has(await deps.syncMetrics(userId));
 };
 
-const STEPS: readonly Step[] = [rearmSlots, rearmTokens, rearmMetrics];
+const STEPS: ReadonlyArray<readonly [string, Step]> = [
+  ['slots', rearmSlots],
+  ['tokens', rearmTokens],
+  ['metrics', rearmMetrics],
+];
 
 async function repair(
   deps: ActivityHookDeps,
   userId: string,
   now: Date,
   deadline: number,
-  report: ActivityHookReport,
+  state: { report: ActivityHookReport; failures: string[] },
 ): Promise<boolean> {
-  for (const step of STEPS) {
+  for (const [name, step] of STEPS) {
     if (deps.clock().getTime() >= deadline) return false;
-    await step(deps, userId, now, report);
+    try {
+      await step(deps, userId, now, state.report);
+    } catch (error) {
+      state.failures.push(`${name}: ${describe(error)}`);
+    }
   }
   return true;
 }
@@ -94,6 +102,7 @@ async function withinBudget(work: Promise<boolean>, budgetMs: number): Promise<b
 }
 
 const FAILED_MESSAGE = '[activity] activity hook failed; it runs again on a later activity';
+const BUDGET_MESSAGE = '[activity] budget spent; the rest is repaired on a later activity';
 
 export async function runActivityHookWith(deps: ActivityHookDeps, userId: string): Promise<ActivityHookReport> {
   const report: ActivityHookReport = { claimed: false, slots: 0, tokens: 0, metrics: false, budgetSpent: false };
@@ -107,13 +116,14 @@ export async function runActivityHookWith(deps: ActivityHookDeps, userId: string
   }
   if (!report.claimed) return report;
   const budgetMs = deps.budgetMs ?? ACTIVITY_HOOK_BUDGET_MS;
-  const work = repair(deps, userId, now, now.getTime() + budgetMs, report).catch((error: unknown) => {
-    deps.logger.warn(FAILED_MESSAGE, { userId, error: describe(error) });
-    return true;
-  });
-  if (!(await withinBudget(work, budgetMs))) {
+  const state = { report, failures: [] as string[] };
+  const finished = await withinBudget(repair(deps, userId, now, now.getTime() + budgetMs, state), budgetMs);
+  const failures = [...state.failures];
+  if (!finished) {
     report.budgetSpent = true;
-    deps.logger.warn('[activity] budget spent; the rest is repaired on a later activity', { userId });
+    deps.logger.warn(BUDGET_MESSAGE, { userId, failures });
+  } else if (failures.length > 0) {
+    deps.logger.warn(FAILED_MESSAGE, { userId, error: failures.join('; ') });
   }
-  return report;
+  return { ...report };
 }

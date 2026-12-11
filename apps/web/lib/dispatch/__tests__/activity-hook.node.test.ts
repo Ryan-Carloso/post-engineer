@@ -96,12 +96,24 @@ describe('runActivityHookWith', () => {
     expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ userId: USER, error: 'db down' });
   });
 
-  it('logs a failed repair once, keeps what was done and never throws', async () => {
+  it('logs a failed repair once, keeps what was done, still runs the other repairs and never throws', async () => {
     const h = harness({ tokenAccounts: vi.fn(async () => { throw new Error('read failed'); }) });
     const report = await runActivityHookWith(h.deps, USER);
-    expect(report).toMatchObject({ claimed: true, slots: 2, tokens: 0, budgetSpent: false });
+    expect(report).toMatchObject({ claimed: true, slots: 2, tokens: 0, metrics: true, budgetSpent: false });
+    expect(h.deps.syncMetrics).toHaveBeenCalledWith(USER);
     expect(h.warn).toHaveBeenCalledTimes(1);
-    expect(h.deps.syncMetrics).not.toHaveBeenCalled();
+    expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ userId: USER, error: 'tokens: read failed' });
+  });
+
+  it('logs every failed repair in one line', async () => {
+    const h = harness({
+      rearmSlots: vi.fn(async () => { throw new Error('rpc down'); }),
+      metricsAlarmStale: vi.fn(async () => { throw new Error('profile down'); }),
+    });
+    const report = await runActivityHookWith(h.deps, USER);
+    expect(report).toMatchObject({ slots: 0, tokens: 1, metrics: false });
+    expect(h.warn).toHaveBeenCalledTimes(1);
+    expect(h.warn.mock.calls[0]?.[1]).toMatchObject({ error: 'slots: rpc down; metrics: profile down' });
   });
 
   it('stops starting new repairs once the budget has passed', async () => {
