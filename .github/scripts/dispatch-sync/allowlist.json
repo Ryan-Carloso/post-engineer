@@ -9,7 +9,7 @@
     "file": "apps/web/lib/publisher/claim-store.ts",
     "sink": "slot-rpc",
     "kind": "synced-by-caller",
-    "reason": "claim_publish_slot and expire_inactive_slot run only inside a fired alarm; lib/publisher/run-one.ts re-syncs the slot after every claim outcome, and an expired slot is failed so it needs no alarm"
+    "reason": "claim_publish_slot and expire_inactive_slot run only inside a fired alarm; lib/publisher/run-one.ts re-syncs the slot for the claimed, stale, not_due and access_lapsed answers, a missing or not-claimable slot needs no alarm, and a locked row answers 503 so the Worker retries that fire"
   },
   {
     "file": "apps/web/lib/publisher/store.ts",
