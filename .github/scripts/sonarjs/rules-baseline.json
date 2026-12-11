@@ -142,8 +142,7 @@
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/schedule/slots/[slotId]/__tests__/route.node.test.ts": {
-    "sonarjs/no-nested-conditional": 3,
-    "sonarjs/parameterized-tests": 1
+    "sonarjs/no-nested-conditional": 3
   },
   "apps/web/app/api/schedule/status/__tests__/route.test.ts": {
     "sonarjs/no-nested-conditional": 9
@@ -285,9 +284,6 @@
   },
   "apps/web/lib/pinterest.ts": {
     "sonarjs/no-nested-template-literals": 1
-  },
-  "apps/web/lib/pipeline-posts.ts": {
-    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/lib/post-composer/__tests__/request.test.ts": {
     "sonarjs/public-static-readonly": 1

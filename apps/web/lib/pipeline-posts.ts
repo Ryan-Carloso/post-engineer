@@ -21,7 +21,8 @@ import {
 import { isPersonaAllowed, type ApprovalMode } from '@/lib/api-keys';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
-import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { videoApprovalPatch } from '@/lib/pipeline-video-approval';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
@@ -335,7 +336,7 @@ export async function updatePipelinePost(
     patch.rejected_reason = reason.value;
   }
   if (move.status === 'video_awaiting_approval') {
-    const media = await videoApprovalPatch(supabase, caller.userId, move);
+    const media = await videoApprovalPatch(supabase, caller.userId, move.uploadId, move.thumbnailUploadId);
     if (!media.ok) return media;
     Object.assign(patch, media.value);
   }
@@ -363,53 +364,6 @@ export async function updatePipelinePost(
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;
   return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null, thumbnailUrl) };
-}
-
-async function videoApprovalPatch(
-  supabase: SupabaseClient,
-  userId: string,
-  move: StatusMove,
-): Promise<PipelineResult<Record<string, unknown>>> {
-  if (typeof move.uploadId !== 'string' || move.uploadId.trim() === '') {
-    return fail({ status: 400, error: 'uploadId is required.' });
-  }
-  const media = await readyUpload(supabase, userId, move.uploadId.trim());
-  if (!media.ok) return media;
-  const thumbnail = await readyThumbnailUpload(supabase, userId, move.thumbnailUploadId);
-  if (!thumbnail.ok) return fail(thumbnail.failure);
-  return {
-    ok: true,
-    value: {
-      media_kind: 'upload',
-      media_ref: media.value.id,
-      media_content_type: media.value.contentType,
-      thumbnail_upload_id: thumbnail.uploadId,
-    },
-  };
-}
-
-async function readyUpload(
-  supabase: SupabaseClient,
-  userId: string,
-  uploadId: string,
-): Promise<PipelineResult<{ id: string; contentType: string | null }>> {
-  const { data, error } = await supabase
-    .from('video_uploads')
-    .select('id, status, detected_content_type, declared_content_type')
-    .eq('id', uploadId)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) {
-    logger.error('[pipeline] upload lookup failed', error);
-    return fail({ status: 500, error: 'Failed to update the pipeline post.' });
-  }
-  if (!data || data.status !== 'ready') return fail({ status: 404, error: 'Upload not found.' });
-  const contentType = typeof data.detected_content_type === 'string'
-    ? data.detected_content_type
-    : typeof data.declared_content_type === 'string'
-      ? data.declared_content_type
-      : null;
-  return { ok: true, value: { id: data.id as string, contentType } };
 }
 
 async function loadOwned(
