@@ -29,7 +29,6 @@ import { postInstagramFirstComment } from '@/lib/first-comment/instagram';
 import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
 import { attemptThumbnail, readThumbnailField } from '@/lib/upload/youtube-thumbnail';
 import type { OAuth2Client } from 'google-auth-library';
-
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 

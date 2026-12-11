@@ -1994,6 +1994,34 @@
                 "post_metrics_latest_post_id_provider_external_id_key": "UNIQUE (post_id, provider, external_id)"
             }
         },
+        "rate_limit_counters": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "key",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "count",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "window_ends_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "rate_limit_counters_pkey": "PRIMARY KEY (key)"
+            }
+        },
         "test_deploy_supabase": {
             "rls": true,
             "columns": [

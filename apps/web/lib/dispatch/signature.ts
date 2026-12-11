@@ -1,10 +1,10 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export const WAKEUP_TIMESTAMP_HEADER = 'x-wakeup-timestamp';
-export const WAKEUP_SIGNATURE_HEADER = 'x-wakeup-signature';
 export const WAKEUP_MAX_AGE_SECONDS = 5 * 60;
 
-export type WakeupSignatureCheck = { ok: true } | { ok: false; reason: 'missing' | 'stale' | 'mismatch' };
+export type WakeupSignatureCheck =
+  | { ok: true }
+  | { ok: false; reason: 'missing' | 'stale' | 'mismatch' };
 
 export function signWakeupBody(secret: string, timestamp: string, rawBody: string): string {
   return createHmac('sha256', secret).update(`${timestamp}.${rawBody}`).digest('hex');

@@ -534,6 +534,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-metrics-alarm.sql
 
+      - name: Check the wake-up dispatch columns and claim
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-wakeup-dispatch.sql
+
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail
