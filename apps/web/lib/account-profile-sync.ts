@@ -1,8 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccountRecord } from './social-accounts';
 import { decryptTokens } from './token-crypto';
-import { PROFILE_SOURCES, type FetchedProfile } from './account-profile-sources';
-import { pictureUrlExpired } from './account-display-diagnostics';
+import { PROFILE_SOURCES, type FetchedProfile, type ProfileSource } from './account-profile-sources';
+import { pictureUrlExpiresAt } from './account-display-diagnostics';
 import { classifyAccountBreak } from './account-break';
 import { reportProfileFetched, reportProfileFetchFailed } from './account-profile-telemetry';
 import { logger } from './logger';
@@ -81,7 +81,10 @@ export function profileNeedsSync(record: SocialAccountRecord, pictureKey: string
   if (now.getTime() - syncedAtMs > ACCOUNT_PROFILE_SYNC_MAX_AGE_MS) return true;
   if (pictureKey === null) return false;
   const picture = record.accountMetadata[pictureKey];
-  return typeof picture === 'string' && pictureUrlExpired(picture, now.getTime());
+  if (typeof picture !== 'string') return false;
+  const expiresAtMs = pictureUrlExpiresAt(picture);
+  if (expiresAtMs === null || expiresAtMs >= now.getTime()) return false;
+  return syncedAtMs <= expiresAtMs;
 }
 
 export function profileSyncPending(record: SocialAccountRecord, now: Date): boolean {
@@ -195,43 +198,37 @@ async function verifyStoredCredential(
   }
 }
 
-export async function syncAccountProfile(
+async function probeWithoutFetch(
   supabase: SupabaseClient,
   userId: string,
   record: SocialAccountRecord,
-  options: AccountProfileSyncOptions = {},
-): Promise<SocialAccountRecord> {
-  const source = PROFILE_SOURCES[record.provider];
-  if (source === undefined) {
-    return record;
-  }
-  const now = (options.now ?? (() => new Date()))();
-  if (credentialFailureHeld(record, now)) {
-    return record;
-  }
-  if (!source.applies(record)) {
-    return verifyStoredCredential(supabase, userId, record, now, options);
-  }
-  const due = options.force === true || profileNeedsSync(record, source.pictureKey, now);
-  if (!due) {
-    try {
-      await probeStoredCredential(supabase, userId, record, {
-        signal: options.signal,
-        encryptedTokens: options.tokensById?.get(record.id),
-      });
-    } catch (error) {
-      if (isCredentialSyncFailure(error)) {
-        await writeFailureMarker(supabase, userId, record, error, now, options.signal);
-      }
-      throw error;
+  now: Date,
+  options: AccountProfileSyncOptions,
+): Promise<void> {
+  try {
+    await probeStoredCredential(supabase, userId, record, {
+      signal: options.signal,
+      encryptedTokens: options.tokensById?.get(record.id),
+    });
+  } catch (error) {
+    if (isCredentialSyncFailure(error)) {
+      await writeFailureMarker(supabase, userId, record, error, now, options.signal);
     }
-    return record;
+    throw error;
   }
+}
 
-  let fetched: FetchedProfile;
+async function fetchProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  record: SocialAccountRecord,
+  now: Date,
+  options: AccountProfileSyncOptions,
+  source: ProfileSource,
+): Promise<FetchedProfile> {
   try {
     const preloaded = preloadedAccessToken(options.tokensById?.get(record.id));
-    fetched = preloaded === undefined
+    return preloaded === undefined
       ? await source.fetch(supabase, userId, record)
       : await source.fetch(supabase, userId, record, preloaded);
   } catch (error) {
@@ -240,9 +237,17 @@ export async function syncAccountProfile(
     await writeFailureMarker(supabase, userId, record, error, now, options.signal);
     throw error;
   }
+}
 
-  let metadata: Record<string, unknown>;
-  let accountName: string | null;
+async function writeSyncedProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  record: SocialAccountRecord,
+  now: Date,
+  options: AccountProfileSyncOptions,
+  source: ProfileSource,
+  fetched: FetchedProfile,
+): Promise<SocialAccountRecord> {
   try {
     if (record.provider === 'bluesky') {
       await probeStoredCredential(supabase, userId, record, {
@@ -257,8 +262,14 @@ export async function syncAccountProfile(
       pictureUrl: typeof previousPicture === 'string' ? previousPicture : null,
     });
 
-    metadata = mergeProfileMetadata(record.accountMetadata, fetched, now);
-    accountName = fetched.accountName ?? record.accountName;
+    const metadata = mergeProfileMetadata(record.accountMetadata, fetched, now);
+    if (
+      (fetched.pictureUrl === null || fetched.pictureUrl === undefined)
+      && metadata[source.pictureKey] === record.accountMetadata[source.pictureKey]
+    ) {
+      delete metadata[source.pictureKey];
+    }
+    const accountName = fetched.accountName ?? record.accountName;
     if (options.signal?.aborted) return record;
     await updateSocialAccountMetadata(
       supabase,
@@ -268,16 +279,43 @@ export async function syncAccountProfile(
       metadata,
       fetched.accountName ?? undefined,
     );
+
+    logger.info('[ACCOUNT] Profile synced', {
+      recordId: record.id,
+      provider: record.provider,
+      nameChanged: accountName !== record.accountName,
+    });
+
+    return { ...record, accountName, accountMetadata: metadata };
   } catch (error) {
     await writeFailureMarker(supabase, userId, record, error, now, options.signal);
     throw error;
   }
+}
 
-  logger.info('[ACCOUNT] Profile synced', {
-    recordId: record.id,
-    provider: record.provider,
-    nameChanged: accountName !== record.accountName,
-  });
-
-  return { ...record, accountName, accountMetadata: metadata };
+export async function syncAccountProfile(
+  supabase: SupabaseClient,
+  userId: string,
+  record: SocialAccountRecord,
+  options: AccountProfileSyncOptions = {},
+): Promise<SocialAccountRecord> {
+  const source = PROFILE_SOURCES[record.provider];
+  if (source === undefined) {
+    return record;
+  }
+  const now = (options.now ?? (() => new Date()))();
+  if (credentialFailureHeld(record, now)) {
+    return record;
+  }
+  const applies = source.applies(record);
+  const due = options.force === true || profileNeedsSync(record, applies ? source.pictureKey : null, now);
+  if (!applies) {
+    return due ? verifyStoredCredential(supabase, userId, record, now, options) : record;
+  }
+  if (!due) {
+    await probeWithoutFetch(supabase, userId, record, now, options);
+    return record;
+  }
+  const fetched = await fetchProfile(supabase, userId, record, now, options, source);
+  return writeSyncedProfile(supabase, userId, record, now, options, source, fetched);
 }
