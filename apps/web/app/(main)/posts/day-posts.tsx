@@ -25,7 +25,8 @@ export function DayPosts({
   const { t } = useI18n();
   if (pending) {
     return (
-      <div aria-busy="true" className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
+      <div role="status" aria-busy="true" className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
+        <span className="sr-only">{t('posts.loadingPosts')}</span>
         {[0, 1].map((index) => (
           <div key={index} className="skeleton-shimmer h-32 rounded-xl" />
         ))}

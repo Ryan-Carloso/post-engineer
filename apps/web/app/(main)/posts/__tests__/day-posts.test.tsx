@@ -36,7 +36,8 @@ describe('DayPosts', () => {
     render(
       <DayPosts pending slots={[]} joins={joins} hasAccess empty={<p>empty state</p>} />,
     );
-    expect(document.querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByText('posts.loadingPosts')).toHaveClass('sr-only');
     expect(screen.queryByText('empty state')).not.toBeInTheDocument();
     expect(document.querySelectorAll('.skeleton-shimmer')).toHaveLength(2);
   });
