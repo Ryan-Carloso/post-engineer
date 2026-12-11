@@ -25,6 +25,14 @@ function accountsResponse(): Response {
   } as unknown as Response;
 }
 
+function refreshPendingResponse(refreshPending: boolean): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ authenticated: true, accounts: [], refreshPending }),
+  } as unknown as Response;
+}
+
 function hangingFetch(_url: unknown, init?: { signal?: AbortSignal }): Promise<Response> {
   return new Promise((_resolve, reject) => {
     init?.signal?.addEventListener('abort', () =>
@@ -117,13 +125,8 @@ describe('useSocialAccountsQueryWhenEnabled', () => {
   it('refetches while profile verification is pending once enabled', async () => {
     vi.useFakeTimers();
     try {
-      const payload = (refreshPending: boolean): Response => ({
-        ok: true,
-        status: 200,
-        json: async () => ({ authenticated: true, accounts: [], refreshPending }),
-      }) as unknown as Response;
-      mockFetch.mockResolvedValueOnce(payload(true));
-      mockFetch.mockResolvedValueOnce(payload(false));
+      mockFetch.mockResolvedValueOnce(refreshPendingResponse(true));
+      mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
 
       const { result } = renderHook(() => useSocialAccountsQueryWhenEnabled(true), {
         wrapper: wrapper(),
@@ -151,15 +154,9 @@ describe('useSocialAccountsQuery refreshPending', () => {
     vi.unstubAllGlobals();
   });
 
-  const payload = (refreshPending: boolean): Response => ({
-    ok: true,
-    status: 200,
-    json: async () => ({ authenticated: true, accounts: [], refreshPending }),
-  }) as unknown as Response;
-
   it('refetches once the pending profile verification lands', async () => {
-    mockFetch.mockResolvedValueOnce(payload(true));
-    mockFetch.mockResolvedValueOnce(payload(false));
+    mockFetch.mockResolvedValueOnce(refreshPendingResponse(true));
+    mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
 
     const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
     await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -173,7 +170,7 @@ describe('useSocialAccountsQuery refreshPending', () => {
   });
 
   it('does not refetch when nothing is pending', async () => {
-    mockFetch.mockResolvedValueOnce(payload(false));
+    mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
 
     const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
     await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
