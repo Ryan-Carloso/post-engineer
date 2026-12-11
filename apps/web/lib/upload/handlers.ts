@@ -2,11 +2,10 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
+import { createGoogleOAuth2Client, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
 import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
-import { withUploadTimeout } from '@/lib/timeout';
 import {
   getSocialAccountTokens,
   touchSocialAccount,
@@ -32,6 +31,8 @@ import { attemptThumbnail, readThumbnailField } from '@/lib/upload/youtube-thumb
 import type { OAuth2Client } from 'google-auth-library';
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
+import { pendingAfterFailure, type PendingUpload, type UploadHop } from '@/lib/upload/resumable/hop';
+import { youtubeAccountUpload } from '@/lib/upload/resumable/account-steps';
 
 function isRevokedGoogleGrant(error: unknown): boolean {
   const status = httpStatusOf(error);
@@ -88,22 +89,19 @@ export async function getAuthenticatedClient(
   }
 }
 
-function parseAccountIds(formData: FormData, field: 'accountIds' | 'igAccountIds'): string[] {
-  return getAccountIdsFromFormData(formData, field);
-}
-
 export async function handleYoutubeUpload(
   formData: FormData,
   ownerUserId: string,
   logId: string,
   startTime: number,
-): Promise<ContentUploadResponse> {
+  hop?: UploadHop,
+): Promise<ContentUploadResponse & { pending?: PendingUpload[] }> {
   const video = formData.get('video');
   const title = formData.get('title');
   const description = formData.get('description');
   const tags = formData.get('tags');
   const privacyStatus = formData.get('privacyStatus');
-  const accountIds = parseAccountIds(formData, 'accountIds');
+  const accountIds = getAccountIdsFromFormData(formData, 'accountIds');
 
   if (accountIds.length === 0) {
     throw new ValidationError('At least one account ID is required', 'accountIds');
@@ -153,20 +151,20 @@ export async function handleYoutubeUpload(
   };
 
   const videoMetadata = createVideoMetadata(metadata);
-
   const results: ContentUploadAccountResult[] = [];
+  const pending: PendingUpload[] = [];
 
   for (const accountId of accountIds) {
     const accountStart = Date.now();
     try {
       const oauth2Client = await getAuthenticatedClient(ownerUserId, accountId);
-
-      const uploadResult = await withUploadTimeout(
-        uploadYouTubeVideo(oauth2Client, video, videoMetadata),
-      );
-
+      const step = await youtubeAccountUpload(oauth2Client, video, videoMetadata, accountId, hop);
+      if (!step.done) {
+        pending.push({ accountId, state: step.state, reason: 'deadline' });
+        continue;
+      }
+      const uploadResult = step.result;
       const durationStr = `${((Date.now() - accountStart) / 1000).toFixed(2)}s`;
-
       logger.logUploadSuccess(logId, {
         videoId: uploadResult.id,
         videoUrl: uploadResult.url,
@@ -199,6 +197,8 @@ export async function handleYoutubeUpload(
       });
       reportAccountUnauthorized('youtube', accountId, ownerUserId, error);
       results.push({ accountId, success: false, ...classifyUploadAccountError(error) });
+      const resumable = hop === undefined ? null : pendingAfterFailure(accountId, error);
+      if (resumable !== null) pending.push(resumable);
     }
   }
 
@@ -212,7 +212,7 @@ export async function handleYoutubeUpload(
     },
   });
 
-  return { success: true, provider: 'youtube', results, logId };
+  return { success: true, provider: 'youtube', results, logId, ...(hop === undefined ? {} : { pending }) };
 }
 
 function getExtension(mimeType: string): string {
@@ -342,7 +342,7 @@ export async function handleInstagramUpload(
   startTime: number,
   call?: PublishCall,
 ): Promise<ContentUploadResponse> {
-  const accountIds = parseAccountIds(formData, 'igAccountIds');
+  const accountIds = getAccountIdsFromFormData(formData, 'igAccountIds');
   const aiLabelRaw = formData.get('aiLabel');
   if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
     throw new ValidationError('Invalid aiLabel. Use "true" or "false"', 'aiLabel');

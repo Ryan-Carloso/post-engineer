@@ -141,6 +141,7 @@ export interface LinkedinVideoUpload {
   video: string;
   uploadToken: string;
   uploadInstructions: LinkedinUploadInstruction[];
+  uploadUrlsExpireAt?: number;
 }
 
 export async function initializeLinkedInVideoUpload(
@@ -171,43 +172,17 @@ export async function initializeLinkedInVideoUpload(
   return body.value;
 }
 
-export async function uploadLinkedInVideoParts(
-  accessToken: string,
-  instructions: LinkedinUploadInstruction[],
-  parts: Uint8Array[],
-): Promise<void> {
-  for (let index = 0; index < instructions.length; index += 1) {
-    const instruction = instructions[index];
-    const part = parts[index];
-    if (!part) {
-      throw new LinkedinError(`LINKEDIN_PART_MISSING: part ${instruction.partNumber}`, 400);
-    }
-    const response = await fetch(instruction.uploadUrl, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/octet-stream',
-        'Content-Range': `bytes ${instruction.firstByte}-${instruction.lastByte}/${parts.reduce((sum, current) => sum + current.length, 0)}`,
-      },
-      body: new Uint8Array(part),
-      signal: AbortSignal.timeout(LINKEDIN_UPLOAD_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new LinkedinError(`LINKEDIN_PART_FAILED: part ${instruction.partNumber} status ${response.status}`, response.status);
-    }
-  }
-}
-
 export async function finalizeLinkedInVideoUpload(
   accessToken: string,
   videoUrn: string,
   uploadToken: string,
+  uploadedPartIds: string[],
 ): Promise<void> {
   const response = await fetch(`${LINKEDIN_API}/rest/videos?action=finalizeUpload`, {
     method: 'POST',
     headers: { ...linkedinHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      finalizeUploadRequest: { video: videoUrn, uploadToken },
+      finalizeUploadRequest: { video: videoUrn, uploadToken, uploadedPartIds },
     }),
     signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
