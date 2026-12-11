@@ -361,6 +361,14 @@ function deadlineRetry(
   return round.wait !== undefined && round.wait.signal.aborted;
 }
 
+async function noteCutCall(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<void> {
+  logger.warn('[publisher] the invocation deadline cut a provider call short; the account continues in the next hop', {
+    slotId: round.slot.id,
+    provider,
+  });
+  await noteDeadline(round, started);
+}
+
 function noteDeadline(round: ProviderRound, started: AccountOutcome[]): Promise<void> {
   for (const outcome of started) continueOutcome(outcome, round.clock());
   round.result.budgetExhausted = true;
@@ -449,12 +457,13 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
     return;
   }
 
-  if (deadlineRetry(round, publishResult)) {
-    logger.warn('[publisher] the invocation deadline cut a provider call short; the account continues in the next hop', {
-      slotId: slot.id,
-      provider,
-    });
-    await noteDeadline(round, started);
+  if (deadlineExpired(publishResult)) {
+    await noteCutCall(round, provider, started);
+    return;
+  }
+
+  if (!publishResult.ok && deadlineRetry(round)) {
+    await noteCutCall(round, provider, started);
     return;
   }
 

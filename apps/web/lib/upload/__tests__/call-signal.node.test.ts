@@ -100,7 +100,7 @@ function expectForwarded(mock: { mock: { calls: unknown[][] } }, signal: AbortSi
   expect(mock.mock.calls[0]?.[0]).toMatchObject({ signal });
 }
 
-function file(name: string, type: string, bytes: Uint8Array): File {
+function file(name: string, type: string, bytes: Uint8Array<ArrayBuffer>): File {
   return new File([bytes], name, { type });
 }
 
