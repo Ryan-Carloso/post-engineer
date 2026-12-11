@@ -1,0 +1,62 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const h = vi.hoisted(() => ({
+  getSocialAccountTokens: vi.fn(),
+  refreshTokenIfNeeded: vi.fn(),
+  warn: vi.fn(),
+}));
+
+vi.mock('@/lib/social-accounts', () => ({ getSocialAccountTokens: h.getSocialAccountTokens }));
+vi.mock('@/lib/social-token-refresh-deps', () => ({ refreshTokenIfNeeded: h.refreshTokenIfNeeded }));
+vi.mock('@/lib/logger', () => ({ logger: { warn: h.warn, info: vi.fn(), error: vi.fn() } }));
+
+import { expiresWithinRefreshWindow, getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
+
+const DAY = 24 * 60 * 60 * 1000;
+const supabase = {} as never;
+
+function stored(token: string, expiresInMs: number | null) {
+  return {
+    tokens: { access_token: token },
+    account: { id: 'row-1', tokenExpiresAt: expiresInMs === null ? null : new Date(Date.now() + expiresInMs).toISOString() },
+  };
+}
+
+beforeEach(() => vi.clearAllMocks());
+
+describe('expiresWithinRefreshWindow', () => {
+  it('is true only for a live token that expires inside the 10-day window', () => {
+    const now = Date.parse('2030-01-01T00:00:00.000Z');
+    expect(expiresWithinRefreshWindow(new Date(now + 2 * DAY).toISOString(), now)).toBe(true);
+    expect(expiresWithinRefreshWindow(new Date(now + 30 * DAY).toISOString(), now)).toBe(false);
+    expect(expiresWithinRefreshWindow(new Date(now - DAY).toISOString(), now)).toBe(false);
+    expect(expiresWithinRefreshWindow(null, now)).toBe(false);
+  });
+});
+
+describe('getFreshSocialAccountTokens', () => {
+  it('uses the stored token as is when it is far from expiry, without a refresh', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('tok', 30 * DAY));
+    const result = await getFreshSocialAccountTokens(supabase, 'u1', 'instagram', 'ig-1');
+    expect(result.tokens.access_token).toBe('tok');
+    expect(h.refreshTokenIfNeeded).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a token inside the window before publishing and reads the new one', async () => {
+    h.getSocialAccountTokens.mockResolvedValueOnce(stored('old', 2 * DAY)).mockResolvedValueOnce(stored('new', 60 * DAY));
+    h.refreshTokenIfNeeded.mockResolvedValue('refreshed');
+    const result = await getFreshSocialAccountTokens(supabase, 'u1', 'threads', 'th-1');
+    expect(h.refreshTokenIfNeeded).toHaveBeenCalledWith('row-1');
+    expect(h.getSocialAccountTokens).toHaveBeenCalledTimes(2);
+    expect(result.tokens.access_token).toBe('new');
+  });
+
+  it('publishes with the current token when the refresh fails or was not needed', async () => {
+    h.getSocialAccountTokens.mockResolvedValue(stored('old', 2 * DAY));
+    h.refreshTokenIfNeeded.mockResolvedValueOnce('failed').mockRejectedValueOnce(new Error('db down'));
+    expect((await getFreshSocialAccountTokens(supabase, 'u1', 'instagram', 'ig-1')).tokens.access_token).toBe('old');
+    expect((await getFreshSocialAccountTokens(supabase, 'u1', 'instagram', 'ig-1')).tokens.access_token).toBe('old');
+    expect(h.warn).toHaveBeenCalledTimes(1);
+    expect(h.getSocialAccountTokens).toHaveBeenCalledTimes(2);
+  });
+});

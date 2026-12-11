@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import {
   refreshExpiringSocialTokens,
+  refreshTokenIfNeededWith,
   TOKEN_REFRESH_BATCH_LIMIT,
   TOKEN_REFRESH_FAILED_EVENT,
   TOKEN_REFRESH_PROVIDERS,
@@ -31,7 +32,8 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
   const saveRefreshed = vi.fn(async () => save);
   const instagram = vi.fn(async () => ({ accessToken: 'new-ig-token', expiresInSeconds: 5_184_000 }));
   const threads = vi.fn(async () => ({ accessToken: 'new-th-token', expiresInSeconds: 5_184_000 }));
-  const reportBroken = vi.fn();
+  const reportBroken = vi.fn(async () => undefined);
+  const rearm = vi.fn(async () => 'scheduled');
   const track = vi.fn();
   const logger = { info: vi.fn(), error: vi.fn() };
   const deps: TokenRefreshDeps = {
@@ -39,11 +41,12 @@ function makeDeps(candidates: TokenRefreshCandidate[], save: SaveRefreshedResult
     refreshers: { instagram, threads },
     isUnauthorized: isUnauthorizedError,
     reportBroken,
+    rearm,
     track,
     logger,
     now: () => NOW,
   };
-  return { deps, listExpiring, saveRefreshed, instagram, threads, reportBroken, track, logger };
+  return { deps, listExpiring, saveRefreshed, instagram, threads, reportBroken, rearm, track, logger };
 }
 
 describe('refreshExpiringSocialTokens', () => {
@@ -188,5 +191,61 @@ describe('refreshExpiringSocialTokens', () => {
 
     expect(report.truncated).toBe(false);
     expect(logger.info).not.toHaveBeenCalled();
+  });
+});
+
+describe('batch re-arming', () => {
+  it('re-arms the alarm of each refreshed account at its new expiry, and none for a changed row', async () => {
+    const refreshed = makeDeps([candidate()]);
+    await refreshExpiringSocialTokens(refreshed.deps);
+    expect(refreshed.rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000));
+
+    const changed = makeDeps([candidate()], 'row_changed');
+    await refreshExpiringSocialTokens(changed.deps);
+    expect(changed.rearm).not.toHaveBeenCalled();
+  });
+});
+
+describe('refreshTokenIfNeededWith', () => {
+  it('reads only that account with the same providers and window as the batch', async () => {
+    const { deps, listExpiring } = makeDeps([]);
+    expect(await refreshTokenIfNeededWith(deps, 'row-9')).toBe('not_due');
+    expect(listExpiring).toHaveBeenCalledWith(
+      TOKEN_REFRESH_PROVIDERS,
+      NOW,
+      new Date(NOW.getTime() + TOKEN_REFRESH_WINDOW_MS),
+      1,
+      'row-9',
+    );
+  });
+
+  it('refreshes a due account, stores the token and re-arms its alarm', async () => {
+    const { deps, saveRefreshed, rearm } = makeDeps([candidate()]);
+    expect(await refreshTokenIfNeededWith(deps, 'row-1')).toBe('refreshed');
+    expect(saveRefreshed).toHaveBeenCalledTimes(1);
+    expect(rearm).toHaveBeenCalledWith('row-1', new Date(NOW.getTime() + 5_184_000 * 1000));
+  });
+
+  it('waits for the owner alert before answering an unauthorized refresh', async () => {
+    const { deps, instagram, reportBroken, rearm } = makeDeps([candidate()]);
+    let alerted = false;
+    reportBroken.mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      alerted = true;
+    });
+    instagram.mockRejectedValueOnce(new InstagramApiError('Error validating access token', 400, undefined, 190));
+    expect(await refreshTokenIfNeededWith(deps, 'row-1')).toBe('unauthorized');
+    expect(alerted).toBe(true);
+    expect(rearm).not.toHaveBeenCalled();
+  });
+
+  it('answers failed for a transient provider error and skipped for a row without a token', async () => {
+    const transient = makeDeps([candidate({ provider: 'threads' })]);
+    transient.threads.mockRejectedValueOnce(new ThreadsError('THREADS_TOKEN_REFRESH_FAILED: status 503', 503));
+    expect(await refreshTokenIfNeededWith(transient.deps, 'row-1')).toBe('failed');
+    expect(transient.reportBroken).not.toHaveBeenCalled();
+
+    const empty = makeDeps([candidate({ tokens: { access_token: '' } })]);
+    expect(await refreshTokenIfNeededWith(empty.deps, 'row-1')).toBe('skipped');
   });
 });

@@ -21,12 +21,8 @@ import {
   sweepExpiredVideoUploads,
 } from '@/lib/videos/signed-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
-import { InstagramService } from '@/lib/instagram';
-import { refreshThreadsToken } from '@/lib/threads';
-import { isUnauthorizedError } from '@/lib/account-break';
-import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 import { refreshExpiringSocialTokens } from '@/lib/social-token-refresh';
-import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
+import { createTokenRefreshDeps } from '@/lib/social-token-refresh-deps';
 import {
   getSchedulerLastSuccess,
   recordSchedulerSuccess,
@@ -84,34 +80,7 @@ async function runVideoUploadSweepTick(): Promise<void> {
 }
 
 async function runSocialTokenRefreshTick(): Promise<void> {
-  const report = await refreshExpiringSocialTokens({
-    store: createTokenRefreshStore(createSupabaseServiceClient()),
-    refreshers: {
-      instagram: async (accessToken) => {
-        const token = await new InstagramService().refreshLongLivedToken(accessToken);
-        return { accessToken: token.accessToken, expiresInSeconds: token.expiresIn };
-      },
-      threads: async (accessToken) => {
-        const token = await refreshThreadsToken(accessToken);
-        return { accessToken: token.access_token, expiresInSeconds: token.expires_in };
-      },
-    },
-    isUnauthorized: isUnauthorizedError,
-    reportBroken: (candidate, error) => {
-      void notifyAccountBreak({
-        userId: candidate.userId,
-        provider: candidate.provider,
-        accountId: candidate.providerAccountId,
-        socialAccountId: candidate.id,
-        error,
-      }).catch((notifyError: unknown) => {
-        logger.error('[scheduler/social-token-refresh] owner alert failed', notifyError);
-      });
-    },
-    track: trackApiEvent,
-    logger,
-    now: () => new Date(),
-  });
+  const report = await refreshExpiringSocialTokens(createTokenRefreshDeps());
   logger.info('[scheduler/social-token-refresh] completed', { ...report });
   await flushPostHog();
 }

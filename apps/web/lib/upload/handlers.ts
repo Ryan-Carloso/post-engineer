@@ -30,6 +30,7 @@ import { attemptThumbnail, readThumbnailField } from '@/lib/upload/youtube-thumb
 import type { OAuth2Client } from 'google-auth-library';
 
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
+import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 
 function isRevokedGoogleGrant(error: unknown): boolean {
   const status = httpStatusOf(error);
@@ -380,7 +381,7 @@ export async function handleInstagramUpload(
 
   for (const igUserId of accountIds) {
     try {
-      const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, 'instagram', igUserId);
+      const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'instagram', igUserId);
 
       if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
         throw new InstagramApiError('Instagram token not found', 401);

@@ -1,6 +1,6 @@
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
+import { touchSocialAccount } from '@/lib/social-accounts';
 import { publishThreadsMedia, THREADS_TEXT_MAX_CHARS, THREADS_VIDEO_MAX_BYTES } from '@/lib/threads';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import { postThreadsFirstComment } from '@/lib/first-comment/threads';
@@ -10,6 +10,7 @@ import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
+import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 
 interface ThreadsAccountResult {
   accountId: string;
@@ -72,7 +73,7 @@ export async function handleThreadsUpload(
 
   for (const accountId of accountIds) {
     try {
-      const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, 'threads', accountId);
+      const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'threads', accountId);
       const accessToken = tokens.access_token;
 
       if (typeof accessToken !== 'string' || accessToken === '') {

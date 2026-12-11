@@ -406,7 +406,7 @@ describe('social-token-refresh tick', () => {
 
     refreshDeps.reportBroken(candidate, new Error('dead'));
     await vi.waitFor(() => {
-      expect(logger.error).toHaveBeenCalledWith('[scheduler/social-token-refresh] owner alert failed', mailError);
+      expect(logger.error).toHaveBeenCalledWith('[token-refresh] owner alert failed', mailError);
     });
   });
 });
