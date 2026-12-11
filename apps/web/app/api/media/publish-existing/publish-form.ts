@@ -1,5 +1,6 @@
 import { PUBLISH_ACCOUNT_FIELDS, isAiLabelProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
+import { URL_INGEST_PROVIDERS, type StoredMediaRef } from '@/lib/publisher/publish-accounts';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
@@ -28,12 +29,29 @@ function thumbnailFile(thumbnail: YoutubeThumbnail): File {
   return new File([new Uint8Array(thumbnail.buffer)], name, { type: thumbnail.contentType });
 }
 
+function appendMedia(
+  formData: FormData,
+  provider: SocialProvider,
+  file: File,
+  contentType: string,
+  storedRef: StoredMediaRef | null,
+): void {
+  if (storedRef !== null && URL_INGEST_PROVIDERS.has(provider)) {
+    formData.append('storedMediaPath', storedRef.path);
+    formData.append('storedMediaBucket', storedRef.bucket);
+    formData.append('storedMediaKind', contentType.startsWith('video/') ? 'video' : 'image');
+    return;
+  }
+  formData.append(provider === 'instagram' ? 'file' : 'video', file);
+}
+
 export function buildExistingMediaForm(
   provider: SocialProvider,
   fields: ExistingMediaFormFields,
   media: Blob | Buffer,
   contentType: string,
   thumbnail: YoutubeThumbnail | null = null,
+  storedRef: StoredMediaRef | null = null,
 ): FormData {
   const file = new File([media instanceof Blob ? media : new Uint8Array(media)], fileName(contentType), { type: contentType });
   const formData = new FormData();
@@ -51,13 +69,13 @@ export function buildExistingMediaForm(
     return formData;
   }
   if (provider === 'instagram') {
-    formData.append('file', file);
+    appendMedia(formData, provider, file, contentType, storedRef);
     formData.append('caption', fields.caption.trim());
     formData.append('aiLabel', String(fields.aiLabel));
     for (const accountId of fields.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
     return formData;
   }
-  formData.append('video', file);
+  appendMedia(formData, provider, file, contentType, storedRef);
   if (isAiLabelProvider(provider)) {
     formData.append('aiLabel', String(fields.aiLabel));
   }

@@ -29,6 +29,7 @@ export interface UpdatePersonaInput {
 }
 
 export interface PublishVideoDirectInput {
+  personaId: string;
   provider: SocialProvider;
   videoPath: string;
   accountIds: string[];
@@ -43,6 +44,7 @@ export interface PublishVideoDirectInput {
 }
 
 export interface PublishUploadedVideoInput {
+  personaId: string;
   provider: SocialProvider;
   uploadId: string;
   accountIds: string[];
@@ -79,7 +81,7 @@ export interface PublishExistingInput {
   description: string;
   caption?: string;
   firstComment?: string;
-  personaId?: string;
+  personaId: string;
   mode: 'asap' | 'scheduled';
   publishAt?: string;
   timezone: string;

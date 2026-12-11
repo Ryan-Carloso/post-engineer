@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { VideoUploadError } from '@/lib/videos/signed-upload';
-import { assertThumbnailNotScheduled, assertUploadNotScheduled, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
+import { assertThumbnailNotScheduled, assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 
 interface Recorded {
   table: string;
@@ -95,10 +95,3 @@ describe('assertThumbnailNotScheduled', () => {
   });
 });
 
-describe('uploadAlreadyScheduledError', () => {
-  it('carries the localized default message', () => {
-    const error = uploadAlreadyScheduledError();
-    expect(error.message).toContain('already scheduled');
-    expect(error.status).toBe(409);
-  });
-});

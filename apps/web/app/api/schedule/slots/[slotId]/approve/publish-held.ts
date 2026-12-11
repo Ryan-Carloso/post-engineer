@@ -5,6 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import { reachableByOperation, statusSources } from '@/lib/contracts/slot-lifecycle';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
 import { allAccountsPublished, retainSlotMedia } from '@/lib/publisher/media-retention';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -32,7 +33,7 @@ import {
 import type { PublishExistingContext } from '@/app/api/media/publish-existing/context';
 import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
 import { readMedia } from '@/lib/storage/media-store';
-import type { PublishExistingRequest } from '@/app/api/media/publish-existing/schema';
+import type { HeldPublishExistingRequest } from '@/app/api/media/publish-existing/schema';
 import type { Provider } from '@/app/api/media/publish-existing/providers-validation';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateStoredPublishSlot } from '@/lib/publisher/required-fields';
@@ -216,6 +217,10 @@ async function validateHeldPlan(
   }
 }
 
+function heldPersonaId(schedule: PublishScheduleRow): string | null {
+  return schedule.persona_id;
+}
+
 export async function publishHeldSlot(options: {
   request: Request;
   serviceClient: SupabaseClient;
@@ -276,14 +281,14 @@ export async function publishHeldSlot(options: {
   }
 
   const heldThumbnail = await resolveHeldThumbnail(slot, userId);
-  const input: PublishExistingRequest = {
+  const input: HeldPublishExistingRequest = {
     media:
       slot.media_kind === 'upload' && slot.media_ref !== null
         ? { kind: 'upload', uploadId: slot.media_ref }
         : { kind: 'image', imageData: '', contentType: media.image?.contentType ?? 'image/jpeg' },
     title: slot.title ?? '',
     description: slot.description ?? '',
-    personaId: schedule.persona_id,
+    personaId: heldPersonaId(schedule),
     publishing: {
       mode: 'asap',
       providers,
@@ -343,7 +348,7 @@ export async function publishHeldSlot(options: {
     })
     .eq('id', slot.id)
     .eq('user_id', userId)
-    .in('status', ['awaiting_approval'])
+    .in('status', [...statusSources('approveHeld')])
     .select('id')
     .single();
   if (claimError) {
@@ -353,6 +358,7 @@ export async function publishHeldSlot(options: {
         route,
         code: ERROR_CODES.SLOT_NOT_AWAITING_APPROVAL,
         metadata: { status: slot.status },
+        extra: { status: slot.status, reachableByOperation: reachableByOperation(slot.status) },
       });
     }
     logger.error('[api/schedule/slots] held slot claim failed', claimError, { slotId: slot.id, userId });
@@ -378,7 +384,7 @@ export async function publishHeldSlot(options: {
         })
         .eq('id', slot.id)
         .eq('user_id', userId)
-        .in('status', ['publishing'])
+        .in('status', [...statusSources('finishPublish')])
         .select('id')
         .single();
       if (partialError) {
@@ -400,7 +406,7 @@ export async function publishHeldSlot(options: {
       .update({ status: 'awaiting_approval', publish_not_before: null })
       .eq('id', slot.id)
       .eq('user_id', userId)
-      .in('status', ['publishing']);
+      .in('status', [...statusSources('releaseHeld')]);
     await keepHeldMedia(serviceClient, slot.id, userId);
     await releaseAsapLedger(ledger, error);
     return mediaErrorResponse(error, route);
@@ -418,7 +424,7 @@ export async function publishHeldSlot(options: {
     })
     .eq('id', slot.id)
     .eq('user_id', userId)
-    .in('status', ['publishing'])
+    .in('status', [...statusSources('finishPublish')])
     .select('id')
     .single();
   if (finalError) {

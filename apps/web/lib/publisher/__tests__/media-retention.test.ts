@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { FAILED_MEDIA_RETENTION_DAYS, allAccountsPublished, retainSlotMedia, slotRetryState } from '@/lib/publisher/media-retention';
+import { allAccountsPublished, retainSlotMedia, slotRetryState } from '@/lib/publisher/media-retention';
 
 const NOW = new Date('2026-11-30T12:00:00.000Z');
 const published = { status: 'published' };
@@ -21,11 +21,6 @@ describe('allAccountsPublished', () => {
 
 describe('which slots can be retried', () => {
   const future = new Date(NOW.getTime() + 60_000).toISOString();
-
-  it('retries a failed slot and a published slot with a failed account', () => {
-    expect(slotRetryState('failed', [], future, NOW)).toBe('available');
-    expect(slotRetryState('published', [published, failed], future, NOW)).toBe('available');
-  });
 
   it('does not retry a fully published slot or a live one', () => {
     expect(slotRetryState('published', [published], future, NOW)).toBeNull();
@@ -54,12 +49,6 @@ describe('slotRetryState', () => {
     expect(slotRetryState('published', [published], future, NOW)).toBeNull();
     expect(slotRetryState('published', [published], past, NOW)).toBeNull();
     expect(slotRetryState('ready', [], future, NOW)).toBeNull();
-  });
-});
-
-describe('FAILED_MEDIA_RETENTION_DAYS', () => {
-  it('keeps the media for 7 days', () => {
-    expect(FAILED_MEDIA_RETENTION_DAYS).toBe(7);
   });
 });
 

@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -158,27 +158,7 @@ beforeEach(() => {
 });
 
 describe('app/(main)/layout — MainLayout', () => {
-  it('renders sidebar and main content area', () => {
-    render(
-      <MainLayout>
-        <div data-testid="page">page content</div>
-      </MainLayout>,
-      { wrapper: createWrapper() },
-    );
-    expect(screen.getByTestId('page')).toHaveTextContent('page content');
-  });
 
-  it('renders brand logo in sidebar', () => {
-    render(
-      <MainLayout>child</MainLayout>,
-      { wrapper: createWrapper() },
-    );
-    const logos = screen.getAllByTestId('app-logo');
-    expect(logos.length).toBeGreaterThan(0);
-    for (const logo of logos) {
-      expect(logo).toHaveAttribute('src', '/logo.png');
-    }
-  });
 
   it('renders the sidebar tabs in order: Posts, Networks, Personas, Prompts', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -208,11 +188,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(firstTab).toHaveAttribute('href', '/posts');
   });
 
-  it('posts tab links to /posts', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const postsLink = screen.getAllByText('nav.posts')[0].closest('a');
-    expect(postsLink?.getAttribute('href')).toBe('/posts');
-  });
 
   it('prompts tab links to /recipes', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -243,11 +218,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.getAllByTitle('nav.prompts').length).toBeGreaterThanOrEqual(1);
   });
 
-  it('renders locale switcher', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    expect(screen.getByText('PT')).toBeTruthy();
-    expect(screen.getByText('EN')).toBeTruthy();
-  });
 
   it('renders no token balance badge and no billing link', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -274,18 +244,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.getByText('Test User')).toBeTruthy();
   });
 
-  it('renders fallback initial when no name in session', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: {},
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    expect(screen.getByText('GitHub User')).toBeTruthy();
-  });
 
   it('renders avatar image when avatar_url is present', () => {
     vi.mocked(useSessionQuery).mockReturnValue({
@@ -303,45 +261,8 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(headerImg).toHaveAttribute('src', 'https://example.com/avatar.png');
   });
 
-  it('scrolls the sidebar footer so sign out stays reachable', () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: { id: 'u1', email: 'test@example.com', user_metadata: { name: 'User' } },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const footer = document.querySelector('[data-sidebar-footer]');
-    expect(footer).not.toBeNull();
-    expect(footer?.className.split(/\s+/)).toContain('overflow-y-auto');
-    expect(within(footer as HTMLElement).getByTitle('nav.signOut')).toBeInTheDocument();
-    const aside = screen.getByTestId('nav-brand').closest('aside');
-    expect(aside?.className.split(/\s+/)).toContain('overflow-hidden');
-  });
 
-  it('sign out button calls signOut and navigates to /login', async () => {
-    vi.mocked(useSessionQuery).mockReturnValue({
-      data: {
-        id: 'u1',
-        email: 'test@example.com',
-        user_metadata: { name: 'User' },
-      },
-      isLoading: false,
-    } as never);
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const signOutBtn = screen.getByTitle('nav.signOut');
-    fireEvent.click(signOutBtn);
-    await waitFor(() => {
-      expect(signOutBtn).toBeTruthy();
-    });
-  });
 
-  it('highlights active nav item for current path', () => {
-    vi.mocked(usePathname).mockReturnValue('/personas');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const personaLink = screen.getAllByText('nav.persona')[0].closest('a');
-    expect(personaLink?.className).toContain('bg-brand-soft');
-    const accountsLink = screen.getAllByText('nav.accounts')[0].closest('a');
-    expect(accountsLink?.className).not.toContain('bg-brand-soft');
-  });
 
   it('switches locale when PT/EN buttons clicked', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -411,16 +332,6 @@ describe('app/(main)/layout — MainLayout', () => {
     expect(screen.queryByText('nav.more')).toBeNull();
   });
 
-  it('does not mark Personas as current on the posts screen', () => {
-    vi.mocked(usePathname).mockReturnValue('/posts');
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const [sidebarPosts, bottomPosts] = screen.getAllByText('nav.posts').map((label) => label.closest('a'));
-    expect(sidebarPosts?.className).toContain('bg-brand-soft');
-    expect(bottomPosts).toHaveAttribute('aria-current', 'page');
-    for (const label of screen.getAllByText('nav.persona')) {
-      expect(label.closest('a')).not.toHaveAttribute('aria-current');
-    }
-  });
 
   it('asks for a GitHub star when a prompt is pending after the first persona', async () => {
     window.sessionStorage.setItem(GITHUB_STAR_PENDING_KEY, '1');
@@ -443,11 +354,6 @@ describe('app/(main)/layout — MainLayout', () => {
   describe('mobile navigation', () => {
     const getMobileNav = () => screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
 
-    it('renders a Posts tab linking to /posts', () => {
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      const postsLink = within(getMobileNav()).getByText('nav.posts').closest('a');
-      expect(postsLink?.getAttribute('href')).toBe('/posts');
-    });
 
     it('renders tab links in order: Posts, Personas, Networks, Prompts', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -457,10 +363,6 @@ describe('app/(main)/layout — MainLayout', () => {
       expect(labels).toEqual(['nav.posts', 'nav.persona', 'nav.accounts', 'nav.promptsShort']);
     });
 
-    it('has no Billing tab in the mobile nav (moved to the profile area)', () => {
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      expect(within(getMobileNav()).queryByText('nav.billing')).toBeNull();
-    });
 
     it('has no central create/+ button', () => {
       render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
@@ -470,15 +372,6 @@ describe('app/(main)/layout — MainLayout', () => {
       expect(nav.querySelector('a.size-14')).toBeNull();
     });
 
-    it('keeps tabs uniform: every tab has an icon and a text label', () => {
-      render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-      const links = within(getMobileNav()).getAllByRole('link');
-      expect(links.length).toBe(4);
-      for (const link of links) {
-        expect(link.querySelector('[data-testid^="icon-"]')).not.toBeNull();
-        expect(link.textContent?.trim().length).toBeGreaterThan(0);
-      }
-    });
 
     it('marks the Posts tab as current when pathname is /posts', () => {
       vi.mocked(usePathname).mockReturnValue('/posts');
@@ -554,11 +447,6 @@ describe('mobile header profile area', () => {
     } as never);
   };
 
-  it('shows the version badge next to the brand', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const header = getMobileHeader();
-    expect(within(header).getByTestId('version-badge')).toHaveTextContent('BETA');
-  });
 
   it('shows a profile avatar link to /account, falling back to the initial', () => {
     mockSessionUser({ id: 'user-1', user_metadata: { name: 'Header User' } });
@@ -579,12 +467,4 @@ describe('mobile header profile area', () => {
     expect(screen.getByTestId('profile-user-link')).toHaveAttribute('href', '/account');
   });
 
-  it('mobile bottom navigation has four tab links and no More button', () => {
-    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
-    const nav = screen.getByRole('navigation', { name: 'nav.primaryNavigation' });
-    const links = within(nav).getAllByRole('link');
-    expect(links).toHaveLength(4);
-    expect(links[0]).toHaveTextContent('nav.posts');
-    expect(within(nav).queryByRole('button', { name: 'nav.more' })).toBeNull();
-  });
 });

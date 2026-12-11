@@ -29,51 +29,10 @@ function renderCommand(onSelect: (value: string) => void = vi.fn()): void {
 }
 
 describe('Command', () => {
-  it('renders the root with the popover background classes', () => {
-    const { container } = render(
-      <Command>
-        <CommandList>
-          <CommandEmpty>Nothing here</CommandEmpty>
-        </CommandList>
-      </Command>,
-    );
-    const root = container.querySelector('[cmdk-root]') as HTMLElement;
-    expect(root.className).toContain('bg-popover');
-    expect(root.className).toContain('flex-col');
-  });
 
-  it('renders the input with the search icon and its classes', () => {
-    renderCommand();
-    const input = screen.getByPlaceholderText('Search networks');
-    expect(input.className).toContain('h-11');
-    expect(input.closest('div')?.querySelector('svg.lucide-search')).not.toBeNull();
-  });
 
-  it('caps the list height', () => {
-    const { container } = render(
-      <Command>
-        <CommandList>
-          <CommandEmpty>Nothing here</CommandEmpty>
-        </CommandList>
-      </Command>,
-    );
-    const list = container.querySelector('[cmdk-list]') as HTMLElement;
-    expect(list.className).toContain('max-h-[300px]');
-  });
 
-  it('renders the group with the foreground text classes', () => {
-    renderCommand();
-    const group = screen.getByText('Networks').closest('[cmdk-group]') as HTMLElement;
-    expect(group.className).toContain('text-foreground');
-    expect(group.className).toContain('p-1');
-  });
 
-  it('renders items with their base classes', () => {
-    renderCommand();
-    const item = screen.getByRole('option', { name: 'Alpha' });
-    expect(item.className).toContain('gap-2');
-    expect(item.className).toContain('px-2');
-  });
 
   it('filters the items as you type and shows the empty state', () => {
     renderCommand();

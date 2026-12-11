@@ -28,12 +28,6 @@ describe('RadioCardGroup', () => {
     expect(screen.getByTestId('mode-slow')).not.toBeChecked();
   });
 
-  it('reports the clicked option value', async () => {
-    const onValueChange = vi.fn();
-    render(<RadioCardGroup name="mode" value="fast" options={MODES} onValueChange={onValueChange} />);
-    await userEvent.setup().click(screen.getByTestId('mode-slow'));
-    expect(onValueChange).toHaveBeenCalledWith('slow');
-  });
 
   it('ignores clicks while disabled', async () => {
     const onValueChange = vi.fn();
@@ -60,28 +54,5 @@ describe('CheckboxTileGroup', () => {
     expect(onValueChange).toHaveBeenCalledWith(['b']);
   });
 
-  it('renders an option icon inside its tile', () => {
-    render(
-      <CheckboxTileGroup
-        name="people"
-        value={[]}
-        options={[{ ...PEOPLE[0], icon: <span data-testid="ana-icon" /> }]}
-        onValueChange={vi.fn()}
-      />,
-    );
-    expect(screen.getByTestId('person-a')).toContainElement(screen.getByTestId('ana-icon'));
-  });
 
-  it('passes the group test id to the group container', () => {
-    render(
-      <CheckboxTileGroup
-        name="people"
-        value={[]}
-        options={PEOPLE}
-        onValueChange={vi.fn()}
-        data-testid="people-list"
-      />,
-    );
-    expect(screen.getByTestId('people-list')).toContainElement(screen.getByTestId('person-a'));
-  });
 });

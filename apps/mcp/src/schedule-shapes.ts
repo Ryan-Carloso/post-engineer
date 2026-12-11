@@ -50,9 +50,10 @@ export const UpdateSlotTitleShape = {
   firstComment: z
     .string()
     .trim()
+    .min(1, 'firstComment cannot be cleared through this tool: pass a non-empty replacement.')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
     .optional()
-    .describe('The new first comment of a ready slot, posted on the post right after it publishes. An empty string removes it. Pass title, firstComment or both.'),
+    .describe('The new first comment of a ready slot, posted on the post right after it publishes. It cannot be cleared: pass a non-empty replacement. Pass title, firstComment or both.'),
 };
 
 export const UpdateSlotTitleSchema = z.object(UpdateSlotTitleShape).refine(
@@ -81,3 +82,20 @@ export const RetrySlotShape = {
 };
 
 export const RetrySlotSchema = z.object(RetrySlotShape);
+
+export const ReplaceSlotMediaShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The failed or expired slot whose media is gone or rejected. Only a failed or expired post can have its media replaced; the new media queues the slot again as ready.',
+    ),
+  uploadId: z
+    .string()
+    .min(1, 'uploadId is required')
+    .describe(
+      'The finished upload ID of the new video, returned by publish_video (create_upload then complete_upload). A 409 means the upload was already used by another slot.',
+    ),
+};
+
+export const ReplaceSlotMediaSchema = z.object(ReplaceSlotMediaShape);

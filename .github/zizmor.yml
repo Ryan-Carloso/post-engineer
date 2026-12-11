@@ -2,6 +2,7 @@ rules:
   dangerous-triggers:
     ignore:
       - main-ci-alert.yml
+      - cypress-screenshots.yml
   self-repository:
     disable: true
   adhoc-packages:

@@ -22,16 +22,16 @@ const COPY_COMPARISON_STATUSES = [
 
 interface NearDuplicateCopyInput {
   userId: string;
-  personaId: string | null;
+  personaId: string;
   title: string;
   description: string;
   excludeScheduleId?: string;
 }
 
-function readablePersona(auth: PersonaScopeContext, personaId: string | null): { personaId: string | null } | null {
-  if (personaId !== null && !isUuid(personaId)) return null;
+function readablePersona(auth: PersonaScopeContext, personaId: string): { personaId: string } | null {
+  if (!isUuid(personaId)) return null;
   if (!isScopedApiKey(auth)) return { personaId };
-  return personaId !== null && auth.personaIds.filter(isUuid).includes(personaId) ? { personaId } : null;
+  return auth.personaIds.filter(isUuid).includes(personaId) ? { personaId } : null;
 }
 
 function toCandidate(row: unknown): CopyCandidate | null {
@@ -54,13 +54,11 @@ function scheduleIdOf(row: unknown): string | null {
 async function loadRecentCopy(
   supabase: SupabaseClient,
   userId: string,
-  personaId: string | null,
+  personaId: string,
   excludeScheduleId?: string,
 ): Promise<CopyCandidate[]> {
   const schedules = supabase.from('schedules').select('id').eq('user_id', userId);
-  const { data: scheduleRows, error: schedulesError } = await (personaId === null
-    ? schedules.is('persona_id', null)
-    : schedules.eq('persona_id', personaId))
+  const { data: scheduleRows, error: schedulesError } = await schedules.eq('persona_id', personaId)
     .order('created_at', { ascending: false })
     .order('id', { ascending: false })
     .limit(NEAR_DUPLICATE_COPY_RECENT_POSTS);

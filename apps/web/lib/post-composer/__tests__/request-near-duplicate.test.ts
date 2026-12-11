@@ -13,7 +13,7 @@ const PLAN: SubmissionPlan = {
   tags: ['vlog'],
   privacyStatus: 'public',
   firstComment: null,
-  personaId: null,
+  personaId: 'persona-1',
   pinterestBoardId: null,
   schedule: null,
 };

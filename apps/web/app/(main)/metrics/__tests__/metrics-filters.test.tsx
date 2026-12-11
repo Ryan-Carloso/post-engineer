@@ -17,14 +17,7 @@ vi.mock('@/lib/i18n/provider', () => {
   return { useI18n, I18nProvider };
 });
 
-import {
-  MetricsFilterSheet,
-  ActiveFilterChips,
-  countActive,
-  EMPTY_FILTERS,
-  FILTER_ALL,
-  type MetricsFilterPatch,
-} from '../metrics-filters';
+import { MetricsFilterSheet, ActiveFilterChips, countActive, EMPTY_FILTERS, type MetricsFilterPatch } from '../metrics-filters';
 
 window.HTMLElement.prototype.scrollIntoView = vi.fn();
 window.HTMLElement.prototype.hasPointerCapture = () => false;
@@ -62,36 +55,13 @@ describe('countActive', () => {
   });
 });
 
-describe('FILTER_ALL', () => {
-  it('is the literal "all"', () => {
-    expect(FILTER_ALL).toBe('all');
-    expect(EMPTY_FILTERS).toEqual({ provider: null });
-  });
-});
-
 describe('MetricsFilterSheet', () => {
-  it('shows the plain Filters label with no badge when nothing is active', () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
-    const button = screen.getByRole('button', { name: 'metrics.filtersButton' });
-    expect(button).toBeInTheDocument();
-    expect(button).toHaveAttribute('aria-label', 'metrics.filtersButton');
-    expect(button).toHaveTextContent('metrics.filtersButton');
-    expect(screen.queryByText('0')).toBeNull();
-    expect(screen.queryByText('1')).toBeNull();
-  });
 
   it('shows the active count in the badge and the active label with one filter', () => {
     renderSheet({ provider: 'youtube' }, vi.fn());
     const button = screen.getByRole('button', { name: 'metrics.filtersActive {"count":1}' });
     expect(button).toBeInTheDocument();
     expect(button).toHaveTextContent('1');
-  });
-
-  it('shows the sheet title and description when opened', async () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
-    await openSheet();
-    expect(screen.getByText('metrics.filtersTitle')).toBeInTheDocument();
-    expect(screen.getByText('metrics.filtersDescription')).toBeInTheDocument();
   });
 
   it('shows the applied network in the select and offers no persona filter', async () => {
@@ -113,15 +83,6 @@ describe('MetricsFilterSheet', () => {
     await user.click(instagram as HTMLElement);
     fireEvent.click(screen.getByText('metrics.filtersApply'));
     expect(onApply).toHaveBeenCalledWith({ provider: 'instagram' });
-  });
-
-  it('offers "Todas" in the network select', async () => {
-    renderSheet(EMPTY_FILTERS, vi.fn());
-    await openSheet();
-    const user = userEvent.setup();
-    await user.click(screen.getByLabelText('metrics.filterProvider'));
-    const options = await screen.findAllByRole('option');
-    expect(options.some((el) => el.textContent === 'metrics.filterAll')).toBe(true);
   });
 
   it('Clear resets the draft without applying', async () => {

@@ -121,6 +121,27 @@ describe('buildExistingMediaForm', () => {
     const form = buildExistingMediaForm('youtube', BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4');
     expect(form.has('firstComment')).toBe(false);
   });
+
+  it.each(['instagram', 'threads', 'facebook'] as const)('sends %s by stored reference without a file', (provider) => {
+    const form = buildExistingMediaForm(provider, BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4', null, {
+      bucket: 'videos',
+      path: 'user-1/direct-uploads/up-1.mp4',
+    });
+    expect(form.get('storedMediaPath')).toBe('user-1/direct-uploads/up-1.mp4');
+    expect(form.get('storedMediaBucket')).toBe('videos');
+    expect(form.get('storedMediaKind')).toBe('video');
+    expect(form.get('file')).toBeNull();
+    expect(form.get('video')).toBeNull();
+  });
+
+  it('ignores the stored reference for a byte provider', () => {
+    const form = buildExistingMediaForm('youtube', BASE_FIELDS, Buffer.from([1, 2]), 'video/mp4', null, {
+      bucket: 'videos',
+      path: 'user-1/direct-uploads/up-1.mp4',
+    });
+    expect(form.get('video')).toBeInstanceOf(File);
+    expect(form.get('storedMediaPath')).toBeNull();
+  });
 });
 
 describe('buildExistingMediaForm thumbnail', () => {

@@ -36,16 +36,25 @@ vi.mock('@/lib/videos/signed-upload', () => {
     createSupabaseVideoUploadStore: vi.fn(() => ({})),
   };
 });
-vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({})) }));
+vi.mock('@/lib/supabase/service', () => ({
+  createSupabaseServiceClient: vi.fn(() => ({
+    from: (table: string) =>
+      table === 'personas'
+        ? { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: '33333333-3333-4333-8333-333333333333' }, error: null }) }) }) }) }
+        : { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) },
+  })),
+}));
 vi.mock('@/lib/videos/upload-slot-reference', () => ({ assertUploadNotScheduled: vi.fn(async () => undefined) }));
 vi.mock('@/lib/videos/publish-uploaded', async () => {
   const { ValidationError } = await import('@/lib/errors');
   const { VideoUploadError } = await import('@/lib/videos/signed-upload');
   return {
-    parsePublishBody: vi.fn((body: { uploadId?: string; provider?: string; accountIds?: string[]; caption?: string }) => {
+    parsePublishBody: vi.fn((body: { personaId?: string; uploadId?: string; provider?: string; accountIds?: string[]; caption?: string; firstComment?: string }) => {
+      if (body.personaId === undefined || body.personaId.trim() === '') throw new ValidationError('personaId is required: publish under a persona.', 'personaId');
+      if (body.provider === 'instagram' && (body.firstComment === undefined || body.firstComment.trim() === '')) throw new ValidationError('firstComment is required: the selected network posts a first comment.', 'firstComment');
       if (body.uploadId === 'bad-id') throw new ValidationError('uploadId must be the id returned by the signed-upload mint step.', 'uploadId');
       if (body.caption === undefined && body.provider === 'instagram') throw new ValidationError('Caption is required', 'caption');
-      return { uploadId: body.uploadId, provider: body.provider, accountIds: body.accountIds, caption: body.caption };
+      return { personaId: body.personaId, uploadId: body.uploadId, provider: body.provider, accountIds: body.accountIds, caption: body.caption, firstComment: body.firstComment };
     }),
     publishUploadedVideo: vi.fn(async (_s: unknown, _st: unknown, _u: string, input: { uploadId: string }) => {
       if (input.uploadId === '99999999-9999-4999-8999-999999999999') {
@@ -65,7 +74,6 @@ vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn(
 
 import { POST } from '../route';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { applyRateLimit } from '@/lib/rate-limit';
 import { publishUploadedVideo } from '@/lib/videos/publish-uploaded';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
@@ -73,12 +81,13 @@ import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import { assertAccessActive } from '@/lib/access';
 
 const UPLOAD_ID = '11111111-1111-4111-8111-111111111111';
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 
-function jsonRequest(body: unknown): Request {
+function jsonRequest(body: Record<string, unknown>): Request {
   return new Request('https://post-engineer.com/api/videos/publish-by-id', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify(body),
+    body: JSON.stringify({ personaId: PERSONA_ID, firstComment: 'Link in bio', ...body }),
   });
 }
 
@@ -135,6 +144,16 @@ describe('POST /api/videos/publish-by-id', () => {
     expect(vi.mocked(publishUploadedVideo)).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['personaId', { personaId: undefined }],
+    ['firstComment', { firstComment: undefined }],
+  ])('answers 400 naming %s and publishes nothing when it is missing', async (field, overrides) => {
+    const response = await POST(jsonRequest({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi', ...overrides }));
+    expect(response.status).toBe(400);
+    expect(await response.json()).toMatchObject({ field });
+    expect(vi.mocked(publishUploadedVideo)).not.toHaveBeenCalled();
+  });
+
   it('rejects unauthenticated callers', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValueOnce({
       auth: null,
@@ -158,19 +177,16 @@ describe('POST /api/videos/publish-by-id', () => {
     expect(vi.mocked(publishUploadedVideo)).not.toHaveBeenCalled();
   });
 
-  it('returns 403 for an API key with no persona permission rows', async () => {
+  it('returns 403 for an API key call without a key id', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValueOnce({
-      auth: { userId: 'user-uuid-1', accessToken: 'token', isApiKey: true, keyId: 'key-1', approvalMode: 'yolo' },
+      auth: { userId: 'user-uuid-1', accessToken: 'token', isApiKey: true, approvalMode: 'yolo' },
       error: null,
-    } as never);
-    vi.mocked(createSupabaseServiceClient).mockReturnValueOnce({
-      from: () => ({ select: () => ({ eq: async () => ({ data: [], error: null }) }) }),
     } as never);
     const response = await POST(
       jsonRequest({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' }),
     );
     expect(response.status).toBe(403);
-    expect(((await response.json()) as Record<string, unknown>).error).toBe('API key has no persona permissions.');
+    expect(((await response.json()) as Record<string, unknown>).error).toBe('API key is required.');
     expect(vi.mocked(publishUploadedVideo)).not.toHaveBeenCalled();
   });
 

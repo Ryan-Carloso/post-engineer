@@ -5,7 +5,7 @@ import type { PublishExistingInput, PublishExistingResult, PublishExistingWarnin
 import { publishExisting } from './client-publish-existing.js';
 import { readLocalImage } from './local-image.js';
 import { ApiError, getErrorMessage } from './errors.js';
-import { IMAGE_PROVIDERS, isImageProvider, type SocialProvider as Provider } from './contracts/providers.js';
+import { COMMENT_PROVIDERS, IMAGE_PROVIDERS, isImageProvider, type SocialProvider as Provider } from './contracts/providers.js';
 import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
@@ -45,6 +45,9 @@ async function resolveTargets(
   client: PostEngineerClient,
   args: PublishExistingArgs,
 ): Promise<Resolved<{ accounts: Map<Provider, string[]>; note: string }>> {
+  if (!args.personaId) {
+    return { kind: 'response', response: failure('personaId is required: publish under a persona.') };
+  }
   const accounts = new Map<Provider, string[]>();
   const notes: string[] = [];
   if (args.accounts !== undefined) {
@@ -58,9 +61,6 @@ async function resolveTargets(
       notes.push(`account "${ref}" → ${provider} ${outcome.value.id}`);
     }
     return { kind: 'ok', value: { accounts, note: notes.join('; ') } };
-  }
-  if (args.personaId === undefined) {
-    return { kind: 'response', response: failure('say where to publish: pass accounts (names or ids from accounts (action: list)), or a persona with bound publishing accounts.') };
   }
   let bound: Map<Provider, string[]>;
   try {
@@ -186,6 +186,12 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
     const targets = await resolveTargets(client, input);
     if (targets.kind === 'response') return targets.response;
     const providers = [...targets.value.accounts.keys()];
+    if (
+      (input.firstComment === undefined || input.firstComment.trim() === '') &&
+      providers.some((provider) => (COMMENT_PROVIDERS as readonly string[]).includes(provider))
+    ) {
+      return failure('firstComment is required: the target networks post a first comment.');
+    }
     const videoOnly = providers.filter((provider) => !isImageProvider(provider));
     if (input.mediaKind === 'image' && videoOnly.length > 0) {
       return failure(`images go to ${IMAGE_PROVIDERS.join(', ')} only; drop the ${videoOnly.join(', ')} account(s).`);

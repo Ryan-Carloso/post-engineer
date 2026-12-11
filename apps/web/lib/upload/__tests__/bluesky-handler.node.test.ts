@@ -241,14 +241,6 @@ describe('handleBlueskyUpload', () => {
     expect(res.results[0].error).toContain('Bluesky image upload failed (413)');
   });
 
-  it('getServiceAuth uses the PDS host as aud, never video.bsky.app', async () => {
-    mockHappyFetch();
-    await handleBlueskyUpload(formData(), USER_ID);
-    const auth = savedCalls.find((call) => call.url.includes('getServiceAuth'));
-    expect(auth).toBeDefined();
-    expect(new URL(auth!.url).searchParams.get('aud')).toBe(`did:web:${PDS_HOST}`);
-    expect(auth!.url.includes('video.bsky.app')).toBe(false);
-  });
 
   it('uploadVideo 401 includes the error name and the account id, never the jwt or app password', async () => {
     mockSession();

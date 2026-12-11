@@ -5,8 +5,9 @@ Reads the PR diff and the list of changed files and reports:
 1. FAIL — duplicate migration numbers in supabase/migrations/
    (a collision like 009 happened for real and broke a rebase).
 2. WARN — production files changed with no test file changed in the same PR
-   (heuristic: paths containing /app/, /lib/ or /src/
-   without any changed counterpart in __tests__, test/, *.test.*, *.cy.ts).
+   (heuristic: paths containing /app/, /lib/, /src/, .github/scripts/ or
+   .github/workflows/ without any changed counterpart in __tests__, test/,
+   tests/, *.test.*, *.cy.ts).
 3. FAIL — added diff lines containing obvious secret material
    (sk-, ghp_, xox[baprs]-, AKIA, AIza, private key blocks, ...).
    Complements secrets-hygiene (which scans tracked files) with a scan of
@@ -31,8 +32,8 @@ from pathlib import Path
 
 MIGRATION_RE = re.compile(r"^(\d+)[_-]")
 
-PROD_HINTS = ("/app/", "/lib/", "/src/")
-TEST_HINTS = ("__tests__", "/test/", ".test.", ".spec.", ".cy.ts", "__mocks__")
+PROD_HINTS = ("/app/", "/lib/", "/src/", ".github/scripts/", ".github/workflows/")
+TEST_HINTS = ("__tests__", "/test/", "/tests/", ".test.", ".spec.", ".cy.ts", "__mocks__")
 
 SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"sk-[A-Za-z0-9]{20,}"), "OpenAI-style sk- key"),

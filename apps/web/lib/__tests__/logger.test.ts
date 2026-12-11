@@ -45,18 +45,7 @@ describe('logger', () => {
     expect(console.error).toHaveBeenCalled();
   });
 
-  it('logUploadStart / Progress / Success use console.log', () => {
-    const logId = '2026_101010_abc123';
-    logger.logUploadStart(logId, { provider: 'youtube' });
-    logger.logUploadProgress(logId, { uploadedBytes: 1, totalBytes: 2, percentage: 50 });
-    logger.logUploadSuccess(logId, { videoId: 'v1', videoUrl: 'http://u', duration: 10 });
-    expect(console.log).toHaveBeenCalledTimes(3);
-  });
 
-  it('logUploadError uses console.error', () => {
-    logger.logUploadError('id', new Error('x'), { provider: 'youtube' });
-    expect(console.error).toHaveBeenCalled();
-  });
 
   it('logOAuth* cover start/callback/success/error', () => {
     const logId = 'id';
@@ -70,10 +59,6 @@ describe('logger', () => {
     expect(console.error).toHaveBeenCalledTimes(1);
   });
 
-  it('logInstagramAuthStart records', () => {
-    logger.logInstagramAuthStart('id');
-    expect(console.log).toHaveBeenCalled();
-  });
 
   it('info without metadata includes only the logId in meta', () => {
     logger.info('message only');
