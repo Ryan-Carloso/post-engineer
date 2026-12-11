@@ -5,9 +5,11 @@ vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 
 import { logger } from '@/lib/logger';
 import { failedOutcomes, failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
+import { DISPATCH_HOPS_EXHAUSTED_MESSAGE } from '@/lib/publisher/outcomes';
 import type { PublishFn } from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { PublisherStore } from '@/lib/publisher/store-types';
+import type { PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { MP4_BYTES, NOW, PERSONA_ID, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
@@ -19,13 +21,13 @@ function rejected(status: number, errorCode: string, error: string): PublishCont
   return { ok: false, status, errorCode: errorCode as never, error, cause: new Error(error) };
 }
 
-function build(publish: PublishFn, storeOverrides: Partial<PublisherStore> = {}) {
+function build(publish: PublishFn, storeOverrides: Partial<PublisherStore> = {}, clock: () => Date = () => NOW) {
   const store = makeStore(storeOverrides);
   const events: Array<[string, Record<string, unknown>]> = [];
   const deps: PublishSlotDeps = {
     store,
     publish,
-    clock: () => NOW,
+    clock,
     track: (event, properties) => {
       events.push([event, properties]);
     },
@@ -41,12 +43,13 @@ function build(publish: PublishFn, storeOverrides: Partial<PublisherStore> = {})
 const publishedOk = (): PublishFn => vi.fn(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }]));
 const eventNames = (events: Array<[string, unknown]>): string[] => events.map(([name]) => name);
 
-function twoProviders() {
+function twoProviders(overrides: Partial<PublishSlot> = {}) {
   return makeSlot({
     schedule: makeSchedule({
       providers: ['youtube', 'bluesky'],
       accountIds: { ...emptyAccountIds(), youtube: ['yt-1'], bluesky: ['bs-1'] },
     }),
+    ...overrides,
   });
 }
 
@@ -362,7 +365,7 @@ describe('publishSlot', () => {
     expect(store.updates[0]).toMatchObject({ status: 'failed', error: 'slot has no video description: the agent must send one' });
   });
 
-  it('leaves the slot for a quick retry when the binding read fails', async () => {
+  it('leaves the slot for a quick retry, and counts an attempt, when the binding read fails', async () => {
     const { deps, store, events } = build(vi.fn<PublishFn>(), {
       personaBoundAccounts: vi.fn(async () => {
         throw new Error('db down');
@@ -370,12 +373,38 @@ describe('publishSlot', () => {
     });
     const published = await publishSlot(deps, makeSlot());
     expect(published).toBe(false);
-    expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z' }]);
+    expect(store.updates).toEqual([{ publish_not_before: '2026-11-27T12:01:00.000Z', publish_attempts: 1 }]);
     expect(events).toEqual([]);
     expect(logger.warn).toHaveBeenCalledWith('[publisher] binding read failed, leaving the slot for the next tick', {
       slotId: SLOT_ID,
+      attempts: 1,
       reason: 'db down',
     });
+  });
+
+  it('fails the slot after the third binding retry instead of deferring it forever', async () => {
+    const { deps, store } = build(vi.fn<PublishFn>(), {
+      personaBoundAccounts: vi.fn(async () => {
+        throw new Error('db down');
+      }),
+    });
+    const deferredAttempts: number[] = [];
+    for (const attempts of [0, 1, 2]) {
+      const deferred = await publishSlot(deps, makeSlot({ attempts }));
+      expect(deferred).toBe(false);
+      deferredAttempts.push(store.updates.at(-1)!.publish_attempts as number);
+    }
+    expect(deferredAttempts).toEqual([1, 2, 3]);
+
+    await publishSlot(deps, makeSlot({ attempts: 3 }));
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      publish_attempts: 4,
+      error: "the persona's bound accounts could not be read after 3 retries: db down",
+    });
+    expect(deps.mailFailed).toHaveBeenCalledWith(
+      expect.objectContaining({ reason: "the persona's bound accounts could not be read after 3 retries: db down" }),
+    );
   });
 
   it('skips the binding read for a slot without a persona but still checks the plan', async () => {
@@ -555,6 +584,74 @@ describe('publishSlot', () => {
     const { deps } = build(publishedOk());
     await publishSlot(deps, makeSlot());
     expect(deps.mailThumbnail).not.toHaveBeenCalled();
+  });
+
+  it('continues the slot when the work budget runs out with accounts pending, without spending an attempt', async () => {
+    let now = new Date(NOW);
+    const publish = vi.fn<PublishFn>(async () => {
+      now = new Date(now.getTime() + 240_000);
+      return completed([{ accountId: 'bs-1', success: true, postId: 'p1' }]);
+    });
+    const { deps, store } = build(publish, {}, () => now);
+    const published = await publishSlot({ ...deps, workBudgetMs: 240_000 }, twoProviders());
+
+    expect(published).toBe(false);
+    expect(vi.mocked(publish).mock.calls.map(([input]) => input.provider)).toEqual(['bluesky']);
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'publishing',
+      publish_not_before: now.toISOString(),
+      publish_attempts: 1,
+    });
+    const outcomes = store.updates.at(-1)!.publish_outcomes as Array<{ provider: string; status: string }>;
+    expect(outcomes).toEqual([expect.objectContaining({ provider: 'bluesky', status: 'published' })]);
+    expect(deps.mailFailed).not.toHaveBeenCalled();
+  });
+
+  it('never re-publishes an account that already published when the slot continues', async () => {
+    let now = new Date(NOW);
+    const publish = vi.fn<PublishFn>(async (input) => {
+      if (input.provider === 'bluesky') {
+        now = new Date(now.getTime() + 240_000);
+        return completed([{ accountId: 'bs-1', success: true, postId: 'p1' }]);
+      }
+      return completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }]);
+    });
+    const { deps, store } = build(publish, {}, () => now);
+    const slot = twoProviders();
+    await publishSlot({ ...deps, workBudgetMs: 240_000 }, slot);
+    const continued = store.updates.at(-1)!.publish_outcomes as never;
+
+    const nextNow = new Date(now);
+    const second = build(publish, {}, () => nextNow);
+    await publishSlot({ ...second.deps, workBudgetMs: 240_000 }, { ...slot, outcomes: continued, resumed: true });
+
+    expect(vi.mocked(publish).mock.calls.map(([input]) => input.provider)).toEqual(['bluesky', 'youtube']);
+  });
+
+  it('fails the accounts still pending after the twelfth continuation instead of setting a thirteenth alarm', async () => {
+    let now = new Date(NOW);
+    const publish = vi.fn<PublishFn>(async () => {
+      now = new Date(now.getTime() + 240_000);
+      return completed([{ accountId: 'bs-1', success: true, postId: 'p1' }]);
+    });
+    const continuations: number[] = [];
+    for (let hops = 0; hops < 12; hops += 1) {
+      const clocked = build(publish, {}, () => now);
+      await publishSlot({ ...clocked.deps, workBudgetMs: 240_000 }, twoProviders({ dispatchHops: hops }));
+      const last = clocked.store.updates.at(-1)!;
+      expect(last).toMatchObject({ status: 'publishing', publish_not_before: now.toISOString() });
+      continuations.push(hops);
+    }
+    expect(continuations).toHaveLength(12);
+
+    const final = build(publish, {}, () => now);
+    await publishSlot({ ...final.deps, workBudgetMs: 240_000 }, twoProviders({ dispatchHops: 12 }));
+    expect(final.store.updates.at(-1)).toMatchObject({
+      status: 'failed',
+      error: DISPATCH_HOPS_EXHAUSTED_MESSAGE,
+      publish_not_before: null,
+    });
+    expect(final.store.updates.some((update) => update.publish_not_before === now.toISOString())).toBe(false);
   });
 
   it('sends the slot first comment through to the publish form', async () => {

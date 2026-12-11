@@ -53,6 +53,7 @@ export interface PublishSlot {
   scriptId?: string;
   outcomes: AccountOutcome[];
   attempts: number;
+  dispatchHops?: number;
   resumed: boolean;
   schedule: PublishSchedule;
 }
@@ -179,6 +180,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     ...(optionalString(raw.slot_at) === null ? {} : { slotAt: optionalString(raw.slot_at) }),
     outcomes: loadOutcomes(raw.publish_outcomes),
     attempts: typeof raw.publish_attempts === 'number' ? raw.publish_attempts : 0,
+    ...(typeof raw.dispatch_hops === 'number' ? { dispatchHops: raw.dispatch_hops } : {}),
     resumed: raw.resumed === true,
     schedule,
   };

@@ -4,8 +4,13 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
-import { PUBLISH_CALL_TIMEOUT_MS } from '@/lib/publisher/constants';
-import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
+import { PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
+import {
+  publishSlotAccounts,
+  type PublishFn,
+  type PublishWait,
+  type SlotMedia,
+} from '@/lib/publisher/publish-accounts';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
@@ -39,6 +44,28 @@ function setup(slot: PublishSlot, publish: PublishFn, thumbnail?: ResolvedThumbn
       logId: 'log-1',
     });
   return { run, persisted };
+}
+
+function runWithWait(slot: PublishSlot, publish: PublishFn, wait: PublishWait) {
+  const persisted: Array<{ outcomes: AccountOutcome[]; fields: Record<string, unknown> }> = [];
+  const run = publishSlotAccounts({
+    slot,
+    media: MEDIA,
+    title: 'Porto in one minute',
+    description: 'A short guide',
+    publish,
+    persistOutcomes: async (outcomes, fields) => {
+      persisted.push({ outcomes: JSON.parse(JSON.stringify(outcomes)), fields });
+    },
+    clock: () => NOW,
+    logId: 'log-1',
+    wait,
+  });
+  return { run, persisted };
+}
+
+function invocationWait(signal: AbortSignal): PublishWait {
+  return { signal, deadline: new Date(NOW.getTime() + WAKEUP_WORK_BUDGET_MS) };
 }
 
 function twoYoutubeAccounts(overrides: Partial<PublishSlot> = {}): PublishSlot {
@@ -289,11 +316,49 @@ describe('publishSlotAccounts', () => {
       ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
       code: 'publish_in_progress',
       retryAt: '2026-11-27T11:00:00.000Z',
-      inProgressWaitSeconds: 1740,
+      inProgressWaitSeconds: 1860,
     };
     const result = await setup(makeSlot({ outcomes: [previous], resumed: true }), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true });
     expect(result.newUserNotices[0]).toContain('may already have published');
+  });
+
+  it('a provider call that hangs is cut at the invocation deadline and keeps its attempt', async () => {
+    vi.useFakeTimers();
+    try {
+      const publish = vi.fn<PublishFn>(() => new Promise<PublishContentResult>(() => undefined));
+      const { run, persisted } = runWithWait(makeSlot(), publish, invocationWait(AbortSignal.timeout(WAKEUP_CALL_DEADLINE_MS)));
+      await vi.advanceTimersByTimeAsync(WAKEUP_CALL_DEADLINE_MS);
+      const result = await run;
+
+      expect(result.budgetExhausted).toBe(true);
+      expect(result.outcomes[0]).toMatchObject({ status: 'retrying', attempts: 0, retryAt: NOW.toISOString() });
+      expect(persisted.at(-1)!.fields).toMatchObject({ publish_attempts: 0 });
+      expect(logger.warn).toHaveBeenCalledWith(
+        '[publisher] the invocation deadline cut a provider call short; the account continues in the next hop',
+        { slotId: SLOT_ID, provider: 'youtube' },
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a provider call aborted by the invocation signal does not spend an attempt', async () => {
+    const controller = new AbortController();
+    const publish = vi.fn<PublishFn>(
+      (input) =>
+        new Promise<PublishContentResult>((_resolve, reject) => {
+          input.waits?.signal?.addEventListener('abort', () => reject(new Error('The operation was aborted')));
+        }),
+    );
+    const { run } = runWithWait(makeSlot(), publish, invocationWait(controller.signal));
+    await vi.waitFor(() => expect(publish).toHaveBeenCalled());
+    controller.abort();
+    const result = await run;
+
+    expect(result.budgetExhausted).toBe(true);
+    expect(result.outcomes[0]).toMatchObject({ status: 'retrying', attempts: 0, retryAt: NOW.toISOString() });
+    expect(result.anyRetrying).toBe(true);
   });
 
   it('an unlabeled rejection applies to every pending account', async () => {

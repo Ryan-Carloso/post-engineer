@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
@@ -39,7 +40,10 @@ interface FacebookScheduleInput {
   caption: string;
   publishAt: Date;
   now: Date;
+  signal?: AbortSignal;
 }
+
+const SCHEDULE_REQUEST_TIMEOUT_MS = 30_000;
 
 function scheduledFields(input: FacebookScheduleInput, kind: FacebookScheduledKind, seconds: number): Record<string, string> {
   const fields: Record<string, string> = { published: 'false', scheduled_publish_time: String(seconds) };
@@ -73,6 +77,7 @@ async function scheduleFacebookPost(input: FacebookScheduleInput): Promise<strin
       Authorization: `Bearer ${input.pageAccessToken}`,
     },
     body: new URLSearchParams(scheduledFields(input, kind, params.value.scheduled_publish_time)).toString(),
+    signal: withCallSignal(input.signal, SCHEDULE_REQUEST_TIMEOUT_MS),
   });
   const body: unknown = await response.json().catch(() => null);
   if (!response.ok) throw new Error(`Facebook refused the scheduled post (HTTP ${response.status})`);
@@ -134,6 +139,7 @@ interface FacebookAccountInput {
   accountId: string;
   media: { kind: 'video' | 'image'; url: string };
   ownerUserId: string;
+  signal?: AbortSignal;
 }
 
 async function publishFacebookAccount(input: FacebookAccountInput): Promise<FacebookAccountResult> {
@@ -153,6 +159,7 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
       caption: form.caption,
       publishAt: form.publishAt,
       now: new Date(),
+      signal: input.signal,
     });
     await touchSocialAccount(supabase, ownerUserId, 'facebook', accountId);
     return { accountId, success: true, postId: scheduledId };
@@ -163,6 +170,7 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     media,
     description: form.caption,
     aiLabel: form.aiLabel,
+    signal: input.signal,
     onPermalinkError: (error) => logger.warn('upload-content/facebook: permalink read failed', { accountId, error: String(error) }),
     onAiLabelError: (error) => logger.error('upload-content/facebook: AI label edit failed; the post is live without the AI disclosure', error, { accountId }),
   });
@@ -182,6 +190,7 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
 export async function handleFacebookUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<FacebookUploadResponse> {
   const read = readFacebookForm(formData);
   if (!read.ok) return rejected(read.error);
@@ -206,7 +215,7 @@ export async function handleFacebookUpload(
   const results: FacebookAccountResult[] = [];
   for (const accountId of form.accountIds) {
     try {
-      results.push(await publishFacebookAccount({ form, accountId, media, ownerUserId }));
+      results.push(await publishFacebookAccount({ form, accountId, media, ownerUserId, signal }));
     } catch (error) {
       reportAccountUnauthorized('facebook', accountId, ownerUserId, error);
       results.push(accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')));

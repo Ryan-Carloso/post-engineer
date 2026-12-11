@@ -54,6 +54,7 @@ interface BlueskyPostRecord {
 export async function handleBlueskyUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<BlueskyUploadResponse> {
   const dids = getAccountIdsFromFormData(formData, 'did');
   const firstComment = readFirstCommentField(formData);
@@ -119,6 +120,7 @@ export async function handleBlueskyUpload(
         buffer,
         mimeType: image !== null ? image.contentType : rawFile.type || 'video/mp4',
         kind: image !== null ? 'image' : 'video',
+        signal,
       });
 
       await touchSocialAccount(supabase, ownerUserId, 'bluesky', did);
@@ -145,12 +147,13 @@ export async function handleBlueskyUpload(
   return { success: results.some((result) => result.success), results };
 }
 
-async function getServiceToken(accessJwt: string, pdsHost: string): Promise<string> {
+async function getServiceToken(accessJwt: string, pdsHost: string, signal?: AbortSignal): Promise<string> {
   const url = new URL(`${BSKY_SERVICE}/xrpc/com.atproto.server.getServiceAuth`);
   url.searchParams.set('aud', `did:web:${pdsHost}`);
   url.searchParams.set('lxm', 'com.atproto.repo.uploadBlob');
   const response = await outboundFetch(url, {
     headers: { Authorization: `Bearer ${accessJwt}` },
+    ...(signal === undefined ? {} : { signal }),
   });
   if (!response.ok) {
     throw new Error(`Bluesky service auth failed (${response.status})`);
@@ -167,9 +170,10 @@ async function uploadVideoBlob(
     buffer: Buffer;
     mimeType: string;
     filename: string;
+    signal?: AbortSignal;
   },
 ): Promise<unknown> {
-  const serviceToken = await getServiceToken(args.accessJwt, args.pdsHost);
+  const serviceToken = await getServiceToken(args.accessJwt, args.pdsHost, args.signal);
 
   const uploadUrl = new URL(`${VIDEO_SERVICE}/xrpc/app.bsky.video.uploadVideo`);
   uploadUrl.searchParams.set('did', args.did);
@@ -183,6 +187,7 @@ async function uploadVideoBlob(
       'Content-Length': String(args.buffer.length),
     },
     body: new Uint8Array(args.buffer),
+    ...(args.signal === undefined ? {} : { signal: args.signal }),
   }, OUTBOUND_UPLOAD_TIMEOUT_MS);
 
   const uploadBody = (await uploadResponse.json().catch(() => ({}))) as {
@@ -218,7 +223,12 @@ async function uploadVideoBlob(
   throw new Error('Bluesky video processing timed out');
 }
 
-async function uploadImageBlob(accessJwt: string, buffer: Buffer, mimeType: string): Promise<unknown> {
+async function uploadImageBlob(
+  accessJwt: string,
+  buffer: Buffer,
+  mimeType: string,
+  signal?: AbortSignal,
+): Promise<unknown> {
   const response = await outboundFetch(`${BSKY_SERVICE}/xrpc/com.atproto.repo.uploadBlob`, {
     method: 'POST',
     headers: {
@@ -227,6 +237,7 @@ async function uploadImageBlob(accessJwt: string, buffer: Buffer, mimeType: stri
       'Content-Length': String(buffer.length),
     },
     body: new Uint8Array(buffer),
+    ...(signal === undefined ? {} : { signal }),
   }, OUTBOUND_UPLOAD_TIMEOUT_MS);
   if (!response.ok) {
     throw new Error(`Bluesky image upload failed (${response.status})`);
@@ -246,6 +257,7 @@ async function publishToBluesky(args: {
   buffer: Buffer;
   mimeType: string;
   kind: 'video' | 'image';
+  signal?: AbortSignal;
 }): Promise<{ uri: string; cid: string; accessJwt: string; did: string }> {
   const session = await loginToBlueskySession(args.handle, args.appPassword);
   if (session.emailConfirmed === false) {
@@ -254,7 +266,9 @@ async function publishToBluesky(args: {
   const embed: BlueskyPostRecord['embed'] = args.kind === 'image'
     ? {
       $type: 'app.bsky.embed.images',
-      images: [{ alt: '', image: await uploadImageBlob(session.accessJwt, args.buffer, args.mimeType) }],
+      images: [
+        { alt: '', image: await uploadImageBlob(session.accessJwt, args.buffer, args.mimeType, args.signal) },
+      ],
     }
     : {
       $type: 'app.bsky.embed.video',
@@ -265,6 +279,7 @@ async function publishToBluesky(args: {
         buffer: args.buffer,
         mimeType: args.mimeType,
         filename: 'video.mp4',
+        ...(args.signal === undefined ? {} : { signal: args.signal }),
       }),
     };
 
@@ -288,6 +303,7 @@ async function publishToBluesky(args: {
       collection: 'app.bsky.feed.post',
       record,
     }),
+    ...(args.signal === undefined ? {} : { signal: args.signal }),
   });
   if (!postResponse.ok) {
     throw new Error(`Bluesky post failed (${postResponse.status})`);

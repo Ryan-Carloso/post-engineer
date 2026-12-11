@@ -12,6 +12,7 @@ import { isScheduledNative } from '@/lib/publisher/native-events';
 import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
 import {
   blankOutcome,
+  continueOutcome,
   exhaustOutcome,
   failOutcome,
   indexOutcomes,
@@ -196,7 +197,7 @@ function waitsFor(
   started: AccountOutcome[],
   persist: PersistOutcomes,
   outcomes: AccountOutcome[],
-): { call: PublishCall; hop: UploadHop } {
+): { call: PublishCall; hop: UploadHop; signal: AbortSignal } {
   const byAccount = new Map(started.map((outcome) => [outcome.accountId, outcome]));
   const states: Record<string, NonNullable<AccountOutcome['uploadState']>> = {};
   for (const outcome of started) if (outcome.uploadState !== undefined) states[outcome.accountId] = outcome.uploadState;
@@ -212,7 +213,12 @@ function waitsFor(
       },
     },
     hop: { deadline: wait.deadline, states },
+    signal: wait.signal,
   };
+}
+
+interface CallDeadlineExpired {
+  deadlineExpired: true;
 }
 
 function timedOut(limitMs: number): PublishContentRejected {
@@ -220,18 +226,26 @@ function timedOut(limitMs: number): PublishContentRejected {
   return { ok: false, status: 504, errorCode: 'transient', error, cause: new Error(error) };
 }
 
-function callLimitMs(input: PublishContentInput, now: Date): number {
+function callLimit(input: PublishContentInput, now: Date): { limitMs: number; invocationDeadline: boolean } {
   const deadline = input.waits?.hop?.deadline;
-  if (!(deadline instanceof Date)) return PUBLISH_CALL_TIMEOUT_MS;
+  if (!(deadline instanceof Date)) return { limitMs: PUBLISH_CALL_TIMEOUT_MS, invocationDeadline: false };
   const grace = WAKEUP_CALL_DEADLINE_MS - WAKEUP_WORK_BUDGET_MS;
-  return Math.max(1_000, deadline.getTime() + grace - now.getTime());
+  return { limitMs: Math.max(1_000, deadline.getTime() + grace - now.getTime()), invocationDeadline: true };
 }
 
-async function publishWithTimeout(publish: PublishFn, input: PublishContentInput, now: Date): Promise<PublishContentResult> {
+function deadlineExpired(result: PublishContentResult | CallDeadlineExpired): result is CallDeadlineExpired {
+  return 'deadlineExpired' in result;
+}
+
+async function publishWithTimeout(
+  publish: PublishFn,
+  input: PublishContentInput,
+  now: Date,
+): Promise<PublishContentResult | CallDeadlineExpired> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limitMs = callLimitMs(input, now);
-  const deadline = new Promise<PublishContentResult>((resolve) => {
-    timer = setTimeout(() => resolve(timedOut(limitMs)), limitMs);
+  const { limitMs, invocationDeadline } = callLimit(input, now);
+  const deadline = new Promise<PublishContentResult | CallDeadlineExpired>((resolve) => {
+    timer = setTimeout(() => resolve(invocationDeadline ? { deadlineExpired: true } : timedOut(limitMs)), limitMs);
   });
   try {
     return await Promise.race([publish(input), deadline]);
@@ -311,7 +325,12 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
   }
 }
 
-async function callProvider(round: ProviderRound, plan: ProviderPlan, form: FormData, started: AccountOutcome[]): Promise<PublishContentResult> {
+async function callProvider(
+  round: ProviderRound,
+  plan: ProviderPlan,
+  form: FormData,
+  started: AccountOutcome[],
+): Promise<PublishContentResult | CallDeadlineExpired> {
   const { slot, media, publish, logId, clock } = round;
   const waits = round.wait === undefined ? undefined : waitsFor(round.wait, started, round.persistOutcomes, slot.outcomes);
   const owner = slot.userId === null ? slot.schedule.userId : slot.userId;
@@ -326,7 +345,42 @@ async function callProvider(round: ProviderRound, plan: ProviderPlan, form: Form
   }, clock());
 }
 
-export async function runProviderRound(round: ProviderRound, provider: string): Promise<void> {
+function budgetSpent(round: ProviderRound): boolean {
+  if (round.wait === undefined) return false;
+  return round.clock().getTime() >= round.wait.deadline.getTime();
+}
+
+function deadlineRetry(
+  round: ProviderRound,
+  result?: PublishContentResult | CallDeadlineExpired,
+): boolean {
+  if (result !== undefined) {
+    if (deadlineExpired(result)) return true;
+    if (result.ok) return false;
+  }
+  return round.wait !== undefined && round.wait.signal.aborted;
+}
+
+async function noteCutCall(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<void> {
+  logger.warn('[publisher] the invocation deadline cut a provider call short; the account continues in the next hop', {
+    slotId: round.slot.id,
+    provider,
+  });
+  await noteDeadline(round, started);
+}
+
+function noteDeadline(round: ProviderRound, started: AccountOutcome[]): Promise<void> {
+  for (const outcome of started) continueOutcome(outcome, round.clock());
+  round.result.budgetExhausted = true;
+  return round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
+}
+
+interface RoundStart {
+  pending: string[];
+  nativePlan: NativePlan | null;
+}
+
+async function startRound(round: ProviderRound, provider: string): Promise<RoundStart | null> {
   const { slot, media, clock } = round;
   const nativePlan = round.native === undefined ? null : nativePlanOf(slot, provider, clock());
   const pending = pendingAccounts({
@@ -340,9 +394,47 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   });
   const settled = settleSeededOutcomes(slot.outcomes, provider, new Set(pending));
   if (settled && pending.length === 0) await round.persistOutcomes(slot.outcomes, {});
-  if (pending.length === 0) return;
+  if (pending.length === 0) return null;
+  if (budgetSpent(round)) {
+    round.result.budgetExhausted = true;
+    return null;
+  }
+  return { pending, nativePlan };
+}
 
-  const started = startAttempts({ slot, provider, pending, media, indexed: round.indexed, outcomes: slot.outcomes, legacySlot: round.legacySlot });
+async function noteCallFailure(
+  round: ProviderRound,
+  provider: string,
+  started: AccountOutcome[],
+  error: unknown,
+): Promise<void> {
+  if (deadlineRetry(round)) {
+    await noteDeadline(round, started);
+    return;
+  }
+  const message = errorMessageOf(error);
+  for (const outcome of started) failOutcome(outcome, message, null, round.clock());
+  round.result.providerFailures.push({ provider, status: null, message });
+  round.noteError(message);
+  logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
+  await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
+}
+
+export async function runProviderRound(round: ProviderRound, provider: string): Promise<void> {
+  const { slot, media, clock } = round;
+  const start = await startRound(round, provider);
+  if (start === null) return;
+  const nativePlan = start.nativePlan;
+
+  const started = startAttempts({
+    slot,
+    provider,
+    pending: start.pending,
+    media,
+    indexed: round.indexed,
+    outcomes: slot.outcomes,
+    legacySlot: round.legacySlot,
+  });
   if (started.length === 0) return;
 
   await round.persistOutcomes(slot.outcomes, {
@@ -357,16 +449,21 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
   const nativeTarget = nativeTargetFor(slot, nativePlan);
   if (nativeTarget !== undefined) form.append('publishAt', nativeTarget.publishAt.toISOString());
-  let publishResult: PublishContentResult;
+  let publishResult: PublishContentResult | CallDeadlineExpired;
   try {
     publishResult = await callProvider(round, plan, form, started);
   } catch (error) {
-    const message = errorMessageOf(error);
-    for (const outcome of started) failOutcome(outcome, message, null, clock());
-    round.result.providerFailures.push({ provider, status: null, message });
-    round.noteError(message);
-    logger.error('[publisher] publish call threw', error, { slotId: slot.id, provider });
-    await round.persistOutcomes(slot.outcomes, { publish_attempts: maxAttemptsOf(slot.outcomes) });
+    await noteCallFailure(round, provider, started, error);
+    return;
+  }
+
+  if (deadlineExpired(publishResult)) {
+    await noteCutCall(round, provider, started);
+    return;
+  }
+
+  if (!publishResult.ok && deadlineRetry(round)) {
+    await noteCutCall(round, provider, started);
     return;
   }
 

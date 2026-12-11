@@ -26,6 +26,7 @@ function rejected(error: string): RumbleUploadResponse {
 export async function handleRumbleUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<RumbleUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'rumbleAccountIds');
   const titleRaw = formData.get('title');
@@ -71,6 +72,7 @@ export async function handleRumbleUpload(
         video: new Blob([buffer], { type: contentType }),
         filename,
         contentType,
+        signal,
       });
 
       await touchSocialAccount(supabase, ownerUserId, 'rumble', accountId);
