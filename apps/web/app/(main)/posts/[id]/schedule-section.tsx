@@ -2,25 +2,7 @@
 
 import { useI18n } from '@/lib/i18n/provider';
 import type { ScheduledSlot, SlotDetailPayload } from '@/lib/api';
-
-function formatDateTime(value: string, locale: 'pt' | 'en', timeZone?: string | null): string {
-  const tag = locale === 'pt' ? 'pt-BR' : 'en-US';
-  if (timeZone) {
-    try {
-      return new Date(value).toLocaleString(tag, {
-        dateStyle: 'medium',
-        timeStyle: 'short',
-        timeZone,
-      });
-    } catch {
-      console.warn(`Ignoring invalid schedule timezone: ${timeZone}`);
-    }
-  }
-  return new Date(value).toLocaleString(tag, {
-    dateStyle: 'medium',
-    timeStyle: 'short',
-  });
-}
+import { formatDateTime } from '@/lib/format-datetime';
 
 export const ScheduleSection = ({
   slot,

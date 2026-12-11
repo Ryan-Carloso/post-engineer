@@ -3,7 +3,20 @@ import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 import { FirstCommentWarningSchema } from './first-comment.js';
 import { LiveCountSchema, MetricsRowSchema, METRICS_WINDOWS } from './metrics.js';
-import { SOCIAL_PROVIDERS } from './providers.js';
+import { NATIVE_PROVIDERS, SOCIAL_PROVIDERS } from './providers.js';
+
+const NATIVE_STATUSES = ['scheduled', 'out_of_sync', 'confirmed', 'cancelled', 'unknown'] as const;
+
+const NativeAccountSchema = z.object({
+  provider: z.enum(NATIVE_PROVIDERS),
+  accountId: z.string(),
+  accountLabel: z.string(),
+  status: z.enum(NATIVE_STATUSES),
+  publishAt: z.string(),
+  remoteUrl: z.string().nullable(),
+  outOfSyncReason: z.string().nullable(),
+  canResync: z.boolean(),
+});
 
 const PublishLinkSchema = z.object({
   provider: z.enum(SOCIAL_PROVIDERS),
@@ -111,6 +124,7 @@ export const SlotDetailSchema = z.object({
   metrics: PostMetricsSchema,
   dailyMetrics: PostDailyMetricsSchema.optional(),
   live: z.array(LiveCountSchema).optional(),
+  nativeAccounts: z.array(NativeAccountSchema).optional(),
 });
 
 export const GetPostResponseSchema = z.object({
@@ -122,6 +136,7 @@ export const GetPostResponseSchema = z.object({
   metrics: PostMetricsSchema,
   dailyMetrics: PostDailyMetricsSchema.optional(),
   live: z.array(LiveCountSchema).optional(),
+  nativeAccounts: z.array(NativeAccountSchema).optional(),
 });
 
 export const getPost = defineEndpoint({
