@@ -328,9 +328,6 @@
   "apps/web/lib/upload/bluesky-handler.ts": {
     "sonarjs/no-nested-template-literals": 1
   },
-  "apps/web/lib/upload/fanvue-handler.ts": {
-    "sonarjs/no-nested-conditional": 1
-  },
   "apps/web/lib/upload/pinterest-handler.ts": {
     "sonarjs/no-nested-conditional": 1
   },

@@ -1,3 +1,4 @@
+import { FANVUE_SCHEDULE_MIN_LEAD_MS } from '@/lib/native/fanvue';
 import {
   fanvueNativeWindow,
   facebookNativeWindow,
@@ -30,8 +31,13 @@ export function nativeTargetKind(mediaKind: string | null): 'video' | 'feed' {
   return facebookKindOf(mediaKind) === 'feed' ? 'feed' : 'video';
 }
 
+function tooLate(slotAt: Date, now: Date): boolean {
+  return slotAt.getTime() - now.getTime() < FANVUE_SCHEDULE_MIN_LEAD_MS;
+}
+
 export function planNative(input: PlanNativeInput): NativeWindow {
   if (!isNativeNetwork(input.provider)) return 'alarm';
+  if (tooLate(input.slotAt, input.now)) return 'alarm';
   const publishAt = input.slotAt.toISOString();
   if (input.provider === 'youtube') return isVideoKind(input.mediaKind) ? youtubeNativeWindow() : 'alarm';
   if (input.provider === 'fanvue') return fanvueNativeWindow(publishAt, input.now);

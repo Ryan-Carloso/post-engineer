@@ -40,6 +40,15 @@ describe('planNative', () => {
     expect(plan('fanvue', 'upload', at(-1))).toBe('alarm');
   });
 
+  it('leaves a slot that is already due to the alarm so it publishes now', () => {
+    expect(plan('youtube', 'upload', at(-1))).toBe('alarm');
+    expect(plan('youtube', 'upload', NOW)).toBe('alarm');
+  });
+
+  it('leaves a Fanvue post inside the ten minute lead to the alarm', () => {
+    expect(plan('fanvue', 'upload', new Date(NOW.getTime() + 5 * 60 * 1000))).toBe('alarm');
+  });
+
   it('leaves every network without native scheduling to the alarm', () => {
     for (const provider of ['instagram', 'threads', 'linkedin', 'pinterest', 'telegram', 'bluesky', '3speak', 'rumble']) {
       expect(plan(provider, 'upload', at(1))).toBe('alarm');

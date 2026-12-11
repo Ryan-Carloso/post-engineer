@@ -137,13 +137,9 @@ function settleResponse(
   native: NativeUploadTarget | undefined,
 ): void {
   const targets = targetsFromResults(startedIds, response.results);
-  const context: SettleContext = {
-    provider,
-    thumbnailUnavailable,
-    native,
-    now,
-    parked: new Map((response.pending ?? []).map((item) => [item.accountId, item])),
-  };
+  const parked = new Map<string, PendingUpload>();
+  if (response.pending !== undefined) for (const item of response.pending) parked.set(item.accountId, item);
+  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked };
   for (const outcome of started) settleOutcome(outcome, targets.get(outcome.accountId), context);
 }
 
@@ -244,7 +240,7 @@ async function publishWithTimeout(publish: PublishFn, input: PublishContentInput
 }
 
 function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
-  const warnings = outcome.warnings ?? [];
+  const warnings = outcome.warnings === undefined ? [] : outcome.warnings;
   if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
@@ -317,9 +313,10 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
 async function callProvider(round: ProviderRound, plan: ProviderPlan, form: FormData, started: AccountOutcome[]): Promise<PublishContentResult> {
   const { slot, media, publish, logId, clock } = round;
   const waits = round.wait === undefined ? undefined : waitsFor(round.wait, started, round.persistOutcomes, slot.outcomes);
+  const owner = slot.userId === null ? slot.schedule.userId : slot.userId;
   return publishWithTimeout(publish, {
     provider: plan.provider,
-    userId: slot.userId ?? slot.schedule.userId ?? '',
+    userId: owner === null ? '' : owner,
     formData: form,
     scopeKeyRaw: `slot:${slot.id}:video:${media.name}`,
     logId,
