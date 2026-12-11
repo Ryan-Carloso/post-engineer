@@ -5,6 +5,7 @@ import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { putMedia } from '@/lib/storage/media-store';
 import {
+  signedUploadKindOf,
   type VideoUploadRow,
   type VideoUploadStore,
 } from '@/lib/videos/signed-upload';
@@ -30,7 +31,7 @@ export async function loadReadyVideoUpload(
   now: Date,
 ): Promise<VideoUploadRow> {
   const row = await store.getUpload(uploadId);
-  if (row === null || row.user_id !== userId) {
+  if (row === null || row.user_id !== userId || signedUploadKindOf(row) !== 'media') {
     throw new ExistingMediaError('Video upload not found.', 404, 'VIDEO_UPLOAD_NOT_FOUND');
   }
   if (row.status === 'consumed') {

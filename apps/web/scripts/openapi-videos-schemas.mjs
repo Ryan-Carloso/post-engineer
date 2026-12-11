@@ -1,5 +1,5 @@
 import { SOCIAL_PROVIDERS as PROVIDERS } from '../../../shared/contracts/providers.ts';
-import { MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
+import { MAX_VIDEO_UPLOAD_BYTES, PERSONA_PHOTO_CONTENT_TYPES, UPLOAD_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
 
 export function videoOperationSchemas({ success, object, str }) {
   return {
@@ -34,7 +34,7 @@ export function videoOperationSchemas({ success, object, str }) {
       response: success({
         uploadId: str,
         status: { type: 'string', enum: ['ready'] },
-        contentType: { type: 'string', enum: [...UPLOAD_CONTENT_TYPES] },
+        contentType: { type: 'string', enum: [...UPLOAD_CONTENT_TYPES, ...PERSONA_PHOTO_CONTENT_TYPES] },
         sizeBytes: { type: 'integer' },
       }),
       extraResponses: {

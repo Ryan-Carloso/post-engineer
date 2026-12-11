@@ -135,6 +135,7 @@ POST   /api/media/publish-existing                            publish or schedul
 GET    /api/persona/list                                      list personas
 POST   /api/persona                                           create persona
 PATCH  /api/persona                                           update persona
+POST   /api/persona/photo-upload-url                          mint a signed upload for a persona photo (then complete it and send photoUploadId)
 DELETE /api/persona                                           delete persona
 GET    /api/persona/delete-preview                            get persona delete preview
 GET    /api/persona/bible                                     read a persona's bible (who the persona is, tone, pillars)

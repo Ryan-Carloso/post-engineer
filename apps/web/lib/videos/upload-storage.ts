@@ -11,7 +11,6 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createLegacyVideoUploadStorage, type LegacyVideoUploadStorage } from '@/lib/videos/legacy-upload-storage';
 import {
   UPLOAD_HEADER_BYTES,
-  VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
   tooLarge,
   type VideoUploadStorage,
@@ -45,9 +44,9 @@ function legacyStorage(client?: SupabaseClient): LegacyVideoUploadStorage {
 export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadStorage {
   const legacy = legacyStorage(client);
   return {
-    createSignedUploadUrl: (path, contentType) =>
+    createSignedUploadUrl: (path, contentType, ttlMs) =>
       guarded(async () => {
-        const signedUrl = await presignR2Put(path, contentType, VIDEO_UPLOAD_TTL_MS / 1000);
+        const signedUrl = await presignR2Put(path, contentType, Math.ceil(ttlMs / 1000));
         return { signedUrl, token: new URL(signedUrl).searchParams.get('X-Amz-Signature') ?? '' };
       }),
     inspect: (path) =>

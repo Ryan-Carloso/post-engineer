@@ -65,6 +65,16 @@
       "action": "update"
     }
   ],
+  "POST /api/persona/photo-upload-url": [
+    {
+      "tool": "personas",
+      "action": "update"
+    },
+    {
+      "tool": "personas",
+      "action": "create"
+    }
+  ],
   "POST /api/media/publish-existing": [
     {
       "tool": "publish_video",

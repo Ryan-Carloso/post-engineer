@@ -189,7 +189,7 @@ describe('mintVideoUpload', () => {
     const storage = makeStorage();
     const sign = vi.spyOn(storage, 'createSignedUploadUrl');
     const result = await mintVideoUpload(makeStore(), storage, USER, { contentType: 'video/mp4', sizeBytes: 1 }, NOW);
-    expect(sign).toHaveBeenCalledWith(`${USER}/direct-uploads/${result.uploadId}.mp4`, 'video/mp4');
+    expect(sign).toHaveBeenCalledWith(`${USER}/direct-uploads/${result.uploadId}.mp4`, 'video/mp4', 15 * 60 * 1000);
   });
 
   it('still mints when the expiry sweep cannot list rows', async () => {

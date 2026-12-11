@@ -17,7 +17,7 @@ import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
 import { grantCreatorKey } from './grant-creator-key';
-import { uploadFile } from './upload-photo';
+import { takeUploadedPhoto } from './take-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -50,12 +50,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const body = parsed.value;
 
   const personaId = randomUUID();
-  const photoPath =
-    body.photo && body.photoExtension
-      ? await uploadFile(user.id, personaId, body.photo, body.photoExtension)
-      : null;
-  if (body.photo && !photoPath) {
-    return routeErrorResponse(500, 'Failed to upload photo.', 'POST /api/persona');
+  let photoPath: string | null = null;
+  if (body.photoUploadId !== null) {
+    const taken = await takeUploadedPhoto('POST /api/persona', user.id, personaId, body.photoUploadId);
+    if (!taken.ok) return taken.response;
+    photoPath = taken.photoPath;
   }
 
   const { data: persona, error: insertError } = await createSupabaseServiceClient()
@@ -154,9 +153,10 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   const patchError = applyPersonaPatchFields(patch, updates, {});
   if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona');
 
-  if (patch.photo && patch.photoExtension) {
-    const photoPath = await uploadFile(user.id, personaId, patch.photo, patch.photoExtension);
-    if (!photoPath) return routeErrorResponse(500, 'Failed to upload photo.', 'PATCH /api/persona');
+  if (patch.photoUploadId !== null) {
+    const taken = await takeUploadedPhoto('PATCH /api/persona', user.id, personaId, patch.photoUploadId);
+    if (!taken.ok) return taken.response;
+    const photoPath = taken.photoPath;
     updates.photo_path = photoPath;
     updates.avatar_url = null;
     replacementPhotoPath = photoPath;

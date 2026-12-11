@@ -14,7 +14,7 @@ export class MediaOverLimitError extends Error {
 
 export async function readToMediaFile(body: ReadableStream<Uint8Array>, maxBytes: number): Promise<MediaFile> {
   const reader = body.getReader();
-  const chunks: Uint8Array[] = [];
+  const chunks: Uint8Array<ArrayBuffer>[] = [];
   let received = 0;
   for (;;) {
     const { done, value } = await reader.read();
@@ -24,7 +24,7 @@ export async function readToMediaFile(body: ReadableStream<Uint8Array>, maxBytes
       await reader.cancel();
       throw new MediaOverLimitError(maxBytes);
     }
-    chunks.push(value);
+    chunks.push(value as Uint8Array<ArrayBuffer>);
   }
   return { blob: new Blob(chunks), release: async () => undefined };
 }

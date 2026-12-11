@@ -100,7 +100,7 @@ export class PostEngineerClient {
   async createPersona(input: CreatePersonaInput): Promise<ResponseOf<typeof createPersonaContract>> {
     const formData = new FormData();
     formData.set('publishingAccounts', JSON.stringify(requirePublishingAccounts(input.accounts)));
-    await appendPersonaAvatar(formData, input);
+    await appendPersonaAvatar(this, formData, input);
     appendCreatePersonaFields(formData, input);
     const raw = await this.request(
       '/api/persona',
@@ -123,7 +123,7 @@ export class PostEngineerClient {
   async updatePersona(input: UpdatePersonaInput): Promise<ResponseOf<typeof updatePersonaContract>> {
     const formData = new FormData();
     if (input.name !== undefined) formData.set('name', input.name);
-    await appendPersonaAvatar(formData, input);
+    await appendPersonaAvatar(this, formData, input);
     appendUpdatePersonaFields(formData, input);
     const raw = await this.request(
       `/api/persona?personaId=${encodeURIComponent(input.personaId)}`,

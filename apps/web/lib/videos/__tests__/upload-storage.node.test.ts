@@ -78,7 +78,7 @@ afterEach(() => {
 
 describe('createSignedUploadUrl', () => {
   it('presigns an R2 PUT for 15 minutes with the content type inside the signature', async () => {
-    const { signedUrl, token } = await createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4');
+    const { signedUrl, token } = await createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4', 15 * 60 * 1000);
     const url = new URL(signedUrl);
     expect(`${url.origin}${url.pathname}`).toBe(`${BUCKET_URL}/${KEY}`);
     expect(url.searchParams.get('X-Amz-Expires')).toBe('900');
@@ -90,7 +90,7 @@ describe('createSignedUploadUrl', () => {
 
   it('answers 503 STORAGE_NOT_CONFIGURED when an R2 variable is missing', async () => {
     vi.stubEnv('R2_SECRET_ACCESS_KEY', '');
-    await expect(createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4')).rejects.toMatchObject({
+    await expect(createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4', 15 * 60 * 1000)).rejects.toMatchObject({
       status: 503,
       code: 'STORAGE_NOT_CONFIGURED',
     });
