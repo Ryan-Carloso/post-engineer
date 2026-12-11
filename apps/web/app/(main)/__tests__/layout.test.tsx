@@ -129,6 +129,10 @@ vi.mock('@/lib/i18n/provider', async () => {
   return { useI18n, I18nProvider };
 });
 
+vi.mock('../user-activity-signal', () => ({
+  UserActivitySignal: () => <span data-testid="user-activity-signal" />,
+}));
+
 import MainLayout from '../layout';
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import { useSessionQuery } from '@/lib/api';
@@ -158,7 +162,11 @@ beforeEach(() => {
 });
 
 describe('app/(main)/layout — MainLayout', () => {
-
+  it('renders the server-side user-activity signal once beside the shell', () => {
+    render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });
+    expect(screen.getAllByTestId('user-activity-signal')).toHaveLength(1);
+    expect(screen.getByTestId('nav-brand')).toBeInTheDocument();
+  });
 
   it('renders the sidebar tabs in order: Posts, Networks, Personas, Prompts', () => {
     render(<MainLayout>child</MainLayout>, { wrapper: createWrapper() });

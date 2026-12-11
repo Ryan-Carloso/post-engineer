@@ -539,6 +539,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-wakeup-dispatch.sql
 
+      - name: Check the user-activity slot re-arm
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-activity-hook.sql
+
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail

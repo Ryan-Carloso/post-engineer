@@ -148,6 +148,7 @@ describe('definer-function-grants', () => {
         'monthly_published_posts',
         'pipeline_item_counts',
         'plan_metrics_alarm',
+        'rearm_user_slot_dispatch',
         'record_publish_ledger',
         'register_mcp_refresh_token',
         'release_owner_alert',
