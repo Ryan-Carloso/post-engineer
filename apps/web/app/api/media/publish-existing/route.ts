@@ -41,7 +41,9 @@ import {
   releaseAsapLedger,
   type AsapLedger,
 } from './asap';
-import { replayAsapHold, scheduleAsapHold } from './asap-hold';
+import { replayAsapHold, scheduleAsapHold, type AsapSlotKind } from './asap-hold';
+import { isWakeupDispatch } from '@/lib/dispatch/config';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import type { PublishExistingContext } from './context';
 import {
   checkPublishExistingSemantics,
@@ -138,6 +140,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   if (slotsError || inserted === null) {
     return rollbackSlotInsert(ctx, slotsError, media, scheduleId);
   }
+  await syncSlotsDispatch(toSlotSummaries(inserted).map((row) => row.id));
   trackApiEvent('publish_existing_scheduled', {
     userId,
     scheduleId,
@@ -156,6 +159,12 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   return response;
 }
 
+function asapSlotKind(input: PublishExistingContext['input'], approvalMode: PublishExistingContext['approvalMode']): AsapSlotKind | null {
+  if (input.publishing.mode !== 'asap') return null;
+  if (approvalMode === 'approval') return 'hold';
+  return isWakeupDispatch() ? 'queue' : null;
+}
+
 async function replayExisting(
   supabase: PublishExistingContext['supabase'],
   input: PublishExistingContext['input'],
@@ -168,8 +177,9 @@ async function replayExisting(
   if (input.publishing.mode === 'scheduled') {
     return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
   }
-  if (input.publishing.mode === 'asap' && approvalMode === 'approval') {
-    return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning);
+  const kind = asapSlotKind(input, approvalMode);
+  if (kind !== null) {
+    return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning, kind);
   }
   return null;
 }
@@ -273,8 +283,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
   if (planFailure !== null) return planFailure;
 
+  const slotKind = asapSlotKind(input, gate.approvalMode);
   let ledger: AsapLedger | null = null;
-  if (input.publishing.mode === 'asap' && idem.clientSupplied && gate.approvalMode !== 'approval') {
+  if (input.publishing.mode === 'asap' && idem.clientSupplied && slotKind === null) {
     try {
       ledger = await claimAsapLedger(asapScopeKey(idem.scheduleId), userId, input.publishing.providers, accountIds);
     } catch (error) {
@@ -287,7 +298,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     if (!hasGrantedAccounts(ledger)) return asapReplayResponse(input, userId, logId, ledger, copyWarning);
   }
 
-  const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && gate.approvalMode !== 'approval');
+  const verified = await verifyMedia(supabase, auth, input, input.publishing.mode === 'asap' && slotKind === null);
   if (verified instanceof NextResponse) {
     if (ledger !== null) await releaseAsapLedger(ledger, 'media verification failed');
     return verified;
@@ -316,8 +327,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }
-  if (ctx.approvalMode === 'approval') {
-    return scheduleAsapHold(ctx, idem.scheduleId);
+  if (slotKind !== null) {
+    return scheduleAsapHold(ctx, idem.scheduleId, slotKind);
   }
   return publishExistingMediaAsap(ctx, ledger);
 }

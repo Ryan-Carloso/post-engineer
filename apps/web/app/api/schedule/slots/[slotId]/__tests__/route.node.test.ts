@@ -16,6 +16,9 @@ vi.mock('@/lib/supabase/service', () => ({
 vi.mock('@/lib/access', () => ({
   assertAccessActive: vi.fn(async () => null),
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: vi.fn(async () => 'scheduled'),
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
@@ -24,6 +27,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 import { DELETE, GET, PATCH } from '../route';
 import { DeleteSlotResponseSchema, GetSlotResponseSchema, UpdateSlotResponseSchema } from '@/lib/contracts/schedule';
 import { assertAccessActive } from '@/lib/access';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -153,6 +157,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
       p_slot_id: 'slot-1',
       p_user_id: USER_ID,
     });
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
   it('deletes an expired slot owned by the user', async () => {
@@ -350,6 +355,7 @@ describe('DELETE /api/schedule/slots/[slotId]', () => {
       p_slot_id: 'slot-1',
       p_user_id: USER_ID,
     });
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('returns 401 when authentication fails', async () => {
@@ -400,6 +406,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     const inCall = client.calls.find((c) => c.op === 'in');
     expect(inCall?.args?.[0]).toBe('status');
     expect(inCall?.args?.[1]).toEqual(['ready']);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -497,6 +504,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(response.status).toBe(200);
     const body = (await response.json()) as { success: boolean; slotAt: string };
     expect(body).toEqual({ success: true, slotAt });
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
   it('rejects rescheduling with 402 when access is inactive but allows a title edit', async () => {
@@ -794,6 +802,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { error: string };
     expect(body.error).toBe('The slot changed before this update. Reload and try again.');
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('uses the service client for OAuth callers (no cookie session)', async () => {
@@ -925,6 +934,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       media_expires_at: null,
       publish_not_before: null,
     });
+    expect(syncSlotDispatch).toHaveBeenCalledWith(planValidFailedSlot.id);
   });
 
   it('refuses to re-queue a failed slot whose media expired', async () => {

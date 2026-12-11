@@ -10,6 +10,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
@@ -105,7 +106,10 @@ async function persistReplacePatch(
     .in('status', [currentStatus])
     .select('id')
     .single();
-  if (updateError === null) return null;
+  if (updateError === null) {
+    await syncSlotDispatch(slot.id);
+    return null;
+  }
   if ((updateError as { code?: string }).code === 'PGRST116') {
     return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', { route: ROUTE });
   }

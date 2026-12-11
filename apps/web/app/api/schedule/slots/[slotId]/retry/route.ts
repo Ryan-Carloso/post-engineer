@@ -11,6 +11,7 @@ import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 import { reachableByOperation } from '@/lib/contracts/slot-lifecycle';
 
@@ -45,6 +46,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   }
   if (data === 'ok') {
     await syncSlotMediaExpiry(slotId);
+    await syncSlotDispatch(slotId);
     return NextResponse.json({ success: true, status: 'ready' });
   }
   if (data === 'not_found') return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });

@@ -49,6 +49,14 @@ describe('syncSlotDispatch', () => {
     expect(h.wakeup.set).not.toHaveBeenCalled();
   });
 
+  it('calls nothing for a slot created unpublishable that never had an alarm', async () => {
+    const h = harness({ status: 'awaiting_approval', dispatchAt: null, dispatchVersion: 1 });
+    expect(await syncSlotDispatchWith(h.deps, SLOT)).toBe('cancelled');
+    expect(h.wakeup.cancel).not.toHaveBeenCalled();
+    expect(h.wakeup.set).not.toHaveBeenCalled();
+    expect(h.confirmed).toEqual([]);
+  });
+
   it('cancels for good when the slot was deleted', async () => {
     const h = harness(null);
     expect(await syncSlotDispatchWith(h.deps, SLOT)).toBe('cancelled');

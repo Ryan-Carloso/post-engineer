@@ -29,6 +29,10 @@ function narrowScheduledSlot(value: unknown): { id: string; slot_at: string; tit
   return { id: value.id, slot_at: value.slot_at, title: value.title, status: typeof value.status === 'string' ? value.status : 'ready' };
 }
 
+function isSlot(value: unknown): value is { id: string; slotAt: string; status: string } {
+  return isRecord(value) && typeof value.id === 'string' && typeof value.slotAt === 'string' && typeof value.status === 'string';
+}
+
 function narrowPublishExistingResult(value: unknown): PublishExistingResult {
   if (!isRecord(value) || (value.mode !== 'scheduled' && value.mode !== 'asap')) {
     throw new Error('Malformed publish-existing response from the API.');
@@ -49,6 +53,18 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
       replayed: value.replayed === true,
       scheduleId: value.schedule.id,
       slots: value.slots.map((slot) => narrowScheduledSlot(slot) as { id: string; slot_at: string; title: string; status: string }),
+      ...warningsField(value.warnings),
+    };
+  }
+  if (value.mode === 'asap' && value.status === 'queued') {
+    if (!isSlot(value.slot)) throw new Error('Malformed publish-existing response from the API.');
+    return {
+      mode: 'asap',
+      success: true,
+      replayed: value.replayed === true,
+      held: false,
+      queued: true,
+      slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
       ...warningsField(value.warnings),
     };
   }

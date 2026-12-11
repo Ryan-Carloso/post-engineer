@@ -16,6 +16,8 @@ vi.mock('next/server', async (importOriginal) => {
   return { ...actual, after: (work: () => unknown) => afterWork.push(work) };
 });
 vi.mock('@/lib/metrics/metrics-alarm', () => ({ syncMetricsAlarm: mockSyncMetricsAlarm }));
+const mockSyncSlotDispatch = vi.hoisted(() => vi.fn(async (_slotId: string) => 'scheduled'));
+vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: mockSyncSlotDispatch }));
 
 const mockClaimAsapLedger = vi.hoisted(() =>
   vi.fn(async (_scopeKey: string, _userId: string, _providers: unknown, _accountIds: unknown) => ({ client: {}, partitions: new Map() })),
@@ -241,6 +243,7 @@ describe('publishHeldSlot', () => {
     const heldCtx = mockPublishHeldMedia.mock.calls[0]?.[0] as { aiLabel?: boolean; uploadRow?: { id?: string } } | undefined;
     expect(heldCtx?.aiLabel).toBe(true);
     expect(heldCtx?.uploadRow?.id).toBe('upload-1');
+    expect(mockSyncSlotDispatch.mock.calls).toEqual([['slot-1'], ['slot-1']]);
   });
 
   it.each([
@@ -422,6 +425,7 @@ describe('publishHeldSlot', () => {
     expect(body.code).toBe('SLOT_NOT_AWAITING_APPROVAL');
     expect(updates).toHaveLength(1);
     expect(mockPublishHeldMedia).not.toHaveBeenCalled();
+    expect(mockSyncSlotDispatch).not.toHaveBeenCalled();
     const claimedLedger = await mockClaimAsapLedger.mock.results[0]?.value;
     expect(mockReleaseAsapLedger).toHaveBeenCalledTimes(1);
     expect(mockReleaseAsapLedger).toHaveBeenCalledWith(claimedLedger, { code: 'PGRST116' });
@@ -470,6 +474,7 @@ describe('publishHeldSlot', () => {
     expect((updates[1]?.patch as Record<string, unknown>).status).toBe('awaiting_approval');
     expect((updates[1]?.patch as Record<string, unknown>).publish_not_before).toBeNull();
     expect(rpc).toHaveBeenCalledWith('retain_slot_media', expect.objectContaining({ p_slot_id: 'slot-1' }));
+    expect(mockSyncSlotDispatch.mock.calls).toEqual([['slot-1'], ['slot-1']]);
     const claimedLedger = await mockClaimAsapLedger.mock.results[0]?.value;
     expect(mockReleaseAsapLedger).toHaveBeenCalledTimes(1);
     expect(mockReleaseAsapLedger).toHaveBeenCalledWith(
@@ -515,6 +520,7 @@ describe('publishHeldSlot', () => {
       videoUrl: 'https://youtube.com/watch?v=vid-1',
     });
     expect(mockReleaseAsapLedger).toHaveBeenCalledTimes(1);
+    expect(mockSyncSlotDispatch.mock.calls).toEqual([['slot-1'], ['slot-1']]);
   });
 
   it('reverts the slot when the partial publish published nothing', async () => {

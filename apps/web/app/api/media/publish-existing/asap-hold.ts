@@ -17,15 +17,22 @@ import { loadReplaySlots } from './replay';
 import { warningsField } from './warnings-field';
 import { publishExistingContextFailure } from './plan-validation';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { trackApiEvent } from '@/lib/analytics';
+
+export type AsapSlotKind = 'hold' | 'queue';
 
 function holdResponse(
   slot: { id: string; slotAt: string; status: string },
   replayed: boolean,
   copyWarning: NearDuplicateCopyWarning | null = null,
+  kind: AsapSlotKind = 'hold',
 ): NextResponse {
+  const queued = kind === 'queue' && slot.status !== 'awaiting_approval';
   return NextResponse.json({
     success: true,
     mode: 'asap',
+    ...(queued ? { status: 'queued' } : {}),
     approvalRequired: slot.status === 'awaiting_approval',
     ...(replayed ? { replayed: true } : {}),
     slot: { id: slot.id, slotAt: slot.slotAt, status: slot.status },
@@ -39,6 +46,7 @@ export async function replayAsapHold(
   userId: string,
   route: string,
   copyWarning: NearDuplicateCopyWarning | null = null,
+  kind: AsapSlotKind = 'hold',
 ): Promise<NextResponse | null> {
   const loaded = await loadReplaySlots(supabase, scheduleId, userId, route, 'id, slot_at, status');
   if (loaded === null) return null;
@@ -52,10 +60,11 @@ export async function replayAsapHold(
     },
     true,
     copyWarning,
+    kind,
   );
 }
 
-export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: string): Promise<NextResponse> {
+export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: string, kind: AsapSlotKind = 'hold'): Promise<NextResponse> {
   const planFailure = publishExistingContextFailure(ctx);
   if (planFailure !== null) return planFailure;
   const { supabase, userId, input, accountIds } = ctx;
@@ -87,7 +96,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   if (scheduleError) {
     await discardStagedImage(supabase, media, scheduleId, userId);
     if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replayAsapHold(supabase, scheduleId, userId, route, ctx.copyWarning);
+      const replay = await replayAsapHold(supabase, scheduleId, userId, route, ctx.copyWarning, kind);
       if (replay !== null) return replay;
     }
     logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
@@ -111,7 +120,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
     scriptId: input.scriptId,
   }).map((row) => ({
     ...row,
-    status: 'awaiting_approval',
+    status: kind === 'hold' ? 'awaiting_approval' : 'ready',
     ...slotMediaColumns(media),
   }));
   const { data: inserted, error: slotsError } = await supabase
@@ -122,14 +131,20 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
     return rollbackSlotInsert(ctx, slotsError, media, scheduleId);
   }
   const first = (inserted as Array<Record<string, unknown>>)[0];
+  const slotId = String(first?.id ?? '');
+  await syncSlotDispatch(slotId);
+  if (kind === 'queue') {
+    trackApiEvent('publish_existing_queued', { userId, mediaKind: input.media.kind, providers: input.publishing.providers });
+  }
   const response = holdResponse(
     {
-      id: String(first?.id ?? ''),
+      id: slotId,
       slotAt: String(first?.slot_at ?? slotAtISO),
-      status: 'awaiting_approval',
+      status: kind === 'hold' ? 'awaiting_approval' : 'ready',
     },
     false,
     ctx.copyWarning,
+    kind,
   );
   await attachCreationTotal(response, supabase, 'scheduled_posts', 'posts_total', userId, inserted.length);
   return response;

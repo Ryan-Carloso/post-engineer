@@ -25,6 +25,7 @@ import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbn
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 
 export interface PipelineCaller {
   userId: string;
@@ -219,6 +220,7 @@ export async function createPipelinePost(
     if (removed.error) logger.error('[pipeline] schedule cleanup failed', removed.error);
     return fail({ status: 500, error: 'Failed to create the pipeline post.' });
   }
+  await syncSlotDispatch(String(postInsert.data.id));
   return {
     ok: true,
     value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null, null),
@@ -364,6 +366,7 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
+  if (patch.status !== undefined) await syncSlotDispatch(updatedRow.id);
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;

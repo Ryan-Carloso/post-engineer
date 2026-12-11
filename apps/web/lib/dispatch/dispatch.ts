@@ -53,12 +53,29 @@ function defaultDeps(): SlotDispatchDeps {
   };
 }
 
+function openDeps(slotIds: readonly string[]): SlotDispatchDeps | null {
+  try {
+    return defaultDeps();
+  } catch (error) {
+    logger.warn('[dispatch] slot alarms not set; wake-up dispatch could not start', {
+      slotIds: [...slotIds],
+      error: error instanceof Error ? error.message : 'unknown error',
+    });
+    return null;
+  }
+}
+
 export async function syncSlotDispatch(slotId: string): Promise<SlotDispatchResult | 'interval'> {
   if (!isWakeupDispatch()) return 'interval';
-  return syncSlotDispatchWith(defaultDeps(), slotId);
+  const deps = openDeps([slotId]);
+  if (deps === null) return 'failed';
+  return syncSlotDispatchWith(deps, slotId);
 }
 
 export async function syncSlotsDispatch(slotIds: readonly string[]): Promise<Array<SlotDispatchResult | 'interval'>> {
   if (!isWakeupDispatch()) return slotIds.map(() => 'interval');
-  return syncSlotsDispatchWith(defaultDeps(), slotIds);
+  if (slotIds.length === 0) return [];
+  const deps = openDeps(slotIds);
+  if (deps === null) return slotIds.map(() => 'failed');
+  return syncSlotsDispatchWith(deps, slotIds);
 }

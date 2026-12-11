@@ -30,6 +30,9 @@ vi.mock('@/lib/analytics', () => ({
 vi.mock('@/lib/posthog-server', () => ({
   getPostHogServer: vi.fn(),
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotsDispatch: vi.fn(async () => []),
+}));
 
 import * as scheduleRoute from '../route';
 import { GET, DELETE } from '../route';
@@ -38,6 +41,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { getPostHogServer } from '@/lib/posthog-server';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 
 const USER_ID = 'user-1';
 
@@ -535,6 +539,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
     expect(res.status).toBe(200);
     expect(db.rpcCalls).toEqual([]);
     expect(db.deleteCalls.map((call) => call.table)).toEqual(['scheduled_posts', 'schedules']);
+    expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-ready', 'slot-pending']);
   });
 
   it('removes stored images of cancelled image slots, and only those', async () => {
@@ -563,6 +568,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
     expect(body.error).toBe('Failed to cancel unpublished slots.');
     expect(db.deleteCalls.map((call) => call.table)).toEqual(['scheduled_posts']);
     expect(db.rpcCalls).toEqual([]);
+    expect(syncSlotsDispatch).not.toHaveBeenCalled();
   });
 
   it('stops before any delete when the slot list cannot be read', async () => {

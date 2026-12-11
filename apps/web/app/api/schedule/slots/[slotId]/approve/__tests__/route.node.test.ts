@@ -26,6 +26,7 @@ const mockPublishHeldSlot = vi.hoisted(() =>
 );
 vi.mock('../publish-held', () => ({ publishHeldSlot: mockPublishHeldSlot }));
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
+vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'scheduled') }));
 const mockUpdateUpload = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
@@ -38,6 +39,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -162,6 +164,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     const inCall = serviceClient.calls.find((c) => c.op === 'in');
     expect(inCall?.args).toEqual(['status', ['awaiting_approval']]);
     expect(vi.mocked(applyRateLimit)).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.slotApprove, USER_ID);
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
   it('returns 409 naming the description and does not approve a legacy slot without one', async () => {
@@ -209,6 +212,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     expect(response.status).toBe(409);
     const raceBody = (await response.json()) as { code?: string };
     expect(raceBody.code).toBe('SLOT_NOT_AWAITING_APPROVAL');
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('returns 403 for an API-key caller without touching the database', async () => {

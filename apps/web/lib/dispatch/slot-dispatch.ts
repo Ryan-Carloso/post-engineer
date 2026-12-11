@@ -2,6 +2,7 @@ import { slotWakeupKey } from '@/lib/dispatch/keys';
 import type { WakeupClient } from '@/lib/dispatch/wakeup-client';
 
 export const DELETED_SLOT_CANCEL_VERSION = Number.MAX_SAFE_INTEGER;
+const FIRST_DISPATCH_VERSION = 1;
 
 export interface SlotDispatchRow {
   status: string;
@@ -39,6 +40,7 @@ export async function syncSlotDispatchWith(deps: SlotDispatchDeps, slotId: strin
       await deps.wakeup.cancel(key, DELETED_SLOT_CANCEL_VERSION);
       return 'cancelled';
     }
+    if (row.dispatchAt === null && row.dispatchVersion <= FIRST_DISPATCH_VERSION) return 'cancelled';
     if (row.dispatchAt === null) {
       await deps.wakeup.cancel(key, row.dispatchVersion);
       await deps.store.confirmSlotDispatch(slotId, row.dispatchVersion, deps.clock());
