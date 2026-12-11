@@ -126,14 +126,17 @@ describe('definer-function-grants', () => {
     expect([...definers].sort()).toEqual(
       [
         'apply_subscription_access',
+        'claim_activity_hook',
         'claim_next_pipeline_item',
         'claim_next_publish_slot',
         'claim_next_video_script',
         'claim_owner_alert',
         'claim_publish_ledger',
+        'claim_publish_slot',
         'delete_slot_if_not_last',
         'enqueue_pipeline_item',
         'expire_inactive_ready_slots',
+        'expire_inactive_slot',
         'find_post_metrics_daily_due',
         'find_post_metrics_due',
         'grant_created_persona_to_api_key',

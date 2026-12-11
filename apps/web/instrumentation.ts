@@ -24,6 +24,11 @@ export async function register() {
   }
 
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { isWakeupDispatch } = await import('./lib/dispatch/config');
+    if (isWakeupDispatch()) {
+      console.log('[web] publish dispatch: wake-up alarms, no internal scheduler');
+      return;
+    }
     if (process.env.NODE_ENV === 'production') {
       const { reportSchemaDrift } = await import('./lib/schema-drift');
       void reportSchemaDrift();

@@ -13,11 +13,9 @@ import { createPublisherStore } from '@/lib/publisher/store';
 
 const outage = createOutageTracker(logger);
 
-export async function runPublishDueTick(): Promise<void> {
-  const clock = (): Date => new Date();
-  const store = createPublisherStore();
-  const deps: PublishSlotDeps = {
-    store,
+export function createPublishSlotDeps(clock: () => Date = () => new Date()): PublishSlotDeps {
+  return {
+    store: createPublisherStore(),
     publish: publishContent,
     clock,
     track: trackPublishEvent,
@@ -27,6 +25,12 @@ export async function runPublishDueTick(): Promise<void> {
     mailThumbnail: (mail) => notifyThumbnailNotApplied(mail),
     newLogId: () => logger.generateLogId(),
   };
+}
+
+export async function runPublishDueTick(): Promise<void> {
+  const clock = (): Date => new Date();
+  const deps = createPublishSlotDeps(clock);
+  const store = deps.store;
   try {
     await runPublishDue({
       store,

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { collectPostMetrics, createPostMetricsStore, metricsTargets } from '@/lib/metrics/post-metrics';
 import {
   collectPostMetricsDaily,
@@ -153,6 +154,7 @@ export const SCHEDULER_JOBS: SchedulerJob[] = [
 ];
 
 export function isSchedulerEnabled(): boolean {
+  if (isWakeupDispatch()) return false;
   const flag = process.env.SCHEDULER_ENABLED;
   if (flag === 'true') return true;
   if (flag === 'false') return false;
