@@ -24,6 +24,10 @@ vi.mock('@/lib/api-keys', () => ({
   validateApiKeyFormat: (key: string) => key.startsWith('post-engineer_'),
 }));
 
+vi.mock('@/lib/native/sync-actions', () => ({
+  cancelNativeOnAccountDisconnect: vi.fn(async () => undefined),
+}));
+
 import { GET, DELETE } from '@/app/api/account/route';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -34,6 +38,7 @@ import { DisconnectAccountResponseSchema, ListSocialAccountsResponseSchema } fro
 import { TokenDecryptError } from '@/lib/token-crypto';
 import { AccountNotFoundError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
+import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
 
 function mockSession(userId = 'u1') {
   vi.mocked(createSupabaseServerClient).mockResolvedValue({
@@ -703,6 +708,33 @@ describe('DELETE /api/account', () => {
     expect(args[1]).toBe('u1');
     expect(args[2]).toBe('youtube');
     expect(args[3]).toBe('chan-1');
+  });
+
+  it('cancels the items scheduled on the network before the account is disconnected', async () => {
+    mockSession('u1');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    vi.mocked(cancelNativeOnAccountDisconnect).mockClear();
+    let accountsWhenCancelled = -1;
+    vi.mocked(cancelNativeOnAccountDisconnect).mockImplementationOnce(async () => {
+      accountsWhenCancelled = vi.mocked(deleteSocialAccount).mock.calls.length;
+    });
+
+    const res = await DELETE(deleteRequest('provider=youtube&providerAccountId=chan-1'));
+
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnAccountDisconnect).toHaveBeenCalledWith('DELETE /api/account', 'u1', 'youtube', 'chan-1');
+    expect(accountsWhenCancelled).toBe(0);
+  });
+
+  it('does not look for scheduled items on a network that has none', async () => {
+    mockSession('u1');
+    vi.mocked(deleteSocialAccount).mockResolvedValue(undefined);
+    vi.mocked(cancelNativeOnAccountDisconnect).mockClear();
+
+    const res = await DELETE(deleteRequest('provider=instagram&providerAccountId=ig1'));
+
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnAccountDisconnect).not.toHaveBeenCalled();
   });
 
   it('returns 500 when deleteSocialAccount throws', async () => {

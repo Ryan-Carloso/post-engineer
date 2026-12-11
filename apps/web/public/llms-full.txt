@@ -169,6 +169,7 @@ PATCH  /api/schedule/slots/{slotId}                           update slot title
 DELETE /api/schedule/slots/{slotId}                           delete slot
 POST   /api/schedule/slots/{slotId}/retry                     retry failed slot
 POST   /api/schedule/slots/{slotId}/replace-media             replace the media of a failed or expired slot
+POST   /api/schedule/slots/{slotId}/native/resync             remove the post scheduled on YouTube, Facebook or Fanvue and upload it again
 GET    /api/posts/{id}                                        get post
 GET    /api/metrics                                           get post metrics
 GET    /api/metrics/last-24h                                  get views and engagement gained in the last 24 hours
@@ -244,7 +245,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 - `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `set`.
 - `persona_memory` — Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, then add what you learned or the user decided. Actions: `context`, `list`, `add`, `update`, `delete`.
 - `accounts` — List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards`.
-- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`, `replace_media`.
+- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`, `replace_media`, `resync_native`.
 - `posts` — List published posts and read one. Actions: `list`, `get`.
 - `insights` — Post metrics, the last-24-hours metrics and the YouTube retention curve. Actions: `post_metrics`, `last_day`, `retention_curve`.
 - `scripts` — Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back. Actions: `create`, `list`, `get`, `review`, `next`, `release`.

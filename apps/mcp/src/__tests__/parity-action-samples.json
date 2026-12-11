@@ -858,5 +858,15 @@
         "uploadId": "22222222-2222-4222-8222-222222222222"
       }
     }
+  ],
+  "schedules.resync_native": [
+    {
+      "args": {
+        "action": "resync_native",
+        "slotId": "sl1",
+        "provider": "youtube",
+        "accountId": "acct-yt"
+      }
+    }
   ]
 }

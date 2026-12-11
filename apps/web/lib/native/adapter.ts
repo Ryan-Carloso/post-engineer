@@ -11,7 +11,7 @@ import {
   readYoutubeScheduledStatus,
   updateYoutubeScheduled,
 } from '@/lib/native/youtube';
-import type { NativeFailureCode, NativeNetwork, NativeResult, NativeStatus } from '@/lib/native/types';
+import { canDeleteRemote, type NativeFailureCode, type NativeNetwork, type NativeResult, type NativeStatus } from '@/lib/native/types';
 import { redactCredentialFragments } from '@/lib/scrub';
 
 const MESSAGE_MAX_CHARS = 200;
@@ -53,12 +53,6 @@ export interface NativeAdapterDeps {
   resolveToken?: NativeTokenResolver;
   fetchImpl?: typeof fetch;
 }
-
-const DELETES_ON_NETWORK: Record<NativeNetwork, boolean> = {
-  youtube: true,
-  fanvue: true,
-  facebook: false,
-};
 
 const ITEM_URL: Record<NativeNetwork, (remoteId: string) => string> = {
   youtube: (remoteId) => YOUTUBE_WATCH_URL + encodeURIComponent(remoteId),
@@ -107,7 +101,7 @@ function fanvueText(edit: NativeEdit): string | undefined {
 
 const youtubeAdapter = (deps: NativeAdapterDeps): NativeAdapter => ({
   network: 'youtube',
-  canDeleteRemote: DELETES_ON_NETWORK.youtube,
+  canDeleteRemote: canDeleteRemote('youtube'),
   remoteUrl: (target) => ITEM_URL.youtube(target.remoteId),
   async update(target, edit, now) {
     const token = await tokenFor('youtube', target, deps);
@@ -153,7 +147,7 @@ const youtubeAdapter = (deps: NativeAdapterDeps): NativeAdapter => ({
 
 const facebookAdapter = (deps: NativeAdapterDeps): NativeAdapter => ({
   network: 'facebook',
-  canDeleteRemote: DELETES_ON_NETWORK.facebook,
+  canDeleteRemote: canDeleteRemote('facebook'),
   remoteUrl: (target) => ITEM_URL.facebook(target.remoteId),
   async update(target, edit, now) {
     if (edit.publishAt === undefined || edit.description === undefined) {
@@ -222,7 +216,7 @@ async function fanvuePublishAtOf(
 
 const fanvueAdapter = (deps: NativeAdapterDeps): NativeAdapter => ({
   network: 'fanvue',
-  canDeleteRemote: DELETES_ON_NETWORK.fanvue,
+  canDeleteRemote: canDeleteRemote('fanvue'),
   remoteUrl: (target) => ITEM_URL.fanvue(target.remoteId),
   async update(target, edit, now) {
     const token = await tokenFor('fanvue', target, deps);

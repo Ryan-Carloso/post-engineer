@@ -33,6 +33,9 @@ vi.mock('@/lib/posthog-server', () => ({
 vi.mock('@/lib/dispatch/dispatch', () => ({
   syncSlotsDispatch: vi.fn(async () => []),
 }));
+vi.mock('@/lib/native/sync-actions', () => ({
+  cancelNativeOnSchedule: vi.fn(async () => null),
+}));
 
 import * as scheduleRoute from '../route';
 import { GET, DELETE } from '../route';
@@ -42,6 +45,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { getPostHogServer } from '@/lib/posthog-server';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { cancelNativeOnSchedule } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-1';
 
@@ -355,6 +359,34 @@ describe('/api/schedule', () => {
 
 
 
+
+  it('DELETE cancels the scheduled items on the networks before it removes the slots', async () => {
+    const db = mockSupabase({ remove: { error: null } });
+    let deletesWhenCancelled = -1;
+    vi.mocked(cancelNativeOnSchedule).mockImplementationOnce(async () => {
+      deletesWhenCancelled = db.deleteCalls.length;
+      return null;
+    });
+    const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnSchedule).toHaveBeenCalledWith(
+      'DELETE /api/schedule',
+      '11111111-1111-4111-8111-111111111111',
+      USER_ID,
+    );
+    expect(deletesWhenCancelled).toBe(0);
+    expect(db.deleteCalls.map((call) => call.table)).toEqual(['scheduled_posts', 'schedules']);
+  });
+
+  it('DELETE refuses to remove the schedule while an item is still live on a network', async () => {
+    const db = mockSupabase({ remove: { error: null } });
+    vi.mocked(cancelNativeOnSchedule).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'still live on YouTube' }, { status: 409 }),
+    );
+    const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
+    expect(res.status).toBe(409);
+    expect(db.deleteCalls).toEqual([]);
+  });
 
   it('DELETE removes by id', async () => {
     const db = mockSupabase({ remove: { error: null } });

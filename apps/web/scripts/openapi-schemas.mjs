@@ -137,6 +137,18 @@ export const operationSchemas = {
       409: 'SLOT_NOT_REPLACEABLE or VIDEO_UPLOAD_CONSUMED: only a failed or expired post can be re-media\'d, and a finished upload can be used by one slot only.',
     },
   },
+  'POST /api/schedule/slots/[slotId]/native/resync': {
+    description: 'Removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, so an account the network refused to edit publishes with the data on the site. Only an account that has an item on that network can be resynced.',
+    request: object({
+      provider: { type: 'string', enum: ['youtube', 'facebook', 'fanvue'] },
+      accountId: { type: 'string' },
+    }),
+    response: success(),
+    extraResponses: {
+      409: 'NATIVE_NOT_SCHEDULED, NATIVE_OPEN_ON_NETWORK or NATIVE_FROZEN: the account has no item on that network, the network will not remove it, or the post is within two minutes of publishing.',
+      502: 'NATIVE_REMOVAL_FAILED: the network could not remove the item, so nothing happened.',
+    },
+  },
   'GET /api/account': {
     response: object({
       authenticated: { type: 'boolean' },

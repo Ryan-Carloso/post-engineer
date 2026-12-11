@@ -13,6 +13,7 @@ import { logger } from '@/lib/logger';
 import { parsePatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
+import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
@@ -256,6 +257,9 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
   const scheduleIds = (scheduleRows ?? [])
     .map((row) => (typeof row === 'object' && row !== null ? (row as { id: unknown }).id : null))
     .filter((id): id is string => typeof id === 'string');
+
+  const nativeFailure = await cancelNativeOnSchedules(ROUTE, scheduleIds, user.id);
+  if (nativeFailure !== null) return nativeFailure;
 
   let slotsDeleted = 0;
   if (scheduleIds.length > 0) {

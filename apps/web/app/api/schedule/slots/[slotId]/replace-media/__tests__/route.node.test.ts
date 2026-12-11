@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
@@ -14,6 +15,9 @@ vi.mock('@/lib/supabase/service', () => ({
 }));
 vi.mock('@/lib/dispatch/dispatch', () => ({
   syncSlotDispatch: vi.fn(async () => 'scheduled'),
+}));
+vi.mock('@/lib/native/sync-actions', () => ({
+  clearNativeOnReupload: vi.fn(async () => null),
 }));
 vi.mock('@/lib/access', () => ({
   assertAccessActive: vi.fn(async () => null),
@@ -57,6 +61,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { clearNativeOnReupload } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -194,6 +199,41 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     });
     expect(patch).not.toHaveProperty('thumbnail_upload_id');
     expect(syncSlotDispatch).toHaveBeenCalledWith(SLOT_ID);
+  });
+
+  it('removes the scheduled item on the network before the new media is bound', async () => {
+    const client = mockClient();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+    let updatesWhenCleared = -1;
+    vi.mocked(clearNativeOnReupload).mockImplementationOnce(async () => {
+      updatesWhenCleared = client.calls.filter((call) => call.op === 'update').length;
+      return null;
+    });
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(200);
+    expect(clearNativeOnReupload).toHaveBeenCalledWith(
+      'POST /api/schedule/slots/[slotId]/replace-media',
+      SLOT_ID,
+      USER_ID,
+    );
+    expect(updatesWhenCleared).toBe(0);
+  });
+
+  it('refuses the replacement while the old item is still live on the network', async () => {
+    const client = mockClient();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    vi.mocked(createSupabaseServerClient).mockResolvedValue(client as never);
+    vi.mocked(clearNativeOnReupload).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'still live on YouTube' }, { status: 409 }),
+    );
+
+    const response = await replaceMedia(SLOT_ID, { uploadId: UPLOAD_ID });
+
+    expect(response.status).toBe(409);
+    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
   });
 
   it('keeps the custom thumbnail when replacing the media', async () => {

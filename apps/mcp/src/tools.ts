@@ -15,6 +15,8 @@ import {
   RetrySlotShape,
   ReplaceSlotMediaSchema,
   ReplaceSlotMediaShape,
+  ResyncNativeSlotSchema,
+  ResyncNativeSlotShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 } from './schedule-shapes.js';
@@ -38,6 +40,8 @@ export {
   RetrySlotShape,
   ReplaceSlotMediaSchema,
   ReplaceSlotMediaShape,
+  ResyncNativeSlotSchema,
+  ResyncNativeSlotShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 };
@@ -226,6 +230,17 @@ export async function handleReplaceSlotMedia(
     () => client.replaceSlotMedia(args.slotId, args.uploadId),
     'replacing slot media',
     `Slot ${args.slotId} now uses the new upload and is queued again as ready`
+  );
+}
+
+export async function handleResyncNativeSlot(
+  client: PostEngineerClient,
+  args: z.infer<typeof ResyncNativeSlotSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.resyncNativeSlot(args.slotId, args.provider, args.accountId),
+    'rescheduling the post on the network',
+    `Slot ${args.slotId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
   );
 }
 

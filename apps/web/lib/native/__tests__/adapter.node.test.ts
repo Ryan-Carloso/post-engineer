@@ -150,10 +150,24 @@ describe('the Facebook native adapter', () => {
     });
   });
 
-  it('cannot delete a scheduled item on the network and asks the owner to edit it there', () => {
+  it('reports that a scheduled item can be deleted, like every native network', () => {
     const adapter = getNativeAdapter('facebook', deps(fetchMock()));
-    expect(adapter.canDeleteRemote).toBe(false);
+    expect(adapter.canDeleteRemote).toBe(true);
     expect(adapter.remoteUrl(target('facebook', '1_2'))).toBe('https://www.facebook.com/1_2');
+  });
+
+  it('attempts the delete and reports a refused one as unsupported', async () => {
+    const refused = fetchMock();
+    refused.mockResolvedValueOnce(json({ error: { message: 'This post cannot be deleted' } }, 400));
+
+    expect(await getNativeAdapter('facebook', deps(refused)).remove(target('facebook', '1_2'))).toEqual({
+      ok: false,
+      code: 'unsupported',
+      message: 'This post cannot be deleted',
+    });
+    const call = callOf(refused, 0);
+    expect(call.url).toBe('https://graph.facebook.com/v23.0/1_2');
+    expect(call.init.method).toBe('DELETE');
   });
 });
 

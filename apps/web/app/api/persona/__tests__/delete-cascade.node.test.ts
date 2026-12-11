@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
@@ -30,6 +31,9 @@ vi.mock('@/lib/logger', () => ({
 vi.mock('@/lib/dispatch/dispatch', () => ({
   syncSlotsDispatch: vi.fn(async () => []),
 }));
+vi.mock('@/lib/native/sync-actions', () => ({
+  cancelNativeOnSchedules: vi.fn(async () => null),
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
@@ -55,6 +59,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-uuid-1';
 const OTHER_USER = 'user-uuid-2';
@@ -237,6 +242,34 @@ describe('DELETE /api/persona cascade', () => {
     expect(body.success).toBe(true);
     expect(deletes).toEqual(['scheduled_posts', 'schedules', 'personas']);
     expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-1', 'slot-2', 'slot-3']);
+  });
+
+  it('cancels the posts scheduled on the networks for every schedule of the persona first', async () => {
+    const { deletes } = setup();
+    let deletesWhenCancelled = -1;
+    vi.mocked(cancelNativeOnSchedules).mockImplementationOnce(async () => {
+      deletesWhenCancelled = deletes.length;
+      return null;
+    });
+
+    const res = await del(PERSONA_ID);
+
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnSchedules).toHaveBeenCalledWith('DELETE /api/persona', ['sched-1', 'sched-2'], USER_ID);
+    expect(deletesWhenCancelled).toBe(0);
+    expect(deletes).toEqual(['scheduled_posts', 'schedules', 'personas']);
+  });
+
+  it('refuses the persona delete while a scheduled item is still live on a network', async () => {
+    const { deletes } = setup();
+    vi.mocked(cancelNativeOnSchedules).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'still live on YouTube' }, { status: 409 }),
+    );
+
+    const res = await del(PERSONA_ID);
+
+    expect(res.status).toBe(409);
+    expect(deletes).toEqual([]);
   });
 
   it('sets no alarm when the slot delete fails', async () => {
