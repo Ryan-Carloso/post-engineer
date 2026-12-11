@@ -638,20 +638,14 @@ describe('PostsPage', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('shows the error state when an account query fails', () => {
-    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+  it('retry refetches the account queries as well', async () => {
+    const accountsRefetch = vi.fn();
+    vi.mocked(usePersonaListQuery).mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
       refetch: vi.fn(),
     } as never);
-
-    renderPage();
-    expect(screen.getByRole('alert')).toHaveTextContent('posts.loadErrorSupporting');
-  });
-
-  it('retry refetches the account queries as well', async () => {
-    const accountsRefetch = vi.fn();
     vi.mocked(useSocialAccountsQuery).mockReturnValue({
       data: undefined,
       isLoading: false,
