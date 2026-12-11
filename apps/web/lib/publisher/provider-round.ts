@@ -79,6 +79,7 @@ interface TargetContext {
   thumbnailUnavailable: boolean;
   native: NativeUploadTarget | undefined;
   now: Date;
+  deadlineCut: boolean;
 }
 
 function completeTarget(
@@ -109,6 +110,9 @@ function finishOutcome(
   failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, context.now);
   const waiting = context.parked.get(outcome.accountId);
   if (waiting !== undefined) outcome.uploadState = waiting.state;
+  if (context.deadlineCut && outcome.status === 'retrying' && outcome.code === 'transient') {
+    continueOutcome(outcome, context.now);
+  }
 }
 
 function settleOutcome(
@@ -137,11 +141,12 @@ function settleResponse(
   provider: string,
   now: Date,
   native: NativeUploadTarget | undefined,
+  deadlineCut: boolean,
 ): void {
   const targets = targetsFromResults(startedIds, response.results);
   const parked = new Map<string, PendingUpload>();
   if (response.pending !== undefined) for (const item of response.pending) parked.set(item.accountId, item);
-  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked };
+  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked, deadlineCut };
   for (const outcome of started) settleOutcome(outcome, targets.get(outcome.accountId), context);
 }
 
@@ -486,6 +491,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       provider,
       clock(),
       nativeTarget,
+      round.wait !== undefined && round.wait.signal.aborted,
     );
   }
   await round.persistOutcomes(slot.outcomes, { publish_attempts: maxAttemptsOf(slot.outcomes) });

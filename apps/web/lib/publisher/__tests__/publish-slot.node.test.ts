@@ -586,7 +586,7 @@ describe('publishSlot', () => {
     expect(deps.mailThumbnail).not.toHaveBeenCalled();
   });
 
-  it('continues the slot when the work budget runs out with accounts pending, without spending an attempt', async () => {
+  it('persists the outcomes, continues now and spends no attempt when the work budget runs out with accounts pending', async () => {
     let now = new Date(NOW);
     const publish = vi.fn<PublishFn>(async () => {
       now = new Date(now.getTime() + 240_000);

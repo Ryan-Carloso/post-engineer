@@ -323,7 +323,7 @@ describe('publishSlotAccounts', () => {
     expect(result.newUserNotices[0]).toContain('may already have published');
   });
 
-  it('a provider call that hangs is cut at the invocation deadline and keeps its attempt', async () => {
+  it('a provider call that hangs is aborted at the deadline and continues without spending an attempt', async () => {
     vi.useFakeTimers();
     try {
       const publish = vi.fn<PublishFn>(() => new Promise<PublishContentResult>(() => undefined));
@@ -358,6 +358,23 @@ describe('publishSlotAccounts', () => {
 
     expect(result.budgetExhausted).toBe(true);
     expect(result.outcomes[0]).toMatchObject({ status: 'retrying', attempts: 0, retryAt: NOW.toISOString() });
+    expect(result.anyRetrying).toBe(true);
+  });
+
+  it('an account the invocation deadline cut off keeps its attempt and continues now', async () => {
+    const controller = new AbortController();
+    const publish = vi.fn<PublishFn>(async () => {
+      controller.abort();
+      return completed([
+        { accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' },
+        { accountId: 'yt-2', success: false, error: 'The operation was aborted', errorCode: 'transient' },
+      ]);
+    });
+    const { run } = runWithWait(twoYoutubeAccounts(), publish, invocationWait(controller.signal));
+    const result = await run;
+
+    expect(result.outcomes[0]).toMatchObject({ status: 'published' });
+    expect(result.outcomes[1]).toMatchObject({ status: 'retrying', attempts: 0, retryAt: NOW.toISOString() });
     expect(result.anyRetrying).toBe(true);
   });
 

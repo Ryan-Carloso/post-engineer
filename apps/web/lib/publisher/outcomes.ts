@@ -3,6 +3,7 @@ import { isSocialProvider } from '@/lib/contracts/providers';
 import { nativeConfirmAt, nativeEventTimes, type NativeState } from '@/lib/native/types';
 import {
   ATTEMPT_LEASE_SECONDS,
+  MAX_DISPATCH_HOPS,
   MAX_PUBLISH_ATTEMPTS,
   PUBLISH_IN_PROGRESS_DELAYS_SECONDS,
   PUBLISH_RETRY_DELAY_SECONDS,
@@ -159,7 +160,7 @@ export function uploadPendingOutcome(outcome: AccountOutcome, state: ResumableUp
 }
 
 export const DISPATCH_HOPS_EXHAUSTED_MESSAGE =
-  'publish did not finish inside the dispatch hop limit, so the accounts still pending were not published';
+  `publish did not finish after ${MAX_DISPATCH_HOPS} dispatch hops, so the accounts still pending were not published`;
 
 export function continueOutcome(outcome: AccountOutcome, now: Date): void {
   waitWithoutAttempt(outcome, 'transient', now);
