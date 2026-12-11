@@ -915,7 +915,7 @@ describe('PostDetailPage', () => {
     mockQueries({ slotLoading: true });
     render(<DetailPage />);
 
-    expect(screen.getByTestId('detail-skeleton')).toBeInTheDocument();
+    expect(document.querySelector('[data-boneyard="post-detail"]')).toHaveAttribute('aria-busy', 'true');
   });
 });
 

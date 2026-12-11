@@ -536,12 +536,13 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.accountEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows the skeleton, not a flash of the month state, while the "any post" read loads', () => {
+  it('keeps the calendar up instead of a blank month while the "any post" read loads', () => {
     mockQueries({ range: [] });
     vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, refetch: vi.fn() } as never);
     renderPage();
 
-    expect(screen.getByText('posts.loadingPosts').closest('[role="status"]')).not.toBeNull();
+    expect(document.querySelector('[data-boneyard-overlay]')).toBeNull();
+    expect(calendarCard()).not.toBeNull();
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
@@ -569,17 +570,90 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows a loading skeleton with the shown month\'s weeks while the calendar range is loading', () => {
+  it('shows the captured calendar skeleton while the range is loading', () => {
     vi.mocked(useScheduleRangeQuery).mockReturnValue({ data: undefined, isLoading: true, isFetching: false, isError: false, refetch: vi.fn() } as never);
 
     renderPage();
-    expect(screen.getByText('posts.loadingPosts').closest('[role="status"]')).not.toBeNull();
-    expect(screen.getByText('posts.loadingPosts')).toBeVisible();
-    expect(screen.getByText('posts.loadingPosts').className.split(/\s+/)).not.toContain('sr-only');
-    expect(document.querySelector('[data-skeleton-panel]')).not.toBeNull();
+    const skeleton = document.querySelector('[data-boneyard="posts-calendar"]');
+    expect(skeleton).toHaveAttribute('aria-busy', 'true');
+    expect(skeleton?.querySelector('[data-boneyard-overlay]')).not.toBeNull();
+    expect(document.querySelector('[data-calendar-card]')).toBeNull();
     for (const select of screen.getAllByRole('combobox')) expect(select).toBeDisabled();
     expect(screen.queryByTestId('icon-spinner')).not.toBeInTheDocument();
-    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(42);
+  });
+
+  it('paints the calendar as soon as the range arrives, without waiting for schedules, personas and accounts', () => {
+    mockQueries();
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    renderPage();
+
+    expect(document.querySelector('[data-boneyard-overlay]')).toBeNull();
+    expect(calendarCard()).not.toBeNull();
+  });
+
+  it('does not claim an empty month while the supporting joins still load', () => {
+    mockQueries({ range: [] });
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    renderPage();
+
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
+  it('does not claim an empty month before the has-any-post probe resolves', () => {
+    mockQueries({ range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() } as never);
+
+    renderPage();
+
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows card placeholders, not the empty panel, while the has-any-post probe resolves', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined })));
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    mockQueries({ range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    renderPage();
+
+    expect(document.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(1);
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows card skeletons in the open day while the supporting joins load', async () => {
+    mockQueries();
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    renderPage();
+    await openDay('Saturday, June 1');
+
+    expect(document.querySelectorAll('.skeleton-shimmer')).toHaveLength(2);
+    expect(screen.getByText('posts.loadingPosts')).toHaveClass('sr-only');
+  });
+
+  it('keeps the calendar up instead of claiming an empty month while the next month loads', () => {
+    mockQueries({ range: [] });
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [], truncated: false },
+      isLoading: false,
+      isFetching: true,
+      isPlaceholderData: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+
+    renderPage();
+
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
   it('shows the calendar while the schedule and account joins are still loading', async () => {

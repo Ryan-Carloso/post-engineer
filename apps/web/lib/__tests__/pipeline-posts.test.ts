@@ -262,6 +262,23 @@ describe('listPipelinePosts media and mover', () => {
     expect(result.value.posts[0]?.createdByKeyName).toBe('Agente');
     expect(result.value.posts[0]?.lastMovedByKeyName).toBe('Editor');
   });
+
+  it('lists many posts in order with each preview resolved', async () => {
+    const store = tables([
+      postRow({ id: 'post-1', media_ref: 'upload-1' }),
+      postRow({ id: 'post-2', media_ref: 'upload-2' }),
+      postRow({ id: 'post-3', media_ref: 'upload-1' }),
+    ]);
+    const result = await listPipelinePosts(makeSupabase(store), SESSION_CALLER, {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.posts.map((post) => post.id)).toEqual(['post-1', 'post-2', 'post-3']);
+    expect(result.value.posts.map((post) => post.mediaUrl)).toEqual([
+      'https://signed.invalid/v1.mp4',
+      null,
+      'https://signed.invalid/v1.mp4',
+    ]);
+  });
 });
 
 describe('pipeline post thumbnail', () => {

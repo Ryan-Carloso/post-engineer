@@ -25,6 +25,16 @@ import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbn
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
+import { mapWithConcurrency } from '@/lib/concurrency';
+import {
+  accountsProviders,
+  PIPELINE_PREVIEW_STATUSES,
+  POST_COLUMNS,
+  toPost,
+  type StoredPost,
+} from '@/lib/pipeline-post-view';
+
+const PIPELINE_MEDIA_CONCURRENCY = 8;
 
 export interface PipelineCaller {
   userId: string;
@@ -95,32 +105,6 @@ function boundedText(value: unknown, max: number, label: string, required: boole
   if (trimmed.length > max) return { ok: false, error: `${label} is too long.` };
   return { ok: true, value: trimmed };
 }
-
-interface StoredPost {
-  id: string;
-  title: string | null;
-  description: string | null;
-  youtube_tags: string[] | null;
-  youtube_privacy: string | null;
-  pipeline_status: string | null;
-  pipeline_error: string | null;
-  script: string | null;
-  rejected_reason: string | null;
-  slot_at: string;
-  status: string;
-  schedule_id: string;
-  created_by_api_key_id: string | null;
-  updated_by_api_key_id: string | null;
-  media_kind: string | null;
-  media_ref: string | null;
-  media_content_type: string | null;
-  thumbnail_upload_id: string | null;
-}
-
-const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready', 'awaiting_approval']);
-
-const POST_COLUMNS =
-  'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';
 
 async function personaOfSchedule(
   supabase: SupabaseClient,
@@ -222,45 +206,6 @@ export async function createPipelinePost(
   return {
     ok: true,
     value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null, null),
-  };
-}
-
-function accountsProviders(accounts: ReturnType<typeof emptyPersonaDefaultAccounts>): string[] {
-  return Object.entries(accounts).flatMap(([provider, ids]) => (ids.length > 0 ? [provider] : []));
-}
-
-function toPost(
-  row: StoredPost,
-  personaId: string | null,
-  personaName: string | null,
-  providers: string[],
-  keyName: string | null,
-  movedByKeyName: string | null,
-  mediaUrl: string | null,
-  thumbnailUrl: string | null,
-): PipelinePost {
-  const status = isPipelineStatus(row.pipeline_status) ? row.pipeline_status : 'prompt';
-  return {
-    id: row.id,
-    title: row.title,
-    description: row.description ?? null,
-    pipelineStatus: status,
-    pipelineError: row.pipeline_error,
-    script: row.script,
-    rejectedReason: row.rejected_reason,
-    slotAt: row.slot_at,
-    status: row.status,
-    personaId,
-    personaName,
-    providers,
-    createdByKeyId: row.created_by_api_key_id,
-    createdByKeyName: keyName,
-    lastMovedByKeyName: movedByKeyName,
-    mediaKind: row.media_kind,
-    mediaRef: row.media_ref,
-    mediaUrl,
-    thumbnailUploadId: row.thumbnail_upload_id,
-    thumbnailUrl,
   };
 }
 
@@ -444,25 +389,30 @@ export async function listPipelinePosts(
   const truncated = rows.length > PIPELINE_LIST_LIMIT;
   const page = rows.slice(0, PIPELINE_LIST_LIMIT);
   const scheduleIds = [...new Set(page.map((row) => row.schedule_id))];
-  const schedules = await loadSchedules(supabase, caller.userId, scheduleIds);
+  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
+  const [schedules, keyNames] = await Promise.all([
+    loadSchedules(supabase, caller.userId, scheduleIds),
+    loadKeyNames(supabase, caller.userId, keyIds),
+  ]);
   if (!schedules.ok) return schedules;
   const personaIds = [...new Set([...schedules.value.values()].flatMap((item) => (item.personaId === null ? [] : [item.personaId])))];
   const names = await loadNames(supabase, caller.userId, personaIds);
-  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
-  const keyNames = await loadKeyNames(supabase, caller.userId, keyIds);
-  const posts: PipelinePost[] = [];
-  for (const row of page) {
-    if (!isPipelineStatus(row.pipeline_status)) continue;
-    const schedule = schedules.value.get(row.schedule_id);
-    const personaId = schedule?.personaId ?? null;
-    if (caller.isApiKey && !isPersonaAllowed(caller.personaIds, personaId ?? '')) continue;
-    if (filter.personaId !== undefined && personaId !== filter.personaId) continue;
-    const providers = schedule?.providers ?? [];
-    if (filter.provider !== undefined && !providers.includes(filter.provider)) continue;
-    const media = await resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl));
-  }
+  const posts = (
+    await mapWithConcurrency(page, PIPELINE_MEDIA_CONCURRENCY, async (row) => {
+      if (!isPipelineStatus(row.pipeline_status)) return null;
+      const schedule = schedules.value.get(row.schedule_id);
+      const personaId = schedule?.personaId ?? null;
+      if (caller.isApiKey && !isPersonaAllowed(caller.personaIds, personaId ?? '')) return null;
+      if (filter.personaId !== undefined && personaId !== filter.personaId) return null;
+      const providers = schedule?.providers ?? [];
+      if (filter.provider !== undefined && !providers.includes(filter.provider)) return null;
+      const [media, thumbnailUrl] = await Promise.all([
+        resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES),
+        thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES),
+      ]);
+      return toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl);
+    })
+  ).filter((post): post is PipelinePost => post !== null);
   return { ok: true, value: { posts, truncated } };
 }
 

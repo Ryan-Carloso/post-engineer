@@ -25,18 +25,61 @@ import {
 import { AccountEmptyState, DayEmptyState, NewPostButton } from './day-section';
 import { DayPosts } from './day-posts';
 import { postsLoadingState } from './loading-state';
-import { CalendarLoadingSkeleton } from './loading-skeleton';
+import { CalendarLoadingSkeleton, DayCardsSkeleton } from './loading-skeleton';
 import { PostFiltersBar, useJoinsCoverSlots, usePostFilters, usePostJoins } from './post-joins';
 import { PostsCalendar } from './calendar-provider';
 import { useMonthPrefetch } from './use-month-prefetch';
 import { PageHeader } from '@/components/ui/page-header';
+import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { SidePanel } from '@/components/ui/side-panel';
 import { OnboardingWizard, OnboardingWizardButton } from './onboarding-wizard';
 const MOBILE_QUERY = '(max-width: 767px)';
 
-function monthNoteKeyFor(isMobile: boolean, isAccountEmpty: boolean, monthIsEmpty: boolean, hasActiveFilter: boolean): TranslationKey | null {
-  if (isMobile || isAccountEmpty || !monthIsEmpty) return null;
-  return hasActiveFilter ? 'posts.filterMonthEmptyTitle' : 'posts.calendarMonthEmptyTitle';
+function isEmptyStatePending(
+  monthIsEmpty: boolean,
+  joinsReady: boolean,
+  askHasAnyPost: boolean,
+  hasAnyPostResolved: boolean,
+): boolean {
+  return monthIsEmpty && (!joinsReady || (askHasAnyPost && !hasAnyPostResolved));
+}
+
+function monthEmptyNoteKey(state: {
+  isMobile: boolean;
+  isAccountEmpty: boolean;
+  showingPreviousMonth: boolean;
+  isLoading: boolean;
+  emptyStatePending: boolean;
+  monthIsEmpty: boolean;
+  hasActiveFilter: boolean;
+}): TranslationKey | null {
+  if (
+    state.isMobile ||
+    state.isAccountEmpty ||
+    state.showingPreviousMonth ||
+    state.isLoading ||
+    state.emptyStatePending ||
+    !state.monthIsEmpty
+  ) {
+    return null;
+  }
+  return state.hasActiveFilter ? 'posts.filterMonthEmptyTitle' : 'posts.calendarMonthEmptyTitle';
+}
+
+function shouldAskHasAnyPost(state: {
+  joinsReady: boolean;
+  showingPreviousMonth: boolean;
+  scheduleCount: number;
+  showsTodayMonth: boolean;
+  rangeSlotCount: number | undefined;
+}): boolean {
+  return (
+    state.joinsReady &&
+    !state.showingPreviousMonth &&
+    state.scheduleCount > 0 &&
+    state.showsTodayMonth &&
+    state.rangeSlotCount === 0
+  );
 }
 
 function monthIsEmptyFor(joinsLoading: boolean, monthPostCount: number): boolean {
@@ -56,6 +99,15 @@ function visibleSlotsByDay<T extends Pick<ScheduledSlot, 'slotAt'>>(
   if (filterNeedsJoinsToEvaluate(joinsLoading, hasActiveFilter)) return bucketByDay<T>([]);
   if (joinsLoading) return bucketByDay(slots);
   return bucketByDay(slots.filter(passes));
+}
+
+function emptyReasonFor(hasActiveFilter: boolean, monthIsEmpty: boolean): 'filter' | 'day' | 'month' {
+  if (hasActiveFilter) return 'filter';
+  return monthIsEmpty ? 'month' : 'day';
+}
+
+function dayCountLabel(t: (key: TranslationKey, values?: Record<string, string | number>) => string, count: number): string {
+  return count === 1 ? t('posts.calendarDayPostCountOne') : t('posts.calendarDayPostCountMany', { count });
 }
 
 function useIsMobile(): boolean {
@@ -101,7 +153,8 @@ export default function PostsPage() {
     }
     prevActiveRef.current = active;
   }, [accessQuery.data?.active, rangeRefetch]);
-  useJoinsCoverSlots(rangeQuery.data?.slots, joins);
+  const showingPreviousMonth = rangeQuery.isPlaceholderData === true;
+  useJoinsCoverSlots(showingPreviousMonth ? undefined : rangeQuery.data?.slots, joins);
   const passes = filters.passes;
   const hasActiveFilter = filters.hasActiveFilter;
   const rangeIsPlaceholder = rangeQuery.isPlaceholderData === true;
@@ -127,8 +180,13 @@ export default function PostsPage() {
 
   const showsTodayMonth = todayKey.startsWith(`${monthKey(cursor.year, cursor.month)}-`);
   const joinsReady = !joins.isLoading && !joins.isError;
-  const askHasAnyPost =
-    joinsReady && !rangeIsPlaceholder && joins.scheduleById.size > 0 && showsTodayMonth && rangeQuery.data !== undefined && rangeQuery.data.slots.length === 0;
+  const askHasAnyPost = shouldAskHasAnyPost({
+    joinsReady,
+    showingPreviousMonth,
+    scheduleCount: joins.scheduleById.size,
+    showsTodayMonth,
+    rangeSlotCount: rangeQuery.data?.slots.length,
+  });
   const hasAnyPostQuery = useHasAnyPostQuery(askHasAnyPost);
   const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
 
@@ -144,7 +202,7 @@ export default function PostsPage() {
     selectedSlotCount: selectedSlots.length,
   });
   useMonthPrefetch(cursor.year, cursor.month, locale, !showPageSkeleton && !isError);
-  const isAccountEmpty = !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
+  const isAccountEmpty = joinsReady && !isLoading && !isError && (joins.scheduleById.size === 0 || neverPosted);
   const loadErrorKey: TranslationKey = rangeQuery.isError ? 'posts.loadErrorCalendar' : 'posts.loadErrorSupporting';
   const handleSelect = useCallback((key: string) => {
     setPickedKey(key);
@@ -198,13 +256,19 @@ export default function PostsPage() {
     new Date(cursor.year, cursor.month, 1),
   );
   const handleClearFilters = filters.clear;
-  const emptyReason = hasActiveFilter ? 'filter' : !monthIsEmpty ? 'day' : 'month';
-  const dayCount =
-    selectedSlots.length === 1
-      ? t('posts.calendarDayPostCountOne')
-      : t('posts.calendarDayPostCountMany', { count: selectedSlots.length });
+  const emptyReason = emptyReasonFor(hasActiveFilter, monthIsEmpty);
+  const dayCount = dayCountLabel(t, selectedSlots.length);
   const showInlineSection = isMobile || isAccountEmpty;
-  const monthNoteKey = monthNoteKeyFor(isMobile, isAccountEmpty, monthIsEmpty && !rangePending, hasActiveFilter);
+  const emptyStatePending = isEmptyStatePending(monthIsEmpty, joinsReady, askHasAnyPost, hasAnyPostQuery.data !== undefined || hasAnyPostQuery.isError);
+  const monthNoteKey = monthEmptyNoteKey({
+    isMobile,
+    isAccountEmpty,
+    showingPreviousMonth: rangePending,
+    isLoading,
+    emptyStatePending,
+    monthIsEmpty,
+    hasActiveFilter,
+  });
   const selectedDayHeading =
     selectedKey === null ? null : t('posts.calendarDayHeading', { date: dayFormat.format(dateFromKey(selectedKey)) });
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
@@ -235,83 +299,83 @@ export default function PostsPage() {
       />
       <PostFiltersBar
         filters={{ ...filters, clear: handleClearFilters, hasActiveFilter }}
-        disabled={showPageSkeleton || isAccountEmpty || isError}
+        disabled={showPageSkeleton || isAccountEmpty || isError || !joinsReady}
         unavailable={isError}
       />
 
       <div className="mt-4 sm:mt-6">
         <div className="min-w-0 flex-1">
-          {showPageSkeleton ? (
-            <CalendarLoadingSkeleton weeks={monthWeeks} />
-          ) : (
-            <div className="flex flex-col">
-              <div className="min-w-0">
-                {rangeQuery.data?.truncated === true && (
-                  <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
-                )}
-                {isError ? (
-                  <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
-                    <CalendarUnavailableFrame>
-                      <CalendarLoadErrorEmptyState messageKey={loadErrorKey} onRetry={handleRefresh} />
-                    </CalendarUnavailableFrame>
-                  </div>
-                ) : (
-                  <PostsCalendar
-                    events={calendarEvents}
-                    date={new Date(cursor.year, cursor.month, 1)}
-                    weekStartsOn={firstWeekday}
-                    locale={locale}
-                    loading={rangeQuery.isFetching}
-                    muted={isAccountEmpty}
-                    todayPressed={!isAccountEmpty && selectedKey === todayKey}
-                    onDateChange={handleCalendarDateChange}
-                    onSelectDay={handlePickDay}
-                    onMonthNavigate={handleMonthNavigate}
-                    onGoToToday={handleGoToToday}
-                  />
-                )}
-              </div>
-              {!isError && monthNoteKey !== null && (
-                <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
-                  {t(monthNoteKey, { month: monthLabel })}
-                </p>
-              )}
-              {!isError && showInlineSection ? (
-                <section
-                  ref={daySectionRef}
-                  aria-live="polite"
-                  className={cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4')}
-                >
-                  {isAccountEmpty ? (
-                    <>
-                      <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
-                        {t('posts.calendarMonthHeading', { month: monthLabel })}
-                      </h2>
-                      <div className="mt-3">
-                        <AccountEmptyState />
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
-                        {selectedDayHeading === null ? (
-                          t('posts.calendarMonthHeading', { month: monthLabel })
-                        ) : (
-                          <>
-                            <span>{selectedDayHeading}</span>
-                            {selectedSlots.length > 0 && (
-                              <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>
-                            )}
-                          </>
-                        )}
-                      </h2>
-                      <div className="mt-3">{dayCards}</div>
-                    </>
+          <BoneyardSkeleton name="posts-calendar" loading={rangeQuery.isLoading} fallback={<CalendarLoadingSkeleton weeks={monthWeeks} />}>
+            {rangeQuery.isLoading ? null : (
+              <div className="flex flex-col">
+                <div className="min-w-0">
+                  {rangeQuery.data?.truncated === true && (
+                    <p className="mb-3 text-xs text-muted-foreground">{t('posts.calendarTruncated', { count: RANGE_MAX_SLOTS })}</p>
                   )}
-                </section>
-              ) : null}
-            </div>
-          )}
+                  {isError ? (
+                    <div data-calendar-card className="relative max-w-full min-w-0 rounded-xl border border-line bg-card p-2 sm:p-3">
+                      <CalendarUnavailableFrame>
+                        <CalendarLoadErrorEmptyState messageKey={loadErrorKey} onRetry={handleRefresh} />
+                      </CalendarUnavailableFrame>
+                    </div>
+                  ) : (
+                    <PostsCalendar
+                      events={calendarEvents}
+                      date={new Date(cursor.year, cursor.month, 1)}
+                      weekStartsOn={firstWeekday}
+                      locale={locale}
+                      loading={rangeQuery.isFetching}
+                      muted={isAccountEmpty}
+                      todayPressed={!isAccountEmpty && selectedKey === todayKey}
+                      onDateChange={handleCalendarDateChange}
+                      onSelectDay={handlePickDay}
+                      onMonthNavigate={handleMonthNavigate}
+                      onGoToToday={handleGoToToday}
+                    />
+                  )}
+                </div>
+                {!isError && monthNoteKey !== null && (
+                  <p role="status" className="-order-1 mb-3 text-sm font-medium text-muted-foreground">
+                    {t(monthNoteKey, { month: monthLabel })}
+                  </p>
+                )}
+                {!isError && showInlineSection ? (
+                  <section
+                    ref={daySectionRef}
+                    aria-live="polite"
+                    className={cn('min-w-0 scroll-mt-4', isMobile ? 'order-2 mt-4 pb-24' : '-order-1 mb-4')}
+                  >
+                    {isAccountEmpty ? (
+                      <>
+                        <h2 className="text-base font-bold tracking-[-0.01em] text-primary">
+                          {t('posts.calendarMonthHeading', { month: monthLabel })}
+                        </h2>
+                        <div className="mt-3">
+                          <AccountEmptyState />
+                        </div>
+                      </>
+                    ) : (
+                      <>
+                        <h2 className="flex min-h-10 flex-col justify-center gap-0.5 text-base font-bold tracking-[-0.01em] text-primary">
+                          {selectedDayHeading === null ? (
+                            t('posts.calendarMonthHeading', { month: monthLabel })
+                          ) : (
+                            <>
+                              <span>{selectedDayHeading}</span>
+                              {selectedSlots.length > 0 && (
+                                <span className="text-sm font-semibold text-muted-foreground">{dayCount}</span>
+                              )}
+                            </>
+                          )}
+                        </h2>
+                        <div className="mt-3">{emptyStatePending ? <DayCardsSkeleton count={1} /> : dayCards}</div>
+                      </>
+                    )}
+                  </section>
+                ) : null}
+              </div>
+            )}
+          </BoneyardSkeleton>
         </div>
       </div>
       {!isMobile && !isError && selectedDayHeading !== null && (
