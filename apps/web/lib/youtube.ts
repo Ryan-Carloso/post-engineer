@@ -25,6 +25,7 @@ export interface YouTubeVideoMetadata {
   };
   status: {
     privacyStatus: 'public' | 'private' | 'unlisted';
+    publishAt?: string;
     selfDeclaredMadeForKids?: boolean;
     containsSyntheticMedia?: boolean;
   };
