@@ -16,7 +16,8 @@ import {
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts/upload-types';
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
-import { InstagramService } from '@/lib/instagram';
+import { publishInstagramAccount } from '@/lib/upload/instagram-remote';
+import { remoteAccountResult, type PublishCall } from '@/lib/upload/remote-work';
 import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
 import { resolveStoredPublishMedia } from '@/lib/upload/publish-media-file';
@@ -339,6 +340,7 @@ export async function handleInstagramUpload(
   ownerUserId: string,
   logId: string,
   startTime: number,
+  call?: PublishCall,
 ): Promise<ContentUploadResponse> {
   const accountIds = parseAccountIds(formData, 'igAccountIds');
   const aiLabelRaw = formData.get('aiLabel');
@@ -367,13 +369,7 @@ export async function handleInstagramUpload(
 
   logger.info('upload-content/instagram: media stored, starting publishes', {
     logId,
-    metadata: {
-      accountCount: accountIds.length,
-      detectedType,
-      isVideo,
-      fileSize,
-      storagePath,
-    },
+    metadata: { accountCount: accountIds.length, detectedType, isVideo, fileSize, storagePath },
   });
 
   const supabase = createSupabaseServiceClient();
@@ -390,17 +386,12 @@ export async function handleInstagramUpload(
         throw new InstagramApiError('Instagram token expired. Please reconnect the account.', 401);
       }
 
-      const instagram = new InstagramService();
-      const published = await instagram.publishMedia(
-        igUserId,
-        tokens.access_token,
-        captionRaw.trim(),
-        publicUrl,
-        isVideo,
-        aiLabelRaw === 'true',
-      );
-
+      const published = await publishInstagramAccount(call, { igUserId, accessToken: tokens.access_token, caption: captionRaw.trim(), mediaUrl: publicUrl, isVideo, aiLabel: aiLabelRaw === 'true' });
       await touchSocialAccount(supabase, ownerUserId, 'instagram', igUserId);
+      if (published === null) {
+        results.push({ accountId: igUserId, success: true });
+        continue;
+      }
 
       results.push({
         accountId: igUserId,
@@ -416,6 +407,11 @@ export async function handleInstagramUpload(
         })),
       });
     } catch (error) {
+      const remote = remoteAccountResult(igUserId, error);
+      if (remote !== null) {
+        results.push(remote);
+        continue;
+      }
       const message = error instanceof Error ? error.message : 'Unknown publishing error';
       logger.warn('upload-content/instagram: one account failed (continuing with the rest)', {
         logId,

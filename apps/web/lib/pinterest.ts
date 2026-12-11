@@ -51,7 +51,9 @@ function describeFailure(body: JsonRecord | null, status: number): string {
 }
 
 async function pinterestFetch(code: string, url: string, init: RequestInit = {}): Promise<JsonRecord> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const signal = init.signal === undefined || init.signal === null ? timeout : AbortSignal.any([timeout, init.signal]);
+  const response = await fetch(url, { ...init, signal });
   const parsed: unknown = await response.json().catch(() => null);
   const body = isRecord(parsed) ? parsed : null;
   if (!response.ok) {
@@ -61,6 +63,10 @@ async function pinterestFetch(code: string, url: string, init: RequestInit = {})
     throw new PinterestError(`${code}: invalid response body`, 502);
   }
   return body;
+}
+
+function withSignal(signal: AbortSignal | undefined): RequestInit {
+  return signal === undefined ? {} : { signal };
 }
 
 function bearer(accessToken: string): RequestInit {
@@ -207,6 +213,7 @@ export interface PublishPinterestVideoInput {
   coverImageKeyFrameTime?: number;
   maxPolls?: number;
   sleep?: (ms: number) => Promise<void>;
+  signal?: AbortSignal;
 }
 
 export interface PinterestPublishResult {
@@ -230,12 +237,7 @@ function readUploadParameters(body: JsonRecord): { uploadUrl: string; parameters
   return { uploadUrl, parameters: flat };
 }
 
-export async function publishPinterestVideo(
-  input: PublishPinterestVideoInput,
-): Promise<PinterestPublishResult> {
-  const maxPolls = input.maxPolls ?? PINTEREST_MEDIA_MAX_POLLS;
-  const sleep = input.sleep ?? defaultSleep;
-
+export async function uploadPinterestVideo(input: PublishPinterestVideoInput): Promise<string> {
   const registered = await pinterestFetch(
     'PINTEREST_MEDIA_FAILED',
     `${PINTEREST_API}/media`,
@@ -243,6 +245,7 @@ export async function publishPinterestVideo(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${input.accessToken}` },
       body: JSON.stringify({ media_type: 'video' }),
+      ...withSignal(input.signal),
     },
   );
   const mediaId = readOptionalString(registered, 'media_id');
@@ -259,7 +262,7 @@ export async function publishPinterestVideo(
     uploaded = await fetch(uploadUrl, {
       method: 'POST',
       body: form,
-      signal: uploadController.signal,
+      signal: input.signal === undefined ? uploadController.signal : AbortSignal.any([uploadController.signal, input.signal]),
     });
   } finally {
     clearTimeout(uploadDeadline);
@@ -267,24 +270,26 @@ export async function publishPinterestVideo(
   if (!uploaded.ok) {
     throw new PinterestError(`PINTEREST_UPLOAD_FAILED: status ${uploaded.status}`, uploaded.status);
   }
+  return mediaId;
+}
 
-  for (let poll = 0; poll < maxPolls; poll += 1) {
-    const media = await pinterestFetch(
-      'PINTEREST_MEDIA_FAILED',
-      `${PINTEREST_API}/media/${encodeURIComponent(mediaId)}`,
-      bearer(input.accessToken),
-    );
-    const status = readOptionalString(media, 'status');
-    if (status === 'succeeded') break;
-    if (status === 'failed') {
-      throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing failed', 502);
-    }
-    if (poll === maxPolls - 1) {
-      throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing timed out', 504);
-    }
-    await sleep(PINTEREST_MEDIA_POLL_INTERVAL_MS);
+export type PinterestMediaState = 'processing' | 'ready';
+
+export async function readPinterestMedia(accessToken: string, mediaId: string, signal?: AbortSignal): Promise<PinterestMediaState> {
+  const media = await pinterestFetch(
+    'PINTEREST_MEDIA_FAILED',
+    `${PINTEREST_API}/media/${encodeURIComponent(mediaId)}`,
+    { ...bearer(accessToken), ...withSignal(signal) },
+  );
+  const status = readOptionalString(media, 'status');
+  if (status === 'succeeded') return 'ready';
+  if (status === 'failed') {
+    throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing failed', 502);
   }
+  return 'processing';
+}
 
+export async function createPinterestVideoPin(input: PublishPinterestVideoInput, mediaId: string): Promise<PinterestPublishResult> {
   const pinBody: Record<string, unknown> = {
     board_id: input.boardId,
     media_source: { source_type: 'video_id', media_id: mediaId },
@@ -297,10 +302,26 @@ export async function publishPinterestVideo(
   } else {
     pinBody.cover_image_key_frame_time = input.coverImageKeyFrameTime ?? 0;
   }
-  return createPin(input.accessToken, pinBody);
+  return createPin(input.accessToken, pinBody, input.signal);
 }
 
-async function createPin(accessToken: string, pinBody: Record<string, unknown>): Promise<PinterestPublishResult> {
+export async function publishPinterestVideo(
+  input: PublishPinterestVideoInput,
+): Promise<PinterestPublishResult> {
+  const maxPolls = input.maxPolls ?? PINTEREST_MEDIA_MAX_POLLS;
+  const sleep = input.sleep ?? defaultSleep;
+  const mediaId = await uploadPinterestVideo(input);
+  for (let poll = 0; poll < maxPolls; poll += 1) {
+    if ((await readPinterestMedia(input.accessToken, mediaId)) === 'ready') break;
+    if (poll === maxPolls - 1) {
+      throw new PinterestError('PINTEREST_MEDIA_FAILED: media processing timed out', 504);
+    }
+    await sleep(PINTEREST_MEDIA_POLL_INTERVAL_MS);
+  }
+  return createPinterestVideoPin(input, mediaId);
+}
+
+async function createPin(accessToken: string, pinBody: Record<string, unknown>, signal?: AbortSignal): Promise<PinterestPublishResult> {
   const created = await pinterestFetch(
     'PINTEREST_PUBLISH_FAILED',
     `${PINTEREST_API}/pins`,
@@ -308,6 +329,7 @@ async function createPin(accessToken: string, pinBody: Record<string, unknown>):
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${accessToken}` },
       body: JSON.stringify(pinBody),
+      ...withSignal(signal),
     },
   );
   const pinId = readOptionalString(created, 'id');
