@@ -1,5 +1,6 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
+import { nativeConfirmAt, nativeEventTimes, type NativeState } from '@/lib/native/types';
 import {
   ATTEMPT_LEASE_SECONDS,
   MAX_PUBLISH_ATTEMPTS,
@@ -233,4 +234,66 @@ export function upsertOutcome(outcomes: AccountOutcome[], outcome: AccountOutcom
   );
   if (index === -1) outcomes.push(outcome);
   else outcomes[index] = outcome;
+}
+
+export interface NextEventOptions {
+  publishNotBefore?: string | null;
+  nativeUpload?: boolean;
+}
+
+function timeOf(value: string | null): number | null {
+  if (value === null || value === '') return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function publishTimeOf(slotAt: string | null, publishNotBefore: string | null): number | null {
+  const at = timeOf(slotAt);
+  const floor = timeOf(publishNotBefore);
+  if (at === null) return floor;
+  if (floor === null) return at;
+  return Math.max(at, floor);
+}
+
+function nativeNextEvent(native: NativeState, now: Date): Date | null {
+  if (native.status !== 'scheduled') return null;
+  const times = nativeEventTimes(native.publishAt, now);
+  if (times === null) return null;
+  if (times.accessCheckAt.getTime() > now.getTime()) return times.accessCheckAt;
+  const confirmAt = nativeConfirmAt(native.publishAt, native.checks ?? 0);
+  if (confirmAt === null) return null;
+  return confirmAt.getTime() > now.getTime() ? confirmAt : new Date(now.getTime());
+}
+
+function alarmNextEvent(
+  outcome: AccountOutcome,
+  slotAt: string | null,
+  publishNotBefore: string | null,
+  now: Date,
+): Date | null {
+  const candidates: number[] = [];
+  const publishAt = publishTimeOf(slotAt, publishNotBefore);
+  if (publishAt !== null) candidates.push(publishAt);
+  const retryAt = timeOf(outcome.retryAt);
+  if (retryAt !== null) candidates.push(retryAt);
+  if (outcome.pendingRemote !== undefined) {
+    candidates.push(nextRemoteCheckAt(outcome.pendingRemote, now).getTime());
+  }
+  if (outcome.uploadState !== undefined) {
+    candidates.push(now.getTime() + UPLOAD_RESUME_DELAY_SECONDS * 1000);
+  }
+  if (candidates.length === 0) return null;
+  return new Date(Math.min(...candidates));
+}
+
+export function nextEventAtOf(
+  outcome: AccountOutcome,
+  slotAt: string | null,
+  now: Date,
+  options: NextEventOptions = {},
+): Date | null {
+  if (isTerminal(outcome)) return null;
+  if (outcome.native !== undefined) return nativeNextEvent(outcome.native, now);
+  if (options.nativeUpload === true) return new Date(now.getTime());
+  return alarmNextEvent(outcome, slotAt, options.publishNotBefore ?? null, now);
 }
