@@ -82,8 +82,8 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: [parent('post-1', publishedAt)], error: null },
           { data: [], error: null },
+          { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
     );
@@ -141,8 +141,8 @@ describe('GET /api/metrics', () => {
       },
       {
         scheduled_posts: [
-          { data: ['post-1', 'post-2', 'post-3', 'post-4'].map((id) => parent(id, publishedAt)), error: null },
           { data: [], error: null },
+          { data: ['post-1', 'post-2', 'post-3', 'post-4'].map((id) => parent(id, publishedAt)), error: null },
         ],
       },
     );
@@ -263,8 +263,8 @@ describe('GET /api/metrics', () => {
       { data: Array.from({ length: METRICS_ROW_LIMIT + 1 }, (_, i) => row({ external_id: `v${i}` })), error: null },
       {
         scheduled_posts: [
-          { data: [parent('post-1', publishedAt)], error: null },
           { data: [], error: null },
+          { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
     );
@@ -309,7 +309,6 @@ describe('GET /api/metrics', () => {
       { data: [row(), row({ post_id: 'post-2', collected_at: '2026-10-22T08:00:00Z' })], error: null },
       {
         scheduled_posts: [
-          { data: [parent('post-1', publishedAt), parent('post-2', publishedAt)], error: null },
           {
             data: [{
               id: 'post-2', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
@@ -318,6 +317,7 @@ describe('GET /api/metrics', () => {
             }],
             error: null,
           },
+          { data: [parent('post-1', publishedAt), parent('post-2', publishedAt)], error: null },
         ],
         schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
         post_metrics_done: { data: [], error: null },
@@ -345,8 +345,8 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: [parent('post-1', publishedAt)], error: null },
           { data: null, error: { message: 'boom' } },
+          { data: [parent('post-1', publishedAt)], error: null },
         ],
       },
     );
@@ -381,8 +381,8 @@ describe('GET /api/metrics', () => {
       { data: [row({ post_id: 'post-own' })], error: null },
       {
         scheduled_posts: [
-          { data: [parent('post-own', ownPublishedAt), parent('post-other', otherPublishedAt)], error: null },
           { data: [], error: null },
+          { data: [parent('post-own', ownPublishedAt), parent('post-other', otherPublishedAt)], error: null },
         ],
       },
     );
@@ -410,7 +410,6 @@ describe('GET /api/metrics', () => {
       { data: [row({ post_id: 'post-own', external_id: 'measured' })], error: null },
       {
         scheduled_posts: [
-          { data: [parent('post-own', publishedAt)], error: null },
           {
             data: [
               {
@@ -426,6 +425,7 @@ describe('GET /api/metrics', () => {
             ],
             error: null,
           },
+          { data: [parent('post-own', publishedAt)], error: null },
         ],
         schedules: {
           data: [
@@ -463,8 +463,8 @@ describe('GET /api/metrics', () => {
       { data: [row(), row({ post_id: 'post-2' })], error: null },
       {
         scheduled_posts: [
-          { data: [{ id: 'post-1', user_id: 'user-1', published_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() }], error: null },
           { data: [], error: null },
+          { data: [{ id: 'post-1', user_id: 'user-1', published_at: new Date(Date.now() - 48 * 60 * 60 * 1000).toISOString() }], error: null },
         ],
       },
     );
@@ -480,14 +480,60 @@ describe('GET /api/metrics', () => {
       { data: [row()], error: null },
       {
         scheduled_posts: [
-          { data: [{ id: 'post-1', user_id: 'user-1', published_at: null }], error: null },
           { data: [], error: null },
+          { data: [{ id: 'post-1', user_id: 'user-1', published_at: null }], error: null },
         ],
       },
     );
     const response = await get('?window=24h');
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith('[api/metrics] publish-date lookup failed', expect.any(Error));
+  });
+
+  it('starts the coverage read without waiting for the main query', async () => {
+    type GateValue = { data: unknown[]; error: null };
+    let releaseMain!: (value: GateValue) => void;
+    const mainGate = new Promise<GateValue>((resolve) => {
+      releaseMain = resolve;
+    });
+    const from = vi.fn((table: string) => {
+      const builder: Record<string, unknown> = {};
+      for (const method of ['select', 'eq', 'is', 'in', 'or', 'order', 'gte']) {
+        builder[method] = vi.fn(() => builder);
+      }
+      builder.limit = vi.fn(async () => (table === 'post_metrics' ? mainGate : { data: [], error: null }));
+      return builder;
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({ from } as never);
+
+    const pending = get('?window=24h');
+    await vi.waitFor(() => {
+      expect(from).toHaveBeenCalledWith('scheduled_posts');
+    }, { timeout: 5000 });
+    releaseMain({ data: [], error: null });
+
+    const response = await pending;
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.coverage).toEqual([]);
+  });
+
+  it('leaves no unhandled rejection when the main read fails before coverage settles', async () => {
+    mockQuery(
+      { data: null, error: { message: 'main down' } },
+      { scheduled_posts: [{ data: null, error: { message: 'coverage down' } }] },
+    );
+    const leaked = vi.fn();
+    process.on('unhandledRejection', leaked);
+    try {
+      const response = await get('?window=24h');
+      expect(response.status).toBe(500);
+      expect(logger.error).toHaveBeenCalledWith('[api/metrics] query failed', { message: 'main down' });
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(leaked).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', leaked);
+    }
   });
 });
 

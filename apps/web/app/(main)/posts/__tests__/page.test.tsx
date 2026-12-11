@@ -586,14 +586,14 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
-  it('shows post card placeholders in the open day while the supporting joins load', async () => {
+  it('shows a week skeleton in the open day while the supporting joins load', async () => {
     mockQueries();
     vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
 
     render(<PostsPage />);
     await openDay('Saturday, June 1');
 
-    expect(document.querySelectorAll('[data-skeleton-day-card]').length).toBeGreaterThan(0);
+    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(7);
   });
 
   it('keeps the calendar up instead of claiming an empty month while the next month loads', () => {
@@ -611,6 +611,34 @@ describe('PostsPage', () => {
 
     expect(calendarCard()).not.toBeNull();
     expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
+  it('shows the calendar while the schedule and account joins are still loading', async () => {
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+    expect(calendarCard()).not.toBeNull();
+    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(0);
+
+    await openDay('Sunday, June 2');
+    expect(calendarCard()).not.toBeNull();
+    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(7);
+  });
+
+  it('paints no slots at all while a filter is active and the joins are still loading', async () => {
+    mockQueries({ range: [{ ...UPCOMING_SLOT, id: 'filtered-out', slotAt: '2030-06-05T12:00:00.000Z', title: 'Filtered out post' }] });
+    const user = userEvent.setup();
+    const { rerender } = render(<PostsPage />);
+
+    await user.click(screen.getByLabelText('posts.filterPersona'));
+    await user.click(screen.getByRole('option', { name: 'Viva Leve' }));
+    expect(document.querySelectorAll('[data-event-id]')).toHaveLength(1);
+
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+    rerender(<PostsPage />);
+
+    expect(document.querySelectorAll('[data-event-id]')).toHaveLength(0);
+    expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
   it('shows only the calendar until a day is clicked on a wide screen', () => {

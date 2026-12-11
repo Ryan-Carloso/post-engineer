@@ -24,14 +24,16 @@ export interface FetchedProfile {
 export interface ProfileSource {
   pictureKey: string;
   applies(record: SocialAccountRecord): boolean;
-  fetch(supabase: SupabaseClient, userId: string, record: SocialAccountRecord): Promise<FetchedProfile>;
+  fetch(supabase: SupabaseClient, userId: string, record: SocialAccountRecord, preloadedAccessToken?: string): Promise<FetchedProfile>;
 }
 
 async function accessToken(
   supabase: SupabaseClient,
   userId: string,
   record: SocialAccountRecord,
+  preloadedAccessToken?: string,
 ): Promise<string> {
+  if (preloadedAccessToken !== undefined) return preloadedAccessToken;
   const { tokens } = await getSocialAccountTokens(supabase, userId, record.provider, record.providerAccountId);
   return String(tokens.access_token);
 }
@@ -41,8 +43,8 @@ const always = (): boolean => true;
 const instagram: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
-  async fetch(supabase, userId, record) {
-    const profile = await new InstagramService().getProfile(await accessToken(supabase, userId, record));
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const profile = await new InstagramService().getProfile(await accessToken(supabase, userId, record, preloadedAccessToken));
     const username = profile.username === INSTAGRAM_USERNAME_FALLBACK ? null : profile.username;
     return {
       accountName: username,
@@ -61,8 +63,8 @@ const instagram: ProfileSource = {
 const threads: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
-  async fetch(supabase, userId, record) {
-    const profile = await fetchThreadsProfile(await accessToken(supabase, userId, record));
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const profile = await fetchThreadsProfile(await accessToken(supabase, userId, record, preloadedAccessToken));
     return {
       accountName: profile.username,
       pictureUrl: profile.profilePictureUrl,
@@ -111,8 +113,8 @@ const bluesky: ProfileSource = {
 const linkedin: ProfileSource = {
   pictureKey: 'picture',
   applies: (record) => record.accountMetadata.kind === 'member',
-  async fetch(supabase, userId, record) {
-    const profile = await fetchLinkedInMemberProfile(await accessToken(supabase, userId, record));
+  async fetch(supabase, userId, record, preloadedAccessToken) {
+    const profile = await fetchLinkedInMemberProfile(await accessToken(supabase, userId, record, preloadedAccessToken));
     return {
       accountName: profile.name,
       pictureUrl: profile.picture,
@@ -124,10 +126,10 @@ const linkedin: ProfileSource = {
 const facebook: ProfileSource = {
   pictureKey: 'profilePictureUrl',
   applies: always,
-  async fetch(supabase, userId, record) {
+  async fetch(supabase, userId, record, preloadedAccessToken) {
     const profile = await fetchFacebookPageProfile(
       record.providerAccountId,
-      await accessToken(supabase, userId, record),
+      await accessToken(supabase, userId, record, preloadedAccessToken),
     );
     return {
       accountName: profile.name,

@@ -24,7 +24,7 @@ export function DayCardsSkeleton({ count }: { count: number }) {
 
 export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
   return (
-    <div role="status">
+    <div role="status" data-route-loading="posts-calendar">
       <LoadingLabel />
       <div>
         <div aria-hidden data-skeleton-calendar className="min-w-0 rounded-xl border border-line bg-card p-2 sm:p-4">
