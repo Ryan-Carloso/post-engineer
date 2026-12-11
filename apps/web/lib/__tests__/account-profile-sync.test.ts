@@ -602,6 +602,11 @@ describe('profileSyncHasWork', () => {
   it('is true for a row the sync will refresh or probe', () => {
     expect(profileSyncHasWork(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
     expect(profileSyncHasWork(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncHasWork(record({ provider: 'rumble' }, { profileSyncedAt: new Date(NOW.getTime()).toISOString() }), NOW)).toBe(true);
+  });
+
+  it('is false for a profile the sync would skip', () => {
+    expect(profileSyncHasWork(record({}, { profileSyncedAt: new Date(NOW.getTime()).toISOString() }), NOW)).toBe(false);
   });
 
   it('is false for a provider without a profile source', () => {

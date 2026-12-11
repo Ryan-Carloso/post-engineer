@@ -899,6 +899,23 @@ describe('GET /api/account', () => {
     expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
   });
 
+  it('queues nothing for a list of fresh profiles', async () => {
+    mockSession('u-fresh');
+    const fresh = {
+      id: 'rec-fresh', provider: 'instagram', providerAccountId: 'ig-fresh', accountName: 'fresh_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
+      accountMetadata: { profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/p.jpg' },
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([fresh] as never);
+
+    const res = await GET(new Request('http://localhost/api/account'));
+
+    const body = (await res.json()) as { refreshPending?: boolean };
+    expect(body.refreshPending).toBe(false);
+    expect(syncAccountProfile).not.toHaveBeenCalled();
+    expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
+  });
+
   it('starts a new sync once a dropped background callback goes stale', async () => {
     mockSession();
     const stored = {
