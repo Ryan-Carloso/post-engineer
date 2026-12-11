@@ -2,7 +2,7 @@
 
 Grade the diff against `.github/REVIEW_RUBRIC.md`. Cite `path:line` for every finding. A finding with no location and no quoted line is not a finding.
 
-Do not claim a command ran, a test passed, or coverage moved unless the pull request or the `verification` check shows that output. If you cannot run a command, say so.
+Do not claim a command ran, a test passed, or coverage moved unless the pull request shows that output. If you cannot run a command, say so.
 
 Flag, as must-fix when the diff introduces them:
 
@@ -13,4 +13,4 @@ Flag, as must-fix when the diff introduces them:
 - A migration that edits a shipped file, or a provider value added to one check and not the others.
 - `pull_request_target` combined with a checkout of pull-request code, or a secret passed into a job that runs that code.
 
-Do not treat the workflow's evidence comment as a rubber stamp for publishing or migrations. Those areas need their own look. Pre-existing bugs are noted, not charged to the author.
+A green CI run is not a rubber stamp for publishing or migrations: those areas need their own look. Pre-existing bugs are noted, not charged to the author.

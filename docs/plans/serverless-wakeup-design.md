@@ -303,7 +303,7 @@ Metrics:
 - [ ] No pending marks left → alarm deleted; a user with no recent posts has no alarm.
 - [ ] Missed mark (alarm lost) → collected at the next fire with its real age stored.
 - [ ] Budget runs out → remaining posts collected at the next fire, not lost.
-- [ ] `24h` no longer collected; old `24h` rows still readable; window check constraint accepts `3d`.
+- [ ] Window check constraint on `post_metrics` accepts `3d`.
 - [ ] Opening a post or metrics page with a live reading older than 1 h → counts read from the network and stored in `post_metrics_latest`; younger → no network call; two at once → one network call; more than 50 posts → 50 refreshed within 45 s.
 - [ ] YouTube chart from the Analytics daily series, cached; Analytics error → counts still shown.
 - [ ] Prompt experiments and MCP `compare_prompts` / post metrics accept `3d`, `7d`, `28d` and refuse `24h`.

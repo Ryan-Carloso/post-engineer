@@ -56,6 +56,43 @@ function jobNames(text) {
 const ci = workflows.find((workflow) => workflow.file === 'ci.yml').text;
 
 describe('workflow hygiene', () => {
+  it('runs exactly the reviewed workflow inventory', () => {
+    assert.deepEqual(
+      workflows.map((workflow) => workflow.file).sort(),
+      [
+        'api-naming.yml',
+        'ci-health.yml',
+        'ci.yml',
+        'codeql.yml',
+        'comments.yml',
+        'cypress-screenshots.yml',
+        'dead-code.yml',
+        'dependency-audit.yml',
+        'deploy.yml',
+        'dispatch-sync.yml',
+        'duplication.yml',
+        'expiry-sync.yml',
+        'file-size.yml',
+        'frontend-ci.yml',
+        'main-ci-alert.yml',
+        'mutation.yml',
+        'no-masking.yml',
+        'opencode-review.yml',
+        'provider-lists.yml',
+        'public-copy.yml',
+        'publish-required-fields.yml',
+        'rate-limits.yml',
+        'release-mcp.yml',
+        'route-validation.yml',
+        'self-host.yml',
+        'sonarjs.yml',
+        'stale-cleanup.yml',
+        'workflow-quality.yml',
+      ],
+      'a new workflow or a renamed one must be listed here, because the ruleset, ci-health and the alerting read these files',
+    );
+  });
+
   it('pins every third-party action to a full commit SHA with a version comment', () => {
     const unpinned = [];
     for (const { file, text } of workflows) {
