@@ -16,8 +16,12 @@ import { HttpStatusError } from '@/lib/errors';
 interface ServerAccountPayload {
   authenticated: boolean;
   accounts: PublicAccountItem[];
+  refreshPending?: boolean;
   message?: string;
 }
+
+const SOCIAL_ACCOUNTS_QUERY_KEY = ['social-accounts'];
+const PROFILE_VERIFICATION_REFETCH_MS = 3_000;
 
 function selectProviderAccounts<T extends PublicAccountItem>(
   provider: T['provider'],
@@ -70,10 +74,13 @@ export function useSocialAccountsQuery<TData>(
   select?: (payload: ServerAccountPayload) => TData,
 ): UseQueryResult<TData, Error> {
   return useQuery<ServerAccountPayload, Error, TData>({
-    queryKey: ['social-accounts'],
+    queryKey: SOCIAL_ACCOUNTS_QUERY_KEY,
     queryFn: fetchServerAccounts,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
+    refetchIntervalInBackground: true,
     select,
   });
 }
@@ -82,10 +89,13 @@ export function useSocialAccountsQueryWhenEnabled(
   enabled: boolean,
 ): UseQueryResult<ServerAccountPayload, Error> {
   return useQuery<ServerAccountPayload, Error>({
-    queryKey: ['social-accounts'],
+    queryKey: SOCIAL_ACCOUNTS_QUERY_KEY,
     queryFn: fetchServerAccounts,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
+    refetchIntervalInBackground: true,
     enabled,
   });
 }

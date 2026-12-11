@@ -17,6 +17,8 @@ vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promi
 
 import {
   credentialFailureHeld,
+  profileSyncPending,
+  recordProfileSyncFailure,
   ACCOUNT_PROFILE_SYNC_MAX_AGE_MS,
   ACCOUNT_PROFILE_SYNC_FAILURE_COOLDOWN_MS,
   mergeProfileMetadata,
@@ -24,9 +26,10 @@ import {
   syncAccountProfile,
 } from '@/lib/account-profile-sync';
 import { logger } from '@/lib/logger';
-import { pictureUrlExpired } from '@/lib/account-display-diagnostics';
+import { pictureUrlExpired, pictureUrlExpiresAt } from '@/lib/account-display-diagnostics';
 import { updateSocialAccountMetadata, getSocialAccountTokens, type SocialAccountRecord } from '@/lib/social-accounts';
 import { encryptTokens, TokenDecryptError } from '@/lib/token-crypto';
+import { TimeoutError } from '@/lib/errors';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 
@@ -70,6 +73,13 @@ describe('pictureUrlExpired', () => {
     expect(pictureUrlExpired('https://x.test/p.jpg?oe=', nowMs)).toBe(false);
     expect(pictureUrlExpired('not a url', nowMs)).toBe(false);
   });
+
+  it('reports the expiry timestamp only for a signed URL', () => {
+    expect(pictureUrlExpiresAt(EXPIRED_PIC)).toBe(NOW.getTime() - 1000);
+    expect(pictureUrlExpiresAt(FRESH_PIC)).toBe(NOW.getTime() + 86_400_000);
+    expect(pictureUrlExpiresAt('https://cdn.bsky.app/a.jpg')).toBeNull();
+    expect(pictureUrlExpiresAt('not a url')).toBeNull();
+  });
 });
 
 describe('profileNeedsSync', () => {
@@ -95,6 +105,13 @@ describe('profileNeedsSync', () => {
   it('is true when the picture under the given key expired', () => {
     expect(profileNeedsSync(record({}, { profilePictureUrl: EXPIRED_PIC }), 'profilePictureUrl', NOW)).toBe(true);
     expect(profileNeedsSync(record({}, { avatar: EXPIRED_PIC }), 'profilePictureUrl', NOW)).toBe(false);
+  });
+
+  it('is false when the picture expired before the last sync, so a sync cannot replace it', () => {
+    const syncedAfterExpiry = new Date(NOW.getTime() - 500).toISOString();
+    expect(
+      profileNeedsSync(record({}, { profilePictureUrl: EXPIRED_PIC, profileSyncedAt: syncedAfterExpiry }), 'profilePictureUrl', NOW),
+    ).toBe(false);
   });
 
   it('is false inside the failure cooldown, even when the row was never synced', () => {
@@ -224,11 +241,13 @@ describe('syncAccountProfile', () => {
     );
   });
 
-  it('skips rows the source does not apply to, even when stale', async () => {
+  it('probes instead of fetching a row the source does not apply to, even when stale', async () => {
     sources.instagram.applies.mockReturnValue(false);
     const rec = record({}, { profileSyncedAt: STALE });
-    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
+    const verified = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(sources.instagram.fetch).not.toHaveBeenCalled();
+    expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'instagram', 'ig-1');
+    expect(verified.accountMetadata.profileSyncedAt).toBe(NOW.toISOString());
   });
 
   it('returns an unknown-provider row untouched without consulting the sources map', async () => {
@@ -236,6 +255,15 @@ describe('syncAccountProfile', () => {
     expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
     expect(sources.instagram.applies).not.toHaveBeenCalled();
     expect(sources.instagram.fetch).not.toHaveBeenCalled();
+  });
+
+  it('passes the batched access token to the profile fetch on a stale row', async () => {
+    process.env.TOKEN_ENCRYPTION_KEY = Buffer.alloc(32, 7).toString('base64');
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'new_handle', pictureUrl: null, metadata: {} });
+    const rec = record({}, { profileSyncedAt: STALE });
+    const encrypted = encryptTokens({ access_token: 'batched-token' });
+    await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, tokensById: new Map([[rec.id, encrypted]]) });
+    expect(sources.instagram.fetch).toHaveBeenCalledWith(supabase, 'u1', rec, 'batched-token');
   });
 
   it('persists a rename and a new picture on a stale row and reports the change', async () => {
@@ -317,20 +345,22 @@ describe('syncAccountProfile', () => {
     expect(notifyAccountBreak).not.toHaveBeenCalled();
   });
 
-  it('stores the account break class as the failure reason', async () => {
-    const failure = { response: { status: 401 }, message: 'Unauthorized' };
+  it.each([
+    ['a provider 401', { response: { status: 401 }, message: 'Unauthorized' }],
+    ['an invalid_credentials code', { name: 'BlueskyError', code: 'invalid_credentials', message: 'invalid_credentials' }],
+  ])('marks %s so the next read reports the account as broken', async (_label, failure) => {
     sources.instagram.fetch.mockRejectedValue(failure);
     const rec = record({}, { profileSyncedAt: STALE });
     await expect(
       syncAccountProfile(supabase, 'u1', rec, { now: () => NOW }),
     ).rejects.toBe(failure);
-    expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
-      supabase,
-      'u1',
-      'instagram',
-      'ig-1',
-      expect.objectContaining({ profileSyncFailedReason: 'unauthorized' }),
-    );
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown> | undefined;
+    expect(metadata).toMatchObject({
+      profileSyncFailedAt: NOW.toISOString(),
+      profileSyncFailedReason: 'unauthorized',
+    });
+    expect(credentialFailureHeld({ ...rec, accountMetadata: metadata ?? {} }, NOW)).toBe(true);
   });
 
   it('logs a failed marker write and still rethrows the original error', async () => {
@@ -436,11 +466,102 @@ describe('syncAccountProfile', () => {
     }));
   });
 
-  it('returns a non-applies row when the probe decrypts its token', async () => {
+  it('stamps the credential check on a non-applies row when the probe decrypts its token', async () => {
     const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
-    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
+    const verified = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'rumble', 'chan-1');
     expect(sources.rumble.fetch).not.toHaveBeenCalled();
+    expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
+      supabase,
+      'u1',
+      'rumble',
+      'chan-1',
+      expect.objectContaining({ profileSyncedAt: NOW.toISOString() }),
+    );
+    expect(verified.accountMetadata.profileSyncedAt).toBe(NOW.toISOString());
+    expect(profileSyncPending(verified, NOW)).toBe(false);
+  });
+
+  it('writes a marker when the metadata write fails after a successful fetch', async () => {
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'new_handle', pictureUrl: null, metadata: {} });
+    const failure = new Error('database down');
+    vi.mocked(updateSocialAccountMetadata).mockRejectedValueOnce(failure);
+    const rec = record({}, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[1]?.[4] as Record<string, unknown> | undefined;
+    expect(written?.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: written ?? {} }, NOW)).toBe(false);
+  });
+
+  it('writes a marker when the credential stamp write fails', async () => {
+    const failure = new Error('database down');
+    vi.mocked(updateSocialAccountMetadata).mockRejectedValueOnce(failure);
+    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[1]?.[4] as Record<string, unknown> | undefined;
+    expect(written?.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: written ?? {} }, NOW)).toBe(false);
+  });
+
+  it('skips the stamp when the caller aborts the probe', async () => {
+    const abort = new AbortController();
+    abort.abort();
+    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+
+    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: abort.signal })).toBe(rec);
+    expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
+  });
+
+  it('skips a probe-only row that is fresh or inside the failure cooldown', async () => {
+    const fresh = record({ provider: 'rumble', providerAccountId: 'chan-1' });
+    expect(await syncAccountProfile(supabase, 'u1', fresh, { now: () => NOW })).toBe(fresh);
+    const cooling = record(
+      { provider: 'rumble', providerAccountId: 'chan-2' },
+      { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO },
+    );
+    expect(await syncAccountProfile(supabase, 'u1', cooling, { now: () => NOW })).toBe(cooling);
+    expect(vi.mocked(getSocialAccountTokens)).not.toHaveBeenCalled();
+    expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
+  });
+
+  it('drops an expired stored picture when the fetch returns none, so the row stops reporting pending', async () => {
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'same', pictureUrl: null, metadata: { username: 'same' } });
+    const rec = record({}, { profileSyncedAt: STALE, profilePictureUrl: EXPIRED_PIC });
+
+    const synced = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown> | undefined;
+    expect(written).not.toHaveProperty('profilePictureUrl');
+    expect(synced.accountMetadata.profilePictureUrl).toBeUndefined();
+    expect(profileSyncPending(synced, NOW)).toBe(false);
+  });
+
+  it('keeps a still-valid stored picture when the fetch omits it', async () => {
+    sources.instagram.fetch.mockResolvedValue({ accountName: 'same', pictureUrl: null, metadata: { username: 'same' } });
+    const rec = record({}, { profileSyncedAt: STALE, profilePictureUrl: FRESH_PIC });
+
+    const synced = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown> | undefined;
+    expect(written?.profilePictureUrl).toBe(FRESH_PIC);
+    expect(synced.accountMetadata.profilePictureUrl).toBe(FRESH_PIC);
+    expect(profileSyncPending(synced, NOW)).toBe(false);
+  });
+
+  it('writes a marker when a non-applies row fails a probe outside the credential reasons', async () => {
+    const failure = new Error('connection reset');
+    vi.mocked(getSocialAccountTokens).mockRejectedValueOnce(failure);
+    const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const written = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(written.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: written }, NOW)).toBe(false);
   });
 
   it('flags a fresh row whose stored token is undecryptable', async () => {
@@ -529,7 +650,7 @@ describe('syncAccountProfile', () => {
 
   it.each([
     ['a fresh row', record()],
-    ['a non-applies row (Rumble)', record({ provider: 'rumble', providerAccountId: 'chan-1' })],
+    ['a non-applies row (Rumble)', record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: undefined })],
   ])('reports a broken stored token once across two list calls inside the cooldown for %s', async (_label, rec) => {
     const failure = new Error('Invalid authentication tag length: 2');
     vi.mocked(getSocialAccountTokens).mockRejectedValue(failure);
@@ -574,6 +695,79 @@ describe('syncAccountProfile', () => {
     const rec = record({ provider: 'bluesky', providerAccountId: 'did:plc:x' }, { profileSyncedAt: STALE });
     await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'bluesky', 'did:plc:x');
+  });
+});
+
+describe('profileSyncPending', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(sources)) delete sources[key];
+    sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
+    sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
+  });
+
+  it('is true for a row the sync will refresh or probe', () => {
+    expect(profileSyncPending(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: STALE }), NOW)).toBe(true);
+  });
+
+  it('is false for a row checked within the max age', () => {
+    expect(profileSyncPending(record({}, { profileSyncedAt: RECENT }), NOW)).toBe(false);
+    expect(profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: RECENT }), NOW)).toBe(false);
+  });
+
+  it('ignores an expired picture on a provider with no profile read', () => {
+    expect(
+      profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: RECENT, profilePictureUrl: EXPIRED_PIC }), NOW),
+    ).toBe(false);
+  });
+
+  it('is false for a provider without a profile source', () => {
+    expect(profileSyncPending(record({ provider: 'youtube' }, { profileSyncedAt: undefined }), NOW)).toBe(false);
+  });
+
+  it('is false once a failed attempt is inside the cooldown', () => {
+    expect(
+      profileSyncPending(record({}, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
+    ).toBe(false);
+    expect(
+      profileSyncPending(record({ provider: 'rumble' }, { profileSyncedAt: undefined, profileSyncFailedAt: TEN_MINUTES_AGO }), NOW),
+    ).toBe(false);
+  });
+
+  it('is true again after the cooldown expires', () => {
+    expect(
+      profileSyncPending(record({}, { profileSyncedAt: undefined, profileSyncFailedAt: TWO_HOURS_AGO }), NOW),
+    ).toBe(true);
+  });
+
+  it('stops reporting pending once a transient fetch failure has written its marker', async () => {
+    vi.mocked(updateSocialAccountMetadata).mockReset();
+    vi.mocked(updateSocialAccountMetadata).mockResolvedValue(undefined);
+    const failure = new Error('provider 500');
+    sources.instagram.fetch.mockRejectedValue(failure);
+    const rec = record({}, { profileSyncedAt: STALE });
+
+    await expect(syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).rejects.toBe(failure);
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(metadata.profileSyncFailedReason).toBe('Error');
+    expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
+  });
+});
+
+describe('recordProfileSyncFailure', () => {
+  it('persists a terminal marker for a timed-out sync', async () => {
+    vi.mocked(updateSocialAccountMetadata).mockReset();
+    vi.mocked(updateSocialAccountMetadata).mockResolvedValue(undefined);
+    const rec = record({}, { profileSyncedAt: STALE });
+
+    await recordProfileSyncFailure(supabase, 'u1', rec, new TimeoutError('Operation timed out after 15000ms', 15_000), NOW);
+
+    const metadata = vi.mocked(updateSocialAccountMetadata).mock.calls[0]?.[4] as Record<string, unknown>;
+    expect(metadata.profileSyncFailedReason).toBe('TimeoutError');
+    expect(metadata.profileSyncFailedAt).toBe(NOW.toISOString());
+    expect(profileSyncPending({ ...rec, accountMetadata: metadata }, NOW)).toBe(false);
   });
 });
 

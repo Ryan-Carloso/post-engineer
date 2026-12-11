@@ -14,12 +14,12 @@ export function postsLoadingState(input: {
   selectedSlotCount: number;
 }): PostsLoadingState {
   const pending =
-    input.rangeIsLoading ||
-    input.joinsIsLoading ||
-    (input.checkAnyPost && input.anyPostQueryIsLoading);
+    input.rangeIsLoading || (input.checkAnyPost && input.anyPostQueryIsLoading);
   const showPageSkeleton = pending && !input.rangeIsPlaceholder;
   const rangePending = input.rangeIsPlaceholder;
   const dayCardsPending =
-    input.rangeIsPlaceholder || (input.accountsLoading && input.selectedSlotCount > 0);
+    input.rangeIsPlaceholder ||
+    input.joinsIsLoading ||
+    (input.accountsLoading && input.selectedSlotCount > 0);
   return { showPageSkeleton, rangePending, dayCardsPending };
 }

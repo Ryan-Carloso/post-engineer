@@ -12,10 +12,15 @@ const loaded = {
 };
 
 describe('postsLoadingState', () => {
-  it('shows the skeleton until the calendar and its joins have loaded', () => {
+  it('shows the page skeleton until the calendar range has loaded', () => {
     expect(postsLoadingState({ ...loaded, rangeIsLoading: true }).showPageSkeleton).toBe(true);
-    expect(postsLoadingState({ ...loaded, joinsIsLoading: true }).showPageSkeleton).toBe(true);
     expect(postsLoadingState({ ...loaded, checkAnyPost: true, anyPostQueryIsLoading: true }).showPageSkeleton).toBe(true);
+  });
+
+  it('keeps the calendar mounted while the joins load and skeletons only the day cards', () => {
+    const state = postsLoadingState({ ...loaded, joinsIsLoading: true, selectedSlotCount: 2 });
+    expect(state.showPageSkeleton).toBe(false);
+    expect(state.dayCardsPending).toBe(true);
   });
 
   it('keeps the calendar frame when the next month is placeholder data', () => {

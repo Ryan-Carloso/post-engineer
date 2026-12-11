@@ -108,7 +108,7 @@
     "sonarjs/no-nested-conditional": 7
   },
   "apps/web/app/(main)/posts/page.tsx": {
-    "sonarjs/no-nested-conditional": 2
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/(main)/posts/pipeline-board.tsx": {
     "sonarjs/no-nested-conditional": 1
