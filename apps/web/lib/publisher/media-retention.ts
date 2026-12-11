@@ -1,7 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js';
-
 export const FAILED_MEDIA_RETENTION_DAYS = 7;
-const FAILED_MEDIA_RETENTION_MS = FAILED_MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+export const FAILED_MEDIA_RETENTION_MS = FAILED_MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
 interface OutcomeStatus {
   status?: unknown;
@@ -34,16 +32,4 @@ export function slotRetryState(
   if (mediaExpiresAt === null) return 'media_expired';
   const expires = Date.parse(mediaExpiresAt);
   return !Number.isNaN(expires) && expires > now.getTime() ? 'available' : 'media_expired';
-}
-
-function failedMediaExpiresAt(now: Date): string {
-  return new Date(now.getTime() + FAILED_MEDIA_RETENTION_MS).toISOString();
-}
-
-export async function retainSlotMedia(client: SupabaseClient, slotId: string, now: Date): Promise<void> {
-  const { error } = await client.rpc('retain_slot_media', {
-    p_slot_id: slotId,
-    p_expires_at: failedMediaExpiresAt(now),
-  });
-  if (error) throw new Error(`retain_slot_media failed: ${error.message}`);
 }

@@ -7,7 +7,8 @@ import { logger } from '@/lib/logger';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { reachableByOperation, statusSources } from '@/lib/contracts/slot-lifecycle';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
-import { allAccountsPublished, retainSlotMedia } from '@/lib/publisher/media-retention';
+import { allAccountsPublished } from '@/lib/publisher/media-retention';
+import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { youtubePublishOptions } from '@/lib/publisher/text';
 import {

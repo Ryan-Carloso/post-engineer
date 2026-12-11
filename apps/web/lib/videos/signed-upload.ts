@@ -18,6 +18,7 @@ import {
 import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { listLiveUploadSlotTimes } from '@/lib/videos/scheduled-upload-slots';
+import { syncMediaExpiry } from '@/lib/dispatch/media-expiry';
 
 export { MAX_VIDEO_UPLOAD_BYTES, type UploadContentType, type VideoUploadContentType };
 
@@ -61,7 +62,11 @@ export interface VideoUploadStore {
     patch: Partial<VideoUploadRow>,
   ): Promise<boolean>;
   deleteUpload(id: string): Promise<void>;
-  listExpired(now: Date, limit: number): Promise<Array<Pick<VideoUploadRow, 'id' | 'storage_path'>>>;
+  listExpired(
+    now: Date,
+    limit: number,
+    onlyId?: string,
+  ): Promise<Array<Pick<VideoUploadRow, 'id' | 'storage_path'>>>;
   listLiveSlotTimes(uploadIds: readonly string[]): Promise<Map<string, string>>;
 }
 
@@ -192,30 +197,63 @@ async function keepScheduledUpload(store: VideoUploadStore, id: string, slotAt: 
   await store.updateUpload(id, 'ready', { expires_at: expiresAt });
 }
 
+export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
+
+async function expireListedUpload(
+  store: VideoUploadStore,
+  storage: VideoUploadStorage,
+  row: Pick<VideoUploadRow, 'id' | 'storage_path'>,
+  slotAt: string | undefined,
+  now: Date,
+): Promise<UploadExpiryResult> {
+  if (slotAt !== undefined) {
+    await keepScheduledUpload(store, row.id, slotAt, now);
+    return 'kept';
+  }
+  try {
+    const { error } = await storage.remove([row.storage_path]);
+    if (error !== null) return 'failed';
+    await store.deleteUpload(row.id);
+    return 'removed';
+  } catch {
+    return 'failed';
+  }
+}
+
+async function expireListedUploads(
+  store: VideoUploadStore,
+  storage: VideoUploadStorage,
+  expired: ReadonlyArray<Pick<VideoUploadRow, 'id' | 'storage_path'>>,
+  now: Date,
+): Promise<UploadExpiryResult[]> {
+  const liveSlotTimes = await store.listLiveSlotTimes(expired.map((row) => row.id));
+  const results: UploadExpiryResult[] = [];
+  for (const row of expired) {
+    results.push(await expireListedUpload(store, storage, row, liveSlotTimes.get(row.id), now));
+  }
+  return results;
+}
+
 export async function sweepExpiredVideoUploads(
   store: VideoUploadStore,
   storage: VideoUploadStorage,
   now: Date,
   limit: number = VIDEO_UPLOAD_SWEEP_LIMIT,
 ): Promise<number> {
-  const expired = await store.listExpired(now, limit);
-  const liveSlotTimes = await store.listLiveSlotTimes(expired.map((row) => row.id));
-  let removed = 0;
-  for (const row of expired) {
-    const slotAt = liveSlotTimes.get(row.id);
-    if (slotAt !== undefined) {
-      await keepScheduledUpload(store, row.id, slotAt, now);
-      continue;
-    }
-    try {
-      const { error } = await storage.remove([row.storage_path]);
-      if (error !== null) continue;
-      await store.deleteUpload(row.id);
-      removed += 1;
-    } catch {
-    }
-  }
-  return removed;
+  const results = await expireListedUploads(store, storage, await store.listExpired(now, limit), now);
+  return results.filter((result) => result === 'removed').length;
+}
+
+export async function expireVideoUpload(
+  store: VideoUploadStore,
+  storage: VideoUploadStorage,
+  uploadId: string,
+  now: Date,
+): Promise<UploadExpiryResult | 'not_expired'> {
+  const expired = await store.listExpired(now, 1, uploadId);
+  if (expired.length === 0) return 'not_expired';
+  const [result] = await expireListedUploads(store, storage, expired, now);
+  return result;
 }
 
 async function rejectIfExpired(storage: VideoUploadStorage, row: VideoUploadRow, now: Date): Promise<void> {
@@ -377,6 +415,15 @@ interface QueryError {
   message: string;
 }
 
+interface ExpiredUploadQuery {
+  order: (column: string, options: { ascending: boolean }) => {
+    limit: (count: number) => Promise<{
+      data: Array<Pick<VideoUploadRow, 'id' | 'storage_path'>> | null;
+      error: QueryError | null;
+    }>;
+  };
+}
+
 export function createSupabaseVideoUploadStore(): VideoUploadStore {
   const supabase = createSupabaseServiceClient();
   const table = () =>
@@ -387,13 +434,8 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
           maybeSingle: () => Promise<{ data: VideoUploadRow | null; error: QueryError | null }>;
         };
         lte: (column: string, value: string) => {
-          in: (column: string, values: readonly string[]) => {
-            order: (column: string, options: { ascending: boolean }) => {
-              limit: (count: number) => Promise<{
-                data: Array<Pick<VideoUploadRow, 'id' | 'storage_path'>> | null;
-                error: QueryError | null;
-              }>;
-            };
+          in: (column: string, values: readonly string[]) => ExpiredUploadQuery & {
+            eq: (column: string, value: string) => ExpiredUploadQuery;
           };
         };
       };
@@ -410,6 +452,7 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
     async insertUpload(row) {
       const { error } = await table().insert({ ...row });
       if (error !== null) throw new Error(`Failed to record the video upload: ${error.message}`);
+      await syncMediaExpiry('video_upload', row.id, row.expires_at);
       return row;
     },
     async getUpload(id) {
@@ -424,7 +467,9 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
         .eq('status', expectedStatus)
         .select('id');
       if (error !== null) throw new Error(`Failed to update the video upload: ${error.message}`);
-      return data !== null && data.length > 0;
+      const updated = data !== null && data.length > 0;
+      if (updated && typeof patch.expires_at === 'string') await syncMediaExpiry('video_upload', id, patch.expires_at);
+      return updated;
     },
     async deleteUpload(id) {
       const { error } = await table().delete().eq('id', id);
@@ -433,11 +478,12 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
     async listLiveSlotTimes(uploadIds) {
       return listLiveUploadSlotTimes(supabase, uploadIds);
     },
-    async listExpired(now, limit) {
-      const { data, error } = await table()
+    async listExpired(now, limit, onlyId) {
+      const expired = table()
         .select('id, storage_path')
         .lte('expires_at', now.toISOString())
-        .in('status', ['pending', 'ready'])
+        .in('status', ['pending', 'ready']);
+      const { data, error } = await (onlyId === undefined ? expired : expired.eq('id', onlyId))
         .order('expires_at', { ascending: true })
         .limit(limit);
       if (error !== null) throw new Error(`Failed to list expired video uploads: ${error.message}`);
