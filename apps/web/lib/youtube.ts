@@ -4,8 +4,15 @@ import { google } from 'googleapis';
 import type { OAuth2Client } from 'google-auth-library';
 import { Readable } from 'stream';
 import { logger } from '@/lib/logger';
+import { AuthError } from '@/lib/errors';
+import { stepUpload, uploadToCompletion } from '@/lib/upload/resumable/driver';
+import type { ResumableStep, UploadDeadline } from '@/lib/upload/resumable/types';
+import {
+  createYouTubeResumableUpload,
+  type YouTubeUploadResult,
+  type YouTubeUploadState,
+} from '@/lib/upload/resumable/youtube';
 
-const YOUTUBE_UPLOAD_TIMEOUT_MS = 10 * 60 * 1000;
 const YOUTUBE_THUMBNAIL_TIMEOUT_MS = 30_000;
 const YOUTUBE_READ_TIMEOUT_MS = 15_000;
 
@@ -142,41 +149,44 @@ export function createVideoMetadata(options: YouTubeUploadOptions): YouTubeVideo
   };
 }
 
+async function videoBytes(videoFile: File | Buffer): Promise<Uint8Array> {
+  if (videoFile instanceof File) return new Uint8Array(await videoFile.arrayBuffer());
+  return new Uint8Array(videoFile.buffer, videoFile.byteOffset, videoFile.byteLength);
+}
+
+function youtubeUpload(authClient: OAuth2Client, metadata: YouTubeVideoMetadata, contentType: string) {
+  return createYouTubeResumableUpload({
+    metadata,
+    contentType,
+    accessToken: async () => {
+      const { token } = await authClient.getAccessToken();
+      if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the YouTube upload', 'invalid_token');
+      return token;
+    },
+  });
+}
+
+function contentTypeOf(videoFile: File | Buffer): string {
+  return videoFile instanceof File && videoFile.type.startsWith('video/') ? videoFile.type : 'video/mp4';
+}
+
 export async function uploadYouTubeVideo(
   authClient: OAuth2Client,
   videoFile: File | Buffer,
   metadata: YouTubeVideoMetadata,
 ): Promise<{ id: string; url: string }> {
-  const youtube = getYouTubeClient(authClient);
-  
-  let videoStream: Readable;
+  const upload = youtubeUpload(authClient, metadata, contentTypeOf(videoFile));
+  return uploadToCompletion(upload, await videoBytes(videoFile));
+}
 
-  if (videoFile instanceof File) {
-    videoStream = Readable.fromWeb(videoFile.stream() as never);
-  } else {
-    videoStream = Readable.from(videoFile);
-  }
-
-  const response = await youtube.videos.insert(
-    {
-      part: ['snippet', 'status'],
-      requestBody: metadata,
-      media: {
-        body: videoStream,
-        mimeType: 'video/mp4'
-      }
-    },
-    { timeout: YOUTUBE_UPLOAD_TIMEOUT_MS },
-  );
-
-  if (!response.data.id) {
-    throw new Error('Failed to upload video - no video ID returned');
-  }
-
-  return {
-    id: response.data.id,
-    url: `https://www.youtube.com/watch?v=${response.data.id}`
-  };
+export async function uploadYouTubeVideoStep(
+  authClient: OAuth2Client,
+  videoFile: File | Buffer,
+  metadata: YouTubeVideoMetadata,
+  hop: { state: YouTubeUploadState | undefined; deadline: UploadDeadline | undefined },
+): Promise<ResumableStep<YouTubeUploadState, YouTubeUploadResult>> {
+  const upload = youtubeUpload(authClient, metadata, contentTypeOf(videoFile));
+  return stepUpload(upload, hop.state, await videoBytes(videoFile), hop.deadline);
 }
 
 export async function setYouTubeThumbnail(
