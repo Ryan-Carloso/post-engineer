@@ -83,6 +83,11 @@ export function profileNeedsSync(record: SocialAccountRecord, pictureKey: string
   return typeof picture === 'string' && pictureUrlExpired(picture, now.getTime());
 }
 
+export function profileSyncHasWork(record: SocialAccountRecord, now: Date): boolean {
+  if (PROFILE_SOURCES[record.provider] === undefined) return false;
+  return !credentialFailureHeld(record, now);
+}
+
 export function profileSyncPending(record: SocialAccountRecord, now: Date): boolean {
   const source = PROFILE_SOURCES[record.provider];
   if (source === undefined || !source.applies(record)) return false;

@@ -24,6 +24,7 @@ vi.mock('@/lib/account-profile-sync', async (importOriginal) => {
     syncAccountProfile: vi.fn(),
     credentialFailureHeld: actual.credentialFailureHeld,
     isCredentialSyncFailure: actual.isCredentialSyncFailure,
+    profileSyncHasWork: actual.profileSyncHasWork,
     profileSyncPending: actual.profileSyncPending,
     recordProfileSyncFailure: vi.fn(async () => undefined),
   };
@@ -223,23 +224,25 @@ describe('GET /api/account', () => {
 
   it('reports refreshPending while the queued profile sync is still running', async () => {
     mockSession();
-    const fresh = {
+    const stored = {
       id: 'rec-inflight', provider: 'instagram', providerAccountId: 'ig-inflight', accountName: 'inflight_handle',
-      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
-      accountMetadata: { profileSyncedAt: new Date().toISOString(), profilePictureUrl: 'https://x.test/p.jpg' },
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null, accountMetadata: {} as Record<string, unknown>,
     };
-    vi.mocked(listSocialAccounts).mockResolvedValue([fresh] as never);
+    vi.mocked(listSocialAccounts).mockResolvedValue([stored] as never);
     let finishSync: () => void = () => undefined;
     vi.mocked(syncAccountProfile).mockImplementation(() => new Promise((resolve) => {
-      finishSync = () => resolve(fresh as never);
+      finishSync = () => resolve(stored as never);
     }));
 
-    const idle = await GET(new Request('http://localhost/api/account'));
-    const idleBody = (await idle.json()) as { refreshPending?: boolean };
-    expect(idleBody.refreshPending).toBe(false);
+    const stale = await GET(new Request('http://localhost/api/account'));
+    const staleBody = (await stale.json()) as { refreshPending?: boolean };
+    expect(staleBody.refreshPending).toBe(true);
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(1);
     });
+
+    stored.accountMetadata.profileSyncedAt = new Date().toISOString();
+    stored.accountMetadata.profilePictureUrl = 'https://x.test/p.jpg';
 
     const during = await GET(new Request('http://localhost/api/account'));
     const duringBody = (await during.json()) as { refreshPending?: boolean };
@@ -857,6 +860,23 @@ describe('GET /api/account', () => {
       vi.useRealTimers();
       errorSpy.mockRestore();
     }
+  });
+
+  it('queues nothing when every row is inside a credential cooldown', async () => {
+    mockSession();
+    const held = {
+      id: 'rec-held', provider: 'instagram', providerAccountId: 'ig-held', accountName: 'held_handle',
+      createdAt: '2024-01-01T00:00:00.000Z', lastUsedAt: null,
+      accountMetadata: { profileSyncFailedAt: new Date().toISOString(), profileSyncFailedReason: 'token_undecryptable' },
+    };
+    vi.mocked(listSocialAccounts).mockResolvedValue([held] as never);
+
+    const res = await GET(new Request('http://localhost/api/account'));
+
+    const body = (await res.json()) as { refreshPending?: boolean };
+    expect(body.refreshPending).toBe(false);
+    expect(syncAccountProfile).not.toHaveBeenCalled();
+    expect(getEncryptedTokensByIds).not.toHaveBeenCalled();
   });
 
   it('starts a new sync once a dropped background callback goes stale', async () => {

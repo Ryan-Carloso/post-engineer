@@ -17,6 +17,7 @@ vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promi
 
 import {
   credentialFailureHeld,
+  profileSyncHasWork,
   profileSyncPending,
   recordProfileSyncFailure,
   ACCOUNT_PROFILE_SYNC_MAX_AGE_MS,
@@ -588,6 +589,29 @@ describe('syncAccountProfile', () => {
     const rec = record({ provider: 'bluesky', providerAccountId: 'did:plc:x' }, { profileSyncedAt: STALE });
     await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'bluesky', 'did:plc:x');
+  });
+});
+
+describe('profileSyncHasWork', () => {
+  beforeEach(() => {
+    for (const key of Object.keys(sources)) delete sources[key];
+    sources.instagram = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => true), fetch: vi.fn() };
+    sources.rumble = { pictureKey: 'profilePictureUrl', applies: vi.fn(() => false), fetch: vi.fn() };
+  });
+
+  it('is true for a row the sync will refresh or probe', () => {
+    expect(profileSyncHasWork(record({}, { profileSyncedAt: undefined }), NOW)).toBe(true);
+    expect(profileSyncHasWork(record({ provider: 'rumble' }, { profileSyncedAt: undefined }), NOW)).toBe(true);
+  });
+
+  it('is false for a provider without a profile source', () => {
+    expect(profileSyncHasWork(record({ provider: 'youtube' }, { profileSyncedAt: undefined }), NOW)).toBe(false);
+  });
+
+  it('is false while a credential failure is held', () => {
+    expect(
+      profileSyncHasWork(record({}, { profileSyncFailedAt: TEN_MINUTES_AGO, profileSyncFailedReason: 'token_undecryptable' }), NOW),
+    ).toBe(false);
   });
 });
 

@@ -4,7 +4,7 @@ import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, profileSyncPending, recordProfileSyncFailure } from '@/lib/account-profile-sync';
+import { syncAccountProfile, credentialFailureHeld, isCredentialSyncFailure, profileSyncHasWork, profileSyncPending, recordProfileSyncFailure } from '@/lib/account-profile-sync';
 import { TimeoutError } from '@/lib/errors';
 import { withTimeout, TIMEOUT_CONFIG } from '@/lib/timeout';
 import { logger } from '@/lib/logger';
@@ -88,7 +88,8 @@ function scheduleBackgroundProfileSync(
   userId: string,
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
 ): void {
-  if (records.length === 0) return;
+  const now = new Date();
+  if (!records.some((record) => profileSyncHasWork(record, now))) return;
   const startedAt = startProfileSync(userId, Date.now());
   if (startedAt === null) return;
   const task = async (): Promise<void> => {
