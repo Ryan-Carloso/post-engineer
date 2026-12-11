@@ -70,6 +70,29 @@ select pg_temp.expect_value($$select (dispatch_at = '2030-01-01T10:05:00Z')::tex
 
 update public.scheduled_posts
 set publish_outcomes = jsonb_build_array(
+  jsonb_build_object('provider', 'youtube', 'accountId', 'yt-1', 'video', '', 'status', 'retrying', 'nextEventAt', '2030-01-01T09:07:00Z'),
+  jsonb_build_object('provider', 'fanvue', 'accountId', 'fv-1', 'video', '', 'status', 'retrying', 'nextEventAt', '2030-01-01T09:07:00Z')
+)
+where id = 'e0000000-0000-4000-8000-000000000001';
+select pg_temp.expect_value($$select (dispatch_at = '2030-01-01T09:07:00Z')::text from public.scheduled_posts where id = 'e0000000-0000-4000-8000-000000000001'$$, 'true', 'an all-native post seeded for its upload step wakes now, not at its publish time');
+
+update public.scheduled_posts
+set publish_outcomes = jsonb_build_array(
+  jsonb_build_object('provider', 'youtube', 'accountId', 'yt-1', 'video', '', 'status', 'retrying', 'nextEventAt', '2030-01-01T09:07:00Z'),
+  jsonb_build_object('provider', 'instagram', 'accountId', 'ig-1', 'status', 'retrying')
+)
+where id = 'e0000000-0000-4000-8000-000000000001';
+select pg_temp.expect_value($$select (dispatch_at = '2030-01-01T09:07:00Z')::text from public.scheduled_posts where id = 'e0000000-0000-4000-8000-000000000001'$$, 'true', 'a mixed post seeded for the youtube upload step wakes now and keeps the instagram account on the publish time');
+
+update public.scheduled_posts
+set publish_outcomes = jsonb_build_array(
+  jsonb_build_object('provider', 'youtube', 'accountId', 'yt-1', 'video', '', 'status', 'published', 'nextEventAt', '2030-01-01T09:07:00Z')
+)
+where id = 'e0000000-0000-4000-8000-000000000001';
+select pg_temp.expect_value($$select (dispatch_at = '2030-01-01T10:00:00Z')::text from public.scheduled_posts where id = 'e0000000-0000-4000-8000-000000000001'$$, 'true', 'a seeded row that already published stops holding the wake-up at the upload step');
+
+update public.scheduled_posts
+set publish_outcomes = jsonb_build_array(
   jsonb_build_object('provider', 'youtube', 'accountId', 'yt-1', 'status', 'retrying',
     'native', jsonb_build_object('network', 'youtube', 'remoteId', 'vid-1', 'publishAt', '2030-01-01T10:00:00Z', 'syncedVersion', 1, 'status', 'scheduled'),
     'nextEventAt', '2030-01-01T10:05:00Z'),

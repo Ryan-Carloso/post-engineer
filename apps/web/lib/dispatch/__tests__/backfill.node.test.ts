@@ -145,6 +145,72 @@ describe('runDispatchBackfill', () => {
     expect(h.warn).toHaveBeenCalledTimes(1);
   });
 
+  it('seeds the native upload step of a ready slot before it sets the alarm', async () => {
+    const slotId = uuid(31);
+    const scheduleId = uuid(32);
+    const db: FakeDb = {
+      tables: {
+        scheduled_posts: [
+          {
+            id: slotId,
+            schedule_id: scheduleId,
+            status: 'ready',
+            slot_at: at(3 * DAY),
+            media_kind: 'upload',
+            media_ref: null,
+            publish_outcomes: [],
+            dispatch_at: at(3 * DAY),
+            dispatch_version: 2,
+          },
+        ],
+        schedules: [
+          {
+            id: scheduleId,
+            providers: ['youtube', 'instagram'],
+            youtube_account_ids: ['yt-1'],
+            instagram_account_ids: ['ig-1'],
+            facebook_account_ids: [],
+            fanvue_account_ids: [],
+          },
+        ],
+      },
+      rpc: () => ({ data: null, error: { message: 'no rpc expected' } }),
+    };
+    const { client } = fakeSupabase(db);
+    const seen: unknown[] = [];
+    const set = vi.fn(async (_key: string, _at: Date, _version: number) => {
+      seen.push(JSON.parse(JSON.stringify(db.tables.scheduled_posts?.[0]?.publish_outcomes ?? [])));
+    });
+    const deps = {
+      supabase: client as never,
+      wakeup: { set, cancel: vi.fn(async () => undefined) } as WakeupClient,
+      clock: () => NOW,
+      logger: { warn: vi.fn() },
+      log: () => undefined,
+    };
+
+    await runDispatchBackfill(deps, RUN);
+
+    expect(seen).toEqual([
+      [
+        {
+          provider: 'youtube',
+          accountId: 'yt-1',
+          video: '',
+          status: 'native_upload',
+          attempts: 0,
+          code: null,
+          requiresUser: false,
+          notice: null,
+          error: null,
+          retryAt: null,
+          nextEventAt: NOW.toISOString(),
+        },
+      ],
+    ]);
+    expect(set).toHaveBeenCalledWith(`slot:${slotId}`, new Date(at(3 * DAY)), 2);
+  });
+
   it('stops when a table cannot be read', async () => {
     const db = { ...seed(), failOn: 'video_uploads' };
     const h = harness(db);

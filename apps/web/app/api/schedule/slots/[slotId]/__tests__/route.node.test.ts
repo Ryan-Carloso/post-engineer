@@ -19,6 +19,9 @@ vi.mock('@/lib/access', () => ({
 vi.mock('@/lib/dispatch/dispatch', () => ({
   syncSlotDispatch: vi.fn(async () => 'scheduled'),
 }));
+vi.mock('@/lib/native/seed-wiring', () => ({
+  seedNativeSlot: vi.fn(async () => 'seeded'),
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
@@ -28,6 +31,7 @@ import { DELETE, GET, PATCH } from '../route';
 import { DeleteSlotResponseSchema, GetSlotResponseSchema, UpdateSlotResponseSchema } from '@/lib/contracts/schedule';
 import { assertAccessActive } from '@/lib/access';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -935,6 +939,34 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
       publish_not_before: null,
     });
     expect(syncSlotDispatch).toHaveBeenCalledWith(planValidFailedSlot.id);
+  });
+
+  it('seeds the native upload step when a failed slot is queued again, before the alarm', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({ slot: planValidFailedSlot, schedule: planValidSchedule });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    expect((await patchSlot(SLOT_ID, { slotAt })).status).toBe(200);
+
+    const seed = vi.mocked(seedNativeSlot);
+    expect(seed).toHaveBeenCalledWith(planValidFailedSlot.id);
+    expect(seed.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(syncSlotDispatch).mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('does not seed the upload step when a ready slot only moves its time', async () => {
+    const slotAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'Old', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    expect((await patchSlot(SLOT_ID, { slotAt })).status).toBe(200);
+
+    expect(seedNativeSlot).not.toHaveBeenCalled();
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
   it('refuses to re-queue a failed slot whose media expired', async () => {

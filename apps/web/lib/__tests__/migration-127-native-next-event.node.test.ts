@@ -5,6 +5,7 @@ import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
 const sql = readFileSync(join(root, 'supabase', 'migrations', '127_native-next-event.sql'), 'utf8');
+const check = readFileSync(join(root, 'scripts', 'db', 'check-native-next-event.sql'), 'utf8');
 
 const body = sql.slice(sql.indexOf('as $$'), sql.indexOf('$$;'));
 
@@ -57,5 +58,12 @@ describe('127 native next-event SQL', () => {
     for (const name of ['claim_publish_slot', 'expire_inactive_slot', 'claim_activity_hook']) {
       expect(sql).not.toContain(`function public.${name}(`);
     }
+  });
+
+  it('wakes an all-native post at its seeded upload step without a further migration', () => {
+    expect(sql).not.toContain('elem->>\'native\' is not null');
+    expect(body).toContain('least(case when v_alarm_counts then v_alarm end, v_next)');
+    expect(check).toContain('an all-native post seeded for its upload step wakes now, not at its publish time');
+    expect(check).toContain('a mixed post seeded for the youtube upload step wakes now');
   });
 });

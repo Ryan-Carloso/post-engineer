@@ -27,6 +27,7 @@ const mockPublishHeldSlot = vi.hoisted(() =>
 vi.mock('../publish-held', () => ({ publishHeldSlot: mockPublishHeldSlot }));
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'scheduled') }));
+vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot: vi.fn(async () => 'seeded') }));
 const mockUpdateUpload = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
@@ -40,6 +41,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -167,6 +169,21 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
+  it('seeds the native upload step before it sets the slot alarm', async () => {
+    mockOwnedClients({
+      slot: awaitingSlot,
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockSession();
+
+    expect((await postApprove(SLOT_ID)).status).toBe(200);
+
+    const seed = vi.mocked(seedNativeSlot);
+    const sync = vi.mocked(syncSlotDispatch);
+    expect(seed).toHaveBeenCalledWith('slot-1');
+    expect(seed.mock.invocationCallOrder[0]).toBeLessThan(sync.mock.invocationCallOrder[0] ?? 0);
+  });
+
   it('returns 409 naming the description and does not approve a legacy slot without one', async () => {
     const { serviceClient } = mockOwnedClients({
       slot: { ...awaitingSlot, description: null },
@@ -213,6 +230,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     const raceBody = (await response.json()) as { code?: string };
     expect(raceBody.code).toBe('SLOT_NOT_AWAITING_APPROVAL');
     expect(syncSlotDispatch).not.toHaveBeenCalled();
+    expect(seedNativeSlot).not.toHaveBeenCalled();
   });
 
   it('returns 403 for an API-key caller without touching the database', async () => {

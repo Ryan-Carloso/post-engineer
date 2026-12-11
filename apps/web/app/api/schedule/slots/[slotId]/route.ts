@@ -15,6 +15,7 @@ import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { assertAccessActive } from '@/lib/access';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { loadOwnedSlot, validateOwnedSlotPlan, type OwnedSlot, type SlotRouteContext } from './owned-slot';
 
 type SlotSession = {
@@ -232,6 +233,7 @@ async function updateSlotPatch(
       cause: updateError,
     });
   }
+  if (patch.status === 'ready') await seedNativeSlot(owned.slot.id);
   if (patch.slot_at !== undefined || patch.status !== undefined || patch.publish_not_before !== undefined) {
     await syncSlotDispatch(owned.slot.id);
   }

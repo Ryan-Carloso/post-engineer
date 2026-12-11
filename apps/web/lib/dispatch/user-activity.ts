@@ -8,6 +8,7 @@ import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { createSlotDispatchStore, defaultWakeupClient } from '@/lib/dispatch/dispatch';
 import { syncSlotsDispatchWith } from '@/lib/dispatch/slot-dispatch';
 import { syncTokenAlarmWith } from '@/lib/dispatch/token-alarm';
+import { seedNativeSlots } from '@/lib/native/seed-wiring';
 import { logger } from '@/lib/logger';
 import { syncMetricsAlarm } from '@/lib/metrics/metrics-alarm';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -33,6 +34,7 @@ function activityDeps(): ActivityHookDeps {
   const slots = { store: createSlotDispatchStore(supabase), wakeup, clock, logger };
   return {
     store: createActivityHookStore(supabase),
+    seedNative: (slotIds) => seedNativeSlots(slotIds),
     syncSlots: (slotIds) => syncSlotsDispatchWith(slots, slotIds),
     syncToken: (accountId, expiresAt) => syncTokenAlarmWith(alarms, accountId, expiresAt),
     syncMetrics: (userId) => syncMetricsAlarm(userId),

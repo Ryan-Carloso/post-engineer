@@ -33,6 +33,17 @@ export function createActivityHookStore(supabase: SupabaseClient): ActivityHookS
       if (error) throw new Error(`claim_activity_hook failed: ${error.message}`);
       return data === true;
     },
+    async nativeSeedSlots(userId) {
+      const { data, error } = await supabase
+        .from('scheduled_posts')
+        .select('id')
+        .eq('user_id', userId)
+        .eq('status', 'ready')
+        .order('dispatch_at', { ascending: true })
+        .limit(ACTIVITY_MAX_SLOTS);
+      if (error) throw new Error(`scheduled_posts native seed read failed: ${error.message}`);
+      return idsOf(data, 'scheduled_posts native seed');
+    },
     async rearmSlots(userId, now) {
       const { data, error } = await supabase.rpc('rearm_user_slot_dispatch', {
         p_user_id: userId,

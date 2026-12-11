@@ -18,6 +18,7 @@ import { warningsField } from './warnings-field';
 import { publishExistingContextFailure } from './plan-validation';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { trackApiEvent } from '@/lib/analytics';
 
 export type AsapSlotKind = 'hold' | 'queue';
@@ -132,6 +133,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   }
   const first = (inserted as Array<Record<string, unknown>>)[0];
   const slotId = String(first?.id ?? '');
+  if (kind === 'queue') await seedNativeSlot(slotId);
   await syncSlotDispatch(slotId);
   if (kind === 'queue') {
     trackApiEvent('publish_existing_queued', { userId, mediaKind: input.media.kind, providers: input.publishing.providers });

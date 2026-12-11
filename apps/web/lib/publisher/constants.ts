@@ -1,3 +1,4 @@
+export const SLOT_READY = 'ready';
 export const SLOT_PUBLISHING = 'publishing';
 export const SLOT_PUBLISHED = 'published';
 export const SLOT_FAILED = 'failed';

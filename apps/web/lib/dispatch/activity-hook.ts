@@ -11,6 +11,7 @@ export interface TokenAccountExpiry {
 
 export interface ActivityHookStore {
   claim(userId: string, now: Date): Promise<boolean>;
+  nativeSeedSlots(userId: string, now: Date): Promise<string[]>;
   rearmSlots(userId: string, now: Date): Promise<string[]>;
   tokenAccounts(userId: string, now: Date): Promise<TokenAccountExpiry[]>;
   metricsAlarmStale(userId: string, now: Date): Promise<boolean>;
@@ -22,6 +23,7 @@ interface ActivityLogger {
 
 export interface ActivityHookDeps {
   store: ActivityHookStore;
+  seedNative(slotIds: readonly string[]): Promise<readonly string[]>;
   syncSlots(slotIds: readonly string[]): Promise<readonly string[]>;
   syncToken(accountId: string, expiresAt: string): Promise<string>;
   syncMetrics(userId: string): Promise<string>;
@@ -32,6 +34,7 @@ export interface ActivityHookDeps {
 
 export interface ActivityHookReport {
   claimed: boolean;
+  native: number;
   slots: number;
   tokens: number;
   metrics: boolean;
@@ -50,6 +53,13 @@ function describe(error: unknown): string {
 
 type Step = (deps: ActivityHookDeps, userId: string, now: Date, report: ActivityHookReport) => Promise<void>;
 
+const SEED_RESULTS = new Set(['seeded']);
+
+const seedNative: Step = async (deps, userId, now, report) => {
+  const slotIds = await deps.store.nativeSeedSlots(userId, now);
+  if (slotIds.length > 0) report.native = (await deps.seedNative(slotIds)).filter((result) => SEED_RESULTS.has(result)).length;
+};
+
 const rearmSlots: Step = async (deps, userId, now, report) => {
   const slotIds = await deps.store.rearmSlots(userId, now);
   if (slotIds.length > 0) report.slots = countSet(await deps.syncSlots(slotIds));
@@ -66,6 +76,7 @@ const rearmMetrics: Step = async (deps, userId, now, report) => {
 };
 
 const STEPS: ReadonlyArray<readonly [string, Step]> = [
+  ['native', seedNative],
   ['slots', rearmSlots],
   ['tokens', rearmTokens],
   ['metrics', rearmMetrics],
@@ -105,7 +116,7 @@ const FAILED_MESSAGE = '[activity] activity hook failed; it runs again on a late
 const BUDGET_MESSAGE = '[activity] budget spent; the rest is repaired on a later activity';
 
 export async function runActivityHookWith(deps: ActivityHookDeps, userId: string): Promise<ActivityHookReport> {
-  const report: ActivityHookReport = { claimed: false, slots: 0, tokens: 0, metrics: false, budgetSpent: false };
+  const report: ActivityHookReport = { claimed: false, native: 0, slots: 0, tokens: 0, metrics: false, budgetSpent: false };
   let now: Date;
   try {
     now = deps.clock();

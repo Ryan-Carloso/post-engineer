@@ -10,6 +10,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { publishHeldSlot } from './publish-held';
@@ -53,6 +54,7 @@ async function approveScheduledSlot(
       cause: updateError,
     });
   }
+  await seedNativeSlot(slot.id);
   await syncSlotDispatch(slot.id);
   return null;
 }

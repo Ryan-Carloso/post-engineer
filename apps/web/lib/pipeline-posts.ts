@@ -27,6 +27,7 @@ import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 
 export interface PipelineCaller {
   userId: string;
@@ -297,6 +298,32 @@ async function scheduledPatch(
   return { ok: true, value: { status: requiresApproval ? 'awaiting_approval' : 'ready', slot_at: when.value } };
 }
 
+function textMovePatch(
+  move: StatusMove,
+): { ok: true; patch: Record<string, unknown> } | { ok: false; failure: PipelineFailure } {
+  const patch: Record<string, unknown> = {};
+  if (move.status === 'script_awaiting_approval') {
+    const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
+    if (!script.ok || script.value === null) return { ok: false, failure: { status: 400, error: script.ok ? 'script is required.' : script.error } };
+    patch.script = script.value;
+  }
+  if (move.status === 'prompt_failed') {
+    const message = boundedText(move.error, PIPELINE_ERROR_MAX, 'error', true);
+    if (!message.ok || message.value === null) return { ok: false, failure: { status: 400, error: message.ok ? 'error is required.' : message.error } };
+    patch.pipeline_error = message.value;
+  }
+  if (move.status === 'prompt') {
+    patch.pipeline_error = null;
+    patch.rejected_reason = null;
+  }
+  if (move.status === 'rejected') {
+    const reason = boundedText(move.reason, PIPELINE_REASON_MAX, 'reason', false);
+    if (!reason.ok) return { ok: false, failure: { status: 400, error: reason.error } };
+    patch.rejected_reason = reason.value;
+  }
+  return { ok: true, patch };
+}
+
 export async function updatePipelinePost(
   supabase: SupabaseClient,
   caller: PipelineCaller,
@@ -315,26 +342,14 @@ export async function updatePipelinePost(
   if (personaId === null) return fail({ status: 409, error: 'The pipeline post has no persona.' });
   const denied = assertPersonaAccess(caller, personaId);
   if (denied) return fail(denied);
-  const patch: Record<string, unknown> = { pipeline_status: move.status, updated_at: new Date().toISOString(), updated_by_api_key_id: caller.isApiKey ? caller.keyId : null };
-  if (move.status === 'script_awaiting_approval') {
-    const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
-    if (!script.ok || script.value === null) return fail({ status: 400, error: script.ok ? 'script is required.' : script.error });
-    patch.script = script.value;
-  }
-  if (move.status === 'prompt_failed') {
-    const message = boundedText(move.error, PIPELINE_ERROR_MAX, 'error', true);
-    if (!message.ok || message.value === null) return fail({ status: 400, error: message.ok ? 'error is required.' : message.error });
-    patch.pipeline_error = message.value;
-  }
-  if (move.status === 'prompt') {
-    patch.pipeline_error = null;
-    patch.rejected_reason = null;
-  }
-  if (move.status === 'rejected') {
-    const reason = boundedText(move.reason, PIPELINE_REASON_MAX, 'reason', false);
-    if (!reason.ok) return fail({ status: 400, error: reason.error });
-    patch.rejected_reason = reason.value;
-  }
+  const text = textMovePatch(move);
+  if (!text.ok) return fail(text.failure);
+  const patch: Record<string, unknown> = {
+    pipeline_status: move.status,
+    updated_at: new Date().toISOString(),
+    updated_by_api_key_id: caller.isApiKey ? caller.keyId : null,
+    ...text.patch,
+  };
   if (move.status === 'video_awaiting_approval') {
     const media = await videoApprovalPatch(supabase, caller.userId, move.uploadId, move.thumbnailUploadId);
     if (!media.ok) return media;
@@ -359,7 +374,10 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
-  if (patch.status !== undefined) await syncSlotDispatch(updatedRow.id);
+  if (patch.status !== undefined) {
+    if (patch.status === 'ready') await seedNativeSlot(updatedRow.id);
+    await syncSlotDispatch(updatedRow.id);
+  }
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;

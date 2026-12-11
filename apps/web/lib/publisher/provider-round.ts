@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
+import { settleSeededOutcomes } from '@/lib/native/seed';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
@@ -337,6 +338,8 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
     nativePlan,
     now: clock(),
   });
+  const settled = settleSeededOutcomes(slot.outcomes, provider, new Set(pending));
+  if (settled && pending.length === 0) await round.persistOutcomes(slot.outcomes, {});
   if (pending.length === 0) return;
 
   const started = startAttempts({ slot, provider, pending, media, indexed: round.indexed, outcomes: slot.outcomes, legacySlot: round.legacySlot });

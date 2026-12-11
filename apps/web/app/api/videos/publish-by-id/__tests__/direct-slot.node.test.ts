@@ -86,8 +86,9 @@ function setup(options: { row?: Partial<VideoUploadRow>; bytes?: Buffer | null; 
   const storage: FakeStorage = fakeUploadStorage(options.bytes === undefined ? MP4 : options.bytes);
   const db = options.db ?? fakeDb();
   const syncDispatch = options.syncDispatch ?? vi.fn(async () => 'interval');
-  const deps: DirectSlotDeps = { supabase: db.client, store, storage, syncDispatch, clock: () => NOW, newId: () => SCHEDULE_ID };
-  return { deps, store, storage, db, syncDispatch };
+  const seedNative = vi.fn(async () => 'seeded');
+  const deps: DirectSlotDeps = { supabase: db.client, store, storage, syncDispatch, seedNative, clock: () => NOW, newId: () => SCHEDULE_ID };
+  return { deps, store, storage, db, syncDispatch, seedNative };
 }
 
 const instagram: PublishUploadedInput = {
@@ -166,6 +167,16 @@ describe('queueDirectPublish', () => {
     });
     expect(storage.removed).toEqual([]);
     expect(syncDispatch).toHaveBeenCalledWith(SLOT_ID);
+  });
+
+  it('seeds the native upload step of the new slot before its alarm', async () => {
+    const { deps, seedNative, syncDispatch } = setup();
+    await queueDirectPublish(deps, USER, instagram, 'log-1');
+
+    expect(seedNative).toHaveBeenCalledWith(SLOT_ID);
+    expect(vi.mocked(seedNative).mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(syncDispatch).mock.invocationCallOrder[0] ?? 0,
+    );
   });
 
   it('stores the youtube title, tags and privacy on the slot', async () => {

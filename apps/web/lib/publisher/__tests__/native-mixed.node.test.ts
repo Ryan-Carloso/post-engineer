@@ -121,6 +121,95 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
     expect(store.updates.at(-1)).not.toHaveProperty('publish_not_before');
   });
 
+  it('replaces the seeded upload placeholder with the real YouTube outcome', async () => {
+    const seeded: AccountOutcome = {
+      provider: 'youtube',
+      accountId: 'yt-1',
+      video: '',
+      status: 'native_upload',
+      attempts: 0,
+      code: null,
+      requiresUser: false,
+      notice: null,
+      error: null,
+      retryAt: null,
+      nextEventAt: NOW.toISOString(),
+    };
+    const { deps, store, slot, spies } = build({ now: NOW, outcomes: [seeded] });
+
+    await publishSlot(deps, slot);
+
+    expect(spies.publish).toHaveBeenCalledTimes(1);
+    const outcomes = outcomesOf(store);
+    expect(outcomes.filter((outcome) => outcome.provider === 'youtube')).toHaveLength(1);
+    expect(outcomes[0]).toMatchObject({ provider: 'youtube', video: VIDEO, status: 'scheduled' });
+    expect(outcomes.some((outcome) => outcome.video === '')).toBe(false);
+  });
+
+  it('leaves the slot for its publish time when the account no longer schedules natively', async () => {
+    const seeded: AccountOutcome = {
+      provider: 'facebook',
+      accountId: 'fb-1',
+      video: '',
+      status: 'native_upload',
+      attempts: 0,
+      code: null,
+      requiresUser: false,
+      notice: null,
+      error: null,
+      retryAt: null,
+      nextEventAt: '2026-11-29T12:00:00.000Z',
+    };
+    const slot = makeSlot({
+      slotAt: '2027-09-30T18:00:00.000Z',
+      mediaKind: 'upload',
+      mediaRef: UPLOAD_ID,
+      schedule: makeSchedule({
+        providers: ['facebook'],
+        accountIds: { ...emptyAccountIds(), facebook: ['fb-1'] },
+      }),
+    });
+    const store = makeStore({ personaBoundAccounts: vi.fn(async () => ({ facebook: ['fb-1'] })) });
+    const deps: PublishSlotDeps = {
+      store,
+      publish: vi.fn(async () => completed([{ accountId: 'fb-1', success: true, permalink: 'https://fb/1' }])),
+      clock: () => NOW,
+      track: vi.fn(),
+      discord: vi.fn(async () => true),
+      mailFailed: vi.fn(async () => undefined),
+      mailPartial: vi.fn(async () => undefined),
+      mailThumbnail: vi.fn(async () => undefined),
+      newLogId: () => 'log-1',
+      native: {
+        adapter: () => {
+          throw new Error('this facebook post is past the native window');
+        },
+        accessUntil: async () => new Date('2026-12-31T00:00:00.000Z'),
+        expireSlot: vi.fn(async () => undefined),
+      },
+    };
+
+    const published = await publishSlot(deps, { ...slot, outcomes: [seeded] });
+
+    expect(published).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({ status: 'ready', publish_not_before: null });
+    expect(store.updates.at(-1)?.publish_outcomes).toEqual([
+      {
+        provider: 'facebook',
+        accountId: 'fb-1',
+        video: '',
+        status: 'native_upload',
+        attempts: 0,
+        code: null,
+        requiresUser: false,
+        notice: null,
+        error: null,
+        retryAt: null,
+      },
+    ]);
+    expect(deps.publish).not.toHaveBeenCalled();
+  });
+
   it('publishes Instagram at its own time and keeps the YouTube item untouched', async () => {
     const first = build({ now: NOW, outcomes: [] });
     await publishSlot(first.deps, first.slot);
