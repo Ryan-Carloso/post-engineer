@@ -232,7 +232,9 @@ async function updateSlotPatch(
       cause: updateError,
     });
   }
-  if (patch.slot_at !== undefined || patch.status !== undefined) await syncSlotDispatch(owned.slot.id);
+  if (patch.slot_at !== undefined || patch.status !== undefined || patch.publish_not_before !== undefined) {
+    await syncSlotDispatch(owned.slot.id);
+  }
   return null;
 }
 
