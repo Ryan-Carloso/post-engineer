@@ -406,9 +406,6 @@ describe('GET /api/account', () => {
     await vi.waitFor(() => {
       expect(syncAccountProfile).toHaveBeenCalledTimes(2);
     });
-    await vi.waitFor(() => {
-      expect(syncAccountProfile).toHaveBeenCalledTimes(2);
-    });
     expect(recordProfileSyncFailure).not.toHaveBeenCalled();
 
     const again = await GET(new Request('http://localhost/api/account'));
