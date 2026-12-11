@@ -32,6 +32,8 @@ export interface PostJoins {
   accountOptions: AccountOption[];
   isLoading: boolean;
   isError: boolean;
+  accountsLoading: boolean;
+  accountsError: boolean;
   refetch: () => void;
 }
 
@@ -76,14 +78,10 @@ export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean }
     personaNameById,
     personaPhotoById,
     accountOptions,
-    isLoading:
-      schedulesQuery.isLoading ||
-      personasQuery.isLoading ||
-      accountsQuery.isLoading,
-    isError:
-      schedulesQuery.isError ||
-      personasQuery.isError ||
-      accountsQuery.isError,
+    isLoading: schedulesQuery.isLoading || personasQuery.isLoading,
+    isError: schedulesQuery.isError || personasQuery.isError,
+    accountsLoading: accountsQuery.isLoading,
+    accountsError: accountsQuery.isError,
     refetch,
   };
 }

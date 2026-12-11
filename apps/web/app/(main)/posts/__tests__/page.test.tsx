@@ -781,6 +781,40 @@ describe('PostsPage', () => {
   });
 });
 
+describe('PostsPage accounts loading', () => {
+  it('keeps the calendar mounted while account labels load for the day panel', async () => {
+    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+      data: undefined,
+      isLoading: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
+    expect(screen.queryByText('posts.loadingPosts')).not.toBeInTheDocument();
+
+    await openDay('Saturday, June 1');
+
+    expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
+    expect(screen.getByRole('dialog').querySelector('[aria-busy="true"]')).not.toBeNull();
+    expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
+  });
+
+  it('keeps the calendar mounted when the accounts read fails', () => {
+    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+      data: undefined,
+      isLoading: false,
+      isError: true,
+      refetch: vi.fn(),
+    } as never);
+    renderPage();
+
+    expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
+    expect(screen.queryByText('posts.loadErrorSupporting')).not.toBeInTheDocument();
+  });
+});
+
 describe('PostsPage card links', () => {
   it("links today's calendar cards to their detail page", async () => {
     renderPage();

@@ -181,7 +181,7 @@ export default function PostsPage() {
   const dayEmptyState = <DayEmptyState reason={emptyReason} monthLabel={monthLabel} onClearFilters={handleClearFilters} />;
   const dayCards = (
     <DayPosts
-      pending={rangePending}
+      pending={rangePending || (joins.accountsLoading && selectedSlots.length > 0)}
       slots={selectedSlots}
       joins={joins}
       hasAccess={hasAccess}

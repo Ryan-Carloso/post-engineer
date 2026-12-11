@@ -18,6 +18,8 @@ const joins: PostJoins = {
   accountOptions: [],
   isLoading: false,
   isError: false,
+  accountsLoading: false,
+  accountsError: false,
   refetch: () => undefined,
 };
 
