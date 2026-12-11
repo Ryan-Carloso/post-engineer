@@ -19,7 +19,7 @@ returns void
 language sql
 as $$
   insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, status, title, media_kind, media_ref, published_at, publish_outcomes)
-  values (p_id, '51111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '30 hours', 'published', 'title', 'upload', p_id::text, now() - interval '30 hours', p_outcomes);
+  values (p_id, '51111111-1111-1111-1111-111111111111', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() - interval '80 hours', 'published', 'title', 'upload', p_id::text, now() - interval '80 hours', p_outcomes);
 $$;
 
 create function pg_temp.connect(p_provider text, p_account text)
@@ -73,13 +73,13 @@ select pg_temp.published('10000000-0000-0000-0000-000000000008', '{}');
 
 select pg_temp.expect_value($$select pg_temp.daily_due()$$, '01,03',
   'daily: only posts with a connected target are due (gone account, failed outcome, no accountId, placeholder without a YouTube account, same id on another network, non-array outcomes are not)');
-select pg_temp.expect_value($$select pg_temp.windowed_due()$$, '01/24h,03/24h',
+select pg_temp.expect_value($$select pg_temp.windowed_due()$$, '01/3d,03/3d',
   'windowed: only posts with a connected target are due');
 
 select pg_temp.connect('instagram', 'ig-gone');
 select pg_temp.expect_value($$select pg_temp.daily_due()$$, '01,02,03',
   'daily: a reconnected account makes its post due again on the same day');
-select pg_temp.expect_value($$select pg_temp.windowed_due()$$, '01/24h,02/24h,03/24h',
+select pg_temp.expect_value($$select pg_temp.windowed_due()$$, '01/3d,02/3d,03/3d',
   'windowed: a reconnected account makes its post due again inside the window');
 
 select pg_temp.connect('youtube', 'unknown');
@@ -96,8 +96,8 @@ select pg_temp.expect_value($$select pg_temp.daily_due()$$, '02,03,06',
   'daily: the attempt marker still removes a post for the day');
 
 insert into public.post_metrics_done (post_id, metrics_window)
-values ('10000000-0000-0000-0000-000000000001', '24h');
-select pg_temp.expect_value($$select pg_temp.windowed_due()$$, '02/24h,03/24h,06/24h',
+values ('10000000-0000-0000-0000-000000000001', '3d');
+select pg_temp.expect_value($$select pg_temp.windowed_due()$$, '02/3d,03/3d,06/3d',
   'windowed: the done marker still removes a post for the window');
 
 delete from public.social_accounts where user_id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
