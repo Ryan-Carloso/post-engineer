@@ -575,6 +575,17 @@ describe('PostsPage', () => {
     expect(calendarCard()).not.toBeNull();
   });
 
+  it('does not claim an empty month while the supporting joins still load', () => {
+    mockQueries({ range: [] });
+    vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
   it('shows post card placeholders in the open day while the supporting joins load', async () => {
     mockQueries();
     vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);

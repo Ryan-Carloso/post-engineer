@@ -191,8 +191,9 @@ export default function PostsPage() {
       ? t('posts.calendarDayPostCountOne')
       : t('posts.calendarDayPostCountMany', { count: selectedSlots.length });
   const showInlineSection = isMobile || isAccountEmpty;
+  const emptyStatePending = monthIsEmpty && (!joinsReady || (askHasAnyPost && hasAnyPostQuery.isLoading));
   const monthNoteKey: TranslationKey | null =
-    isMobile || isAccountEmpty || showingPreviousMonth || isLoading || !monthIsEmpty
+    isMobile || isAccountEmpty || showingPreviousMonth || isLoading || emptyStatePending || !monthIsEmpty
       ? null
       : hasActiveFilter
         ? 'posts.filterMonthEmptyTitle'
@@ -288,7 +289,7 @@ export default function PostsPage() {
                             </>
                           )}
                         </h2>
-                        <div className="mt-3">{dayCards}</div>
+                        <div className="mt-3">{emptyStatePending ? <DayCardsSkeleton count={1} /> : dayCards}</div>
                       </>
                     )}
                   </section>
