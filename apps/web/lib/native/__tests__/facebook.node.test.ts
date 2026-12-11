@@ -67,7 +67,10 @@ function neverAnswers(captured: { signal: AbortSignal | null }): typeof fetch {
 }
 
 function throwing(error: unknown): typeof fetch {
-  return () => Promise.reject(error instanceof Error ? error : new Error(String(error)));
+  const failure = error instanceof Error ? error : new Error(String(error));
+  return async () => {
+    throw failure;
+  };
 }
 
 describe('facebookScheduleParams', () => {
