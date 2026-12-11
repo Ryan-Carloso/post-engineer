@@ -9,6 +9,7 @@ import { verifyAccessToken } from '@/lib/oauth/tokens';
 import { getMcpResource } from '@/lib/oauth/config';
 import { noteMcpToolCaller } from '@/lib/mcp-tool-telemetry';
 import { checkMcpVersion } from '@/lib/mcp-version-gate';
+import { onUserActivity } from '@/lib/dispatch/user-activity';
 
 interface SupabaseSessionAuth {
   userId: string;
@@ -40,6 +41,12 @@ export type SupabaseSessionAuthResult =
   | { auth: null; error: NextResponse };
 
 export async function requireSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
+  const result = await resolveSupabaseSession(request);
+  if (result.auth !== null) void onUserActivity(result.auth.userId);
+  return result;
+}
+
+async function resolveSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
   if (request) {
     const versionMismatch = checkMcpVersion(request);
     if (versionMismatch !== null) return { auth: null, error: versionMismatch };
