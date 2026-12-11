@@ -8,6 +8,7 @@ import {
   type MetricsWindow,
 } from '@/lib/contracts/metrics';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
+import type { SlotDispatch } from '@/lib/post-detail-dispatch';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { isPublishProvider, type PublishLink } from '@/lib/publish-links';
 
@@ -80,10 +81,18 @@ export interface NarrowedSlotFields {
   commentWarnings: FirstCommentOutcomeWarning[];
   media: SlotMedia | null;
   customThumbnailUrl: string | null;
+  dispatch?: SlotDispatch;
+}
+
+export function narrowDispatch(value: unknown): SlotDispatch | undefined {
+  if (typeof value !== 'object' || value === null) return undefined;
+  const scheduled = (value as Record<string, unknown>).scheduled;
+  return typeof scheduled === 'boolean' ? { scheduled } : undefined;
 }
 
 export function narrowSlotFields(slot: object): NarrowedSlotFields {
   const record = slot as Record<string, unknown>;
+  const dispatch = narrowDispatch(record.dispatch);
   return {
     publishLinks: narrowPublishLinks(record.publishLinks),
     firstComment: typeof record.firstComment === 'string' ? record.firstComment : null,
@@ -93,6 +102,7 @@ export function narrowSlotFields(slot: object): NarrowedSlotFields {
       typeof record.customThumbnailUrl === 'string' && record.customThumbnailUrl.length > 0
         ? record.customThumbnailUrl
         : null,
+    ...(dispatch === undefined ? {} : { dispatch }),
   };
 }
 

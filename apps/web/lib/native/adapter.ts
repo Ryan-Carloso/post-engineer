@@ -9,8 +9,10 @@ import {
   YOUTUBE_WATCH_URL,
   deleteYoutubeScheduled,
   readYoutubeScheduledStatus,
+  setYoutubeScheduledThumbnail,
   updateYoutubeScheduled,
 } from '@/lib/native/youtube';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import { canDeleteRemote, type NativeFailureCode, type NativeNetwork, type NativeResult, type NativeStatus } from '@/lib/native/types';
 import { redactCredentialFragments } from '@/lib/scrub';
 
@@ -31,6 +33,7 @@ export interface NativeEdit {
   title?: string;
   description?: string;
   tags?: string[];
+  thumbnail?: YoutubeThumbnail;
 }
 
 export interface NativeAdapter {
@@ -118,6 +121,15 @@ const youtubeAdapter = (deps: NativeAdapterDeps): NativeAdapter => ({
     if (!result.ok) return result;
     const publishAt = youtubePublishAt(edit, result.value.publishAt);
     if (publishAt.getTime() <= now.getTime()) return failure('window', 'YouTube has no future publish time for this video');
+    if (edit.thumbnail !== undefined) {
+      const set = await setYoutubeScheduledThumbnail({
+        token: token.value,
+        videoId: target.remoteId,
+        thumbnail: edit.thumbnail,
+        fetchImpl: deps.fetchImpl,
+      });
+      if (!set.ok) return set;
+    }
     return { ok: true, value: { publishAt } };
   },
   async remove(target, signal) {

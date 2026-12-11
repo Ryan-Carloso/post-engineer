@@ -142,6 +142,11 @@ export const enDictionary: Dictionary = {
     nativeResyncError: 'Could not reschedule this post on {network}. Try again.',
     nativeOpen: 'Open on {network} to edit',
     nativeLocked: 'Locked: this post is about to publish on {network}',
+    dispatchMissingLabel: 'Not scheduled',
+    dispatchMissingHint: 'This post has no wake-up set, so it will not publish at its time. Set it again.',
+    dispatchRetry: 'Set the wake-up again',
+    dispatchRetryPending: 'Setting the wake-up…',
+    dispatchRetryError: 'Could not set the wake-up. Try again.',
   },
   publishing: {
     mustSelectAccount: 'Select at least one account to publish to.',

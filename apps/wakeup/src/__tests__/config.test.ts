@@ -26,6 +26,25 @@ describe('wrangler.toml', () => {
   });
 });
 
+describe('no periodic schedule anywhere', () => {
+  it('keeps the web app deployment free of cron and schedule keys', () => {
+    const raw = readFileSync(new URL('../../../web/vercel.json', import.meta.url), 'utf8');
+    const config: unknown = JSON.parse(raw);
+    expect(config).toEqual(expect.any(Object));
+    const keys = Object.keys(config as Record<string, unknown>);
+    expect(keys).not.toContain('crons');
+    expect(keys).not.toContain('schedules');
+    expect(raw).not.toMatch(/crons|schedules/);
+  });
+
+  it('keeps the Worker free of triggers tables, in every environment', () => {
+    const toml = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
+    const tables = toml.split('\n').filter((line) => /^\s*\[/.test(line));
+    expect(tables.filter((table) => table.includes('triggers'))).toEqual([]);
+    expect(toml).not.toMatch(/crons/);
+  });
+});
+
 describe('retry schedule', () => {
   it('backs off 30 s, 2 min, 10 min, 30 min, 2 h, 6 h and stops after six retries', () => {
     expect(RETRY_BACKOFF_MS).toEqual([30_000, 120_000, 600_000, 1_800_000, 7_200_000, 21_600_000]);
@@ -38,9 +57,9 @@ describe('retry schedule', () => {
     [204, 'delivered'],
     [299, 'delivered'],
     [400, 'permanent'],
-    [401, 'permanent'],
-    [403, 'permanent'],
-    [404, 'permanent'],
+    [401, 'retry'],
+    [403, 'retry'],
+    [404, 'retry'],
     [409, 'retry'],
     [429, 'retry'],
     [500, 'retry'],
@@ -48,6 +67,12 @@ describe('retry schedule', () => {
     [302, 'retry'],
   ])('classifies %i as %s', (status, outcome) => {
     expect(classifyStatus(status)).toBe(outcome);
+  });
+
+  it('retries every answer but a 400, so a rotated secret or a deploy does not drop the fire', () => {
+    const retried = [401, 403, 404, 405, 408, 410, 422, 429, 500, 502, 504];
+    expect(retried.filter((status) => classifyStatus(status) === 'permanent')).toEqual([]);
+    expect(classifyStatus(400)).toBe('permanent');
   });
 });
 

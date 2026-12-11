@@ -1,5 +1,6 @@
-import { youtubeApiBase } from '@/lib/native/base-urls';
+import { youtubeApiBase, youtubeUploadBase } from '@/lib/native/base-urls';
 import { redactCredentialFragments } from '@/lib/scrub';
+import { checkThumbnailBytes, type YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import { youtubeInsertBody } from '@/lib/upload/resumable/youtube';
 import type { YouTubeVideoMetadata } from '@/lib/youtube';
@@ -41,6 +42,10 @@ interface YoutubeCall {
 
 interface YoutubeTarget extends YoutubeCall {
   videoId: string;
+}
+
+export interface YoutubeThumbnailSet extends YoutubeTarget {
+  thumbnail: YoutubeThumbnail;
 }
 
 export interface YoutubeScheduledUpdate extends YoutubeTarget {
@@ -269,6 +274,22 @@ export async function updateYoutubeScheduled(
   );
   if (!response.ok) return response;
   return { ok: true, value: { publishAt: window.value } };
+}
+
+export async function setYoutubeScheduledThumbnail(
+  input: YoutubeThumbnailSet,
+): Promise<NativeResult<{ videoId: string }>> {
+  const checked = checkThumbnailBytes(input.thumbnail.buffer, input.thumbnail.contentType);
+  if (!checked.ok) return fail('rejected', checked.error);
+  const url = youtubeUploadBase() + '/thumbnails/set?videoId=' + encodeURIComponent(input.videoId);
+  const response = await request(
+    input,
+    url,
+    { method: 'POST', body: new Uint8Array(checked.value.buffer) },
+    { 'Content-Type': checked.value.contentType },
+  );
+  if (!response.ok) return response;
+  return { ok: true, value: { videoId: input.videoId } };
 }
 
 export async function deleteYoutubeScheduled(input: YoutubeTarget): Promise<NativeResult<{ videoId: string }>> {
