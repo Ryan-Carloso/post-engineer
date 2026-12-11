@@ -1,15 +1,21 @@
-export const NATIVE_NETWORKS = ['youtube', 'facebook', 'fanvue'] as const;
-export type NativeNetwork = (typeof NATIVE_NETWORKS)[number];
+import { NATIVE_PROVIDERS, isNativeProvider, type NativeProvider } from '@/lib/contracts/providers';
+
+export const NATIVE_NETWORKS: readonly NativeProvider[] = NATIVE_PROVIDERS;
+export type NativeNetwork = NativeProvider;
 
 const NATIVE_STATUSES = ['scheduled', 'out_of_sync', 'confirmed', 'cancelled', 'unknown'] as const;
-type NativeStatus = (typeof NATIVE_STATUSES)[number];
+type NativeScheduleStatus = (typeof NATIVE_STATUSES)[number];
+
+export type NativeFailureCode = 'unsupported' | 'not_found' | 'unauthorized' | 'window' | 'rejected' | 'transient';
+export type NativeResult<T> = { ok: true; value: T } | { ok: false; code: NativeFailureCode; message: string };
+export type NativeStatus = 'scheduled' | 'published' | 'pending' | 'missing';
 
 export interface NativeState {
   network: NativeNetwork;
   remoteId: string;
   publishAt: string;
   syncedVersion: number;
-  status: NativeStatus;
+  status: NativeScheduleStatus;
   remoteUrl?: string;
   checks?: number;
   outOfSyncReason?: string;
@@ -39,11 +45,9 @@ export interface NativeEventTimes {
   confirmAt: Date;
 }
 
-export function isNativeNetwork(value: unknown): value is NativeNetwork {
-  return typeof value === 'string' && (NATIVE_NETWORKS as readonly string[]).includes(value);
-}
+export const isNativeNetwork = isNativeProvider;
 
-function isNativeStatus(value: unknown): value is NativeStatus {
+function isNativeStatus(value: unknown): value is NativeScheduleStatus {
   return typeof value === 'string' && (NATIVE_STATUSES as readonly string[]).includes(value);
 }
 

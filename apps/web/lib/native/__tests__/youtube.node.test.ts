@@ -6,12 +6,8 @@ import {
   readYoutubeScheduledStatus,
   updateYoutubeScheduled,
 } from '@/lib/native/youtube';
-import type {
-  NativeFailureCode,
-  NativeResult,
-  NativeStatus,
-  YoutubeScheduledReading,
-} from '@/lib/native/youtube';
+import type { YoutubeScheduledReading } from '@/lib/native/youtube';
+import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import type { YouTubeVideoMetadata } from '@/lib/youtube';
 
 const VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos';

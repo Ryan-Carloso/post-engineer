@@ -12,6 +12,7 @@ export interface CreateFanvuePostInput {
   accessToken: string;
   mediaUuid: string;
   text: string;
+  publishAt?: string;
 }
 
 export interface FanvuePublishResult {
@@ -35,6 +36,7 @@ export async function createFanvuePost(
       text: input.text,
       mediaUuids: [input.mediaUuid],
       audience: 'subscribers',
+      ...(input.publishAt === undefined ? {} : { publishAt: input.publishAt }),
     }),
   });
 

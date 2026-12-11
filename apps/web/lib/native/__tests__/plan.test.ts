@@ -1,0 +1,62 @@
+import { describe, expect, it } from 'vitest';
+import { facebookKindOf, nativeTargetKind, planNative } from '@/lib/native/plan';
+
+const NOW = new Date('2026-12-11T12:00:00.000Z');
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function at(days: number): Date {
+  return new Date(NOW.getTime() + days * DAY_MS);
+}
+
+function plan(provider: string, mediaKind: string | null, slotAt: Date): string {
+  return planNative({ provider, mediaKind, slotAt, now: NOW });
+}
+
+describe('planNative', () => {
+  it('schedules a YouTube video on the network and leaves a YouTube image to the alarm', () => {
+    expect(plan('youtube', 'upload', at(3))).toBe('native');
+    expect(plan('youtube', 'video', at(3))).toBe('native');
+    expect(plan('youtube', 'image', at(3))).toBe('alarm');
+  });
+
+  it('schedules a Facebook video from 10 minutes to 6 months ahead', () => {
+    expect(plan('facebook', 'upload', at(30))).toBe('native');
+    expect(plan('facebook', 'upload', at(200))).toBe('alarm');
+    expect(plan('facebook', 'upload', new Date(NOW.getTime() + 5 * 60 * 1000))).toBe('alarm');
+  });
+
+  it('schedules a Facebook feed post up to 30 days ahead', () => {
+    expect(plan('facebook', null, at(20))).toBe('native');
+    expect(plan('facebook', null, at(40))).toBe('alarm');
+  });
+
+  it('leaves a Facebook photo to the alarm', () => {
+    expect(plan('facebook', 'image', at(1))).toBe('alarm');
+  });
+
+  it('schedules Fanvue within a year and leaves anything further ahead to the alarm', () => {
+    expect(plan('fanvue', 'upload', at(30))).toBe('native');
+    expect(plan('fanvue', 'upload', at(400))).toBe('alarm');
+    expect(plan('fanvue', 'upload', at(-1))).toBe('alarm');
+  });
+
+  it('leaves every network without native scheduling to the alarm', () => {
+    for (const provider of ['instagram', 'threads', 'linkedin', 'pinterest', 'telegram', 'bluesky', '3speak', 'rumble']) {
+      expect(plan(provider, 'upload', at(1))).toBe('alarm');
+    }
+  });
+});
+
+describe('the native kind of a slot', () => {
+  it('maps the media kind to the Facebook object it would create', () => {
+    expect(facebookKindOf('upload')).toBe('video');
+    expect(facebookKindOf('image')).toBe('photo');
+    expect(facebookKindOf(null)).toBe('feed');
+  });
+
+  it('names the target kind the adapter expects', () => {
+    expect(nativeTargetKind('upload')).toBe('video');
+    expect(nativeTargetKind('image')).toBe('video');
+    expect(nativeTargetKind(null)).toBe('feed');
+  });
+});

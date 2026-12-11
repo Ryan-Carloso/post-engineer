@@ -2,7 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createGoogleOAuth2Client, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
+import { createGoogleOAuth2Client, setYouTubeThumbnail } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
 import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
@@ -27,7 +27,7 @@ import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/
 import { postInstagramFirstComment } from '@/lib/first-comment/instagram';
 import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
 import { attemptThumbnail } from '@/lib/upload/youtube-thumbnail';
-import { readYoutubeForm } from '@/lib/upload/youtube-form';
+import { readYoutubeForm, youtubeUploadMetadata } from '@/lib/upload/youtube-form';
 import type { OAuth2Client } from 'google-auth-library';
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
 import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
@@ -96,8 +96,8 @@ export async function handleYoutubeUpload(
   startTime: number,
   hop?: UploadHop,
 ): Promise<ContentUploadResponse & { pending?: PendingUpload[] }> {
-  const { video, accountIds, firstCommentText, thumbnail, metadata } = await readYoutubeForm(formData);
-  const videoMetadata = createVideoMetadata(metadata);
+  const { video, accountIds, firstCommentText, thumbnail, metadata, publishAt } = await readYoutubeForm(formData);
+  const videoMetadata = youtubeUploadMetadata(metadata, publishAt);
   const results: ContentUploadAccountResult[] = [];
   const pending: PendingUpload[] = [];
 

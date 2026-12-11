@@ -9,20 +9,7 @@ import {
   type JsonRecord,
 } from '@/lib/fanvue-http';
 import { FANVUE_POST_TEXT_MAX_LENGTH } from '@/lib/fanvue-posts';
-
-export type NativeFailureCode =
-  | 'unsupported'
-  | 'not_found'
-  | 'unauthorized'
-  | 'window'
-  | 'rejected'
-  | 'transient';
-
-export type NativeResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; code: NativeFailureCode; message: string };
-
-export type NativeStatus = 'scheduled' | 'published' | 'pending' | 'missing';
+import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 
 export const FANVUE_NATIVE_TIMEOUT_MS = 15_000;
 export const FANVUE_SCHEDULE_MIN_LEAD_MS = 10 * 60_000;

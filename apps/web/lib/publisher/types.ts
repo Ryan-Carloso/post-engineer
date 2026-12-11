@@ -44,6 +44,7 @@ export interface PublishSlot {
   firstComment: string | null;
   mediaKind: string | null;
   mediaRef: string | null;
+  slotAt?: string | null;
   mediaContentType: string | null;
   mediaClaimedAt: string | null;
   youtubeTags?: string[];
@@ -175,6 +176,7 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     ...youtubeChoiceOf(raw),
     ...thumbnailChoiceOf(raw),
     ...scriptChoiceOf(raw),
+    ...(optionalString(raw.slot_at) === null ? {} : { slotAt: optionalString(raw.slot_at) }),
     outcomes: loadOutcomes(raw.publish_outcomes),
     attempts: typeof raw.publish_attempts === 'number' ? raw.publish_attempts : 0,
     resumed: raw.resumed === true,

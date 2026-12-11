@@ -1,12 +1,9 @@
 import { TimeoutError } from '@/lib/errors';
 import { absolutePermalink, FACEBOOK_API_VERSION } from '@/lib/facebook';
 import { readMetaErrorCode } from '@/lib/meta-error-code';
+import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native/types';
 import { redactCredentialFragments } from '@/lib/scrub';
 import { withTimeout } from '@/lib/timeout';
-
-export type NativeFailureCode = 'unsupported' | 'not_found' | 'unauthorized' | 'window' | 'rejected' | 'transient';
-export type NativeResult<T> = { ok: true; value: T } | { ok: false; code: NativeFailureCode; message: string };
-export type NativeStatus = 'scheduled' | 'published' | 'pending' | 'missing';
 
 export type FacebookScheduleKind = 'video' | 'feed' | 'photo';
 export type FacebookScheduledKind = 'video' | 'feed';

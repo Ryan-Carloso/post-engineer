@@ -6,7 +6,8 @@ import {
   readFacebookScheduledStatus,
   updateFacebookScheduled,
 } from '@/lib/native/facebook';
-import type { FacebookScheduleKind, NativeFailureCode, NativeStatus } from '@/lib/native/facebook';
+import type { FacebookScheduleKind } from '@/lib/native/facebook';
+import type { NativeFailureCode, NativeStatus } from '@/lib/native/types';
 
 const GRAPH = 'https://graph.facebook.com/v23.0';
 const TOKEN = 'page-token-eaab';
