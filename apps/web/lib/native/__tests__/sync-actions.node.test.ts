@@ -261,6 +261,32 @@ describe('resyncNativeOnSlot', () => {
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
+  it('answers 409 with the item link when the network already refused the delete', async () => {
+    const recording = harness();
+    const refused: AccountOutcome = {
+      ...outcomeOf('facebook', 'acct-fb', true),
+      native: {
+        network: 'facebook',
+        remoteId: '1_2',
+        publishAt: PUBLISH_AT,
+        syncedVersion: 1,
+        status: 'out_of_sync',
+        outOfSyncReason: 'Facebook refused the delete',
+        remoteUrl: 'https://www.facebook.com/1_2',
+        resyncable: false,
+      },
+    };
+    vi.mocked(loadNativeSyncSlot).mockResolvedValue(slotOf('slot-1', [refused]));
+
+    const response = await resyncNativeOnSlot(ROUTE, 'slot-1', 'user-1', { provider: 'facebook', accountId: 'acct-fb' });
+
+    expect(response?.status).toBe(409);
+    expect(await response?.json()).toMatchObject({ success: false, code: 'NATIVE_OPEN_ON_NETWORK' });
+    expect(recording.removes).toHaveLength(0);
+    expect(recording.saved).toEqual([]);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
+  });
+
   it('answers 404 when the slot is gone', async () => {
     harness();
     vi.mocked(loadNativeSyncSlot).mockResolvedValue(null);
