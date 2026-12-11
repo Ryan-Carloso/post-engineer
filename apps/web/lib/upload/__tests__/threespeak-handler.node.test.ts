@@ -86,6 +86,12 @@ describe('handleThreespeakUpload', () => {
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', '3speak', 'alice');
   });
 
+  it('hands the invocation deadline to the 3Speak publish', async () => {
+    const call = new AbortController();
+    await handleThreespeakUpload(formData(), 'user-1', undefined, call.signal);
+    expect(vi.mocked(publishThreespeakUploadedVideo).mock.calls[0][0]).toMatchObject({ signal: call.signal });
+  });
+
   it('omits the permalink when 3Speak returned no permlink', async () => {
     vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'video-1', permalink: null });
     const result = await handleThreespeakUpload(formData(), 'user-1');

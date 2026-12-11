@@ -1092,4 +1092,40 @@ describe('first comment on YouTube and Instagram', () => {
       handleInstagramUpload(instagramForm({ firstComment: 'x'.repeat(1001) }), OWNER_USER_ID, 'l', Date.now()),
     ).rejects.toThrow('firstComment');
   });
+
+  it('YouTube: hands the invocation deadline to the thumbnail and the comment', async () => {
+    const { setYouTubeThumbnail } = await import('@/lib/youtube');
+    vi.mocked(setYouTubeThumbnail).mockClear().mockResolvedValue(undefined);
+    vi.mocked(postYouTubeFirstComment).mockClear().mockResolvedValue('thread-1');
+    await withAccessToken('ya29.tok');
+    const call = new AbortController();
+
+    await handleYoutubeUpload(
+      youtubeFormWithThumbnail(new File([JPEG_BYTES], 'cover.jpg', { type: 'image/jpeg' }), { firstComment: 'Link in bio' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+      undefined,
+      call.signal,
+    );
+
+    expect(vi.mocked(setYouTubeThumbnail).mock.calls[0]?.[3]).toBe(call.signal);
+    expect(vi.mocked(postYouTubeFirstComment).mock.calls[0]?.[0]).toMatchObject({ signal: call.signal });
+  });
+
+  it('Instagram: hands the invocation deadline to the comment', async () => {
+    vi.mocked(postInstagramFirstComment).mockClear().mockResolvedValue('c1');
+    const call = new AbortController();
+
+    await handleInstagramUpload(
+      instagramForm({ firstComment: 'Link in bio' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+      undefined,
+      call.signal,
+    );
+
+    expect(vi.mocked(postInstagramFirstComment).mock.calls[0]?.[0]).toMatchObject({ signal: call.signal });
+  });
 });

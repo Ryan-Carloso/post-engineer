@@ -95,6 +95,7 @@ export async function handleYoutubeUpload(
   logId: string,
   startTime: number,
   hop?: UploadHop,
+  callSignal?: AbortSignal,
 ): Promise<ContentUploadResponse & { pending?: PendingUpload[] }> {
   const { video, accountIds, firstCommentText, thumbnail, metadata, publishAt } = await readYoutubeForm(formData);
   const videoMetadata = youtubeUploadMetadata(metadata, publishAt);
@@ -120,12 +121,12 @@ export async function handleYoutubeUpload(
       });
 
       const thumbnailOutcome = await attemptThumbnail({ accountId, videoId: uploadResult.id, thumbnail }, (bytes) =>
-        setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes),
+        setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes, callSignal),
       );
       const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstCommentText }, async (text) => {
         const { token } = await oauth2Client.getAccessToken();
         if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the comment', 'invalid_token');
-        await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text });
+        await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text, signal: callSignal });
         return 'posted';
       });
       const warnings = [...(commentOutcome.warnings ?? []), ...(thumbnailOutcome.warnings ?? [])];
@@ -304,6 +305,7 @@ export async function handleInstagramUpload(
   logId: string,
   startTime: number,
   call?: PublishCall,
+  callSignal?: AbortSignal,
 ): Promise<ContentUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'igAccountIds');
   const aiLabelRaw = formData.get('aiLabel');
@@ -356,7 +358,7 @@ export async function handleInstagramUpload(
         mediaId: published.mediaId,
         permalink: published.permalink,
         ...(await attemptFirstComment({ provider: 'instagram', accountId: igUserId, text: firstComment.text }, async (text) => {
-          await postInstagramFirstComment({ accessToken, mediaId: published.postId, text });
+          await postInstagramFirstComment({ accessToken, mediaId: published.postId, text, signal: callSignal });
           return 'posted';
         })),
       });

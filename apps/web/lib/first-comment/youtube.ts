@@ -6,6 +6,7 @@ export async function postYouTubeFirstComment(input: {
   accessToken: string;
   videoId: string;
   text: string;
+  signal?: AbortSignal;
 }): Promise<string> {
   const body = await commentRequest(
     'YOUTUBE_COMMENT_FAILED',
@@ -14,6 +15,7 @@ export async function postYouTubeFirstComment(input: {
       { snippet: { videoId: input.videoId, topLevelComment: { snippet: { textOriginal: input.text } } } },
       { Authorization: `Bearer ${input.accessToken}` },
     ),
+    input.signal,
   );
   return typeof body.id === 'string' ? body.id : '';
 }

@@ -181,7 +181,7 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     postId: published.postId,
     ...(published.permalink === null ? {} : { permalink: published.permalink }),
     ...(await attemptFirstComment({ provider: 'facebook', accountId, text: form.firstCommentText }, async (text) => {
-      await postFacebookFirstComment({ pageAccessToken, postId: published.postId, text });
+      await postFacebookFirstComment({ pageAccessToken, postId: published.postId, text, signal: input.signal });
       return 'posted';
     })),
   };

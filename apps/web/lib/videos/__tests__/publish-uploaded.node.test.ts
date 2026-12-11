@@ -287,7 +287,7 @@ describe('dispatchPublish', () => {
         { accountId: 'ig-2', success: false },
       ],
     });
-    expect(vi.mocked(handleInstagramUpload).mock.calls[0]?.slice(1)).toEqual([USER, 'log-caller', 10]);
+    expect(vi.mocked(handleInstagramUpload).mock.calls[0]?.slice(1)).toEqual([USER, 'log-caller', 10, undefined, undefined]);
   });
 
   it('rejects a malformed handler response and a malformed account result', async () => {

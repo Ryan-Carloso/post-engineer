@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 
 const FIRST_COMMENT_TIMEOUT_MS = 15_000;
@@ -44,8 +45,9 @@ export async function commentRequest(
   label: string,
   url: string,
   init: RequestInit,
+  callSignal?: AbortSignal,
 ): Promise<Record<string, unknown>> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(FIRST_COMMENT_TIMEOUT_MS) });
+  const response = await fetch(url, { ...init, signal: withCallSignal(callSignal, FIRST_COMMENT_TIMEOUT_MS) });
   const parsed: unknown = await response.json().catch(() => null);
   const body = isRecord(parsed) ? parsed : null;
   if (!response.ok) {

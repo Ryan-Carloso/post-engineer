@@ -251,7 +251,7 @@ describe('setYouTubeThumbnail', () => {
     await setYouTubeThumbnail(fakeAuth, 'yt-123', { buffer: bytes, contentType: 'image/jpeg' });
 
     expect(mockThumbSet).toHaveBeenCalledTimes(1);
-    expect(mockThumbSet.mock.calls[0][1]).toEqual({ timeout: 30_000 });
+    expect(mockThumbSet.mock.calls[0][1]).toEqual({ timeout: 30_000, signal: expect.any(AbortSignal) });
     const request = mockThumbSet.mock.calls[0][0] as { videoId: string; media: { mimeType: string; body: AsyncIterable<Buffer> } };
     expect(request.videoId).toBe('yt-123');
     expect(request.media.mimeType).toBe('image/jpeg');
@@ -263,5 +263,21 @@ describe('setYouTubeThumbnail', () => {
   it('lets a YouTube refusal reach the caller instead of swallowing it', async () => {
     mockThumbSet.mockRejectedValueOnce(Object.assign(new Error('forbidden'), { code: 403 }));
     await expect(setYouTubeThumbnail(fakeAuth, 'yt-123', { buffer: Buffer.from([1]), contentType: 'image/png' })).rejects.toMatchObject({ code: 403 });
+  });
+
+  it('stops the thumbnail request when the invocation deadline aborts', async () => {
+    const call = new AbortController();
+    await setYouTubeThumbnail(
+      fakeAuth,
+      'yt-123',
+      { buffer: Buffer.from([1]), contentType: 'image/png' },
+      call.signal,
+    );
+
+    const options = mockThumbSet.mock.calls[0][1] as { timeout: number; signal: AbortSignal };
+    expect(options.timeout).toBe(30_000);
+    expect(options.signal.aborted).toBe(false);
+    call.abort();
+    expect(options.signal.aborted).toBe(true);
   });
 });

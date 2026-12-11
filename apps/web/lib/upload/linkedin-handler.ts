@@ -105,7 +105,7 @@ export async function handleLinkedinUpload(
         success: true,
         postId,
         ...(await attemptFirstComment({ provider: 'linkedin', accountId, text: firstComment.text }, async (text) => {
-          await postLinkedInFirstComment({ accessToken, actorUrn: ownerUrn, postUrn: postId, text });
+          await postLinkedInFirstComment({ accessToken, actorUrn: ownerUrn, postUrn: postId, text, signal });
           return 'posted';
         })),
       });

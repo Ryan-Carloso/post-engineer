@@ -1,4 +1,5 @@
 import { Memo, PrivateKey } from '@hiveio/dhive';
+import { withCallSignal } from '@/lib/call-signal';
 
 const THREESPEAK_STUDIO_ENDPOINT = 'https://studio.3speak.tv';
 export const THREESPEAK_TUS_ENDPOINT = 'https://uploads.3speak.tv/files/';
@@ -61,6 +62,7 @@ export async function loginToThreespeak(
   username: string,
   postingKey: string,
   fetchFn: typeof fetch = fetch,
+  callSignal?: AbortSignal,
 ): Promise<{ username: string; accessToken: string }> {
   const normalized = normalizeHiveUsername(username);
   let privateKey: InstanceType<typeof PrivateKey>;
@@ -77,7 +79,7 @@ export async function loginToThreespeak(
       {
         method: 'GET',
         headers: { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(JSON_TIMEOUT_MS),
+        signal: withCallSignal(callSignal, JSON_TIMEOUT_MS),
       },
     );
   } catch (error) {
@@ -165,6 +167,7 @@ export async function registerThreespeakVideo(
   accessToken: string,
   input: ThreespeakUploadInfoInput,
   fetchFn: typeof fetch = fetch,
+  callSignal?: AbortSignal,
 ): Promise<{ videoId: string; thumbnail: string | null }> {
   let response: Response;
   try {
@@ -183,7 +186,7 @@ export async function registerThreespeakVideo(
         owner: input.owner,
         isReel: input.isReel,
       }),
-      signal: AbortSignal.timeout(JSON_TIMEOUT_MS),
+      signal: withCallSignal(callSignal, JSON_TIMEOUT_MS),
     });
   } catch (error) {
     throw new ThreespeakError('register_failed', `3Speak upload_info failed: ${errorMessage(error)}`, { cause: error });
@@ -213,6 +216,7 @@ export async function updateThreespeakVideoInfo(
   accessToken: string,
   input: ThreespeakPublishMetadataInput,
   fetchFn: typeof fetch = fetch,
+  callSignal?: AbortSignal,
 ): Promise<{ permlink: string | null }> {
   let response: Response;
   try {
@@ -232,7 +236,7 @@ export async function updateThreespeakVideoInfo(
         thumbnail: input.thumbnail,
         communityID: THREESPEAK_COMMUNITY_ID,
       }),
-      signal: AbortSignal.timeout(JSON_TIMEOUT_MS),
+      signal: withCallSignal(callSignal, JSON_TIMEOUT_MS),
     });
   } catch (error) {
     throw new ThreespeakError('publish_failed', `3Speak update_info failed: ${errorMessage(error)}`, { cause: error });
@@ -266,13 +270,14 @@ export interface PublishThreespeakUploadedInput {
   size: number;
   duration: number;
   caption: string;
+  signal?: AbortSignal;
 }
 
 export async function publishThreespeakUploadedVideo(
   input: PublishThreespeakUploadedInput,
   fetchFn: typeof fetch = fetch,
 ): Promise<{ videoId: string; permalink: string | null }> {
-  const { username, accessToken } = await loginToThreespeak(input.username, input.postingKey, fetchFn);
+  const { username, accessToken } = await loginToThreespeak(input.username, input.postingKey, fetchFn, input.signal);
   const { videoId } = await registerThreespeakVideo(
     accessToken,
     {
@@ -285,6 +290,7 @@ export async function publishThreespeakUploadedVideo(
       isReel: false,
     },
     fetchFn,
+    input.signal,
   );
   const title = input.caption.split('\n')[0].trim().slice(0, THREESPEAK_TITLE_MAX_CHARS);
   const tags = ['threespeak', ...extractHashtags(input.caption)];
@@ -298,6 +304,7 @@ export async function publishThreespeakUploadedVideo(
       thumbnail: '',
     },
     fetchFn,
+    input.signal,
   );
   return { videoId, permalink: permlink === null ? null : threespeakWatchUrl(username, permlink) };
 }

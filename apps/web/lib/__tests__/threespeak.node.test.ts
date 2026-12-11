@@ -236,6 +236,78 @@ describe('publishThreespeakUploadedVideo', () => {
   });
 });
 
+describe('every 3Speak JSON call carries the invocation deadline', () => {
+  function signalOf(init: RequestInit | undefined): AbortSignal {
+    if (!(init?.signal instanceof AbortSignal)) throw new Error('the request carried no signal');
+    return init.signal;
+  }
+
+  function recordingFetch(): { fetchFn: typeof fetch; signals: AbortSignal[] } {
+    const signals: AbortSignal[] = [];
+    const fetchFn = (async (_url: string, init?: RequestInit) => {
+      signals.push(signalOf(init));
+      return jsonResponse({ memo: memoFor('jwt-1'), _id: 'video-1', permlink: 'my-video' });
+    }) as typeof fetch;
+    return { fetchFn, signals };
+  }
+
+  it('login', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn, call.signal);
+    call.abort();
+    expect(signals.length).toBeGreaterThan(0);
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('upload_info', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await registerThreespeakVideo(
+      'jwt-1',
+      { videoUrl: 'abc', oFilename: 'c.mp4', size: 1, duration: 0, thumbnail: '', owner: 'alice', isReel: false },
+      fetchFn,
+      call.signal,
+    );
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('update_info', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await updateThreespeakVideoInfo(
+      'jwt-1',
+      { videoId: 'v', title: 't', description: 'd', tags: [], thumbnail: '' },
+      fetchFn,
+      call.signal,
+    );
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('the publish hands the same deadline to all three calls', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await publishThreespeakUploadedVideo(
+      {
+        username: 'alice',
+        postingKey: POSTING_KEY.toString(),
+        videoUrl: 'up-1',
+        filename: 'c.mp4',
+        size: 1,
+        duration: 0,
+        caption: 'hi',
+        signal: call.signal,
+      },
+      fetchFn,
+    );
+    expect(signals).toHaveLength(3);
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+});
+
 describe('threespeakWatchUrl', () => {
   it('builds the watch URL from owner and permlink', () => {
     expect(threespeakWatchUrl('alice', 'my-video')).toBe('https://3speak.tv/watch?v=alice/my-video');
