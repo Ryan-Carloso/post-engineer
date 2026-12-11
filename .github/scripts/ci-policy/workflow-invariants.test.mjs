@@ -202,6 +202,21 @@ describe('path-based job gating in ci.yml', () => {
     assert.match(block, /node \.github\/scripts\/cypress-ui-screenshots\/comment\.mjs/);
   });
 
+  it('uploads cypress coverage from the job the UI coverage gate waits for', () => {
+    const cypress = jobBlock(ci, 'cypress');
+    const upload = /- name: Upload Cypress coverage for UI gates\n([\s\S]*?)(?=\n {6}- name:|\s*$)/.exec(cypress);
+    assert.notEqual(upload, null, 'the cypress job must upload coverage for the UI gates');
+    assert.ok(upload[1].includes('if: always()'), 'a failed cypress run must still upload its coverage');
+    assert.ok(upload[1].includes('name: coverage-cypress'), 'the cypress job must upload coverage-cypress');
+    assert.ok(upload[1].includes('path: apps/web/coverage/lcov.info'), 'the upload must carry the cypress lcov report');
+    const publisher = workflows.find((workflow) => workflow.file === 'cypress-screenshots.yml');
+    assert.notEqual(publisher, undefined, 'cypress-screenshots.yml workflow missing');
+    assert.ok(!jobBlock(publisher.text, 'publish-cypress-screenshots').includes('coverage-cypress'), 'the publisher runs after CI completes, so the gate cannot wait for it');
+    const gate = jobBlock(ci, 'ui-coverage-gates');
+    assert.match(gate, /needs: \[[^\]]*\bcypress\b[^\]]*\]/, 'the gate must wait for the job that uploads coverage-cypress');
+    assert.ok(gate.includes('-n coverage-cypress'), 'the gate must download coverage-cypress');
+  });
+
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {
     const codecov = readFileSync(path.join(REPOSITORY_ROOT, 'codecov.yml'), 'utf8');
     for (const job of ['cypress']) {
