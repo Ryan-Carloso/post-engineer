@@ -46,7 +46,7 @@ function row(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
     postId: 'post-1', personaId: '11111111-2222-4333-8444-555555555555', provider: 'youtube', accountId: 'UC1', externalId: 'v1',
     publishedAt: PUBLISHED_AT, views: 100, likes: 10, comments: 3, saves: 1, collectedAt: '2026-10-21T12:00:00Z',
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
+    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
     ...overrides,
   };
 }

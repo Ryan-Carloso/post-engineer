@@ -1289,7 +1289,7 @@ describe('PostDetailPage — script and metrics', () => {
   it('shows the collection due date for a published post with no metrics', () => {
     mockQueries({
       slot: publishedWithMetrics([
-        { window: '24h', entries: [] },
+        { window: '3d', entries: [] },
         { window: '7d', entries: [] },
         { window: '28d', entries: [] },
       ]),
@@ -1303,7 +1303,7 @@ describe('PostDetailPage — script and metrics', () => {
   it('renders the collected metrics per account with the window tabs', () => {
     mockQueries({
       slot: publishedWithMetrics([
-        { window: '24h', entries: [METRIC_ENTRY] },
+        { window: '3d', entries: [METRIC_ENTRY] },
         { window: '7d', entries: [] },
         { window: '28d', entries: [] },
       ]),
@@ -1313,14 +1313,14 @@ describe('PostDetailPage — script and metrics', () => {
     const section = screen.getByLabelText('posts.metricsTitle');
     expect(section).toHaveTextContent('Europa Na Estrada');
     expect(section).toHaveTextContent('1.2K');
-    expect(screen.getByRole('tab', { name: 'posts.metricsRange1d' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'posts.metricsRange3d' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'posts.metricsRange7d' })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('explains a missing YouTube analytics scope instead of showing nothing', () => {
     mockQueries({
       slot: publishedWithMetrics([
-        { window: '24h', entries: [{ ...METRIC_ENTRY, analyticsStatus: 'scope_missing', collected: false }] },
+        { window: '3d', entries: [{ ...METRIC_ENTRY, analyticsStatus: 'scope_missing', collected: false }] },
         { window: '7d', entries: [] },
         { window: '28d', entries: [] },
       ]),

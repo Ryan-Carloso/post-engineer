@@ -130,7 +130,7 @@ function row(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
     postId: 'post-1', personaId: PERSONA_A, provider: 'youtube', accountId: 'UC1', externalId: 'v1',
     publishedAt: PUBLISHED_AT, views: 100, likes: 10, comments: 3, saves: 1, collectedAt: '2026-10-21T12:00:00Z',
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
+    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
     ...overrides,
   };
 }
@@ -172,12 +172,12 @@ function activateTab(label: string): void {
 }
 
 const LIFE_WINDOW_TAB = {
-  '24h': 'metrics.windowFirst24h',
+  '3d': 'metrics.windowFirst3d',
   '7d': 'metrics.windowFirst7d',
   '28d': 'metrics.windowFirst28d',
 } as const;
 
-async function openLifeWindow(window: keyof typeof LIFE_WINDOW_TAB = '24h'): Promise<void> {
+async function openLifeWindow(window: keyof typeof LIFE_WINDOW_TAB = '3d'): Promise<void> {
   const label = LIFE_WINDOW_TAB[window];
   activateTab(label);
   await waitFor(() => expect(screen.getByText(label)).toHaveAttribute('data-state', 'active'));
@@ -554,7 +554,7 @@ describe('MetricsDashboard', () => {
     await renderLifeWindow();
 
     await waitFor(() => expect(screen.getByText('metrics.coverageTitle')).toBeInTheDocument());
-    expect(screen.getByText('metrics.coverageSummary {"count":3,"window":"24h"}')).toBeInTheDocument();
+    expect(screen.getByText('metrics.coverageSummary {"count":3,"window":"3d"}')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageAttentionTitle')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageWaitingTitle')).toBeInTheDocument();
     expect(screen.getByText('metrics.coverageReasonRetrying')).toBeInTheDocument();
@@ -717,14 +717,14 @@ describe('MetricsDashboard', () => {
     await waitFor(() => expect(screen.getByText('metrics.emptyFiltered')).toBeInTheDocument());
   });
 
-  it('switches back to the 24h window', async () => {
+  it('switches back to the 3d window', async () => {
     const fetchMock = stubMetricsFetch({ success: true, rows: [row()], truncated: false });
     await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
     activateTab('metrics.windowFirst7d');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=7d&persona=${PERSONA_A}`));
-    activateTab('metrics.windowFirst24h');
-    await waitFor(() => expect(screen.getByText('metrics.windowFirst24h')).toHaveAttribute('data-state', 'active'));
+    activateTab('metrics.windowFirst3d');
+    await waitFor(() => expect(screen.getByText('metrics.windowFirst3d')).toHaveAttribute('data-state', 'active'));
     expect(screen.getByText('metrics.windowFirst7d')).toHaveAttribute('data-state', 'inactive');
   });
 
@@ -750,7 +750,7 @@ describe('MetricsDashboard', () => {
     });
     await renderLifeWindow();
     await waitFor(() => expect(screen.getByText('metrics.tableTitle')).toBeInTheDocument());
-    expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=24h&persona=${PERSONA_A}`);
+    expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=3d&persona=${PERSONA_A}`);
 
     activateTab('metrics.windowFirst7d');
     await waitFor(() => expect(lastFetchUrl(fetchMock)).toBe(`/api/metrics?window=7d&persona=${PERSONA_A}`));

@@ -112,6 +112,7 @@ export default function PostDetailPage() {
           script={slotDetail.script}
           metrics={slotDetail.metrics}
           dailyMetrics={slotDetail.dailyMetrics}
+          live={slotDetail.live}
           providers={slotDetail.schedule.providers}
           personaName={personaName}
           statusLabel={t(STATUS_KEY[slotDisplayStatus(slot.status, hasAccess)] ?? 'posts.statusScheduled')}
@@ -270,6 +271,7 @@ function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLin
 }
 
 const EMPTY_DAILY_METRICS: SlotDetailPayload['dailyMetrics'] = [];
+const EMPTY_LIVE: SlotDetailPayload['live'] = [];
 const EMPTY_PROVIDERS: readonly string[] = [];
 
 export const SlotDetail = ({
@@ -283,6 +285,7 @@ export const SlotDetail = ({
   script,
   metrics,
   dailyMetrics = EMPTY_DAILY_METRICS,
+  live = EMPTY_LIVE,
   providers = EMPTY_PROVIDERS,
   personaName = '',
   statusLabel = '',
@@ -297,6 +300,7 @@ export const SlotDetail = ({
   script: SlotDetailPayload['script'];
   metrics: SlotDetailPayload['metrics'];
   dailyMetrics?: SlotDetailPayload['dailyMetrics'];
+  live?: SlotDetailPayload['live'];
   providers?: readonly string[];
   personaName?: string;
   statusLabel?: string;
@@ -344,7 +348,7 @@ export const SlotDetail = ({
     <FirstCommentSection firstComment={slot.firstComment} warnings={slot.commentWarnings} />
   );
   const metricsNode = slot.status === 'published'
-    ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} />
+    ? <PostMetricsSection windows={metrics} accounts={accounts} publishedAt={slot.publishedAt} daily={dailyMetrics} live={live} />
     : null;
   const actionsNode = publishLinks.length > 0 ? (
     <section aria-label={t('posts.actionsLabel')}>

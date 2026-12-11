@@ -100,9 +100,9 @@ describe('Last24hView', () => {
     const oldItem = itemContaining(`YouTube · ${OLD_AT}`);
     expect(youngItem).toHaveTextContent('42');
     expect(youngItem).toHaveTextContent('Total so far');
-    expect(youngItem).not.toHaveTextContent('Last ~24h gain');
+    expect(youngItem).not.toHaveTextContent('Latest YouTube day');
     expect(oldItem).toHaveTextContent('5');
-    expect(oldItem).toHaveTextContent('Last ~24h gain');
+    expect(oldItem).toHaveTextContent('Latest YouTube day');
     expect(oldItem).not.toHaveTextContent('42');
     expect(oldItem).not.toHaveTextContent('Total so far');
     expect(screen.getByText('Unique videos').parentElement).toHaveTextContent('2');
@@ -143,7 +143,7 @@ describe('Last24hView', () => {
     expect(screen.getByText('Medições')).toBeInTheDocument();
     expect(screen.getByText('Uma por vídeo por rede')).toBeInTheDocument();
     expect(screen.getByText('Total até agora')).toBeInTheDocument();
-    expect(screen.getByText('Ganho das últimas ~24h')).toBeInTheDocument();
+    expect(screen.getByText('Último dia do YouTube')).toBeInTheDocument();
     expect(itemContaining(YOUNG_AT)).toHaveTextContent('42');
     expect(itemContaining(OLD_AT)).toHaveTextContent('5');
   });
@@ -161,7 +161,7 @@ describe('Last24hView', () => {
 
   it('shows the empty state when no readings exist yet', async () => {
     renderView('en', { data: response({ rows: [], asOf: null }) });
-    expect(await screen.findByText('No readings yet. The last 24 hours fill in after the daily snapshot.')).toBeInTheDocument();
+    expect(await screen.findByText('No YouTube day yet. YouTube Analytics reports each day after it ends.')).toBeInTheDocument();
     expect(screen.queryByText('Unique videos')).toBeNull();
     expect(screen.queryByText('0')).toBeNull();
   });
@@ -177,7 +177,7 @@ describe('Last24hView', () => {
     renderView('pt', {
       data: response({ rows: [], asOf: null, skipped: { noBaseline: 2, stale: 1 } }),
     });
-    expect(await screen.findByText(/Ficaram de fora deste ganho: 3/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ficaram de fora: 3/)).toBeInTheDocument();
     expect(screen.queryByText('Vídeos únicos')).toBeNull();
     expect(screen.queryByText('0')).toBeNull();
   });
@@ -201,7 +201,7 @@ describe('Last24hView', () => {
     });
     await screen.findByText('Total views');
     const items = screen.getAllByRole('listitem');
-    const zeroItem = items.find((item) => item.textContent?.includes('Last ~24h gain') && item.textContent?.includes('0 likes'));
+    const zeroItem = items.find((item) => item.textContent?.includes('Latest YouTube day') && item.textContent?.includes('0 likes'));
     const missingItem = items.find((item) => item.textContent?.includes('n/a'));
     expect(zeroItem).toBeDefined();
     expect(zeroItem).toHaveTextContent('0');
@@ -211,7 +211,7 @@ describe('Last24hView', () => {
     expect(screen.getByText('Total views').parentElement).not.toHaveTextContent('n/a');
     expect(screen.getByText(/did not report every number/)).toBeInTheDocument();
     expect(screen.getByText('Backward counters were clamped to zero (1).')).toBeInTheDocument();
-    expect(screen.getByText(/Left out of this gain: 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Left out: 1/)).toBeInTheDocument();
   });
 
   it('keeps a total blank when no row reported that number', async () => {

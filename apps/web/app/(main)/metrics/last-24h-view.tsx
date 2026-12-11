@@ -171,6 +171,7 @@ function asMetricsRow(row: Last24hRowView): MetricsRowView {
     comments: row.comments,
     saves: row.saves,
     collectedAt: row.collectedAt,
+    ageHours: null,
     analyticsViews: null,
     engagedViews: null,
     stayedToWatchPct: null,
