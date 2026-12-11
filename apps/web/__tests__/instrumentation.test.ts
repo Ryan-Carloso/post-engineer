@@ -14,13 +14,16 @@ vi.mock('@/lib/version', () => ({
 vi.mock('@/lib/posthog-server', () => ({
   getPostHogServer: vi.fn(),
   flushPostHog: vi.fn().mockResolvedValue(undefined),
+  setPostHogFlushScheduler: vi.fn(),
 }));
+vi.mock('@/lib/after-or-await', () => ({ afterResponseOrAwait: vi.fn() }));
 vi.mock('@/lib/scheduler-jobs', () => schedulerJobsMock);
 vi.mock('@/lib/schema-drift', () => ({ reportSchemaDrift: vi.fn().mockResolvedValue(undefined) }));
 
 import { register, onRequestError } from '@/instrumentation';
 import { REQUIRED_SERVER_ENV } from '@/lib/server-env';
-import { getPostHogServer } from '@/lib/posthog-server';
+import { getPostHogServer, setPostHogFlushScheduler } from '@/lib/posthog-server';
+import { afterResponseOrAwait } from '@/lib/after-or-await';
 import { reportSchemaDrift } from '@/lib/schema-drift';
 
 describe('onRequestError', () => {
@@ -111,6 +114,13 @@ describe('register() scheduler startup', () => {
     schedulerJobsMock.isSchedulerEnabled.mockReturnValue(true);
     await register();
     expect(schedulerJobsMock.startInternalScheduler).toHaveBeenCalledTimes(1);
+  });
+
+  it('flushes PostHog through after() in the nodejs runtime', async () => {
+    (process.env as Record<string, string>).NEXT_RUNTIME = 'nodejs';
+    vi.mocked(setPostHogFlushScheduler).mockClear();
+    await register();
+    expect(setPostHogFlushScheduler).toHaveBeenCalledWith(afterResponseOrAwait);
   });
 
   it('does not start the scheduler in the nodejs runtime when the gate says off', async () => {

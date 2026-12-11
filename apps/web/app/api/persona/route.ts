@@ -279,13 +279,11 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
   completedSteps.push('personas');
 
   if (paths.length > 0) {
-    after(() => {
-      void (async () => {
-        const { error: storageError } = await removeMedia('personas', paths, supabase);
-        if (storageError) {
-          logger.error('[api/persona] storage cleanup failed after delete', storageError, { paths });
-        }
-      })();
+    after(async () => {
+      const { error: storageError } = await removeMedia('personas', paths, supabase);
+      if (storageError) {
+        logger.error('[api/persona] storage cleanup failed after delete', storageError, { paths });
+      }
     });
   }
 

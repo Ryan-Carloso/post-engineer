@@ -31,12 +31,15 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
 });
+const afterResults: unknown[] = [];
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
   return {
     ...actual,
     after: (callback: () => unknown) => {
-      void Promise.resolve().then(() => callback());
+      void Promise.resolve().then(() => {
+        afterResults.push(callback());
+      });
     },
   };
 });
@@ -265,6 +268,17 @@ describe('DELETE /api/persona cascade', () => {
     await del(PERSONA_ID);
     const touchedTables = vi.mocked(client.from).mock.calls.map((c) => c[0]);
     expect(touchedTables).not.toContain('user_profiles');
+  });
+
+  it('hands after() the cleanup promise so the function waits for the storage delete', async () => {
+    afterResults.length = 0;
+    const { removed } = setup();
+    await del(PERSONA_ID);
+    await flushAfterCallbacks();
+    expect(afterResults).toHaveLength(1);
+    expect(afterResults[0]).toBeInstanceOf(Promise);
+    await afterResults[0];
+    expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 
   it('removes the persona photo from storage after the rows are gone', async () => {

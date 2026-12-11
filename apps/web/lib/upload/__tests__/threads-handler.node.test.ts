@@ -104,6 +104,17 @@ describe('handleThreadsUpload', () => {
     expect(cleanupPublishMedia).toHaveBeenCalledWith('threads');
   });
 
+  it('finishes the R2 cleanup before returning when no request can keep it alive', async () => {
+    let cleaned = false;
+    vi.mocked(cleanupPublishMedia).mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      cleaned = true;
+      return 1;
+    });
+    await handleThreadsUpload(formData(), 'user-1');
+    expect(cleaned).toBe(true);
+  });
+
   it('rejects an aiLabel that is not true or false before storing anything', async () => {
     const fd = formData();
     fd.set('aiLabel', 'yes');

@@ -8,6 +8,7 @@ import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
+import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
 import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
 
@@ -109,7 +110,7 @@ export async function handleFacebookUpload(
   }
 
   if (!staged.usedArchive) {
-    void cleanupPublishMedia('facebook');
+    await runAfterResponse('facebook publish media cleanup', () => cleanupPublishMedia('facebook'));
   }
 
   return { success: results.some((result) => result.success), results };
