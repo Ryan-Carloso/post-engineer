@@ -10,6 +10,7 @@ import {
   GetSlotShape,
   ListPostsShape,
   ListSchedulesShape,
+  RetrySlotDispatchShape,
   RetrySlotShape,
   ReplaceSlotMediaShape,
   ResyncNativeSlotShape,
@@ -19,6 +20,7 @@ import {
   handleGetSlot,
   handleListSchedules,
   handleRetrySlot,
+  handleRetrySlotDispatch,
   handleReplaceSlotMedia,
   handleResyncNativeSlot,
   handleUpdateSlotTitle,
@@ -42,6 +44,7 @@ const SCHEDULES_SPECS = {
   update_slot_title: UpdateSlotTitleShape,
   delete_slot: DeleteSlotShape,
   retry_slot: RetrySlotShape,
+  retry_dispatch: RetrySlotDispatchShape,
   replace_media: ReplaceSlotMediaShape,
   resync_native: ResyncNativeSlotShape,
 };
@@ -58,7 +61,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
   server.tool(
     'schedules',
     actionDescription(
-      `Your scheduled posts (future slots). list: the schedules. get_slot / update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). replace_media: gives a failed or expired post a new upload and queues it again when its media is gone. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time — use it when the network refused the edit and the account shows out of sync. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. ${POINTER_POSTS_SCHEDULES}`,
+      `Your scheduled posts (future slots). list: the schedules. get_slot / update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). replace_media: gives a failed or expired post a new upload and queues it again when its media is gone. retry_dispatch: sets the wake-up alarm of a ready or publishing post again after the app reports it as not scheduled, so it publishes at its time. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time — use it when the network refused the edit and the account shows out of sync. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. ${POINTER_POSTS_SCHEDULES}`,
       SCHEDULES_SPECS,
     ),
     actionShape(SCHEDULES_SPECS),
@@ -71,6 +74,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
         update_slot_title: async (args) => handleUpdateSlotTitle(client, args),
         delete_slot: async (args) => handleDeleteSlot(client, args),
         retry_slot: async (args) => handleRetrySlot(client, args),
+        retry_dispatch: async (args) => handleRetrySlotDispatch(client, args),
         replace_media: async (args) => handleReplaceSlotMedia(client, args),
         resync_native: async (args) => handleResyncNativeSlot(client, args),
       },

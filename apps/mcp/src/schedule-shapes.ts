@@ -102,6 +102,17 @@ export const RetrySlotShape = {
 
 export const RetrySlotSchema = z.object(RetrySlotShape);
 
+export const RetrySlotDispatchShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The slot ID whose wake-up alarm has to be set again. posts (action: get) reports "not scheduled" when a ready or publishing post lost its alarm.',
+    ),
+};
+
+export const RetrySlotDispatchSchema = z.object(RetrySlotDispatchShape);
+
 export const ReplaceSlotMediaShape = {
   slotId: z
     .string()

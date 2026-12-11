@@ -11,6 +11,8 @@ import {
   ListPostsSchema,
   ListPostsShape,
   ListSchedulesShape,
+  RetrySlotDispatchSchema,
+  RetrySlotDispatchShape,
   RetrySlotSchema,
   RetrySlotShape,
   ReplaceSlotMediaSchema,
@@ -36,6 +38,8 @@ export {
   ListSchedulesShape,
   PublishVideoDirectSchema,
   PublishVideoDirectShape,
+  RetrySlotDispatchSchema,
+  RetrySlotDispatchShape,
   RetrySlotSchema,
   RetrySlotShape,
   ReplaceSlotMediaSchema,
@@ -230,6 +234,17 @@ export async function handleReplaceSlotMedia(
     () => client.replaceSlotMedia(args.slotId, args.uploadId),
     'replacing slot media',
     `Slot ${args.slotId} now uses the new upload and is queued again as ready`
+  );
+}
+
+export async function handleRetrySlotDispatch(
+  client: PostEngineerClient,
+  args: z.infer<typeof RetrySlotDispatchSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.retrySlotDispatch(args.slotId),
+    'setting the wake-up alarm again',
+    `Slot ${args.slotId}: the wake-up alarm is set again, so the post publishes at its time`
   );
 }
 

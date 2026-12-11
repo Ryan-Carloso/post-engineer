@@ -84,7 +84,7 @@ export interface NarrowedSlotFields {
   dispatch?: SlotDispatch;
 }
 
-export function narrowDispatch(value: unknown): SlotDispatch | undefined {
+function narrowDispatch(value: unknown): SlotDispatch | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
   const scheduled = (value as Record<string, unknown>).scheduled;
   return typeof scheduled === 'boolean' ? { scheduled } : undefined;

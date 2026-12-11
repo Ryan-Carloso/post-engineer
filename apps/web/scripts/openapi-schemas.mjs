@@ -129,6 +129,15 @@ export const operationSchemas = {
       410: 'MEDIA_EXPIRED: the media of this post expired. Schedule the post again.',
     },
   },
+  'POST /api/schedule/slots/[slotId]/dispatch': {
+    description:
+      'Sets the wake-up alarm of a ready or publishing post again, for the post the app reports as not scheduled (dispatch.scheduled false in GET /api/schedule/slots/{slotId}). The alarm is what publishes the post at its time on a Vercel deployment.',
+    response: success({ scheduled: { type: 'boolean', enum: [true] } }),
+    extraResponses: {
+      409: 'The slot has no wake-up to set (not ready or publishing, or wake-up dispatch is off).',
+      502: 'The wake-up Worker could not be reached; the post stays not scheduled until it is set again.',
+    },
+  },
   'POST /api/schedule/slots/[slotId]/replace-media': {
     description: 'Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description, first comment and the custom thumbnail stay.',
     request: object({ uploadId: { type: 'string', format: 'uuid' } }),

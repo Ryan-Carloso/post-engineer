@@ -1,8 +1,3 @@
--- A missed metrics mark is collected at the next fire: the 72 h grace window is gone.
--- Without it a fire lost to a Worker incident, a budget overrun or a cold alarm left
--- that snapshot uncollected forever. `plan_metrics_alarm` shares the same rule, so the
--- user's alarm keeps pointing at the oldest mark that has no snapshot yet.
-
 create or replace function public.find_user_post_metrics_due(p_user_id uuid, p_now timestamptz, p_limit integer)
 returns table (
   post_id uuid,

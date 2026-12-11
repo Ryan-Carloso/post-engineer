@@ -46,7 +46,7 @@ export const SlotMediaSchema = z.object({
   contentType: z.string().nullable(),
 });
 
-export const SlotDispatchSchema = z.object({
+const SlotDispatchSchema = z.object({
   scheduled: z.boolean(),
 });
 

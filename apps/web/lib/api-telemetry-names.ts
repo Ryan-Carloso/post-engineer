@@ -94,6 +94,7 @@ table['POST /api/schedule/slots/[slotId]/replace-media'] = 'schedule_slot_media_
 table['POST /api/schedule/slots/[slotId]/retry'] = 'schedule_slot_retried';
 table['POST /api/schedule/slots/[slotId]/reject'] = 'schedule_slot_rejected';
 table['POST /api/schedule/slots/[slotId]/native/resync'] = 'schedule_slot_native_resynced';
+table['POST /api/schedule/slots/[slotId]/dispatch'] = 'schedule_slot_dispatch_set';
 table['PUT /api/persona/publishing-accounts'] = 'persona_publishing_accounts_updated';
 table['PUT /api/prompts/[slug]/personas'] = 'prompt_personas_updated';
 table['PUT /api/tool-config'] = 'tool_config_saved';
