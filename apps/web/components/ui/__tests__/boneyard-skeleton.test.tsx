@@ -22,7 +22,7 @@ describe('BoneyardSkeleton', () => {
     expect(screen.queryByText('loading')).not.toBeInTheDocument();
   });
 
-  it('does not render children while loading outside build capture mode', () => {
+  it('renders children hidden while loading outside build capture mode', () => {
     (window as { __BONEYARD_BUILD?: boolean }).__BONEYARD_BUILD = false;
     const { container } = render(
       <BoneyardSkeleton name="accounts" loading fallback={<p>loading</p>}>

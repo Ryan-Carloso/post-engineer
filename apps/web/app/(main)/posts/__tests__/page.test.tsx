@@ -586,6 +586,17 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
+  it('does not claim an empty month before the has-any-post probe resolves', () => {
+    mockQueries({ range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: false, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+
+    expect(calendarCard()).not.toBeNull();
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
   it('shows a week skeleton in the open day while the supporting joins load', async () => {
     mockQueries();
     vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);

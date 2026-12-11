@@ -92,9 +92,9 @@ function isEmptyStatePending(
   monthIsEmpty: boolean,
   joinsReady: boolean,
   askHasAnyPost: boolean,
-  hasAnyPostLoading: boolean,
+  hasAnyPostResolved: boolean,
 ): boolean {
-  return monthIsEmpty && (!joinsReady || (askHasAnyPost && hasAnyPostLoading));
+  return monthIsEmpty && (!joinsReady || (askHasAnyPost && !hasAnyPostResolved));
 }
 
 function monthEmptyNoteKey(state: {
@@ -257,7 +257,7 @@ export default function PostsPage() {
       ? t('posts.calendarDayPostCountOne')
       : t('posts.calendarDayPostCountMany', { count: selectedSlots.length });
   const showInlineSection = isMobile || isAccountEmpty;
-  const emptyStatePending = isEmptyStatePending(monthIsEmpty, joinsReady, askHasAnyPost, hasAnyPostQuery.isLoading);
+  const emptyStatePending = isEmptyStatePending(monthIsEmpty, joinsReady, askHasAnyPost, hasAnyPostQuery.data !== undefined);
   const monthNoteKey = monthEmptyNoteKey({
     isMobile,
     isAccountEmpty,
