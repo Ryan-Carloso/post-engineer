@@ -806,6 +806,28 @@ describe('PostsPage', () => {
   });
 });
 
+describe('PostsPage month switch placeholder', () => {
+  it('keeps the calendar grid mounted without painting the previous range slots', async () => {
+    vi.mocked(useScheduleRangeQuery).mockReturnValue({
+      data: { slots: [UPCOMING_SLOT], truncated: false },
+      isLoading: false,
+      isFetching: true,
+      isPlaceholderData: true,
+      isError: false,
+      refetch: vi.fn(),
+    } as never);
+    const user = userEvent.setup();
+    renderPage();
+    await user.click(screen.getByRole('button', { name: 'posts.calendarNextMonth' }));
+
+    expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
+    expect(document.querySelectorAll('[data-skeleton-day]')).toHaveLength(0);
+    expect(document.querySelectorAll('[data-event-id]')).toHaveLength(0);
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+    expect(screen.queryByText('Upcoming topic')).not.toBeInTheDocument();
+  });
+});
+
 describe('PostsPage accounts loading', () => {
   it('keeps the calendar mounted while account labels load for the day panel', async () => {
     vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({

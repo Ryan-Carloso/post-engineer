@@ -104,9 +104,16 @@ export default function PostsPage() {
   useJoinsCoverSlots(rangeQuery.data?.slots, joins);
   const passes = filters.passes;
   const hasActiveFilter = filters.hasActiveFilter;
+  const rangeIsPlaceholder = rangeQuery.isPlaceholderData === true;
   const slotsByDay = useMemo(
-    () => visibleSlotsByDay(rangeQuery.data?.slots ?? [], joins.isLoading, hasActiveFilter, passes),
-    [rangeQuery.data, passes, joins.isLoading, hasActiveFilter],
+    () =>
+      visibleSlotsByDay(
+        rangeIsPlaceholder ? [] : (rangeQuery.data?.slots ?? []),
+        joins.isLoading,
+        hasActiveFilter,
+        passes,
+      ),
+    [rangeQuery.data, rangeIsPlaceholder, passes, joins.isLoading, hasActiveFilter],
   );
   const monthPostCount = countMonthPosts(slotsByDay, cursor.year, cursor.month);
   const monthIsEmpty = monthIsEmptyFor(joins.isLoading, monthPostCount);
@@ -121,7 +128,7 @@ export default function PostsPage() {
   const showsTodayMonth = todayKey.startsWith(`${monthKey(cursor.year, cursor.month)}-`);
   const joinsReady = !joins.isLoading && !joins.isError;
   const askHasAnyPost =
-    joinsReady && joins.scheduleById.size > 0 && showsTodayMonth && rangeQuery.data !== undefined && rangeQuery.data.slots.length === 0;
+    joinsReady && !rangeIsPlaceholder && joins.scheduleById.size > 0 && showsTodayMonth && rangeQuery.data !== undefined && rangeQuery.data.slots.length === 0;
   const hasAnyPostQuery = useHasAnyPostQuery(askHasAnyPost);
   const neverPosted = askHasAnyPost && hasAnyPostQuery.data === false;
 
@@ -129,7 +136,7 @@ export default function PostsPage() {
   const isError = rangeQuery.isError || joins.isError;
   const { showPageSkeleton, rangePending, dayCardsPending } = postsLoadingState({
     rangeIsLoading: rangeQuery.isLoading,
-    rangeIsPlaceholder: rangeQuery.isPlaceholderData === true,
+    rangeIsPlaceholder,
     joinsIsLoading: joins.isLoading,
     checkAnyPost: askHasAnyPost,
     anyPostQueryIsLoading: hasAnyPostQuery.isLoading,
