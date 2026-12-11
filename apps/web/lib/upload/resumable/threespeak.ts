@@ -132,9 +132,11 @@ function threespeakProtocol(
     nextChunkBytes: (state) => Math.min(chunkBytes, state.total - state.offset),
     totalOf: (state) => state.total,
     fail: (failure) =>
-      new ThreespeakError('upload_failed', '3Speak upload failed: ' + failure.message, {
-        ...(failure.status === undefined ? {} : { status: failure.status }),
-      }),
+      new ThreespeakError(
+        'upload_failed',
+        '3Speak upload failed: ' + failure.message,
+        failure.status === undefined ? {} : { status: failure.status },
+      ),
   };
 }
 
