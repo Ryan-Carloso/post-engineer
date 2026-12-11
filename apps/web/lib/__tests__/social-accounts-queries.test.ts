@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 
 import { shouldRetryQuery } from '../query-retry';
 import { TIMEOUT_CONFIG } from '../timeout';
-import { useSocialAccountsQuery } from '../social-accounts-queries';
+import { useSocialAccountsQuery, useSocialAccountsQueryWhenEnabled } from '../social-accounts-queries';
 
 const mockFetch = vi.fn();
 vi.stubGlobal('fetch', mockFetch);
@@ -22,6 +22,14 @@ function accountsResponse(): Response {
     ok: true,
     status: 200,
     json: async () => ({ authenticated: true, accounts: [] }),
+  } as unknown as Response;
+}
+
+function refreshPendingResponse(refreshPending: boolean): Response {
+  return {
+    ok: true,
+    status: 200,
+    json: async () => ({ authenticated: true, accounts: [], refreshPending }),
   } as unknown as Response;
 }
 
@@ -88,6 +96,52 @@ describe('useSocialAccountsQuery timeout', () => {
   });
 });
 
+describe('useSocialAccountsQueryWhenEnabled', () => {
+  beforeEach(() => {
+    mockFetch.mockReset();
+    mockFetch.mockResolvedValue(accountsResponse());
+    vi.stubGlobal('fetch', mockFetch);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('holds the request until the day panel needs accounts, then shares the accounts cache', async () => {
+    const { result, rerender } = renderHook(
+      ({ enabled }: { enabled: boolean }) => useSocialAccountsQueryWhenEnabled(enabled),
+      { wrapper: wrapper(), initialProps: { enabled: false } },
+    );
+
+    expect(mockFetch).not.toHaveBeenCalled();
+    expect(result.current.isLoading).toBe(false);
+
+    rerender({ enabled: true });
+    await waitFor(() => expect(result.current.isSuccess).toBe(true));
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    expect(mockFetch.mock.calls[0]?.[0]).toBe('/api/account');
+  });
+
+  it('refetches while profile verification is pending once enabled', async () => {
+    vi.useFakeTimers();
+    try {
+      mockFetch.mockResolvedValueOnce(refreshPendingResponse(true));
+      mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
+
+      const { result } = renderHook(() => useSocialAccountsQueryWhenEnabled(true), {
+        wrapper: wrapper(),
+      });
+      await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+
+      await vi.advanceTimersByTimeAsync(3_000);
+      expect(mockFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('useSocialAccountsQuery refreshPending', () => {
   beforeEach(() => {
     mockFetch.mockReset();
@@ -100,15 +154,9 @@ describe('useSocialAccountsQuery refreshPending', () => {
     vi.unstubAllGlobals();
   });
 
-  const payload = (refreshPending: boolean): Response => ({
-    ok: true,
-    status: 200,
-    json: async () => ({ authenticated: true, accounts: [], refreshPending }),
-  }) as unknown as Response;
-
   it('refetches once the pending profile verification lands', async () => {
-    mockFetch.mockResolvedValueOnce(payload(true));
-    mockFetch.mockResolvedValueOnce(payload(false));
+    mockFetch.mockResolvedValueOnce(refreshPendingResponse(true));
+    mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
 
     const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
     await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));
@@ -122,7 +170,7 @@ describe('useSocialAccountsQuery refreshPending', () => {
   });
 
   it('does not refetch when nothing is pending', async () => {
-    mockFetch.mockResolvedValueOnce(payload(false));
+    mockFetch.mockResolvedValueOnce(refreshPendingResponse(false));
 
     const { result } = renderHook(() => useSocialAccountsQuery(), { wrapper: wrapper() });
     await vi.waitFor(() => expect(result.current.isSuccess).toBe(true));

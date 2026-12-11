@@ -21,14 +21,21 @@ vi.mock('@/lib/api', () => ({
   usePersonaListQuery: vi.fn(),
   useSessionQuery: vi.fn(),
 }));
+const { useSocialAccountsQueryMock, useSocialAccountsQueryWhenEnabledMock } = vi.hoisted(() => ({
+  useSocialAccountsQueryMock: vi.fn(),
+  useSocialAccountsQueryWhenEnabledMock: vi.fn(),
+}));
+
 vi.mock('@/lib/social-accounts-queries', () => ({
-  useSocialAccountsQuery: vi.fn(),
+  useSocialAccountsQuery: useSocialAccountsQueryMock,
+  useSocialAccountsQueryWhenEnabled: useSocialAccountsQueryWhenEnabledMock,
 }));
 vi.mock('@/lib/access-query', () => ({
   useAccessQuery: vi.fn(),
 }));
 vi.mock('@/lib/schedule-range', () => ({
   RANGE_MAX_SLOTS: 1000,
+  scheduleRangeQueryOptions: vi.fn(() => ({ queryKey: ['schedule-range'], queryFn: vi.fn() })),
   useScheduleRangeQuery: vi.fn(),
   useHasAnyPostQuery: vi.fn(),
 }));
@@ -55,7 +62,7 @@ import Providers from '@/app/providers';
 import { AppShell } from '@/components/ui/app-shell';
 import PostsPage from '@/app/(main)/posts/page';
 import { useSchedulesQuery, usePersonaListQuery, useSessionQuery } from '@/lib/api';
-import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
+import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useAccessQuery } from '@/lib/access-query';
 import { useScheduleRangeQuery, useHasAnyPostQuery } from '@/lib/schedule-range';
 import { usePipelinePostsQuery } from '@/lib/pipeline-client';
@@ -65,7 +72,7 @@ function loadingMocks(): void {
   vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useSessionQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
-  vi.mocked(useSocialAccountsQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+  vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useAccessQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false } as never);
   vi.mocked(useScheduleRangeQuery).mockReturnValue({ data: undefined, isLoading: true, isFetching: false, isError: false, refetch: vi.fn() } as never);
   vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, refetch: vi.fn() } as never);

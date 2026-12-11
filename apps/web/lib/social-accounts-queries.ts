@@ -85,6 +85,21 @@ export function useSocialAccountsQuery<TData>(
   });
 }
 
+export function useSocialAccountsQueryWhenEnabled(
+  enabled: boolean,
+): UseQueryResult<ServerAccountPayload, Error> {
+  return useQuery<ServerAccountPayload, Error>({
+    queryKey: SOCIAL_ACCOUNTS_QUERY_KEY,
+    queryFn: fetchServerAccounts,
+    staleTime: 30_000,
+    refetchOnWindowFocus: true,
+    refetchInterval: (query) =>
+      query.state.data?.refreshPending === true ? PROFILE_VERIFICATION_REFETCH_MS : false,
+    refetchIntervalInBackground: true,
+    enabled,
+  });
+}
+
 const selectYouTubeAccounts = selectProviderAccounts<AccountData>('youtube');
 const selectInstagramAccounts = selectProviderAccounts<InstagramAccountData>('instagram');
 const selectBlueskyAccounts = selectProviderAccounts<BlueskyAccountData>('bluesky');
