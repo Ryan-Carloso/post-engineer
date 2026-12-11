@@ -1,5 +1,12 @@
 import { isFirstCommentWarningCode } from '@/lib/contracts/first-comment';
-import { isAnalyticsStatus, isMetricsWindow, type MetricsRowView, type MetricsWindow } from '@/lib/contracts/metrics';
+import {
+  isAnalyticsStatus,
+  isMetricsWindow,
+  LiveCountSchema,
+  type LiveCountView,
+  type MetricsRowView,
+  type MetricsWindow,
+} from '@/lib/contracts/metrics';
 import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-warnings';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { isPublishProvider, type PublishLink } from '@/lib/publish-links';
@@ -180,7 +187,18 @@ function narrowMetricEntry(value: unknown): PostMetricEntry | null {
     provisional: entry.provisional === true,
     collected: entry.collected === true,
     collectedAt,
+    ageHours: narrowMetricNumber(entry.ageHours),
   };
+}
+
+export function narrowLiveCounts(value: unknown): LiveCountView[] {
+  if (!Array.isArray(value)) return [];
+  const live: LiveCountView[] = [];
+  for (const raw of value) {
+    const parsed = LiveCountSchema.safeParse(raw);
+    if (parsed.success) live.push(parsed.data);
+  }
+  return live;
 }
 
 export function narrowPostMetrics(value: unknown): PostMetricsWindow[] {

@@ -159,3 +159,11 @@ export async function fetchProviderCounters(
 ): Promise<MetricsCounters> {
   return COUNTER_FETCHERS[target.provider](userId, target, context);
 }
+
+export async function fetchLiveCounters(userId: string, target: MetricsTarget): Promise<MetricsCounters> {
+  if (target.provider === 'youtube') {
+    const client = await getAuthenticatedClient(userId, target.accountId);
+    return youtubeCounters(await getYouTubeVideoInfo(client, target.externalId));
+  }
+  return COUNTER_FETCHERS[target.provider](userId, target, { window: '3d', now: new Date() });
+}

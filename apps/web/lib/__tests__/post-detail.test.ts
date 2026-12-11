@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSlotPost, personaScopeOf } from '../post-detail';
 import { createSupabaseServiceClient } from '../supabase/service';
 import { logger } from '../logger';
+import { liveCountsForPosts, youtubeSeriesFor } from '@/lib/metrics/live-counts-store';
 
 vi.mock('@/lib/storage/r2-objects', () => ({
   deleteR2Object: vi.fn(),
@@ -15,6 +16,11 @@ vi.mock('../supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }))
 
 vi.mock('../publish-links', () => ({
   resolvePublishLinks: vi.fn(() => []),
+}));
+
+vi.mock('@/lib/metrics/live-counts-store', () => ({
+  liveCountsForPosts: vi.fn(async () => []),
+  youtubeSeriesFor: vi.fn(async () => []),
 }));
 
 vi.mock('../logger', () => ({
@@ -219,7 +225,7 @@ describe('getSlotPost', () => {
         data: [
           {
             persona_id: 'persona-1', provider: 'youtube', account_id: 'acct-1', external_id: 'vid-1',
-            metrics_window: '24h', views: 1200, likes: 40, comments: 5, saves: 2,
+            metrics_window: '3d', views: 1200, likes: 40, comments: 5, saves: 2,
             collected_at: '2026-10-19T10:00:00.000Z', analytics_status: 'ok',
             analytics_views: 1000, engaged_views: 640, average_view_percentage: 55, analytics_end_date: '2026-10-18',
           },
@@ -234,7 +240,7 @@ describe('getSlotPost', () => {
       },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
-    const day = detail?.metrics.find((window) => window.window === '24h');
+    const day = detail?.metrics.find((window) => window.window === '3d');
     expect(day?.entries).toHaveLength(1);
     expect(day?.entries[0]).toMatchObject({ provider: 'youtube', views: 1200, stayedToWatchPct: 64, collected: true });
     const week = detail?.metrics.find((window) => window.window === '7d');
@@ -242,28 +248,62 @@ describe('getSlotPost', () => {
     expect(week?.entries[0]?.analyticsStatus).toBe('scope_missing');
   });
 
-  it('returns the daily metrics series for a published slot', async () => {
-    const { supabase, chains } = mockSupabase({
+  it('returns the live counts and the YouTube daily series for a published slot', async () => {
+    const { supabase, from } = mockSupabase({
+      scheduled_posts: {
+        data: { ...SLOT_ROW, status: 'published', published_at: '2026-10-18T10:00:00.000Z', publish_outcomes: [{ provider: 'youtube' }] },
+        error: null,
+      },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+    const live = [{
+      postId: 'slot-1', personaId: 'persona-1', provider: 'youtube' as const, accountId: 'yt', externalId: 'vid-1',
+      publishedAt: '2026-10-18T10:00:00.000Z', views: 400, likes: 9, comments: 2, saves: null,
+      fetchedAt: '2026-10-21T10:00:00.000Z', viewsPerDay: 133.3,
+    }];
+    vi.mocked(liveCountsForPosts).mockResolvedValueOnce(live);
+    vi.mocked(youtubeSeriesFor).mockResolvedValueOnce([{
+      target: { postId: 'slot-1', personaId: 'persona-1', publishedAt: '2026-10-18T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-1' },
+      days: [
+        { date: '2026-10-19', views: 100, likes: 3, comments: 1 },
+        { date: '2026-10-20', views: 200, likes: 6, comments: 1 },
+      ],
+      fetchedAt: '2026-10-21T10:00:00.000Z',
+    }]);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.live).toEqual(live);
+    expect(detail?.dailyMetrics).toEqual([
+      { provider: 'youtube', externalId: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collectedAt: '2026-10-19T23:59:59.000Z', snapshotDate: '2026-10-19' },
+      { provider: 'youtube', externalId: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collectedAt: '2026-10-20T23:59:59.000Z', snapshotDate: '2026-10-20' },
+    ]);
+    expect(vi.mocked(liveCountsForPosts).mock.calls[0]?.[2]).toEqual([
+      { id: 'slot-1', personaId: 'persona-1', publishedAt: '2026-10-18T10:00:00.000Z', outcomes: [{ provider: 'youtube' }] },
+    ]);
+    expect(from).not.toHaveBeenCalledWith('post_metrics_daily');
+  });
+
+  it('keeps the post readable when the YouTube daily series fails', async () => {
+    const { supabase } = mockSupabase({
       scheduled_posts: { data: { ...SLOT_ROW, status: 'published', published_at: '2026-10-18T10:00:00.000Z' }, error: null },
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
-      post_metrics_daily: {
-        data: [
-          { provider: 'youtube', external_id: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collected_at: '2026-10-20T12:00:00.000Z', snapshot_date: '2026-10-20' },
-          { provider: 'youtube', external_id: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collected_at: '2026-10-19T12:00:00.000Z', snapshot_date: '2026-10-19' },
-        ],
-        error: null,
-      },
+    });
+    vi.mocked(youtubeSeriesFor).mockRejectedValueOnce(new Error('quota'));
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.dailyMetrics).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] YouTube daily series unavailable', { slotId: 'slot-1', error: 'quota' });
+  });
+
+  it('reads no live counts for a post that is not published', async () => {
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: SLOT_ROW, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
-    expect(detail?.dailyMetrics).toEqual([
-      { provider: 'youtube', externalId: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collectedAt: '2026-10-20T12:00:00.000Z', snapshotDate: '2026-10-20' },
-      { provider: 'youtube', externalId: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collectedAt: '2026-10-19T12:00:00.000Z', snapshotDate: '2026-10-19' },
-    ]);
-    expect(chains['post_metrics_daily'].select).toHaveBeenCalledWith(
-      'provider, external_id, views, likes, comments, saves, collected_at, snapshot_date',
-    );
-    expect(chains['post_metrics_daily'].limit).toHaveBeenCalledWith(400);
+    expect(detail?.live).toEqual([]);
+    expect(liveCountsForPosts).not.toHaveBeenCalled();
   });
 
   it('returns no custom thumbnail for a non-YouTube slot', async () => {

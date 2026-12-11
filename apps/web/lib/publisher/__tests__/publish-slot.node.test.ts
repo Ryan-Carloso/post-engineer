@@ -107,6 +107,21 @@ describe('publishSlot', () => {
     expect(store.markScriptUsed).not.toHaveBeenCalled();
   });
 
+  it('sets the owner metrics alarm once the post publishes', async () => {
+    const { deps } = build(publishedOk());
+    const onPublished = vi.fn(async () => 'scheduled');
+    await publishSlot({ ...deps, onPublished }, makeSlot());
+    expect(onPublished).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('sets no metrics alarm when the post did not publish', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(400, 'publish_rejected', 'bad media'));
+    const { deps } = build(publish);
+    const onPublished = vi.fn(async () => 'scheduled');
+    await publishSlot({ ...deps, onPublished }, makeSlot());
+    expect(onPublished).not.toHaveBeenCalled();
+  });
+
   it('one provider failing and another publishing is a partial publish: published, alerted, media kept for a retry', async () => {
     const publish = vi
       .fn<PublishFn>()

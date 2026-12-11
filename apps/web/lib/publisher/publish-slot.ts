@@ -38,6 +38,7 @@ export interface PublishSlotDeps {
   mailPartial: (mail: PublishPartialMail) => Promise<void>;
   mailThumbnail: (mail: ThumbnailMail) => Promise<void>;
   newLogId: () => string;
+  onPublished?: (userId: string) => Promise<unknown>;
 }
 
 interface FailOptions {
@@ -162,6 +163,12 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   }
 }
 
+async function noteSlotPublished(deps: PublishSlotDeps, slot: PublishSlot): Promise<void> {
+  if (slot.userId === null) return;
+  if (slot.scriptId !== undefined) await deps.store.markScriptUsed(slot.scriptId, slot.userId);
+  if (deps.onPublished !== undefined) await deps.onPublished(slot.userId);
+}
+
 async function publishResolvedSlot(
   deps: PublishSlotDeps,
   slot: PublishSlot,
@@ -210,9 +217,7 @@ async function publishResolvedSlot(
       publish_not_before: null,
       ...outcomeFields,
     });
-    if (slot.scriptId !== undefined && slot.userId !== null) {
-      await store.markScriptUsed(slot.scriptId, slot.userId);
-    }
+    await noteSlotPublished(deps, slot);
     if (allAccountsPublished(result.outcomes)) {
       await cleanupExistingMedia(store, slot.id, mediaCleanup);
       await discardSlotThumbnail(store, slot.id, thumbnail, clock());

@@ -225,9 +225,6 @@
   "apps/web/lib/__tests__/pipeline-posts.test.ts": {
     "sonarjs/no-nested-conditional": 2
   },
-  "apps/web/lib/__tests__/post-metrics-daily-migration.node.test.ts": {
-    "sonarjs/super-linear-regex": 1
-  },
   "apps/web/lib/__tests__/posthog-server.node.test.ts": {
     "sonarjs/super-linear-regex": 1
   },
@@ -274,9 +271,6 @@
   },
   "apps/web/lib/metrics/__tests__/metrics-dashboard.test.ts": {
     "sonarjs/no-floating-point-equality": 3
-  },
-  "apps/web/lib/metrics/__tests__/post-metrics-daily.test.ts": {
-    "sonarjs/prefer-specific-assertions": 1
   },
   "apps/web/lib/metrics/__tests__/retention-drop.test.ts": {
     "sonarjs/no-floating-point-equality": 1

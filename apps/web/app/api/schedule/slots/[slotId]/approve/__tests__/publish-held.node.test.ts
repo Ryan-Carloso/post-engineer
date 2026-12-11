@@ -9,6 +9,13 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(() => 'log-id'), warn: vi.fn(() => 'log-id'), info: vi.fn(() => 'log-id'), generateLogId: vi.fn(() => 'log-1') },
 }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+const afterWork = vi.hoisted(() => [] as Array<() => unknown>);
+const mockSyncMetricsAlarm = vi.hoisted(() => vi.fn(async (_userId: string) => 'scheduled'));
+vi.mock('next/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/server')>();
+  return { ...actual, after: (work: () => unknown) => afterWork.push(work) };
+});
+vi.mock('@/lib/metrics/metrics-alarm', () => ({ syncMetricsAlarm: mockSyncMetricsAlarm }));
 
 const mockClaimAsapLedger = vi.hoisted(() =>
   vi.fn(async (_scopeKey: string, _userId: string, _providers: unknown, _accountIds: unknown) => ({ client: {}, partitions: new Map() })),
@@ -321,6 +328,26 @@ describe('publishHeldSlot', () => {
     expect(response.status).toBe(200);
     const heldCtx = mockPublishHeldMedia.mock.calls[0]?.[0] as { input?: { firstComment?: string | null } } | undefined;
     expect(heldCtx?.input?.firstComment).toBe('Link in bio');
+  });
+
+  it('sets the owner metrics alarm after the response once the held post publishes', async () => {
+    afterWork.length = 0;
+    const { client } = mockServiceClient();
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
+    expect(afterWork).toHaveLength(1);
+    expect(mockSyncMetricsAlarm).not.toHaveBeenCalled();
+    await afterWork[0]?.();
+    expect(mockSyncMetricsAlarm).toHaveBeenCalledWith(USER_ID);
+  });
+
+  it('sets no metrics alarm when every provider fails', async () => {
+    afterWork.length = 0;
+    mockPublishHeldMedia.mockResolvedValueOnce([
+      { provider: 'youtube', success: false, results: [{ accountId: 'UC1', success: false, error: 'nope', errorCode: 'token_expired' }] },
+    ]);
+    const { client } = mockServiceClient();
+    await publishHeldSlot({ request: request(), serviceClient: client as never, userId: USER_ID, slot: awaitingSlot, route: ROUTE });
+    expect(afterWork).toEqual([]);
   });
 
   it('marks the slot failed with its first failure reason and keeps its media when every provider fails', async () => {

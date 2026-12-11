@@ -20,8 +20,8 @@ beforeEach(() => {
 });
 
 describe('analyticsEndDate', () => {
-  it('queries to the collection day for 24h/7d and to collection - 3 days for 28d (final data)', () => {
-    expect(analyticsEndDate('24h', now)).toBe('2026-11-07');
+  it('queries to the collection day for 3d/7d and to collection - 3 days for 28d (final data)', () => {
+    expect(analyticsEndDate('3d', now)).toBe('2026-11-07');
     expect(analyticsEndDate('7d', now)).toBe('2026-11-07');
     expect(analyticsEndDate('28d', now)).toBe('2026-11-04');
   });

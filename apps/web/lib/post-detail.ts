@@ -10,7 +10,8 @@ import { readPostPromptFacts } from './prompt-versions';
 import type { PostDailyMetric, PostMetricsWindow, PostPromptFacts, PostScriptFacts, SlotMedia } from './slot-detail';
 import { createSupabaseServiceClient } from './supabase/service';
 import { resolveCustomThumbnailUrl, resolveSlotMedia } from './post-detail-media';
-import { readDailyMetrics, readPostMetrics } from './post-detail-metrics';
+import { readLivePostMetrics, readPostMetrics, type LivePostMetrics } from './post-detail-metrics';
+import type { LiveCountView } from './metrics/metrics-query';
 import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
 
 export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
@@ -48,6 +49,7 @@ export interface SlotPostDetail {
   script: PostScriptFacts | null;
   metrics: PostMetricsWindow[];
   dailyMetrics: PostDailyMetric[];
+  live: LiveCountView[];
 }
 
 function isNotFound(error: unknown): boolean {
@@ -94,6 +96,20 @@ async function readScript(
   return inScope
     ? { id: candidate.id, title: candidate.title, hook: candidate.hook, status: candidate.status }
     : null;
+}
+
+function readSlotLiveMetrics(
+  userId: string,
+  row: { id: string; status: string; published_at: string | null; publish_outcomes: unknown },
+  personaId: string | null,
+): Promise<LivePostMetrics> {
+  if (row.status !== 'published' || row.published_at === null) return Promise.resolve({ live: [], dailyMetrics: [] });
+  return readLivePostMetrics(userId, {
+    id: row.id,
+    personaId,
+    publishedAt: row.published_at,
+    outcomes: Array.isArray(row.publish_outcomes) ? row.publish_outcomes : [],
+  });
 }
 
 export async function getSlotPost(
@@ -144,7 +160,7 @@ export async function getSlotPost(
   if (!inPersonaScope(personaScope, scheduleRow.persona_id)) return null;
 
   const promptVersionId = row.prompt_version_id ?? null;
-  const [personaRow, prompt, script, metrics, dailyMetrics, customThumbnailUrl, media] = await Promise.all([
+  const [personaRow, prompt, script, metrics, liveMetrics, customThumbnailUrl, media] = await Promise.all([
     scheduleRow.persona_id === null
       ? Promise.resolve(null)
       : readPersona(supabase, scheduleRow.persona_id),
@@ -155,9 +171,7 @@ export async function getSlotPost(
     row.status === 'published'
       ? readPostMetrics(supabase, row.id, userId, personaScope, scheduleRow.persona_id, row.published_at)
       : Promise.resolve<PostMetricsWindow[]>([]),
-    row.status === 'published'
-      ? readDailyMetrics(supabase, row.id, userId)
-      : Promise.resolve<PostDailyMetric[]>([]),
+    readSlotLiveMetrics(userId, row, scheduleRow.persona_id),
     (scheduleRow.providers ?? []).includes('youtube')
       ? resolveCustomThumbnailUrl(supabase, row.id, userId, row)
       : Promise.resolve(null),
@@ -192,6 +206,7 @@ export async function getSlotPost(
     prompt,
     script,
     metrics,
-    dailyMetrics,
+    dailyMetrics: liveMetrics.dailyMetrics,
+    live: liveMetrics.live,
   };
 }

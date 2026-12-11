@@ -11,6 +11,7 @@ import {
   METRICS_NONE,
   METRICS_ROW_LIMIT,
   UUID,
+  ageHoursOf,
   isAnalyticsStatus,
   isProvisional,
   numericOrNull,
@@ -21,6 +22,7 @@ import {
   type MetricsRowView,
 } from '@/lib/metrics/metrics-query';
 import { fetchCoverage } from '@/lib/metrics/metrics-coverage';
+import { liveCountsFor } from '@/lib/metrics/live-counts-store';
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -42,13 +44,13 @@ async function getHandler(request: Request): Promise<NextResponse> {
   let select = supabase
     .from('post_metrics')
     .select(
-      'post_id, persona_id, provider, account_id, external_id, views, likes, comments, saves, collected_at, analytics_status, analytics_views, engaged_views, average_view_duration_seconds, average_view_percentage, content_type, analytics_end_date',
+      'post_id, persona_id, provider, account_id, external_id, views, likes, comments, saves, collected_at, age_seconds, analytics_status, analytics_views, engaged_views, average_view_duration_seconds, average_view_percentage, content_type, analytics_end_date',
     )
     .eq('user_id', auth.userId)
     .eq('metrics_window', query.window);
 
   if (isScopedApiKey(auth)) {
-    const personaIds = (auth.personaIds ?? []).filter((id) => UUID.test(id));
+    const personaIds = auth.personaIds.filter((id) => UUID.test(id));
     select = personaIds.length > 0
       ? select.or(`persona_id.in.(${personaIds.join(',')}),persona_id.is.null`)
       : select.is('persona_id', null);
@@ -124,14 +126,16 @@ async function getHandler(request: Request): Promise<NextResponse> {
       analyticsStatus: isAnalyticsStatus(record.analytics_status) ? record.analytics_status : null,
       provisional: isProvisional(record.analytics_end_date, record.collected_at),
       collectedAt: record.collected_at,
+      ageHours: ageHoursOf(record.age_seconds),
     });
   }
+  const personaIds = isScopedApiKey(auth) ? auth.personaIds.filter((id) => UUID.test(id)) : null;
   let coverage: CoverageItem[] = [];
   let coverageByNetwork: CoverageNetworkTotal[] = [];
   let coverageTruncated = false;
   try {
     const found = await fetchCoverage(supabase, auth.userId, query, new Date(), {
-      personaIds: isScopedApiKey(auth) ? (auth.personaIds ?? []).filter((id) => UUID.test(id)) : null,
+      personaIds,
     });
     coverage = found.items;
     coverageByNetwork = found.networks;
@@ -140,9 +144,17 @@ async function getHandler(request: Request): Promise<NextResponse> {
     logger.error('[api/metrics] coverage lookup failed', error);
   }
 
+  const live = await liveCountsFor(
+    supabase,
+    auth.userId,
+    { personaId: query.personaId, personaIds },
+    { provider: query.provider, accountId: query.accountId },
+  );
+
   return NextResponse.json({
     success: true,
     rows,
+    live,
     truncated: records.length > METRICS_ROW_LIMIT,
     coverage,
     coverageByNetwork,

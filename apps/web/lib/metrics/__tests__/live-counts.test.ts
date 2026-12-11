@@ -1,0 +1,123 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  LIVE_MAX_POSTS,
+  liveKey,
+  liveTargets,
+  readLiveCounts,
+  runWithinBudget,
+  viewsPerDay,
+  type LiveCountsDeps,
+  type LivePost,
+  type LiveReading,
+  type LiveTarget,
+} from '../live-counts';
+
+function post(id: string, provider = 'youtube', accountId = 'yt'): LivePost {
+  const outcome = provider === 'youtube'
+    ? { provider, accountId, status: 'published', videoUrl: `https://www.youtube.com/shorts/${id}vid` }
+    : { provider, accountId, status: 'published', postId: `${id}ext` };
+  return { id, personaId: null, publishedAt: '2026-12-01T00:00:00.000Z', outcomes: [outcome] };
+}
+
+function makeDeps(options: { claimed?: (targets: LiveTarget[]) => string[]; readings?: LiveReading[]; clock?: () => Date } = {}): LiveCountsDeps & {
+  fetched: string[];
+} {
+  const fetched: string[] = [];
+  const saved: LiveReading[] = [...(options.readings ?? [])];
+  return {
+    fetched,
+    claim: vi.fn(async (_userId: string, targets: LiveTarget[]) => new Set(
+      (options.claimed ?? ((all) => all.map(liveKey)))(targets),
+    )),
+    readLatest: vi.fn(async () => saved),
+    fetchCounters: vi.fn(async (_userId, target) => {
+      fetched.push(target.externalId);
+      return { views: 100, likes: 5, comments: 1, saves: null };
+    }),
+    resolveTarget: vi.fn(async (_userId, target) => target),
+    save: vi.fn(async (_userId, target, counters, at) => {
+      saved.push({ ...target, ...counters, fetchedAt: at.toISOString() } as LiveReading);
+    }),
+    now: options.clock ?? (() => new Date('2026-12-11T00:00:00.000Z')),
+    logger: { warn: vi.fn() },
+  };
+}
+
+describe('readLiveCounts', () => {
+  it('fetches only the targets the store claimed as older than an hour and reuses the rest', async () => {
+    const fresh: LiveReading = {
+      postId: 'b', provider: 'youtube', accountId: 'yt', externalId: 'bvid',
+      views: 7, likes: 0, comments: 0, saves: null, fetchedAt: '2026-12-10T23:30:00.000Z',
+    };
+    const deps = makeDeps({ claimed: (targets) => targets.filter((t) => t.postId === 'a').map(liveKey), readings: [fresh] });
+    const live = await readLiveCounts(deps, 'user-1', [post('a'), post('b')]);
+    expect(deps.fetched).toEqual(['avid']);
+    expect(live.map((row) => [row.postId, row.views])).toEqual([['a', 100], ['b', 7]]);
+    expect(live[0].fetchedAt).toBe('2026-12-11T00:00:00.000Z');
+    expect(live[0].viewsPerDay).toBe(10);
+  });
+
+  it('reads at most 50 posts', async () => {
+    const deps = makeDeps();
+    const posts = Array.from({ length: LIVE_MAX_POSTS + 10 }, (_, index) => post(`p${index}`));
+    const live = await readLiveCounts(deps, 'user-1', posts);
+    expect(live).toHaveLength(LIVE_MAX_POSTS);
+    expect(vi.mocked(deps.claim).mock.calls[0][1]).toHaveLength(LIVE_MAX_POSTS);
+  });
+
+  it('applies the provider and account filter and keeps a reading that failed as empty', async () => {
+    const deps = makeDeps();
+    vi.mocked(deps.fetchCounters).mockRejectedValueOnce(new Error('quota'));
+    const live = await readLiveCounts(deps, 'user-1', [post('a'), post('b', 'youtube', 'other'), post('c', 'tiktok', 'tt')], {
+      provider: 'youtube', accountId: 'yt',
+    });
+    expect(live).toHaveLength(1);
+    expect(live[0]).toMatchObject({ postId: 'a', views: null, fetchedAt: null, viewsPerDay: null });
+    expect(deps.logger.warn).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ provider: 'youtube' }));
+  });
+
+  it('does not read when no post has a measurable target', async () => {
+    const deps = makeDeps();
+    expect(await readLiveCounts(deps, 'user-1', [{ id: 'x', personaId: null, publishedAt: '2026-12-01', outcomes: [] }])).toEqual([]);
+    expect(deps.claim).not.toHaveBeenCalled();
+  });
+});
+
+describe('liveTargets', () => {
+  it('drops duplicate targets', () => {
+    const one = post('a');
+    expect(liveTargets([one, one])).toHaveLength(1);
+  });
+});
+
+describe('viewsPerDay', () => {
+  it('divides by the age in days with a floor of one day', () => {
+    expect(viewsPerDay(30, '2026-12-01T00:00:00.000Z', '2026-12-04T00:00:00.000Z')).toBe(10);
+    expect(viewsPerDay(30, '2026-12-01T00:00:00.000Z', '2026-12-01T06:00:00.000Z')).toBe(30);
+    expect(viewsPerDay(null, '2026-12-01T00:00:00.000Z', '2026-12-04T00:00:00.000Z')).toBeNull();
+    expect(viewsPerDay(5, '2026-12-01T00:00:00.000Z', null)).toBeNull();
+    expect(viewsPerDay(5, 'nope', '2026-12-04T00:00:00.000Z')).toBeNull();
+  });
+});
+
+describe('runWithinBudget', () => {
+  it('starts no work once the budget is spent', async () => {
+    let now = 0;
+    const work = vi.fn(async () => { now += 30_000; });
+    const started = await runWithinBudget([1, 2, 3, 4, 5, 6, 7, 8], work, {
+      now: () => new Date(now), startedAt: new Date(0), budgetMs: 45_000, concurrency: 2,
+    });
+    expect(started).toBe(2);
+    expect(work).toHaveBeenCalledTimes(2);
+  });
+
+  it('stops waiting at the deadline', async () => {
+    vi.useFakeTimers();
+    const pending = runWithinBudget([1, 2], () => new Promise<void>(() => undefined), {
+      now: () => new Date(0), startedAt: new Date(0), budgetMs: 1_000, concurrency: 1,
+    });
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(await pending).toBe(1);
+    vi.useRealTimers();
+  });
+});

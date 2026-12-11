@@ -10,6 +10,7 @@ import { notifyPublishFailed, notifyPublishPartial, notifyThumbnailNotApplied } 
 import { failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { runPublishDue } from '@/lib/publisher/run-due';
 import { createPublisherStore } from '@/lib/publisher/store';
+import { syncMetricsAlarm } from '@/lib/metrics/metrics-alarm';
 
 const outage = createOutageTracker(logger);
 
@@ -24,6 +25,7 @@ export function createPublishSlotDeps(clock: () => Date = () => new Date()): Pub
     mailPartial: (mail) => notifyPublishPartial(mail),
     mailThumbnail: (mail) => notifyThumbnailNotApplied(mail),
     newLogId: () => logger.generateLogId(),
+    onPublished: (userId) => syncMetricsAlarm(userId),
   };
 }
 

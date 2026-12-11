@@ -7,6 +7,7 @@ import {
   METRICS_NONE,
   METRICS_ROW_LIMIT,
   METRICS_WINDOW_LOOKBACK_HOURS,
+  isHistoryMetricsWindow,
   metricsWindowRange,
   type CoverageItem,
   type CoverageNetworkTotal,
@@ -140,6 +141,7 @@ export async function fetchCoverage(
   now: Date,
   options?: { personaIds?: ReadonlyArray<string> | null },
 ): Promise<{ items: CoverageItem[]; networks: CoverageNetworkTotal[]; truncated: boolean }> {
+  if (isHistoryMetricsWindow(query.window)) return { items: [], networks: [], truncated: false };
   const cutoff = new Date(now.getTime() - METRICS_WINDOW_LOOKBACK_HOURS * 60 * 60 * 1000);
   const { data: postData, error: postError } = await supabase
     .from('scheduled_posts')
