@@ -428,7 +428,9 @@
           "a"
         ],
         "privacyStatus": "public",
-        "videoPath": "{{tmp:video.mp4}}"
+        "videoPath": "{{tmp:video.mp4}}",
+        "personaId": "33333333-3333-4333-8333-333333333333",
+        "firstComment": "First!"
       }
     }
   ],
@@ -446,7 +448,9 @@
         "publishAt": "2026-11-15T20:00:00",
         "timezone": "UTC",
         "uploadId": "22222222-2222-4222-8222-222222222222",
-        "noPrompt": true
+        "noPrompt": true,
+        "firstComment": "First!",
+        "persona": "33333333-3333-4333-8333-333333333333"
       },
       "responses": {
         "GET /api/account": {
@@ -496,7 +500,9 @@
           "a"
         ],
         "privacyStatus": "public",
-        "uploadId": "u1"
+        "uploadId": "u1",
+        "personaId": "33333333-3333-4333-8333-333333333333",
+        "firstComment": "First!"
       }
     }
   ],
@@ -690,18 +696,39 @@
           {
             "id": "ideas",
             "type": "ideas",
-            "position": { "x": 0, "y": 0 },
-            "config": { "botRole": "Ideator", "tool": "", "claimLeaseMinutes": 15, "captions": false }
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "config": {
+              "botRole": "Ideator",
+              "tool": "",
+              "claimLeaseMinutes": 15,
+              "captions": false
+            }
           },
           {
             "id": "schedule",
             "type": "schedule",
-            "position": { "x": 280, "y": 0 },
-            "config": { "botRole": "Publisher", "tool": "", "claimLeaseMinutes": 15, "captions": false }
+            "position": {
+              "x": 280,
+              "y": 0
+            },
+            "config": {
+              "botRole": "Publisher",
+              "tool": "",
+              "claimLeaseMinutes": 15,
+              "captions": false
+            }
           }
         ],
         "edges": [
-          { "id": "forward", "source": "ideas", "target": "schedule", "kind": "forward" }
+          {
+            "id": "forward",
+            "source": "ideas",
+            "target": "schedule",
+            "kind": "forward"
+          }
         ]
       }
     }
@@ -749,9 +776,9 @@
         "persona": "11111111-1111-4111-8111-111111111111",
         "bible": {
           "version": 1,
-          "summary": "Ana, 29, ex-bancária que ensina finanças sem jargão.",
+          "summary": "Ana, 29, ex-banc\u00e1ria que ensina finan\u00e7as sem jarg\u00e3o.",
           "catchphrases": [
-            "dinheiro parado é dinheiro triste"
+            "dinheiro parado \u00e9 dinheiro triste"
           ]
         }
       }
@@ -781,7 +808,7 @@
         "action": "add",
         "persona": "11111111-1111-4111-8111-111111111111",
         "kind": "learning",
-        "content": "Hooks com número no início tiveram o dobro de views.",
+        "content": "Hooks com n\u00famero no in\u00edcio tiveram o dobro de views.",
         "source": "claude-code",
         "pinned": true
       }
@@ -801,6 +828,15 @@
       "args": {
         "action": "delete",
         "id": "22222222-2222-4222-8222-222222222222"
+      }
+    }
+  ],
+  "schedules.replace_media": [
+    {
+      "args": {
+        "action": "replace_media",
+        "slotId": "sl1",
+        "uploadId": "22222222-2222-4222-8222-222222222222"
       }
     }
   ]

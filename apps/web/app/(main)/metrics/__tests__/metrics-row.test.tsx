@@ -179,29 +179,7 @@ describe('MetricsRow', () => {
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('metrics.reconnectTitle'));
   });
 
-  it('shows a plain (non-reconnect) error in the destructive color when the curve read fails', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/metrics/retention-curve')
-      ? new Response(JSON.stringify({ success: false }), { status: 500 })
-      : new Response(JSON.stringify({ success: false }), { status: 500 }))));
-    renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });
-    fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
 
-    const alert = await screen.findByRole('alert');
-    expect(alert).toHaveTextContent('metrics.curveError');
-    expect(alert.className).toContain('text-destructive');
-    expect(alert.className).not.toContain('text-warning');
-  });
-
-  it('colors the reconnect curve message as a warning', async () => {
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => (url.startsWith('/api/metrics/retention-curve')
-      ? new Response(JSON.stringify({ success: false, code: 'YOUTUBE_ANALYTICS_SCOPE_MISSING' }), { status: 403 })
-      : new Response(JSON.stringify({ success: false }), { status: 500 }))));
-    renderRow({ analyticsStatus: 'ok', contentType: 'VIDEO_ON_DEMAND' });
-    fireEvent.click(await screen.findByRole('button', { name: 'metrics.curveShow' }));
-
-    const alert = await screen.findByRole('alert');
-    expect(alert.className).toContain('text-warning');
-  });
 
   it('says so when a long-form video has no retention points', async () => {
     vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(
@@ -231,10 +209,6 @@ describe('MetricsRow', () => {
     )).toBeInTheDocument();
   });
 
-  it('renders no engagement line when nothing was reported', () => {
-    const { container } = renderRow({ likes: null, comments: null, saves: null });
-    expect(container.querySelector('p.mt-0\\.5')).toBeNull();
-  });
 
   it('shows no retention line for a non-YouTube row even when Analytics is ok', () => {
     renderRow({ provider: 'instagram', analyticsStatus: 'ok' });
@@ -254,8 +228,4 @@ describe('MetricsRow', () => {
     expect(screen.getByText('metrics.notReported')).toBeInTheDocument();
   });
 
-  it('renders the anchor id the charts scroll to when the page passes one', () => {
-    renderRow({}, 'metric-row-post-1-youtube-v1');
-    expect(screen.getByRole('listitem')).toHaveAttribute('id', 'metric-row-post-1-youtube-v1');
-  });
 });

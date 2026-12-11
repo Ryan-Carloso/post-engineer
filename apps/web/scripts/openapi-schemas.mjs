@@ -112,6 +112,14 @@ export const operationSchemas = {
       410: 'MEDIA_EXPIRED: the media of this post expired. Schedule the post again.',
     },
   },
+  'POST /api/schedule/slots/[slotId]/replace-media': {
+    description: 'Gives a failed or expired post a new upload and queues it again as ready. Upload the file first with publish_video (create_upload then complete_upload) and pass the finished uploadId. Title, description, first comment and the custom thumbnail stay.',
+    request: object({ uploadId: { type: 'string', format: 'uuid' } }),
+    response: success({ status: { type: 'string', enum: ['ready'] } }),
+    extraResponses: {
+      409: 'SLOT_NOT_REPLACEABLE or VIDEO_UPLOAD_CONSUMED: only a failed or expired post can be re-media\'d, and a finished upload can be used by one slot only.',
+    },
+  },
   'GET /api/account': {
     response: object({
       authenticated: { type: 'boolean' },
@@ -236,8 +244,9 @@ export const operationSchemas = {
         caption: str,
         firstComment: {
           type: 'string',
+          minLength: 1,
           maxLength: 1000,
-          description: 'Posted as a comment on the new post of each network that has a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram); the others skip it. A failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
         },
         thumbnailUploadId: {
           type: 'string',
@@ -320,16 +329,16 @@ export const operationSchemas = {
       posts: { type: 'array', items: anyObject },
       truncated: { type: 'boolean' },
     }),
-    extraResponses: { 403: 'Missing scope for the persona.' },
+    extraResponses: { 403: 'The key is not scoped to this persona.' },
   },
   'POST /api/pipeline/posts': {
-    description: 'Create a pipeline post in the prompt stage. Requires scripts:create on the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest.',
+    description: 'Create a pipeline post in the prompt stage. The key must be scoped to the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest.',
     request: object({ personaId: str, title: str, description: str, pinterestBoardId: str }, ['personaId', 'title', 'description']),
     response: success({ post: anyObject }),
-    extraResponses: { 403: 'Missing scope scripts:create for the persona.' },
+    extraResponses: { 403: 'The key is not scoped to this persona.' },
   },
   'PATCH /api/pipeline/posts/[id]': {
-    description: 'Move a pipeline post. A missing scope returns 403 and the post stays in its current stage.',
+    description: 'Move a pipeline post. A key scoped to another persona returns 403 and the post stays in its current stage.',
     request: object({
       status: { type: 'string', enum: ['prompt', 'prompt_failed', 'script_awaiting_approval', 'video_generating', 'video_awaiting_approval', 'scheduled', 'rejected'] },
       script: str,
@@ -341,7 +350,7 @@ export const operationSchemas = {
       publishNow: { type: 'boolean' },
     }, ['status']),
     response: success({ post: anyObject }),
-    extraResponses: { 403: 'Missing scope for the persona.', 409: 'That status change is not allowed.' },
+    extraResponses: { 403: 'The key is not scoped to this persona.', 409: 'That status change is not allowed.' },
   },
   'POST /api/upload-content': {
     contentType: multipart,

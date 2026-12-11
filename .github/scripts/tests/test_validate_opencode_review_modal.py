@@ -31,6 +31,7 @@ def test_the_committed_workflow_passes():
         ('key_var = "MODAL_LLM_API_KEY"', 'key_var = "OPENROUTER_API_KEY"', "providers map to their own key variable"),
         (") + modal_vars:", "):", "scrubs every provider secret from review.md"),
         ('modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")', "modal_vars = ()", "scrubs every provider secret from review.md"),
+        ("Run Vibe review (primary)", "Run Vibe review", "vibe is the primary reviewer with a pinned CLI and price cap"),
     ],
 )
 def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):

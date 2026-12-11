@@ -4,6 +4,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { personaScopeOf } from '@/lib/post-detail';
+import { statusSources } from '@/lib/contracts/slot-lifecycle';
 import { loadAwaitingApprovalSlot, notAwaitingApproval, type SlotRouteContext } from '../owned-slot';
 import { removeCancelledMediaImages } from '../../../cancel-media-cleanup';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
@@ -18,7 +19,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   if (auth.isApiKey === true || auth.isOAuth === true) {
     return apiErrorResponse(403, 'API keys cannot reject posts. Sign in to reject.', { route: ROUTE });
   }
-  const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'rejected');
+  const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'reject');
   if ('error' in owned) return owned.error;
   const slot = owned.slot;
 
@@ -27,12 +28,12 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     .update({ status: 'cancelled', media_ref: null, media_kind: null, media_content_type: null, thumbnail_upload_id: null })
     .eq('id', slot.id)
     .eq('user_id', auth.userId)
-    .in('status', ['awaiting_approval'])
+    .in('status', [...statusSources('reject')])
     .select('id')
     .single();
   if (updateError) {
     if ((updateError as { code?: string }).code === 'PGRST116') {
-      return notAwaitingApproval(ROUTE, 'rejected', slot.status);
+      return notAwaitingApproval(ROUTE, 'reject', slot.status);
     }
     return apiErrorResponse(500, 'Failed to reject slot.', {
       route: ROUTE,

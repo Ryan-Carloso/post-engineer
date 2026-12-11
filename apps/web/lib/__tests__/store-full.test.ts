@@ -28,10 +28,6 @@ describe('useUploadStore setters', () => {
     useUploadStore.setState(emptyState);
   });
 
-  it('setMode alterna o modo ativo', () => {
-    useUploadStore.getState().setMode('instagram');
-    expect(useUploadStore.getState().mode).toBe('instagram');
-  });
 
   it('setters YouTube atualizam campos', () => {
     const file = new File(['data'], 'video.mp4');

@@ -3,9 +3,16 @@ import { MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS } from './contracts/providers.js';
 
-const FIRST_COMMENT_DESCRIPTION = `Optional: a comment the publisher posts on the new post right after it goes live, up to ${FIRST_COMMENT_MAX_LENGTH} characters. Posted on ${COMMENT_PROVIDERS.join(', ')}; the other networks skip it. A failed comment never fails the post: the account result carries a warnings code (FIRST_COMMENT_FAILED, FIRST_COMMENT_RECONNECT_REQUIRED when the account was connected before the comment permission existed and must be reconnected, FIRST_COMMENT_UNSUPPORTED_CHAT for a Telegram channel, where a bot cannot comment; groups get a reply, FIRST_COMMENT_TOO_LONG over the network limit). It cannot be pinned.`;
+const FIRST_COMMENT_DESCRIPTION = `Required on comment networks: a comment the publisher posts on the new post right after it goes live, up to ${FIRST_COMMENT_MAX_LENGTH} characters. Posted on ${COMMENT_PROVIDERS.join(', ')}; the other networks skip it. A failed comment never fails the post: the account result carries a warnings code (FIRST_COMMENT_FAILED, FIRST_COMMENT_RECONNECT_REQUIRED when the account was connected before the comment permission existed and must be reconnected, FIRST_COMMENT_UNSUPPORTED_CHAT for a Telegram channel, where a bot cannot comment; groups get a reply, FIRST_COMMENT_TOO_LONG over the network limit). It cannot be pinned.`;
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const PublishVideoDirectShape = {
+  personaId: z
+    .string()
+    .trim()
+    .regex(UUID_PATTERN, 'personaId is required: publish under a persona.')
+    .describe('Required: the persona id this post goes out under. Target accounts must be bound to this persona.'),
   provider: z
     .enum(SOCIAL_PROVIDERS)
     .describe('The social platform to publish the video to.'),
@@ -60,4 +67,20 @@ export const PublishVideoDirectShape = {
     ),
 };
 
-export const PublishVideoDirectSchema = z.object(PublishVideoDirectShape);
+export function requireFirstCommentForProvider(
+  value: { provider: string; firstComment?: string },
+  ctx: z.RefinementCtx,
+): void {
+  if (
+    (COMMENT_PROVIDERS as readonly string[]).includes(value.provider) &&
+    (value.firstComment === undefined || value.firstComment.trim() === '')
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['firstComment'],
+      message: 'firstComment is required: the selected network posts a first comment.',
+    });
+  }
+}
+
+export const PublishVideoDirectSchema = z.object(PublishVideoDirectShape).superRefine(requireFirstCommentForProvider);

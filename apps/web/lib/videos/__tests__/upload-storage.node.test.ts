@@ -11,7 +11,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
 import { spoolToMediaFile } from '@/lib/storage/spooled-media';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { createVideoUploadStorage, signVideoUploadReadUrl } from '@/lib/videos/upload-storage';
+import { createVideoUploadStorage, signStoredObjectReadUrl, signVideoUploadReadUrl } from '@/lib/videos/upload-storage';
 
 const BUCKET_URL = 'https://acct123.r2.cloudflarestorage.com/videos';
 const KEY = 'user-1/direct-uploads/upload-1.mp4';
@@ -220,6 +220,29 @@ describe('signVideoUploadReadUrl', () => {
     const { client, bucket } = legacyClient();
     await expect(signVideoUploadReadUrl(KEY, 3600, client)).resolves.toBe('https://legacy.test/signed');
     expect(bucket.createSignedUrl).toHaveBeenCalledWith(KEY, 3600);
+  });
+});
+
+describe('signStoredObjectReadUrl', () => {
+  it('presigns a videos object held by R2', async () => {
+    stubR2(objectStore(MP4));
+    const url = new URL(await signStoredObjectReadUrl('videos', KEY, 3600, legacyClient().client));
+    expect(`${url.origin}${url.pathname}`).toBe(`${BUCKET_URL}/${KEY}`);
+  });
+
+  it('presigns an uploads object under its uploads-prefixed key', async () => {
+    stubR2(objectStore(MP4));
+    const path = 'scheduled-media/user-1/img.jpg';
+    const url = new URL(await signStoredObjectReadUrl('uploads', path, 3600, legacyClient().client));
+    expect(`${url.origin}${url.pathname}`).toBe(`${BUCKET_URL}/uploads/${path}`);
+  });
+
+  it('signs the legacy uploads object when R2 does not have it', async () => {
+    stubR2(absent);
+    const { client, bucket } = legacyClient();
+    const path = 'scheduled-media/user-1/img.jpg';
+    await expect(signStoredObjectReadUrl('uploads', path, 3600, client)).resolves.toBe('https://legacy.test/signed');
+    expect(bucket.createSignedUrl).toHaveBeenCalledWith(path, 3600);
   });
 });
 

@@ -137,6 +137,22 @@ def test_prod_changes_without_tests_warn_but_pass(checks, tmp_path, monkeypatch,
     assert "WARN" in out
 
 
+def test_ci_script_and_workflow_changes_count_as_production(checks, tmp_path, monkeypatch, capsys):
+    rc, out = run_main(
+        checks,
+        monkeypatch,
+        capsys,
+        tmp_path,
+        files=(
+            ".github/scripts/cypress-ui-screenshots/comment.mjs\n"
+            ".github/workflows/cypress-screenshots.yml\n"
+            ".github/scripts/cypress-ui-screenshots/comment.test.mjs\n"
+        ),
+    )
+    assert rc == 0
+    assert "2 production file(s) changed alongside 1 test file(s)" in out
+
+
 def test_prod_changes_with_tests_pass(checks, tmp_path, monkeypatch, capsys):
     rc, out = run_main(
         checks,

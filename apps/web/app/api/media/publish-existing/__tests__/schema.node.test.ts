@@ -8,7 +8,9 @@ import {
   parsePublishExistingBody,
 } from '../schema';
 
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 const ASAP_BODY = {
+  personaId: PERSONA_ID,
   media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
   title: 'A walk in Porto',
   description: 'Walking the riverside at sunset.',
@@ -19,6 +21,7 @@ const ASAP_BODY = {
   },
   tags: ['porto'],
   privacyStatus: 'public',
+  firstComment: 'Link in bio',
 };
 
 const JPEG_BYTES = Buffer.from([
@@ -28,6 +31,7 @@ const JPEG_BASE64 = JPEG_BYTES.toString('base64');
 
 function scheduledBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
+    personaId: PERSONA_ID,
     media: { kind: 'upload', uploadId: '22222222-2222-4222-8222-222222222222' },
     title: 'Ready video',
     description: 'Edited outside, scheduled here.',
@@ -39,6 +43,7 @@ function scheduledBody(overrides: Record<string, unknown> = {}): Record<string, 
     },
     tags: ['ready'],
     privacyStatus: 'public',
+    firstComment: 'Link in bio',
     ...overrides,
   };
 }
@@ -56,6 +61,19 @@ describe('parsePublishExistingBody', () => {
   it('parses an upload scheduled body', () => {
     const parsed = parsePublishExistingBody(scheduledBody());
     expect(parsed.ok).toBe(true);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['blank', '   '],
+    ['not a UUID', 'not-a-uuid'],
+  ])('rejects personaId when %s, naming personaId', (_label, personaId) => {
+    const parsed = parsePublishExistingBody({ ...ASAP_BODY, personaId });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.issues).toContainEqual(expect.objectContaining({ field: 'personaId' }));
+      expect(parsed.issues.find((issue) => issue.field === 'personaId')?.message).toContain('personaId');
+    }
   });
 
   it('requires publishing.mode: a publish call never defaults to now or to later', () => {
@@ -167,6 +185,7 @@ describe('checkPublishExistingSemantics', () => {
 
   it('rejects an image for a video-only network, naming it', () => {
     const parsed = parsePublishExistingBody({
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       title: 'Sunset photo',
       description: 'Edited photo, straight to the feed.',
@@ -187,12 +206,14 @@ describe('checkPublishExistingSemantics', () => {
 
   it('refuses an image for YouTube, which takes video only', () => {
     const parsed = parsePublishExistingBody({
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       title: 'Sunset photo',
       description: 'Edited photo, straight to the feed.',
       publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
       tags: ['sunset'],
       privacyStatus: 'public',
+      firstComment: 'Link in bio',
     });
     expect(parsed.ok).toBe(true);
     if (parsed.ok) {
@@ -204,6 +225,7 @@ describe('checkPublishExistingSemantics', () => {
 
   it('accepts an image for every image network at once', () => {
     const parsed = parsePublishExistingBody({
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       title: 'Sunset photo',
       description: 'Edited photo, straight to the feed.',
@@ -213,6 +235,7 @@ describe('checkPublishExistingSemantics', () => {
         accounts: { instagram: ['ig-1'], bluesky: ['did:plc:a'], linkedin: ['li-1'], threads: ['th-1'], facebook: ['fb-1'], pinterest: ['pi-1'] },
         pinterestBoardId: '123',
       },
+      firstComment: 'Link in bio',
     });
     expect(parsed.ok).toBe(true);
     if (parsed.ok) expect(checkPublishExistingSemantics(parsed.value)).toMatchObject({ ok: true });
@@ -230,7 +253,7 @@ describe('checkPublishExistingSemantics', () => {
     if (noTags.ok) {
       const checked = checkPublishExistingSemantics(noTags.value);
       expect(checked.ok).toBe(false);
-      if (!checked.ok) expect(checked.issues[0]?.field).toBe('tags');
+      if (!checked.ok) expect(checked.issues.map((issue) => issue.field)).toEqual(['tags', 'privacyStatus']);
     }
     const scheduledNoTags = parsePublishExistingBody(
       scheduledBody({ tags: undefined, privacyStatus: undefined }),
@@ -307,12 +330,99 @@ describe('first comment', () => {
     expect(checked.ok && checked.value.firstComment).toBe('Link in bio');
   });
 
-  it.each([undefined, null, '', '   '])('treats %j as no first comment', (value) => {
-    const parsed = parsePublishExistingBody({ ...ASAP_BODY, firstComment: value });
+  it.each([undefined, null, '', '   '])(
+    'rejects %j when a selected network posts a first comment',
+    (value) => {
+      const parsed = parsePublishExistingBody({ ...ASAP_BODY, firstComment: value });
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (checked.ok) return;
+      expect(checked.issues).toEqual([
+        expect.objectContaining({
+          field: 'firstComment',
+          message: 'firstComment is required: the selected networks post a first comment.',
+        }),
+      ]);
+    },
+  );
+
+  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const)(
+    'rejects a post to %s without a first comment, naming the field',
+    (provider) => {
+      const parsed = parsePublishExistingBody({
+        ...ASAP_BODY,
+        publishing: { mode: 'asap', providers: [provider], accounts: { [provider]: ['account-1'] } },
+        firstComment: undefined,
+      });
+      expect(parsed.ok).toBe(true);
+      if (!parsed.ok) return;
+      const checked = checkPublishExistingSemantics(parsed.value);
+      expect(checked.ok).toBe(false);
+      if (checked.ok) return;
+      expect(checked.issues).toContainEqual(
+        expect.objectContaining({ field: 'firstComment', message: expect.stringContaining('firstComment is required') }),
+      );
+    },
+  );
+
+  it('rejects one comment network among networks that take none', () => {
+    const parsed = parsePublishExistingBody({
+      ...ASAP_BODY,
+      publishing: { mode: 'asap', providers: ['rumble', 'telegram'], accounts: { rumble: ['rb-1'], telegram: ['tg-1'] } },
+      firstComment: '   ',
+    });
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     const checked = checkPublishExistingSemantics(parsed.value);
-    expect(checked.ok && checked.value.firstComment).toBeNull();
+    expect(checked.ok).toBe(false);
+    if (checked.ok) return;
+    expect(checked.issues.map((issue) => issue.field)).toEqual(['firstComment']);
+  });
+
+  it.each([
+    { providers: ['pinterest'], accounts: { pinterest: ['pin-1'] }, extra: { pinterestBoardId: 'b1' } },
+    { providers: ['3speak'], accounts: { '3speak': ['sp-1'] }, extra: {} },
+    { providers: ['rumble'], accounts: { rumble: ['rb-1'] }, extra: {} },
+    { providers: ['fanvue'], accounts: { fanvue: ['fv-1'] }, extra: {} },
+    {
+      providers: ['pinterest', '3speak', 'rumble', 'fanvue'],
+      accounts: { pinterest: ['pin-1'], '3speak': ['sp-1'], rumble: ['rb-1'], fanvue: ['fv-1'] },
+      extra: { pinterestBoardId: 'b1' },
+    },
+  ])('accepts $providers without a first comment: those networks take none', ({ providers, accounts, extra }) => {
+    const parsed = parsePublishExistingBody({
+      ...ASAP_BODY,
+      publishing: { mode: 'asap', providers, accounts, ...extra },
+      firstComment: undefined,
+    });
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const checked = checkPublishExistingSemantics(parsed.value);
+    expect(checked.ok).toBe(true);
+    if (checked.ok) expect(checked.value.firstComment).toBeNull();
+  });
+
+  it('accepts a blank first comment on a scheduled pinterest post', () => {
+    const parsed = parsePublishExistingBody(
+      scheduledBody({
+        publishing: {
+          mode: 'scheduled',
+          providers: ['pinterest'],
+          accounts: { pinterest: ['pin-1'] },
+          schedule: { publishAt: '2026-11-20T18:00:00Z', timezone: 'UTC' },
+          pinterestBoardId: 'b1',
+        },
+        firstComment: '',
+        privacyStatus: undefined,
+      }),
+    );
+    expect(parsed.ok).toBe(true);
+    if (!parsed.ok) return;
+    const checked = checkPublishExistingSemantics(parsed.value);
+    expect(checked.ok).toBe(true);
+    if (checked.ok) expect(checked.value.firstComment).toBeNull();
   });
 
   it('answers 400 data for a first comment over the limit, naming the field', () => {
@@ -365,6 +475,7 @@ describe('scriptId', () => {
   it('rejects a script for an image post, which has no video from a script', () => {
     const result = checked({
       ...ASAP_BODY,
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
       scriptId: SCRIPT_ID,
@@ -417,6 +528,7 @@ describe('thumbnailUploadId', () => {
   it('rejects a thumbnail for an image post, which has no video to dress', () => {
     const result = checked({
       ...ASAP_BODY,
+      personaId: PERSONA_ID,
       media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
       publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
       thumbnailUploadId: THUMBNAIL_ID,

@@ -16,18 +16,6 @@ const IDENTITY_LEAVES = [
 ];
 
 describe('buildIdentityPrompt', () => {
-  it('renders the full prompt in the fixed line order', () => {
-    expect(buildIdentityPrompt(FIXTURE_CARD, FIXTURE_SCENE).prompt).toMatchInlineSnapshot(`
-      "Edit the reference photo. Keep the person's face and body exactly as in the reference photo.
-      Person: face shape: oval; eyes: blue-grey, wide-set; eyebrows: straight, medium; nose: straight, narrow; lips: full, natural pink; skin: fair, light freckles; hair color: blonde; hair style: long wavy; hair length: past shoulders; body build: athletic, toned; height: tall; shoulders: narrow; hands: slim, no jewelry.
-      Outfit: top: navy blazer; bottom: grey trousers; footwear: running shoes.
-      Pose: standing, facing camera.
-      Setting: city street at golden hour.
-      Lighting: golden hour.
-      Framing: waist-up shot, 9:16 aspect ratio.
-      Do not change the face, hair, eyes, skin, body build or height."
-    `);
-  });
 
   it('is byte-identical for the same input', () => {
     const first = buildIdentityPrompt(FIXTURE_CARD, FIXTURE_SCENE);

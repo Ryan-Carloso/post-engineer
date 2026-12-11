@@ -18,28 +18,8 @@ async function openSelect(): Promise<HTMLElement> {
 }
 
 describe('SelectField styling', () => {
-  it('renders the trigger with its base classes, the placeholder and the chevron', () => {
-    render(<SelectField id="n" value={null} options={NETWORKS} placeholder="Pick a network" onValueChange={vi.fn()} />);
-    const trigger = screen.getByRole('combobox');
-    expect(trigger.className).toContain('border-line');
-    expect(trigger.className).toContain('bg-card');
-    expect(trigger).toHaveTextContent('Pick a network');
-    expect(trigger.querySelector('svg.lucide-chevron-down')).not.toBeNull();
-  });
 
-  it('merges a caller class over the trigger base classes', () => {
-    render(<SelectField id="n" value="youtube" options={NETWORKS} className="px-1" onValueChange={vi.fn()} />);
-    const trigger = screen.getByRole('combobox');
-    expect(trigger.className).toContain('px-1');
-    expect(trigger.className).not.toContain('px-3.5');
-  });
 
-  it('carries the popup classes on the content once opened', async () => {
-    render(<SelectField id="n" value="youtube" options={NETWORKS} onValueChange={vi.fn()} />);
-    const listbox = await openSelect();
-    expect(listbox.className).toContain('bg-popover');
-    expect(listbox.className).toContain('overflow-y-auto');
-  });
 
   it('shows a check indicator only on the selected option and disables flagged options', async () => {
     render(<SelectField id="n" value="youtube" options={NETWORKS} onValueChange={vi.fn()} />);

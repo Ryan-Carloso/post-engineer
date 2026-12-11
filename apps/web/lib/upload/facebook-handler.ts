@@ -9,7 +9,7 @@ import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { cleanupPublishMedia } from '@/lib/upload/publish-media';
-import { stagePublishMedia } from '@/lib/upload/publish-media-file';
+import { stageFormPublishMedia } from '@/lib/upload/publish-media-file';
 
 interface FacebookAccountResult {
   accountId: string;
@@ -50,7 +50,7 @@ export async function handleFacebookUpload(
   if (caption.length > FACEBOOK_TEXT_MAX_CHARS) {
     return rejected(`Caption exceeds the Facebook ${FACEBOOK_TEXT_MAX_CHARS}-character limit`);
   }
-  const staged = await stagePublishMedia({
+  const staged = await stageFormPublishMedia({
     provider: 'facebook',
     label: 'Facebook',
     rawFile,
@@ -58,6 +58,11 @@ export async function handleFacebookUpload(
     ownerUserId,
     maxVideoBytes: FACEBOOK_VIDEO_MAX_BYTES,
     maxVideoLabel: '4GB',
+    stored: {
+      path: formData.get('storedMediaPath'),
+      bucket: formData.get('storedMediaBucket'),
+      kind: formData.get('storedMediaKind'),
+    },
   });
   if (!staged.ok) return rejected(staged.error);
   const media = { kind: staged.kind, url: staged.url };

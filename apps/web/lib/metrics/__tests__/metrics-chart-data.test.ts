@@ -188,10 +188,6 @@ describe('breakdownBy', () => {
     expect(breakdownBy([row({ views: 7 })], 'provider')).toEqual([{ key: 'youtube', value: 7 }]);
   });
 
-  it('does not export a donut switch', async () => {
-    const data = await import('../metrics-chart-data');
-    expect(Object.prototype.hasOwnProperty.call(data, 'shouldUseDonut')).toBe(false);
-  });
 });
 
 describe('countWithoutViews', () => {

@@ -8,6 +8,7 @@ import {
   SlotDetailSchema,
   SlotMediaSchema,
 } from './posts.js';
+import { SLOT_STATUSES } from './slot-lifecycle.js';
 
 export const ScheduleRowSchema = z.object({
   id: z.string(),
@@ -67,16 +68,7 @@ export function parseStatusLimit(value: string | null): number {
 
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
-export const RANGE_STATUSES = [
-  'pending',
-  'ready',
-  'awaiting_approval',
-  'publishing',
-  'published',
-  'failed',
-  'expired',
-  'cancelled',
-] as const;
+export const RANGE_STATUSES = SLOT_STATUSES;
 
 type RangeParseResult =
   | { kind: 'none' }
@@ -126,16 +118,7 @@ export function hasExplicitOffset(value: string): boolean {
 const StatusSlotSchema = z.object({
   id: z.string(),
   slot_at: z.string(),
-  status: z.enum([
-    'pending',
-    'ready',
-    'awaiting_approval',
-    'publishing',
-    'published',
-    'failed',
-    'expired',
-    'cancelled',
-  ]),
+  status: z.enum(SLOT_STATUSES),
   pipeline_status: z.string().nullable().optional(),
   title: z.string().nullable(),
   description: z.string().nullable().optional(),
@@ -173,6 +156,9 @@ function nonBlank(message: string) {
 export const UpdateSlotBodySchema = z
   .object({
     title: nonBlank('title must be a non-empty string.').optional(),
+    description: nonBlank('description must be a non-empty string.')
+      .max(5000, 'description must be at most 5000 characters.')
+      .optional(),
     slotAt: z
       .string()
       .refine((value) => hasExplicitOffset(value), {
@@ -185,13 +171,19 @@ export const UpdateSlotBodySchema = z
       .nullable()
       .optional(),
   })
-  .refine((value) => value.title !== undefined || value.slotAt !== undefined || value.firstComment !== undefined, {
-    message: 'Provide title, slotAt or firstComment to update.',
-  });
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.description !== undefined ||
+      value.slotAt !== undefined ||
+      value.firstComment !== undefined,
+    { message: 'Provide title, description, slotAt or firstComment to update.' },
+  );
 
 export const UpdateSlotResponseSchema = z.object({
   success: z.literal(true),
   title: z.string().optional(),
+  description: z.string().optional(),
   slotAt: z.string().optional(),
   firstComment: z.string().nullable().optional(),
 });
@@ -203,6 +195,10 @@ export const DeleteSlotResponseSchema = z.object({
 export const RetrySlotResponseSchema = z.object({
   success: z.literal(true),
   status: z.literal('ready'),
+});
+
+const ReplaceSlotMediaBodySchema = z.object({
+  uploadId: z.string().uuid('uploadId must be a UUID.'),
 });
 
 export const listSchedules = defineEndpoint({
@@ -251,5 +247,12 @@ export const deleteSlot = defineEndpoint({
 export const retrySlot = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/retry',
+  response: RetrySlotResponseSchema,
+});
+
+export const replaceSlotMedia = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/replace-media',
+  body: ReplaceSlotMediaBodySchema,
   response: RetrySlotResponseSchema,
 });

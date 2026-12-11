@@ -166,27 +166,33 @@ function makeSupabase(tables: Record<string, Row[]>, options: FakeOptions = {}):
   } as unknown as SupabaseClient;
 }
 
-const SESSION_CALLER: PipelineCaller = { userId: 'user-1', isApiKey: false, keyId: null, grants: 'all', legacyScopes: null };
+const SESSION_CALLER: PipelineCaller = {
+  userId: 'user-1',
+  isApiKey: false,
+  keyId: null,
+  personaIds: null,
+  approvalMode: 'yolo',
+};
 const KEY_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
-  grants: [{ personaId: 'persona-1', scopes: ['approve', 'schedule'] }],
-  legacyScopes: null,
+  personaIds: ['persona-1'],
+  approvalMode: 'approval',
 };
-const ALL_SCOPES_CALLER: PipelineCaller = {
+const YOLO_KEY_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
-  grants: [{ personaId: 'persona-1', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] }],
-  legacyScopes: null,
+  personaIds: ['persona-1'],
+  approvalMode: 'yolo',
 };
-const NO_SCOPE_CALLER: PipelineCaller = {
+const OTHER_PERSONA_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
-  grants: [{ personaId: 'persona-1', scopes: [] }],
-  legacyScopes: null,
+  personaIds: ['persona-2'],
+  approvalMode: 'approval',
 };
 
 const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
@@ -265,7 +271,7 @@ describe('pipeline post thumbnail', () => {
 
   it('stores the ready thumbnail upload with the video and returns its signed preview', async () => {
     const store = tables([awaitingVideo()]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
       thumbnailUploadId: `  ${THUMBNAIL_ID} `,
@@ -279,7 +285,7 @@ describe('pipeline post thumbnail', () => {
 
   it('stores no thumbnail when the move sends none', async () => {
     const store = tables([awaitingVideo()]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
     });
@@ -296,7 +302,7 @@ describe('pipeline post thumbnail', () => {
     ['unknown', '99999999-9999-4999-8999-999999999999', 404, 'Thumbnail upload not found.'],
   ])('answers %s with %i before touching the post', async (_label, thumbnailUploadId, status, error) => {
     const store = tables([awaitingVideo()]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
       thumbnailUploadId,
@@ -308,7 +314,7 @@ describe('pipeline post thumbnail', () => {
   it('answers 404 for a thumbnail upload that is not ready', async () => {
     const store = tables([awaitingVideo()]);
     store.video_uploads.push({ id: '55555555-5555-4555-8555-555555555555', storage_path: 'v/t5.jpg', user_id: 'user-1', status: 'pending', declared_content_type: 'image/jpeg', size_bytes: 10 });
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
       thumbnailUploadId: '55555555-5555-4555-8555-555555555555',
@@ -319,7 +325,7 @@ describe('pipeline post thumbnail', () => {
   it('answers 404 for another user thumbnail upload', async () => {
     const store = tables([awaitingVideo()]);
     store.video_uploads.push({ id: '66666666-6666-4666-8666-666666666666', storage_path: 'v/t6.jpg', user_id: 'user-2', status: 'ready', declared_content_type: 'image/jpeg', size_bytes: 10 });
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
       thumbnailUploadId: '66666666-6666-4666-8666-666666666666',
@@ -335,7 +341,7 @@ describe('pipeline post thumbnail', () => {
           ? { id: '77777777-7777-4777-8777-777777777777', storage_path: 'v/t7.mp4', user_id: 'user-1', status: 'ready', declared_content_type: 'video/mp4', detected_content_type: 'video/mp4', size_bytes: 10 }
           : { id: '88888888-8888-4888-8888-888888888888', storage_path: 'v/t8.jpg', user_id: 'user-1', status: 'ready', declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg', size_bytes: 3 * 1024 * 1024 },
       );
-      const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+      const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
         status: 'video_awaiting_approval',
         uploadId: 'upload-1',
         thumbnailUploadId: id === 'video' ? '77777777-7777-4777-8777-777777777777' : '88888888-8888-4888-8888-888888888888',
@@ -350,7 +356,7 @@ describe('pipeline post thumbnail', () => {
 
   it('answers 409 when the thumbnail upload is already attached to another post', async () => {
     const store = tables([awaitingVideo(), postRow({ id: 'post-2', thumbnail_upload_id: THUMBNAIL_ID, status: 'pending' })]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
       thumbnailUploadId: THUMBNAIL_ID,
@@ -361,7 +367,7 @@ describe('pipeline post thumbnail', () => {
 
   it('lets a failed post release its thumbnail upload for a new post', async () => {
     const store = tables([awaitingVideo(), postRow({ id: 'post-2', thumbnail_upload_id: THUMBNAIL_ID, status: 'failed' })]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
       thumbnailUploadId: THUMBNAIL_ID,
@@ -372,7 +378,7 @@ describe('pipeline post thumbnail', () => {
   it('answers 500 when the thumbnail upload lookup fails', async () => {
     const result = await updatePipelinePost(
       makeSupabase(tables([awaitingVideo()]), { errors: { video_uploads: { message: 'db down' } } }),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'video_awaiting_approval', uploadId: 'upload-1', thumbnailUploadId: THUMBNAIL_ID },
     );
@@ -414,6 +420,7 @@ describe('updatePipelinePost mover', () => {
     expect(result.value.lastMovedByKeyName).toBe('Editor');
     expect(result.value.mediaUrl).toBe('https://signed.invalid/v1.mp4');
     expect(store.scheduled_posts[0]?.updated_by_api_key_id).toBe('key-2');
+    expect(store.scheduled_posts[0]?.status).toBe('awaiting_approval');
   });
 });
 
@@ -529,8 +536,8 @@ describe('createPipelinePost', () => {
     expect(scheduleInsert?.values).toMatchObject({ pinterest_board_id: 'board-1', providers: ['pinterest'] });
   });
 
-  it('answers 403 naming persona and scope when the key lacks scripts:create', async () => {
-    const result = await createPipelinePost(makeSupabase(tables()), NO_SCOPE_CALLER, {
+  it('answers 403 when the key is scoped to another persona', async () => {
+    const result = await createPipelinePost(makeSupabase(tables()), OTHER_PERSONA_CALLER, {
       personaId: 'persona-1',
       title: 'Morning routine',
       description: 'Morning copy',
@@ -539,10 +546,9 @@ describe('createPipelinePost', () => {
       ok: false,
       failure: {
         status: 403,
-        error: 'Missing scope scripts:create for persona persona-1.',
-        code: 'missing_scope',
+        error: 'This API key cannot access persona persona-1.',
+        code: 'persona_scope_denied',
         personaId: 'persona-1',
-        scope: 'scripts:create',
       },
     });
   });
@@ -600,7 +606,7 @@ describe('createPipelinePost', () => {
 describe('updatePipelinePost transitions', () => {
   it('attaches the trimmed script when moving prompt to script_awaiting_approval', async () => {
     const store = tables([postRow({ pipeline_status: 'prompt', script: null })]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'script_awaiting_approval',
       script: '  Scene 1.  ',
     });
@@ -618,7 +624,7 @@ describe('updatePipelinePost transitions', () => {
   ])('answers 400 on a %s script', async (_label, script, error) => {
     const result = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'prompt', script: null })])),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'script_awaiting_approval', script },
     );
@@ -627,7 +633,7 @@ describe('updatePipelinePost transitions', () => {
 
   it('records the failure message when moving prompt to prompt_failed', async () => {
     const store = tables([postRow({ pipeline_status: 'prompt', pipeline_error: null })]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'prompt_failed',
       error: 'model timed out',
     });
@@ -640,7 +646,7 @@ describe('updatePipelinePost transitions', () => {
   it('answers 400 when prompt_failed has no error', async () => {
     const result = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'prompt' })])),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'prompt_failed' },
     );
@@ -651,7 +657,7 @@ describe('updatePipelinePost transitions', () => {
     const store = tables([
       postRow({ pipeline_status: 'prompt_failed', pipeline_error: 'boom', rejected_reason: 'nope' }),
     ]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'prompt',
     });
     expect(result.ok).toBe(true);
@@ -685,7 +691,7 @@ describe('updatePipelinePost transitions', () => {
   it('answers 403 when an API key tries to reject', async () => {
     const result = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'script_awaiting_approval' })])),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'rejected', reason: 'nope' },
     );
@@ -707,7 +713,7 @@ describe('updatePipelinePost transitions', () => {
 
   it('attaches the ready upload when moving to video_awaiting_approval', async () => {
     const store = tables([postRow({ pipeline_status: 'video_generating', media_kind: null, media_ref: null, media_content_type: null })]);
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
       uploadId: 'upload-1',
     });
@@ -724,7 +730,7 @@ describe('updatePipelinePost transitions', () => {
   ])('answers 400 on a %s upload id', async (_label, uploadId, error) => {
     const result = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'video_generating' })])),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'video_awaiting_approval', uploadId },
     );
@@ -735,7 +741,7 @@ describe('updatePipelinePost transitions', () => {
     for (const uploadId of ['upload-9', 'upload-2']) {
       const result = await updatePipelinePost(
         makeSupabase(tables([postRow({ pipeline_status: 'video_generating' })])),
-        ALL_SCOPES_CALLER,
+        YOLO_KEY_CALLER,
         'post-1',
         { status: 'video_awaiting_approval', uploadId },
       );
@@ -746,7 +752,7 @@ describe('updatePipelinePost transitions', () => {
   it('answers 409 on an illegal transition and on a same-status move', async () => {
     const illegal = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'prompt' })])),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'scheduled' },
     );
@@ -754,7 +760,7 @@ describe('updatePipelinePost transitions', () => {
       ok: false,
       failure: { status: 409, error: 'That status change is not allowed.' },
     });
-    const same = await updatePipelinePost(makeSupabase(tables()), ALL_SCOPES_CALLER, 'post-1', {
+    const same = await updatePipelinePost(makeSupabase(tables()), YOLO_KEY_CALLER, 'post-1', {
       status: 'video_awaiting_approval',
     });
     expect(same).toEqual({
@@ -763,10 +769,10 @@ describe('updatePipelinePost transitions', () => {
     });
   });
 
-  it('answers 403 naming the missing scope for the transition', async () => {
+  it('answers 403 when the key is scoped to another persona', async () => {
     const result = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'prompt', script: null })])),
-      NO_SCOPE_CALLER,
+      OTHER_PERSONA_CALLER,
       'post-1',
       { status: 'script_awaiting_approval', script: 'Hello.' },
     );
@@ -774,10 +780,9 @@ describe('updatePipelinePost transitions', () => {
       ok: false,
       failure: {
         status: 403,
-        error: 'Missing scope scripts:create for persona persona-1.',
-        code: 'missing_scope',
+        error: 'This API key cannot access persona persona-1.',
+        code: 'persona_scope_denied',
         personaId: 'persona-1',
-        scope: 'scripts:create',
       },
     });
   });
@@ -809,21 +814,28 @@ describe('updatePipelinePost transitions', () => {
     expect(store.scheduled_posts[0]?.status).toBe('pending');
   });
 
-  it('answers 403 when publish-now lacks the publish scope', async () => {
-    const result = await updatePipelinePost(makeSupabase(tables()), KEY_CALLER, 'post-1', {
+  it('holds publish-now for approval when the key needs approval', async () => {
+    const store = tables();
+    const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
       status: 'scheduled',
       publishNow: true,
     });
-    expect(result).toEqual({
-      ok: false,
-      failure: {
-        status: 403,
-        error: 'Missing scope publish for persona persona-1.',
-        code: 'missing_scope',
-        personaId: 'persona-1',
-        scope: 'publish',
-      },
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.status).toBe('awaiting_approval');
+    expect(store.scheduled_posts[0]?.status).toBe('awaiting_approval');
+  });
+
+  it('publishes now without approval when the key is yolo', async () => {
+    const store = tables();
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
     });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.status).toBe('ready');
+    expect(store.scheduled_posts[0]?.status).toBe('ready');
   });
 
   it('keeps a future slot time when scheduling without a publish time', async () => {
@@ -833,7 +845,7 @@ describe('updatePipelinePost transitions', () => {
     });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
-    expect(result.value.status).toBe('ready');
+    expect(result.value.status).toBe('awaiting_approval');
     expect(result.value.slotAt).toBe(FUTURE);
     expect(store.scheduled_posts[0]?.slot_at).toBe(FUTURE);
   });
@@ -855,7 +867,7 @@ describe('updatePipelinePost transitions', () => {
   it('answers 409 when the post has no persona', async () => {
     const store = tables();
     store.schedules[0] = { ...store.schedules[0], persona_id: null };
-    const result = await updatePipelinePost(makeSupabase(store), ALL_SCOPES_CALLER, 'post-1', {
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'scheduled',
     });
     expect(result).toEqual({
@@ -981,42 +993,6 @@ describe('listPipelinePosts filters', () => {
   });
 });
 
-describe('legacy key callers with grants all', () => {
-  const legacyCaller = (legacyScopes: PipelineCaller['legacyScopes']): PipelineCaller => ({
-    userId: 'user-1',
-    isApiKey: true,
-    keyId: 'key-1',
-    grants: 'all',
-    legacyScopes,
-  });
-
-  it('allows a legacy key with no stored scopes to create', async () => {
-    const result = await createPipelinePost(makeSupabase(tables()), legacyCaller(null), {
-      title: 'Legacy post',
-      description: 'Legacy copy',
-      personaId: 'persona-1',
-    });
-    expect(result.ok).toBe(true);
-  });
-
-  it('denies publish-now when the legacy scopes lack approve and publish', async () => {
-    const result = await updatePipelinePost(makeSupabase(tables()), legacyCaller(['scripts:create']), 'post-1', {
-      status: 'scheduled',
-      publishNow: true,
-    });
-    expect(result).toEqual({
-      ok: false,
-      failure: {
-        status: 403,
-        error: 'Missing scope approve for persona persona-1.',
-        code: 'missing_scope',
-        personaId: 'persona-1',
-        scope: 'approve',
-      },
-    });
-  });
-});
-
 describe('pipeline error branches', () => {
   it('answers 500 when the schedule lookup fails during an update', async () => {
     const result = await updatePipelinePost(
@@ -1032,7 +1008,7 @@ describe('pipeline error branches', () => {
     const journal: Journal = { inserts: [], deletes: [] };
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { scheduled_posts: { message: 'db down' } }, failDelete: true, journal }),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       { title: 'Cleanup post', description: 'Cleanup copy', personaId: 'persona-1' },
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
@@ -1052,7 +1028,7 @@ describe('pipeline error branches', () => {
   it('answers 500 when the upload lookup fails', async () => {
     const result = await updatePipelinePost(
       makeSupabase(tables([postRow({ pipeline_status: 'video_generating' })]), { errors: { video_uploads: { message: 'db down' } } }),
-      ALL_SCOPES_CALLER,
+      YOLO_KEY_CALLER,
       'post-1',
       { status: 'video_awaiting_approval', uploadId: 'upload-1' },
     );
@@ -1094,12 +1070,100 @@ describe('pipeline error branches', () => {
       userId: 'user-1',
       isApiKey: true,
       keyId: null,
-      grants: [{ personaId: 'persona-1', scopes: ['scripts:create', 'videos:upload', 'approve', 'schedule', 'publish'] }],
-      legacyScopes: null,
+      personaIds: ['persona-1'],
+      approvalMode: 'yolo',
     };
     const result = await updatePipelinePost(makeSupabase(tables()), caller, 'post-1', { status: 'scheduled' });
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.lastMovedByKeyName).toBeNull();
+  });
+});
+
+describe('pipeline persona scope edges', () => {
+  const EMPTY_SCOPE_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: [] };
+  const UNRESTRICTED_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null };
+  const UNRESTRICTED_YOLO_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null, approvalMode: 'yolo' };
+
+  it('answers 403 when a key with an empty persona list creates a post', async () => {
+    const result = await createPipelinePost(makeSupabase(tables()), EMPTY_SCOPE_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+    });
+    expect(result).toEqual({
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access persona persona-1.',
+        code: 'persona_scope_denied',
+        personaId: 'persona-1',
+      },
+    });
+  });
+
+  it('lets an unrestricted key create a post for any persona and records the key', async () => {
+    const log = journal();
+    const result = await createPipelinePost(makeSupabase(tables(), { journal: log }), UNRESTRICTED_CALLER, {
+      personaId: 'persona-1',
+      title: 'Morning routine',
+      description: 'Morning copy',
+    });
+    expect(result.ok).toBe(true);
+    const scheduleInsert = log.inserts.find((entry) => entry.table === 'schedules');
+    expect(scheduleInsert?.values).toMatchObject({ persona_id: 'persona-1' });
+    const postInsert = log.inserts.find((entry) => entry.table === 'scheduled_posts');
+    expect(postInsert?.values).toMatchObject({ created_by_api_key_id: 'key-2' });
+  });
+
+  it('answers 403 when a key with an empty persona list moves a post', async () => {
+    const result = await updatePipelinePost(
+      makeSupabase(tables([postRow({ pipeline_status: 'prompt', script: null })])),
+      EMPTY_SCOPE_CALLER,
+      'post-1',
+      { status: 'script_awaiting_approval', script: 'Hello.' },
+    );
+    expect(result).toEqual({
+      ok: false,
+      failure: {
+        status: 403,
+        error: 'This API key cannot access persona persona-1.',
+        code: 'persona_scope_denied',
+        personaId: 'persona-1',
+      },
+    });
+  });
+
+  it('lists every persona for an unrestricted key', async () => {
+    const store = tables([
+      postRow({ id: 'post-1', schedule_id: 'sched-1' }),
+      postRow({ id: 'post-2', schedule_id: 'sched-2', media_kind: null, media_ref: null, media_content_type: null }),
+    ]);
+    const result = await listPipelinePosts(makeSupabase(store), UNRESTRICTED_CALLER, {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.posts.map((post) => post.id)).toEqual(['post-1', 'post-2']);
+  });
+
+  it('holds publish-now for an unrestricted approval key', async () => {
+    const store = tables();
+    const result = await updatePipelinePost(makeSupabase(store), UNRESTRICTED_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.status).toBe('awaiting_approval');
+  });
+
+  it('schedules straight to ready for an unrestricted yolo key', async () => {
+    const store = tables();
+    const result = await updatePipelinePost(makeSupabase(store), UNRESTRICTED_YOLO_CALLER, 'post-1', {
+      status: 'scheduled',
+    });
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.status).toBe('ready');
+    expect(store.scheduled_posts[0]?.status).toBe('ready');
   });
 });

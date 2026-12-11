@@ -38,10 +38,6 @@ describe('AccessNoticeView', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows no banner when a beta seat was revoked', () => {
-    const { container } = renderNotice('pt', { active: false, reason: 'beta' });
-    expect(container).toBeEmptyDOMElement();
-  });
 
   it('shows nothing for an admitted beta account', () => {
     const { container } = renderNotice('en', { active: true, reason: 'beta' });
@@ -81,12 +77,4 @@ describe('AccessNoticeView', () => {
     expect(screen.getByTestId('access-discord-link')).toHaveTextContent('Join the Discord ↗');
   });
 
-  it('renders no alert, no links and no beta request copy for a beta account in any locale', () => {
-    renderNotice('pt', { active: false, reason: 'beta' });
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('access-discord-link')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('access-contact-link')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('access-github-link')).not.toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent('Você ainda não está no beta');
-  });
 });

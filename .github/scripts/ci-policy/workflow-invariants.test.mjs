@@ -132,25 +132,54 @@ describe('path-based job gating in ci.yml', () => {
 
   it('fails the UI coverage gate when UI files changed but cypress was skipped', () => {
     const block = jobBlock(ci, 'ui-coverage-gates');
-    assert.match(block, /needs: \[web, cypress\]/);
+    assert.match(block, /needs: \[web, cypress, ui-mutation\]/);
     assert.ok(block.includes('NEEDS_CYPRESS_RESULT: ${{ needs.cypress.result }}'));
     assert.match(block, /-n "\$\{STEPS_DETECT_OUTPUTS_FILES\}" && "\$\{NEEDS_CYPRESS_RESULT\}" == "skipped"/);
     assert.ok(block.includes('UI files changed but the cypress job was skipped'));
   });
 
-  it('grants the Cypress screenshot publisher pull-requests write for the PR comment', () => {
-    const block = jobBlock(ci, 'publish-cypress-screenshots');
-    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: read\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
-    assert.ok(!block.includes('issues: write'), 'PR comments need pull-requests: write; issues: write returns 403');
+  it('starts Stryker at minute zero and keeps ui-coverage-gates as the aggregator', () => {
+    const mutation = jobBlock(ci, 'ui-mutation');
+    assert.ok(!mutation.includes('needs:'), 'ui-mutation must not wait for web or cypress');
+    assert.ok(mutation.includes('Run Stryker on changed UI files'));
+    assert.ok(mutation.includes('stryker-inc-ui-gates-pr-'));
+    const gates = jobBlock(ci, 'ui-coverage-gates');
+    assert.ok(!gates.includes('stryker run'), 'the aggregator must not run Stryker serially');
+    assert.ok(gates.includes('NEEDS_UI_MUTATION_RESULT: ${{ needs.ui-mutation.result }}'));
+    assert.ok(gates.includes('coverage-mutation'));
+  });
+
+  it('keeps contents write out of the pull-request-controlled CI workflow', () => {
+    assert.ok(!ci.includes('contents: write'), 'ci.yml runs from the PR merge commit, so its token must not write contents');
+    assert.ok(!ci.includes('publish-cypress-screenshots'), 'the screenshot publisher must not be a ci.yml job');
+  });
+
+  it('runs the screenshot publisher from a workflow_run workflow on the default branch', () => {
+    const publisher = workflows.find((workflow) => workflow.file === 'cypress-screenshots.yml');
+    assert.notEqual(publisher, undefined, 'cypress-screenshots.yml workflow missing');
+    assert.match(publisher.text, /workflow_run:\n {4}workflows: \[CI\]\n {4}types: \[completed\]/);
+    assert.match(publisher.text, /^concurrency:\n {2}group: cypress-screenshots\n {2}cancel-in-progress: false\n {2}queue: max$/m, 'publishers from different PRs share the ui-diff-assets branch, so they must serialize globally and queue instead of cancelling each other');
+    assert.match(publisher.text, /^ {4}timeout-minutes: 20$/m, 'conflict backoff (up to 120s per gallery) plus artifact downloads and uploads need more than the old 10-minute budget, or the job dies before writing the fallback section');
+    const block = jobBlock(publisher.text, 'publish-cypress-screenshots');
+    assert.match(block, /^ {4}permissions:\n(?: {6}#.*\n)* {6}actions: read\n {6}contents: write\n(?: {6}#.*\n)* {6}pull-requests: write\n/m);
+    assert.ok(!block.includes('issues: write'), 'PR body edits need pull-requests: write; issues: write returns 403');
+    assert.ok(!block.includes('ref:'), 'the publisher must check out the default branch, never PR code');
+    assert.match(block, /node \.github\/scripts\/cypress-ui-screenshots\/comment\.mjs/);
   });
 
   it('uploads cypress coverage from the job the UI coverage gate waits for', () => {
     const cypress = jobBlock(ci, 'cypress');
-    assert.ok(cypress.includes('name: coverage-cypress'), 'the cypress job must upload coverage-cypress');
-    assert.ok(!jobBlock(ci, 'publish-cypress-screenshots').includes('name: coverage-cypress'), 'the publisher starts after the gate may run');
+    const upload = /- name: Upload Cypress coverage for UI gates\n([\s\S]*?)(?=\n {6}- name:|\s*$)/.exec(cypress);
+    assert.notEqual(upload, null, 'the cypress job must upload coverage for the UI gates');
+    assert.ok(upload[1].includes('if: always()'), 'a failed cypress run must still upload its coverage');
+    assert.ok(upload[1].includes('name: coverage-cypress'), 'the cypress job must upload coverage-cypress');
+    assert.ok(upload[1].includes('path: apps/web/coverage/lcov.info'), 'the upload must carry the cypress lcov report');
+    const publisher = workflows.find((workflow) => workflow.file === 'cypress-screenshots.yml');
+    assert.notEqual(publisher, undefined, 'cypress-screenshots.yml workflow missing');
+    assert.ok(!jobBlock(publisher.text, 'publish-cypress-screenshots').includes('coverage-cypress'), 'the publisher runs after CI completes, so the gate cannot wait for it');
     const gate = jobBlock(ci, 'ui-coverage-gates');
-    assert.match(gate, /needs: \[web, cypress\]/);
-    assert.ok(gate.includes('coverage-cypress'));
+    assert.match(gate, /needs: \[[^\]]*\bcypress\b[^\]]*\]/, 'the gate must wait for the job that uploads coverage-cypress');
+    assert.ok(gate.includes('-n coverage-cypress'), 'the gate must download coverage-cypress');
   });
 
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {

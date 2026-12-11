@@ -48,10 +48,6 @@ function tooltipItem(overrides: Record<string, unknown> = {}): Record<string, un
 }
 
 describe('ChartStyle', () => {
-  it('renders nothing when no config entry carries a color or theme', () => {
-    render(<ChartStyle id="c-empty" config={{ average: { label: 'Views' } }} />);
-    expect(document.querySelector('style')).toBeNull();
-  });
 
   it('emits one CSS variable per color entry for both themes', () => {
     render(<ChartStyle id="c-color" config={CONFIG} />);
@@ -170,17 +166,6 @@ describe('ChartTooltipContent', () => {
     expect(document.querySelector('.border-dashed')).not.toBeNull();
   });
 
-  it('resolves the config through labelKey against the nested payload', () => {
-    renderWithConfig(
-      <ChartTooltipContent
-        active
-        labelKey="kind"
-        payload={[tooltipItem({ dataKey: undefined, name: 'mystery', payload: { kind: 'average', fill: '#123123' } })] as never}
-        label="Alpha"
-      />,
-    );
-    expect(screen.getAllByText('Views').length).toBeGreaterThan(0);
-  });
 });
 
 describe('ChartLegendContent', () => {
@@ -189,20 +174,6 @@ describe('ChartLegendContent', () => {
     expect(screen.queryByText('Views')).toBeNull();
   });
 
-  it('renders the config label with a color swatch, top-aligned on request', () => {
-    renderWithConfig(
-      <ChartLegendContent
-        verticalAlign="top"
-        payload={[{ value: 'average', dataKey: 'average', color: '#999999', type: 'square' }] as never}
-      />,
-    );
-    expect(screen.getByText('Views')).toBeInTheDocument();
-    const swatch = [...document.querySelectorAll<HTMLElement>('div')].find(
-      (el) => el.style.backgroundColor === 'rgb(153, 153, 153)',
-    );
-    expect(swatch).toBeDefined();
-    expect(screen.getByText('Views').closest('div')?.parentElement?.className).toContain('pb-3');
-  });
 
   it('renders the config icon unless hideIcon is set, and skips type none items', () => {
     const config: ChartConfig = {

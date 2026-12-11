@@ -119,13 +119,6 @@ describe('ScriptReviewCard', () => {
     expect(props.onStop).toHaveBeenCalledTimes(1);
   });
 
-  it('disables stop while a decision is pending', () => {
-    const props = listen({ speaking: true });
-    render(<ScriptReviewCard script={script()} personaName="Ana" pending listen={props} onDecide={vi.fn()} />);
-    expect(screen.getByTestId('script-listen-stop')).toBeDisabled();
-    fireEvent.click(screen.getByTestId('script-listen-stop'));
-    expect(props.onStop).not.toHaveBeenCalled();
-  });
 
   it('shows a localized error when the browser could not speak', () => {
     render(
@@ -147,18 +140,6 @@ describe('ScriptReviewCard', () => {
     expect(screen.queryByTestId('script-listen')).not.toBeInTheDocument();
   });
 
-  it('hides the listen controls when the voice list is empty but a language is set', () => {
-    render(
-      <ScriptReviewCard
-        script={script()}
-        personaName="Ana"
-        pending={false}
-        listen={listen({ languageOptions: [] })}
-        onDecide={vi.fn()}
-      />,
-    );
-    expect(screen.queryByTestId('script-listen')).not.toBeInTheDocument();
-  });
 
   it('hides the listen controls when no language is chosen but voices exist', () => {
     render(

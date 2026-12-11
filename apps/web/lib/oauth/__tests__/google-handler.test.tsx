@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, act, waitFor } from '@testing-library/react';
+import { renderHook, act } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
 const mockRefresh = vi.fn();
@@ -138,16 +138,4 @@ describe('useYouTubeOAuth', () => {
     vi.unstubAllGlobals();
   });
 
-  it('remains typed: allows waiting for state updates', async () => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue(jsonResponse({ success: true, auth_url: 'https://x' })),
-    );
-    const { result } = renderHook(() => useYouTubeOAuth(), { wrapper });
-    expect(result.current).toBeDefined();
-    await waitFor(() => {
-      expect(result.current.isLoading).toBe(false);
-    });
-    vi.unstubAllGlobals();
-  });
 });

@@ -26,6 +26,7 @@ import {
   cancelSchedule as cancelScheduleContract,
   deleteSlot as deleteSlotContract,
   retrySlot as retrySlotContract,
+  replaceSlotMedia as replaceSlotMediaContract,
   getSlot as getSlotContract,
   listPosts as listPostsContract,
   listSchedules as listSchedulesContract,
@@ -227,6 +228,9 @@ export class PostEngineerClient {
     if (title === undefined && firstComment === undefined) {
       throw new Error('Provide title, firstComment or both.');
     }
+    if (firstComment !== undefined && firstComment.trim() === '') {
+      throw new Error('firstComment cannot be cleared through this tool: pass a non-empty replacement.');
+    }
     const raw = await this.request(
       `/api/schedule/slots/${encodeURIComponent(slotId)}`,
       {
@@ -234,7 +238,7 @@ export class PostEngineerClient {
         headers: this.getHeaders(),
         body: JSON.stringify({
           ...(title === undefined ? {} : { title: requireTitle(title) }),
-          ...(firstComment === undefined ? {} : { firstComment: firstComment.trim() === '' ? null : firstComment.trim() }),
+          ...(firstComment === undefined ? {} : { firstComment: firstComment.trim() }),
         }),
       },
       'update slot title'
@@ -258,6 +262,22 @@ export class PostEngineerClient {
       'retry slot'
     );
     return parseContractResponse(retrySlotContract, raw);
+  }
+
+  async replaceSlotMedia(
+    slotId: string,
+    uploadId: string
+  ): Promise<ResponseOf<typeof replaceSlotMediaContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/replace-media`,
+      {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ uploadId }),
+      },
+      'replace slot media'
+    );
+    return parseContractResponse(replaceSlotMediaContract, raw);
   }
 
   async getPersonaDeletePreview(personaId: string): Promise<ResponseOf<typeof getPersonaDeletePreviewContract>> {

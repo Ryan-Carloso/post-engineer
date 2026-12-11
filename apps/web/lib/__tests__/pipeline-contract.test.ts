@@ -3,43 +3,43 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import {
+  isPipelineStatus,
+  PIPELINE_LIFECYCLE,
   PIPELINE_SCRIPT_MAX,
-  PIPELINE_SCOPES,
   PIPELINE_STATUSES,
   pipelineColumn,
+  pipelineStatusMove,
   resolvePublishInstant,
-  scopesForStatusMove,
 } from '@/lib/pipeline-contract';
-import { missingScope, parsePersonaGrants } from '@/lib/pipeline-permissions';
 
 const root = findRepoRoot(import.meta.url);
 const migration = readFileSync(join(root, 'supabase/migrations/105_pipeline-persona-permissions.sql'), 'utf8');
+const scopeMigration = readFileSync(join(root, 'supabase/migrations/117_api-key-persona-scope-only.sql'), 'utf8');
 
 describe('pipeline status moves', () => {
-  it('lets a script scope attach a script and records a failure', () => {
-    expect(scopesForStatusMove('prompt', 'script_awaiting_approval', false)).toEqual(['scripts:create']);
-    expect(scopesForStatusMove('prompt', 'prompt_failed', false)).toEqual(['scripts:create']);
+  it('lets any caller with the persona reach the script stage', () => {
+    expect(pipelineStatusMove('prompt', 'script_awaiting_approval')).toBe('allowed');
+    expect(pipelineStatusMove('prompt', 'prompt_failed')).toBe('allowed');
   });
 
-  it('keeps a post in the approval column when approve is missing', () => {
-    expect(scopesForStatusMove('script_awaiting_approval', 'video_generating', false)).toEqual(['approve']);
-    expect(scopesForStatusMove('video_awaiting_approval', 'scheduled', false)).toEqual(['approve', 'schedule']);
-  });
-
-  it('publishes now only with approve and publish scopes', () => {
-    expect(scopesForStatusMove('video_awaiting_approval', 'scheduled', true)).toEqual(['approve', 'publish']);
+  it('lets any caller with the persona approve, upload and schedule', () => {
+    expect(pipelineStatusMove('script_awaiting_approval', 'video_generating')).toBe('allowed');
+    expect(pipelineStatusMove('video_generating', 'video_awaiting_approval')).toBe('allowed');
+    expect(pipelineStatusMove('video_awaiting_approval', 'scheduled')).toBe('allowed');
   });
 
   it('lets only the owner reject, and retry returns to prompt', () => {
-    expect(scopesForStatusMove('script_awaiting_approval', 'rejected', false)).toBe('session');
-    expect(scopesForStatusMove('video_awaiting_approval', 'rejected', false)).toBe('session');
-    expect(scopesForStatusMove('prompt_failed', 'prompt', false)).toEqual(['scripts:create']);
-    expect(scopesForStatusMove('rejected', 'prompt', false)).toEqual(['scripts:create']);
+    expect(pipelineStatusMove('script_awaiting_approval', 'rejected')).toBe('owner');
+    expect(pipelineStatusMove('video_awaiting_approval', 'rejected')).toBe('owner');
+    expect(pipelineStatusMove('prompt_failed', 'prompt')).toBe('allowed');
+    expect(pipelineStatusMove('rejected', 'prompt')).toBe('allowed');
   });
 
-  it('refuses a jump that skips a stage', () => {
-    expect(scopesForStatusMove('prompt', 'scheduled', false)).toBeNull();
-    expect(scopesForStatusMove('prompt', 'video_awaiting_approval', false)).toBeNull();
+  it('refuses a jump that skips a stage or changes nothing', () => {
+    expect(pipelineStatusMove('prompt', 'scheduled')).toBeNull();
+    expect(pipelineStatusMove('prompt', 'video_awaiting_approval')).toBeNull();
+    expect(pipelineStatusMove('prompt', 'prompt')).toBeNull();
+    expect(pipelineStatusMove('prompt', 'rejected')).toBeNull();
   });
 
   it('groups the four kanban columns', () => {
@@ -47,6 +47,29 @@ describe('pipeline status moves', () => {
     expect(pipelineColumn('script_awaiting_approval')).toBe('script');
     expect(pipelineColumn('video_generating')).toBe('video');
     expect(pipelineColumn('scheduled')).toBe('scheduled');
+  });
+
+  it('groups every status into a known column', () => {
+    for (const status of PIPELINE_STATUSES) {
+      expect(['prompt', 'script', 'video', 'scheduled']).toContain(pipelineColumn(status));
+    }
+    expect(pipelineColumn('rejected')).toBe('prompt');
+    expect(pipelineColumn('video_awaiting_approval')).toBe('video');
+  });
+
+  it('accepts only known pipeline statuses', () => {
+    expect(isPipelineStatus('scheduled')).toBe(true);
+    expect(isPipelineStatus('video_generating')).toBe(true);
+    expect(isPipelineStatus('done')).toBe(false);
+    expect(isPipelineStatus(null)).toBe(false);
+    expect(isPipelineStatus(7)).toBe(false);
+  });
+
+  it('refuses sideways moves between the approval columns', () => {
+    expect(pipelineStatusMove('script_awaiting_approval', 'scheduled')).toBeNull();
+    expect(pipelineStatusMove('video_generating', 'scheduled')).toBeNull();
+    expect(pipelineStatusMove('scheduled', 'video_awaiting_approval')).toBeNull();
+    expect(pipelineStatusMove('scheduled', 'rejected')).toBeNull();
   });
 });
 
@@ -78,31 +101,36 @@ describe('resolvePublishInstant', () => {
   });
 });
 
-describe('persona grants', () => {
-  it('rejects an unknown scope and a repeated persona', () => {
-    expect(parsePersonaGrants([{ personaId: '11111111-1111-4111-8111-111111111111', scopes: ['nope'] }]).ok).toBe(false);
-    const id = '11111111-1111-4111-8111-111111111111';
-    expect(parsePersonaGrants([{ personaId: id, scopes: [] }, { personaId: id, scopes: [] }]).ok).toBe(false);
-  });
-
-  it('reports the missing scope for a persona the key cannot use', () => {
-    const id = '11111111-1111-4111-8111-111111111111';
-    expect(missingScope([{ personaId: id, scopes: ['scripts:create'] }], id, 'approve')).toBe(true);
-    expect(missingScope([{ personaId: id, scopes: ['approve'] }], id, 'approve')).toBe(false);
-    expect(missingScope([], id, 'scripts:create')).toBe(true);
-  });
-});
-
 describe('pipeline migration', () => {
-  it('stores the stage columns and the permission table', () => {
-    expect(migration).toContain('api_key_persona_permissions');
+  it('stores the stage columns and every pipeline status', () => {
     expect(migration).toContain('pipeline_status');
     expect(migration).toContain('created_by_api_key_id');
     expect(migration).toContain('updated_by_api_key_id');
     for (const status of PIPELINE_STATUSES) expect(migration).toContain(`'${status}'`);
-    for (const scope of PIPELINE_SCOPES) expect(migration).toContain(`'${scope}'`);
     expect(migration).toContain(String(PIPELINE_SCRIPT_MAX));
     expect(migration).toContain('enable row level security');
-    expect(migration).toContain('revoke all on table public.api_key_persona_permissions from anon, authenticated');
+  });
+
+  it('replaces per-persona permissions with persona ids and one key mode', () => {
+    expect(scopeMigration).toContain('drop table if exists public.api_key_persona_permissions');
+    expect(scopeMigration).toContain('persona_ids');
+    expect(scopeMigration).not.toContain('create table');
+  });
+});
+
+describe('pipeline lifecycle and permission rules agree', () => {
+  it('restricts exactly the two rejection moves to the owner', () => {
+    const restricted = PIPELINE_LIFECYCLE.transitions()
+      .map(({ from, to }) => ({ from, to, rule: pipelineStatusMove(from, to) }))
+      .filter(({ rule }) => rule !== 'allowed');
+    expect(restricted).toEqual([
+      { from: 'script_awaiting_approval', to: 'rejected', rule: 'owner' },
+      { from: 'video_awaiting_approval', to: 'rejected', rule: 'owner' },
+    ]);
+  });
+
+  it('ends at scheduled', () => {
+    expect(PIPELINE_LIFECYCLE.isTerminal('scheduled')).toBe(true);
+    expect(PIPELINE_LIFECYCLE.nextStates('scheduled')).toEqual([]);
   });
 });

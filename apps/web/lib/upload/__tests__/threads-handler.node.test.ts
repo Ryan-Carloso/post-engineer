@@ -7,6 +7,10 @@ vi.mock('@/lib/upload/publish-media', () => ({
   uploadPublishMedia: vi.fn(async () => 'https://s.example/signed.mp4'),
   presignPublishMedia: vi.fn(async () => 'https://s.example/archive.mp4'),
   cleanupPublishMedia: vi.fn(async () => 0),
+  PUBLISH_MEDIA_URL_TTL_SECONDS: 3600,
+}));
+vi.mock('@/lib/videos/upload-storage', () => ({
+  signStoredObjectReadUrl: vi.fn(async () => 'https://s.example/direct.mp4'),
 }));
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), info: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
@@ -22,6 +26,7 @@ import { logger } from '@/lib/logger';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
+import { signStoredObjectReadUrl } from '@/lib/videos/upload-storage';
 import { publishThreadsMedia } from '@/lib/threads';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 import { postThreadsFirstComment } from '@/lib/first-comment/threads';
@@ -48,6 +53,20 @@ beforeEach(() => {
 });
 
 describe('handleThreadsUpload', () => {
+  it('publishes by presigning the stored object directly, without storing a copy', async () => {
+    const fd = new FormData();
+    fd.append('caption', 'my post');
+    fd.append('threadsAccountIds', '42');
+    fd.append('storedMediaPath', 'user-1/direct-uploads/up-1.mp4');
+    fd.append('storedMediaBucket', 'videos');
+    fd.append('storedMediaKind', 'video');
+    const result = await handleThreadsUpload(fd, 'user-1');
+    expect(result.success).toBe(true);
+    expect(signStoredObjectReadUrl).toHaveBeenCalledWith('videos', 'user-1/direct-uploads/up-1.mp4', expect.any(Number));
+    expect(uploadPublishMedia).not.toHaveBeenCalled();
+    expect(vi.mocked(publishThreadsMedia).mock.calls[0][0].media).toEqual({ kind: 'video', url: 'https://s.example/direct.mp4' });
+  });
+
   it.each([
     ['JPEG', new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 0x10]), 'image/jpeg', 'jpg'],
     ['PNG', new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]), 'image/png', 'png'],

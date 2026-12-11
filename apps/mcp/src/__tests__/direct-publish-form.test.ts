@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { buildDirectPublishForm, requireDirectPublishFields } from '../direct-publish-form.js';
 
+const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
 const video = new Blob(['bytes'], { type: 'video/mp4' });
 
 describe('requireDirectPublishFields', () => {
@@ -8,6 +9,8 @@ describe('requireDirectPublishFields', () => {
     expect(
       requireDirectPublishFields({
         provider: 'youtube',
+        personaId: PERSONA_ID,
+        firstComment: 'First!',
         videoPath: 'clip.mp4',
         accountIds: ['chan-1'],
         title: 'T',
@@ -15,10 +18,11 @@ describe('requireDirectPublishFields', () => {
         tags: ['tech'],
         privacyStatus: 'public',
       }),
-    ).toEqual({ title: 'T', description: 'D', tags: ['tech'], privacyStatus: 'public', caption: '', boardId: '', firstComment: '' });
+    ).toEqual({ title: 'T', description: 'D', tags: ['tech'], privacyStatus: 'public', caption: '', boardId: '', firstComment: 'First!' });
     expect(
       requireDirectPublishFields({
         provider: 'rumble',
+        personaId: PERSONA_ID,
         videoPath: 'clip.mp4',
         accountIds: ['chan-1'],
         title: 'T',
@@ -26,12 +30,12 @@ describe('requireDirectPublishFields', () => {
       }),
     ).toEqual({ title: 'T', description: 'D', tags: [], privacyStatus: '', caption: '', boardId: '', firstComment: '' });
     expect(() =>
-      requireDirectPublishFields({ provider: 'youtube', videoPath: 'clip.mp4', accountIds: ['c'], title: 'T', description: 'D' }),
+      requireDirectPublishFields({ provider: 'youtube', personaId: PERSONA_ID, firstComment: 'First!', videoPath: 'clip.mp4', accountIds: ['c'], title: 'T', description: 'D' }),
     ).toThrow(/tags is required for youtube/);
   });
 
   it('fails fast when the rumble title or description is missing or blank', () => {
-    const base = { provider: 'rumble' as const, videoPath: 'clip.mp4', accountIds: ['chan-1'] };
+    const base = { provider: 'rumble' as const, personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['chan-1'] };
     expect(() => requireDirectPublishFields({ ...base, description: 'D' })).toThrow(/title is required for rumble/);
     expect(() => requireDirectPublishFields({ ...base, title: '   ', description: 'D' })).toThrow(/title is required for rumble/);
     expect(() => requireDirectPublishFields({ ...base, title: 'T' })).toThrow(/description is required for rumble/);
@@ -42,15 +46,15 @@ describe('requireDirectPublishFields', () => {
 
   it('requires a caption for the caption providers', () => {
     expect(() =>
-      requireDirectPublishFields({ provider: 'facebook', videoPath: 'clip.mp4', accountIds: ['p'] }),
+      requireDirectPublishFields({ provider: 'facebook', personaId: PERSONA_ID, firstComment: 'First!', videoPath: 'clip.mp4', accountIds: ['p'] }),
     ).toThrow(/caption is required for facebook/);
     expect(
-      requireDirectPublishFields({ provider: 'facebook', videoPath: 'clip.mp4', accountIds: ['p'], caption: ' hi ' }),
-    ).toEqual({ title: '', description: '', tags: [], privacyStatus: '', caption: 'hi', boardId: '', firstComment: '' });
+      requireDirectPublishFields({ provider: 'facebook', personaId: PERSONA_ID, firstComment: 'First!', videoPath: 'clip.mp4', accountIds: ['p'], caption: ' hi ' }),
+    ).toEqual({ title: '', description: '', tags: [], privacyStatus: '', caption: 'hi', boardId: '', firstComment: 'First!' });
   });
 
   it('requires a boardId for pinterest and falls back from description to caption', () => {
-    const base = { provider: 'pinterest' as const, videoPath: 'clip.mp4', accountIds: ['user-9'] };
+    const base = { provider: 'pinterest' as const, personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['user-9'] };
     expect(() => requireDirectPublishFields({ ...base, caption: 'c' })).toThrow(/boardId is required for pinterest/);
     expect(() => requireDirectPublishFields({ ...base, boardId: 'b1' })).toThrow(
       /description or caption is required for pinterest/,
@@ -70,17 +74,42 @@ describe('requireDirectPublishFields', () => {
   });
 });
 
+describe('requireDirectPublishFields persona and first comment', () => {
+  it('rejects a missing persona and a missing comment on a comment network', () => {
+    expect(() =>
+      requireDirectPublishFields({
+        provider: 'instagram',
+        personaId: ' ',
+        firstComment: 'First!',
+        videoPath: 'clip.mp4',
+        accountIds: ['ig-1'],
+        caption: 'hi',
+      }),
+    ).toThrow(/personaId is required/);
+    expect(() =>
+      requireDirectPublishFields({
+        provider: 'instagram',
+        personaId: PERSONA_ID,
+        videoPath: 'clip.mp4',
+        accountIds: ['ig-1'],
+        caption: 'hi',
+      }),
+    ).toThrow(/firstComment is required/);
+  });
+});
+
 describe('buildDirectPublishForm', () => {
   it('sends title + description (no caption) to rumbleAccountIds for rumble', () => {
     const fields = requireDirectPublishFields({
       provider: 'rumble',
+        personaId: PERSONA_ID,
       videoPath: 'clip.mp4',
       accountIds: ['chan-1', 'chan-2'],
       title: 'T',
       description: 'D',
     });
     const form = buildDirectPublishForm(
-      { provider: 'rumble', videoPath: 'clip.mp4', accountIds: ['chan-1', 'chan-2'], title: 'T', description: 'D' },
+      { provider: 'rumble', personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['chan-1', 'chan-2'], title: 'T', description: 'D' },
       fields,
       video,
       'clip.mp4',
@@ -96,6 +125,7 @@ describe('buildDirectPublishForm', () => {
   it('sends title, description and boardId to pinterestAccountIds for pinterest', () => {
     const fields = requireDirectPublishFields({
       provider: 'pinterest',
+        personaId: PERSONA_ID,
       videoPath: 'clip.mp4',
       accountIds: ['user-9'],
       caption: 'pin text',
@@ -103,7 +133,7 @@ describe('buildDirectPublishForm', () => {
       firstComment: '',
     });
     const form = buildDirectPublishForm(
-      { provider: 'pinterest', videoPath: 'clip.mp4', accountIds: ['user-9'], caption: 'pin text', boardId: 'b1' },
+      { provider: 'pinterest', personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['user-9'], caption: 'pin text', boardId: 'b1' },
       fields,
       video,
       'clip.mp4',
@@ -118,11 +148,12 @@ describe('buildDirectPublishForm', () => {
 
   it('sends title + description to fanvueAccountIds for fanvue', () => {
     expect(() =>
-      requireDirectPublishFields({ provider: 'fanvue', videoPath: 'clip.mp4', accountIds: ['fan-1'] }),
+      requireDirectPublishFields({ provider: 'fanvue', personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['fan-1'] }),
     ).toThrow(/title is required for fanvue/);
     expect(() =>
       requireDirectPublishFields({
         provider: 'fanvue',
+        personaId: PERSONA_ID,
         videoPath: 'clip.mp4',
         accountIds: ['fan-1'],
         title: 'Fan post',
@@ -130,13 +161,14 @@ describe('buildDirectPublishForm', () => {
     ).toThrow(/description is required for fanvue/);
     const fields = requireDirectPublishFields({
       provider: 'fanvue',
+        personaId: PERSONA_ID,
       videoPath: 'clip.mp4',
       accountIds: ['fan-1'],
       title: ' Fan post ',
       description: ' hello fanvue ',
     });
     const form = buildDirectPublishForm(
-      { provider: 'fanvue', videoPath: 'clip.mp4', accountIds: ['fan-1'], title: 'Fan post', description: 'hello fanvue' },
+      { provider: 'fanvue', personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['fan-1'], title: 'Fan post', description: 'hello fanvue' },
       fields,
       video,
       'clip.mp4',
@@ -152,6 +184,8 @@ describe('buildDirectPublishForm', () => {
   it('keeps the youtube tags/privacyStatus shape and the instagram file + caption shape', () => {
     const ytFields = requireDirectPublishFields({
       provider: 'youtube',
+        personaId: PERSONA_ID,
+        firstComment: 'First!',
       videoPath: 'clip.mp4',
       accountIds: ['c'],
       title: 'T',
@@ -160,7 +194,7 @@ describe('buildDirectPublishForm', () => {
       privacyStatus: 'public',
     });
     const yt = buildDirectPublishForm(
-      { provider: 'youtube', videoPath: 'clip.mp4', accountIds: ['c'], title: 'T', description: 'D', tags: ['a', 'b'], privacyStatus: 'public' },
+      { provider: 'youtube', personaId: PERSONA_ID, firstComment: 'First!', videoPath: 'clip.mp4', accountIds: ['c'], title: 'T', description: 'D', tags: ['a', 'b'], privacyStatus: 'public' },
       ytFields,
       video,
       'clip.mp4',
@@ -171,12 +205,14 @@ describe('buildDirectPublishForm', () => {
 
     const igFields = requireDirectPublishFields({
       provider: 'instagram',
+        personaId: PERSONA_ID,
+        firstComment: 'First!',
       videoPath: 'clip.mp4',
       accountIds: ['ig-1'],
       caption: 'hi',
     });
     const ig = buildDirectPublishForm(
-      { provider: 'instagram', videoPath: 'clip.mp4', accountIds: ['ig-1'], caption: 'hi' },
+      { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', videoPath: 'clip.mp4', accountIds: ['ig-1'], caption: 'hi' },
       igFields,
       video,
       'clip.mp4',
@@ -189,6 +225,7 @@ describe('buildDirectPublishForm', () => {
   it('sends the idempotency key as the publish scope key', () => {
     const fields = requireDirectPublishFields({
       provider: 'fanvue',
+        personaId: PERSONA_ID,
       videoPath: 'clip.mp4',
       accountIds: ['fan-1'],
       title: 'T',
@@ -197,6 +234,7 @@ describe('buildDirectPublishForm', () => {
     const form = buildDirectPublishForm(
       {
         provider: 'fanvue',
+        personaId: PERSONA_ID,
         videoPath: 'clip.mp4',
         accountIds: ['fan-1'],
         title: 'T',
@@ -213,19 +251,20 @@ describe('buildDirectPublishForm', () => {
   it('mints a direct scope key when no idempotency key is given', () => {
     const fields = requireDirectPublishFields({
       provider: 'fanvue',
+        personaId: PERSONA_ID,
       videoPath: 'clip.mp4',
       accountIds: ['fan-1'],
       title: 'T',
       description: 'D',
     });
     const first = buildDirectPublishForm(
-      { provider: 'fanvue', videoPath: 'clip.mp4', accountIds: ['fan-1'], title: 'T', description: 'D' },
+      { provider: 'fanvue', personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['fan-1'], title: 'T', description: 'D' },
       fields,
       video,
       'clip.mp4',
     );
     const second = buildDirectPublishForm(
-      { provider: 'fanvue', videoPath: 'clip.mp4', accountIds: ['fan-1'], title: 'T', description: 'D' },
+      { provider: 'fanvue', personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['fan-1'], title: 'T', description: 'D' },
       fields,
       video,
       'clip.mp4',
@@ -237,7 +276,7 @@ describe('buildDirectPublishForm', () => {
 });
 
 describe('first comment in the direct publish form', () => {
-  const base = { videoPath: 'clip.mp4', accountIds: ['a-1'], caption: 'hi', title: 'T', description: 'D' };
+  const base = { personaId: PERSONA_ID, videoPath: 'clip.mp4', accountIds: ['a-1'], caption: 'hi', title: 'T', description: 'D' };
 
   function formFor(provider: 'youtube' | 'instagram' | 'bluesky' | 'telegram' | 'pinterest' | 'rumble', firstComment?: string) {
     const input = {
@@ -259,8 +298,9 @@ describe('first comment in the direct publish form', () => {
     expect(formFor(provider, 'Link in bio').has('firstComment')).toBe(false);
   });
 
-  it('sends no field without a comment or with a blank one', () => {
-    expect(formFor('instagram').has('firstComment')).toBe(false);
-    expect(formFor('instagram', '   ').has('firstComment')).toBe(false);
+  it('rejects a missing or blank comment on a comment network', () => {
+    expect(() => formFor('instagram')).toThrow(/firstComment is required/);
+    expect(() => formFor('instagram', '   ')).toThrow(/firstComment is required/);
+    expect(formFor('pinterest').has('firstComment')).toBe(false);
   });
 });

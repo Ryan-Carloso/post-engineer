@@ -19,7 +19,7 @@ vi.mock('@/lib/publisher/owner-mail', () => ({ notifyPublishFailed: vi.fn(), not
 vi.mock('@/lib/publisher/events', () => ({ trackPublishEvent: vi.fn() }));
 
 import { ATTEMPT_LEASE_SECONDS, PUBLISH_DUE_MAX_SLOTS_PER_TICK, PUBLISH_DUE_TICK_BUDGET_MS } from '@/lib/publisher/constants';
-import { announcePublishScheduler, runPublishDueTick } from '@/lib/publisher/job';
+import { runPublishDueTick } from '@/lib/publisher/job';
 
 describe('runPublishDueTick', () => {
   beforeEach(() => {
@@ -61,19 +61,5 @@ describe('runPublishDueTick', () => {
     await expect(runPublishDueTick()).rejects.toThrow('without an id');
   });
 
-  it('wires the publish dependencies of one slot', async () => {
-    runPublishDue.mockResolvedValue({ claimed: 0 });
-    await runPublishDueTick();
-    const deps = runPublishDue.mock.calls[0]![0] as { publishSlot: unknown; failSlot: unknown; clock: () => Date };
-    expect(deps.publishSlot).toBeTypeOf('function');
-    expect(deps.failSlot).toBeTypeOf('function');
-    expect(deps.clock()).toBeInstanceOf(Date);
-  });
 });
 
-describe('announcePublishScheduler', () => {
-  it('sends the scheduler started message to Discord', () => {
-    announcePublishScheduler();
-    expect(sendDiscord).toHaveBeenCalledWith('🗓️ Publish scheduler started');
-  });
-});

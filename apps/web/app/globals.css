@@ -323,6 +323,31 @@ input {
   .skeleton-shimmer { animation: none; }
 }
 
+
+@keyframes published-success-ring {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(1.9, 2.6); opacity: 0; }
+}
+@keyframes published-success-check {
+  0% { transform: scale(0) rotate(-30deg); opacity: 0; }
+  35% { transform: scale(1.25) rotate(0deg); opacity: 1; }
+  55% { transform: scale(1); }
+  85% { transform: scale(1); opacity: 1; }
+  100% { transform: scale(0.8); opacity: 0; }
+}
+@keyframes published-success-dot {
+  0% { transform: translateY(0) scale(1); opacity: 1; }
+  100% { transform: translateY(-18px) scale(0.4); opacity: 0; }
+}
+.published-success-ring { animation: published-success-ring 1.1s ease-out 2; }
+.published-success-check { animation: published-success-check 2.4s ease-out forwards; }
+.published-success-dot { animation: published-success-dot 1.2s ease-out 2; }
+@media (prefers-reduced-motion: reduce) {
+  .published-success-ring,
+  .published-success-check,
+  .published-success-dot { animation: none; }
+}
+
 @utility scrollbar-hide {
     -ms-overflow-style: none;
     scrollbar-width: none;

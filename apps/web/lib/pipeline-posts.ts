@@ -14,13 +14,11 @@ import {
   PIPELINE_SCRIPT_MAX,
   PIPELINE_TITLE_MAX,
   isPipelineStatus,
+  pipelineStatusMove,
   resolvePublishInstant,
-  scopesForStatusMove,
-  type PipelineScope,
   type PipelineStatus,
 } from '@/lib/pipeline-contract';
-import type { PersonaGrant } from '@/lib/pipeline-permissions';
-import { missingScope } from '@/lib/pipeline-permissions';
+import { isPersonaAllowed, type ApprovalMode } from '@/lib/api-keys';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
 import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
@@ -32,8 +30,8 @@ export interface PipelineCaller {
   userId: string;
   isApiKey: boolean;
   keyId: string | null;
-  grants: PersonaGrant[] | 'all';
-  legacyScopes: readonly PipelineScope[] | null;
+  personaIds: string[] | null;
+  approvalMode: ApprovalMode;
 }
 
 export interface PipelinePost {
@@ -62,7 +60,7 @@ export interface PipelinePost {
 export type PipelineFailure =
   | { status: 400; error: string }
   | { status: 403; error: string }
-  | { status: 403; error: string; code: 'missing_scope'; personaId: string; scope: PipelineScope }
+  | { status: 403; error: string; code: 'persona_scope_denied'; personaId: string }
   | { status: 404; error: string }
   | { status: 409; error: string }
   | { status: 500; error: string };
@@ -73,26 +71,18 @@ function fail<T>(failure: PipelineFailure): PipelineResult<T> {
   return { ok: false, failure };
 }
 
-function scopeFailure(personaId: string, scope: PipelineScope): PipelineFailure {
+function personaScopeFailure(personaId: string): PipelineFailure {
   return {
     status: 403,
-    error: `Missing scope ${scope} for persona ${personaId}.`,
-    code: 'missing_scope',
+    error: `This API key cannot access persona ${personaId}.`,
+    code: 'persona_scope_denied',
     personaId,
-    scope,
   };
 }
 
-function assertScopes(caller: PipelineCaller, personaId: string, scopes: readonly PipelineScope[]): PipelineFailure | null {
+function assertPersonaAccess(caller: PipelineCaller, personaId: string): PipelineFailure | null {
   if (!caller.isApiKey) return null;
-  for (const scope of scopes) {
-    if (caller.grants === 'all') {
-      if (caller.legacyScopes !== null && !caller.legacyScopes.includes(scope)) return scopeFailure(personaId, scope);
-      continue;
-    }
-    if (missingScope(caller.grants, personaId, scope)) return scopeFailure(personaId, scope);
-  }
-  return null;
+  return isPersonaAllowed(caller.personaIds, personaId) ? null : personaScopeFailure(personaId);
 }
 
 function boundedText(value: unknown, max: number, label: string, required: boolean): { ok: true; value: string | null } | { ok: false; error: string } {
@@ -127,7 +117,7 @@ interface StoredPost {
   thumbnail_upload_id: string | null;
 }
 
-const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready']);
+const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready', 'awaiting_approval']);
 
 const POST_COLUMNS =
   'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';
@@ -167,7 +157,7 @@ export async function createPipelinePost(
   }
   const board = boundedText(input.pinterestBoardId, 100, 'pinterestBoardId', false);
   if (!board.ok) return fail({ status: 400, error: board.error });
-  const denied = assertScopes(caller, input.personaId, ['scripts:create']);
+  const denied = assertPersonaAccess(caller, input.personaId);
   if (denied) return fail(denied);
   const owned = await supabase.from('personas').select('id, name').eq('id', input.personaId).eq('user_id', caller.userId).maybeSingle();
   if (owned.error) {
@@ -290,6 +280,7 @@ async function scheduledPatch(
   current: { row: StoredPost; scheduleRow: Record<string, unknown> },
   publishAt: unknown,
   publishNow: boolean,
+  requiresApproval: boolean,
 ): Promise<PipelineResult<Record<string, unknown>>> {
   const when = resolvePublishInstant(current.row.slot_at, publishAt, publishNow, new Date());
   if (!when.ok) return fail({ status: 400, error: when.error });
@@ -300,7 +291,7 @@ async function scheduledPatch(
     logger.error('[pipeline] scheduled validation failed', error instanceof Error ? error : new Error('validation failed'));
     return fail({ status: 500, error: 'Failed to update the pipeline post.' });
   }
-  return { ok: true, value: { status: 'ready', slot_at: when.value } };
+  return { ok: true, value: { status: requiresApproval ? 'awaiting_approval' : 'ready', slot_at: when.value } };
 }
 
 export async function updatePipelinePost(
@@ -314,15 +305,13 @@ export async function updatePipelinePost(
   const current = loaded.value;
   if (!isPipelineStatus(current.row.pipeline_status)) return fail({ status: 404, error: 'Pipeline post not found.' });
   const publishNow = move.publishNow === true;
-  const rule = scopesForStatusMove(current.row.pipeline_status, move.status, publishNow);
+  const rule = pipelineStatusMove(current.row.pipeline_status, move.status);
   if (rule === null) return fail({ status: 409, error: 'That status change is not allowed.' });
-  if (rule === 'session' && caller.isApiKey) return fail({ status: 403, error: 'Only the account owner can reject a pipeline post.' });
+  if (rule === 'owner' && caller.isApiKey) return fail({ status: 403, error: 'Only the account owner can reject a pipeline post.' });
   const personaId = current.personaId;
   if (personaId === null) return fail({ status: 409, error: 'The pipeline post has no persona.' });
-  if (rule !== 'session') {
-    const denied = assertScopes(caller, personaId, rule);
-    if (denied) return fail(denied);
-  }
+  const denied = assertPersonaAccess(caller, personaId);
+  if (denied) return fail(denied);
   const patch: Record<string, unknown> = { pipeline_status: move.status, updated_at: new Date().toISOString(), updated_by_api_key_id: caller.isApiKey ? caller.keyId : null };
   if (move.status === 'script_awaiting_approval') {
     const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
@@ -357,7 +346,7 @@ export async function updatePipelinePost(
     patch.thumbnail_upload_id = thumbnail.uploadId;
   }
   if (move.status === 'scheduled') {
-    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow);
+    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, caller.approvalMode === 'approval');
     if (!scheduled.ok) return scheduled;
     Object.assign(patch, scheduled.value);
   }
@@ -466,9 +455,7 @@ export async function listPipelinePosts(
     if (!isPipelineStatus(row.pipeline_status)) continue;
     const schedule = schedules.value.get(row.schedule_id);
     const personaId = schedule?.personaId ?? null;
-    if (caller.isApiKey && caller.grants !== 'all') {
-      if (personaId === null || !caller.grants.some((grant) => grant.personaId === personaId)) continue;
-    }
+    if (caller.isApiKey && !isPersonaAllowed(caller.personaIds, personaId ?? '')) continue;
     if (filter.personaId !== undefined && personaId !== filter.personaId) continue;
     const providers = schedule?.providers ?? [];
     if (filter.provider !== undefined && !providers.includes(filter.provider)) continue;

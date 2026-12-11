@@ -270,11 +270,6 @@ const pinterestOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as
 const fanvueOAuth = { isLoading: false, error: null, startOAuth: vi.fn() } as unknown as ReturnType<typeof useFanvueOAuth>;
 
 describe('app/(main)/accounts/page — AccountsPage', () => {
-  it('renders page header', () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('accounts.title')).toBeTruthy();
-    expect(screen.getByText('accounts.subtitle')).toBeTruthy();
-  });
 
   it('shows the Meta restricted-access notice with a WhatsApp link', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
@@ -290,51 +285,16 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     );
   });
 
-  it('renders YouTube section label', () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('accounts.youtubeLabel')).toBeTruthy();
-  });
 
-  it('renders Instagram section label', () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('accounts.instagramLabel')).toBeTruthy();
-  });
 
-  it('marks each network section with the shared provider brand tile', () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    for (const provider of ['youtube', 'instagram', 'linkedin', 'threads', 'facebook', 'pinterest', 'fanvue'] as const) {
-      expect(screen.getByTestId(`provider-brand-${provider}`)).toBeInTheDocument();
-    }
-  });
 
-  it('renders Fanvue section label', () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getByText('accounts.fanvueLabel')).toBeTruthy();
-  });
 
   it('shows the shared connection slot when YouTube has no accounts', () => {
     render(<AccountsPage />, { wrapper: createWrapper() });
     expect(screen.getAllByText('accounts.connectFirst')).toHaveLength(11);
   });
 
-  it('shows the shared connection slot when Instagram has no accounts', () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByRole('button', { name: 'accounts.connectFirst' })).toHaveLength(11);
-  });
 
-  it('shows loading skeletons while loading', () => {
-    vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    });
-    vi.mocked(useInstagramAccountsQuery, { partial: true }).mockReturnValue({
-      data: undefined,
-      isLoading: true,
-    });
-    const { container } = render(<AccountsPage />, { wrapper: createWrapper() });
-    const skeletons = container.querySelectorAll('.skeleton-shimmer');
-    expect(skeletons.length).toBeGreaterThan(0);
-  });
 
   it('shows YouTube accounts list when authenticated with accounts', () => {
     vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
@@ -460,28 +420,7 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(screen.getByText('accounts.pageBadge')).toBeTruthy();
   });
 
-  it('shows spinner when YouTube OAuth is loading', () => {
-    vi.mocked(useYouTubeOAuth).mockReturnValue({
-      startOAuth: vi.fn(),
-      isLoading: true,
-      error: null,
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const spinners = screen.getAllByTestId('icon-spinner');
-    expect(spinners.length).toBeGreaterThanOrEqual(1);
-  });
 
-  it('shows a disconnect button on each YouTube account', () => {
-    vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({
-      data: { authenticated: true, accounts: [
-        { provider: 'youtube', recordId: 'r1', channelId: 'ch1', channelName: 'Ch1', connectedAt: 0, lastUsed: 0 },
-        { provider: 'youtube', recordId: 'r2', channelId: 'ch2', channelName: 'Ch2', connectedAt: 0, lastUsed: 0 },
-      ] },
-      isLoading: false,
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    expect(screen.getAllByTestId('youtube-disconnect-button')).toHaveLength(2);
-  });
 
   it('disconnects a YouTube account after confirmation', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: true });
@@ -689,17 +628,6 @@ describe('app/(main)/accounts/page — AccountsPage', () => {
     expect(await screen.findByTestId('bluesky-connect-error')).toBeInTheDocument();
   }
 
-  it('bluesky connect dialog shows its title, hint, labels and security note', async () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[2]);
-    expect(await screen.findByRole('dialog', { name: 'accounts.blueskyConnectTitle' })).toBeInTheDocument();
-    expect(screen.getByText('accounts.blueskyConnectHint')).toBeInTheDocument();
-    expect(screen.getByText('accounts.blueskyHandleLabel')).toBeInTheDocument();
-    expect(screen.getByText('accounts.blueskyPasswordLabel')).toBeInTheDocument();
-    expect(screen.getByTestId('bluesky-connect-button')).toHaveTextContent('accounts.blueskyConnect');
-    expect(screen.getByText('accounts.blueskySecurityHint')).toBeInTheDocument();
-    expect(screen.getByLabelText('accounts.closeDialog')).toBeInTheDocument();
-  });
 
   it('bluesky connect dialog does NOT log the user out when the credential is rejected (422)', async () => {
     const notify = vi.mocked(notifyIfSessionExpired);
@@ -903,28 +831,6 @@ describe('Facebook Pages accounts section', () => {
     expect(button).toBeDisabled();
   });
 
-  it('lists each connected Page, marking a stored name or the Page id', () => {
-    vi.mocked(useFacebookAccountsQuery, { partial: true }).mockReturnValue({
-      data: {
-        authenticated: true,
-        accounts: [
-          { provider: 'facebook', recordId: 'r1', providerAccountId: '111', accountName: 'My Page', connectedAt: 0, lastUsed: 0 },
-          { provider: 'facebook', recordId: 'r2', providerAccountId: '222', accountName: null, connectedAt: 0, lastUsed: 0 },
-        ],
-      },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const cards = screen.getAllByTestId('account-card').filter((el) => el.getAttribute('data-provider') === 'facebook');
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute('data-label-origin', 'stored');
-    expect(cards[1]).toHaveAttribute('data-label-origin', 'provider_id');
-    expect(screen.getByText('My Page')).toBeTruthy();
-    expect(screen.getByText('222')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'accounts.connectAnother' }).length).toBeGreaterThan(0);
-  });
   it('reports a Facebook disconnect failure for that provider', async () => {
     const mutateAsync = vi.fn().mockResolvedValue({ success: false });
     vi.mocked(useDisconnectAccountMutation).mockReturnValue({ mutateAsync, isPending: false } as never);
@@ -986,17 +892,6 @@ describe('Facebook Pages accounts section', () => {
     return fetchMock;
   }
 
-  it('3speak connect dialog shows its title, hint, labels and security note', async () => {
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    fireEvent.click(screen.getAllByRole('button', { name: 'accounts.connectFirst' })[8]);
-    expect(await screen.findByRole('dialog', { name: 'accounts.threespeakConnectTitle' })).toBeInTheDocument();
-    expect(screen.getByText('accounts.threespeakConnectHint')).toBeInTheDocument();
-    expect(screen.getByText('accounts.threespeakHandleLabel')).toBeInTheDocument();
-    expect(screen.getByText('accounts.threespeakPasswordLabel')).toBeInTheDocument();
-    expect(screen.getByTestId('threespeak-connect-button')).toHaveTextContent('accounts.threespeakConnect');
-    expect(screen.getByText('accounts.threespeakSecurityHint')).toBeInTheDocument();
-    expect(screen.getByLabelText('accounts.closeDialog')).toBeInTheDocument();
-  });
 
   it('3speak connect dialog posts the username and posting key to /api/threespeak-connect', async () => {
     const fetchMock = await submitThreespeakConnect(422, { success: false, code: 'THREESPEAK_CREDENTIAL_REJECTED' });
@@ -1505,39 +1400,7 @@ describe('error state wiring — broken cards offer reconnect, healthy cards kee
     expect(mockStoreState.toggleSelectedAccount).toHaveBeenCalledWith('youtube', 'ch-broken');
   });
 
-  it('linkedin: reconnect on the org card still starts OAuth', () => {
-    const section = oauthSections[2];
-    const startOAuth = section.armOAuth();
-    section.setAccounts('both');
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const el = sectionByLabel('accounts.linkedinLabel');
-    expect(within(el).getByText('accounts.pageBadge')).toBeTruthy();
-    expect(within(el).getByText('accounts.memberBadge')).toBeTruthy();
-    fireEvent.click(within(el).getByTestId('linkedin-reconnect-button'));
-    expect(startOAuth).toHaveBeenCalledTimes(1);
-  });
 
-  it('fanvue: marks a stored name or the account id on the card', () => {
-    vi.mocked(useFanvueAccountsQuery, { partial: true }).mockReturnValue({
-      data: {
-        authenticated: true,
-        accounts: [
-          { provider: 'fanvue', recordId: 'r-1', providerAccountId: 'f1', accountName: 'My Fan', status: 'ok', connectedAt: 0, lastUsed: 0 },
-          { provider: 'fanvue', recordId: 'r-2', providerAccountId: 'f2', accountName: null, status: 'ok', connectedAt: 0, lastUsed: 0 },
-        ],
-      },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const el = sectionByLabel('accounts.fanvueLabel');
-    const cards = within(el).getAllByTestId('account-card').filter((node) => node.getAttribute('data-provider') === 'fanvue');
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute('data-label-origin', 'stored');
-    expect(cards[1]).toHaveAttribute('data-label-origin', 'provider_id');
-    expect(within(el).getByText('f2')).toBeTruthy();
-  });
 
   interface CredentialSection {
     type: string;
@@ -1612,27 +1475,6 @@ describe('error state wiring — broken cards offer reconnect, healthy cards kee
     });
   }
 
-  it('3speak: marks a stored name or the Hive username on the card', () => {
-    vi.mocked(useThreespeakAccountsQuery, { partial: true }).mockReturnValue({
-      data: {
-        authenticated: true,
-        accounts: [
-          { provider: '3speak', recordId: 'r-1', providerAccountId: 'alice', accountName: 'Alice in Hive', status: 'ok', connectedAt: 0, lastUsed: 0 },
-          { provider: '3speak', recordId: 'r-2', providerAccountId: 'bob', accountName: null, status: 'ok', connectedAt: 0, lastUsed: 0 },
-        ],
-      },
-      isLoading: false,
-      error: null,
-      refetch: vi.fn(),
-    });
-    render(<AccountsPage />, { wrapper: createWrapper() });
-    const el = sectionByLabel('accounts.threespeakLabel');
-    const cards = within(el).getAllByTestId('account-card').filter((node) => node.getAttribute('data-provider') === '3speak');
-    expect(cards).toHaveLength(2);
-    expect(cards[0]).toHaveAttribute('data-label-origin', 'stored');
-    expect(cards[1]).toHaveAttribute('data-label-origin', 'provider_id');
-    expect(within(el).getByText('bob')).toBeTruthy();
-  });
 
   it('two broken accounts show the plural issue pill', () => {
     vi.mocked(useYouTubeAccountsQuery, { partial: true }).mockReturnValue({

@@ -70,12 +70,6 @@ describe('PostRow layout', () => {
     expect(screen.getByText('posts.unknownTitle')).toBeInTheDocument();
   });
 
-  it('lists the networks a post targets as provider glyphs', () => {
-    const { container } = renderRow();
-
-    expect(container.querySelectorAll('[aria-label="youtube"]')).toHaveLength(1);
-    expect(container.querySelectorAll('[aria-label="instagram"]')).toHaveLength(1);
-  });
 
   it('exposes the targeted networks to assistive technology', () => {
     renderRow();

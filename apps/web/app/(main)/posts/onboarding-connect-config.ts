@@ -1,0 +1,139 @@
+import type { TranslationKey } from '@/lib/i18n';
+import type { OAuthProvider, SocialProvider } from '@/lib/providers/registry';
+
+export const PROVIDER_DESCRIPTIONS: Record<SocialProvider, TranslationKey> = {
+  youtube: 'accounts.youtubeDescription',
+  instagram: 'accounts.instagramDescription',
+  bluesky: 'accounts.blueskyDescription',
+  linkedin: 'accounts.linkedinDescription',
+  threads: 'accounts.threadsDescription',
+  facebook: 'accounts.facebookDescription',
+  pinterest: 'accounts.pinterestDescription',
+  fanvue: 'accounts.fanvueDescription',
+  '3speak': 'accounts.threespeakDescription',
+  rumble: 'accounts.rumbleDescription',
+  telegram: 'accounts.telegramDescription',
+};
+
+export const ONBOARDING_OAUTH_CONFIG: Record<
+  OAuthProvider,
+  { startUrl: string; popupTitle: string; successType: string; errorType: string; queryKey: readonly string[] }
+> = {
+  youtube: {
+    startUrl: '/api/google-oauth/start',
+    popupTitle: 'YouTube OAuth',
+    successType: 'youtube-oauth-success',
+    errorType: 'youtube-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  instagram: {
+    startUrl: '/api/instagram-auth/start',
+    popupTitle: 'Instagram OAuth',
+    successType: 'instagram-oauth-success',
+    errorType: 'instagram-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  linkedin: {
+    startUrl: '/api/linkedin-auth/start',
+    popupTitle: 'LinkedIn OAuth',
+    successType: 'linkedin-oauth-success',
+    errorType: 'linkedin-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  threads: {
+    startUrl: '/api/threads-auth/start',
+    popupTitle: 'Threads OAuth',
+    successType: 'threads-oauth-success',
+    errorType: 'threads-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  facebook: {
+    startUrl: '/api/facebook-auth/start',
+    popupTitle: 'Facebook OAuth',
+    successType: 'facebook-oauth-success',
+    errorType: 'facebook-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  pinterest: {
+    startUrl: '/api/pinterest-auth/start',
+    popupTitle: 'Pinterest OAuth',
+    successType: 'pinterest-oauth-success',
+    errorType: 'pinterest-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+  fanvue: {
+    startUrl: '/api/fanvue-auth/start',
+    popupTitle: 'Fanvue OAuth',
+    successType: 'fanvue-oauth-success',
+    errorType: 'fanvue-oauth-error',
+    queryKey: ['social-accounts'],
+  },
+};
+
+export type CredentialProvider = Exclude<SocialProvider, OAuthProvider>;
+
+interface CredentialConnectConfig {
+  endpoint: string;
+  handleField: string;
+  passwordField: string;
+  titleKey: TranslationKey;
+  hintKey: TranslationKey;
+  handleLabelKey: TranslationKey;
+  passwordLabelKey: TranslationKey;
+  submitLabelKey: TranslationKey;
+  securityHintKey: TranslationKey;
+  errorKey: TranslationKey;
+  credentialRejectedKey?: TranslationKey;
+}
+
+export const CREDENTIAL_CONFIG: Record<CredentialProvider, CredentialConnectConfig> = {
+  bluesky: {
+    endpoint: '/api/bluesky-connect',
+    handleField: 'handle',
+    passwordField: 'appPassword',
+    titleKey: 'accounts.blueskyConnectTitle',
+    hintKey: 'accounts.blueskyConnectHint',
+    handleLabelKey: 'accounts.blueskyHandleLabel',
+    passwordLabelKey: 'accounts.blueskyPasswordLabel',
+    submitLabelKey: 'accounts.blueskyConnect',
+    securityHintKey: 'accounts.blueskySecurityHint',
+    errorKey: 'accounts.blueskyConnectError',
+  },
+  '3speak': {
+    endpoint: '/api/threespeak-connect',
+    handleField: 'username',
+    passwordField: 'postingKey',
+    titleKey: 'accounts.threespeakConnectTitle',
+    hintKey: 'accounts.threespeakConnectHint',
+    handleLabelKey: 'accounts.threespeakHandleLabel',
+    passwordLabelKey: 'accounts.threespeakPasswordLabel',
+    submitLabelKey: 'accounts.threespeakConnect',
+    securityHintKey: 'accounts.threespeakSecurityHint',
+    errorKey: 'accounts.threespeakConnectError',
+    credentialRejectedKey: 'accounts.threespeakCredentialRejected',
+  },
+  rumble: {
+    endpoint: '/api/rumble-connect',
+    handleField: 'channelId',
+    passwordField: 'accessToken',
+    titleKey: 'accounts.rumbleConnectTitle',
+    hintKey: 'accounts.rumbleConnectHint',
+    handleLabelKey: 'accounts.rumbleChannelLabel',
+    passwordLabelKey: 'accounts.rumbleTokenLabel',
+    submitLabelKey: 'accounts.rumbleConnect',
+    securityHintKey: 'accounts.rumbleSecurityHint',
+    errorKey: 'accounts.rumbleConnectError',
+  },
+  telegram: {
+    endpoint: '/api/telegram-connect',
+    handleField: 'chatId',
+    passwordField: 'botToken',
+    titleKey: 'accounts.telegramConnectTitle',
+    hintKey: 'accounts.telegramConnectHint',
+    handleLabelKey: 'accounts.telegramChatLabel',
+    passwordLabelKey: 'accounts.telegramTokenLabel',
+    submitLabelKey: 'accounts.telegramConnect',
+    securityHintKey: 'accounts.telegramSecurityHint',
+    errorKey: 'accounts.telegramConnectError',
+  },
+};

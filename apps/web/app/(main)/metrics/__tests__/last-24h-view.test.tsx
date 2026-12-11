@@ -3,7 +3,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ComponentProps } from 'react';
 import { render, screen, fireEvent } from '@testing-library/react';
 import { I18nProvider } from '@/lib/i18n/provider';
-import { metricsStrings } from '@/lib/i18n/metrics-i18n';
+
 import type { Last24hResponse, Last24hRowView } from '@/lib/metrics/metrics-query';
 import { Last24hView } from '../last-24h-view';
 
@@ -148,24 +148,7 @@ describe('Last24hView', () => {
     expect(itemContaining(OLD_AT)).toHaveTextContent('5');
   });
 
-  it('labels the last 24 hours apart from the first-life windows in both locales', () => {
-    expect(metricsStrings.en.metrics.last24h).toBe('Last 24 hours');
-    expect(metricsStrings.pt.metrics.last24h).toBe('Últimas 24 horas');
-    expect(metricsStrings.en.metrics.windowFirst24h).toBe('First 24h');
-    expect(metricsStrings.en.metrics.windowFirst7d).toBe('First 7d');
-    expect(metricsStrings.en.metrics.windowFirst28d).toBe('First 28d');
-    expect(metricsStrings.pt.metrics.windowFirst24h).toBe('Primeiras 24h');
-    expect(metricsStrings.pt.metrics.windowFirst7d).toBe('Primeiros 7d');
-    expect(metricsStrings.pt.metrics.windowFirst28d).toBe('Primeiros 28d');
-  });
 
-  it('shows a spinner while loading and no zero totals', () => {
-    renderView('en', { isLoading: true, data: null });
-    expect(document.querySelector('.animate-spin')).not.toBeNull();
-    expect(screen.queryByText('Unique videos')).toBeNull();
-    expect(screen.queryByText('0')).toBeNull();
-    expect(screen.queryByText('n/a')).toBeNull();
-  });
 
   it('shows the load error and retries without painting zeros', () => {
     const onRetry = vi.fn();

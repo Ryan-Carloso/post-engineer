@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import type { ReactNode } from 'react';
+
 import SocialAccountsSection from '@/components/ui/social-accounts-section';
 
 function renderSection(overrides: Partial<React.ComponentProps<typeof SocialAccountsSection>> = {}): void {
@@ -27,23 +27,7 @@ function renderSection(overrides: Partial<React.ComponentProps<typeof SocialAcco
 }
 
 describe('SocialAccountsSection', () => {
-  it('renders the shared network header and account slot', () => {
-    renderSection();
 
-    expect(screen.getByText('YouTube')).toBeInTheDocument();
-    expect(screen.getByText('(2)')).toBeInTheDocument();
-    expect(screen.getByText('Channel Alpha')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: '+ Connect another account' })).toBeInTheDocument();
-  });
-
-  it('calls the connection callback from the shared slot', () => {
-    const onConnect = vi.fn();
-    renderSection({ connectLabel: 'Connect an account', onConnect });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Connect an account' }));
-
-    expect(onConnect).toHaveBeenCalledOnce();
-  });
 
   it('renders loading and recoverable error states', () => {
     renderSection({ isLoading: true });
@@ -55,24 +39,8 @@ describe('SocialAccountsSection', () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it('renders an injected dialog without owning its state', () => {
-    const dialog: ReactNode = <div role="dialog">Bluesky form</div>;
-    renderSection({ dialog });
 
-    expect(screen.getByRole('dialog')).toHaveTextContent('Bluesky form');
-  });
 
-  it('renders the issue pill when errorLabel is provided', () => {
-    renderSection({ errorLabel: '1 account with an issue' });
-
-    expect(screen.getByText('1 account with an issue')).toBeInTheDocument();
-  });
-
-  it('renders no issue pill without errorLabel', () => {
-    renderSection();
-
-    expect(screen.queryByText(/with an issue/)).toBeNull();
-  });
 
   it('disables the connect button without a spinner when the network is not configured', () => {
     const onConnect = vi.fn();

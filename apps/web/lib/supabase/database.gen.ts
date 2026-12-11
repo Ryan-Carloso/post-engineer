@@ -9,24 +9,6 @@ export type Json = unknown;
 export interface Database {
   public: {
     Tables: {
-      api_key_persona_permissions: {
-        Row: {
-        api_key_id: string;
-        persona_id: string;
-        scopes: string[];
-        };
-        Insert: {
-        api_key_id: string;
-        persona_id: string;
-        scopes: string[];
-        };
-        Update: {
-        api_key_id?: string;
-        persona_id?: string;
-        scopes?: string[];
-        };
-        Relationships: [];
-      };
       engine_heartbeat: {
         Row: {
         id: number;
