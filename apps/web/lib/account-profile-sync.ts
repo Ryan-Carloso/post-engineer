@@ -178,20 +178,22 @@ async function verifyStoredCredential(
   record: SocialAccountRecord,
   now: Date,
   options: AccountProfileSyncOptions,
-): Promise<void> {
+): Promise<SocialAccountRecord> {
   await probeStoredCredential(supabase, userId, record, now, {
     signal: options.signal,
     encryptedTokens: options.tokensById?.get(record.id),
     persistEveryFailure: true,
   });
-  if (options.signal?.aborted) return;
+  if (options.signal?.aborted) return record;
+  const accountMetadata = verifiedMetadata(record.accountMetadata, now);
   await updateSocialAccountMetadata(
     supabase,
     userId,
     record.provider,
     record.providerAccountId,
-    verifiedMetadata(record.accountMetadata, now),
+    accountMetadata,
   );
+  return { ...record, accountMetadata };
 }
 
 export async function syncAccountProfile(
@@ -209,8 +211,7 @@ export async function syncAccountProfile(
     return record;
   }
   if (!source.applies(record)) {
-    await verifyStoredCredential(supabase, userId, record, now, options);
-    return record;
+    return verifyStoredCredential(supabase, userId, record, now, options);
   }
   const due = options.force === true || profileNeedsSync(record, source.pictureKey, now);
   if (!due) {

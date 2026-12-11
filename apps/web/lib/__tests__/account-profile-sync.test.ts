@@ -227,11 +227,13 @@ describe('syncAccountProfile', () => {
     );
   });
 
-  it('skips rows the source does not apply to, even when stale', async () => {
+  it('probes instead of fetching a row the source does not apply to, even when stale', async () => {
     sources.instagram.applies.mockReturnValue(false);
     const rec = record({}, { profileSyncedAt: STALE });
-    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
+    const verified = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(sources.instagram.fetch).not.toHaveBeenCalled();
+    expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'instagram', 'ig-1');
+    expect(verified.accountMetadata.profileSyncedAt).toBe(NOW.toISOString());
   });
 
   it('returns an unknown-provider row untouched without consulting the sources map', async () => {
@@ -452,7 +454,7 @@ describe('syncAccountProfile', () => {
 
   it('stamps the credential check on a non-applies row when the probe decrypts its token', async () => {
     const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
-    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW })).toBe(rec);
+    const verified = await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW });
     expect(vi.mocked(getSocialAccountTokens)).toHaveBeenCalledWith(supabase, 'u1', 'rumble', 'chan-1');
     expect(sources.rumble.fetch).not.toHaveBeenCalled();
     expect(updateSocialAccountMetadata).toHaveBeenCalledWith(
@@ -462,7 +464,8 @@ describe('syncAccountProfile', () => {
       'chan-1',
       expect.objectContaining({ profileSyncedAt: NOW.toISOString() }),
     );
-    expect(profileSyncPending({ ...rec, accountMetadata: { ...rec.accountMetadata, profileSyncedAt: NOW.toISOString() } }, NOW)).toBe(false);
+    expect(verified.accountMetadata.profileSyncedAt).toBe(NOW.toISOString());
+    expect(profileSyncPending(verified, NOW)).toBe(false);
   });
 
   it('skips the stamp when the caller aborts the probe', async () => {
@@ -470,8 +473,7 @@ describe('syncAccountProfile', () => {
     abort.abort();
     const rec = record({ provider: 'rumble', providerAccountId: 'chan-1' }, { profileSyncedAt: STALE });
 
-    await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: abort.signal });
-
+    expect(await syncAccountProfile(supabase, 'u1', rec, { now: () => NOW, signal: abort.signal })).toBe(rec);
     expect(updateSocialAccountMetadata).not.toHaveBeenCalled();
   });
 
