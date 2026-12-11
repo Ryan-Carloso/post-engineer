@@ -223,7 +223,7 @@ async function loadBatchUploads(
     }
     return { uploadsById, lookupFailed: false };
   } catch (error) {
-    logger.warn('[post-detail] media preview lookup failed', {
+    logger.warn('[post-detail] media upload lookup failed', {
       uploadCount: uploadIds.length,
       error: error instanceof Error ? error.message : String(error),
     });

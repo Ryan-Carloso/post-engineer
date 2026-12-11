@@ -457,13 +457,17 @@ describe('resolveSlotMediaBatch', () => {
       error: 'db down',
     });
 
-    vi.mocked(logger.warn).mockClear();
     const throwing = fakeBatchService({ throwOnFrom: true });
     const thrown = await resolveSlotMediaBatch(throwing.service, 'user-1', [
       { slotId: 'slot-1', row: batchUploadRow('upload-1') },
     ]);
     expect(thrown).toEqual([{ kind: 'upload', url: null, contentType: 'video/mp4' }]);
     expect(throwing.createSignedUrl).not.toHaveBeenCalled();
+    expect(throwing.from).toHaveBeenCalledTimes(2);
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] media upload lookup failed', {
+      uploadCount: 1,
+      error: 'boom',
+    });
     expect(logger.warn).toHaveBeenCalledWith('[post-detail] media preview lookup failed', {
       slotId: 'slot-1',
       error: 'boom',
