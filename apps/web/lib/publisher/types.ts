@@ -1,3 +1,4 @@
+import { parseNativeState, type NativeState } from '@/lib/native/types';
 import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { parsePendingRemote, type PendingRemote } from '@/lib/upload/remote-work';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
@@ -20,6 +21,8 @@ export interface AccountOutcome {
   warnings?: string[];
   pendingRemote?: PendingRemote;
   uploadState?: ResumableUploadState;
+  native?: NativeState;
+  nextEventAt?: string;
 }
 
 export interface PublishSchedule {
@@ -80,6 +83,13 @@ function attachParkedWork(outcome: AccountOutcome, item: Record<string, unknown>
   if (uploadState !== null) outcome.uploadState = uploadState;
 }
 
+function attachScheduleState(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  const native = parseNativeState(item.native);
+  if (native !== null) outcome.native = native;
+  const nextEventAt = item.nextEventAt;
+  if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
+}
+
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   const outcome: AccountOutcome = {
     provider: typeof item.provider === 'string' ? item.provider : '',
@@ -100,6 +110,7 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
   attachParkedWork(outcome, item);
+  attachScheduleState(outcome, item);
   return outcome;
 }
 

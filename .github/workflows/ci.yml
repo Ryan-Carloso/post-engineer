@@ -544,6 +544,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-activity-hook.sql
 
+      - name: Check the native next-event wake-up
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-next-event.sql
+
       - name: Check the schema snapshot is up to date
         run: |
           set -euo pipefail
