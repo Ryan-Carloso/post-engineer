@@ -2,16 +2,33 @@ import { TIMEOUT_CONFIG } from '@/lib/timeout';
 
 export const PROFILE_SYNC_STALE_MS = TIMEOUT_CONFIG.ACCOUNT_PROFILE_SYNC_TIMEOUT * 2 + 5_000;
 
-const inFlight = new Map<string, number>();
+const claims = new Map<string, Map<number, number>>();
+let nextToken = 1;
+
+function liveClaims(userId: string, now: number): Map<number, number> | undefined {
+  const owned = claims.get(userId);
+  if (owned === undefined) return undefined;
+  for (const [token, startedAt] of owned) {
+    if (now - startedAt >= PROFILE_SYNC_STALE_MS) owned.delete(token);
+  }
+  if (owned.size === 0) {
+    claims.delete(userId);
+    return undefined;
+  }
+  return owned;
+}
 
 export function profileSyncIsRunning(userId: string, now: number): boolean {
-  const startedAt = inFlight.get(userId);
-  if (startedAt === undefined) return false;
-  if (now - startedAt >= PROFILE_SYNC_STALE_MS) {
-    inFlight.delete(userId);
-    return false;
-  }
-  return true;
+  return liveClaims(userId, now) !== undefined;
+}
+
+export function claimProfileSync(userId: string, now: number): number {
+  const token = nextToken;
+  nextToken += 1;
+  const owned = liveClaims(userId, now) ?? new Map<number, number>();
+  owned.set(token, now);
+  claims.set(userId, owned);
+  return token;
 }
 
 export function startProfileSync(userId: string, now: number): number | null {
@@ -19,19 +36,18 @@ export function startProfileSync(userId: string, now: number): number | null {
   return claimProfileSync(userId, now);
 }
 
-export function claimProfileSync(userId: string, now: number): number {
-  inFlight.set(userId, now);
-  return now;
-}
-
-export function finishProfileSync(userId: string, startedAt: number): void {
-  if (inFlight.get(userId) === startedAt) inFlight.delete(userId);
+export function finishProfileSync(userId: string, token: number): void {
+  const owned = claims.get(userId);
+  if (owned === undefined) return;
+  owned.delete(token);
+  if (owned.size === 0) claims.delete(userId);
 }
 
 export function __profileSyncInFlightSizeForTests(): number {
-  return inFlight.size;
+  return claims.size;
 }
 
 export function __resetProfileSyncGuardForTests(): void {
-  inFlight.clear();
+  claims.clear();
+  nextToken = 1;
 }

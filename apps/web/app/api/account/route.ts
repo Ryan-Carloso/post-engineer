@@ -63,7 +63,7 @@ function syncRecordsForRefresh(
   records: Awaited<ReturnType<typeof listSocialAccounts>>,
   failedRecordIds: Set<string>,
 ): Promise<Awaited<ReturnType<typeof listSocialAccounts>>> {
-  const startedAt = claimProfileSync(userId, Date.now());
+  const syncToken = claimProfileSync(userId, Date.now());
   const syncs = Promise.all(records.map(async (record) => {
     const syncAbort = new AbortController();
     try {
@@ -79,7 +79,7 @@ function syncRecordsForRefresh(
     }
   }));
   return syncs.finally(() => {
-    finishProfileSync(userId, startedAt);
+    finishProfileSync(userId, syncToken);
   });
 }
 
@@ -90,8 +90,8 @@ function scheduleBackgroundProfileSync(
 ): void {
   const now = new Date();
   if (!records.some((record) => profileSyncHasWork(record, now))) return;
-  const startedAt = startProfileSync(userId, Date.now());
-  if (startedAt === null) return;
+  const syncToken = startProfileSync(userId, Date.now());
+  if (syncToken === null) return;
   const task = async (): Promise<void> => {
     try {
       const tokensById = await loadEncryptedTokens(userId, records, false);
@@ -110,7 +110,7 @@ function scheduleBackgroundProfileSync(
     } catch (error) {
       logger.error('[ACCOUNT] Background profile sync failed', error, { userId });
     } finally {
-      finishProfileSync(userId, startedAt);
+      finishProfileSync(userId, syncToken);
     }
   };
   try {

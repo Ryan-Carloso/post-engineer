@@ -236,7 +236,6 @@ async function resolvePreparedSlotMedia(
   userId: string,
   entry: PreparedSlotMedia,
   uploadsById: Map<string, UploadRow>,
-  uploadLookupFailed: boolean,
   imageSignCache: Map<string, Promise<string | null>>,
   uploadSignCache: Map<string, Promise<string | null>>,
 ): Promise<SlotMedia | null> {
@@ -250,7 +249,7 @@ async function resolvePreparedSlotMedia(
       );
       return media;
     }
-    if (entry.uploadId === null || uploadLookupFailed) return media;
+    if (entry.uploadId === null) return media;
     const upload = uploadsById.get(entry.uploadId);
     if (upload === undefined || upload.user_id !== userId) return media;
     if (upload.status === 'consumed' && entry.row.status !== 'failed') return media;
@@ -277,12 +276,15 @@ export async function resolveSlotMediaBatch(
 
   const uploadIds = [...new Set(prepared.flatMap((entry) => (entry.uploadId !== null ? [entry.uploadId] : [])))];
   const { uploadsById, lookupFailed } = await loadBatchUploads(service, uploadIds);
+  if (lookupFailed) {
+    return Promise.all(items.map((item) => resolveSlotMedia(service, item.slotId, userId, item.row, previewStatuses)));
+  }
   const imageSignCache = new Map<string, Promise<string | null>>();
   const uploadSignCache = new Map<string, Promise<string | null>>();
 
   return Promise.all(
     prepared.map((entry) =>
-      resolvePreparedSlotMedia(service, userId, entry, uploadsById, lookupFailed, imageSignCache, uploadSignCache),
+      resolvePreparedSlotMedia(service, userId, entry, uploadsById, imageSignCache, uploadSignCache),
     ),
   );
 }
