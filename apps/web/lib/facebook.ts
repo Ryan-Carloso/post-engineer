@@ -12,7 +12,7 @@ export const FACEBOOK_SCOPES = [
   'pages_manage_engagement',
 ] as const;
 
-const FACEBOOK_API_VERSION = 'v23.0';
+export const FACEBOOK_API_VERSION = 'v23.0';
 const FACEBOOK_DIALOG_URL = `https://www.facebook.com/${FACEBOOK_API_VERSION}/dialog/oauth`;
 const FACEBOOK_GRAPH_ORIGIN = 'https://graph.facebook.com';
 const FACEBOOK_GRAPH = `${FACEBOOK_GRAPH_ORIGIN}/${FACEBOOK_API_VERSION}`;
@@ -226,7 +226,7 @@ export interface PublishFacebookMediaInput {
 
 const FACEBOOK_AI_LABEL_GRAPH = `${FACEBOOK_GRAPH_ORIGIN}/v27.0`;
 
-function absolutePermalink(raw: string): string {
+export function absolutePermalink(raw: string): string {
   if (raw.startsWith('https://')) return raw;
   return `https://www.facebook.com${raw.startsWith('/') ? '' : '/'}${raw}`;
 }
