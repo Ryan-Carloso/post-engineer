@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockInsert, mockThumbSet, mockYoutube } = vi.hoisted(() => {
+const { mockThumbSet, mockYoutube } = vi.hoisted(() => {
   const mockInsert = vi.fn().mockResolvedValue({
     data: { id: 'yt-123', snippet: { title: 't' } },
   });
@@ -9,7 +9,7 @@ const { mockInsert, mockThumbSet, mockYoutube } = vi.hoisted(() => {
     videos: { insert: mockInsert, list: vi.fn().mockResolvedValue({ data: { items: [] } }) },
     thumbnails: { set: mockThumbSet },
   }));
-  return { mockInsert, mockThumbSet, mockYoutube };
+  return { mockThumbSet, mockYoutube };
 });
 
 vi.mock('googleapis', () => ({
@@ -179,59 +179,62 @@ describe('createVideoMetadata', () => {
 });
 
 describe('uploadYouTubeVideo', () => {
-  beforeEach(() => {
-    mockInsert.mockClear();
-    mockInsert.mockResolvedValue({
-      data: { id: 'yt-123', snippet: { title: 't' } },
-    });
-  });
-
-  const fakeAuth = { setCredentials: vi.fn() } as never;
+  const fetchMock = vi.fn();
+  const fakeAuth = { getAccessToken: vi.fn(async () => ({ token: 'tok-1' })) } as never;
   const metadata = {
     snippet: { title: 'T', description: '', tags: [] },
     status: { privacyStatus: 'public' as const },
   };
+  const sessionResponse = () => new Response(null, { status: 200, headers: { Location: 'https://upload.example/session-1' } });
+  const doneResponse = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
   it('returns { id, url } on success', async () => {
-    const buffer = Buffer.from('video-content');
-    const result = await uploadYouTubeVideo(fakeAuth, buffer, metadata);
+    fetchMock.mockResolvedValueOnce(sessionResponse()).mockResolvedValueOnce(doneResponse({ id: 'yt-123' }));
+    const result = await uploadYouTubeVideo(fakeAuth, Buffer.from('video-content'), metadata);
 
-    expect(result).toEqual({
-      id: 'yt-123',
-      url: 'https://www.youtube.com/watch?v=yt-123',
-    });
-    expect(mockInsert).toHaveBeenCalledTimes(1);
+    expect(result).toEqual({ id: 'yt-123', url: 'https://www.youtube.com/watch?v=yt-123' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('throws when the API returns no video id', async () => {
-    mockInsert.mockResolvedValue({ data: {} });
-    const buffer = Buffer.from('video-content');
+    fetchMock.mockResolvedValueOnce(sessionResponse()).mockResolvedValueOnce(doneResponse({}));
 
-    await expect(uploadYouTubeVideo(fakeAuth, buffer, metadata)).rejects.toThrow(
+    await expect(uploadYouTubeVideo(fakeAuth, Buffer.from('video-content'), metadata)).rejects.toThrow(
       'Failed to upload video - no video ID returned',
     );
   });
 
-  it('throws on API error', async () => {
-    mockInsert.mockRejectedValue(new Error('quota exceeded'));
-    const buffer = Buffer.from('video-content');
+  it('throws on a rejected session with the reason and without the token', async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ error: { message: 'quota exceeded', errors: [{ reason: 'quotaExceeded' }] } }), { status: 403 }),
+    );
 
-    await expect(uploadYouTubeVideo(fakeAuth, buffer, metadata)).rejects.toThrow(
-      'quota exceeded',
+    await expect(uploadYouTubeVideo(fakeAuth, Buffer.from('video-content'), metadata)).rejects.toThrow(
+      /YouTube upload session failed \(HTTP 403: quotaExceeded: quota exceeded\)/,
     );
   });
 
-  it('passes snippet and status parts to videos.insert', async () => {
-    const buffer = Buffer.from('test');
-    await uploadYouTubeVideo(fakeAuth, buffer, metadata);
+  it('opens a resumable session with the metadata, then sends the bytes with the token', async () => {
+    fetchMock.mockResolvedValueOnce(sessionResponse()).mockResolvedValueOnce(doneResponse({ id: 'yt-9' }));
+    await uploadYouTubeVideo(fakeAuth, Buffer.from('test'), metadata);
 
-    expect(mockInsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        part: expect.arrayContaining(['snippet', 'status']),
-        requestBody: metadata,
-      }),
-      { timeout: 600_000 },
-    );
+    const [startUrl, startInit] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(startUrl).toContain('uploadType=resumable');
+    expect(startUrl).toContain('part=snippet,status');
+    expect(JSON.parse(String(startInit.body))).toEqual(metadata);
+    expect((startInit.headers as Record<string, string>).Authorization).toBe('Bearer tok-1');
+    const [putUrl, putInit] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(putUrl).toBe('https://upload.example/session-1');
+    expect((putInit.headers as Record<string, string>)['Content-Range']).toBe('bytes 0-3/4');
   });
 });
 

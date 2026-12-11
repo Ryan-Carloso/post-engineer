@@ -18,7 +18,6 @@ export interface ContentUploadAccountResult {
   errorCode?: string;
   warnings?: PublishWarningCode[];
   pendingRemote?: PendingRemote;
-  ledgerToken?: string;
 }
 
 interface ContentUploadSuccess {

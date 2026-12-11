@@ -36,8 +36,14 @@ export type PublishHandler = (
 ) => Promise<PublishHandlerResponse>;
 
 export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
-  youtube: (formData, ownerUserId, logId, startTime, waits) => handleYoutubeUpload(formData, ownerUserId, logId, startTime, waits?.hop),
-  instagram: (formData, ownerUserId, logId, startTime, waits) => handleInstagramUpload(formData, ownerUserId, logId, startTime, waits?.call),
+  youtube: (formData, ownerUserId, logId, startTime, waits) =>
+    waits?.hop === undefined
+      ? handleYoutubeUpload(formData, ownerUserId, logId, startTime)
+      : handleYoutubeUpload(formData, ownerUserId, logId, startTime, waits.hop),
+  instagram: (formData, ownerUserId, logId, startTime, waits) =>
+    waits?.call === undefined
+      ? handleInstagramUpload(formData, ownerUserId, logId, startTime)
+      : handleInstagramUpload(formData, ownerUserId, logId, startTime, waits.call),
   bluesky: (formData, ownerUserId) => handleBlueskyUpload(formData, ownerUserId),
   linkedin: (formData, ownerUserId) => handleLinkedinUpload(formData, ownerUserId),
   threads: (formData, ownerUserId, _logId, _startTime, waits) => handleThreadsUpload(formData, ownerUserId, waits?.call),
