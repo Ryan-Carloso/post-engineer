@@ -1,10 +1,9 @@
-import type { ThreespeakTusState } from '@/lib/threespeak';
 import { attachedUploadState } from './driver';
 import type { LinkedInUploadState } from './linkedin';
 import type { UploadDeadline } from './types';
 import type { YouTubeUploadState } from './youtube';
 
-export type ResumableUploadState = YouTubeUploadState | LinkedInUploadState | ThreespeakTusState;
+export type ResumableUploadState = YouTubeUploadState | LinkedInUploadState;
 
 export interface UploadHop {
   deadline?: UploadDeadline;
@@ -35,8 +34,8 @@ function isLinkedInPart(value: unknown): boolean {
   return isHttpsUrl(value.url) && isCount(value.first) && isCount(value.last) && value.last >= value.first && etagOk;
 }
 
-function isOffsetState(raw: Record<string, unknown>, urlKey: 'sessionUri' | 'uploadUrl'): boolean {
-  return isHttpsUrl(raw[urlKey]) && isCount(raw.offset) && isCount(raw.total) && raw.offset <= raw.total;
+function isOffsetState(raw: Record<string, unknown>): boolean {
+  return isHttpsUrl(raw.sessionUri) && isCount(raw.offset) && isCount(raw.total) && raw.offset <= raw.total;
 }
 
 function isLinkedInState(raw: Record<string, unknown>): boolean {
@@ -54,8 +53,7 @@ function isLinkedInState(raw: Record<string, unknown>): boolean {
 
 export function parseUploadState(raw: unknown): ResumableUploadState | null {
   if (!isRecord(raw) || raw.v !== 1 || !isCount(raw.restarts)) return null;
-  if (raw.kind === 'youtube' && isOffsetState(raw, 'sessionUri')) return raw as unknown as YouTubeUploadState;
-  if (raw.kind === '3speak' && isOffsetState(raw, 'uploadUrl')) return raw as unknown as ThreespeakTusState;
+  if (raw.kind === 'youtube' && isOffsetState(raw)) return raw as unknown as YouTubeUploadState;
   if (raw.kind === 'linkedin' && isLinkedInState(raw)) return raw as unknown as LinkedInUploadState;
   return null;
 }

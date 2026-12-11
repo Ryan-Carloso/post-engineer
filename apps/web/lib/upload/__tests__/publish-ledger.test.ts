@@ -450,7 +450,7 @@ describe('publish account fields stay in sync with the handlers', () => {
 
   it('youtube and instagram read the fields the ledger map names', () => {
     const source = read('apps/web/lib/upload/handlers.ts');
-    const fields = [...source.matchAll(/parseAccountIds\(formData, '([^']+)'\)/g)].map((match) => match[1]);
+    const fields = [...source.matchAll(/getAccountIdsFromFormData\(formData, '([^']+)'\)/g)].map((match) => match[1]);
     expect(fields.sort()).toEqual(['accountIds', 'igAccountIds']);
     expect(PUBLISH_ACCOUNT_FIELDS.youtube).toBe('accountIds');
     expect(PUBLISH_ACCOUNT_FIELDS.instagram).toBe('igAccountIds');

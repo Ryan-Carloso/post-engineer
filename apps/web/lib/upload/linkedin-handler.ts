@@ -2,13 +2,12 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import {
   LINKEDIN_VIDEO_MAX_BYTES,
-  initializeLinkedInVideoUpload,
-  uploadLinkedInVideoParts,
-  finalizeLinkedInVideoUpload,
   createLinkedInMemberPost,
   createLinkedInOrganizationPost,
   uploadLinkedInImage,
 } from '@/lib/linkedin';
+import { uploadToCompletion } from '@/lib/upload/resumable/driver';
+import { createLinkedInResumableUpload } from '@/lib/upload/resumable/linkedin';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import { postLinkedInFirstComment } from '@/lib/first-comment/linkedin';
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
@@ -91,10 +90,8 @@ export async function handleLinkedinUpload(
       if (isImage) {
         mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer);
       } else {
-        const upload = await initializeLinkedInVideoUpload(accessToken, ownerUrn, buffer.length, rawFile.type || 'video/mp4');
-        await uploadLinkedInVideoParts(accessToken, upload.uploadInstructions, [buffer]);
-        await finalizeLinkedInVideoUpload(accessToken, upload.video, upload.uploadToken);
-        mediaUrn = upload.video;
+        const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
+        mediaUrn = (await uploadToCompletion(upload, buffer)).video;
       }
 
       const postId = isOrganization
