@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { trackApiEvent } from '@/lib/analytics';
+import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { flushPostHog } from '@/lib/posthog-server';
 import { syncMetricsAlarm } from './metrics-alarm';
@@ -12,15 +13,25 @@ import { resolveYouTubeMetricsTarget } from './youtube-account-resolution';
 export function createMetricsFireDeps(): MetricsFireDeps {
   const supabase = createSupabaseServiceClient();
   return {
-    async readAlarmState(userId) {
+    async claim(userId, version) {
       const { data, error } = await supabase
         .from('user_profiles')
-        .select('metrics_alarm_version, metrics_alarm_set_at')
+        .update({ metrics_alarm_version: version + 1, metrics_alarm_set_at: null })
+        .eq('id', userId)
+        .eq('metrics_alarm_version', version)
+        .select('metrics_alarm_version');
+      if (error) throw new Error(`metrics fire claim failed: ${error.message}`);
+      if (!Array.isArray(data)) throw new Error('metrics fire claim returned no rows');
+      if (data.length > 0) return { outcome: 'claimed' };
+      const { data: state, error: readError } = await supabase
+        .from('user_profiles')
+        .select('metrics_alarm_set_at')
         .eq('id', userId)
         .maybeSingle();
-      if (error) throw new Error(`metrics alarm state read failed: ${error.message}`);
-      if (data === null) return null;
-      return { version: Number(data.metrics_alarm_version), confirmed: data.metrics_alarm_set_at !== null };
+      if (readError) throw new Error(`metrics alarm state read failed: ${readError.message}`);
+      if (state === null) return { outcome: 'missing' };
+      const row = state as { metrics_alarm_set_at: unknown };
+      return { outcome: 'stale', confirmed: row.metrics_alarm_set_at !== null };
     },
     collect: (userId) => collectPostMetrics({
       ...createUserPostMetricsStore(supabase, userId),
@@ -33,5 +44,6 @@ export function createMetricsFireDeps(): MetricsFireDeps {
     }),
     rearm: (userId, fired) => syncMetricsAlarm(userId, { fired }),
     flush: flushPostHog,
+    logger,
   };
 }

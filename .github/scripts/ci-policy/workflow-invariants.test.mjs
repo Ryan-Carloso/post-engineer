@@ -144,20 +144,32 @@ describe('workflow hygiene', () => {
 });
 
 describe('path-based job gating in ci.yml', () => {
-  it('runs cypress and supabase-migrations unless detection says exactly false, so a failed detection fails open', () => {
-    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations']]) {
+  it('runs cypress, supabase-migrations and wakeup unless detection says exactly false, so a failed detection fails open', () => {
+    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations'], ['wakeup', 'wakeup']]) {
       const block = jobBlock(ci, job);
       assert.match(block, /needs: \[ci-change-detection\]/, job);
       assert.ok(block.includes(`if: \${{ !cancelled() && needs.ci-change-detection.outputs.${output} != 'false' }}`), job);
     }
   });
 
-  it('runs both gated jobs on every push to main', () => {
+  it('runs every gated job on each push to main', () => {
     const detection = jobBlock(ci, 'ci-change-detection');
     assert.match(detection, /id: detect\n\s+if: github\.event_name == 'pull_request'/);
     assert.match(detection, /id: branch\n\s+if: github\.event_name != 'pull_request'/);
     assert.match(detection, /echo "cypress=true" >> "\$GITHUB_OUTPUT"/);
     assert.match(detection, /echo "migrations=true" >> "\$GITHUB_OUTPUT"/);
+    assert.match(detection, /echo "wakeup=true" >> "\$GITHUB_OUTPUT"/);
+    assert.match(detection, /^ {6}wakeup: \$\{\{ steps\.detect\.outputs\.wakeup \|\| steps\.branch\.outputs\.wakeup \}\}$/m);
+  });
+
+  it('tests and typechecks the wake-up Worker without deploying it', () => {
+    const block = jobBlock(ci, 'wakeup');
+    assert.match(block, /pnpm exec nx test wakeup/);
+    assert.match(block, /pnpm exec nx typecheck wakeup/);
+    assert.ok(block.includes('apps/wakeup'), 'the Wrangler validation runs in the Worker package');
+    for (const line of block.split('\n').filter((entry) => entry.includes('wrangler'))) {
+      assert.ok(/deploy --dry-run/.test(line), `the Worker job may only dry-run a deploy, not run one: ${line.trim()}`);
+    }
   });
 
   it('keeps the unconditional required contexts out of path gating', () => {

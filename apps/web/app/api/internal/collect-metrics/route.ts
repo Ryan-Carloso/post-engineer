@@ -1,5 +1,5 @@
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
-import { NextResponse } from 'next/server';
+import { after, NextResponse } from 'next/server';
 import { readWakeupFire } from '@/lib/dispatch/fire-request';
 import { logger } from '@/lib/logger';
 import { answerMetricsFire } from '@/lib/metrics/metrics-fire';
@@ -16,13 +16,8 @@ export const POST = withApiErrorReporting(
     const { fire } = read;
     try {
       const answer = await answerMetricsFire(createMetricsFireDeps(), fire.target.id, fire.version);
-      if (answer.status !== 200) {
-        logger.warn('[collect-metrics] next metrics alarm not set; the Worker retries the fire', {
-          key: fire.key,
-        });
-      }
-      const { status, ...body } = answer;
-      return NextResponse.json(body, { status });
+      if (answer.status === 202) after(answer.work);
+      return NextResponse.json({ outcome: answer.outcome }, { status: answer.status });
     } catch (error) {
       logger.error('[collect-metrics] wake-up could not be handled; the Worker retries it', error, {
         key: fire.key,

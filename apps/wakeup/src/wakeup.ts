@@ -14,10 +14,12 @@ export interface ScheduledWakeup {
   at: number;
   version: number;
   attempt: number;
+  seq: number;
 }
 
 interface CancelledWakeup {
   cancelledVersion: number;
+  seq: number;
 }
 
 type StoredWakeup = ScheduledWakeup | CancelledWakeup;
@@ -36,6 +38,10 @@ const productionDeps: WakeupDeps = {
 
 function isCancelled(stored: StoredWakeup): stored is CancelledWakeup {
   return 'cancelledVersion' in stored;
+}
+
+function nextSeq(stored: StoredWakeup | undefined): number {
+  return (stored === undefined ? 0 : stored.seq ?? 0) + 1;
 }
 
 export class Wakeup {
@@ -92,7 +98,13 @@ export class Wakeup {
         return jsonResponse(200, { ignored: true });
       }
     }
-    const record: ScheduledWakeup = { key: command.key, at: command.at, version: command.version, attempt: 0 };
+    const record: ScheduledWakeup = {
+      key: command.key,
+      at: command.at,
+      version: command.version,
+      attempt: 0,
+      seq: nextSeq(stored),
+    };
     await this.state.storage.put(RECORD_STORAGE_KEY, record);
     await this.state.storage.setAlarm(command.at);
     logInfo('wakeup.scheduled', { key: command.key, at: command.at, version: command.version });
@@ -108,8 +120,7 @@ export class Wakeup {
         return jsonResponse(200, { ignored: true });
       }
     }
-    const tombstone: CancelledWakeup = { cancelledVersion: command.version };
-    await this.state.storage.put(RECORD_STORAGE_KEY, tombstone);
+    await this.state.storage.put(RECORD_STORAGE_KEY, { cancelledVersion: command.version, seq: nextSeq(stored) });
     await this.state.storage.deleteAlarm();
     logInfo('wakeup.cancelled', { key: command.key, version: command.version });
     return jsonResponse(200, { cancelled: true, version: command.version });
@@ -123,7 +134,7 @@ export class Wakeup {
       await this.scheduleRetry(fired);
       return;
     }
-    await this.clearIfStillVersion(fired.version);
+    await this.clearIfStillCurrent(fired);
   }
 
   private async deliver(fired: ScheduledWakeup): Promise<DeliveryOutcome> {
@@ -162,27 +173,26 @@ export class Wakeup {
 
   private async scheduleRetry(fired: ScheduledWakeup): Promise<void> {
     const current = await this.readScheduled();
-    if (current === null || current.version !== fired.version) return;
+    if (current === null || current.seq !== fired.seq) return;
     const attempt = fired.attempt + 1;
     if (attempt > MAX_RETRY_ATTEMPTS) {
       logError('wakeup.gave_up', { key: fired.key, version: fired.version, attempts: fired.attempt });
-      await this.retire(fired.version);
+      await this.retire(fired);
       return;
     }
     const nextAt = this.deps.now() + RETRY_BACKOFF_MS[attempt - 1];
-    await this.state.storage.put(RECORD_STORAGE_KEY, { ...current, attempt });
+    await this.state.storage.put(RECORD_STORAGE_KEY, { ...current, attempt, seq: nextSeq(current) });
     await this.state.storage.setAlarm(nextAt);
     logInfo('wakeup.retry_scheduled', { key: fired.key, version: fired.version, attempt, at: nextAt });
   }
 
-  private async clearIfStillVersion(version: number): Promise<void> {
+  private async clearIfStillCurrent(fired: ScheduledWakeup): Promise<void> {
     const current = await this.readScheduled();
-    if (current === null || current.version !== version) return;
-    await this.retire(version);
+    if (current === null || current.seq !== fired.seq) return;
+    await this.retire(fired);
   }
 
-  private async retire(version: number): Promise<void> {
-    const tombstone: CancelledWakeup = { cancelledVersion: version };
-    await this.state.storage.put(RECORD_STORAGE_KEY, tombstone);
+  private async retire(fired: ScheduledWakeup): Promise<void> {
+    await this.state.storage.put(RECORD_STORAGE_KEY, { cancelledVersion: fired.version, seq: nextSeq(fired) });
   }
 }

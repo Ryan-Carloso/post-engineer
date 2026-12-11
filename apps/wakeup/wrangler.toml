@@ -20,5 +20,9 @@ name = "post-engineer-wakeup-preview"
 name = "WAKEUP"
 class_name = "Wakeup"
 
+[[env.preview.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Wakeup"]
+
 [env.preview.vars]
 VERCEL_ORIGIN = "https://example.invalid"

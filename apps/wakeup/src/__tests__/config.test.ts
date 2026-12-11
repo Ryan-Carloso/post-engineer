@@ -26,6 +26,84 @@ describe('wrangler.toml', () => {
   });
 });
 
+type Sections = Map<string, string[]>;
+
+function tomlSections(text: string): Sections {
+  const sections: Sections = new Map();
+  let open: string | null = null;
+  for (const line of text.split('\n')) {
+    const header = /^\[\[?(.+?)]]?\s*$/.exec(line);
+    if (header !== null) {
+      open = header[1];
+      const bodies = sections.get(open);
+      if (bodies === undefined) {
+        sections.set(open, ['']);
+      } else {
+        bodies.push('');
+      }
+      continue;
+    }
+    const bodies = open === null ? undefined : sections.get(open);
+    if (bodies === undefined) {
+      continue;
+    }
+    bodies[bodies.length - 1] = `${bodies[bodies.length - 1]}${line.trim()}\n`;
+  }
+  return sections;
+}
+
+function entriesOf(sections: Sections, name: string): string[] {
+  return (sections.get(name) ?? []).map((body) =>
+    body.split('\n').map((line) => line.trim()).filter((line) => line.length > 0).join(' '),
+  );
+}
+
+function missingEnvironmentCopies(text: string): string[] {
+  const sections = tomlSections(text);
+  const problems: string[] = [];
+  const environments = [...sections.keys()].filter((name) => /^env\.[^.]+$/.test(name));
+  for (const table of ['durable_objects.bindings', 'migrations', 'vars']) {
+    const top = entriesOf(sections, table);
+    if (top.length === 0) problems.push(`${table} is not declared for the Worker itself`);
+    for (const environment of environments) {
+      const copy = entriesOf(sections, `${environment}.${table}`);
+      if (JSON.stringify(copy) !== JSON.stringify(top)) {
+        problems.push(`${environment} does not repeat ${table}, which Wrangler does not inherit`);
+      }
+    }
+  }
+  return problems;
+}
+
+describe('wrangler environments', () => {
+  it('repeats every key Wrangler does not inherit in [env.preview]', () => {
+    const toml = readFileSync(new URL('../../wrangler.toml', import.meta.url), 'utf8');
+    expect(tomlSections(toml).has('env.preview')).toBe(true);
+    expect(missingEnvironmentCopies(toml)).toEqual([]);
+  });
+
+  it('fails when an environment drops the migration or the durable object binding', () => {
+    const complete = [
+      '[[durable_objects.bindings]]\nname = "WAKEUP"\nclass_name = "Wakeup"\n',
+      '[[migrations]]\ntag = "v1"\nnew_sqlite_classes = ["Wakeup"]\n',
+      '[vars]\nVERCEL_ORIGIN = "https://example.invalid"\n',
+      '[env.preview]\nname = "post-engineer-wakeup-preview"\n',
+      '[[env.preview.durable_objects.bindings]]\nname = "WAKEUP"\nclass_name = "Wakeup"\n',
+      '[[env.preview.migrations]]\ntag = "v1"\nnew_sqlite_classes = ["Wakeup"]\n',
+      '[env.preview.vars]\nVERCEL_ORIGIN = "https://example.invalid"\n',
+    ];
+    expect(missingEnvironmentCopies(complete.join('\n'))).toEqual([]);
+    const withoutMigration = complete.filter((line) => !line.startsWith('[[env.preview.migrations]]'));
+    expect(missingEnvironmentCopies(withoutMigration.join('\n'))).toEqual([
+      'env.preview does not repeat migrations, which Wrangler does not inherit',
+    ]);
+    const withoutBinding = complete.filter((line) => !line.startsWith('[[env.preview.durable_objects.bindings]]'));
+    expect(missingEnvironmentCopies(withoutBinding.join('\n'))).toEqual([
+      'env.preview does not repeat durable_objects.bindings, which Wrangler does not inherit',
+    ]);
+  });
+});
+
 describe('no periodic schedule anywhere', () => {
   it('keeps the web app deployment free of cron and schedule keys', () => {
     const raw = readFileSync(new URL('../../../web/vercel.json', import.meta.url), 'utf8');

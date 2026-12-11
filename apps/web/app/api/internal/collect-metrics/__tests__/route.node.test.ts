@@ -3,7 +3,12 @@ import { signWakeupBody } from '@/lib/dispatch/signature';
 
 const answerMetricsFire = vi.fn();
 const fireDeps = { marker: 'deps' };
+const afterCalls: Array<() => Promise<void>> = [];
 
+vi.mock('next/server', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('next/server')>();
+  return { ...actual, after: (work: () => Promise<void>) => afterCalls.push(work) };
+});
 vi.mock('@/lib/logger', () => ({ logger: { warn: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('@/lib/metrics/metrics-fire-deps', () => ({ createMetricsFireDeps: () => fireDeps }));
 vi.mock('@/lib/metrics/metrics-fire', () => ({ answerMetricsFire: (...args: unknown[]) => answerMetricsFire(...args) }));
@@ -28,6 +33,7 @@ beforeEach(() => {
   process.env.WAKEUP_API_TOKEN = 'token';
   process.env.WAKEUP_SIGNING_SECRET = SECRET;
   answerMetricsFire.mockReset();
+  afterCalls.length = 0;
 });
 
 describe('POST /api/internal/collect-metrics', () => {
@@ -52,19 +58,42 @@ describe('POST /api/internal/collect-metrics', () => {
     expect(answerMetricsFire).not.toHaveBeenCalled();
   });
 
-  it('collects for the one user the key names, with the fire version', async () => {
-    answerMetricsFire.mockResolvedValue({ status: 200, outcome: 'collected', checked: 2, recorded: 3, truncated: false });
+  it('answers 202 for the one user the key names, without waiting for the collection', async () => {
+    const work = vi.fn(() => new Promise<void>(() => undefined));
+    answerMetricsFire.mockResolvedValue({ status: 202, outcome: 'claimed', work });
+    const { POST } = await import('../route');
+    const response = await POST(signedRequest(body));
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ outcome: 'claimed' });
+    expect(answerMetricsFire).toHaveBeenCalledWith(fireDeps, USER, 7);
+    expect(work).not.toHaveBeenCalled();
+    expect(afterCalls).toEqual([work]);
+  });
+
+  it('runs the collection in after() once the response is sent', async () => {
+    const work = vi.fn(async () => undefined);
+    answerMetricsFire.mockResolvedValue({ status: 202, outcome: 'claimed', work });
+    const { POST } = await import('../route');
+    expect((await POST(signedRequest(body))).status).toBe(202);
+    expect(afterCalls).toHaveLength(1);
+    await afterCalls[0]();
+    expect(work).toHaveBeenCalledTimes(1);
+  });
+
+  it('treats a duplicate fire as a no-op with no background work', async () => {
+    answerMetricsFire.mockResolvedValue({ status: 200, outcome: 'stale' });
     const { POST } = await import('../route');
     const response = await POST(signedRequest(body));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ outcome: 'collected', checked: 2, recorded: 3, truncated: false });
-    expect(answerMetricsFire).toHaveBeenCalledWith(fireDeps, USER, 7);
+    expect(await response.json()).toEqual({ outcome: 'stale' });
+    expect(afterCalls).toEqual([]);
   });
 
-  it('passes a re-arm failure through as 503 and answers 500 when the work throws', async () => {
+  it('passes a repair failure through as 503 and answers 500 when the claim throws', async () => {
     const { POST } = await import('../route');
     answerMetricsFire.mockResolvedValue({ status: 503, outcome: 'rearm_failed' });
     expect((await POST(signedRequest(body))).status).toBe(503);
+    expect(afterCalls).toEqual([]);
     answerMetricsFire.mockRejectedValue(new Error('db down'));
     expect((await POST(signedRequest(body))).status).toBe(500);
   });
