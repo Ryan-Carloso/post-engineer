@@ -14,6 +14,8 @@ import { resolveCustomThumbnailUrl, resolveSlotMedia } from './post-detail-media
 import { readLivePostMetrics, readPostMetrics, type LivePostMetrics } from './post-detail-metrics';
 import type { LiveCountView } from './metrics/metrics-query';
 import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
+import { readNativeAccounts } from './post-detail-native';
+import type { NativeAccountSummary } from './native/accounts';
 
 export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
   return isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
@@ -51,6 +53,7 @@ export interface SlotPostDetail {
   metrics: PostMetricsWindow[];
   dailyMetrics: PostDailyMetric[];
   live: LiveCountView[];
+  nativeAccounts: NativeAccountSummary[];
 }
 
 function isNotFound(error: unknown): boolean {
@@ -161,7 +164,7 @@ export async function getSlotPost(
   if (!inPersonaScope(personaScope, scheduleRow.persona_id)) return null;
 
   const promptVersionId = row.prompt_version_id ?? null;
-  const [personaRow, prompt, script, metrics, liveMetrics, customThumbnailUrl, media] = await Promise.all([
+  const [personaRow, prompt, script, metrics, liveMetrics, customThumbnailUrl, media, nativeAccounts] = await Promise.all([
     scheduleRow.persona_id === null
       ? Promise.resolve(null)
       : readPersona(supabase, scheduleRow.persona_id),
@@ -179,6 +182,7 @@ export async function getSlotPost(
     row.media_kind === 'upload' || row.media_kind === 'image'
       ? resolveSlotMedia(createSupabaseServiceClient(), row.id, userId, row)
       : Promise.resolve(null),
+    readNativeAccounts(supabase, userId, row.publish_outcomes),
   ]);
   const publishNotices = noticesFromOutcomes(row.publish_outcomes);
 
@@ -209,5 +213,6 @@ export async function getSlotPost(
     metrics,
     dailyMetrics: liveMetrics.dailyMetrics,
     live: liveMetrics.live,
+    nativeAccounts,
   };
 }

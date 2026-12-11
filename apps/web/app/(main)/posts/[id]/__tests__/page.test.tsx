@@ -57,6 +57,10 @@ vi.mock('@/lib/api-slot-reschedule', () => ({
   useRescheduleSlotMutation: vi.fn(),
 }));
 
+vi.mock('@/lib/api-native-resync', () => ({
+  useNativeResyncMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+}));
+
 vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
 }));
@@ -281,6 +285,37 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
+  it('shows the native scheduling state of the accounts on the network', () => {
+    mockQueries({
+      slot: slotPayload(
+        { status: 'ready' },
+        {
+          nativeAccounts: [
+            {
+              provider: 'youtube',
+              accountId: 'ch1',
+              accountLabel: 'Europa Na Estrada',
+              status: 'out_of_sync',
+              publishAt: '2030-06-01T10:00:00.000Z',
+              remoteUrl: null,
+              outOfSyncReason: 'the edit was refused',
+              canResync: true,
+            },
+          ],
+        },
+      ),
+    });
+    render(<DetailPage />);
+    const section = screen.getByTestId('native-accounts-section');
+    expect(within(section).getByText('Europa Na Estrada')).toBeInTheDocument();
+    expect(screen.getByTestId('native-resync-youtube-ch1')).toHaveTextContent('posts.nativeResync');
+  });
+
+  it('shows no network section for a post that is not scheduled on a network', () => {
+    render(<DetailPage />);
+    expect(screen.queryByTestId('native-accounts-section')).toBeNull();
   });
 
   it('shows the description below the video, on the left', () => {

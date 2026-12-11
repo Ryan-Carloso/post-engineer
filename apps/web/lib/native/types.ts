@@ -1,8 +1,20 @@
-export const NATIVE_NETWORKS = ['youtube', 'facebook', 'fanvue'] as const;
-export type NativeNetwork = (typeof NATIVE_NETWORKS)[number];
+import { NATIVE_PROVIDERS, isNativeProvider, type NativeProvider } from '@/lib/contracts/providers';
+
+export const NATIVE_NETWORKS = NATIVE_PROVIDERS;
+export type NativeNetwork = NativeProvider;
+
+const REMOTE_DELETE_SUPPORT: Record<NativeNetwork, boolean> = {
+  youtube: true,
+  facebook: true,
+  fanvue: true,
+};
+
+export function canDeleteRemote(network: NativeNetwork): boolean {
+  return REMOTE_DELETE_SUPPORT[network];
+}
 
 const NATIVE_STATUSES = ['scheduled', 'out_of_sync', 'confirmed', 'cancelled', 'unknown'] as const;
-type NativeStatus = (typeof NATIVE_STATUSES)[number];
+export type NativeStatus = (typeof NATIVE_STATUSES)[number];
 
 export interface NativeState {
   network: NativeNetwork;
@@ -40,10 +52,10 @@ export interface NativeEventTimes {
 }
 
 export function isNativeNetwork(value: unknown): value is NativeNetwork {
-  return typeof value === 'string' && (NATIVE_NETWORKS as readonly string[]).includes(value);
+  return isNativeProvider(value);
 }
 
-function isNativeStatus(value: unknown): value is NativeStatus {
+export function isNativeStatus(value: unknown): value is NativeStatus {
   return typeof value === 'string' && (NATIVE_STATUSES as readonly string[]).includes(value);
 }
 

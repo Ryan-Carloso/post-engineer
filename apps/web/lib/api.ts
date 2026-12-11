@@ -28,6 +28,7 @@ import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
 import type { LiveCountView } from '@/lib/contracts/metrics';
 import { PersonaPhotoUploadError, withUploadedPhoto } from './persona-photo-client';
+import { narrowNativeAccounts, type NativeAccountSummary } from './native/accounts';
 
 export type { PersonaRecord };
 
@@ -389,6 +390,7 @@ export interface SlotDetailPayload {
   metrics: PostMetricsWindow[];
   dailyMetrics: PostDailyMetric[];
   live: LiveCountView[];
+  nativeAccounts: NativeAccountSummary[];
 }
 
 export type PostDetail = SlotDetailPayload;
@@ -413,6 +415,7 @@ export async function fetchPostDetail(id: string): Promise<PostDetail | null> {
     metrics: narrowPostMetrics((data as Record<string, unknown>).metrics),
     dailyMetrics: narrowDailyMetrics((data as Record<string, unknown>).dailyMetrics),
     live: narrowLiveCounts((data as Record<string, unknown>).live),
+    nativeAccounts: narrowNativeAccounts((data as Record<string, unknown>).nativeAccounts),
   };
 }
 

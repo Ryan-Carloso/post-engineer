@@ -341,6 +341,80 @@ describe('getSlotPost', () => {
     ]);
   });
 
+  it('returns the native scheduling state of each account with its account label', async () => {
+    const from = vi.fn((table: string) => {
+      if (table === 'scheduled_posts') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                single: async () => ({
+                  data: {
+                    ...SLOT_ROW,
+                    publish_outcomes: [
+                      {
+                        provider: 'youtube',
+                        accountId: 'acct-1',
+                        status: 'pending',
+                        native: {
+                          network: 'youtube',
+                          remoteId: 'vid-1',
+                          publishAt: '2026-10-18T10:00:00.000Z',
+                          syncedVersion: 2,
+                          status: 'out_of_sync',
+                          outOfSyncReason: 'the network refused the edit',
+                        },
+                      },
+                    ],
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'schedules') {
+        return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: SCHEDULE_ROW, error: null }) }) }) }) };
+      }
+      if (table === 'personas') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { id: 'persona-1', name: 'Viva Leve' }, error: null }) }) }) };
+      }
+      if (table === 'social_accounts') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: [{ provider_account_id: 'acct-1', account_name: 'Europa Na Estrada' }], error: null }),
+          }),
+        };
+      }
+      throw new Error(`unexpected table ${table}`);
+    });
+    const detail = await getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1', null);
+    expect(detail?.nativeAccounts).toEqual([
+      {
+        provider: 'youtube',
+        accountId: 'acct-1',
+        accountLabel: 'Europa Na Estrada',
+        status: 'out_of_sync',
+        publishAt: '2026-10-18T10:00:00.000Z',
+        remoteUrl: null,
+        outOfSyncReason: 'the network refused the edit',
+        canResync: true,
+      },
+    ]);
+  });
+
+  it('returns no native accounts and skips the account lookup without a scheduled item', async () => {
+    const { supabase, from } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, publish_outcomes: [{ provider: 'youtube', accountId: 'acct-1', status: 'pending' }] }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.nativeAccounts).toEqual([]);
+    expect(from).not.toHaveBeenCalledWith('social_accounts');
+  });
+
   it('returns a null first comment and no warnings when the slot has none', async () => {
     const { supabase } = mockSupabase({
       scheduled_posts: { data: SLOT_ROW, error: null },

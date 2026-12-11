@@ -39,6 +39,8 @@ import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
 import { DescriptionSection } from './description-section';
 import { resolvePublishEmbed, youtubeThumbnailUrl } from '@/lib/publish-embed';
+import { DetailSkeleton } from './detail-skeleton';
+import { NativeAccountsSection } from './native-accounts-section';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -114,6 +116,7 @@ export default function PostDetailPage() {
           dailyMetrics={slotDetail.dailyMetrics}
           live={slotDetail.live}
           providers={slotDetail.schedule.providers}
+          nativeAccounts={slotDetail.nativeAccounts}
           personaName={personaName}
           statusLabel={t(STATUS_KEY[slotDisplayStatus(slot.status, hasAccess)] ?? 'posts.statusScheduled')}
         />
@@ -273,6 +276,7 @@ function slotMediaNode(slot: SlotDetailPayload['slot'], publishLinks: PublishLin
 const EMPTY_DAILY_METRICS: SlotDetailPayload['dailyMetrics'] = [];
 const EMPTY_LIVE: SlotDetailPayload['live'] = [];
 const EMPTY_PROVIDERS: readonly string[] = [];
+const EMPTY_NATIVE_ACCOUNTS: SlotDetailPayload['nativeAccounts'] = [];
 
 export const SlotDetail = ({
   slot,
@@ -287,6 +291,7 @@ export const SlotDetail = ({
   dailyMetrics = EMPTY_DAILY_METRICS,
   live = EMPTY_LIVE,
   providers = EMPTY_PROVIDERS,
+  nativeAccounts = EMPTY_NATIVE_ACCOUNTS,
   personaName = '',
   statusLabel = '',
 }: {
@@ -302,6 +307,7 @@ export const SlotDetail = ({
   dailyMetrics?: SlotDetailPayload['dailyMetrics'];
   live?: SlotDetailPayload['live'];
   providers?: readonly string[];
+  nativeAccounts?: SlotDetailPayload['nativeAccounts'];
   personaName?: string;
   statusLabel?: string;
 }) => {
@@ -364,7 +370,17 @@ export const SlotDetail = ({
   ) : null;
   const scheduleNode = <ScheduleSection slot={slot} timezone={timezone} publishMode={publishMode} locale={locale} />;
   const rescheduleNode = <RescheduleSection slot={slot} timezone={timezone} publishMode={publishMode} />;
-  const accountsNode = <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />;
+  const accountsNode = (
+    <>
+      <PostAccountsSection accounts={accounts} publishLinks={publishLinks} />
+      <NativeAccountsSection
+        slotId={slot.id}
+        nativeAccounts={nativeAccounts}
+        timezone={timezone}
+        locale={locale}
+      />
+    </>
+  );
   const technicalNode = (
     <details className="mt-6">
       <summary className="cursor-pointer text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.technicalTitle')}</summary>
@@ -470,29 +486,3 @@ const DetailNotFound = ({ message }: { message?: string }) => {
     </div>
   );
 };
-
-const DetailSkeleton = () => (
-  <div className="mx-auto max-w-6xl animate-pulse" data-testid="detail-skeleton">
-    <div className="flex items-center gap-3">
-      <div className="size-12 rounded-full bg-sunken" />
-      <div>
-        <div className="h-6 w-48 rounded-lg bg-sunken" />
-        <div className="mt-2 h-5 w-24 rounded-full bg-sunken" />
-      </div>
-    </div>
-    <div className="mt-6 grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-      <div>
-        <div className="aspect-video w-full rounded-2xl bg-sunken" />
-        <div className="mt-6 h-8 w-3/4 rounded bg-sunken" />
-        <div className="mt-4 h-4 w-full rounded bg-sunken" />
-        <div className="mt-3 h-4 w-1/2 rounded bg-sunken" />
-        <div className="mt-6 h-24 w-full rounded-2xl bg-sunken" />
-      </div>
-      <div className="space-y-4">
-        <div className="h-32 rounded-2xl bg-sunken" />
-        <div className="h-64 rounded-2xl bg-sunken" />
-        <div className="h-40 rounded-2xl bg-sunken" />
-      </div>
-    </div>
-  </div>
-);

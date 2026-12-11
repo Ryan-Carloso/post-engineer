@@ -10,6 +10,7 @@ import {
   nativeEventTimes,
   nativeWindowFor,
   parseNativeState,
+  canDeleteRemote,
   youtubeNativeWindow,
 } from '@/lib/native/types';
 
@@ -34,6 +35,10 @@ describe('native networks', () => {
     expect(isNativeNetwork('instagram')).toBe(false);
     expect(isNativeNetwork('')).toBe(false);
     expect(isNativeNetwork(null)).toBe(false);
+  });
+
+  it('can delete a scheduled item on every native network', () => {
+    for (const network of NATIVE_NETWORKS) expect(canDeleteRemote(network)).toBe(true);
   });
 
   it('caps the confirm checks at three with a growing gap', () => {
