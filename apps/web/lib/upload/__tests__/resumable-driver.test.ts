@@ -63,6 +63,36 @@ describe('resumable driver', () => {
     expect(start).toHaveBeenCalledTimes(3);
   });
 
+  it('cuts the session creation with the hop deadline', async () => {
+    const deadline = new AbortController();
+    let createSignal: AbortSignal | undefined;
+    const start = vi.fn(async (bytes: Uint8Array, signal: AbortSignal): Promise<State> => {
+      createSignal = signal;
+      return { offset: 0, total: bytes.length, restarts: 0 };
+    });
+    const upload = createResumableUpload(protocol({ start }), { sleep: noSleep });
+
+    await stepUpload(upload, undefined, BYTES, deadline.signal);
+    expect(createSignal?.aborted).toBe(false);
+    deadline.abort();
+    expect(createSignal?.aborted).toBe(true);
+  });
+
+  it('aborts the session creation of a hop whose deadline already passed', async () => {
+    const start = vi.fn(async (bytes: Uint8Array, signal: AbortSignal): Promise<State> => {
+      expect(signal.aborted).toBe(true);
+      return { offset: 0, total: bytes.length, restarts: 0 };
+    });
+    const deadline = new AbortController();
+    deadline.abort();
+    const upload = createResumableUpload(protocol({ start }), { sleep: noSleep });
+
+    const step = await stepUpload(upload, undefined, BYTES, deadline.signal);
+
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(step.done).toBe(false);
+  });
+
   it('parks at the deadline and fails a state that stalls hop after hop', async () => {
     const upload = createResumableUpload(protocol({}), { sleep: noSleep });
     const expired = new Date(0);
