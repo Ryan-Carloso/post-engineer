@@ -4,7 +4,12 @@ import axios, { AxiosError } from 'axios';
 import crypto from 'crypto';
 import { logger } from '@/lib/logger';
 import { InstagramApiError } from '@/lib/errors';
-import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
+import {
+  createInstagramContainer,
+  publishInstagramContainer,
+  throwInstagramApiError,
+  type InstagramPublishResult,
+} from '@/lib/instagram-container';
 import { parseInstagramInsightsPayload } from '@/lib/instagram-insights';
 import { INSTAGRAM_USERNAME_FALLBACK } from '@/lib/providers/registry';
 
@@ -30,12 +35,6 @@ export interface InstagramProfile {
   profilePictureUrl?: string;
   followersCount?: number;
   mediaCount?: number;
-}
-
-export interface InstagramPublishResult {
-  mediaId: string;
-  postId: string;
-  permalink?: string;
 }
 
 function isRetryablePollError(error: unknown): boolean {
@@ -88,49 +87,8 @@ export class InstagramService {
     return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
   }
 
-  private handleApiError(error: unknown, context: string, { log }: { log: boolean } = { log: true }): never {
-    const asError = error instanceof Error ? error : new Error(String(error));
-    if (axios.isAxiosError(error)) {
-      const axiosError = error as AxiosError<Record<string, unknown>>;
-      const responseData = axiosError.response?.data;
-
-      let message = axiosError.message;
-      if (responseData) {
-        const em = responseData.error_message;
-        const rm = responseData.message;
-        const ed = responseData.error_description;
-        const rawError = responseData.error;
-
-        if (typeof em === 'string' && em) {
-          message = em;
-        } else if (typeof rm === 'string' && rm) {
-          message = rm;
-        } else if (typeof ed === 'string' && ed) {
-          message = ed;
-        } else if (typeof rawError === 'string' && rawError) {
-          message = rawError;
-        } else if (typeof rawError === 'object' && rawError !== null) {
-          const errObj = rawError as Record<string, unknown>;
-          message = typeof errObj.message === 'string' ? errObj.message : JSON.stringify(rawError);
-        } else {
-          message = JSON.stringify(responseData);
-        }
-      }
-
-      if (log) {
-        logger.error('[instagram] API ERROR', asError, {
-          context,
-          status: axiosError.response?.status,
-          message,
-          responseData,
-        });
-      }
-      throw new InstagramApiError(message, axiosError.response?.status ?? 500, asError, readMetaErrorCode(responseData), readMetaErrorSubcode(responseData));
-    }
-    if (log) {
-      logger.error('[instagram] NON-AXIOS ERROR', asError, { context, message: asError.message });
-    }
-    throw new InstagramApiError(asError.message, 500, asError);
+  private handleApiError(error: unknown, context: string, options: { log: boolean } = { log: true }): never {
+    throwInstagramApiError(error, context, options);
   }
 
   private redactSecrets(text: string): string {
@@ -327,57 +285,20 @@ export class InstagramService {
     const mediaType = isVideo ? 'REELS' : 'IMAGE';
 
     try {
-      const containerResponse = await axios.post(
-        `https://graph.instagram.com/${this.apiVersion}/${igUserId}/media`,
-        null,
-        {
-          params: {
-            caption,
-            access_token: accessToken,
-            ...(isVideo
-              ? { media_type: 'REELS', video_url: mediaUrl, ...(aiLabel ? { is_ai_generated: true } : {}) }
-              : { image_url: mediaUrl }),
-          },
-          timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-        }
-      );
-
-      const { id: creationId } = containerResponse.data as { id: string };
+      const creationId = await createInstagramContainer({
+        apiVersion: this.apiVersion,
+        igUserId,
+        accessToken,
+        caption,
+        mediaUrl,
+        isVideo,
+        aiLabel,
+      });
 
       await this.waitForContainer(creationId, accessToken);
 
-      const publishResponse = await axios.post(
-        `https://graph.instagram.com/${this.apiVersion}/${igUserId}/media_publish`,
-        null,
-        {
-          params: {
-            creation_id: creationId,
-            access_token: accessToken,
-          },
-          timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-        }
-      );
-
-      const published = publishResponse.data as { id: string };
-
-      let permalink: string | undefined;
-      try {
-        const permalinkResponse = await axios.get(
-          `https://graph.instagram.com/${this.apiVersion}/${published.id}`,
-          {
-            params: { fields: 'permalink', access_token: accessToken },
-            timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-          }
-        );
-        permalink = (permalinkResponse.data as { permalink?: string }).permalink;
-      } catch {
-      }
-
-      return {
-        mediaId: creationId,
-        postId: published.id,
-        permalink,
-      };
+      const published = await publishInstagramContainer(this.apiVersion, igUserId, accessToken, creationId);
+      return published;
     } catch (error) {
       const axiosData = error && typeof error === 'object' && 'response' in error
         ? (error as { response?: { status?: number; data?: unknown } })
