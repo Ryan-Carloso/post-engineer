@@ -140,6 +140,15 @@ export type PublishExistingResult =
       held: false;
       approvalRequired: false;
       slot: { id: string; slotAt: string; status: string };
+    }
+  | {
+      mode: 'asap';
+      success: true;
+      replayed: boolean;
+      held: false;
+      queued: true;
+      slot: { id: string; slotAt: string; status: string };
+      warnings?: PublishExistingWarning[];
     };
 
 export interface DirectPublishAccountResult {

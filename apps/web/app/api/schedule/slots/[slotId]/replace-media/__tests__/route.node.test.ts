@@ -12,6 +12,9 @@ vi.mock('@/lib/supabase/server', () => ({
 vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: vi.fn(async () => 'scheduled'),
+}));
 vi.mock('@/lib/access', () => ({
   assertAccessActive: vi.fn(async () => null),
 }));
@@ -53,6 +56,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { ExistingMediaError } from '@/app/api/media/publish-existing/media-resolve';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -189,6 +193,7 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
       publish_attempts: 0,
     });
     expect(patch).not.toHaveProperty('thumbnail_upload_id');
+    expect(syncSlotDispatch).toHaveBeenCalledWith(SLOT_ID);
   });
 
   it('keeps the custom thumbnail when replacing the media', async () => {
@@ -315,6 +320,7 @@ describe('POST /api/schedule/slots/[slotId]/replace-media', () => {
     expect(response.status).toBe(409);
     const body = (await response.json()) as { code?: string };
     expect(body.code).toBe('VIDEO_UPLOAD_SCHEDULED');
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('returns 409 when the slot changed before the update', async () => {

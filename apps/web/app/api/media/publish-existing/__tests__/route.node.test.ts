@@ -31,6 +31,10 @@ vi.mock('@/lib/creation-totals', () => ({
   attachCreationTotal: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: vi.fn(async () => 'scheduled'),
+  syncSlotsDispatch: vi.fn(async () => []),
+}));
 vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn() }));
 vi.mock('@/lib/videos/signed-upload', () => {
   class VideoUploadError extends Error {
@@ -68,6 +72,7 @@ vi.mock('@/lib/upload/handlers', () => ({
 
 import { POST } from '../route';
 import { attachCreationTotal } from '@/lib/creation-totals';
+import { syncSlotDispatch, syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -417,6 +422,8 @@ describe('POST /api/media/publish-existing', () => {
     expect(vi.mocked(claimUploadForPublish)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(claimUploadForPublish).mock.calls[0]?.[5]).toEqual(['youtube', 'instagram']);
     expect(storage.remove).toHaveBeenCalledWith([`${USER_ID}/direct-uploads/${UPLOAD_ID}.mp4`]);
+    expect(client.__insertedSlots).toHaveLength(0);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('refuses an image upload for a video-only network before claiming it (400 IMAGE_PROVIDER_UNSUPPORTED)', async () => {
@@ -726,6 +733,7 @@ describe('POST /api/media/publish-existing', () => {
       'ready',
       expect.objectContaining({ expires_at: expect.any(String) }),
     );
+    expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-1']);
   });
 
   it('answers 400 and creates nothing when a scheduled youtube title derives zero tags', async () => {
@@ -1101,6 +1109,99 @@ describe('POST /api/media/publish-existing', () => {
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
     expect(client.__rpcCalls).toHaveLength(0);
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
+  });
+
+  it('queues an ASAP upload as a ready slot due now in wakeup mode instead of publishing inline', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const { store } = mockUploadStore({ uploadRow: uploadRow() });
+
+    const before = Date.now();
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Queued video',
+        description: 'Publishes in the background.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'queue-key-1',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      success: true,
+      mode: 'asap',
+      status: 'queued',
+      approvalRequired: false,
+      slot: { id: 'slot-1', status: 'ready' },
+    });
+    expect(body).not.toHaveProperty('replayed');
+    const insertedSchedule = client.__insertedSchedules[0] ?? {};
+    expect(insertedSchedule.publish_mode).toBe('asap');
+    const insertedSlot = client.__insertedSlots[0] ?? {};
+    expect(insertedSlot.status).toBe('ready');
+    expect(Date.parse(String(insertedSlot.slot_at))).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(String(insertedSlot.slot_at))).toBeLessThanOrEqual(Date.now());
+    expect(store.updateUpload).toHaveBeenCalledWith(UPLOAD_ID, 'ready', {
+      expires_at: new Date(Date.parse(String(insertedSlot.slot_at)) + 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
+    expect(client.__rpcCalls).toHaveLength(0);
+  });
+
+  it('replays a queued ASAP publish in wakeup mode with the same idempotency key', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:queue-key-2`);
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+      existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
+      existingSlots: [
+        {
+          id: 'slot-9',
+          schedule_id: scheduleId,
+          user_id: USER_ID,
+          title: 'Queued video',
+          slot_at: '2026-11-20T18:00:00Z',
+          status: 'published',
+          media_ref: UPLOAD_ID,
+          media_kind: 'upload',
+        },
+      ],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Queued video',
+        description: 'Publishes in the background.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'queue-key-2',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      success: true,
+      mode: 'asap',
+      status: 'queued',
+      approvalRequired: false,
+      replayed: true,
+      slot: { id: 'slot-9', status: 'published' },
+    });
+    expect(client.__insertedSlots).toHaveLength(0);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
 
   it('replays an approval-key ASAP hold with the same idempotency key', async () => {

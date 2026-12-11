@@ -16,6 +16,9 @@ vi.mock('@/lib/supabase/service', () => ({
 vi.mock('@/lib/dispatch/media-expiry', () => ({
   syncSlotMediaExpiry: vi.fn(async () => 'scheduled'),
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: vi.fn(async () => 'scheduled'),
+}));
 vi.mock('@/lib/access', () => ({
   assertAccessActive: vi.fn(async () => null),
 }));
@@ -27,6 +30,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 import { POST } from '../route';
 import { logger } from '@/lib/logger';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { RetrySlotResponseSchema } from '@/lib/contracts/schedule';
 import { assertAccessActive } from '@/lib/access';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -115,6 +119,7 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
     });
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.slotRetry, USER_ID);
     expect(syncSlotMediaExpiry).toHaveBeenCalledWith(SLOT_ID);
+    expect(syncSlotDispatch).toHaveBeenCalledWith(SLOT_ID);
   });
 
   it('moves no media alarm when the retry is refused', async () => {
@@ -123,6 +128,7 @@ describe('POST /api/schedule/slots/[slotId]/retry', () => {
 
     expect((await retry()).status).toBe(410);
     expect(syncSlotMediaExpiry).not.toHaveBeenCalled();
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('returns 409 naming the description and never requeues a legacy slot without one', async () => {

@@ -14,6 +14,7 @@ import { isSlotMutable } from '@/lib/contracts/slot-lifecycle';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { assertAccessActive } from '@/lib/access';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { loadOwnedSlot, validateOwnedSlotPlan, type OwnedSlot, type SlotRouteContext } from './owned-slot';
 
 type SlotSession = {
@@ -112,6 +113,7 @@ async function deleteHandler(
   if (deleteResult !== 'deleted') {
     return notDeletable(slot.status);
   }
+  await syncSlotDispatch(slot.id);
   return NextResponse.json({ success: true });
 }
 
@@ -229,6 +231,9 @@ async function updateSlotPatch(
       route: 'PATCH /api/schedule/slots',
       cause: updateError,
     });
+  }
+  if (patch.slot_at !== undefined || patch.status !== undefined || patch.publish_not_before !== undefined) {
+    await syncSlotDispatch(owned.slot.id);
   }
   return null;
 }

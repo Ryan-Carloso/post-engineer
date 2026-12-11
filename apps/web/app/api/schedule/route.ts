@@ -15,6 +15,7 @@ import { scrubSecrets } from '@/lib/scrub';
 import { parseCancelScheduleQuery } from '@/lib/contracts/schedule';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { removeCancelledMediaImages } from './cancel-media-cleanup';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import {
   CANCELLABLE_SLOT_STATUSES,
   isCancellableStatus,
@@ -150,6 +151,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
       cause: slotDeleteError,
     });
   }
+  await syncSlotsDispatch(cancellable.map((slot) => slot.id));
 
   const { data: remainingData, error: remainingError } = await supabase
     .from('scheduled_posts')

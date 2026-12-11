@@ -26,6 +26,7 @@ import { attachCreationTotal } from '@/lib/creation-totals';
 import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -188,6 +189,14 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({ success: true });
 }
 
+function deletedSlotIds(rows: unknown): string[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row: unknown) => {
+    const id = typeof row === 'object' && row !== null ? (row as { id?: unknown }).id : null;
+    return typeof id === 'string' ? [id] : [];
+  });
+}
+
 async function deleteHandler(request: Request): Promise<NextResponse> {
   const ROUTE = 'DELETE /api/persona';
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -250,14 +259,16 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   let slotsDeleted = 0;
   if (scheduleIds.length > 0) {
-    const { error: slotsError, count: slotsCount } = await service
+    const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
       .from('scheduled_posts')
       .delete({ count: 'exact' })
       .in('schedule_id', scheduleIds)
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .select('id');
     if (slotsError) return cascadeFail('scheduled_posts', slotsError);
     slotsDeleted = slotsCount ?? 0;
     completedSteps.push('scheduled_posts');
+    await syncSlotsDispatch(deletedSlotIds(deletedSlots));
   }
 
   const { error: schedulesDeleteError, count: schedulesCount } = await service

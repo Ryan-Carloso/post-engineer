@@ -27,6 +27,9 @@ vi.mock('@/lib/posthog-server', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotsDispatch: vi.fn(async () => []),
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
@@ -51,6 +54,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 
 const USER_ID = 'user-uuid-1';
 const OTHER_USER = 'user-uuid-2';
@@ -114,9 +118,10 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
             delPredicates.push((row) => vals.includes(row[col]));
             return delBuilder;
           }),
+          select: vi.fn(() => delBuilder),
           then: (resolve: (v: unknown) => void) => {
             if (deleteErrorOn === table) {
-              resolve({ error: { message: 'boom' }, count: null });
+              resolve({ data: null, error: { message: 'boom' }, count: null });
               return;
             }
             const doomed = (tables[table] ?? []).filter((row) =>
@@ -125,7 +130,7 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
             tables[table] = (tables[table] ?? []).filter(
               (row) => !delPredicates.every((p) => p(row)),
             );
-            resolve({ error: null, count: doomed.length });
+            resolve({ data: doomed, error: null, count: doomed.length });
           },
         };
         return delBuilder;
@@ -231,6 +236,14 @@ describe('DELETE /api/persona cascade', () => {
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
     expect(deletes).toEqual(['scheduled_posts', 'schedules', 'personas']);
+    expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-1', 'slot-2', 'slot-3']);
+  });
+
+  it('sets no alarm when the slot delete fails', async () => {
+    setup(baseTables(), 'scheduled_posts');
+    const res = await del(PERSONA_ID);
+    expect(res.status).toBe(500);
+    expect(syncSlotsDispatch).not.toHaveBeenCalled();
   });
 
   it('logs storage cleanup failures on the after() path without failing the delete', async () => {

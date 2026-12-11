@@ -1,14 +1,13 @@
 #!/usr/bin/env node
 
-import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { scanSource } from './scan.mjs';
 import { parseSinkAllowlist } from '../cli/allowlist.mjs';
 import {
   MIN_REASON_LENGTH,
   SOURCE_ROOTS,
-  reportSinkCheck,
-  runAllowlistScan,
+  runSinkCheck,
+  runSinkCheckCli,
   selectSources,
   sinkViolations,
 } from '../cli/source-scan.mjs';
@@ -45,16 +44,7 @@ export function findViolations(scans, entries) {
 }
 
 export function run(root) {
-  const { scans, entries, errors } = runAllowlistScan(root, { scanSource, parseAllowlist, allowlistPath: ALLOWLIST_PATH });
-  const violations = [
-    ...errors.map((message) => ({ file: ALLOWLIST_PATH, line: 1, message })),
-    ...findViolations(scans, entries),
-  ];
-  return { sinks: scans.flatMap((scan) => scan.sinks), violations };
+  return runSinkCheck(root, { scanSource, parseAllowlist, allowlistPath: ALLOWLIST_PATH, findViolations });
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
-  const { sinks, violations } = run(root);
-  process.exit(reportSinkCheck('expiry-sync', sinks, violations));
-}
+if (process.argv[1] === fileURLToPath(import.meta.url)) runSinkCheckCli('expiry-sync', run);

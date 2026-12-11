@@ -17,6 +17,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
 });
+vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'cancelled') }));
 vi.mock('../../../../cancel-media-cleanup', () => ({
   removeCancelledMediaImages: vi.fn().mockResolvedValue(undefined),
 }));
@@ -27,6 +28,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { removeCancelledMediaImages } from '../../../../cancel-media-cleanup';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -154,6 +156,7 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
       [{ id: 'slot-1', status: 'awaiting_approval', mediaKind: 'image', mediaRef: 'scheduled-media/user-1/abc.png' }],
       USER_ID,
     );
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
   });
 
   it('hands an upload slot to the media cleanup too, which skips non-image media', async () => {
@@ -208,6 +211,7 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
     expect(response.status).toBe(409);
     const raceBody = (await response.json()) as { code?: string };
     expect(raceBody.code).toBe('SLOT_NOT_AWAITING_APPROVAL');
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('returns 403 for an API-key caller without touching the database', async () => {

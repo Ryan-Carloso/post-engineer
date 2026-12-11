@@ -5,6 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { syncMetricsAlarm } from '@/lib/metrics/metrics-alarm';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import { reachableByOperation, statusSources } from '@/lib/contracts/slot-lifecycle';
 import { isUserAccountErrorCode } from '@/lib/upload/account-error-codes';
@@ -374,6 +375,7 @@ export async function publishHeldSlot(options: {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
+  await syncSlotDispatch(slot.id);
 
   let publishes: ProviderPublish[];
   try {
@@ -403,6 +405,7 @@ export async function publishHeldSlot(options: {
         });
       }
       logger.error('[api/schedule/slots] held publish stopped part-way after publishing', error, { slotId: slot.id, userId });
+      await syncSlotDispatch(slot.id);
       await noteHeldPublished(serviceClient, userId, slot);
       await keepHeldMedia(serviceClient, slot.id, userId);
       await releaseAsapLedger(ledger, error);
@@ -414,6 +417,7 @@ export async function publishHeldSlot(options: {
       .eq('id', slot.id)
       .eq('user_id', userId)
       .in('status', [...statusSources('releaseHeld')]);
+    await syncSlotDispatch(slot.id);
     await keepHeldMedia(serviceClient, slot.id, userId);
     await releaseAsapLedger(ledger, error);
     return mediaErrorResponse(error, route);
@@ -441,6 +445,7 @@ export async function publishHeldSlot(options: {
       code: ERROR_CODES.INTERNAL_ERROR,
     });
   }
+  await syncSlotDispatch(slot.id);
   if (anyPublished) await noteHeldPublished(serviceClient, userId, slot);
   if (!allAccountsPublished(outcomes)) await keepHeldMedia(serviceClient, slot.id, userId);
   return NextResponse.json({ success: true, status: finalStatus, publishes });
