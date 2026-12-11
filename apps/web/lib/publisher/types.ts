@@ -1,4 +1,5 @@
 import { parseNativeState, type NativeState } from '@/lib/native/types';
+import { parseLedgerClaim, type LedgerClaim } from '@/lib/upload/ledger-contract';
 import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { parsePendingRemote, type PendingRemote } from '@/lib/upload/remote-work';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
@@ -23,6 +24,7 @@ export interface AccountOutcome {
   uploadState?: ResumableUploadState;
   native?: NativeState;
   nextEventAt?: string;
+  ledgerClaim?: LedgerClaim;
 }
 
 export interface PublishSchedule {
@@ -87,6 +89,8 @@ function attachParkedWork(outcome: AccountOutcome, item: Record<string, unknown>
 function attachScheduleState(outcome: AccountOutcome, item: Record<string, unknown>): void {
   const native = parseNativeState(item.native);
   if (native !== null) outcome.native = native;
+  const ledgerClaim = parseLedgerClaim(item.ledgerClaim);
+  if (ledgerClaim !== null) outcome.ledgerClaim = ledgerClaim;
   const nextEventAt = item.nextEventAt;
   if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
 }

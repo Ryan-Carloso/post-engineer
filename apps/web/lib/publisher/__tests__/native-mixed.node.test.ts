@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import type { NativeAdapter, NativeTarget } from '@/lib/native/adapter';
+import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import type { PublishFn } from '@/lib/publisher/publish-accounts';
@@ -78,6 +79,7 @@ function build(input: { now: Date; outcomes: AccountOutcome[]; publish?: ReturnT
     mailPartial: vi.fn(async () => undefined),
     mailThumbnail: vi.fn(async () => undefined),
     newLogId: () => 'log-1',
+    leaseSeconds: ATTEMPT_LEASE_SECONDS,
     native,
   };
   const slot = { ...bothProviders(), outcomes: input.outcomes };
@@ -180,6 +182,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
       mailPartial: vi.fn(async () => undefined),
       mailThumbnail: vi.fn(async () => undefined),
       newLogId: () => 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
       native: {
         adapter: () => {
           throw new Error('this facebook post is past the native window');

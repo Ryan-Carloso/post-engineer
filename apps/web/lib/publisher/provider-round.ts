@@ -5,6 +5,13 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
+import {
+  ledgerIntentsOf,
+  rememberLedgerClaims,
+  renewParkedClaims,
+  type RenewLedger,
+} from '@/lib/publisher/round-ledger';
+import type { LedgerClaimIntents } from '@/lib/upload/ledger-contract';
 import { settleSeededOutcomes } from '@/lib/native/seed';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
@@ -146,6 +153,7 @@ function settleResponse(
 
 function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void {
   if (prior.inProgressWaitSeconds !== undefined) outcome.inProgressWaitSeconds = prior.inProgressWaitSeconds;
+  if (prior.ledgerClaim !== undefined) outcome.ledgerClaim = prior.ledgerClaim;
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
 }
@@ -294,6 +302,10 @@ export interface ProviderRound {
   legacySlot: boolean;
   result: AccountPublishResult;
   noteError: (message: string) => void;
+  scopeKey: string;
+  leaseSeconds: number;
+  syncAlarm?: () => Promise<unknown>;
+  renewLedger?: RenewLedger;
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
@@ -312,17 +324,19 @@ async function planOrFail(round: ProviderRound, provider: string, started: Accou
 }
 
 async function callProvider(round: ProviderRound, plan: ProviderPlan, form: FormData, started: AccountOutcome[]): Promise<PublishContentResult> {
-  const { slot, media, publish, logId, clock } = round;
+  const { slot, publish, logId, clock } = round;
   const waits = round.wait === undefined ? undefined : waitsFor(round.wait, started, round.persistOutcomes, slot.outcomes);
   const owner = slot.userId === null ? slot.schedule.userId : slot.userId;
+  const ledgerIntents: LedgerClaimIntents = ledgerIntentsOf(started);
   return publishWithTimeout(publish, {
     provider: plan.provider,
     userId: owner === null ? '' : owner,
     formData: form,
-    scopeKeyRaw: `slot:${slot.id}:video:${media.name}`,
+    scopeKeyRaw: round.scopeKey,
     logId,
     startTime: Date.now(),
     ...(waits === undefined ? {} : { waits }),
+    ...(Object.keys(ledgerIntents).length === 0 ? {} : { ledgerIntents }),
   }, clock());
 }
 
@@ -348,8 +362,9 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   await round.persistOutcomes(slot.outcomes, {
     status: 'publishing',
     publish_attempts: maxAttemptsOf(slot.outcomes),
-    publish_not_before: leaseIso(clock()),
+    publish_not_before: leaseIso(clock(), round.leaseSeconds),
   });
+  await round.syncAlarm?.();
 
   const plan = await planOrFail(round, provider, started);
   if (plan === null) return;
@@ -390,8 +405,10 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       clock(),
       nativeTarget,
     );
+    rememberLedgerClaims(started, publishResult.ledgerClaims);
   }
   await round.persistOutcomes(slot.outcomes, { publish_attempts: maxAttemptsOf(slot.outcomes) });
+  await renewParkedClaims(started, round.renewLedger, clock());
 }
 
 export function maxAttemptsOf(outcomes: AccountOutcome[]): number {

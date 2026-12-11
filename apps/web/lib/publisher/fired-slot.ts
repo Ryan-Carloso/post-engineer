@@ -11,7 +11,11 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 export function createRunOneDeps(): RunOneDeps {
   const clock = (): Date => new Date();
-  const slotDeps = { ...createPublishSlotDeps(clock), workBudgetMs: WAKEUP_WORK_BUDGET_MS };
+  const slotDeps = {
+    ...createPublishSlotDeps(clock),
+    workBudgetMs: WAKEUP_WORK_BUDGET_MS,
+    leaseSeconds: WAKEUP_ATTEMPT_LEASE_SECONDS,
+  };
   return {
     claims: createSlotClaimStore(createSupabaseServiceClient()),
     store: slotDeps.store,

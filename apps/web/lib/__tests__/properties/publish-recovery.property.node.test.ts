@@ -1,7 +1,7 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { ATTEMPT_LEASE_SECONDS, MAX_PUBLISH_ATTEMPTS, PUBLISH_IN_PROGRESS_DELAY_SECONDS, PUBLISH_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { ATTEMPT_LEASE_SECONDS, MAX_PUBLISH_ATTEMPTS, PUBLISH_IN_PROGRESS_DELAY_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, WAKEUP_ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { redactKnownUrl } from '@/lib/publisher/discord';
 import { imageCleanup } from '@/lib/publisher/existing-media';
 import {
@@ -201,13 +201,17 @@ describe('image cleanup stays inside the slot owner prefix', () => {
   });
 });
 
-describe('a publish lease is half an hour ahead', () => {
+describe('a publish lease follows the lease the run was claimed with', () => {
   it('adds the lease to the clock that was passed in', () => {
     fc.assert(
-      fc.property(fc.integer({ min: Date.UTC(2024, 0, 1), max: Date.UTC(2030, 0, 1) }), (ms) => {
-        const now = new Date(ms);
-        expect(Date.parse(leaseIso(now)) - now.getTime()).toBe(ATTEMPT_LEASE_SECONDS * 1000);
-      }),
+      fc.property(
+        fc.integer({ min: Date.UTC(2024, 0, 1), max: Date.UTC(2030, 0, 1) }),
+        fc.constantFrom(ATTEMPT_LEASE_SECONDS, WAKEUP_ATTEMPT_LEASE_SECONDS),
+        (ms, leaseSeconds) => {
+          const now = new Date(ms);
+          expect(Date.parse(leaseIso(now, leaseSeconds)) - now.getTime()).toBe(leaseSeconds * 1000);
+        },
+      ),
       { numRuns: RUNS },
     );
   });
