@@ -160,6 +160,10 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       })
     );
   }
+  return publishedSummary(result, mediaKind, resolved);
+}
+
+function publishedSummary(result: Extract<PublishExistingResult, { publishes: unknown }>, mediaKind: string, resolved: string): string {
   const lines = result.publishes.map((publish) => {
     const accounts = publish.results
       .map((account) => {

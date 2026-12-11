@@ -33,6 +33,17 @@ function isSlot(value: unknown): value is { id: string; slotAt: string; status: 
   return isRecord(value) && typeof value.id === 'string' && typeof value.slotAt === 'string' && typeof value.status === 'string';
 }
 
+function narrowAsapSlot(value: Record<string, unknown>): PublishExistingResult | null {
+  const queued = value.status === 'queued';
+  if (!queued && value.approvalRequired !== true && value.approvalRequired !== false) return null;
+  if (!isSlot(value.slot)) throw new Error('Malformed publish-existing response from the API.');
+  const slot = { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status };
+  const common = { mode: 'asap' as const, success: true as const, replayed: value.replayed === true, slot, ...warningsField(value.warnings) };
+  if (queued) return { ...common, held: false, queued: true };
+  if (value.approvalRequired === true) return { ...common, held: true, approvalRequired: true };
+  return { ...common, held: false, approvalRequired: false };
+}
+
 function narrowPublishExistingResult(value: unknown): PublishExistingResult {
   if (!isRecord(value) || (value.mode !== 'scheduled' && value.mode !== 'asap')) {
     throw new Error('Malformed publish-existing response from the API.');
@@ -56,56 +67,8 @@ function narrowPublishExistingResult(value: unknown): PublishExistingResult {
       ...warningsField(value.warnings),
     };
   }
-  if (value.mode === 'asap' && value.status === 'queued') {
-    if (!isSlot(value.slot)) throw new Error('Malformed publish-existing response from the API.');
-    return {
-      mode: 'asap',
-      success: true,
-      replayed: value.replayed === true,
-      held: false,
-      queued: true,
-      slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
-      ...warningsField(value.warnings),
-    };
-  }
-  if (value.mode === 'asap' && value.approvalRequired === true) {
-    if (
-      !isRecord(value.slot) ||
-      typeof value.slot.id !== 'string' ||
-      typeof value.slot.slotAt !== 'string' ||
-      typeof value.slot.status !== 'string'
-    ) {
-      throw new Error('Malformed publish-existing response from the API.');
-    }
-    return {
-      mode: 'asap',
-      success: true,
-      replayed: value.replayed === true,
-      held: true,
-      approvalRequired: true,
-      slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
-      ...warningsField(value.warnings),
-    };
-  }
-  if (value.mode === 'asap' && value.approvalRequired === false) {
-    if (
-      !isRecord(value.slot) ||
-      typeof value.slot.id !== 'string' ||
-      typeof value.slot.slotAt !== 'string' ||
-      typeof value.slot.status !== 'string'
-    ) {
-      throw new Error('Malformed publish-existing response from the API.');
-    }
-    return {
-      mode: 'asap',
-      success: true,
-      replayed: value.replayed === true,
-      held: false,
-      approvalRequired: false,
-      slot: { id: value.slot.id, slotAt: value.slot.slotAt, status: value.slot.status },
-      ...warningsField(value.warnings),
-    };
-  }
+  const asap = narrowAsapSlot(value);
+  if (asap !== null) return asap;
   if (
     typeof value.mediaKind !== 'string' ||
     !['upload', 'image'].includes(value.mediaKind) ||

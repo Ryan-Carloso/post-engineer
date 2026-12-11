@@ -145,10 +145,6 @@ async function personaOfSchedule(
   return { personaId: typeof row.persona_id === 'string' ? row.persona_id : null, providers, row };
 }
 
-async function syncAfterStatusPatch(patch: { status?: unknown }, slotId: string): Promise<void> {
-  if (patch.status !== undefined) await syncSlotDispatch(slotId);
-}
-
 export async function createPipelinePost(
   supabase: SupabaseClient,
   caller: PipelineCaller,
@@ -339,17 +335,9 @@ export async function updatePipelinePost(
     patch.rejected_reason = reason.value;
   }
   if (move.status === 'video_awaiting_approval') {
-    if (typeof move.uploadId !== 'string' || move.uploadId.trim() === '') {
-      return fail({ status: 400, error: 'uploadId is required.' });
-    }
-    const media = await readyUpload(supabase, caller.userId, move.uploadId.trim());
+    const media = await videoApprovalPatch(supabase, caller.userId, move);
     if (!media.ok) return media;
-    patch.media_kind = 'upload';
-    patch.media_ref = media.value.id;
-    patch.media_content_type = media.value.contentType;
-    const thumbnail = await readyThumbnailUpload(supabase, caller.userId, move.thumbnailUploadId);
-    if (!thumbnail.ok) return fail(thumbnail.failure);
-    patch.thumbnail_upload_id = thumbnail.uploadId;
+    Object.assign(patch, media.value);
   }
   if (move.status === 'scheduled') {
     const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, caller.approvalMode === 'approval');
@@ -370,11 +358,34 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
-  await syncAfterStatusPatch(patch, updatedRow.id);
+  if (patch.status !== undefined) await syncSlotDispatch(updatedRow.id);
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;
   return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null, thumbnailUrl) };
+}
+
+async function videoApprovalPatch(
+  supabase: SupabaseClient,
+  userId: string,
+  move: StatusMove,
+): Promise<PipelineResult<Record<string, unknown>>> {
+  if (typeof move.uploadId !== 'string' || move.uploadId.trim() === '') {
+    return fail({ status: 400, error: 'uploadId is required.' });
+  }
+  const media = await readyUpload(supabase, userId, move.uploadId.trim());
+  if (!media.ok) return media;
+  const thumbnail = await readyThumbnailUpload(supabase, userId, move.thumbnailUploadId);
+  if (!thumbnail.ok) return fail(thumbnail.failure);
+  return {
+    ok: true,
+    value: {
+      media_kind: 'upload',
+      media_ref: media.value.id,
+      media_content_type: media.value.contentType,
+      thumbnail_upload_id: thumbnail.uploadId,
+    },
+  };
 }
 
 async function readyUpload(
