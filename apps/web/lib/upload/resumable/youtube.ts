@@ -26,9 +26,15 @@ export interface YouTubeUploadContext {
   accessToken: () => Promise<string>;
   metadata: YouTubeVideoMetadata;
   contentType: string;
+  publishAt?: string;
   fetchFn?: typeof fetch;
   chunkBytes?: number;
   driver?: DriverOptions;
+}
+
+export function youtubeInsertBody(metadata: YouTubeVideoMetadata, publishAt?: string): YouTubeVideoMetadata {
+  if (publishAt === undefined) return metadata;
+  return { ...metadata, status: { ...metadata.status, privacyStatus: 'private', publishAt } };
 }
 
 type Outcome = ChunkOutcome<YouTubeUploadState, YouTubeUploadResult>;
@@ -101,7 +107,7 @@ function youtubeProtocol(context: YouTubeUploadContext): ResumableProtocol<YouTu
           'X-Upload-Content-Length': String(bytes.length),
           'X-Upload-Content-Type': context.contentType,
         },
-        body: JSON.stringify(context.metadata),
+        body: JSON.stringify(youtubeInsertBody(context.metadata, context.publishAt)),
         signal,
       });
       if (!response.ok) {
