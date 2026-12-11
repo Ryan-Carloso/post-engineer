@@ -597,6 +597,18 @@ describe('PostsPage', () => {
     expect(screen.queryByText('posts.filterMonthEmptyTitle')).not.toBeInTheDocument();
   });
 
+  it('shows card placeholders, not the empty panel, while the has-any-post probe resolves', () => {
+    vi.stubGlobal('matchMedia', vi.fn(() => ({ matches: true, addEventListener: () => undefined, removeEventListener: () => undefined })));
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    mockQueries({ range: [] });
+    vi.mocked(useHasAnyPostQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
+
+    render(<PostsPage />);
+
+    expect(document.querySelectorAll('[data-skeleton-day-card]')).toHaveLength(1);
+    expect(screen.queryByText('posts.calendarMonthEmptyTitle')).not.toBeInTheDocument();
+  });
+
   it('shows a week skeleton in the open day while the supporting joins load', async () => {
     mockQueries();
     vi.mocked(useSchedulesQuery).mockReturnValue({ data: undefined, isLoading: true, isError: false, refetch: vi.fn() } as never);
