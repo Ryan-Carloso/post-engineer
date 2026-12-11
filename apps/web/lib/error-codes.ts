@@ -18,6 +18,13 @@ export const ERROR_CODES = {
   SLOT_NOT_AWAITING_APPROVAL: 'SLOT_NOT_AWAITING_APPROVAL',
   SLOT_NOT_RETRYABLE: 'SLOT_NOT_RETRYABLE',
   SLOT_NOT_REPLACEABLE: 'SLOT_NOT_REPLACEABLE',
+  NATIVE_FROZEN: 'NATIVE_FROZEN',
+  NATIVE_EDIT_REFUSED: 'NATIVE_EDIT_REFUSED',
+  NATIVE_EDIT_UNAUTHORIZED: 'NATIVE_EDIT_UNAUTHORIZED',
+  NATIVE_REMOVAL_FAILED: 'NATIVE_REMOVAL_FAILED',
+  NATIVE_CANCEL_FAILED: 'NATIVE_CANCEL_FAILED',
+  NATIVE_OPEN_ON_NETWORK: 'NATIVE_OPEN_ON_NETWORK',
+  NATIVE_NOT_SCHEDULED: 'NATIVE_NOT_SCHEDULED',
   MEDIA_EXPIRED: 'MEDIA_EXPIRED',
   BLUESKY_CREDENTIAL_REJECTED: 'BLUESKY_CREDENTIAL_REJECTED',
   THREESPEAK_CREDENTIAL_REJECTED: 'THREESPEAK_CREDENTIAL_REJECTED',
@@ -67,6 +74,18 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   SLOT_NOT_AWAITING_APPROVAL: 'Only an awaiting-approval slot can be approved or rejected.',
   SLOT_NOT_RETRYABLE: 'Only a failed or partly failed post can be retried.',
   SLOT_NOT_REPLACEABLE: 'Only a failed or expired post can have its media replaced.',
+  NATIVE_FROZEN: 'This post is about to publish on {network} and can no longer be changed.',
+  NATIVE_EDIT_REFUSED:
+    '{network} could not change the scheduled post ({reason}). Nothing was changed: try again in a moment.',
+  NATIVE_EDIT_UNAUTHORIZED:
+    '{network} refused the change because the account connection is not usable ({reason}). Reconnect {network}, then edit the post again.',
+  NATIVE_REMOVAL_FAILED:
+    'The scheduled post could not be removed from {network} ({reason}). Nothing was changed: try again in a moment.',
+  NATIVE_CANCEL_FAILED:
+    'The scheduled post is still live on {network} ({reason}), so this post was not deleted. Remove it on {network} or try again.',
+  NATIVE_OPEN_ON_NETWORK:
+    '{network} will not let this app remove the scheduled post. Open it on {network} to remove it there.',
+  NATIVE_NOT_SCHEDULED: 'This account has no post scheduled on {network}.',
   MEDIA_EXPIRED: 'The media of this post expired. Schedule the post again.',
   BLUESKY_CREDENTIAL_REJECTED: 'Invalid Bluesky handle or app password.',
   THREESPEAK_CREDENTIAL_REJECTED: 'Invalid Hive username or posting key.',

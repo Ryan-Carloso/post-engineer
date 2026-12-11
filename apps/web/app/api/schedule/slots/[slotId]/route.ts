@@ -16,6 +16,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { assertAccessActive } from '@/lib/access';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
+import { cancelNativeOnSlot, syncNativeOnEdit, type NativeEditRequest } from '@/lib/native/sync-actions';
 import { loadOwnedSlot, validateOwnedSlotPlan, type OwnedSlot, type SlotRouteContext } from './owned-slot';
 
 type SlotSession = {
@@ -92,6 +93,9 @@ async function deleteHandler(
   if (!isSlotMutable(slot.status)) {
     return notDeletable(slot.status);
   }
+
+  const nativeFailure = await cancelNativeOnSlot('DELETE /api/schedule/slots', slot.id, auth.userId);
+  if (nativeFailure !== null) return nativeFailure;
 
   const { data: deleteResult, error: rpcError } = await createSupabaseServiceClient().rpc('delete_slot_if_not_last', {
     p_slot_id: slot.id,
@@ -201,6 +205,7 @@ async function updateSlotPatch(
   owned: OwnedSlot,
   userId: string,
   patch: SlotUpdatePatch,
+  nativeEdit: NativeEditRequest,
 ): Promise<NextResponse | null> {
   const serviceClient = createSupabaseServiceClient();
   const planFailure = await validateOwnedSlotPlan(
@@ -212,6 +217,9 @@ async function updateSlotPatch(
     patch.description,
   );
   if (planFailure !== null) return planFailure;
+
+  const nativeFailure = await syncNativeOnEdit('PATCH /api/schedule/slots', owned.slot.id, userId, nativeEdit);
+  if (nativeFailure !== null) return nativeFailure;
 
   const { error: updateError } = await serviceClient
     .from('scheduled_posts')
@@ -237,6 +245,24 @@ async function updateSlotPatch(
   if (patch.slot_at !== undefined || patch.status !== undefined || patch.publish_not_before !== undefined) {
     await syncSlotDispatch(owned.slot.id);
   }
+  return null;
+}
+
+function applyTextPatches(
+  patch: SlotUpdatePatch,
+  rawTitle: unknown,
+  rawDescription: unknown,
+): NextResponse | null {
+  const description = parseTextField(rawDescription, 'description', 5000);
+  if (description !== undefined && !description.ok) {
+    return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots' });
+  }
+  if (description !== undefined) patch.description = description.text;
+  const title = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
+  if (title !== undefined && !title.ok) {
+    return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots' });
+  }
+  if (title !== undefined) patch.title = title.text;
   return null;
 }
 
@@ -313,18 +339,8 @@ async function patchHandler(
     const blocked = await assertAccessActive(auth.userId, { route: 'PATCH /api/schedule/slots' });
     if (blocked) return blocked;
   }
-  const parsedDescription = parseTextField(rawDescription, 'description', 5000);
-  if (parsedDescription !== undefined && !parsedDescription.ok) {
-    return apiErrorResponse(400, parsedDescription.error, { route: 'PATCH /api/schedule/slots' });
-  }
-  const description = parsedDescription?.text;
-  if (description !== undefined) patch.description = description;
-  const parsedTitle = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
-  if (parsedTitle !== undefined && !parsedTitle.ok) {
-    return apiErrorResponse(400, parsedTitle.error, { route: 'PATCH /api/schedule/slots' });
-  }
-  const title = parsedTitle?.text;
-  if (title !== undefined) patch.title = title;
+  const textFailure = applyTextPatches(patch, rawTitle, rawDescription);
+  if (textFailure !== null) return textFailure;
   const parsedSlotAt = parseSlotAt(rawSlotAt, publishMode);
   if (parsedSlotAt !== undefined && !parsedSlotAt.ok) {
     return apiErrorResponse(parsedSlotAt.status, parsedSlotAt.error, { route: 'PATCH /api/schedule/slots' });
@@ -335,14 +351,17 @@ async function patchHandler(
     if (slotAtFailure !== null) return slotAtFailure;
   }
 
-  const updateFailure = await updateSlotPatch(owned, auth.userId, patch);
+  const updateFailure = await updateSlotPatch(owned, auth.userId, patch, {
+    slotAt,
+    title: patch.title,
+    description: patch.description,
+  });
   if (updateFailure !== null) return updateFailure;
-
   return NextResponse.json({
     success: true,
-    ...(title !== undefined ? { title } : {}),
-    ...(description !== undefined ? { description } : {}),
-    ...(slotAt !== undefined ? { slotAt } : {}),
+    ...(patch.title === undefined ? {} : { title: patch.title }),
+    ...(patch.description === undefined ? {} : { description: patch.description }),
+    ...(slotAt === undefined ? {} : { slotAt }),
     ...(firstComment !== undefined ? { firstComment } : {}),
   });
 }

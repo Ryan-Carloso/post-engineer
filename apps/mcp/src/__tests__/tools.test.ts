@@ -289,6 +289,21 @@ describe('MCP Tool Handlers', () => {
     await expect(listPostsInRange(mockClient, { from: 'a', to: 'b' })).rejects.toThrow('Failed to list posts: 400');
   });
 
+  it('handleCancelSchedule carries the refusal of a network that still holds an item', async () => {
+    vi.mocked(mockClient.cancelSchedule).mockRejectedValue(
+      new Error(
+        'YouTube will not let this app remove the scheduled post. Open it on YouTube to remove it there. ' +
+          'https://www.youtube.com/watch?v=vid-1',
+      ),
+    );
+
+    const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1' });
+
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('Open it on YouTube to remove it there.');
+    expect(textOf(response)).toContain('https://www.youtube.com/watch?v=vid-1');
+  });
+
   it('handleCancelSchedule cancels by id', async () => {
     vi.mocked(mockClient.cancelSchedule).mockResolvedValue(FULL_CANCEL_RESULT);
 
@@ -686,6 +701,7 @@ describe('slot tools', () => {
     deleteSlot: vi.fn(),
     retrySlot: vi.fn(),
     replaceSlotMedia: vi.fn(),
+    resyncNativeSlot: vi.fn(),
   } as unknown as PostEngineerClient;
 
   beforeEach(() => {
@@ -823,6 +839,53 @@ describe('slot tools', () => {
     expect(mockClient.deleteSlot).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('slot-1');
+  });
+
+  it('handleResyncNativeSlot removes and re-uploads the item on the network', async () => {
+    const { handleResyncNativeSlot } = await import('../tools.js');
+    vi.mocked(mockClient.resyncNativeSlot).mockResolvedValue({ success: true });
+
+    const response = await handleResyncNativeSlot(mockClient, {
+      slotId: 'slot-1',
+      provider: 'youtube',
+      accountId: 'acct-yt',
+    });
+
+    expect(mockClient.resyncNativeSlot).toHaveBeenCalledWith('slot-1', 'youtube', 'acct-yt');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('the youtube item was removed');
+  });
+
+  it('handleResyncNativeSlot carries the reason the network would not remove the item', async () => {
+    const { handleResyncNativeSlot } = await import('../tools.js');
+    vi.mocked(mockClient.resyncNativeSlot).mockRejectedValue(
+      new Error('The scheduled post is still live on YouTube (YouTube timed out), so this post was not deleted.'),
+    );
+
+    const response = await handleResyncNativeSlot(mockClient, {
+      slotId: 'slot-1',
+      provider: 'youtube',
+      accountId: 'acct-yt',
+    });
+
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('still live on YouTube');
+  });
+
+  it('handleDeleteSlot carries the refusal of a network that still holds the item', async () => {
+    const { handleDeleteSlot } = await import('../tools.js');
+    vi.mocked(mockClient.deleteSlot).mockRejectedValue(
+      new Error(
+        'The scheduled post is still live on YouTube (YouTube timed out), so this post was not deleted. ' +
+          'Remove it on YouTube or try again.',
+      ),
+    );
+
+    const response = await handleDeleteSlot(mockClient, { slotId: 'slot-1' });
+
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('still live on YouTube');
+    expect(textOf(response)).toContain('Remove it on YouTube');
   });
 
   it('handleRetrySlot queues the failed slot for a retry', async () => {

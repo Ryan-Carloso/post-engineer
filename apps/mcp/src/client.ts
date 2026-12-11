@@ -27,6 +27,7 @@ import {
   deleteSlot as deleteSlotContract,
   retrySlot as retrySlotContract,
   replaceSlotMedia as replaceSlotMediaContract,
+  resyncNativeSlot as resyncNativeSlotContract,
   getSlot as getSlotContract,
   listPosts as listPostsContract,
   listSchedules as listSchedulesContract,
@@ -278,6 +279,23 @@ export class PostEngineerClient {
       'replace slot media'
     );
     return parseContractResponse(replaceSlotMediaContract, raw);
+  }
+
+  async resyncNativeSlot(
+    slotId: string,
+    provider: string,
+    accountId: string
+  ): Promise<ResponseOf<typeof resyncNativeSlotContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/native/resync`,
+      {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ provider, accountId }),
+      },
+      'resync native slot'
+    );
+    return parseContractResponse(resyncNativeSlotContract, raw);
   }
 
   async getPersonaDeletePreview(personaId: string): Promise<ResponseOf<typeof getPersonaDeletePreviewContract>> {

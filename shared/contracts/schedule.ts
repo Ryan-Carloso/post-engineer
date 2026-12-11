@@ -244,6 +244,22 @@ export const deleteSlot = defineEndpoint({
   response: DeleteSlotResponseSchema,
 });
 
+const ResyncNativeSlotBodySchema = z.object({
+  provider: z.string().min(1, 'provider is required.'),
+  accountId: z.string().min(1, 'accountId is required.'),
+});
+
+const ResyncNativeSlotResponseSchema = z.object({
+  success: z.boolean(),
+});
+
+export const resyncNativeSlot = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/native/resync',
+  body: ResyncNativeSlotBodySchema,
+  response: ResyncNativeSlotResponseSchema,
+});
+
 export const retrySlot = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/retry',

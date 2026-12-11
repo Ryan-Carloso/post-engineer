@@ -11,6 +11,7 @@ import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { clearNativeOnReupload } from '@/lib/native/sync-actions';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
@@ -87,6 +88,15 @@ async function bindReadyUpload(
     };
   }
   return { uploadRow };
+}
+
+async function bindReplacementUpload(
+  userId: string,
+  uploadId: string,
+  slotAt: string,
+  providers: string[] | null,
+): Promise<{ uploadRow: ReadyUpload } | { error: NextResponse }> {
+  return bindReadyUpload(userId, uploadId, slotAt, providers === null ? [] : providers);
 }
 
 async function persistReplacePatch(
@@ -173,9 +183,10 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     throw error;
   }
 
-  const providers = owned.schedule.providers === null ? [] : owned.schedule.providers;
-  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at, providers);
+  const bound = await bindReplacementUpload(auth.userId, uploadId, slot.slot_at, owned.schedule.providers);
   if ('error' in bound) return bound.error;
+  const nativeFailure = await clearNativeOnReupload(ROUTE, slot.id, auth.userId);
+  if (nativeFailure !== null) return nativeFailure;
   const updateFailure = await persistReplacePatch(serviceClient, slot, auth.userId, currentStatus, bound.uploadRow);
   if (updateFailure !== null) return updateFailure;
   return NextResponse.json({ success: true, status: 'ready' });

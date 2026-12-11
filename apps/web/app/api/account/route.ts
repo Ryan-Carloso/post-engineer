@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server';
 import { listSocialAccounts, deleteSocialAccount, getEncryptedTokensByIds } from '@/lib/social-accounts';
+import { cancelNativeOnAccountDisconnect } from '@/lib/native/sync-actions';
+import { isNativeProvider } from '@/lib/contracts/providers';
 import { toPublicAccountSafe, type PublicAccountItem, type SocialProvider } from '@/lib/providers/registry';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -141,6 +143,14 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     : await createSupabaseServerClient();
 
   try {
+    if (isNativeProvider(provider)) {
+      await cancelNativeOnAccountDisconnect(
+        'DELETE /api/account',
+        auth.userId,
+        provider,
+        providerAccountId,
+      );
+    }
     await deleteSocialAccount(supabase, auth.userId, provider as SocialProvider, providerAccountId);
     return NextResponse.json({ success: true });
   } catch (error) {
