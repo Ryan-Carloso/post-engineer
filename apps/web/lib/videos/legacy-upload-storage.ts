@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { isStorageObjectMissing } from '@/lib/storage/legacy-errors';
-import { MediaOverLimitError, type MediaFile } from '@/lib/storage/spooled-media';
+import { MediaOverLimitError, type MediaFile } from '@/lib/storage/media-file';
 import { UPLOAD_HEADER_BYTES, readUploadFacts, type StoredUploadFacts } from '@/lib/videos/signed-upload';
 
 const LEGACY_VIDEO_UPLOAD_BUCKET = 'videos';

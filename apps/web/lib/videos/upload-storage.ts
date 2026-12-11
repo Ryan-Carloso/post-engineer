@@ -6,7 +6,7 @@ import { logger } from '@/lib/logger';
 import { R2NotConfiguredError, presignR2Get } from '@/lib/storage/r2';
 import { deleteR2Object, getR2Object, headR2Object, presignR2Put, readR2ObjectStart } from '@/lib/storage/r2-objects';
 import { signMediaReadUrl } from '@/lib/storage/media-store';
-import { MediaOverLimitError, spoolToMediaFile } from '@/lib/storage/spooled-media';
+import { MediaOverLimitError, readToMediaFile } from '@/lib/storage/media-file';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createLegacyVideoUploadStorage, type LegacyVideoUploadStorage } from '@/lib/videos/legacy-upload-storage';
 import {
@@ -71,7 +71,7 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
         const response = await getR2Object(path);
         if (response === null) return legacy.open(path, maxBytes);
         if (response.body === null) throw new Error('R2 download returned no body');
-        return spoolToMediaFile(response.body, maxBytes);
+        return readToMediaFile(response.body, maxBytes);
       }),
     async remove(paths) {
       try {

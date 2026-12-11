@@ -3,7 +3,7 @@ import 'server-only';
 import { randomUUID } from 'node:crypto';
 
 import { detectMagicMimeType } from '@/lib/media/magic-bytes';
-import type { MediaFile } from '@/lib/storage/spooled-media';
+import type { MediaFile } from '@/lib/storage/media-file';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   MAX_IMAGE_UPLOAD_BYTES,

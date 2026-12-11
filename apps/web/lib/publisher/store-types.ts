@@ -1,5 +1,5 @@
 import type { PublishSlot } from '@/lib/publisher/types';
-import type { MediaFile } from '@/lib/storage/spooled-media';
+import type { MediaFile } from '@/lib/storage/media-file';
 
 export interface VideoUploadRecord {
   id: string;
