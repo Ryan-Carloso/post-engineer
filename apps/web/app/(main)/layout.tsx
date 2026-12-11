@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import { AppShell } from '@/components/ui/app-shell';
 import GithubStarPrompt from '@/components/github-star-prompt';
 import { OAuthConfiguredProvider } from '@/lib/oauth-configured-context';
@@ -11,7 +12,9 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
     <OAuthConfiguredProvider configured={selfHosted ? oauthProviderConfigured() : null}>
       <AppShell selfHosted={selfHosted}>{children}</AppShell>
       <GithubStarPrompt />
-      <UserActivitySignal />
+      <Suspense fallback={null}>
+        <UserActivitySignal />
+      </Suspense>
     </OAuthConfiguredProvider>
   );
 }
