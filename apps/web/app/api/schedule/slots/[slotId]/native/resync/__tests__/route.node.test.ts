@@ -18,6 +18,7 @@ import { POST } from '../route';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { resyncNativeOnSlot } from '@/lib/native/sync-actions';
 import { loadOwnedSlot } from '@/app/api/schedule/slots/[slotId]/owned-slot';
 import { apiErrorResponse } from '@/lib/api-error';
@@ -153,5 +154,19 @@ describe('POST /api/schedule/slots/[slotId]/native/resync', () => {
 
     expect(response.status).toBe(429);
     expect(resyncNativeOnSlot).not.toHaveBeenCalled();
+  });
+
+  it('uses the service client for an API-key caller and never the cookie session client', async () => {
+    mockSession();
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true },
+      error: null,
+    } as never);
+
+    const response = await post({ provider: 'youtube', accountId: 'acct-1' });
+
+    expect(response.status).toBe(200);
+    expect(createSupabaseServiceClient).toHaveBeenCalled();
+    expect(createSupabaseServerClient).not.toHaveBeenCalled();
   });
 });

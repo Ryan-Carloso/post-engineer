@@ -1,11 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireSupabaseSession } from '@/lib/request-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
-import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { personaScopeOf } from '@/lib/post-detail';
-import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
@@ -22,6 +19,7 @@ import {
   uploadAlreadyScheduledError,
 } from '@/lib/videos/upload-slot-reference';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
+import { openSlotRequest } from '../slot-session';
 import { canStartOperation, reachableByOperation, type SlotOperationSources } from '@/lib/contracts/slot-lifecycle';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
@@ -140,19 +138,14 @@ async function persistReplacePatch(
 }
 
 async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
-  if (authError || !auth) return authError;
-  const limited = await applyRateLimit(request, RATE_LIMITS.slotWrite, auth.userId);
-  if (limited) return limited;
-  const slotId = resolveSlotUuid((await context.params).slotId);
-  if (slotId === null) return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
+  const opened = await openSlotRequest(request, context, RATE_LIMITS.slotWrite, ROUTE);
+  if ('error' in opened) return opened.error;
+  const { auth, supabase, slotId } = opened;
 
   const parsedUploadId = await readUploadId(request);
   if (parsedUploadId instanceof NextResponse) return parsedUploadId;
   const uploadId = parsedUploadId;
 
-  const supabase =
-    auth.isApiKey === true || auth.isOAuth === true ? createSupabaseServiceClient() : await createSupabaseServerClient();
   const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
   if ('error' in owned) return owned.error;
   const { slot } = owned;
