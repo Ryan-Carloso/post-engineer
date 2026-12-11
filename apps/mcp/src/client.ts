@@ -3,7 +3,7 @@ import { redactSecretFromError } from './secret-redaction.js';
 
 import type {
   CreatePersonaInput,
-  DirectPublishResult,
+  QueuedPublishResult,
   PostEngineerClientOptions,
   PublishVideoDirectInput,
   UpdatePersonaInput,
@@ -11,7 +11,7 @@ import type {
 import { requirePublishingAccounts } from './require-publishing-accounts.js';
 import { resolveBaseUrl } from './client-base-url.js';
 import { appendCreatePersonaFields, appendUpdatePersonaFields } from './persona-form-fields.js';
-import { publishVideoDirect } from './client-publish-uploaded.js';
+import { publishVideoDirect } from './client-publish-file.js';
 import type { ResponseOf } from './contracts/endpoint.js';
 import { parseContractResponse } from './contract-response.js';
 import {
@@ -43,7 +43,7 @@ import {
 
 export type {
   CreatePersonaInput,
-  DirectPublishResult,
+  QueuedPublishResult,
   PostEngineerClientOptions,
   PublishVideoDirectInput,
   UpdatePersonaInput,
@@ -317,7 +317,7 @@ export class PostEngineerClient {
     return parseContractResponse(disconnectAccountContract, raw);
   }
 
-  async publishVideoDirect(input: PublishVideoDirectInput): Promise<DirectPublishResult> {
+  async publishVideoDirect(input: PublishVideoDirectInput): Promise<QueuedPublishResult> {
     return publishVideoDirect(this, input);
   }
 

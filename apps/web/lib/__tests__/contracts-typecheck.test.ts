@@ -3,7 +3,6 @@ import { readBody } from '@/lib/contracts-server';
 import { createUserPrompt, getPrompt, listPrompts } from '@/lib/contracts/prompts';
 import { getPost } from '@/lib/contracts/posts';
 import { getRetentionCurve, listMetrics } from '@/lib/contracts/metrics';
-import { uploadContent } from '@/lib/contracts/media';
 import { connectBlueskyAccount, getOAuthConnectUrl, getPersonaPublishingAccounts, listSocialAccounts } from '@/lib/contracts/accounts';
 import { cancelSchedule, deleteSlot, getSlot, listPosts, listSchedules, updateSlotTitle } from '@/lib/contracts/schedule';
 import { createPersona, deletePersona, getPersonaDeletePreview, listPersonas, updatePersona } from '@/lib/contracts/personas';
@@ -17,7 +16,7 @@ type GetPromptResponse = ResponseOf<typeof getPrompt>;
 type GetPostResponse = ResponseOf<typeof getPost>;
 type MetricsResponse = ResponseOf<typeof listMetrics>;
 type RetentionCurveResponse = ResponseOf<typeof getRetentionCurve>;
-type UploadContentResponse = ResponseOf<typeof uploadContent>;
+type QueuedPublishResponse = ResponseOf<typeof publishUploadedVideo>;
 type ListAccountsResponse = ResponseOf<typeof listSocialAccounts>;
 type ConnectUrlResponse = ResponseOf<typeof getOAuthConnectUrl>;
 type BlueskyConnectBody = BodyOf<typeof connectBlueskyAccount>;
@@ -148,16 +147,17 @@ describe('contracts typecheck', () => {
     expectTypeOf(curve.drop).exclude<null>().toHaveProperty('atSeconds');
   });
 
-  it('pins the media response field names', () => {
-    const content: UploadContentResponse = {
+  it('pins the queued direct publish response field names', () => {
+    const queued: QueuedPublishResponse = {
       success: true,
+      status: 'queued',
       provider: 'youtube',
-      results: [{ accountId: 'chan-1', success: true, videoId: 'vid-1' }],
-      successCount: 1,
+      slot: { id: 'slot-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
       logId: 'log-1',
     };
-    expect(content.results[0]?.accountId).toBe('chan-1');
-    expectTypeOf(content.results[0]).exclude<undefined>().not.toHaveProperty('account_id');
+    expect(queued.slot.id).toBe('slot-1');
+    expectTypeOf(queued.slot).not.toHaveProperty('slot_at');
+    expectTypeOf(queued).not.toHaveProperty('results');
   });
 
   it('pins the accounts response field names', () => {

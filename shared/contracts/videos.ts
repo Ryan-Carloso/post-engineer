@@ -1,7 +1,6 @@
 import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
-import { UploadContentResponseSchema } from './media.js';
 import { UUID } from './metrics.js';
 import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS } from './providers.js';
 import { MAX_IMAGE_UPLOAD_BYTES, MAX_VIDEO_UPLOAD_BYTES, PERSONA_PHOTO_CONTENT_TYPES, UPLOAD_CONTENT_TYPES, VIDEO_TOO_LARGE_MESSAGE, UPLOAD_CONTENT_TYPE_MESSAGE, isImageUploadContentType } from './upload-types.js';
@@ -104,9 +103,22 @@ export const completeVideoUpload = defineEndpoint({
   response: CompleteVideoUploadResponseSchema,
 });
 
+export const PublishByIdResponseSchema = z.object({
+  success: z.literal(true),
+  status: z.literal('queued'),
+  provider: z.enum(SOCIAL_PROVIDERS),
+  slot: z.object({
+    id: z.string(),
+    slotAt: z.string(),
+    status: z.literal('ready'),
+  }),
+  logId: z.string(),
+});
+export type PublishByIdResponse = z.infer<typeof PublishByIdResponseSchema>;
+
 export const publishUploadedVideo = defineEndpoint({
   method: 'POST',
   path: '/api/videos/publish-by-id',
   body: PublishByIdBodySchema,
-  response: UploadContentResponseSchema,
+  response: PublishByIdResponseSchema,
 });

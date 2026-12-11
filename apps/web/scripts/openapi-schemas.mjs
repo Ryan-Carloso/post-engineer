@@ -362,14 +362,4 @@ export const operationSchemas = {
     response: success({ post: anyObject }),
     extraResponses: { 403: 'The key is not scoped to this persona.', 409: 'That status change is not allowed.' },
   },
-  'POST /api/upload-content': {
-    contentType: multipart,
-    description: 'Provider-specific form fields (video file, title, caption) are read by the provider handler; see the MCP publish_video (action: from_file) tool.',
-    request: object({ provider: { type: 'string', enum: providers }, userId: str }, ['provider']),
-    response: object({ success: { type: 'boolean' } }, ['success']),
-    extraResponses: {
-      402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
-      413: 'VIDEO_UPLOAD_TOO_LARGE: a video over the 200 MB limit.',
-    },
-  },
 };

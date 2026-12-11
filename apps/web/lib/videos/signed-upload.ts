@@ -43,7 +43,7 @@ const VIDEO_UPLOAD_SWEEP_LIMIT = 20;
 export const UPLOAD_HEADER_BYTES = 16;
 export const VIDEO_UPLOAD_STATUSES = ['pending', 'ready', 'consumed'] as const;
 
-export type VideoUploadStatus = (typeof VIDEO_UPLOAD_STATUSES)[number];
+type VideoUploadStatus = (typeof VIDEO_UPLOAD_STATUSES)[number];
 
 export interface VideoUploadRow {
   id: string;

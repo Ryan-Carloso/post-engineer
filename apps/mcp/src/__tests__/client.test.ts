@@ -1162,28 +1162,38 @@ describe('PostEngineerClient request timeouts', () => {
 
 describe('publishVideoDirect', () => {
   const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
+  const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
+  const SLOT_ID = '44444444-4444-4444-8444-444444444444';
+  const SIGNED_URL = 'https://bucket.example/direct-uploads/clip.mp4?X-Amz-Signature=secret';
   let client: PostEngineerClient;
   const baseUrl = 'https://post-engineer.com';
   const apiKey = 'test-token-123';
   const tempDirs: string[] = [];
+  let putStatus = 200;
+
+  function reply(body: unknown, status = 200) {
+    return { ok: status < 400, status, text: async () => JSON.stringify(body), body: null };
+  }
 
   beforeEach(() => {
     vi.restoreAllMocks();
+    putStatus = 200;
     client = new PostEngineerClient({ apiKey });
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () =>
-        JSON.stringify({
-          success: true,
-          provider: 'youtube',
-          results: [
-            { accountId: 'chan-1', success: true, videoId: 'vid-1', videoUrl: 'https://youtu.be/vid-1' },
-          ],
-          successCount: 1,
-          logId: 'log-1',
-        }),
-    });
+    global.fetch = vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const target = String(url);
+      if (target === SIGNED_URL) return reply({}, putStatus);
+      if (target.endsWith('/api/videos/upload-url')) {
+        return reply({ success: true, uploadId: UPLOAD_ID, signedUrl: SIGNED_URL, token: 't', storagePath: 'p', expiresAt: '2026-12-11T10:15:00Z', maxBytes: 209715200 });
+      }
+      if (target.endsWith(`/api/videos/uploads/${UPLOAD_ID}/complete`)) {
+        return reply({ success: true, uploadId: UPLOAD_ID, status: 'ready', contentType: 'video/mp4', sizeBytes: 8 });
+      }
+      if (target.endsWith('/api/videos/publish-by-id')) {
+        const body = JSON.parse(String(init?.body)) as { provider: string };
+        return reply({ success: true, status: 'queued', provider: body.provider, slot: { id: SLOT_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' }, logId: 'log-1' });
+      }
+      return reply({ error: 'unexpected' }, 500);
+    }) as unknown as typeof fetch;
   });
 
   afterEach(async () => {
@@ -1203,6 +1213,15 @@ describe('publishVideoDirect', () => {
     return path;
   }
 
+  function calls(): Array<{ url: string; init: RequestInit | undefined }> {
+    return vi.mocked(global.fetch).mock.calls.map(([url, init]) => ({ url: String(url), init }));
+  }
+
+  function publishBody(): Record<string, unknown> {
+    const call = calls().find((entry) => entry.url.endsWith('/api/videos/publish-by-id'));
+    return JSON.parse(String(call?.init?.body)) as Record<string, unknown>;
+  }
+
   const youtubeInput = (videoPath: string) => ({
     provider: 'youtube' as const,
     personaId: PERSONA_ID,
@@ -1215,399 +1234,104 @@ describe('publishVideoDirect', () => {
     privacyStatus: 'unlisted' as const,
   });
 
-  it('posts the video as multipart with youtube field names', async () => {
+  it('uploads the file by signed URL, completes it and queues it through publish-by-id', async () => {
     const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect(youtubeInput(videoPath));
+    const result = await client.publishVideoDirect(youtubeInput(videoPath));
 
-    expect(global.fetch).toHaveBeenCalledWith(
-      `${baseUrl}/api/upload-content`,
-      expect.objectContaining({ method: 'POST' })
-    );
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('youtube');
-    expect(formData.get('personaId')).toBe(PERSONA_ID);
-    expect(formData.get('firstComment')).toBe('First!');
-    expect(formData.get('title')).toBe('My video');
-    expect(formData.get('description')).toBe('A description');
-    expect(formData.get('tags')).toBe('tech,ai');
-    expect(formData.get('privacyStatus')).toBe('unlisted');
-    expect(formData.getAll('accountIds')).toEqual(['chan-1']);
-    const video = formData.get('video');
-    expect(video).toBeInstanceOf(Blob);
-    expect((video as Blob).size).toBe(8);
-  });
-
-  it('does not send a JSON content type with the multipart body', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect(youtubeInput(videoPath));
-
-    const request = vi.mocked(global.fetch).mock.calls[0]?.[1];
-    expect(request?.body).toBeInstanceOf(FormData);
-    expect(new Headers(request?.headers).get('content-type')).toBeNull();
-  });
-
-  it('maps account ids to the instagram field names', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'instagram',
+    expect(calls().map((entry) => entry.url)).toEqual([
+      `${baseUrl}/api/videos/upload-url`,
+      SIGNED_URL,
+      `${baseUrl}/api/videos/uploads/${UPLOAD_ID}/complete`,
+      `${baseUrl}/api/videos/publish-by-id`,
+    ]);
+    expect(JSON.parse(String(calls()[0]?.init?.body))).toEqual({ contentType: 'video/mp4', sizeBytes: 8 });
+    const put = calls()[1]?.init;
+    expect(put?.method).toBe('PUT');
+    expect(new Headers(put?.headers).get('content-type')).toBe('video/mp4');
+    expect(new Headers(put?.headers).get('authorization')).toBeNull();
+    expect((put?.body as Blob).size).toBe(8);
+    expect(publishBody()).toEqual({
       personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['ig-1', 'ig-2'],
-      caption: 'hello world',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('instagram');
-    expect(formData.get('caption')).toBe('hello world');
-    expect(formData.getAll('igAccountIds')).toEqual(['ig-1', 'ig-2']);
-    expect(formData.get('file')).toBeInstanceOf(Blob);
-  });
-
-  it('maps account ids to the bluesky did field name', async () => {
-    const videoPath = await writeTempVideo('clip.mov');
-    await client.publishVideoDirect({
-      provider: 'bluesky',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['did:plc:abc'],
-      caption: 'hello bluesky',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.getAll('did')).toEqual(['did:plc:abc']);
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('maps account ids to the linkedin field name', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'linkedin',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['urn:li:org:1'],
-      caption: 'hello linkedin',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.getAll('linkedinAccountIds')).toEqual(['urn:li:org:1']);
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('maps account ids to the threads field name', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'threads',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['t-1'],
-      caption: 'hello linkedin',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.getAll('threadsAccountIds')).toEqual(['t-1']);
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('maps account ids to the facebook field name and sends the caption', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'facebook',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['page-1', 'page-2'],
-      caption: 'hello facebook',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('facebook');
-    expect(formData.getAll('facebookAccountIds')).toEqual(['page-1', 'page-2']);
-    expect(formData.get('caption')).toBe('hello facebook');
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('maps account ids to the pinterest field name and sends title, description and boardId', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['user-9'],
-      caption: 'the pin description',
-      title: 'My pin',
-      boardId: 'b1',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('pinterest');
-    expect(formData.getAll('pinterestAccountIds')).toEqual(['user-9']);
-    expect(formData.get('caption')).toBe('the pin description');
-    expect(formData.get('title')).toBe('My pin');
-    expect(formData.get('description')).toBe('the pin description');
-    expect(formData.get('boardId')).toBe('b1');
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('uses the description when given for pinterest instead of the caption', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['user-9'],
-      caption: 'caption text',
-      description: 'explicit description',
-      boardId: 'b1',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('description')).toBe('explicit description');
-  });
-
-  it('publishes to pinterest with a description and no caption', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['user-9'],
-      description: 'description only',
-      boardId: 'b1',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('description')).toBe('description only');
-    expect(formData.get('caption')).toBe('');
-    expect(formData.get('boardId')).toBe('b1');
-  });
-
-  it('falls back to the caption for pinterest when the description is blank', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['user-9'],
-      description: '   ',
-      caption: 'caption fallback',
-      boardId: 'b1',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('description')).toBe('caption fallback');
-  });
-
-  it('fails fast for pinterest with neither description nor caption', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await expect(
-      client.publishVideoDirect({
-        provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-        videoPath,
-        accountIds: ['user-9'],
-        boardId: 'b1',
-      }),
-    ).rejects.toThrow('description or caption is required for pinterest.');
-    expect(global.fetch).not.toHaveBeenCalled();
-  });
-
-  it('fails fast for pinterest without a boardId', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await expect(
-      client.publishVideoDirect({
-        provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-        videoPath,
-        accountIds: ['user-9'],
-        caption: 'hello pinterest',
-      }),
-    ).rejects.toThrow('boardId is required for pinterest.');
-    expect(global.fetch).not.toHaveBeenCalled();
-  });
-
-  it('narrows the pin permalink from a direct-publish response', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () =>
-        JSON.stringify({
-          success: true,
-          provider: 'pinterest',
-          results: [
-            { accountId: 'user-9', success: true, postId: '123456789', permalink: 'https://www.pinterest.com/pin/123456789/' },
-          ],
-          successCount: 1,
-          logId: 'log-1',
-        }),
-    });
-    const videoPath = await writeTempVideo('clip.mp4');
-    const result = await client.publishVideoDirect({
-      provider: 'pinterest',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['user-9'],
-      caption: 'hello pinterest',
-      boardId: 'b1',
-    });
-    expect(result.results[0]).toEqual({
-      accountId: 'user-9',
-      success: true,
-      postId: '123456789',
-      permalink: 'https://www.pinterest.com/pin/123456789/',
-    });
-  });
-
-  it('keeps errorCode on a direct-publish account result so publish_unknown is observable', async () => {
-    global.fetch = vi.fn().mockResolvedValue({
-      ok: true,
-      status: 200,
-      text: async () =>
-        JSON.stringify({
-          success: false,
-          provider: 'fanvue',
-          results: [
-            {
-              accountId: 'fan-1',
-              success: false,
-              error:
-                'Publish result could not be recorded — this account may already have published. Check the provider before posting again.',
-              errorCode: 'publish_unknown',
-            },
-          ],
-          successCount: 0,
-          logId: 'log-1',
-        }),
-    });
-    const videoPath = await writeTempVideo('clip.mp4');
-    const result = await client.publishVideoDirect({
-      provider: 'fanvue',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['fan-1'],
-      title: 'Fan post',
-      description: 'hello fanvue',
-    });
-    expect(result.results[0]).toEqual({
-      accountId: 'fan-1',
-      success: false,
-      error:
-        'Publish result could not be recorded — this account may already have published. Check the provider before posting again.',
-      errorCode: 'publish_unknown',
-    });
-  });
-
-  it('maps account ids to the threespeak field name and sends the caption', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: '3speak',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['alice'],
-      caption: 'hello 3speak',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('3speak');
-    expect(formData.getAll('threespeakAccountIds')).toEqual(['alice']);
-    expect(formData.get('caption')).toBe('hello 3speak');
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('maps account ids to the fanvue field name and sends title + description', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'fanvue',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['fan-1'],
-      title: 'Fan post',
-      description: 'hello fanvue',
-    });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('fanvue');
-    expect(formData.getAll('fanvueAccountIds')).toEqual(['fan-1']);
-    expect(formData.get('title')).toBe('Fan post');
-    expect(formData.get('description')).toBe('hello fanvue');
-    expect(formData.get('caption')).toBeNull();
-    expect(formData.get('video')).toBeInstanceOf(Blob);
-  });
-
-  it('fails fast for fanvue without a title, without fetching', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await expect(
-      client.publishVideoDirect({ provider: 'fanvue', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['fan-1'] }),
-    ).rejects.toThrow(/title is required for fanvue/);
-    expect(global.fetch).not.toHaveBeenCalled();
-  });
-
-  it('gives direct publish the 600s budget, because Fanvue waits for transcoding', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    const timeouts: number[] = [];
-    const realTimeout = AbortSignal.timeout;
-    const spy = vi.spyOn(AbortSignal, 'timeout').mockImplementation((ms: number) => {
-      timeouts.push(ms);
-      return realTimeout(ms);
-    });
-    try {
-      await client.publishVideoDirect({
-        provider: 'fanvue',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-        videoPath,
-        accountIds: ['fan-1'],
-        title: 'Fan post',
-        description: 'A description',
-      });
-    } finally {
-      spy.mockRestore();
-    }
-    expect(timeouts).toEqual([600_000]);
-  });
-
-  it('maps account ids to the rumble field name and sends title + description instead of a caption', async () => {
-    const videoPath = await writeTempVideo('clip.mp4');
-    await client.publishVideoDirect({
-      provider: 'rumble',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath,
-      accountIds: ['chan-1', 'chan-2'],
+      uploadId: UPLOAD_ID,
+      provider: 'youtube',
+      accountIds: ['chan-1'],
       title: 'My video',
       description: 'A description',
+      tags: ['tech', 'ai'],
+      privacyStatus: 'unlisted',
+      firstComment: 'First!',
     });
-
-    const formData = vi.mocked(global.fetch).mock.calls[0]?.[1]?.body as FormData;
-    expect(formData.get('provider')).toBe('rumble');
-    expect(formData.getAll('rumbleAccountIds')).toEqual(['chan-1', 'chan-2']);
-    expect(formData.get('title')).toBe('My video');
-    expect(formData.get('description')).toBe('A description');
-    expect(formData.get('caption')).toBeNull();
-    expect(formData.get('video')).toBeInstanceOf(Blob);
+    expect(result).toEqual({
+      success: true,
+      status: 'queued',
+      provider: 'youtube',
+      slot: { id: SLOT_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
+      logId: 'log-1',
+    });
   });
 
-  it('fails fast when the rumble title or description is missing, without fetching', async () => {
+  it('never calls the retired multipart route', async () => {
+    const videoPath = await writeTempVideo('clip.mp4');
+    await client.publishVideoDirect(youtubeInput(videoPath));
+    expect(calls().some((entry) => entry.url.includes('/api/upload-content'))).toBe(false);
+  });
+
+  it('declares video/quicktime for a .mov file', async () => {
+    const videoPath = await writeTempVideo('clip.MOV');
+    await client.publishVideoDirect(youtubeInput(videoPath));
+    expect(JSON.parse(String(calls()[0]?.init?.body))).toEqual({ contentType: 'video/quicktime', sizeBytes: 8 });
+    expect(new Headers(calls()[1]?.init?.headers).get('content-type')).toBe('video/quicktime');
+  });
+
+  it('sends the caption for caption networks', async () => {
+    const videoPath = await writeTempVideo('clip.mp4');
+    await client.publishVideoDirect({ provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['ig-1', 'ig-2'], caption: 'hello world' });
+    expect(publishBody()).toEqual({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1', 'ig-2'], caption: 'hello world', firstComment: 'First!' });
+  });
+
+  it('sends pinterest the board, title and the description, falling back to the caption', async () => {
+    const videoPath = await writeTempVideo('clip.mp4');
+    await client.publishVideoDirect({ provider: 'pinterest', personaId: PERSONA_ID, videoPath, accountIds: ['pin-1'], title: 'Pin', caption: 'cap', boardId: 'board-1' });
+    expect(publishBody()).toEqual({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'pinterest', accountIds: ['pin-1'], title: 'Pin', description: 'cap', caption: 'cap', boardId: 'board-1' });
+  });
+
+  it('sends title and description for rumble', async () => {
+    const videoPath = await writeTempVideo('clip.mp4');
+    await client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, videoPath, accountIds: ['chan-1'], title: 'T', description: 'D' });
+    expect(publishBody()).toEqual({ personaId: PERSONA_ID, uploadId: UPLOAD_ID, provider: 'rumble', accountIds: ['chan-1'], title: 'T', description: 'D' });
+  });
+
+  it('stops before completing when storage refuses the PUT, without echoing the signed URL', async () => {
+    putStatus = 403;
+    const videoPath = await writeTempVideo('clip.mp4');
+    const failure = client.publishVideoDirect(youtubeInput(videoPath));
+    await expect(failure).rejects.toThrow(/HTTP 403/);
+    await expect(failure).rejects.not.toThrow(/X-Amz-Signature|bucket\.example/);
+    expect(calls().some((entry) => entry.url.endsWith('/complete') || entry.url.endsWith('/publish-by-id'))).toBe(false);
+  });
+
+  it('fails fast for pinterest without a boardId or any copy, without fetching', async () => {
     const videoPath = await writeTempVideo('clip.mp4');
     await expect(
-      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['chan-1'], description: 'A description' }),
+      client.publishVideoDirect({ provider: 'pinterest', personaId: PERSONA_ID, videoPath, accountIds: ['pin-1'], caption: 'c' }),
+    ).rejects.toThrow(/boardId is required for pinterest/);
+    await expect(
+      client.publishVideoDirect({ provider: 'pinterest', personaId: PERSONA_ID, videoPath, accountIds: ['pin-1'], boardId: 'b' }),
+    ).rejects.toThrow(/description or caption is required for pinterest/);
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('fails fast when the rumble or fanvue title or description is missing, without fetching', async () => {
+    const videoPath = await writeTempVideo('clip.mp4');
+    await expect(
+      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, videoPath, accountIds: ['chan-1'], description: 'A description' }),
     ).rejects.toThrow(/title is required for rumble/);
     await expect(
-      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, firstComment: 'First!', videoPath, accountIds: ['chan-1'], title: 'My video' }),
+      client.publishVideoDirect({ provider: 'rumble', personaId: PERSONA_ID, videoPath, accountIds: ['chan-1'], title: 'My video' }),
     ).rejects.toThrow(/description is required for rumble/);
+    await expect(
+      client.publishVideoDirect({ provider: 'fanvue', personaId: PERSONA_ID, videoPath, accountIds: ['f-1'], description: 'D' }),
+    ).rejects.toThrow(/title is required for fanvue/);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
@@ -1629,6 +1353,12 @@ describe('publishVideoDirect', () => {
     await expect(client.publishVideoDirect(youtubeInput('/tmp/does-not-exist-pe-mcp.mp4'))).rejects.toThrow(
       /Failed to read video/
     );
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('fails fast on an empty file', async () => {
+    const videoPath = await writeTempVideo('clip.mp4', 0);
+    await expect(client.publishVideoDirect(youtubeInput(videoPath))).rejects.toThrow(/is empty/);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 

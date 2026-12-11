@@ -118,8 +118,9 @@ it the route answers 400 with field "firstComment". Networks that take no
 comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so a request that targets
 only those may omit it.
 
-POST /api/upload-content publishes a small video directly in one multipart
-request. Read the result with GET /api/schedule/slots/{slotId}.
+POST /api/videos/publish-by-id queues a completed upload for one network and
+answers at once with a slot due now. Poll GET /api/posts/{slotId} for the
+publish results.
 
 ================================================================================
 ENDPOINTS (all require an API key)
@@ -127,7 +128,6 @@ ENDPOINTS (all require an API key)
 
 METHOD PATH                                                   OPERATION
 --------------------------------------------------------------------------------
-POST   /api/upload-content                                    publish video direct
 POST   /api/videos/upload-url                                 create video upload
 POST   /api/videos/uploads/{uploadId}/complete                complete video upload
 POST   /api/videos/publish-by-id                              publish uploaded video
