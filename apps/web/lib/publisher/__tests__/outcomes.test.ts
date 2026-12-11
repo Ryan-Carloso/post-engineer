@@ -229,3 +229,27 @@ describe('index and upsert', () => {
     ]);
   });
 });
+
+describe('parked work across failures', () => {
+  const remote = { id: 'c1', checks: 2, firstCheckAt: '2026-12-11T12:00:00.000Z' };
+  const state = { kind: 'youtube' as const, v: 1 as const, sessionUri: 'https://up.example/s', offset: 1, total: 2, restarts: 2 };
+  const now = new Date('2026-12-11T12:05:00.000Z');
+
+  it('keeps a pending container across a transient failure so the retry checks it instead of posting again', () => {
+    const outcome = { ...blankOutcome('instagram', 'ig-1', 'clip.mp4', 1), pendingRemote: remote };
+    failOutcome(outcome, 'aborted', 'transient', now);
+    expect(outcome.pendingRemote).toEqual(remote);
+  });
+
+  it('drops the pending container once the failure is final', () => {
+    const outcome = { ...blankOutcome('instagram', 'ig-1', 'clip.mp4', 1), pendingRemote: remote };
+    failOutcome(outcome, 'rejected', 'publish_rejected', now);
+    expect(outcome.pendingRemote).toBeUndefined();
+  });
+
+  it('never reuses a saved upload session after a failure unless the handler hands it back', () => {
+    const outcome = { ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1), uploadState: state };
+    failOutcome(outcome, 'session expired', 'transient', now);
+    expect(outcome.uploadState).toBeUndefined();
+  });
+});

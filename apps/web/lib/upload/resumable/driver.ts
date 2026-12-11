@@ -146,6 +146,7 @@ interface DriveLoop<S> {
   verifying: boolean;
   failures: number;
   bytesPerMs: number | null;
+  sent: number;
 }
 
 function hasRoom<S extends ResumableStateBase, R>(context: DriveContext<S, R>, loop: DriveLoop<S>): boolean {
@@ -165,7 +166,10 @@ async function applyOutcome<S extends ResumableStateBase, R>(
     if (!loop.verifying) loop.bytesPerMs = outcome.sentBytes / Math.max(1, elapsedMs);
     loop.state = outcome.state;
     loop.verifying = false;
-    loop.failures = 0;
+    if (outcome.sentBytes > 0) {
+      loop.failures = 0;
+      loop.sent += outcome.sentBytes;
+    }
     return;
   }
   if (outcome.kind === 'expired') {
@@ -181,16 +185,30 @@ async function applyOutcome<S extends ResumableStateBase, R>(
   loop.verifying = true;
 }
 
+const MAX_STALLED_HOPS = 3;
+
+function park<S extends ResumableStateBase, R>(context: DriveContext<S, R>, loop: DriveLoop<S>): ResumableStep<S, R> {
+  const stalls = loop.sent > 0 ? 0 : (loop.state.stalls ?? 0) + 1;
+  if (stalls > MAX_STALLED_HOPS) {
+    throw failWith(context.protocol, {
+      message: 'the upload made no progress in ' + String(stalls) + ' consecutive hops',
+      status: undefined,
+      retryable: true,
+    });
+  }
+  return pending({ ...loop.state, stalls });
+}
+
 async function drive<S extends ResumableStateBase, R>(
   context: DriveContext<S, R>,
   initial: S,
 ): Promise<ResumableStep<S, R>> {
-  const loop: DriveLoop<S> = { state: initial, verifying: !freshStates.has(initial), failures: 0, bytesPerMs: null };
+  const loop: DriveLoop<S> = { state: initial, verifying: !freshStates.has(initial), failures: 0, bytesPerMs: null, sent: 0 };
   for (;;) {
-    if (!hasRoom(context, loop)) return pending(loop.state);
+    if (!hasRoom(context, loop)) return park(context, loop);
     const startedAt = context.now();
     const outcome = await attempt(context, loop.state, loop.verifying);
-    if (outcome === 'aborted') return pending(loop.state);
+    if (outcome === 'aborted') return park(context, loop);
     if (outcome.kind === 'done') return { done: true, result: outcome.result };
     await applyOutcome(context, loop, outcome, context.now() - startedAt);
   }

@@ -4,6 +4,7 @@ export type ResumableStep<S, R> = { done: true; result: R } | { done: false; sta
 
 export interface ResumableStateBase {
   restarts: number;
+  stalls?: number;
 }
 
 export type ChunkOutcome<S, R> =

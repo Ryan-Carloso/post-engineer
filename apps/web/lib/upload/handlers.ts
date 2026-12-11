@@ -108,6 +108,7 @@ export async function handleYoutubeUpload(
       const step = await youtubeAccountUpload(oauth2Client, video, videoMetadata, accountId, hop);
       if (!step.done) {
         pending.push({ accountId, state: step.state, reason: 'deadline' });
+        results.push({ accountId, success: false, error: 'upload paused at the deadline', errorCode: 'transient' });
         continue;
       }
       const uploadResult = step.result;

@@ -119,6 +119,7 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.requiresUser = false;
   outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
   outcome.retryAt = null;
+  delete outcome.pendingRemote;
 }
 
 function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date): void {
@@ -142,11 +143,12 @@ export function uploadPendingOutcome(outcome: AccountOutcome, state: ResumableUp
 }
 
 export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
-  delete outcome.pendingRemote;
+  delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
     const waited = (outcome.inProgressWaitSeconds ?? 0) + PUBLISH_IN_PROGRESS_DELAY_SECONDS;
     if (waited >= ATTEMPT_LEASE_SECONDS) {
+      delete outcome.pendingRemote;
       outcome.requiresUser = true;
       outcome.status = 'failed';
       outcome.code = 'publish_unknown';
@@ -166,6 +168,7 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
   const { code, requiresUser } = classifyFailure(errorCode);
   outcome.requiresUser = requiresUser;
   if (requiresUser || code !== 'transient') {
+    delete outcome.pendingRemote;
     outcome.status = 'failed';
     outcome.code = code;
     outcome.notice = actionSentence(outcome.provider, code);

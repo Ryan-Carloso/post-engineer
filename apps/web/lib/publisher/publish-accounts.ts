@@ -5,7 +5,7 @@ import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
-import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
 import {
   blankOutcome,
   exhaustOutcome,
@@ -154,6 +154,14 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
 }
 
+const LONG_UPLOAD_PROVIDERS: readonly string[] = ['youtube', 'linkedin'];
+
+function providerOrder(providers: string[], budgeted: boolean): string[] {
+  if (!budgeted) return providers;
+  const long = (provider: string): boolean => LONG_UPLOAD_PROVIDERS.includes(provider);
+  return [...providers.filter((p) => !long(p)), ...providers.filter(long)];
+}
+
 function accountIdsFor(provider: string, slot: PublishSlot): string[] {
   const ids = isSocialProvider(provider) ? slot.schedule.accountIds[provider] : [];
   return ids.length > 0 ? ids : [''];
@@ -216,9 +224,16 @@ function timedOut(limitMs: number): PublishContentRejected {
   return { ok: false, status: 504, errorCode: 'transient', error, cause: new Error(error) };
 }
 
-async function publishWithTimeout(publish: PublishFn, input: PublishContentInput): Promise<PublishContentResult> {
+function callLimitMs(input: PublishContentInput, now: Date): number {
+  const deadline = input.waits?.hop?.deadline;
+  if (!(deadline instanceof Date)) return PUBLISH_CALL_TIMEOUT_MS;
+  const grace = WAKEUP_CALL_DEADLINE_MS - WAKEUP_WORK_BUDGET_MS;
+  return Math.max(1_000, deadline.getTime() + grace - now.getTime());
+}
+
+async function publishWithTimeout(publish: PublishFn, input: PublishContentInput, now: Date): Promise<PublishContentResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const limitMs = input.waits === undefined ? PUBLISH_CALL_TIMEOUT_MS : WAKEUP_CALL_DEADLINE_MS;
+  const limitMs = callLimitMs(input, now);
   const deadline = new Promise<PublishContentResult>((resolve) => {
     timer = setTimeout(() => resolve(timedOut(limitMs)), limitMs);
   });
@@ -300,7 +315,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
   const published = new Set(
     outcomes.filter((item) => item.status === 'published').map((item) => `${item.provider}\u0000${item.accountId}`),
   );
-  for (const provider of slot.schedule.providers) {
+  for (const provider of providerOrder(slot.schedule.providers, input.wait !== undefined)) {
     const key = (accountId: string) => outcomeKey(provider, accountId, media.name);
     const pending = accountIdsFor(provider, slot).filter(
       (accountId) =>
@@ -346,7 +361,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
         logId,
         startTime: Date.now(),
         ...(waits === undefined ? {} : { waits }),
-      });
+      }, clock());
     } catch (error) {
       const message = errorMessageOf(error);
       for (const outcome of started) failOutcome(outcome, message, null, clock());
