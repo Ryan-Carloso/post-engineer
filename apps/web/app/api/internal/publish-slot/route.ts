@@ -25,5 +25,4 @@ export const POST = withApiErrorReporting(
       return NextResponse.json({ error: 'publish wake-up failed' }, { status: 500 });
     }
   },
-  { reportSuccess: false },
 );

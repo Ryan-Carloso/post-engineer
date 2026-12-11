@@ -30,5 +30,4 @@ export const POST = withApiErrorReporting(
       return NextResponse.json({ error: 'metrics wake-up failed' }, { status: 500 });
     }
   },
-  { reportSuccess: false },
 );

@@ -114,7 +114,6 @@ export const PublishByIdResponseSchema = z.object({
   }),
   logId: z.string(),
 });
-export type PublishByIdResponse = z.infer<typeof PublishByIdResponseSchema>;
 
 export const publishUploadedVideo = defineEndpoint({
   method: 'POST',

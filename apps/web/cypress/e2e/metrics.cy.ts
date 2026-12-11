@@ -334,7 +334,7 @@ describe('last YouTube day', () => {
     interceptLast24h(last24hPayload());
     cy.visit(RESULTS_PATH);
     cy.wait('@getLast24h');
-    cy.contains('Nenhuma leitura ainda').scrollIntoView().should('be.visible');
+    cy.contains('Nenhum dia do YouTube ainda').scrollIntoView().should('be.visible');
     cy.contains('Vídeos únicos').should('not.exist');
 
     interceptLast24h(last24hPayload([

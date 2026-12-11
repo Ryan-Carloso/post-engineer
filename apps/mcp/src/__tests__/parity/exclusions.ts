@@ -139,7 +139,7 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       if (exclusion.mechanism === 'cron-secret') {
         need(returnsCronRejection(h), 'cron-secret handler must `const r = rejectUnauthorizedCron(request, …)` and `if (r !== null) return r;`');
       } else if (exclusion.mechanism === 'wakeup-signature') {
-        need(/^POST \/api\/internal\//.test(key), 'wakeup-signature only applies to a POST /api/internal/* route');
+        need(key.startsWith('POST /api/internal/'), 'wakeup-signature only applies to a POST /api/internal/* route');
         need(h.calls.has('readWakeupFire') || h.calls.has('answerWakeupFire'), 'wakeup-signature handler must verify the fire with readWakeupFire() or answerWakeupFire()');
       } else if (exclusion.mechanism === 'engine-secret') {
         need(h.headersRead.includes('x-engine-secret'), 'engine-secret handler must read the x-engine-secret header');

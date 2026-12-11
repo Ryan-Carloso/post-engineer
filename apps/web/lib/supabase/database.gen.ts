@@ -627,6 +627,24 @@ export interface Database {
         };
         Relationships: [];
       };
+      rate_limit_counters: {
+        Row: {
+        key: string;
+        count: number;
+        window_ends_at: string;
+        };
+        Insert: {
+        key: string;
+        count: number;
+        window_ends_at: string;
+        };
+        Update: {
+        key?: string;
+        count?: number;
+        window_ends_at?: string;
+        };
+        Relationships: [];
+      };
       scheduled_posts: {
         Row: {
         id: string;

@@ -13,5 +13,4 @@ export const POST = withApiErrorReporting(
       return { outcome, retry: outcome === 'failed' };
     });
   },
-  { reportSuccess: false },
 );

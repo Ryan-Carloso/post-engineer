@@ -20,6 +20,15 @@ function invalidBody(message: string, field: string, code: string): NextResponse
   return apiErrorResponse(400, message, { route: ROUTE, code, field });
 }
 
+async function readJsonBody(request: Request): Promise<unknown> {
+  try {
+    const body: unknown = await request.json();
+    return body ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -29,10 +38,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const blocked = await assertAccessActive(auth.userId, { route: ROUTE });
   if (blocked) return blocked;
 
-  let body: unknown;
-  try {
-    body = await request.json();
-  } catch {
+  const body = await readJsonBody(request);
+  if (body === undefined) {
     return invalidBody('A JSON body with contentType and sizeBytes is required.', 'contentType', 'VIDEO_UPLOAD_INVALID_BODY');
   }
   const parsed = MintPersonaPhotoUploadBodySchema.safeParse(body);
