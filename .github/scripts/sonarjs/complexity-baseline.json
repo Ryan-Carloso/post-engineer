@@ -24,7 +24,7 @@
   "apps/web/app/api/persona/route.ts": 20,
   "apps/web/app/api/schedule/route.ts": 17,
   "apps/web/app/api/schedule/slots/[slotId]/approve/publish-held.ts": 35,
-  "apps/web/app/api/schedule/slots/[slotId]/route.ts": 25,
+  "apps/web/app/api/schedule/slots/[slotId]/route.ts": 18,
   "apps/web/app/api/schedule/status/route.ts": 23,
   "apps/web/app/api/telegram-connect/route.ts": 23,
   "apps/web/app/oauth/token/route.ts": 27,
@@ -55,12 +55,10 @@
   "apps/web/lib/ssrf/public-ip.ts": 23,
   "apps/web/lib/threespeak.ts": 30,
   "apps/web/lib/tool-config.ts": 29,
-  "apps/web/lib/upload/bluesky-handler.ts": 22,
   "apps/web/lib/upload/handlers.ts": 17,
   "apps/web/lib/upload/linkedin-handler.ts": 23,
-  "apps/web/lib/upload/pinterest-handler.ts": 34,
+  "apps/web/lib/upload/pinterest-handler.ts": 21,
   "apps/web/lib/upload/rumble-handler.ts": 19,
   "apps/web/lib/upload/telegram-handler.ts": 21,
-  "apps/web/lib/upload/threespeak-handler.ts": 20,
   "apps/web/lib/videos/publish-uploaded.ts": 21
 }

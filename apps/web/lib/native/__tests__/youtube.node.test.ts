@@ -4,6 +4,7 @@ import {
   buildYoutubeScheduleParams,
   deleteYoutubeScheduled,
   readYoutubeScheduledStatus,
+  setYoutubeScheduledThumbnail,
   updateYoutubeScheduled,
 } from '@/lib/native/youtube';
 import type { YoutubeScheduledReading } from '@/lib/native/youtube';
@@ -11,6 +12,8 @@ import type { NativeFailureCode, NativeResult, NativeStatus } from '@/lib/native
 import type { YouTubeVideoMetadata } from '@/lib/youtube';
 
 const VIDEOS_URL = 'https://www.googleapis.com/youtube/v3/videos';
+const THUMBNAILS_URL = 'https://www.googleapis.com/upload/youtube/v3/thumbnails/set';
+const JPEG_BYTES = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
 const EXISTING_PUBLISH_AT = '2027-01-05T15:00:00.000Z';
 const NEW_PUBLISH_AT = '2027-02-01T10:30:00.000Z';
 
@@ -408,5 +411,60 @@ describe('buildYoutubeScheduleParams', () => {
   it('rejects an unparseable publish time as window', () => {
     const failure = failureOf(buildYoutubeScheduleParams({ publishAt: 'tomorrow-ish', metadata }));
     expect(failure.code).toBe('window');
+  });
+});
+
+describe('setYoutubeScheduledThumbnail', () => {
+  it('posts the image bytes to thumbnails.set with the token and the image content type', async () => {
+    const mock = fetchMock();
+    mock.mockResolvedValueOnce(json({ kind: 'youtube#thumbnailSetResponse' }));
+
+    const result = await setYoutubeScheduledThumbnail({
+      token: 'tok-1',
+      videoId: 'vid-1',
+      thumbnail: { buffer: JPEG_BYTES, contentType: 'image/jpeg' },
+      fetchImpl: mock,
+    });
+
+    expect(result).toEqual({ ok: true, value: { videoId: 'vid-1' } });
+    const set = callOf(mock, 0);
+    expect(`${set.url.origin}${set.url.pathname}`).toBe(THUMBNAILS_URL);
+    expect(set.url.searchParams.get('videoId')).toBe('vid-1');
+    expect(set.init.method).toBe('POST');
+    expect(set.headers.Authorization).toBe('Bearer tok-1');
+    expect(set.headers['Content-Type']).toBe('image/jpeg');
+    expect(Buffer.from(set.init.body as Uint8Array).equals(JPEG_BYTES)).toBe(true);
+  });
+
+  it('rejects bytes that are not the declared image type, without calling YouTube', async () => {
+    const mock = fetchMock();
+
+    const failure = failureOf(
+      await setYoutubeScheduledThumbnail({
+        token: 'tok-1',
+        videoId: 'vid-1',
+        thumbnail: { buffer: JPEG_BYTES, contentType: 'image/png' },
+        fetchImpl: mock,
+      }),
+    );
+
+    expect(failure.code).toBe('rejected');
+    expect(mock).not.toHaveBeenCalled();
+  });
+
+  it('maps a 403 to unauthorized so the caller can show the channel warning', async () => {
+    const mock = fetchMock();
+    mock.mockResolvedValueOnce(json({ error: { message: 'forbidden' } }, 403));
+
+    const failure = failureOf(
+      await setYoutubeScheduledThumbnail({
+        token: 'tok-1',
+        videoId: 'vid-1',
+        thumbnail: { buffer: JPEG_BYTES, contentType: 'image/jpeg' },
+        fetchImpl: mock,
+      }),
+    );
+
+    expect(failure.code).toBe('unauthorized');
   });
 });

@@ -141,6 +141,11 @@ export const ptDictionary = {
     nativeResyncError: 'Não foi possível reagendar este post no {network}. Tente de novo.',
     nativeOpen: 'Abrir no {network} para editar',
     nativeLocked: 'Bloqueado: este post vai publicar no {network}',
+    dispatchMissingLabel: 'Sem agendamento',
+    dispatchMissingHint: 'Este post não tem despertador definido, por isso não vai publicar na hora marcada. Define-o de novo.',
+    dispatchRetry: 'Definir o despertador de novo',
+    dispatchRetryPending: 'A definir o despertador…',
+    dispatchRetryError: 'Não foi possível definir o despertador. Tenta novamente.',
   },
   publishing: {
     mustSelectAccount: 'Selecione pelo menos uma conta para publicar.',

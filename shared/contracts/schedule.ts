@@ -197,6 +197,11 @@ export const RetrySlotResponseSchema = z.object({
   status: z.literal('ready'),
 });
 
+const RetrySlotDispatchResponseSchema = z.object({
+  success: z.literal(true),
+  scheduled: z.literal(true),
+});
+
 const ReplaceSlotMediaBodySchema = z.object({
   uploadId: z.string().uuid('uploadId must be a UUID.'),
 });
@@ -264,6 +269,12 @@ export const retrySlot = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/retry',
   response: RetrySlotResponseSchema,
+});
+
+export const retrySlotDispatch = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/dispatch',
+  response: RetrySlotDispatchResponseSchema,
 });
 
 export const replaceSlotMedia = defineEndpoint({

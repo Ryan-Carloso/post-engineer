@@ -160,6 +160,34 @@ describe('syncNativeEdit', () => {
     expect(recording.saved[0]?.slotId).toBe('slot-1');
   });
 
+  it('sends a thumbnail-only edit to YouTube, with the bytes and the unchanged publish time', async () => {
+    const slot = slotOf();
+    const { deps, recording } = harness();
+    const thumbnail = { buffer: Buffer.from([0xff, 0xd8, 0xff]), contentType: 'image/jpeg' as const };
+
+    const result = await syncNativeEdit({ slot, edit: { thumbnail } }, deps);
+
+    expect(result).toEqual({ ok: true, outOfSync: [] });
+    expect(recording.updates).toHaveLength(1);
+    expect(recording.updates[0]?.edit).toMatchObject({
+      publishAt: new Date(PUBLISH_AT),
+      thumbnail,
+    });
+    expect(nativeAt(slot)).toMatchObject({ publishAt: PUBLISH_AT, syncedVersion: 2, status: 'scheduled' });
+  });
+
+  it('never hands a thumbnail to a network that has none', async () => {
+    const slot = slotOf({ outcomes: [outcomeOf('facebook', 'acct-fb', { remoteId: '1_2' })] });
+    const { deps, recording } = harness();
+
+    await syncNativeEdit(
+      { slot, edit: { slotAt: '2026-12-24T21:30:00.000Z', thumbnail: { buffer: Buffer.from([1]), contentType: 'image/jpeg' } } },
+      deps,
+    );
+
+    expect(recording.updates[0]?.edit).not.toHaveProperty('thumbnail');
+  });
+
   it('flags the account out of sync when the network cannot change the item', async () => {
     const slot = slotOf({ outcomes: [outcomeOf('facebook', 'acct-fb', { remoteId: '1_2' })] });
     const { deps, recording } = harness({ update: failure('unsupported', 'Facebook has no way to reschedule a post') });

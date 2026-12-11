@@ -25,6 +25,7 @@ export interface PublishHandlerResponse {
 export interface PublishWaits {
   call?: PublishCall;
   hop?: UploadHop;
+  signal?: AbortSignal;
 }
 
 export type PublishHandler = (
@@ -44,13 +45,21 @@ export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
     waits?.call === undefined
       ? handleInstagramUpload(formData, ownerUserId, logId, startTime)
       : handleInstagramUpload(formData, ownerUserId, logId, startTime, waits.call),
-  bluesky: (formData, ownerUserId) => handleBlueskyUpload(formData, ownerUserId),
-  linkedin: (formData, ownerUserId) => handleLinkedinUpload(formData, ownerUserId),
+  bluesky: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleBlueskyUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
+  linkedin: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleLinkedinUpload(formData, ownerUserId, waits?.signal),
   threads: (formData, ownerUserId, _logId, _startTime, waits) => handleThreadsUpload(formData, ownerUserId, waits?.call),
-  facebook: (formData, ownerUserId) => handleFacebookUpload(formData, ownerUserId),
-  pinterest: (formData, ownerUserId) => handlePinterestUpload(formData, ownerUserId),
-  '3speak': (formData, ownerUserId) => handleThreespeakUpload(formData, ownerUserId),
-  rumble: (formData, ownerUserId) => handleRumbleUpload(formData, ownerUserId),
-  fanvue: (formData, ownerUserId) => handleFanvueUpload(formData, ownerUserId),
-  telegram: (formData, ownerUserId) => handleTelegramUpload(formData, ownerUserId),
+  facebook: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleFacebookUpload(formData, ownerUserId, waits?.signal),
+  pinterest: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handlePinterestUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
+  '3speak': (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleThreespeakUpload(formData, ownerUserId, waits?.hop ?? waits?.signal),
+  rumble: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleRumbleUpload(formData, ownerUserId, waits?.signal),
+  fanvue: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleFanvueUpload(formData, ownerUserId, waits?.call ?? waits?.signal),
+  telegram: (formData, ownerUserId, _logId, _startTime, waits) =>
+    handleTelegramUpload(formData, ownerUserId, waits?.signal),
 };

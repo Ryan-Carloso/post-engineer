@@ -26,6 +26,13 @@ vi.mock('@/lib/native/sync-actions', () => ({
   syncNativeOnEdit: vi.fn(async () => null),
   cancelNativeOnSlot: vi.fn(async () => null),
 }));
+vi.mock('@/lib/slot-thumbnail-edit', () => ({
+  readSlotThumbnail: vi.fn(),
+  keepSlotThumbnail: vi.fn(async () => true),
+}));
+vi.mock('@/lib/dispatch/media-expiry', () => ({
+  syncSlotMediaExpiry: vi.fn(async () => 'scheduled'),
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
@@ -37,6 +44,8 @@ import { assertAccessActive } from '@/lib/access';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { cancelNativeOnSlot, syncNativeOnEdit } from '@/lib/native/sync-actions';
+import { keepSlotThumbnail, readSlotThumbnail } from '@/lib/slot-thumbnail-edit';
+import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
@@ -502,6 +511,82 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
 
     expect(response.status).toBe(200);
     expect(client.calls.some((call) => call.op === 'update')).toBe(true);
+  });
+
+  it('sends the new thumbnail to YouTube on a scheduled video and keeps the upload id', async () => {
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', slot_at: '2099-01-01T00:00:00.000Z', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const thumbnail = { buffer: Buffer.from([0xff, 0xd8, 0xff]), contentType: 'image/jpeg' as const };
+    vi.mocked(readSlotThumbnail).mockResolvedValueOnce({
+      ok: true,
+      row: { id: 'thumb-1' },
+      thumbnail,
+    } as never);
+
+    const response = await patchSlot(SLOT_ID, { thumbnailUploadId: 'thumb-1' });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ success: true, thumbnailUploadId: 'thumb-1' });
+    expect(syncNativeOnEdit).toHaveBeenCalledWith('PATCH /api/schedule/slots', 'slot-1', USER_ID, { thumbnail });
+    const updateCall = client.calls.find((call) => call.op === 'update');
+    expect(updateCall?.args?.[0]).toEqual({ thumbnail_upload_id: 'thumb-1' });
+    expect(keepSlotThumbnail).toHaveBeenCalledWith('thumb-1', '2099-01-01T00:00:00.000Z');
+    expect(syncSlotMediaExpiry).toHaveBeenCalledWith('slot-1');
+  });
+
+  it('refuses a thumbnail on a slot that does not publish to YouTube', async () => {
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['instagram'], instagram_account_ids: ['ig1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { thumbnailUploadId: 'thumb-1' });
+
+    expect(response.status).toBe(400);
+    expect(readSlotThumbnail).not.toHaveBeenCalled();
+    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
+  });
+
+  it('refuses a thumbnail on a slot without a video', async () => {
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'image', media_ref: 'img-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await patchSlot(SLOT_ID, { thumbnailUploadId: 'thumb-1' });
+
+    expect(response.status).toBe(400);
+    expect(readSlotThumbnail).not.toHaveBeenCalled();
+    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
+  });
+
+  it('passes an unusable thumbnail upload back to the caller and writes nothing', async () => {
+    const client = mockSlotsClient({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'ready', title: 'T', description: 'D', media_kind: 'upload', media_ref: 'upload-1', youtube_tags: null, youtube_privacy: null },
+      schedule: { id: 's1', user_id: USER_ID, persona_id: null, providers: ['youtube'], youtube_account_ids: ['UC1'], pinterest_board_id: null },
+    });
+    mockAuth();
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    vi.mocked(readSlotThumbnail).mockResolvedValueOnce({
+      ok: false,
+      status: 409,
+      error: 'That thumbnail upload is already attached to another post.',
+      code: 'VIDEO_UPLOAD_SCHEDULED',
+    });
+
+    const response = await patchSlot(SLOT_ID, { thumbnailUploadId: 'thumb-1' });
+
+    expect(response.status).toBe(409);
+    expect(syncNativeOnEdit).not.toHaveBeenCalled();
+    expect(client.calls.some((call) => call.op === 'update')).toBe(false);
   });
 
   it('edits the title of a ready slot and returns the trimmed value', async () => {
@@ -1641,7 +1726,7 @@ describe('slot id normalization', () => {
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'select')
         .map((c) => c.args),
-    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id']]);
+    ).toEqual([['id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_set_at']]);
     expect(
       client.calls
         .filter((c) => c.table === 'scheduled_posts' && c.op === 'eq')

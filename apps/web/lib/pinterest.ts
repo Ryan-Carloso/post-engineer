@@ -237,7 +237,7 @@ function readUploadParameters(body: JsonRecord): { uploadUrl: string; parameters
   return { uploadUrl, parameters: flat };
 }
 
-async function uploadPinterestVideo(input: PublishPinterestVideoInput): Promise<string> {
+export async function uploadPinterestVideo(input: PublishPinterestVideoInput): Promise<string> {
   const registered = await pinterestFetch(
     'PINTEREST_MEDIA_FAILED',
     `${PINTEREST_API}/media`,
@@ -275,7 +275,11 @@ async function uploadPinterestVideo(input: PublishPinterestVideoInput): Promise<
 
 type PinterestMediaState = 'processing' | 'ready';
 
-async function readPinterestMedia(accessToken: string, mediaId: string, signal?: AbortSignal): Promise<PinterestMediaState> {
+export async function readPinterestMedia(
+  accessToken: string,
+  mediaId: string,
+  signal?: AbortSignal,
+): Promise<PinterestMediaState> {
   const media = await pinterestFetch(
     'PINTEREST_MEDIA_FAILED',
     `${PINTEREST_API}/media/${encodeURIComponent(mediaId)}`,
@@ -289,7 +293,10 @@ async function readPinterestMedia(accessToken: string, mediaId: string, signal?:
   return 'processing';
 }
 
-async function createPinterestVideoPin(input: PublishPinterestVideoInput, mediaId: string): Promise<PinterestPublishResult> {
+export async function createPinterestVideoPin(
+  input: PublishPinterestVideoInput,
+  mediaId: string,
+): Promise<PinterestPublishResult> {
   const pinBody: Record<string, unknown> = {
     board_id: input.boardId,
     media_source: { source_type: 'video_id', media_id: mediaId },
@@ -345,6 +352,7 @@ export interface PublishPinterestImageInput {
   title?: string;
   description?: string;
   aiLabel?: boolean;
+  signal?: AbortSignal;
 }
 
 export async function publishPinterestImage(input: PublishPinterestImageInput): Promise<PinterestPublishResult> {
@@ -355,5 +363,5 @@ export async function publishPinterestImage(input: PublishPinterestImageInput): 
   if (typeof input.title === 'string' && input.title !== '') pinBody.title = input.title;
   if (typeof input.description === 'string' && input.description !== '') pinBody.description = input.description;
   if (input.aiLabel === true) pinBody.ai_disclosures = { values: ['SYNTHETIC_PERFORMER'] };
-  return createPin(input.accessToken, pinBody);
+  return createPin(input.accessToken, pinBody, input.signal);
 }

@@ -67,6 +67,46 @@ describe('the YouTube native adapter', () => {
     });
   });
 
+  it('sets the new thumbnail on the scheduled video after it rewrites the snippet', async () => {
+    const mock = fetchMock();
+    mock.mockResolvedValueOnce(
+      json({ items: [{ id: 'vid-1', snippet: { title: 'Old', description: 'Copy', categoryId: '28' }, status: { privacyStatus: 'private' } }] }),
+    );
+    mock.mockResolvedValueOnce(json({ id: 'vid-1' }));
+    mock.mockResolvedValueOnce(json({ kind: 'youtube#thumbnailSetResponse' }));
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
+    const result = await getNativeAdapter('youtube', deps(mock)).update(
+      target('youtube', 'vid-1'),
+      { publishAt: PUBLISH_AT, description: 'Copy', thumbnail: { buffer: bytes, contentType: 'image/jpeg' } },
+      NOW,
+    );
+
+    expect(result).toEqual({ ok: true, value: { publishAt: PUBLISH_AT } });
+    const set = callOf(mock, 2);
+    expect(set.url).toBe('https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=vid-1');
+    expect(set.init.method).toBe('POST');
+    expect(set.headers['Content-Type']).toBe('image/jpeg');
+  });
+
+  it('reports the thumbnail failure instead of claiming the edit succeeded', async () => {
+    const mock = fetchMock();
+    mock.mockResolvedValueOnce(
+      json({ items: [{ id: 'vid-1', snippet: { title: 'Old', description: 'Copy', categoryId: '28' }, status: { privacyStatus: 'private' } }] }),
+    );
+    mock.mockResolvedValueOnce(json({ id: 'vid-1' }));
+    mock.mockResolvedValueOnce(json({ error: { message: 'forbidden' } }, 403));
+    const bytes = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0, 0x10, 0x4a, 0x46, 0x49, 0x46, 0, 1]);
+
+    const result = await getNativeAdapter('youtube', deps(mock)).update(
+      target('youtube', 'vid-1'),
+      { publishAt: PUBLISH_AT, thumbnail: { buffer: bytes, contentType: 'image/jpeg' } },
+      NOW,
+    );
+
+    expect(result).toMatchObject({ ok: false, code: 'unauthorized' });
+  });
+
   it('reads the status and the public URL of the video', async () => {
     const mock = fetchMock();
     mock.mockResolvedValueOnce(json({ items: [{ id: 'vid-1', status: { privacyStatus: 'public' } }] }));

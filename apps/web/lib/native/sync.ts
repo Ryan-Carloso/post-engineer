@@ -22,6 +22,7 @@ import {
 import { failOutcome, nextEventAtOf } from '@/lib/publisher/outcomes';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { AccountOutcome } from '@/lib/publisher/types';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
 
 const EDITABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync'];
 const CANCELLABLE_STATUSES: readonly NativeScheduleStatus[] = ['scheduled', 'out_of_sync', 'unknown'];
@@ -47,6 +48,7 @@ export interface NativeSyncEdit {
   title?: string;
   description?: string;
   tags?: string[];
+  thumbnail?: YoutubeThumbnail;
 }
 
 export interface NativeSyncDeps {
@@ -61,6 +63,7 @@ interface NativeEditPlan {
   title: string | null;
   description: string | null;
   tags: string[] | null;
+  thumbnail: YoutubeThumbnail | null;
 }
 
 export type NativeEditResult = { ok: true; outOfSync: NativeNetwork[] } | { ok: false; refusal: NativeRefusal };
@@ -110,6 +113,7 @@ function editPlanOf(slot: NativeSyncSlot, edit: NativeSyncEdit): NativeEditPlan 
     title: edit.title ?? slot.title,
     description: edit.description ?? slot.description,
     tags: edit.tags ?? slot.tags,
+    thumbnail: edit.thumbnail ?? null,
   };
 }
 
@@ -131,12 +135,13 @@ function targetOf(outcome: NativeOutcome, slot: NativeSyncSlot, userId: string):
   };
 }
 
-function adapterEdit(plan: NativeEditPlan, publishAt: Date): NativeEdit {
+function adapterEdit(plan: NativeEditPlan, publishAt: Date, network: NativeNetwork): NativeEdit {
   return {
     publishAt,
     ...(plan.title === null ? {} : { title: plan.title }),
     ...(plan.description === null ? {} : { description: plan.description }),
     ...(plan.tags === null ? {} : { tags: plan.tags }),
+    ...(plan.thumbnail === null || network !== 'youtube' ? {} : { thumbnail: plan.thumbnail }),
   };
 }
 
@@ -205,7 +210,7 @@ async function updateRemote(
   const network = outcome.native.network;
   const updated = await deps
     .adapter(network)
-    .update(targetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt), now);
+    .update(targetOf(outcome, slot, slot.userId), adapterEdit(plan, publishAt, network), now);
   if (updated.ok) return { ok: true, value: { kind: 'updated', outcome, network, publishAt: updated.value.publishAt } };
   if (HARD_FAILURES.includes(updated.code)) return { ok: false, refusal: editRefusal(network, updated) };
   return { ok: true, value: { kind: 'out_of_sync', outcome, network, reason: updated.message } };

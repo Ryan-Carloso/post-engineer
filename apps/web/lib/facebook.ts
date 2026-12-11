@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { FacebookError } from '@/lib/errors';
 import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
 
@@ -55,7 +56,8 @@ function describeFailure(body: JsonRecord | null, status: number): string {
 }
 
 async function facebookFetch(code: string, url: string, init: RequestInit = {}): Promise<JsonRecord> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const signal = withCallSignal(init.signal ?? undefined, REQUEST_TIMEOUT_MS);
+  const response = await fetch(url, { ...init, signal });
   const parsed: unknown = await response.json().catch(() => null);
   const body = isRecord(parsed) ? parsed : null;
   if (!response.ok) {
@@ -69,6 +71,10 @@ async function facebookFetch(code: string, url: string, init: RequestInit = {}):
 
 function bearer(accessToken: string): RequestInit {
   return { headers: { Authorization: `Bearer ${accessToken}` } };
+}
+
+function callInit(init: RequestInit, signal: AbortSignal | undefined): RequestInit {
+  return signal === undefined ? init : { ...init, signal };
 }
 
 function formPost(params: Record<string, string>, accessToken?: string): RequestInit {
@@ -220,6 +226,7 @@ export interface PublishFacebookMediaInput {
   media: { kind: 'video' | 'image'; url: string };
   description: string;
   aiLabel?: boolean;
+  signal?: AbortSignal;
   onPermalinkError: (error: unknown) => void;
   onAiLabelError?: (error: unknown) => void;
 }
@@ -239,12 +246,12 @@ export async function publishFacebookMedia(
     ? await facebookFetch(
       'FACEBOOK_PUBLISH_FAILED',
       `${FACEBOOK_GRAPH}/${page}/photos`,
-      formPost({ url: input.media.url, message: input.description }, input.pageAccessToken),
+      callInit(formPost({ url: input.media.url, message: input.description }, input.pageAccessToken), input.signal),
     )
     : await facebookFetch(
       'FACEBOOK_PUBLISH_FAILED',
       `${FACEBOOK_GRAPH_VIDEO}/${page}/videos`,
-      formPost({ file_url: input.media.url, description: input.description }, input.pageAccessToken),
+      callInit(formPost({ file_url: input.media.url, description: input.description }, input.pageAccessToken), input.signal),
     );
   const postId = readOptionalString(published, 'id');
   if (postId === null) throw new FacebookError('FACEBOOK_PUBLISH_FAILED: missing id', 502);
@@ -255,7 +262,7 @@ export async function publishFacebookMedia(
       await facebookFetch(
         'FACEBOOK_AI_LABEL_FAILED',
         `${FACEBOOK_AI_LABEL_GRAPH}/${encodeURIComponent(postId)}`,
-        formPost({ is_ai_generated: 'true' }, input.pageAccessToken),
+        callInit(formPost({ is_ai_generated: 'true' }, input.pageAccessToken), input.signal),
       );
       aiLabelApplied = true;
     } catch (error) {
@@ -268,7 +275,7 @@ export async function publishFacebookMedia(
     const media = await facebookFetch(
       'FACEBOOK_PERMALINK_FAILED',
       graphUrl(encodeURIComponent(postId), { fields: 'permalink_url' }),
-      bearer(input.pageAccessToken),
+      callInit(bearer(input.pageAccessToken), input.signal),
     );
     const raw = readOptionalString(media, 'permalink_url');
     permalink = raw === null ? null : absolutePermalink(raw);

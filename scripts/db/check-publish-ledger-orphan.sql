@@ -70,6 +70,6 @@ where key = 'publish:slot:s1:video:v.mp4:youtube:acc-1';
 
 select pg_temp.expect_value($$select pg_temp.claim('publish:slot:s1:video:v.mp4:youtube:acc-1', 'token-g', null, false)$$, 'claimed', 'a row whose failure was recorded is claimed again for the retry');
 
-select pg_temp.expect_value($$select public.claim_publish_ledger('publish:other:youtube:acc-1', 'youtube', 'acc-1', 'f0000000-0000-4000-8000-0000000000bb', 360, 'token-h', null, false)->>'outcome'$$, 'forbidden', 'another owner never claims the key');
+select pg_temp.expect_value($$select public.claim_publish_ledger('publish:slot:s1:video:v.mp4:youtube:acc-1', 'youtube', 'acc-1', 'f0000000-0000-4000-8000-0000000000bb', 360, 'token-h', null, false)->>'outcome'$$, 'forbidden', 'another owner never claims the key');
 
 rollback;

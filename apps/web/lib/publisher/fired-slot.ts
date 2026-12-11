@@ -3,7 +3,11 @@ import 'server-only';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { logger } from '@/lib/logger';
 import { createSlotClaimStore } from '@/lib/publisher/claim-store';
-import { WAKEUP_ATTEMPT_LEASE_SECONDS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
+import {
+  WAKEUP_ATTEMPT_LEASE_SECONDS,
+  WAKEUP_CALL_DEADLINE_MS,
+  WAKEUP_WORK_BUDGET_MS,
+} from '@/lib/publisher/constants';
 import { createPublishSlotDeps } from '@/lib/publisher/job';
 import { createNativePublisherDeps } from '@/lib/publisher/native-wiring';
 import { failSlotPermanently, publishSlot } from '@/lib/publisher/publish-slot';
@@ -16,6 +20,7 @@ export function createRunOneDeps(): RunOneDeps {
     ...createPublishSlotDeps(clock),
     workBudgetMs: WAKEUP_WORK_BUDGET_MS,
     leaseSeconds: WAKEUP_ATTEMPT_LEASE_SECONDS,
+    callDeadlineMs: WAKEUP_CALL_DEADLINE_MS,
   };
   const store = slotDeps.store;
   return {

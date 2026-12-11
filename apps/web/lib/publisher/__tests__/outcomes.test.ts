@@ -6,6 +6,9 @@ import {
   exhaustOutcome,
   failOutcome,
   hasLiveOutcome,
+  failPendingOutcomes,
+  continueOutcome,
+  inProgressWait,
   indexOutcomes,
   isDue,
   isTerminal,
@@ -118,6 +121,20 @@ describe('failOutcome', () => {
     expect(item.retryAt).toBe('2026-11-27T12:01:00.000Z');
   });
 
+  it('in progress backs off one minute, two, four, eight and sixteen before it gives up', () => {
+    const item = outcome({ attempts: 1 });
+    const waits: number[] = [];
+    for (let check = 0; check < 5; check += 1) {
+      failOutcome(item, 'still publishing', 'publish_in_progress', NOW);
+      waits.push((item.inProgressWaitSeconds ?? 0) - waits.reduce((sum, wait) => sum + wait, 0));
+    }
+    expect(waits).toEqual([60, 120, 240, 480, 960]);
+    expect(item.status).toBe('retrying');
+    failOutcome(item, 'still publishing', 'publish_in_progress', NOW);
+    expect(item.status).toBe('failed');
+    expect(item.code).toBe('publish_unknown');
+  });
+
   it('in progress never goes below zero attempts', () => {
     const item = outcome({ attempts: 0 });
     failOutcome(item, 'still publishing', 'publish_in_progress', NOW);
@@ -125,17 +142,56 @@ describe('failOutcome', () => {
   });
 
   it('in progress at the wait cap fails as an unknown publish that needs the user', () => {
-    const item = outcome({ attempts: 1, inProgressWaitSeconds: 1740 });
+    const item = outcome({ attempts: 1, inProgressWaitSeconds: 1860 });
     failOutcome(item, 'still publishing', 'publish_in_progress', NOW);
     expect(item).toMatchObject({ status: 'failed', code: 'publish_unknown', requiresUser: true, retryAt: null });
     expect(item.notice).toContain('may already have published');
   });
 
   it('in progress just below the wait cap keeps waiting', () => {
-    const item = outcome({ attempts: 1, inProgressWaitSeconds: 1680 });
+    const item = outcome({ attempts: 1, inProgressWaitSeconds: 900 });
     failOutcome(item, 'still publishing', 'publish_in_progress', NOW);
     expect(item.status).toBe('retrying');
-    expect(item.inProgressWaitSeconds).toBe(1740);
+    expect(item.inProgressWaitSeconds).toBe(1860);
+    expect(item.retryAt).toBe('2026-11-27T12:16:00.000Z');
+  });
+
+  it('inProgressWait walks the ladder and is exhausted past the last rung', () => {
+    expect(inProgressWait(0)).toEqual({ delaySeconds: 60, exhausted: false });
+    expect(inProgressWait(59)).toEqual({ delaySeconds: 60, exhausted: false });
+    expect(inProgressWait(60)).toEqual({ delaySeconds: 120, exhausted: false });
+    expect(inProgressWait(1859)).toEqual({ delaySeconds: 960, exhausted: false });
+    expect(inProgressWait(1860)).toEqual({ delaySeconds: 0, exhausted: true });
+    expect(inProgressWait(9000)).toEqual({ delaySeconds: 0, exhausted: true });
+  });
+
+  it('a call cut off by the invocation deadline continues without spending an attempt', () => {
+    const item = { ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 2), status: 'retrying' };
+    continueOutcome(item, NOW);
+    expect(item).toMatchObject({ status: 'retrying', code: 'transient', attempts: 1, retryAt: NOW.toISOString() });
+    expect(item.requiresUser).toBe(false);
+  });
+
+  it('failing the pending outcomes leaves published, failed and scheduled accounts alone', () => {
+    const published = { ...blankOutcome('youtube', 'a', 'v', 1), status: 'published' };
+    const failed = { ...blankOutcome('youtube', 'b', 'v', 3), status: 'failed', code: 'publish_rejected' };
+    const native = {
+      ...blankOutcome('facebook', 'c', 'v', 1),
+      status: 'scheduled',
+      native: { network: 'facebook' as const, remoteId: 'r', publishAt: NOW.toISOString(), syncedVersion: 1, status: 'scheduled' as const },
+    };
+    const pendingOutcome = blankOutcome('bluesky', 'd', 'v', 1);
+    failPendingOutcomes([published, failed, native, pendingOutcome], 'hops spent');
+    expect(published.status).toBe('published');
+    expect(failed.code).toBe('publish_rejected');
+    expect(native.status).toBe('scheduled');
+    expect(pendingOutcome).toMatchObject({
+      status: 'failed',
+      code: 'retries_exhausted',
+      retryAt: null,
+      error: 'hops spent',
+    });
+    expect(pendingOutcome.notice).toContain('did not publish');
   });
 
   it('scrubs the stored error', () => {
