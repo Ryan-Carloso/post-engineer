@@ -7,7 +7,7 @@ import { isRecord, optionalString, parseClaimedSlot } from '@/lib/publisher/type
 
 const NON_CLAIMED = new Set(['locked', 'missing', 'not_claimable', 'stale', 'not_due', 'access_lapsed']);
 
-export function parseSlotClaim(raw: unknown): SlotClaim {
+function parseSlotClaim(raw: unknown): SlotClaim {
   if (!isRecord(raw) || typeof raw.outcome !== 'string') {
     throw new PublisherStoreError('claim_publish_slot', 'returned no outcome');
   }

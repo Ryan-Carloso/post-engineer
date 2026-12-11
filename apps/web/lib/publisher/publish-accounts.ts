@@ -2,6 +2,7 @@ import { META_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
 import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
+import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
 import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS } from '@/lib/publisher/constants';
@@ -81,6 +82,76 @@ export interface PublishAccountsInput {
 export interface PublishWait {
   signal: AbortSignal;
   deadline: Date;
+}
+
+interface StartAttemptsInput {
+  slot: PublishSlot;
+  provider: string;
+  pending: string[];
+  media: SlotMedia;
+  indexed: ReturnType<typeof indexOutcomes>;
+  outcomes: AccountOutcome[];
+  legacySlot: boolean;
+}
+
+function startAttempts(input: StartAttemptsInput): AccountOutcome[] {
+  const { slot, provider, pending, media, indexed, outcomes, legacySlot } = input;
+  const started: AccountOutcome[] = [];
+  for (const accountId of pending) {
+    const key = outcomeKey(provider, accountId, media.name);
+    const prior = indexed.get(key);
+    if (prior !== undefined && prior.status === 'retrying' && attemptsOf(prior) >= MAX_PUBLISH_ATTEMPTS) {
+      exhaustOutcome(prior);
+      upsertOutcome(outcomes, prior);
+      continue;
+    }
+    const outcome = blankOutcome(provider, accountId, media.name, priorAttempts(prior, slot.attempts, legacySlot) + 1);
+    if (prior !== undefined) carryParkedState(outcome, prior);
+    upsertOutcome(outcomes, outcome);
+    indexed.set(key, outcome);
+    started.push(outcome);
+  }
+  return started;
+}
+
+function settleResponse(
+  started: AccountOutcome[],
+  startedIds: string[],
+  response: PublishHandlerResponse,
+  thumbnailUnavailable: boolean,
+  provider: string,
+  now: Date,
+): void {
+  const targets = targetsFromResults(startedIds, response.results);
+  const parked = new Map((response.pending ?? []).map((item) => [item.accountId, item]));
+  for (const outcome of started) {
+    const waiting = parked.get(outcome.accountId);
+    if (waiting !== undefined && waiting.reason === 'deadline') {
+      uploadPendingOutcome(outcome, waiting.state, now);
+      continue;
+    }
+    const target = targets.get(outcome.accountId);
+    const remote = target === undefined ? null : processingRemote(target.source);
+    if (remote !== null) {
+      processingOutcome(outcome, remote, now);
+      continue;
+    }
+    if (target !== undefined && target.kind === 'published') {
+      publishOutcome(outcome, target.source);
+      if (provider === 'youtube' && thumbnailUnavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
+      continue;
+    }
+    const source = target === undefined ? {} : target.source;
+    const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
+    failOutcome(outcome, message, typeof source.errorCode === 'string' ? source.errorCode : null, now);
+    if (waiting !== undefined) outcome.uploadState = waiting.state;
+  }
+}
+
+function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void {
+  if (prior.inProgressWaitSeconds !== undefined) outcome.inProgressWaitSeconds = prior.inProgressWaitSeconds;
+  if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
+  if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
 }
 
 function accountIdsFor(provider: string, slot: PublishSlot): string[] {
@@ -239,25 +310,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     );
     if (pending.length === 0) continue;
 
-    const started: AccountOutcome[] = [];
-    for (const accountId of pending) {
-      const prior = indexed.get(key(accountId));
-      if (prior !== undefined && prior.status === 'retrying' && attemptsOf(prior) >= MAX_PUBLISH_ATTEMPTS) {
-        exhaustOutcome(prior);
-        upsertOutcome(outcomes, prior);
-        continue;
-      }
-      const attempt = priorAttempts(prior, slot.attempts, legacySlot) + 1;
-      const outcome = blankOutcome(provider, accountId, media.name, attempt);
-      if (prior !== undefined && prior.inProgressWaitSeconds !== undefined) {
-        outcome.inProgressWaitSeconds = prior.inProgressWaitSeconds;
-      }
-      if (prior !== undefined && prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
-      if (prior !== undefined && prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
-      upsertOutcome(outcomes, outcome);
-      indexed.set(key(accountId), outcome);
-      started.push(outcome);
-    }
+    const started = startAttempts({ slot, provider, pending, media, indexed, outcomes, legacySlot });
     if (started.length === 0) continue;
 
     await persistOutcomes(outcomes, {
@@ -315,31 +368,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
         reason: diagnosticOf(publishResult.cause),
       });
     } else {
-      const targets = targetsFromResults(startedIds, publishResult.response.results);
-      const parked = new Map((publishResult.response.pending ?? []).map((item) => [item.accountId, item]));
-      for (const outcome of started) {
-        const waiting = parked.get(outcome.accountId);
-        if (waiting !== undefined && waiting.reason === 'deadline') {
-          uploadPendingOutcome(outcome, waiting.state, clock());
-          continue;
-        }
-        const target = targets.get(outcome.accountId);
-        const remote = target === undefined ? null : processingRemote(target.source);
-        if (remote !== null) {
-          processingOutcome(outcome, remote, clock());
-          continue;
-        }
-        if (target !== undefined && target.kind === 'published') {
-          publishOutcome(outcome, target.source);
-          if (provider === 'youtube' && thumbnail.unavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
-          continue;
-        }
-        const source = target === undefined ? {} : target.source;
-        const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-        const code = typeof source.errorCode === 'string' ? source.errorCode : null;
-        failOutcome(outcome, message, code, clock());
-        if (waiting !== undefined) outcome.uploadState = waiting.state;
-      }
+      settleResponse(started, startedIds, publishResult.response, thumbnail.unavailable, provider, clock());
     }
     await persistOutcomes(outcomes, { publish_attempts: maxAttemptsOf(outcomes) });
   }

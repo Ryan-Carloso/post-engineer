@@ -16,7 +16,7 @@ import {
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
 import { nextDelaySeconds } from '@/lib/publisher/outcomes';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
-import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
+import { publishSlotAccounts, type PublishFn, type PublishWait, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
@@ -173,6 +173,12 @@ async function noteSlotPublished(deps: PublishSlotDeps, slot: PublishSlot): Prom
   if (deps.onPublished !== undefined) await deps.onPublished(slot.userId);
 }
 
+function workWait(deps: PublishSlotDeps): PublishWait | undefined {
+  const budget = deps.workBudgetMs;
+  if (budget === undefined) return undefined;
+  return { signal: AbortSignal.timeout(budget), deadline: new Date(deps.clock().getTime() + budget) };
+}
+
 async function publishResolvedSlot(
   deps: PublishSlotDeps,
   slot: PublishSlot,
@@ -182,10 +188,7 @@ async function publishResolvedSlot(
 ): Promise<boolean> {
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
-  const wait =
-    deps.workBudgetMs === undefined
-      ? undefined
-      : { signal: AbortSignal.timeout(deps.workBudgetMs), deadline: new Date(clock().getTime() + deps.workBudgetMs) };
+  const wait = workWait(deps);
 
   const result = await publishSlotAccounts({
     slot,

@@ -13,7 +13,7 @@ import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
 const NON_USER_CODES: readonly string[] = ['transient', 'publish_rejected', 'publish_in_progress'];
-export const UPLOAD_PENDING_CODE = 'upload_pending';
+const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const LINK_FIELDS = ['videoUrl', 'permalink', 'postId'] as const;
 

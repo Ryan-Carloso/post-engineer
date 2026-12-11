@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export const WAKEUP_MAX_AGE_SECONDS = 5 * 60;
+const WAKEUP_MAX_AGE_SECONDS = 5 * 60;
 
 export type WakeupSignatureCheck =
   | { ok: true }

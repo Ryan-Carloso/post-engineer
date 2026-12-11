@@ -8,7 +8,7 @@ import type {
   UploadFailure,
 } from './types';
 
-export const UPLOAD_DEADLINE_SAFETY_MS = 5_000;
+const UPLOAD_DEADLINE_SAFETY_MS = 5_000;
 const ESTIMATE_HEADROOM = 1.25;
 const START_TIMEOUT_MS = 30_000;
 const CHUNK_TIMEOUT_MS = 120_000;
@@ -141,41 +141,58 @@ function transientFailure(failures: number, status: number | null): UploadFailur
   };
 }
 
+interface DriveLoop<S> {
+  state: S;
+  verifying: boolean;
+  failures: number;
+  bytesPerMs: number | null;
+}
+
+function hasRoom<S extends ResumableStateBase, R>(context: DriveContext<S, R>, loop: DriveLoop<S>): boolean {
+  if (context.clock.expired()) return false;
+  if (loop.verifying) return true;
+  const estimate = loop.bytesPerMs === null ? null : context.protocol.nextChunkBytes(loop.state) / loop.bytesPerMs;
+  return context.clock.fits(estimate);
+}
+
+async function applyOutcome<S extends ResumableStateBase, R>(
+  context: DriveContext<S, R>,
+  loop: DriveLoop<S>,
+  outcome: Exclude<ChunkOutcome<S, R>, { kind: 'done' }>,
+  elapsedMs: number,
+): Promise<void> {
+  if (outcome.kind === 'progress') {
+    if (!loop.verifying) loop.bytesPerMs = outcome.sentBytes / Math.max(1, elapsedMs);
+    loop.state = outcome.state;
+    loop.verifying = false;
+    loop.failures = 0;
+    return;
+  }
+  if (outcome.kind === 'expired') {
+    loop.state = await restart(context.protocol, loop.state, context.bytes);
+    loop.verifying = false;
+    return;
+  }
+  loop.failures += 1;
+  if (loop.failures > RETRY_DELAYS_MS.length) {
+    throw attachState(failWith(context.protocol, transientFailure(loop.failures, outcome.status)), loop.state);
+  }
+  await context.sleep(RETRY_DELAYS_MS[loop.failures - 1]);
+  loop.verifying = true;
+}
+
 async function drive<S extends ResumableStateBase, R>(
   context: DriveContext<S, R>,
   initial: S,
 ): Promise<ResumableStep<S, R>> {
-  const { protocol, bytes, clock, now } = context;
-  let state = initial;
-  let verifying = !freshStates.has(initial);
-  let failures = 0;
-  let bytesPerMs: number | null = null;
+  const loop: DriveLoop<S> = { state: initial, verifying: !freshStates.has(initial), failures: 0, bytesPerMs: null };
   for (;;) {
-    if (clock.expired()) return pending(state);
-    if (!verifying) {
-      const estimate = bytesPerMs === null ? null : protocol.nextChunkBytes(state) / bytesPerMs;
-      if (!clock.fits(estimate)) return pending(state);
-    }
-    const startedAt = now();
-    const outcome = await attempt(context, state, verifying);
-    if (outcome === 'aborted') return pending(state);
+    if (!hasRoom(context, loop)) return pending(loop.state);
+    const startedAt = context.now();
+    const outcome = await attempt(context, loop.state, loop.verifying);
+    if (outcome === 'aborted') return pending(loop.state);
     if (outcome.kind === 'done') return { done: true, result: outcome.result };
-    if (outcome.kind === 'progress') {
-      if (!verifying) bytesPerMs = outcome.sentBytes / Math.max(1, now() - startedAt);
-      state = outcome.state;
-      verifying = false;
-      failures = 0;
-    } else if (outcome.kind === 'expired') {
-      state = await restart(protocol, state, bytes);
-      verifying = false;
-    } else {
-      failures += 1;
-      if (failures > RETRY_DELAYS_MS.length) {
-        throw attachState(failWith(protocol, transientFailure(failures, outcome.status)), state);
-      }
-      await context.sleep(RETRY_DELAYS_MS[failures - 1]);
-      verifying = true;
-    }
+    await applyOutcome(context, loop, outcome, context.now() - startedAt);
   }
 }
 

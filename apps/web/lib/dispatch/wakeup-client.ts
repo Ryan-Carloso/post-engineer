@@ -1,13 +1,13 @@
 import type { WakeupConfig } from '@/lib/dispatch/config';
 
-export const WAKEUP_CLIENT_TIMEOUT_MS = 5_000;
+const WAKEUP_CLIENT_TIMEOUT_MS = 5_000;
 
 export interface WakeupClient {
   set(key: string, at: Date, version: number): Promise<void>;
   cancel(key: string, version: number): Promise<void>;
 }
 
-export class WakeupClientError extends Error {
+class WakeupClientError extends Error {
   constructor(operation: string, detail: string) {
     super(`[wakeup] ${operation} failed: ${detail}`);
     this.name = 'WakeupClientError';

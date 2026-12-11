@@ -130,7 +130,7 @@ export async function fetchLinkedInAdminOrganizations(accessToken: string): Prom
     }));
 }
 
-export interface LinkedinUploadInstruction {
+interface LinkedinUploadInstruction {
   uploadUrl: string;
   firstByte: number;
   lastByte: number;

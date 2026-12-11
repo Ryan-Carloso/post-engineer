@@ -54,8 +54,48 @@ async function publishThreads(input: PublishThreadsMediaInput, call: PublishCall
   });
 }
 
+type ThreadsToken = { accessToken: string } | { failure: ThreadsAccountResult };
+
+function liveThreadsToken(
+  tokens: { access_token?: unknown; expiry_date?: unknown },
+  accountId: string,
+  ownerUserId: string,
+): ThreadsToken {
+  if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
+    rememberDeadCredential('threads', accountId, ownerUserId);
+    return { failure: accountFailure(accountId, 'Threads token not found', 'token_missing') };
+  }
+  if (typeof tokens.expiry_date === 'number' && Date.now() >= tokens.expiry_date) {
+    rememberDeadCredential('threads', accountId, ownerUserId);
+    return { failure: accountFailure(accountId, 'Threads token expired. Please reconnect the account.', 'token_expired') };
+  }
+  return { accessToken: tokens.access_token };
+}
+
 function rejected(error: string): ThreadsUploadResponse {
   return { success: false, results: [accountFailure('', error, 'publish_rejected')] };
+}
+
+type ThreadsForm =
+  | { error: string }
+  | { accountIds: string[]; aiLabel: boolean; caption: string; firstCommentText: string | null; rawFile: FormDataEntryValue | null };
+
+function readThreadsForm(formData: FormData): ThreadsForm {
+  const accountIds = getAccountIdsFromFormData(formData, 'threadsAccountIds');
+  const aiLabelRaw = formData.get('aiLabel');
+  if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
+    return { error: 'Invalid aiLabel. Use "true" or "false"' };
+  }
+  const firstComment = readFirstCommentField(formData);
+  if (!firstComment.ok) return { error: firstComment.error };
+  const captionRaw = formData.get('caption');
+  if (accountIds.length === 0) return { error: 'At least one Threads account ID is required' };
+  if (typeof captionRaw !== 'string' || captionRaw.trim() === '') return { error: 'Caption is required' };
+  const caption = captionRaw.trim();
+  if (caption.length > THREADS_TEXT_MAX_CHARS) {
+    return { error: `Caption exceeds the Threads ${THREADS_TEXT_MAX_CHARS}-character limit` };
+  }
+  return { accountIds, aiLabel: aiLabelRaw === 'true', caption, firstCommentText: firstComment.text, rawFile: formData.get('video') };
 }
 
 export async function handleThreadsUpload(
@@ -63,22 +103,9 @@ export async function handleThreadsUpload(
   ownerUserId: string,
   call?: PublishCall,
 ): Promise<ThreadsUploadResponse> {
-  const accountIds = getAccountIdsFromFormData(formData, 'threadsAccountIds');
-  const aiLabelRaw = formData.get('aiLabel');
-  if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
-    return rejected('Invalid aiLabel. Use "true" or "false"');
-  }
-  const firstComment = readFirstCommentField(formData);
-  if (!firstComment.ok) return rejected(firstComment.error);
-  const captionRaw = formData.get('caption');
-  const rawFile = formData.get('video');
-
-  if (accountIds.length === 0) return rejected('At least one Threads account ID is required');
-  if (typeof captionRaw !== 'string' || captionRaw.trim() === '') return rejected('Caption is required');
-  const caption = captionRaw.trim();
-  if (caption.length > THREADS_TEXT_MAX_CHARS) {
-    return rejected(`Caption exceeds the Threads ${THREADS_TEXT_MAX_CHARS}-character limit`);
-  }
+  const form = readThreadsForm(formData);
+  if ('error' in form) return rejected(form.error);
+  const { accountIds, aiLabel, caption, firstCommentText, rawFile } = form;
   const staged = await stageFormPublishMedia({
     provider: 'threads',
     label: 'Threads',
@@ -102,25 +129,19 @@ export async function handleThreadsUpload(
   for (const accountId of accountIds) {
     try {
       const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'threads', accountId);
-      const accessToken = tokens.access_token;
-
-      if (typeof accessToken !== 'string' || accessToken === '') {
-        rememberDeadCredential('threads', accountId, ownerUserId);
-        results.push(accountFailure(accountId, 'Threads token not found', 'token_missing'));
+      const live = liveThreadsToken(tokens, accountId, ownerUserId);
+      if ('failure' in live) {
+        results.push(live.failure);
         continue;
       }
-      if (typeof tokens.expiry_date === 'number' && Date.now() >= tokens.expiry_date) {
-        rememberDeadCredential('threads', accountId, ownerUserId);
-        results.push(accountFailure(accountId, 'Threads token expired. Please reconnect the account.', 'token_expired'));
-        continue;
-      }
+      const accessToken = live.accessToken;
 
       const published = await publishThreads({
         accessToken,
         userId: accountId,
         media,
         text: caption,
-        aiLabel: aiLabelRaw === 'true',
+        aiLabel,
         onPermalinkError: (error) => logger.warn('upload-content/threads: permalink read failed', { accountId, error: String(error) }),
       }, call);
 
@@ -134,7 +155,7 @@ export async function handleThreadsUpload(
         success: true,
         postId: published.postId,
         ...(published.permalink === null ? {} : { permalink: published.permalink }),
-        ...(await attemptFirstComment({ provider: 'threads', accountId, text: firstComment.text }, async (text) => {
+        ...(await attemptFirstComment({ provider: 'threads', accountId, text: firstCommentText }, async (text) => {
           await postThreadsFirstComment({ accessToken, userId: accountId, postId: published.postId, text });
           return 'posted';
         })),

@@ -51,8 +51,14 @@ function rejection(cause: unknown): PublishContentRejected {
   };
 }
 
+function callHandler(input: PublishContentInput, form: FormData): Promise<PublishHandlerResponse> {
+  const { provider, userId, logId, startTime, waits } = input;
+  const handler = PUBLISH_HANDLERS[provider];
+  return waits === undefined ? handler(form, userId, logId, startTime) : handler(form, userId, logId, startTime, waits);
+}
+
 async function dispatch(input: PublishContentInput): Promise<PublishHandlerResponse> {
-  const { provider, userId, formData, scopeKeyRaw, logId, startTime, waits } = input;
+  const { provider, userId, formData, scopeKeyRaw } = input;
   const scopeKey = isValidPublishScopeKey(scopeKeyRaw) ? scopeKeyRaw : null;
   const ledgerClient = scopeKey !== null ? createPublishLedgerClient() : null;
   let partition: PublishLedgerPartition | null = null;
@@ -76,9 +82,7 @@ async function dispatch(input: PublishContentInput): Promise<PublishHandlerRespo
     const handlerForm = partition !== null ? partition.formData : formData;
     let response: PublishHandlerResponse;
     try {
-      const handler = PUBLISH_HANDLERS[provider];
-      response =
-        waits === undefined ? await handler(handlerForm, userId, logId, startTime) : await handler(handlerForm, userId, logId, startTime, waits);
+      response = await callHandler(input, handlerForm);
     } catch (error) {
       if (partition !== null && ledgerClient !== null) {
         await releaseGrantedClaims(ledgerClient, partition, error);

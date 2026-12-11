@@ -15,7 +15,7 @@ export interface SlotDispatchStore {
   confirmSlotDispatch(slotId: string, version: number, at: Date): Promise<void>;
 }
 
-export interface SlotDispatchLogger {
+interface SlotDispatchLogger {
   warn(message: string, metadata?: Record<string, unknown>): unknown;
 }
 

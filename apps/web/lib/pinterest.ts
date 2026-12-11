@@ -237,7 +237,7 @@ function readUploadParameters(body: JsonRecord): { uploadUrl: string; parameters
   return { uploadUrl, parameters: flat };
 }
 
-export async function uploadPinterestVideo(input: PublishPinterestVideoInput): Promise<string> {
+async function uploadPinterestVideo(input: PublishPinterestVideoInput): Promise<string> {
   const registered = await pinterestFetch(
     'PINTEREST_MEDIA_FAILED',
     `${PINTEREST_API}/media`,
@@ -273,9 +273,9 @@ export async function uploadPinterestVideo(input: PublishPinterestVideoInput): P
   return mediaId;
 }
 
-export type PinterestMediaState = 'processing' | 'ready';
+type PinterestMediaState = 'processing' | 'ready';
 
-export async function readPinterestMedia(accessToken: string, mediaId: string, signal?: AbortSignal): Promise<PinterestMediaState> {
+async function readPinterestMedia(accessToken: string, mediaId: string, signal?: AbortSignal): Promise<PinterestMediaState> {
   const media = await pinterestFetch(
     'PINTEREST_MEDIA_FAILED',
     `${PINTEREST_API}/media/${encodeURIComponent(mediaId)}`,
@@ -289,7 +289,7 @@ export async function readPinterestMedia(accessToken: string, mediaId: string, s
   return 'processing';
 }
 
-export async function createPinterestVideoPin(input: PublishPinterestVideoInput, mediaId: string): Promise<PinterestPublishResult> {
+async function createPinterestVideoPin(input: PublishPinterestVideoInput, mediaId: string): Promise<PinterestPublishResult> {
   const pinBody: Record<string, unknown> = {
     board_id: input.boardId,
     media_source: { source_type: 'video_id', media_id: mediaId },

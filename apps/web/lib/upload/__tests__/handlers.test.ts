@@ -97,28 +97,28 @@ vi.mock('@/lib/instagram', () => {
 vi.mock('@/lib/youtube', () => {
   const uploadYouTubeVideo = vi.fn().mockResolvedValue({ id: 'yt-123', url: 'https://youtube.com/watch?v=yt-123' });
   return {
-  uploadYouTubeVideoStep: vi.fn(async (...args: unknown[]) => ({
-    done: true,
-    result: await (uploadYouTubeVideo as (...a: unknown[]) => Promise<unknown>)(...args),
-  })),
-  createGoogleOAuth2Client: vi.fn().mockResolvedValue({
-    setCredentials: vi.fn(),
-    refreshAccessToken: vi.fn().mockResolvedValue({ credentials: {} }),
-  }),
-  createVideoMetadata: vi.fn((opts) => ({
-    snippet: {
-      title: opts.title,
-      description: opts.description || '',
-      tags: opts.tags || [],
-      categoryId: opts.categoryId || '22',
-    },
-    status: {
-      privacyStatus: opts.privacyStatus || 'public',
-      selfDeclaredMadeForKids: false,
-    },
-  })),
-  uploadYouTubeVideo,
-  setYouTubeThumbnail: vi.fn().mockResolvedValue(undefined),
+    uploadYouTubeVideoStep: vi.fn(async (...args: unknown[]) => ({
+      done: true,
+      result: await (uploadYouTubeVideo as (...a: unknown[]) => Promise<unknown>)(...args),
+    })),
+    createGoogleOAuth2Client: vi.fn().mockResolvedValue({
+      setCredentials: vi.fn(),
+      refreshAccessToken: vi.fn().mockResolvedValue({ credentials: {} }),
+    }),
+    createVideoMetadata: vi.fn((opts) => ({
+      snippet: {
+        title: opts.title,
+        description: opts.description || '',
+        tags: opts.tags || [],
+        categoryId: opts.categoryId || '22',
+      },
+      status: {
+        privacyStatus: opts.privacyStatus || 'public',
+        selfDeclaredMadeForKids: false,
+      },
+    })),
+    uploadYouTubeVideo,
+    setYouTubeThumbnail: vi.fn().mockResolvedValue(undefined),
   };
 });
 

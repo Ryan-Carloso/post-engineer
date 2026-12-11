@@ -5,7 +5,7 @@ import type { ChunkOutcome, ResumableProtocol, ResumableStateBase, ResumableUplo
 
 const URL_EXPIRY_MARGIN_MS = 60_000;
 
-export interface LinkedInPartState {
+interface LinkedInPartState {
   url: string;
   first: number;
   last: number;

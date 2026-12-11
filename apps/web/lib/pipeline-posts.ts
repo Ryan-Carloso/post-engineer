@@ -145,6 +145,10 @@ async function personaOfSchedule(
   return { personaId: typeof row.persona_id === 'string' ? row.persona_id : null, providers, row };
 }
 
+async function syncAfterStatusPatch(patch: { status?: unknown }, slotId: string): Promise<void> {
+  if (patch.status !== undefined) await syncSlotDispatch(slotId);
+}
+
 export async function createPipelinePost(
   supabase: SupabaseClient,
   caller: PipelineCaller,
@@ -366,7 +370,7 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
-  if (patch.status !== undefined) await syncSlotDispatch(updatedRow.id);
+  await syncAfterStatusPatch(patch, updatedRow.id);
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;

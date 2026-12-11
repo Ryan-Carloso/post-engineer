@@ -4,9 +4,9 @@ import { classifyHttpStatus, createResumableUpload, markFatal, type DriverOption
 import type { ChunkOutcome, ResumableProtocol, ResumableStateBase, ResumableUpload } from './types';
 import { ResumableUploadError } from './upload-error';
 
-export const YOUTUBE_RESUMABLE_ENDPOINT =
+const YOUTUBE_RESUMABLE_ENDPOINT =
   'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status';
-export const YOUTUBE_CHUNK_BYTES = 8 * 1024 * 1024;
+const YOUTUBE_CHUNK_BYTES = 8 * 1024 * 1024;
 const REASON_MAX_CHARS = 200;
 
 export interface YouTubeUploadState extends ResumableStateBase {

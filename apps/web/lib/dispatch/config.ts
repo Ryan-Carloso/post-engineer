@@ -1,6 +1,6 @@
 export type PublishDispatchMode = 'interval' | 'wakeup';
 
-export const WAKEUP_REQUIRED_ENV = ['WAKEUP_URL', 'WAKEUP_API_TOKEN', 'WAKEUP_SIGNING_SECRET'] as const;
+const WAKEUP_REQUIRED_ENV = ['WAKEUP_URL', 'WAKEUP_API_TOKEN', 'WAKEUP_SIGNING_SECRET'] as const;
 
 export interface WakeupConfig {
   url: string;

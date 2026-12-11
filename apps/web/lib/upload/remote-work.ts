@@ -1,15 +1,15 @@
 import { z } from 'zod';
 import { accountFailure } from '@/lib/upload/account-error';
 
-export const REMOTE_CHECK_DELAYS_SECONDS = [15, 30, 60, 120, 240, 480] as const;
-export const REMOTE_CHECK_STEADY_SECONDS = 15 * 60;
-export const REMOTE_CHECK_MAX_CHECKS = 10;
-export const REMOTE_CHECK_MAX_MS = 30 * 60 * 1000;
-export const REMOTE_FIRST_POLL_MS = 15_000;
-export const REMOTE_FIRST_POLL_INTERVAL_MS = 3_000;
+const REMOTE_CHECK_DELAYS_SECONDS = [15, 30, 60, 120, 240, 480] as const;
+const REMOTE_CHECK_STEADY_SECONDS = 15 * 60;
+const REMOTE_CHECK_MAX_CHECKS = 10;
+const REMOTE_CHECK_MAX_MS = 30 * 60 * 1000;
+const REMOTE_FIRST_POLL_MS = 15_000;
+const REMOTE_FIRST_POLL_INTERVAL_MS = 3_000;
 export const PUBLISH_PROCESSING_CODE = 'publish_processing';
 
-export const pendingRemoteSchema = z.object({
+const pendingRemoteSchema = z.object({
   id: z.string().min(1).max(500),
   checks: z.number().int().min(0),
   firstCheckAt: z.string().refine((value) => !Number.isNaN(Date.parse(value))),
@@ -23,7 +23,7 @@ export function parsePendingRemote(value: unknown): PendingRemote | null {
   return parsed.success ? parsed.data : null;
 }
 
-export function nextRemoteCheckSeconds(checks: number): number {
+function nextRemoteCheckSeconds(checks: number): number {
   return REMOTE_CHECK_DELAYS_SECONDS[Math.max(checks, 1) - 1] ?? REMOTE_CHECK_STEADY_SECONDS;
 }
 
@@ -31,12 +31,12 @@ export function nextRemoteCheckAt(remote: PendingRemote, now: Date): Date {
   return new Date(now.getTime() + nextRemoteCheckSeconds(remote.checks) * 1000);
 }
 
-export function remoteCapReached(remote: PendingRemote, now: Date): boolean {
+function remoteCapReached(remote: PendingRemote, now: Date): boolean {
   if (remote.checks >= REMOTE_CHECK_MAX_CHECKS) return true;
   return now.getTime() - Date.parse(remote.firstCheckAt) >= REMOTE_CHECK_MAX_MS;
 }
 
-export class RemotePendingError extends Error {
+class RemotePendingError extends Error {
   readonly remote: PendingRemote;
 
   constructor(label: string, remote: PendingRemote) {
@@ -46,7 +46,7 @@ export class RemotePendingError extends Error {
   }
 }
 
-export class RemoteUnknownError extends Error {
+class RemoteUnknownError extends Error {
   constructor(label: string) {
     super(
       `${label} may already have been published by an attempt that stopped before recording it. ` +
@@ -56,7 +56,7 @@ export class RemoteUnknownError extends Error {
   }
 }
 
-export class RemoteTimeoutError extends Error {
+class RemoteTimeoutError extends Error {
   readonly status = 504;
 
   constructor(label: string, remote: PendingRemote) {
@@ -65,7 +65,7 @@ export class RemoteTimeoutError extends Error {
   }
 }
 
-export type RemoteCheck<D> = { state: 'processing' } | { state: 'ready'; data: D } | { state: 'published' };
+type RemoteCheck<D> = { state: 'processing' } | { state: 'ready'; data: D } | { state: 'published' };
 
 export interface RemoteCall {
   signal: AbortSignal;

@@ -73,6 +73,13 @@ export function attemptsOf(outcome: { attempts: number | null }): number {
   return value === null ? 0 : Math.trunc(value);
 }
 
+function attachParkedWork(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  const pendingRemote = parsePendingRemote(item.pendingRemote);
+  if (pendingRemote !== null) outcome.pendingRemote = pendingRemote;
+  const uploadState = parseUploadState(item.uploadState);
+  if (uploadState !== null) outcome.uploadState = uploadState;
+}
+
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   const outcome: AccountOutcome = {
     provider: typeof item.provider === 'string' ? item.provider : '',
@@ -92,10 +99,7 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   if (typeof item.postId === 'string') outcome.postId = item.postId;
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
-  const pendingRemote = parsePendingRemote(item.pendingRemote);
-  if (pendingRemote !== null) outcome.pendingRemote = pendingRemote;
-  const uploadState = parseUploadState(item.uploadState);
-  if (uploadState !== null) outcome.uploadState = uploadState;
+  attachParkedWork(outcome, item);
   return outcome;
 }
 

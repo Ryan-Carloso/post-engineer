@@ -2,7 +2,7 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createGoogleOAuth2Client, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
+import { createGoogleOAuth2Client, createVideoMetadata, setYouTubeThumbnail, type YouTubeUploadOptions } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
 import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
@@ -89,52 +89,50 @@ export async function getAuthenticatedClient(
   }
 }
 
-export async function handleYoutubeUpload(
-  formData: FormData,
-  ownerUserId: string,
-  logId: string,
-  startTime: number,
-  hop?: UploadHop,
-): Promise<ContentUploadResponse & { pending?: PendingUpload[] }> {
+interface YoutubeForm {
+  video: File;
+  accountIds: string[];
+  firstCommentText: string | null;
+  thumbnail: Awaited<ReturnType<typeof readThumbnailField>>;
+  metadata: YouTubeUploadOptions;
+}
+
+function requireText(value: FormDataEntryValue | null, message: string, field: string): string {
+  if (typeof value !== 'string' || value.trim() === '') throw new ValidationError(message, field);
+  return value;
+}
+
+function readYoutubeVideo(formData: FormData): File {
   const video = formData.get('video');
-  const title = formData.get('title');
-  const description = formData.get('description');
-  const tags = formData.get('tags');
+  if (!(video instanceof File)) throw new ValidationError('No video file was sent', 'video');
+  if (video.size > MAX_VIDEO_UPLOAD_BYTES) throw new ValidationError(VIDEO_TOO_LARGE_MESSAGE, 'video');
+  if (!video.type.startsWith('video/')) throw new ValidationError('Invalid file. Must be a video', 'video');
+  return video;
+}
+
+function readYoutubeTags(formData: FormData): string[] {
+  const tags = requireText(formData.get('tags'), 'Video tags are required', 'tags');
+  const parsed = tags.split(',').map((tag) => tag.trim()).filter((tag) => tag.length > 0);
+  if (parsed.length === 0) throw new ValidationError('At least one tag is required', 'tags');
+  return parsed;
+}
+
+function readYoutubePrivacy(formData: FormData): 'public' | 'private' | 'unlisted' {
   const privacyStatus = formData.get('privacyStatus');
-  const accountIds = getAccountIdsFromFormData(formData, 'accountIds');
-
-  if (accountIds.length === 0) {
-    throw new ValidationError('At least one account ID is required', 'accountIds');
-  }
-  if (!(video instanceof File)) {
-    throw new ValidationError('No video file was sent', 'video');
-  }
-  if (typeof title !== 'string' || title.trim() === '') {
-    throw new ValidationError('Video title is required', 'title');
-  }
-  if (typeof description !== 'string' || description.trim() === '') {
-    throw new ValidationError('Video description is required', 'description');
-  }
-  if (typeof tags !== 'string' || tags.trim() === '') {
-    throw new ValidationError('Video tags are required', 'tags');
-  }
-  if (video.size > MAX_VIDEO_UPLOAD_BYTES) {
-    throw new ValidationError(VIDEO_TOO_LARGE_MESSAGE, 'video');
-  }
-  if (!video.type.startsWith('video/')) {
-    throw new ValidationError('Invalid file. Must be a video', 'video');
-  }
-
-  const parsedTags = tags.split(',').map((tag) => tag.trim()).filter((tag) => tag.length > 0);
-  if (parsedTags.length === 0) {
-    throw new ValidationError('At least one tag is required', 'tags');
-  }
-
-  const validPrivacyStatus = ['public', 'private', 'unlisted'];
-  if (typeof privacyStatus !== 'string' || !validPrivacyStatus.includes(privacyStatus)) {
+  if (privacyStatus !== 'public' && privacyStatus !== 'private' && privacyStatus !== 'unlisted') {
     throw new ValidationError('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
   }
+  return privacyStatus;
+}
 
+async function readYoutubeForm(formData: FormData): Promise<YoutubeForm> {
+  const accountIds = getAccountIdsFromFormData(formData, 'accountIds');
+  if (accountIds.length === 0) throw new ValidationError('At least one account ID is required', 'accountIds');
+  const video = readYoutubeVideo(formData);
+  const title = requireText(formData.get('title'), 'Video title is required', 'title');
+  const description = requireText(formData.get('description'), 'Video description is required', 'description');
+  const tags = readYoutubeTags(formData);
+  const privacyStatus = readYoutubePrivacy(formData);
   const aiLabelRaw = formData.get('aiLabel');
   if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
     throw new ValidationError('Invalid aiLabel. Use "true" or "false"', 'aiLabel');
@@ -142,14 +140,18 @@ export async function handleYoutubeUpload(
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
   const thumbnail = await readThumbnailField(formData);
-  const metadata = {
-    title: title.trim(),
-    description: description.trim(),
-    tags: parsedTags,
-    privacyStatus: privacyStatus as 'public' | 'private' | 'unlisted',
-    aiLabel: aiLabelRaw === 'true',
-  };
+  const metadata = { title: title.trim(), description: description.trim(), tags, privacyStatus, aiLabel: aiLabelRaw === 'true' };
+  return { video, accountIds, firstCommentText: firstComment.text, thumbnail, metadata };
+}
 
+export async function handleYoutubeUpload(
+  formData: FormData,
+  ownerUserId: string,
+  logId: string,
+  startTime: number,
+  hop?: UploadHop,
+): Promise<ContentUploadResponse & { pending?: PendingUpload[] }> {
+  const { video, accountIds, firstCommentText, thumbnail, metadata } = await readYoutubeForm(formData);
   const videoMetadata = createVideoMetadata(metadata);
   const results: ContentUploadAccountResult[] = [];
   const pending: PendingUpload[] = [];
@@ -174,7 +176,7 @@ export async function handleYoutubeUpload(
       const thumbnailOutcome = await attemptThumbnail({ accountId, videoId: uploadResult.id, thumbnail }, (bytes) =>
         setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes),
       );
-      const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstComment.text }, async (text) => {
+      const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstCommentText }, async (text) => {
         const { token } = await oauth2Client.getAccessToken();
         if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the comment', 'invalid_token');
         await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text });
@@ -335,6 +337,21 @@ async function resolveInstagramPublishMedia(
   };
 }
 
+async function liveInstagramToken(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  ownerUserId: string,
+  igUserId: string,
+): Promise<string> {
+  const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'instagram', igUserId);
+  if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
+    throw new InstagramApiError('Instagram token not found', 401);
+  }
+  if (typeof tokens.expiry_date === 'number' && Date.now() >= tokens.expiry_date) {
+    throw new InstagramApiError('Instagram token expired. Please reconnect the account.', 401);
+  }
+  return tokens.access_token;
+}
+
 export async function handleInstagramUpload(
   formData: FormData,
   ownerUserId: string,
@@ -377,16 +394,9 @@ export async function handleInstagramUpload(
 
   for (const igUserId of accountIds) {
     try {
-      const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'instagram', igUserId);
+      const accessToken = await liveInstagramToken(supabase, ownerUserId, igUserId);
 
-      if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
-        throw new InstagramApiError('Instagram token not found', 401);
-      }
-      if (typeof tokens.expiry_date === 'number' && Date.now() >= tokens.expiry_date) {
-        throw new InstagramApiError('Instagram token expired. Please reconnect the account.', 401);
-      }
-
-      const published = await publishInstagramAccount(call, { igUserId, accessToken: tokens.access_token, caption: captionRaw.trim(), mediaUrl: publicUrl, isVideo, aiLabel: aiLabelRaw === 'true' });
+      const published = await publishInstagramAccount(call, { igUserId, accessToken, caption: captionRaw.trim(), mediaUrl: publicUrl, isVideo, aiLabel: aiLabelRaw === 'true' });
       await touchSocialAccount(supabase, ownerUserId, 'instagram', igUserId);
       if (published === null) {
         results.push({ accountId: igUserId, success: true });
@@ -400,8 +410,6 @@ export async function handleInstagramUpload(
         mediaId: published.mediaId,
         permalink: published.permalink,
         ...(await attemptFirstComment({ provider: 'instagram', accountId: igUserId, text: firstComment.text }, async (text) => {
-          const accessToken = tokens.access_token;
-          if (typeof accessToken !== 'string') throw new InstagramApiError('Instagram token not found', 401);
           await postInstagramFirstComment({ accessToken, mediaId: published.postId, text });
           return 'posted';
         })),
