@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
+import { nativeEventTimes } from '@/lib/native/types';
 import { nextEventAtOf } from '@/lib/publisher/outcomes';
 import { loadOutcomes } from '@/lib/publisher/types';
 import {
@@ -136,9 +137,28 @@ describe('native E2E seed rows', () => {
   });
 
   it('lists the scenarios the spec and the seed script share', () => {
-    expect(seedScenarioNames()).toEqual(['edit', 'delete', 'delete-refused', 'out-of-sync', 'freeze']);
+    expect(seedScenarioNames()).toEqual(['edit', 'delete', 'delete-refused', 'out-of-sync', 'freeze', 'access-lapse']);
     expect(seedScenarioOf('freeze').publishLeadMs).toBe(90_000);
     expect(() => seedScenarioOf('nope')).toThrow(/unknown native seed scenario nope/);
+  });
+
+  it('seeds the access check the app itself would schedule next', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'edit', encrypt });
+    const native = outcomesOf(row.body)[0]?.native as Record<string, unknown>;
+    const times = nativeEventTimes(String(native.publishAt), NOW);
+    expect(times).not.toBeNull();
+    expect(outcomesOf(row.body).map((outcome) => outcome.nextEventAt)).toEqual([
+      times?.accessCheckAt.toISOString(),
+      times?.accessCheckAt.toISOString(),
+      times?.accessCheckAt.toISOString(),
+    ]);
+  });
+
+  it('seeds the access-lapse slot with its access check already due', () => {
+    const row = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario: 'access-lapse', encrypt });
+    const nextEventAt = outcomesOf(row.body).map((outcome) => Date.parse(String(outcome.nextEventAt)));
+    expect(nextEventAt.every((at) => at <= NOW.getTime())).toBe(true);
+    expect(outcomesOf(row.body).every((outcome) => outcome.status === 'scheduled')).toBe(true);
   });
 
   it('builds the whole idempotent row set for one scenario', () => {
@@ -195,7 +215,7 @@ describe('native E2E seed rows', () => {
   });
 
   it('leaves each native account the same next event the publisher computes', () => {
-    for (const scenario of seedScenarioNames()) {
+    for (const scenario of seedScenarioNames().filter((name) => name !== 'access-lapse')) {
       const body = scenarioSlotRow({ userId: USER_ID, now: NOW, scenario, encrypt }).body;
       const outcomes = loadOutcomes(body.publish_outcomes);
       expect(outcomes).toHaveLength(SEED_ACCOUNTS.length);

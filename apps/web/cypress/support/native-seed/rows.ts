@@ -54,6 +54,7 @@ const SEED_SCENARIOS: readonly NativeSeedScenario[] = [
   { name: 'delete-refused', slotId: 'a11c0f00-0000-4000-8000-0000000000a3', publishLeadMs: SEED_SLOT_LEAD_MS },
   { name: 'out-of-sync', slotId: 'a11c0f00-0000-4000-8000-0000000000a4', publishLeadMs: SEED_SLOT_LEAD_MS },
   { name: 'freeze', slotId: 'a11c0f00-0000-4000-8000-0000000000a5', publishLeadMs: 90 * 1000 },
+  { name: 'access-lapse', slotId: 'a11c0f00-0000-4000-8000-0000000000a6', publishLeadMs: 10 * MINUTE_MS },
 ];
 
 export const SEED_ACCOUNTS: readonly SeedAccount[] = [
@@ -233,11 +234,15 @@ export function scenarioSlotRow(input: SeedInput): SeedRowOf<'scheduled_posts'> 
   const scenario = seedScenarioOf(input.scenario);
   const slotAt = new Date(input.now.getTime() + SEED_SLOT_LEAD_MS).toISOString();
   const publishAt = new Date(input.now.getTime() + scenario.publishLeadMs).toISOString();
-  return {
-    table: 'scheduled_posts',
-    onConflict: 'id',
-    body: slotBody(scenario.slotId, input.userId, input.now, slotAt, publishAt),
-  };
+  const body = slotBody(scenario.slotId, input.userId, input.now, slotAt, publishAt);
+  if (scenario.name === 'access-lapse') {
+    const accessCheckAt = new Date(Date.parse(publishAt) - ACCESS_CHECK_LEAD_MS).toISOString();
+    body.publish_outcomes = SEED_ACCOUNTS.map((account) => ({
+      ...outcomeOf(account, publishAt, input.now),
+      nextEventAt: accessCheckAt,
+    }));
+  }
+  return { table: 'scheduled_posts', onConflict: 'id', body };
 }
 
 export function seedRows(input: SeedInput): SeedRow[] {

@@ -75,8 +75,12 @@ function basedOn(native: NativeState, changes: Partial<NativeState>): NativeStat
   return { ...native, ...changes };
 }
 
-function markOutOfSync(outcome: ScheduledOutcome, reason: string): void {
-  outcome.native = basedOn(outcome.native, { status: 'out_of_sync', outOfSyncReason: scrubErrorText(reason, 200) });
+function markOutOfSync(outcome: ScheduledOutcome, reason: string, itemUrl: string | null): void {
+  outcome.native = basedOn(outcome.native, {
+    status: 'out_of_sync',
+    outOfSyncReason: scrubErrorText(reason, 200),
+    ...(itemUrl === null ? {} : { remoteUrl: itemUrl }),
+  });
   delete outcome.nextEventAt;
 }
 
@@ -92,10 +96,11 @@ type RemovalOutcome = 'retry' | 'removed';
 async function removeOne(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<RemovalOutcome> {
   const target = targetOf(outcome, input.slot);
   if (target === null) {
-    markOutOfSync(outcome, 'the slot has no owner to cancel with');
+    markOutOfSync(outcome, 'the slot has no owner to cancel with', null);
     return 'removed';
   }
-  const removed = await input.deps.adapter(outcome.native.network).remove(target);
+  const adapter = input.deps.adapter(outcome.native.network);
+  const removed = await adapter.remove(target);
   if (removed.ok) {
     outcome.native = basedOn(outcome.native, { status: 'cancelled' });
     return 'removed';
@@ -104,7 +109,7 @@ async function removeOne(outcome: ScheduledOutcome, input: NativeEventsInput): P
     outcome.nextEventAt = removalRetryAt(outcome, input.now).toISOString();
     return 'retry';
   }
-  markOutOfSync(outcome, removed.message);
+  markOutOfSync(outcome, removed.message, adapter.remoteUrl(target));
   return 'removed';
 }
 
@@ -135,7 +140,7 @@ function expireOutcomes(input: NativeEventsInput): void {
   }
 }
 
-async function removeAndExpire(input: NativeEventsInput): Promise<NativeEventsResult> {
+export async function removeScheduledForLapsedAccess(input: NativeEventsInput): Promise<NativeEventsResult> {
   if ((await removeScheduled(input)) === 'retry') {
     await input.persist({ publish_outcomes: input.slot.outcomes });
     return 'waiting';
@@ -231,7 +236,7 @@ export async function runNativeEvents(input: NativeEventsInput): Promise<NativeE
   if (due.length === 0) return 'waiting';
   const stepOf = (outcome: ScheduledOutcome): NativeStep | null => nativeStep(outcome.native, input.now);
   if (due.some((outcome) => stepOf(outcome) === 'access_check') && (await accessLapsed(input))) {
-    return removeAndExpire(input);
+    return removeScheduledForLapsedAccess(input);
   }
   for (const outcome of due) {
     if (stepOf(outcome) === 'confirm') await confirmOutcome(outcome, input);

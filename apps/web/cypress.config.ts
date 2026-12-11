@@ -10,7 +10,8 @@ import {
   scriptFakeNetworkFailure,
   startFakeNetworkTask,
 } from './cypress/support/fake-network/tasks';
-import { readSeededSlot, seedNativeScenario } from './cypress/support/native-seed/tasks';
+import { fireSlotWakeup } from './cypress/support/native-fire/tasks';
+import { readSeededSlot, seedNativeScenario, setE2EAccess } from './cypress/support/native-seed/tasks';
 
 loadEnvConfig(process.cwd());
 
@@ -68,6 +69,8 @@ export default defineConfig({
           scriptFakeNetworkFailure(rule),
         'native:seed': (scenario: unknown): ReturnType<typeof seedNativeScenario> => seedNativeScenario(scenario),
         'native:slot': (slotId: unknown): ReturnType<typeof readSeededSlot> => readSeededSlot(slotId),
+        'native:access': (input: unknown): ReturnType<typeof setE2EAccess> => setE2EAccess(input),
+        'native:fire': (slotId: unknown): ReturnType<typeof fireSlotWakeup> => fireSlotWakeup(slotId),
         logE2EPasswordGrant(attempt: unknown): null {
           if (typeof attempt !== 'number' || !Number.isInteger(attempt) || attempt < 1) {
             throw new Error('logE2EPasswordGrant expected a positive attempt number');

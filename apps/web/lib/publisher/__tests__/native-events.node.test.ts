@@ -180,6 +180,7 @@ describe('the access check before a native publish', () => {
     expect(expireSlot).toHaveBeenCalledWith(SLOT_ID);
     const outcome = lastOutcomes(store)[0];
     expect(outcome?.native?.status).toBe('out_of_sync');
+    expect(outcome?.native?.remoteUrl).toBe('https://www.youtube.com/watch?v=vid-1');
     expect(outcome?.notice).toContain('could not be removed from YouTube');
   });
 });

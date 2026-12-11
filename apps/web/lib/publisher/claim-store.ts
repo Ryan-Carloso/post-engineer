@@ -5,14 +5,15 @@ import { PublisherStoreError } from '@/lib/publisher/store';
 import type { SlotClaim, SlotClaimStore } from '@/lib/publisher/run-one';
 import { isRecord, optionalString, parseClaimedSlot } from '@/lib/publisher/types';
 
-const NON_CLAIMED = new Set(['locked', 'missing', 'not_claimable', 'stale', 'not_due', 'access_lapsed']);
+const NON_CLAIMED = new Set(['locked', 'missing', 'not_claimable', 'stale', 'not_due']);
 
 function parseSlotClaim(raw: unknown): SlotClaim {
   if (!isRecord(raw) || typeof raw.outcome !== 'string') {
     throw new PublisherStoreError('claim_publish_slot', 'returned no outcome');
   }
   if (raw.outcome === 'claimed') return { outcome: 'claimed', slot: parseClaimedSlot(raw.slot) };
-  if (NON_CLAIMED.has(raw.outcome)) return { outcome: raw.outcome as Exclude<SlotClaim['outcome'], 'claimed'> };
+  if (raw.outcome === 'access_lapsed') return { outcome: 'access_lapsed', slot: parseClaimedSlot(raw.slot) };
+  if (NON_CLAIMED.has(raw.outcome)) return { outcome: raw.outcome as Exclude<SlotClaim['outcome'], 'claimed' | 'access_lapsed'> };
   throw new PublisherStoreError('claim_publish_slot', `returned an unknown outcome ${raw.outcome}`);
 }
 
