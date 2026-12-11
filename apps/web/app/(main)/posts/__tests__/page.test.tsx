@@ -18,11 +18,14 @@ vi.mock('@/lib/api', () => ({
   usePersonaListQuery: vi.fn(),
 }));
 
-const { useSocialAccountsQueryMock } = vi.hoisted(() => ({ useSocialAccountsQueryMock: vi.fn() }));
+const { useSocialAccountsQueryMock, useSocialAccountsQueryWhenEnabledMock } = vi.hoisted(() => ({
+  useSocialAccountsQueryMock: vi.fn(),
+  useSocialAccountsQueryWhenEnabledMock: vi.fn(),
+}));
 
 vi.mock('@/lib/social-accounts-queries', () => ({
   useSocialAccountsQuery: useSocialAccountsQueryMock,
-  useSocialAccountsQueryWhenEnabled: useSocialAccountsQueryMock,
+  useSocialAccountsQueryWhenEnabled: useSocialAccountsQueryWhenEnabledMock,
 }));
 
 vi.mock('@/lib/access-query', () => ({
@@ -76,7 +79,7 @@ import {
   useSchedulesQuery,
   usePersonaListQuery,
 } from '@/lib/api';
-import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
+import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useAccessQuery } from '@/lib/access-query';
 
 const SCHEDULE = {
@@ -152,7 +155,7 @@ function mockQueries(overrides: {
     isError: false,
     refetch: vi.fn(),
   } as never);
-  vi.mocked(useSocialAccountsQuery).mockReturnValue({
+  vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({
     data: { authenticated: true, accounts: [{ provider: 'youtube', channelId: 'ch1', channelName: 'Europa Na Estrada' }, { provider: 'instagram', igUserId: 'ig1', username: 'vivalave' }] },
     isLoading: false,
     isError: false,
@@ -674,7 +677,7 @@ describe('PostsPage', () => {
       isError: true,
       refetch: vi.fn(),
     } as never);
-    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+    vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
@@ -805,7 +808,7 @@ describe('PostsPage', () => {
 
 describe('PostsPage accounts loading', () => {
   it('keeps the calendar mounted while account labels load for the day panel', async () => {
-    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+    vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({
       data: undefined,
       isLoading: true,
       isError: false,
@@ -813,27 +816,39 @@ describe('PostsPage accounts loading', () => {
     } as never);
     renderPage();
 
+    expect(useSocialAccountsQueryWhenEnabledMock).toHaveBeenLastCalledWith(false);
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
     expect(screen.queryByText('posts.loadingPosts')).not.toBeInTheDocument();
 
     await openDay('Saturday, June 1');
+    expect(useSocialAccountsQueryWhenEnabledMock).toHaveBeenLastCalledWith(true);
 
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
     expect(screen.getByRole('dialog').querySelector('[aria-busy="true"]')).not.toBeNull();
     expect(dayPanelCardText('Upcoming topic')).toBeUndefined();
   });
 
-  it('keeps the calendar mounted when the accounts read fails', () => {
-    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+  it('keeps the calendar mounted when the accounts read fails and offers a retry in the day panel', async () => {
+    const accountsRefetch = vi.fn();
+    vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({
       data: undefined,
       isLoading: false,
       isError: true,
-      refetch: vi.fn(),
+      refetch: accountsRefetch,
     } as never);
+    const user = userEvent.setup();
     renderPage();
 
     expect(document.querySelector('[data-calendar-card]')).not.toBeNull();
     expect(screen.queryByText('posts.loadErrorSupporting')).not.toBeInTheDocument();
+
+    await openDay('Saturday, June 1');
+    const panel = screen.getByRole('dialog');
+    expect(within(panel).getByRole('alert')).toHaveTextContent('posts.loadErrorAccounts');
+    expect(dayPanelCardText('Upcoming topic')).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'posts.loadErrorRetry' }));
+    expect(accountsRefetch).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -887,7 +902,7 @@ describe('PostsPage fallbacks', () => {
     const accounts = ['Alpha One', 'Beta Two', 'Gamma Three', 'Delta Four', 'Epsilon Five'].map(
       (name, i) => ({ provider: 'youtube', channelId: `ch${i}`, channelName: name }),
     );
-    vi.mocked(useSocialAccountsQuery).mockReturnValue({
+    vi.mocked(useSocialAccountsQueryWhenEnabled).mockReturnValue({
       data: { authenticated: true, accounts: [...accounts, { provider: 'instagram', igUserId: 'ig1', username: 'vivalave' }] },
     } as never);
     vi.mocked(useSchedulesQuery).mockReturnValue({

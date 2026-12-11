@@ -208,6 +208,8 @@ export default function PostsPage() {
       joins={joins}
       hasAccess={hasAccess}
       empty={dayEmptyState}
+      accountsError={joins.accountsError}
+      onRetryAccounts={joins.refetch}
     />
   );
   const monthWeeks = gridDays.filter((week) => week.some((day) => day.inMonth)).length;

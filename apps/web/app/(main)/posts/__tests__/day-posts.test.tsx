@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { describe, expect, it } from 'vitest';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { vi } from 'vitest';
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -45,6 +45,25 @@ describe('DayPosts', () => {
     render(<DayPosts pending={false} slots={[]} joins={joins} hasAccess empty={<p>empty state</p>} />);
     expect(screen.getByText('empty state')).toBeInTheDocument();
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
+  });
+
+  it('shows an inline accounts error with retry above the cards, keeping the cards', () => {
+    const onRetryAccounts = vi.fn();
+    render(
+      <DayPosts
+        pending={false}
+        slots={[slot]}
+        joins={joins}
+        hasAccess
+        empty={<p>empty state</p>}
+        accountsError
+        onRetryAccounts={onRetryAccounts}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveTextContent('posts.loadErrorAccounts');
+    expect(screen.getAllByRole('link')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'posts.loadErrorRetry' }));
+    expect(onRetryAccounts).toHaveBeenCalledTimes(1);
   });
 
   it('renders one card per slot', () => {
