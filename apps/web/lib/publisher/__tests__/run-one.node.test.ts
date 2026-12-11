@@ -2,8 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import type { NativeAdapter, NativeTarget } from '@/lib/native/adapter';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { blankOutcome } from '@/lib/publisher/outcomes';
-import { answerFiredSlot, type RunOneDeps, type SlotClaim } from '@/lib/publisher/run-one';
+import { answerFiredSlot, type RunOneDeps, type SlotClaim, type SlotClaimStore } from '@/lib/publisher/run-one';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
+import { dispatchAtOf } from './migration-131-dispatch-at';
 import { makeSlot, makeStore } from './helpers';
 
 const SLOT_ID = '00000000-0000-4000-8000-000000000001';
@@ -49,7 +50,13 @@ function adapter(remove: NativeAdapter['remove'] = async () => ({ ok: true, valu
   };
 }
 
-function harness(claim: SlotClaim, options: { remove?: NativeAdapter['remove']; publishResult?: boolean | Error } = {}) {
+interface HarnessOptions {
+  remove?: NativeAdapter['remove'];
+  publishResult?: boolean | Error;
+  claims?: SlotClaimStore;
+}
+
+function harness(claim: SlotClaim, options: HarnessOptions = {}) {
   const order: string[] = [];
   const store = makeStore();
   const syncDispatch = vi.fn(async () => {
@@ -70,7 +77,10 @@ function harness(claim: SlotClaim, options: { remove?: NativeAdapter['remove']; 
     expireSlot,
   };
   const deps: RunOneDeps = {
-    claims: { claimSlotById: vi.fn(async () => claim), expireInactiveSlot: vi.fn(async () => null) },
+    claims: options.claims ?? {
+      claimSlotById: vi.fn(async () => claim),
+      expireInactiveSlot: vi.fn(async () => null),
+    },
     store,
     publishSlot,
     failSlot: vi.fn(async () => undefined),
@@ -105,6 +115,42 @@ describe('answerFiredSlot', () => {
     if (answer.status !== 202) throw new Error('expected a claim');
     await answer.work();
     expect(h.order).toEqual(['sync', 'publish', 'sync']);
+  });
+
+  it('answers 202 once when a duplicate fire arrives while the claim is still working', async () => {
+    const claimedSlot = slot();
+    const ledger = { status: 'ready' as string, version: 1, publishNotBefore: null as string | null, dispatchAt: NOW.toISOString() };
+    const claims: SlotClaimStore = {
+      claimSlotById: async (_slotId, version, now, leaseSeconds) => {
+        if (version < ledger.version) return { outcome: 'stale' };
+        if (Date.parse(ledger.dispatchAt) > now.getTime()) return { outcome: 'not_due' };
+        const resumed = ledger.status === 'publishing';
+        ledger.status = 'publishing';
+        ledger.publishNotBefore = new Date(now.getTime() + leaseSeconds * 1000).toISOString();
+        ledger.dispatchAt = String(
+          dispatchAtOf({
+            status: ledger.status,
+            slotAt: SLOT_AT,
+            publishNotBefore: ledger.publishNotBefore,
+            outcomes: claimedSlot.outcomes,
+          })?.toISOString(),
+        );
+        ledger.version += 1;
+        return { outcome: 'claimed', slot: claimedSlot, ...(resumed ? { resumed: true } : {}) } as SlotClaim;
+      },
+      expireInactiveSlot: async () => null,
+    };
+    const h = harness({ outcome: 'not_due' }, { claims });
+
+    const first = await answerFiredSlot(h.deps, SLOT_ID, 1);
+    if (first.status !== 202) throw new Error('expected the first fire to claim the slot');
+    await first.work();
+
+    expect(ledger.dispatchAt).toBe('2031-05-06T12:06:00.000Z');
+    expect(await answerFiredSlot(h.deps, SLOT_ID, 1)).toEqual({ status: 200, outcome: 'stale' });
+    expect(await answerFiredSlot(h.deps, SLOT_ID, 2)).toEqual({ status: 200, outcome: 'not_due' });
+    expect(h.publishSlot).toHaveBeenCalledTimes(1);
+    expect(h.syncDispatch).toHaveBeenCalledTimes(4);
   });
 
   it('answers 503 for a locked row so the Worker tries again', async () => {

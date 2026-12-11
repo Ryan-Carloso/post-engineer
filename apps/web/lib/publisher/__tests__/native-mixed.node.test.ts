@@ -4,6 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import type { NativeAdapter, NativeTarget } from '@/lib/native/adapter';
+import { seedSlotOutcomes } from '@/lib/native/seed';
 import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
@@ -11,6 +12,7 @@ import type { PublishFn } from '@/lib/publisher/publish-accounts';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { NOW, UPLOAD_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore } from './helpers';
+import { dispatchAtOf } from './migration-131-dispatch-at';
 
 const VIDEO = `${UPLOAD_ID}.mp4`;
 const SLOT_AT = '2026-11-30T18:00:00.000Z';
@@ -120,7 +122,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
       nextEventAt: ACCESS_CHECK_AT,
     });
     expect(statusOf(store)).toBe('publishing');
-    expect(store.updates.at(-1)).not.toHaveProperty('publish_not_before');
+    expect(store.updates.at(-1)).toMatchObject({ publish_not_before: ACCESS_CHECK_AT });
   });
 
   it('replaces the seeded upload placeholder with the real YouTube outcome', async () => {
@@ -128,7 +130,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
       provider: 'youtube',
       accountId: 'yt-1',
       video: '',
-      status: 'native_upload',
+      status: 'scheduled_pending',
       attempts: 0,
       code: null,
       requiresUser: false,
@@ -153,7 +155,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
       provider: 'facebook',
       accountId: 'fb-1',
       video: '',
-      status: 'native_upload',
+      status: 'scheduled_pending',
       attempts: 0,
       code: null,
       requiresUser: false,
@@ -201,7 +203,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
         provider: 'facebook',
         accountId: 'fb-1',
         video: '',
-        status: 'native_upload',
+        status: 'scheduled_pending',
         attempts: 0,
         code: null,
         requiresUser: false,
@@ -268,6 +270,37 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
     expect(outcomesOf(repeat.store).find((outcome) => outcome.provider === 'instagram')).toMatchObject({
       status: 'published',
     });
+  });
+
+  it('keeps waking the mixed post at its publish time once the YouTube upload is done', async () => {
+    const now = new Date('2026-11-30T17:50:00.000Z');
+    const { placeholders } = seedSlotOutcomes({
+      slot: { status: 'ready', slotAt: SLOT_AT, mediaKind: 'upload', mediaStored: true, outcomes: [] },
+      accounts: [
+        { provider: 'youtube', accountId: 'yt-1' },
+        { provider: 'instagram', accountId: 'ig-1' },
+      ],
+      now,
+    });
+    const before = dispatchAtOf({ status: 'ready', slotAt: SLOT_AT, publishNotBefore: null, outcomes: placeholders });
+    expect(before).toEqual(now);
+
+    const { deps, store, slot } = build({ now, outcomes: placeholders });
+    await publishSlot(deps, slot);
+
+    const outcomes = outcomesOf(store);
+    expect(outcomes).toHaveLength(2);
+    expect(outcomes.find((outcome) => outcome.provider === 'instagram')).toMatchObject({
+      status: 'scheduled_pending',
+      video: '',
+    });
+    const after = dispatchAtOf({
+      status: String(statusOf(store)),
+      slotAt: SLOT_AT,
+      publishNotBefore: (store.updates.at(-1)?.publish_not_before ?? null) as string | null,
+      outcomes,
+    });
+    expect(after).toEqual(new Date(SLOT_AT));
   });
 
   it('leaves both accounts alone before the access check is due', async () => {

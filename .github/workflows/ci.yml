@@ -563,6 +563,16 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-access-lapse.sql
+
+      - name: Check the native dispatch lease watchdog
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-lease-watchdog.sql
+      - name: Check the mixed-post dispatch keeps its publish time
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-mixed-dispatch.sql
+
       - name: Check the publish ledger refuses an orphaned claim
         run: |
           set -euo pipefail

@@ -3,7 +3,7 @@ import { isNativeNetwork } from '@/lib/native/types';
 import type { AccountOutcome } from '@/lib/publisher/types';
 
 const READY_SLOT_STATUS = 'ready';
-const SEEDED_STATUS = 'native_upload';
+const SEEDED_STATUS = 'scheduled_pending';
 
 export interface SeedAccount {
   provider: string;
@@ -18,13 +18,13 @@ export interface SeedableSlot {
   outcomes: readonly unknown[];
 }
 
-export interface SeedNativeInput {
+export interface SeedOutcomesInput {
   slot: SeedableSlot;
   accounts: readonly SeedAccount[];
   now: Date;
 }
 
-export interface SeedNativeResult {
+export interface SeedOutcomesResult {
   placeholders: AccountOutcome[];
   seeded: string[];
 }
@@ -74,8 +74,8 @@ function rowsOf(outcomes: readonly unknown[]): OutcomeRow[] {
   return rows;
 }
 
-function seededOutcome(account: SeedAccount, now: Date): AccountOutcome {
-  return {
+function placeholderOf(account: SeedAccount, nextEventAt: string | null): AccountOutcome {
+  const outcome: AccountOutcome = {
     provider: account.provider,
     accountId: account.accountId,
     video: '',
@@ -86,21 +86,17 @@ function seededOutcome(account: SeedAccount, now: Date): AccountOutcome {
     notice: null,
     error: null,
     retryAt: null,
-    nextEventAt: now.toISOString(),
   };
+  if (nextEventAt !== null) outcome.nextEventAt = nextEventAt;
+  return outcome;
 }
 
 export function isSeededOutcome(outcome: OutcomeRow): boolean {
   return outcome.video === '' && outcome.status === SEEDED_STATUS && outcome.native === undefined;
 }
 
-function alreadyScheduled(rows: readonly OutcomeRow[], account: SeedAccount): boolean {
-  return rows.some(
-    (row) =>
-      row.provider === account.provider &&
-      row.accountId === account.accountId &&
-      (row.native !== undefined || row.status === 'published' || isSeededOutcome(row)),
-  );
+function alreadySeeded(rows: readonly OutcomeRow[], account: SeedAccount): boolean {
+  return rows.some((row) => row.provider === account.provider && row.accountId === account.accountId);
 }
 
 function plansNative(slot: SeedableSlot, account: SeedAccount, now: Date): boolean {
@@ -110,15 +106,25 @@ function plansNative(slot: SeedableSlot, account: SeedAccount, now: Date): boole
   return planNative({ provider: account.provider, mediaKind: slot.mediaKind, slotAt, now }) === 'native';
 }
 
-export function seedNativeOutcomes(input: SeedNativeInput): SeedNativeResult {
+function placeholderFor(
+  input: SeedOutcomesInput,
+  account: SeedAccount,
+  rows: readonly OutcomeRow[],
+): AccountOutcome | null {
+  if (alreadySeeded(rows, account)) return null;
+  if (plansNative(input.slot, account, input.now)) return placeholderOf(account, input.now.toISOString());
+  return placeholderOf(account, null);
+}
+
+export function seedSlotOutcomes(input: SeedOutcomesInput): SeedOutcomesResult {
   const placeholders: AccountOutcome[] = [];
   const seeded: string[] = [];
   if (input.slot.status !== READY_SLOT_STATUS || !input.slot.mediaStored) return { placeholders, seeded };
   const rows = rowsOf(input.slot.outcomes);
   for (const account of input.accounts) {
-    if (!plansNative(input.slot, account, input.now)) continue;
-    if (alreadyScheduled(rows, account)) continue;
-    placeholders.push(seededOutcome(account, input.now));
+    const placeholder = placeholderFor(input, account, rows);
+    if (placeholder === null) continue;
+    placeholders.push(placeholder);
     seeded.push(`${account.provider}:${account.accountId}`);
   }
   return { placeholders, seeded };
@@ -148,7 +154,7 @@ export function settleSeededOutcomes(
 export async function seedNativeSlotWith(deps: NativeSeedDeps, slotId: string): Promise<SeedSlotResult> {
   const target = await deps.store.readTarget(slotId);
   if (target === null) return 'missing';
-  const { placeholders, seeded } = seedNativeOutcomes({
+  const { placeholders, seeded } = seedSlotOutcomes({
     slot: target.slot,
     accounts: target.accounts,
     now: deps.clock(),

@@ -75,18 +75,18 @@ describe('the native seed store', () => {
     expect(await createNativeSeedStore(db.client as never).readTarget(SLOT_ID)).toBeNull();
   });
 
-  it('appends the seeded outcome to the ones the slot already carries', async () => {
+  it('appends the seeded outcomes to the ones the slot already carries', async () => {
     const stored = { provider: 'instagram', accountId: 'ig-1', video: 'image.jpg', status: 'retrying' };
     const slot = slotRow({ publish_outcomes: [stored] });
     const { db } = harness(slot);
 
     await createNativeSeedStore(db.client as never).appendOutcomes(SLOT_ID, [
-      { provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload', attempts: 0, code: null, requiresUser: false, notice: null, error: null, retryAt: null },
+      { provider: 'youtube', accountId: 'yt-1', video: '', status: 'scheduled_pending', attempts: 0, code: null, requiresUser: false, notice: null, error: null, retryAt: null },
     ]);
 
     expect(slot.publish_outcomes).toEqual([
       stored,
-      { provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload', attempts: 0, code: null, requiresUser: false, notice: null, error: null, retryAt: null },
+      { provider: 'youtube', accountId: 'yt-1', video: '', status: 'scheduled_pending', attempts: 0, code: null, requiresUser: false, notice: null, error: null, retryAt: null },
     ]);
   });
 });
@@ -101,15 +101,17 @@ describe('seedNativeSlot', () => {
     vi.clearAllMocks();
   });
 
-  it('seeds the native upload step and leaves the alarm account alone', async () => {
+  it('seeds the native upload step and marks the alarm account as still to publish', async () => {
     const { slot } = harness();
 
     expect(await seedNativeSlot(SLOT_ID)).toBe('seeded');
     const written = slot.publish_outcomes as Array<Record<string, unknown>>;
-    expect(written).toHaveLength(1);
-    expect(written[0]).toMatchObject({ provider: 'youtube', accountId: 'yt-1', video: '', status: 'native_upload' });
+    expect(written).toHaveLength(2);
+    expect(written[0]).toMatchObject({ provider: 'youtube', accountId: 'yt-1', video: '', status: 'scheduled_pending' });
     expect(Date.parse(String(written[0]?.nextEventAt))).toBeLessThanOrEqual(Date.now());
     expect(Date.parse(String(written[0]?.nextEventAt))).toBeGreaterThan(Date.now() - 60_000);
+    expect(written[1]).toMatchObject({ provider: 'instagram', accountId: 'ig-1', video: '', status: 'scheduled_pending' });
+    expect(written[1]).not.toHaveProperty('nextEventAt');
   });
 
   it('does nothing for a slot that waits for approval', async () => {
@@ -150,6 +152,6 @@ describe('seedNativeSlot', () => {
     const { slot } = harness();
 
     expect(await seedNativeSlots([SLOT_ID, SLOT_ID])).toEqual(['seeded']);
-    expect(slot.publish_outcomes).toHaveLength(1);
+    expect(slot.publish_outcomes).toHaveLength(2);
   });
 });

@@ -23,7 +23,12 @@ import {
   resolveExistingMedia,
 } from '@/lib/publisher/existing-media';
 import { allAccountsPublished } from '@/lib/publisher/media-retention';
-import { DISPATCH_HOPS_EXHAUSTED_MESSAGE, failPendingOutcomes, nextDelaySeconds } from '@/lib/publisher/outcomes';
+import {
+  DISPATCH_HOPS_EXHAUSTED_MESSAGE,
+  failPendingOutcomes,
+  nextDelaySeconds,
+  nextEventAtOf,
+} from '@/lib/publisher/outcomes';
 import { isSeededOutcome } from '@/lib/native/seed';
 import { nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
@@ -122,6 +127,16 @@ function soonestRetry(outcomes: AccountOutcome[], now: Date): string {
   const [first] = wakes;
   if (first !== undefined) return first;
   return new Date(now.getTime() + (nextDelaySeconds(1) ?? 0) * 1000).toISOString();
+}
+
+function soonestEvent(outcomes: AccountOutcome[], slotAt: string | null, now: Date): string | null {
+  let soonest: number | null = null;
+  for (const outcome of outcomes) {
+    const next = nextEventAtOf(outcome, slotAt, now);
+    if (next === null) continue;
+    if (soonest === null || next.getTime() < soonest) soonest = next.getTime();
+  }
+  return soonest === null ? null : new Date(soonest).toISOString();
 }
 
 interface PlanFailure {
@@ -251,11 +266,11 @@ async function holdSlot(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   result: Awaited<ReturnType<typeof publishSlotAccounts>>,
-  notBefore?: string,
+  notBefore: string | null,
 ): Promise<void> {
   await deps.store.updateSlot(slot.id, {
     status: SLOT_PUBLISHING,
-    ...(notBefore === undefined ? {} : { publish_not_before: notBefore }),
+    publish_not_before: notBefore,
     publish_outcomes: result.outcomes,
     publish_attempts: result.maxAttempts,
   });
@@ -417,7 +432,7 @@ async function publishResolvedSlot(
   }
 
   if (nativeWaiting(result.outcomes)) {
-    await holdSlot(deps, slot, result);
+    await holdSlot(deps, slot, result, soonestEvent(result.outcomes, slot.slotAt ?? null, clock()));
     return false;
   }
 

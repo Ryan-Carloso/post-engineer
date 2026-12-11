@@ -10,6 +10,7 @@ import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { NOW, USER_ID, emptyAccountIds, makeSchedule, makeSlot } from './helpers';
+import { dispatchAtOf } from './migration-131-dispatch-at';
 
 const SLOT_AT = new Date('2026-11-30T18:00:00.000Z');
 const ACCESS_CHECK_AT = new Date('2026-11-30T17:45:00.000Z');
@@ -149,6 +150,22 @@ describe('the native upload step', () => {
 
     expect(publish.mock.calls[0]![0].formData.get('publishAt')).toBeNull();
     expect(result.outcomes[0]).toMatchObject({ status: 'published', videoUrl: 'https://www.youtube.com/watch?v=vid-9' });
+  });
+
+  it('wakes a native-only post at its access check instead of its publish time', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: true, videoId: 'vid-9', videoUrl: 'https://www.youtube.com/watch?v=vid-9' }]),
+    );
+    const result = await setup(slotFor('youtube', ['yt-1']), publish).run();
+
+    const at = dispatchAtOf({
+      status: 'publishing',
+      slotAt: SLOT_AT.toISOString(),
+      publishNotBefore: null,
+      outcomes: result.outcomes,
+    });
+
+    expect(at).toEqual(ACCESS_CHECK_AT);
   });
 
   it('does not upload the same account twice on a repeated fire', async () => {
