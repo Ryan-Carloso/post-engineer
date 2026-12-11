@@ -26,6 +26,7 @@ export interface SeededSlot {
   id: string;
   status: string;
   slotAt: string;
+  dispatchAt: string | null;
   outcomes: SeededSlotOutcome[];
 }
 
@@ -33,6 +34,7 @@ interface SlotRow {
   id: string;
   status: string;
   slot_at: string;
+  dispatch_at: string | null;
   publish_outcomes: unknown;
 }
 
@@ -70,6 +72,7 @@ function slotOf(row: SlotRow): SeededSlot {
     id: row.id,
     status: row.status,
     slotAt: row.slot_at,
+    dispatchAt: textOf(row.dispatch_at),
     outcomes: records(row.publish_outcomes).map(outcomeOf),
   };
 }
@@ -100,7 +103,7 @@ export async function readSeededSlot(slotId: unknown, env: NodeJS.ProcessEnv = p
   if (typeof slotId !== 'string' || slotId === '') throw new Error('native:slot needs a slot id');
   const base = requiredEnv(env, SUPABASE_URL_KEY);
   const key = requiredEnv(env, SERVICE_KEY);
-  const url = `${base}/rest/v1/scheduled_posts?id=eq.${encodeURIComponent(slotId)}&select=id,status,slot_at,publish_outcomes`;
+  const url = `${base}/rest/v1/scheduled_posts?id=eq.${encodeURIComponent(slotId)}&select=id,status,slot_at,dispatch_at,publish_outcomes`;
   const response = await fetch(url, { headers: { apikey: key, Authorization: `Bearer ${key}` } });
   if (!response.ok) throw new Error(`the seeded slot read answered ${response.status}`);
   const rows = (await response.json()) as SlotRow[];

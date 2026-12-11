@@ -103,8 +103,12 @@ export function recordCall(state: FakeState, call: FakeCall): void {
   state.calls.push(call);
 }
 
-export function resetCalls(state: FakeState): void {
+export function resetFakeState(state: FakeState): void {
+  state.youtube.clear();
+  state.graph.clear();
+  state.fanvue.clear();
   state.calls = [];
+  state.failures = [];
 }
 
 export function addFailure(state: FakeState, rule: FakeFailRule): void {

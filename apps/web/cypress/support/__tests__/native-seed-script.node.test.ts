@@ -47,6 +47,7 @@ async function answer(request: IncomingMessage, response: ServerResponse): Promi
         id: seedScenarioOf('edit').slotId,
         status: 'ready',
         slot_at: '2031-05-06T12:00:00.000Z',
+        dispatch_at: '2031-05-06T11:45:00.000Z',
         publish_outcomes: [{ provider: 'facebook', accountId: 'page-1', status: 'out_of_sync', native: { network: 'facebook' } }],
       },
     ]);
@@ -146,19 +147,21 @@ describe('the native E2E seed script', () => {
     await expect(seedNativeScenario('edit', { NODE_ENV: 'test' })).rejects.toThrow(/NEXT_PUBLIC_SUPABASE_URL is not set/);
   });
 
-  it('reads back the outcomes of a seeded slot', async () => {
+  it('reads back the outcomes and the alarm of a seeded slot', async () => {
     seen = [];
     const slot = await readSeededSlot(seedScenarioOf('edit').slotId, seedEnv(baseUrl));
     expect(slot).toEqual({
       id: seedScenarioOf('edit').slotId,
       status: 'ready',
       slotAt: '2031-05-06T12:00:00.000Z',
+      dispatchAt: '2031-05-06T11:45:00.000Z',
       outcomes: [
         { provider: 'facebook', accountId: 'page-1', status: 'out_of_sync', native: 'facebook', nextEventAt: null },
       ],
     });
     expect(seen[0]?.path).toBe('/rest/v1/scheduled_posts');
     expect(seen[0]?.query).toContain('id=eq.');
+    expect(seen[0]?.query).toContain('dispatch_at');
   });
 
   it('refuses to read a slot without an id', async () => {

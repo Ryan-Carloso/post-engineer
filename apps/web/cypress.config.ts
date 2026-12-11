@@ -6,7 +6,7 @@ import path from 'node:path';
 import { shouldCaptureUiScreenshots } from './cypress/capture-mode';
 import {
   fakeNetworkCalls,
-  resetFakeNetworkCalls,
+  resetFakeNetwork,
   scriptFakeNetworkFailure,
   startFakeNetworkTask,
 } from './cypress/support/fake-network/tasks';
@@ -64,7 +64,7 @@ export default defineConfig({
       on('task', {
         'fakeNetwork:start': (): ReturnType<typeof startFakeNetworkTask> => startFakeNetworkTask(),
         'fakeNetwork:calls': (): ReturnType<typeof fakeNetworkCalls> => fakeNetworkCalls(),
-        'fakeNetwork:reset': (): ReturnType<typeof resetFakeNetworkCalls> => resetFakeNetworkCalls(),
+        'fakeNetwork:reset': (): ReturnType<typeof resetFakeNetwork> => resetFakeNetwork(),
         'fakeNetwork:failNext': (rule: unknown): ReturnType<typeof scriptFakeNetworkFailure> =>
           scriptFakeNetworkFailure(rule),
         'native:seed': (scenario: unknown): ReturnType<typeof seedNativeScenario> => seedNativeScenario(scenario),

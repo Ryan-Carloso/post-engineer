@@ -11,6 +11,7 @@ interface SeededSlotAnswer {
   id: string;
   status: string;
   slotAt: string;
+  dispatchAt: string | null;
   outcomes: Array<{ provider: string; accountId: string; status: string; native: string | null; nextEventAt: string | null }>;
 }
 
@@ -39,6 +40,9 @@ const LONG_WAIT = { timeout: 20_000 };
 const DELETE_BUTTON = /Apagar|Delete/;
 const DELETE_CONFIRM = /Confirmar exclusão|Confirm deletion/;
 const FACEBOOK_REFUSAL = 'Scheduled posts cannot be edited';
+const FACEBOOK_STILL_LIVE = /still live on Facebook/;
+const FACEBOOK_RESYNC = /Cancel on Facebook and schedule again|Cancelar no Facebook e agendar de novo/;
+const REFUSAL_ALERT = '[role="alert"]';
 const LAPSED_ACCESS_UNTIL = '2020-01-01T00:00:00Z';
 const RESTORED_ACCESS_UNTIL = '2999-01-01T00:00:00Z';
 
@@ -76,6 +80,14 @@ function onlyCallOf(calls: FakeCall[], network: string, method: string): FakeCal
 
 function patchSlot(slotId: string, body: Record<string, string>): Cypress.Chainable<Cypress.Response<unknown>> {
   return cy.request({ method: 'PATCH', url: `/api/schedule/slots/${slotId}`, body, failOnStatusCode: false });
+}
+
+function nativeAccountTestId(provider: string, accountId: string): string {
+  return `[data-testid="native-account-${provider}-${accountId}"]`;
+}
+
+function nativeResyncTestId(provider: string, accountId: string): string {
+  return `[data-testid="native-resync-${provider}-${accountId}"]`;
 }
 
 function openPost(slotId: string, alias: string): void {
@@ -176,7 +188,7 @@ describe('Native scheduling on the network', () => {
       cy.task('fakeNetwork:failNext', { network: 'facebook', method: 'DELETE', delayMs: 3000 });
       openPost(slotId, 'postDetail');
 
-      cy.get(`[data-testid="native-account-youtube-${accountOf(0).accountId}"]`).should('be.visible');
+      cy.get(nativeAccountTestId('youtube', accountOf(0).accountId)).scrollIntoView().should('be.visible');
       cy.contains('button', DELETE_BUTTON).click();
       cy.contains('button', DELETE_CONFIRM).click();
 
@@ -207,7 +219,7 @@ describe('Native scheduling on the network', () => {
       cy.contains('button', DELETE_BUTTON).click();
       cy.contains('button', DELETE_CONFIRM).click();
 
-      cy.contains(/still live on Facebook/, LONG_WAIT).should('be.visible');
+      cy.contains(REFUSAL_ALERT, FACEBOOK_STILL_LIVE, LONG_WAIT).scrollIntoView().should('be.visible');
       cy.location('pathname').should('eq', `/posts/${slotId}`);
       cy.request(`/api/posts/${slotId}`).its('status').should('eq', 200);
       fakeCalls().then((calls) => {
@@ -234,29 +246,30 @@ describe('Native scheduling on the network', () => {
       });
 
       openPost(slotId, 'postDetail');
-      cy.get(`[data-testid="native-account-facebook-${accountOf(1).accountId}"]`)
+      cy.get(nativeAccountTestId('facebook', accountOf(1).accountId))
         .scrollIntoView()
         .should('contain.text', FACEBOOK_REFUSAL);
-      cy.get(`[data-testid="native-account-youtube-${accountOf(0).accountId}"]`).should('be.visible');
+      cy.get(nativeAccountTestId('youtube', accountOf(0).accountId)).should('be.visible');
 
       cy.task('fakeNetwork:reset');
       cy.intercept('GET', '/api/posts/*').as('postDetailAfterResync');
-      cy.get(`[data-testid="native-resync-facebook-${accountOf(1).accountId}"]`)
+      cy.get(nativeResyncTestId('facebook', accountOf(1).accountId))
         .scrollIntoView()
         .should('be.visible')
-        .and('contain.text', /Cancel on Facebook and schedule again|Cancelar no Facebook e agendar de novo/)
-        .click();
+        .invoke('text')
+        .should('match', FACEBOOK_RESYNC);
+      cy.get(nativeResyncTestId('facebook', accountOf(1).accountId)).click();
       cy.wait('@postDetailAfterResync');
 
-      cy.get(`[data-testid="native-resync-facebook-${accountOf(1).accountId}"]`).should('not.exist');
+      cy.get(nativeResyncTestId('facebook', accountOf(1).accountId)).should('not.exist');
       fakeCalls().then((calls) => {
         expect(onlyCallOf(calls, 'facebook', 'DELETE').path.endsWith(`/${accountOf(1).remoteId}`)).to.equal(true);
       });
       cy.task<SeededSlotAnswer>('native:slot', slotId).then((slot) => {
         const facebook = slot.outcomes.find((outcome) => outcome.provider === 'facebook');
-        expect(facebook?.native).to.equal(null);
         expect(facebook?.status).to.equal('pending');
-        expect(facebook?.nextEventAt).to.not.equal(null);
+        cy.wrap(facebook?.native).should('be.null');
+        return cy.wrap(facebook?.nextEventAt).should('not.be.null');
       });
     });
   });
@@ -279,6 +292,8 @@ describe('Native scheduling on the network', () => {
       cy.task<SeededSlotAnswer>('native:slot', slotId).then((slot) => {
         expect(slot.status).to.equal('expired');
         expect(slot.outcomes.map((outcome) => outcome.status)).to.deep.equal(['failed', 'failed', 'failed']);
+        expect(slot.outcomes.map((outcome) => outcome.native)).to.deep.equal(['youtube', 'facebook', 'fanvue']);
+        return cy.wrap(slot.dispatchAt).should('be.null');
       });
     });
   });

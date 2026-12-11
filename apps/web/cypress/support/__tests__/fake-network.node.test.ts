@@ -171,11 +171,38 @@ describe('the fake network server', () => {
     expect(server.calls()[0]).toMatchObject({ method: 'DELETE', faulted: false });
   });
 
-  it('forgets the recorded calls on reset', async () => {
-    await youtubeVideo('yt-1');
-    expect(server.calls()).toHaveLength(1);
+  it('forgets the recorded calls and the stored items on reset', async () => {
+    await fetch(url('/youtube/v3/videos?part=snippet,status'), {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', ...authorization() },
+      body: JSON.stringify({ id: 'yt-1', snippet: { title: 'Edited before the reset' } }),
+    });
+    const before = await youtubeVideo('yt-1');
+    expect(before.items[0]?.snippet).toMatchObject({ title: 'Edited before the reset' });
+
     server.reset();
+
     expect(server.calls()).toEqual([]);
+    const after = await youtubeVideo('yt-1');
+    expect(after.items[0]?.snippet).toMatchObject({ title: 'Fake YouTube video yt-1' });
+  });
+
+  it('drops a refusal a failed run left queued on reset', async () => {
+    server.failNext({ network: 'facebook', method: 'DELETE', status: 500, message: 'Facebook is down' });
+    server.reset();
+
+    const response = await fetch(url(`/graph/${VERSION}/fb-1`), { method: 'DELETE', headers: authorization() });
+    expect(response.status).toBe(200);
+    expect(server.calls()[0]).toMatchObject({ method: 'DELETE', faulted: false });
+  });
+
+  it('keeps a scripted refusal until the call it names', async () => {
+    server.failNext({ network: 'facebook', method: 'DELETE', status: 500, message: 'Facebook is down' });
+    const other = await fetch(url(`/graph/${VERSION}/fb-1`), { method: 'POST', headers: authorization() });
+    expect(other.status).toBe(200);
+
+    const refused = await fetch(url(`/graph/${VERSION}/fb-1`), { method: 'DELETE', headers: authorization() });
+    expect(refused.status).toBe(500);
   });
 
   it('rejects a body that is not JSON', async () => {
