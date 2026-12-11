@@ -9,6 +9,8 @@ import NewPostLoading from '@/app/(main)/posts/new/loading';
 import ReviewLoading from '@/app/(main)/posts/review/loading';
 import ScriptsLoading from '@/app/(main)/posts/scripts/loading';
 import RecipesLoading from '@/app/recipes/loading';
+import PostsLoading from '@/app/(main)/posts/loading';
+import { I18nProvider } from '@/lib/i18n/provider';
 import { SkeletonParagraph, SkeletonTitle } from '../skeleton-blocks';
 
 const CASES: Array<{ name: string; route: string; Loading: () => React.JSX.Element }> = [
@@ -20,12 +22,17 @@ const CASES: Array<{ name: string; route: string; Loading: () => React.JSX.Eleme
   { name: 'posts-review', route: 'posts-review', Loading: ReviewLoading },
   { name: 'posts-scripts', route: 'posts-scripts', Loading: ScriptsLoading },
   { name: 'recipes', route: 'recipes', Loading: RecipesLoading },
+  { name: 'posts-calendar', route: 'posts-calendar', Loading: PostsLoading },
 ];
 
 describe('route loading screens', () => {
   for (const { name, route, Loading } of CASES) {
     it(`renders the captured ${name} skeleton as the route fallback`, () => {
-      const { container } = render(<Loading />);
+      const { container } = render(
+        <I18nProvider>
+          <Loading />
+        </I18nProvider>,
+      );
       const host = container.querySelector(`[data-boneyard="${name}"]`);
 
       expect(host).not.toBeNull();

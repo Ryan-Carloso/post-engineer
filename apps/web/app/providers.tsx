@@ -7,7 +7,6 @@ import { I18nProvider } from '@/lib/i18n/provider';
 import { initClientPosthog } from '@/lib/posthog-client';
 import { shouldRetryQuery } from '@/lib/query-retry';
 import { handleSessionExpiredError } from '@/lib/session-expiry';
-import { BoneyardRuntime } from '@/components/boneyard-runtime';
 
 interface ProvidersProps {
   children: React.ReactNode;
@@ -36,7 +35,6 @@ export default function Providers({ children }: ProvidersProps) {
     <ThemeProvider attribute="class" defaultTheme="system" enableSystem storageKey="theme" disableTransitionOnChange>
       <I18nProvider>
         <QueryClientProvider client={queryClient}>
-          <BoneyardRuntime />
           {children}
         </QueryClientProvider>
       </I18nProvider>

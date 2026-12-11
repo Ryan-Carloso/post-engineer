@@ -2,8 +2,8 @@
 
 import { Skeleton } from 'boneyard-js/react';
 import type { ReactNode } from 'react';
-import { BONE_NAMES } from '@/bones/registry';
-import { useMounted } from '@/hooks/use-mounted';
+import type { BONE_NAMES } from '@/bones/registry';
+import '@/bones/registry';
 
 function isBuildCapture(): boolean {
   if (typeof window === 'undefined') return false;
@@ -16,16 +16,13 @@ export function BoneyardSkeleton({
   fallback,
   children,
 }: {
-  name: string;
+  name: (typeof BONE_NAMES)[number];
   loading: boolean;
   fallback: ReactNode;
   children?: ReactNode;
 }): React.JSX.Element {
-  const mounted = useMounted();
-  if (!mounted) return <>{loading ? fallback : children}</>;
-  const hasBones = (BONE_NAMES as readonly string[]).includes(name);
   return (
-    <Skeleton name={name} loading={loading && !isBuildCapture()} fallback={hasBones ? null : fallback}>
+    <Skeleton name={name} loading={loading && !isBuildCapture()} fallback={fallback}>
       {children}
     </Skeleton>
   );
