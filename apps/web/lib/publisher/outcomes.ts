@@ -6,11 +6,15 @@ import {
   PUBLISH_IN_PROGRESS_DELAY_SECONDS,
   PUBLISH_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
+import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
+import type { ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
 const NON_USER_CODES: readonly string[] = ['transient', 'publish_rejected', 'publish_in_progress'];
+export const UPLOAD_PENDING_CODE = 'upload_pending';
+const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const LINK_FIELDS = ['videoUrl', 'permalink', 'postId'] as const;
 
 export type OutcomeKey = `${string}\u0000${string}\u0000${string}`;
@@ -117,7 +121,28 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.retryAt = null;
 }
 
+function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date): void {
+  outcome.status = 'retrying';
+  outcome.code = code;
+  outcome.requiresUser = false;
+  outcome.notice = null;
+  outcome.error = null;
+  outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
+  outcome.retryAt = retryAt.toISOString();
+}
+
+export function processingOutcome(outcome: AccountOutcome, remote: PendingRemote, now: Date): void {
+  waitWithoutAttempt(outcome, PUBLISH_PROCESSING_CODE, nextRemoteCheckAt(remote, now));
+  outcome.pendingRemote = remote;
+}
+
+export function uploadPendingOutcome(outcome: AccountOutcome, state: ResumableUploadState, now: Date): void {
+  waitWithoutAttempt(outcome, UPLOAD_PENDING_CODE, new Date(now.getTime() + UPLOAD_RESUME_DELAY_SECONDS * 1000));
+  outcome.uploadState = state;
+}
+
 export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+  delete outcome.pendingRemote;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
     const waited = (outcome.inProgressWaitSeconds ?? 0) + PUBLISH_IN_PROGRESS_DELAY_SECONDS;
@@ -161,6 +186,8 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
 }
 
 export function publishOutcome(outcome: AccountOutcome, source: Record<string, unknown>): void {
+  delete outcome.pendingRemote;
+  delete outcome.uploadState;
   outcome.status = 'published';
   outcome.code = null;
   outcome.requiresUser = false;

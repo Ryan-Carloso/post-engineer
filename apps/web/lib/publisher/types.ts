@@ -1,3 +1,5 @@
+import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
+import { parsePendingRemote, type PendingRemote } from '@/lib/upload/remote-work';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 
 export interface AccountOutcome {
@@ -16,6 +18,8 @@ export interface AccountOutcome {
   permalink?: string;
   postId?: string;
   warnings?: string[];
+  pendingRemote?: PendingRemote;
+  uploadState?: ResumableUploadState;
 }
 
 export interface PublishSchedule {
@@ -88,6 +92,10 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   if (typeof item.postId === 'string') outcome.postId = item.postId;
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
+  const pendingRemote = parsePendingRemote(item.pendingRemote);
+  if (pendingRemote !== null) outcome.pendingRemote = pendingRemote;
+  const uploadState = parseUploadState(item.uploadState);
+  if (uploadState !== null) outcome.uploadState = uploadState;
   return outcome;
 }
 

@@ -4,7 +4,7 @@ import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
 import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
 import { targetsFromResults } from '@/lib/publisher/account-results';
-import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS } from '@/lib/publisher/constants';
+import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS, WAKEUP_CALL_DEADLINE_MS } from '@/lib/publisher/constants';
 import {
   blankOutcome,
   exhaustOutcome,
@@ -15,13 +15,17 @@ import {
   leaseIso,
   outcomeKey,
   priorAttempts,
+  processingOutcome,
   publishOutcome,
+  uploadPendingOutcome,
   upsertOutcome,
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
+import { parsePendingRemote, PUBLISH_PROCESSING_CODE, type PublishCall } from '@/lib/upload/remote-work';
+import type { UploadHop } from '@/lib/upload/resumable/hop';
 
 export type PublishFn = (input: PublishContentInput) => Promise<PublishContentResult>;
 
@@ -71,6 +75,12 @@ export interface PublishAccountsInput {
   persistOutcomes: PersistOutcomes;
   clock: () => Date;
   logId: string;
+  wait?: PublishWait;
+}
+
+export interface PublishWait {
+  signal: AbortSignal;
+  deadline: Date;
 }
 
 function accountIdsFor(provider: string, slot: PublishSlot): string[] {
@@ -102,15 +112,44 @@ function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | 
   return form;
 }
 
-function timedOut(): PublishContentRejected {
-  const error = `publish timed out after ${Math.round(PUBLISH_CALL_TIMEOUT_MS / 60_000)} minutes`;
+function processingRemote(source: Record<string, unknown>): ReturnType<typeof parsePendingRemote> {
+  return source.errorCode === PUBLISH_PROCESSING_CODE ? parsePendingRemote(source.pendingRemote) : null;
+}
+
+function waitsFor(
+  wait: PublishWait,
+  started: AccountOutcome[],
+  persist: PersistOutcomes,
+  outcomes: AccountOutcome[],
+): { call: PublishCall; hop: UploadHop } {
+  const byAccount = new Map(started.map((outcome) => [outcome.accountId, outcome]));
+  const states: Record<string, NonNullable<AccountOutcome['uploadState']>> = {};
+  for (const outcome of started) if (outcome.uploadState !== undefined) states[outcome.accountId] = outcome.uploadState;
+  return {
+    call: {
+      signal: wait.signal,
+      resumeFor: (accountId) => byAccount.get(accountId)?.pendingRemote ?? null,
+      remember: async (accountId, remote) => {
+        const outcome = byAccount.get(accountId);
+        if (outcome === undefined) return;
+        outcome.pendingRemote = remote;
+        await persist(outcomes, {});
+      },
+    },
+    hop: { deadline: wait.deadline, states },
+  };
+}
+
+function timedOut(limitMs: number): PublishContentRejected {
+  const error = `publish timed out after ${limitMs >= 60_000 ? Math.round(limitMs / 60_000) + ' minutes' : Math.round(limitMs / 1000) + ' seconds'}`;
   return { ok: false, status: 504, errorCode: 'transient', error, cause: new Error(error) };
 }
 
 async function publishWithTimeout(publish: PublishFn, input: PublishContentInput): Promise<PublishContentResult> {
   let timer: ReturnType<typeof setTimeout> | undefined;
+  const limitMs = input.waits === undefined ? PUBLISH_CALL_TIMEOUT_MS : WAKEUP_CALL_DEADLINE_MS;
   const deadline = new Promise<PublishContentResult>((resolve) => {
-    timer = setTimeout(() => resolve(timedOut()), PUBLISH_CALL_TIMEOUT_MS);
+    timer = setTimeout(() => resolve(timedOut(limitMs)), limitMs);
   });
   try {
     return await Promise.race([publish(input), deadline]);
@@ -213,6 +252,8 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
       if (prior !== undefined && prior.inProgressWaitSeconds !== undefined) {
         outcome.inProgressWaitSeconds = prior.inProgressWaitSeconds;
       }
+      if (prior !== undefined && prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
+      if (prior !== undefined && prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
       upsertOutcome(outcomes, outcome);
       indexed.set(key(accountId), outcome);
       started.push(outcome);
@@ -241,6 +282,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     }
 
     const form = buildForm(plan, media, slot.firstComment, thumbnail.media);
+    const waits = input.wait === undefined ? undefined : waitsFor(input.wait, started, persistOutcomes, outcomes);
     let publishResult: PublishContentResult;
     try {
       publishResult = await publishWithTimeout(publish, {
@@ -250,6 +292,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
         scopeKeyRaw: `slot:${slot.id}:video:${media.name}`,
         logId,
         startTime: Date.now(),
+        ...(waits === undefined ? {} : { waits }),
       });
     } catch (error) {
       const message = errorMessageOf(error);
@@ -273,8 +316,19 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
       });
     } else {
       const targets = targetsFromResults(startedIds, publishResult.response.results);
+      const parked = new Map((publishResult.response.pending ?? []).map((item) => [item.accountId, item]));
       for (const outcome of started) {
+        const waiting = parked.get(outcome.accountId);
+        if (waiting !== undefined && waiting.reason === 'deadline') {
+          uploadPendingOutcome(outcome, waiting.state, clock());
+          continue;
+        }
         const target = targets.get(outcome.accountId);
+        const remote = target === undefined ? null : processingRemote(target.source);
+        if (remote !== null) {
+          processingOutcome(outcome, remote, clock());
+          continue;
+        }
         if (target !== undefined && target.kind === 'published') {
           publishOutcome(outcome, target.source);
           if (provider === 'youtube' && thumbnail.unavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
@@ -284,6 +338,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
         const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
         const code = typeof source.errorCode === 'string' ? source.errorCode : null;
         failOutcome(outcome, message, code, clock());
+        if (waiting !== undefined) outcome.uploadState = waiting.state;
       }
     }
     await persistOutcomes(outcomes, { publish_attempts: maxAttemptsOf(outcomes) });

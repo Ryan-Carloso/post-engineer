@@ -40,6 +40,7 @@ export interface PublishSlotDeps {
   mailThumbnail: (mail: ThumbnailMail) => Promise<void>;
   newLogId: () => string;
   onPublished?: (userId: string) => Promise<unknown>;
+  workBudgetMs?: number;
 }
 
 interface FailOptions {
@@ -181,6 +182,10 @@ async function publishResolvedSlot(
 ): Promise<boolean> {
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
+  const wait =
+    deps.workBudgetMs === undefined
+      ? undefined
+      : { signal: AbortSignal.timeout(deps.workBudgetMs), deadline: new Date(clock().getTime() + deps.workBudgetMs) };
 
   const result = await publishSlotAccounts({
     slot,
@@ -192,6 +197,7 @@ async function publishResolvedSlot(
     persistOutcomes: (outcomes, fields) => store.updateSlot(slot.id, { publish_outcomes: outcomes, ...fields }),
     clock,
     logId: deps.newLogId(),
+    ...(wait === undefined ? {} : { wait }),
   });
 
   for (const failure of result.providerFailures) {

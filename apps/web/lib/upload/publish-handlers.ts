@@ -12,11 +12,19 @@ import { handleRumbleUpload } from '@/lib/upload/rumble-handler';
 import { handleTelegramUpload } from '@/lib/upload/telegram-handler';
 import { handleThreadsUpload } from '@/lib/upload/threads-handler';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
+import type { PublishCall } from '@/lib/upload/remote-work';
+import type { PendingUpload, UploadHop } from '@/lib/upload/resumable/hop';
 
 export interface PublishHandlerResponse {
   success: boolean;
   successCount?: number;
   results?: ContentUploadAccountResult[];
+  pending?: PendingUpload[];
+}
+
+export interface PublishWaits {
+  call?: PublishCall;
+  hop?: UploadHop;
 }
 
 export type PublishHandler = (
@@ -24,14 +32,15 @@ export type PublishHandler = (
   ownerUserId: string,
   logId: string,
   startTime: number,
+  waits?: PublishWaits,
 ) => Promise<PublishHandlerResponse>;
 
 export const PUBLISH_HANDLERS: Record<SocialProvider, PublishHandler> = {
-  youtube: handleYoutubeUpload,
-  instagram: handleInstagramUpload,
+  youtube: (formData, ownerUserId, logId, startTime, waits) => handleYoutubeUpload(formData, ownerUserId, logId, startTime, waits?.hop),
+  instagram: (formData, ownerUserId, logId, startTime, waits) => handleInstagramUpload(formData, ownerUserId, logId, startTime, waits?.call),
   bluesky: (formData, ownerUserId) => handleBlueskyUpload(formData, ownerUserId),
   linkedin: (formData, ownerUserId) => handleLinkedinUpload(formData, ownerUserId),
-  threads: (formData, ownerUserId) => handleThreadsUpload(formData, ownerUserId),
+  threads: (formData, ownerUserId, _logId, _startTime, waits) => handleThreadsUpload(formData, ownerUserId, waits?.call),
   facebook: (formData, ownerUserId) => handleFacebookUpload(formData, ownerUserId),
   pinterest: (formData, ownerUserId) => handlePinterestUpload(formData, ownerUserId),
   '3speak': (formData, ownerUserId) => handleThreespeakUpload(formData, ownerUserId),

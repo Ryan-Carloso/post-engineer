@@ -460,3 +460,107 @@ describe('publishSlotAccounts', () => {
 afterEach(() => {
   vi.useRealTimers();
 });
+
+describe('publishSlotAccounts with a wake-up work budget', () => {
+  const wait = () => ({ signal: new AbortController().signal, deadline: new Date(NOW.getTime() + 240_000) });
+  const REMOTE = { id: 'container-1', checks: 1, firstCheckAt: NOW.toISOString() };
+  const YT_STATE = {
+    kind: 'youtube' as const,
+    v: 1 as const,
+    sessionUri: 'https://upload.example/session',
+    offset: 8,
+    total: 16,
+    restarts: 0,
+  };
+
+  function run(slot: PublishSlot, publish: PublishFn) {
+    const persisted: AccountOutcome[][] = [];
+    const promise = publishSlotAccounts({
+      slot,
+      media: MEDIA,
+      title: 't',
+      description: 'd',
+      publish,
+      persistOutcomes: async (outcomes) => {
+        persisted.push(JSON.parse(JSON.stringify(outcomes)));
+      },
+      clock: () => NOW,
+      logId: 'log-1',
+      wait: wait(),
+    });
+    return { promise, persisted };
+  }
+
+  it('hands every handler the deadline, and the saved upload state of each account', async () => {
+    const prior = { ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 2), uploadState: YT_STATE, retryAt: NOW.toISOString() };
+    const slot = makeSlot({ outcomes: [prior], attempts: 2 });
+    const publish = vi.fn<PublishFn>(async () => completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }]));
+    const { promise } = run(slot, publish);
+    const result = await promise;
+
+    const waits = publish.mock.calls[0]![0].waits!;
+    expect(waits.hop!.states).toEqual({ 'yt-1': YT_STATE });
+    expect(waits.hop?.deadline).toEqual(new Date(NOW.getTime() + 240_000));
+    expect(result.outcomes[0]!.uploadState).toBeUndefined();
+  });
+
+  it('parks a processing container without spending an attempt, and resumes it from its id', async () => {
+    const slot = makeSlot();
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: false, errorCode: 'publish_processing', error: 'Instagram container is still processing', pendingRemote: REMOTE }]),
+    );
+    const { promise } = run(slot, publish);
+    const result = await promise;
+
+    const [outcome] = result.outcomes;
+    expect(outcome).toMatchObject({ status: 'retrying', code: 'publish_processing', attempts: 0, pendingRemote: REMOTE });
+    expect(Date.parse(outcome!.retryAt!)).toBeGreaterThan(NOW.getTime());
+    expect(result.anyRetrying).toBe(true);
+
+    const resumed = makeSlot({ outcomes: [{ ...outcome!, retryAt: NOW.toISOString() }], attempts: 0 });
+    const again = vi.fn<PublishFn>(async (input) => {
+      expect(input.waits!.call!.resumeFor('yt-1')).toEqual(REMOTE);
+      return completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }]);
+    });
+    const second = await run(resumed, again).promise;
+    expect(second.outcomes[0]).toMatchObject({ status: 'published' });
+    expect(second.outcomes[0]!.pendingRemote).toBeUndefined();
+  });
+
+  it('keeps the partial upload when the deadline stops it, and does not count a failure', async () => {
+    const publish = vi.fn<PublishFn>(async () => ({
+      ok: true,
+      response: { success: true, results: [], pending: [{ accountId: 'yt-1', state: YT_STATE, reason: 'deadline' }] },
+    }));
+    const { promise } = run(makeSlot(), publish);
+    const result = await promise;
+
+    expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'upload_pending', attempts: 0, uploadState: YT_STATE });
+    expect(result.failedProviders).toEqual(['youtube']);
+  });
+
+  it('keeps the upload state on a failed attempt so the retry resumes instead of restarting', async () => {
+    const publish = vi.fn<PublishFn>(async () => ({
+      ok: true,
+      response: {
+        success: false,
+        results: [{ accountId: 'yt-1', success: false, error: 'chunk upload stalled', errorCode: 'transient' }],
+        pending: [{ accountId: 'yt-1', state: YT_STATE, reason: 'failed' }],
+      },
+    }));
+    const result = await run(makeSlot(), publish).promise;
+
+    expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'transient', attempts: 1, uploadState: YT_STATE });
+  });
+
+  it('remembers a created container before the handler returns', async () => {
+    const publish = vi.fn<PublishFn>(async (input) => {
+      await input.waits!.call!.remember('yt-1', REMOTE);
+      return completed([{ accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' }]);
+    });
+    const { promise, persisted } = run(makeSlot(), publish);
+    await promise;
+
+    expect(persisted.some((snapshot) => snapshot[0]?.pendingRemote?.id === 'container-1')).toBe(true);
+  });
+});

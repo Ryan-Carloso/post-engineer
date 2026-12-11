@@ -3,7 +3,7 @@ import 'server-only';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { logger } from '@/lib/logger';
 import { createSlotClaimStore } from '@/lib/publisher/claim-store';
-import { WAKEUP_ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
+import { WAKEUP_ATTEMPT_LEASE_SECONDS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
 import { createPublishSlotDeps } from '@/lib/publisher/job';
 import { failSlotPermanently, publishSlot } from '@/lib/publisher/publish-slot';
 import type { RunOneDeps } from '@/lib/publisher/run-one';
@@ -11,7 +11,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 export function createRunOneDeps(): RunOneDeps {
   const clock = (): Date => new Date();
-  const slotDeps = createPublishSlotDeps(clock);
+  const slotDeps = { ...createPublishSlotDeps(clock), workBudgetMs: WAKEUP_WORK_BUDGET_MS };
   return {
     claims: createSlotClaimStore(createSupabaseServiceClient()),
     store: slotDeps.store,

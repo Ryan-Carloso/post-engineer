@@ -2,7 +2,7 @@ import 'server-only';
 
 import { logger } from '@/lib/logger';
 import type { SocialProvider } from '@/lib/providers/registry';
-import { PUBLISH_HANDLERS, type PublishHandlerResponse } from '@/lib/upload/publish-handlers';
+import { PUBLISH_HANDLERS, type PublishHandlerResponse, type PublishWaits } from '@/lib/upload/publish-handlers';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
 import { uploadErrorStatus, uploadRejectionCode } from '@/lib/upload/upload-error-status';
 import {
@@ -22,6 +22,7 @@ export interface PublishContentInput {
   scopeKeyRaw: unknown;
   logId: string;
   startTime: number;
+  waits?: PublishWaits;
 }
 
 interface PublishContentCompleted {
@@ -51,7 +52,7 @@ function rejection(cause: unknown): PublishContentRejected {
 }
 
 async function dispatch(input: PublishContentInput): Promise<PublishHandlerResponse> {
-  const { provider, userId, formData, scopeKeyRaw, logId, startTime } = input;
+  const { provider, userId, formData, scopeKeyRaw, logId, startTime, waits } = input;
   const scopeKey = isValidPublishScopeKey(scopeKeyRaw) ? scopeKeyRaw : null;
   const ledgerClient = scopeKey !== null ? createPublishLedgerClient() : null;
   let partition: PublishLedgerPartition | null = null;
@@ -75,7 +76,9 @@ async function dispatch(input: PublishContentInput): Promise<PublishHandlerRespo
     const handlerForm = partition !== null ? partition.formData : formData;
     let response: PublishHandlerResponse;
     try {
-      response = await PUBLISH_HANDLERS[provider](handlerForm, userId, logId, startTime);
+      const handler = PUBLISH_HANDLERS[provider];
+      response =
+        waits === undefined ? await handler(handlerForm, userId, logId, startTime) : await handler(handlerForm, userId, logId, startTime, waits);
     } catch (error) {
       if (partition !== null && ledgerClient !== null) {
         await releaseGrantedClaims(ledgerClient, partition, error);
