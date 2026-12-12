@@ -6,12 +6,7 @@ import {
 import { AI_LABEL_FORM_VALUES, invalidAiLabelMessage } from './ai-label-form';
 import type { IdentityCard } from './contracts/persona-identity-card';
 import { parseIdentityCardField } from '@/app/api/persona/identity-card-field';
-
-const PHOTO_EXTENSIONS: Record<string, string> = {
-  'image/png': 'png',
-  'image/jpeg': 'jpg',
-  'image/webp': 'webp',
-};
+import { readPhotoUploadField } from './persona-photo-field';
 
 const optionalText = <T extends z.ZodType>(schema: T) =>
   z.preprocess((v) => (typeof v === 'string' && v.trim() === '' ? undefined : v), schema.optional());
@@ -43,22 +38,12 @@ export type ParsedPersonaForm = {
     identityCard: IdentityCard | null;
     publishingAccounts: PersonaDefaultAccounts;
   };
-  photo: File | null;
-  photoExtension: string | null;
+  photoUploadId: string | null;
 };
 
 export type ParsePersonaFormResult =
   | { ok: true; value: ParsedPersonaForm }
   | { ok: false; error: string };
-
-export function photoExtensionOf(photo: File | null): string | null {
-  return photo ? (PHOTO_EXTENSIONS[photo.type] ?? null) : null;
-}
-
-function fileFrom(formData: FormData, key: string): File | null {
-  const value = formData.get(key);
-  return value instanceof File ? value : null;
-}
 
 export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): ParsePersonaFormResult {
   void mode;
@@ -71,9 +56,9 @@ export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): Pa
   }
   const values = parsed.data;
 
-  const photo = fileFrom(formData, 'photo');
-  if (photo && photoExtensionOf(photo) === null) {
-    return { ok: false, error: `Unsupported photo format: ${photo.type}` };
+  const photo = readPhotoUploadField(formData);
+  if (!photo.ok) {
+    return { ok: false, error: photo.error };
   }
 
   if (!values.name) {
@@ -98,8 +83,7 @@ export function parsePersonaForm(formData: FormData, mode?: PersonaFormMode): Pa
         identityCard: identityCard.status === 'set' ? identityCard.card : null,
         publishingAccounts: binding.accounts,
       },
-      photo,
-      photoExtension: photoExtensionOf(photo),
+      photoUploadId: photo.uploadId,
     },
   };
 }

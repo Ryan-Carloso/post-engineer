@@ -112,6 +112,19 @@ describe('GET /api/posts/[id]', () => {
       script: null,
       metrics: [],
       dailyMetrics: [],
+      live: [],
+      nativeAccounts: [
+        {
+          provider: 'youtube',
+          accountId: 'acct-1',
+          accountLabel: 'Europa Na Estrada',
+          status: 'scheduled',
+          publishAt: '2026-10-18T10:00:00.000Z',
+          remoteUrl: null,
+          outOfSyncReason: null,
+          canResync: false,
+        },
+      ],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);
@@ -119,6 +132,9 @@ describe('GET /api/posts/[id]', () => {
     expect(body.success).toBe(true);
     expect(body).not.toHaveProperty('kind');
     expect(body.slot.id).toBe('slot-1');
+    expect((body as unknown as { nativeAccounts: { accountLabel: string }[] }).nativeAccounts[0]?.accountLabel).toBe(
+      'Europa Na Estrada',
+    );
     expect(GetPostResponseSchema.safeParse(body).success).toBe(true);
     expect(getSlotPost).toHaveBeenCalledWith(expect.anything(), SLOT_ID, USER_ID, null);
   });
@@ -168,6 +184,19 @@ describe('GET /api/posts/[id]', () => {
       script: null,
       metrics: [],
       dailyMetrics: [],
+      live: [],
+      nativeAccounts: [
+        {
+          provider: 'youtube',
+          accountId: 'acct-1',
+          accountLabel: 'Europa Na Estrada',
+          status: 'scheduled',
+          publishAt: '2026-10-18T10:00:00.000Z',
+          remoteUrl: null,
+          outOfSyncReason: null,
+          canResync: false,
+        },
+      ],
     });
     const response = await get(SLOT_ID);
     expect(response.status).toBe(200);

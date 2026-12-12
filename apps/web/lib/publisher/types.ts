@@ -1,3 +1,7 @@
+import { parseNativeState, type NativeState } from '@/lib/native/types';
+import { parseLedgerClaim, type LedgerClaim } from '@/lib/upload/ledger-contract';
+import { parseUploadState, type ResumableUploadState } from '@/lib/upload/resumable/hop';
+import { parsePendingRemote, type PendingRemote } from '@/lib/upload/remote-work';
 import { SCHEDULE_ACCOUNT_COLUMNS, SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
 
 export interface AccountOutcome {
@@ -16,6 +20,11 @@ export interface AccountOutcome {
   permalink?: string;
   postId?: string;
   warnings?: string[];
+  pendingRemote?: PendingRemote;
+  uploadState?: ResumableUploadState;
+  native?: NativeState;
+  nextEventAt?: string;
+  ledgerClaim?: LedgerClaim;
 }
 
 export interface PublishSchedule {
@@ -37,6 +46,7 @@ export interface PublishSlot {
   firstComment: string | null;
   mediaKind: string | null;
   mediaRef: string | null;
+  slotAt?: string | null;
   mediaContentType: string | null;
   mediaClaimedAt: string | null;
   youtubeTags?: string[];
@@ -45,6 +55,7 @@ export interface PublishSlot {
   scriptId?: string;
   outcomes: AccountOutcome[];
   attempts: number;
+  dispatchHops?: number;
   resumed: boolean;
   schedule: PublishSchedule;
 }
@@ -69,6 +80,22 @@ export function attemptsOf(outcome: { attempts: number | null }): number {
   return value === null ? 0 : Math.trunc(value);
 }
 
+function attachParkedWork(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  const pendingRemote = parsePendingRemote(item.pendingRemote);
+  if (pendingRemote !== null) outcome.pendingRemote = pendingRemote;
+  const uploadState = parseUploadState(item.uploadState);
+  if (uploadState !== null) outcome.uploadState = uploadState;
+}
+
+function attachScheduleState(outcome: AccountOutcome, item: Record<string, unknown>): void {
+  const native = parseNativeState(item.native);
+  if (native !== null) outcome.native = native;
+  const ledgerClaim = parseLedgerClaim(item.ledgerClaim);
+  if (ledgerClaim !== null) outcome.ledgerClaim = ledgerClaim;
+  const nextEventAt = item.nextEventAt;
+  if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
+}
+
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   const outcome: AccountOutcome = {
     provider: typeof item.provider === 'string' ? item.provider : '',
@@ -88,6 +115,8 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
   if (typeof item.postId === 'string') outcome.postId = item.postId;
   const warnings = stringList(item.warnings);
   if (warnings.length > 0) outcome.warnings = warnings;
+  attachParkedWork(outcome, item);
+  attachScheduleState(outcome, item);
   return outcome;
 }
 
@@ -152,8 +181,10 @@ export function parseClaimedSlot(raw: unknown): PublishSlot {
     ...youtubeChoiceOf(raw),
     ...thumbnailChoiceOf(raw),
     ...scriptChoiceOf(raw),
+    ...(optionalString(raw.slot_at) === null ? {} : { slotAt: optionalString(raw.slot_at) }),
     outcomes: loadOutcomes(raw.publish_outcomes),
     attempts: typeof raw.publish_attempts === 'number' ? raw.publish_attempts : 0,
+    ...(typeof raw.dispatch_hops === 'number' ? { dispatchHops: raw.dispatch_hops } : {}),
     resumed: raw.resumed === true,
     schedule,
   };

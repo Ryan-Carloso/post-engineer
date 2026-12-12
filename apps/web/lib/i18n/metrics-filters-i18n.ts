@@ -1,7 +1,7 @@
 export const metricsFiltersStrings = {
   en: {
     metrics: {
-      windowCaption: 'Video age at snapshot — not activity in the last 24 hours.',
+      windowCaption: 'Video age at snapshot (3, 7 or 28 days) — not activity in the last 24 hours.',
       filtersButton: 'Filters',
       filtersTitle: 'Filters',
       filtersDescription: 'Narrow the videos below by persona and network.',
@@ -14,7 +14,7 @@ export const metricsFiltersStrings = {
   },
   pt: {
     metrics: {
-      windowCaption: 'Idade do vídeo no snapshot — não é o que rolou nas últimas 24h.',
+      windowCaption: 'Idade do vídeo no snapshot (3, 7 ou 28 dias) — não é o que rolou nas últimas 24h.',
       filtersButton: 'Filtros',
       filtersTitle: 'Filtros',
       filtersDescription: 'Filtre os vídeos abaixo por persona e rede.',

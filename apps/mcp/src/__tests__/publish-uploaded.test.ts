@@ -6,7 +6,8 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 
 import type { PostEngineerClient } from '../client.js';
-import { completeVideoUpload, createVideoUpload, publishUploadedVideo, publishVideoDirect } from '../client-publish-uploaded.js';
+import { completeVideoUpload, createVideoUpload, publishUploadedVideo } from '../client-publish-uploaded.js';
+import { publishVideoDirect } from '../client-publish-file.js';
 import { ApiError } from '../errors.js';
 import {
   CompleteVideoUploadSchema,
@@ -29,6 +30,11 @@ vi.mock('../analytics.js', () => ({
 }));
 
 const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
+const SLOT_ID = '44444444-4444-4444-8444-444444444444';
+
+function queued(provider: string) {
+  return { success: true, status: 'queued', provider, slot: { id: SLOT_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' }, logId: 'log-1' };
+}
 
 function fakeClient(request: ReturnType<typeof vi.fn>): PostEngineerClient {
   return {
@@ -124,14 +130,8 @@ describe('signed-upload client calls', () => {
     expect(call[3]).toBe(120_000);
   });
 
-  it('publishUploadedVideo posts JSON by id and narrows per-account results', async () => {
-    const request = vi.fn(async (_path: string, _init?: unknown) => ({
-      success: true,
-      provider: 'instagram',
-      results: [{ accountId: 'ig-1', success: true, postId: 'p1' }],
-      successCount: 1,
-      logId: 'log-1',
-    }));
+  it('publishUploadedVideo posts JSON by id and returns the queued slot', async () => {
+    const request = vi.fn(async (_path: string, _init?: unknown) => queued('instagram'));
     const result = await publishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
       personaId: PERSONA_ID,
@@ -140,7 +140,7 @@ describe('signed-upload client calls', () => {
       accountIds: ['ig-1'],
       caption: 'hi',
     });
-    expect(result.successCount).toBe(1);
+    expect(result).toEqual(queued('instagram'));
     const [path, init] = request.mock.calls[0] as unknown as [string, { body: string }];
     expect(path).toBe('/api/videos/publish-by-id');
     const body = JSON.parse(init.body) as Record<string, unknown>;
@@ -170,46 +170,13 @@ describe('signed-upload client calls', () => {
     await expect(completeVideoUpload(fakeClient(request), 'up-1')).rejects.toThrow(/Malformed response from POST \/api\/videos\/uploads\/:uploadId\/complete/);
   });
 
-  it('publishUploadedVideo narrows optional account fields and defaults a sparse body', async () => {
+  it('publishUploadedVideo rejects the old per-account answer and a slot that is not ready', async () => {
     const request = vi.fn()
-      .mockResolvedValueOnce({
-        success: true,
-        provider: 'instagram',
-        results: [
-          {
-            accountId: 'ig-1',
-            success: true,
-            videoId: 'vid',
-            videoUrl: 'https://cdn.test/v.mp4',
-            permalink: 'https://instagram.test/p/1',
-            error: 'ignored',
-            errorCode: 'publish_unknown',
-          },
-        ],
-        successCount: 1,
-        logId: 'log-1',
-      })
-      .mockResolvedValueOnce({ success: false, results: [{ accountId: 'ig-2', success: false }] });
-    const full = await publishUploadedVideo(fakeClient(request), {
-      provider: 'instagram',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      uploadId: 'up-1',
-      accountIds: ['ig-1'],
-      caption: 'hi',
-    });
-    expect(full.results[0]).toMatchObject({ videoId: 'vid', videoUrl: 'https://cdn.test/v.mp4', permalink: 'https://instagram.test/p/1', errorCode: 'publish_unknown' });
-    expect(full.results[0]).not.toHaveProperty('postId');
-    const sparse = await publishUploadedVideo(fakeClient(request), {
-      provider: 'instagram',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      uploadId: 'up-1',
-      accountIds: ['ig-2'],
-      caption: 'hi',
-    });
-    expect(sparse).toMatchObject({ success: false, provider: 'unknown', successCount: 0, logId: '' });
-    expect(sparse.results[0]).toEqual({ accountId: 'ig-2', success: false });
+      .mockResolvedValueOnce({ success: true, provider: 'instagram', results: [{ accountId: 'ig-1', success: true }], successCount: 1, logId: 'log-1' })
+      .mockResolvedValueOnce({ ...queued('instagram'), slot: { id: SLOT_ID, slotAt: 'x', status: 'published' } });
+    const input = { provider: 'instagram' as const, personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' };
+    await expect(publishUploadedVideo(fakeClient(request), input)).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
+    await expect(publishUploadedVideo(fakeClient(request), input)).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
   });
 
   it('publishUploadedVideo rejects a malformed body, a bad provider, and empty ids', async () => {
@@ -217,7 +184,7 @@ describe('signed-upload client calls', () => {
     await expect(
       publishUploadedVideo(fakeClient(request), { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
     ).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
-    request.mockResolvedValueOnce({ results: [null] });
+    request.mockResolvedValueOnce({ success: true, status: 'queued', slot: null });
     await expect(
       publishUploadedVideo(fakeClient(request), { provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' }),
     ).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
@@ -235,13 +202,7 @@ describe('signed-upload client calls', () => {
   });
 
   it('sends the provider fields that are present and omits the blank ones', async () => {
-    const request = vi.fn(async (_path: string, _init?: { body?: string }) => ({
-      success: true,
-      provider: 'youtube',
-      results: [{ accountId: 'c1', success: true }],
-      successCount: 1,
-      logId: 'log-1',
-    }));
+    const request = vi.fn(async (_path: string, _init?: { body?: string }) => queued('youtube'));
     await publishUploadedVideo(fakeClient(request), {
       provider: 'youtube',
       personaId: PERSONA_ID,
@@ -274,14 +235,8 @@ describe('signed-upload client calls', () => {
 });
 
 describe('publish_uploaded_video tool handler', () => {
-  it('summarizes per-account results as human text + machine JSON', async () => {
-    const request = vi.fn(async (_path: string, _init?: unknown) => ({
-      success: true,
-      provider: 'instagram',
-      results: [{ accountId: 'ig-1', success: true, postId: 'p1' }],
-      successCount: 1,
-      logId: 'log-1',
-    }));
+  it('reports the queued slot and tells the agent to poll the post', async () => {
+    const request = vi.fn(async (_path: string, _init?: unknown) => queued('instagram'));
     const response = await handlePublishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
       personaId: PERSONA_ID,
@@ -293,9 +248,12 @@ describe('publish_uploaded_video tool handler', () => {
     expect(response.isError).toBeUndefined();
     const block = response.content[0];
     expect(block?.type).toBe('text');
-    if (block?.type === 'text') {
-      expect(block.text).toContain('1/1 accounts succeeded');
-    }
+    if (block?.type !== 'text') return;
+    expect(block.text).toContain(`Queued for instagram: post ${SLOT_ID} is due now (status ready).`);
+    expect(block.text).toContain(`poll posts (action: get, id: ${SLOT_ID})`);
+    expect(block.text).toContain('nothing is live yet');
+    expect(block.text).not.toContain('published (');
+    expect(JSON.parse(block.text.slice(block.text.indexOf('{')))).toEqual(queued('instagram'));
   });
 
   it('create and complete handlers return the library text', async () => {
@@ -319,42 +277,6 @@ describe('publish_uploaded_video tool handler', () => {
     expect(completed.isError).toBeUndefined();
     expect(created.content[0]).toMatchObject({ type: 'text' });
     expect(completed.content[0]).toMatchObject({ type: 'text' });
-  });
-
-  it('names each link fallback and each failure', async () => {
-    const request = vi.fn(async () => ({
-      success: false,
-      provider: 'instagram',
-      results: [
-        { accountId: 'a', success: true, videoUrl: 'https://cdn.test/v.mp4' },
-        { accountId: 'b', success: true, permalink: 'https://instagram.test/p/1' },
-        { accountId: 'c', success: true, postId: 'post-1' },
-        { accountId: 'd', success: true, videoId: 'vid-1' },
-        { accountId: 'e', success: true },
-        { accountId: 'f', success: false, error: 'rate limited' },
-        { accountId: 'g', success: false },
-      ],
-      successCount: 5,
-      logId: 'log-1',
-    }));
-    const response = await handlePublishUploadedVideo(fakeClient(request), {
-      provider: 'instagram',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      uploadId: 'up-1',
-      accountIds: ['a'],
-      caption: 'hi',
-    });
-    const block = response.content[0];
-    expect(block?.type).toBe('text');
-    if (block?.type !== 'text') return;
-    expect(block.text).toContain('published (https://cdn.test/v.mp4)');
-    expect(block.text).toContain('published (https://instagram.test/p/1)');
-    expect(block.text).toContain('published (post-1)');
-    expect(block.text).toContain('published (vid-1)');
-    expect(block.text).toContain('- e: published\n');
-    expect(block.text).toContain('FAILED — rate limited');
-    expect(block.text).toContain('FAILED — unknown error');
   });
 
   it('returns the machine code for an ApiError and the message otherwise', async () => {
@@ -438,15 +360,7 @@ describe('signed-upload tools on both transports', () => {
       if (path.includes('/complete')) {
         return { success: true, uploadId: 'up-1', status: 'ready', contentType: 'video/mp4', sizeBytes: 8 };
       }
-      if (path.includes('publish-by-id')) {
-        return {
-          success: true,
-          provider: 'instagram',
-          results: [{ accountId: 'ig-1', success: true, postId: 'p1' }],
-          successCount: 1,
-          logId: 'log-1',
-        };
-      }
+      if (path.includes('publish-by-id')) return queued('instagram');
       return {
         success: true,
         uploadId: 'up-1',
@@ -496,15 +410,9 @@ describe('publishVideoDirect local file read', () => {
 });
 
 describe('publish_uploaded_video first comment', () => {
-  it('sends the first comment in the body and keeps the account warnings of the answer', async () => {
-    const request = vi.fn(async (_path: string, _init?: { body?: string }) => ({
-      success: true,
-      provider: 'instagram',
-      results: [{ accountId: 'ig-1', success: true, warnings: ['FIRST_COMMENT_FAILED'] }],
-      successCount: 1,
-      logId: 'log-1',
-    }));
-    const result = await publishUploadedVideo(fakeClient(request), {
+  it('sends the trimmed first comment in the body', async () => {
+    const request = vi.fn(async (_path: string, _init?: { body?: string }) => queued('instagram'));
+    await publishUploadedVideo(fakeClient(request), {
       provider: 'instagram',
       personaId: PERSONA_ID,
       uploadId: 'up-1',
@@ -513,7 +421,6 @@ describe('publish_uploaded_video first comment', () => {
       firstComment: '  Link in bio ',
     });
     expect(JSON.parse(request.mock.calls[0][1]?.body ?? '{}')).toMatchObject({ firstComment: 'Link in bio' });
-    expect(result.results[0].warnings).toEqual(['FIRST_COMMENT_FAILED']);
   });
 
   it('rejects a first comment over the limit in the shape', () => {

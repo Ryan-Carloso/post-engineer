@@ -201,6 +201,76 @@ describe('postBlueskyFirstComment', () => {
   });
 });
 
+describe('every first comment carries the invocation deadline', () => {
+  const post = { uri: 'at://did:plc:abc/app.bsky.feed.post/3k44', cid: 'bafyreib2rxk3rybk3aobmv5cjuql3bm2twh4jo5uxgf5kpqcsgz7soitae' };
+
+  function signalOf(index: number): AbortSignal {
+    const signal = lastCall(index).init.signal;
+    if (!(signal instanceof AbortSignal)) throw new Error('the request carried no signal');
+    return signal;
+  }
+
+  it('YouTube', async () => {
+    fetchMock.mockResolvedValue(reply(200, { id: 'c1' }));
+    const call = new AbortController();
+    await postYouTubeFirstComment({ accessToken: 't', videoId: 'v', text: 'x', signal: call.signal });
+    const signal = signalOf(0);
+    call.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('Instagram', async () => {
+    fetchMock.mockResolvedValue(reply(200, { id: 'c1' }));
+    const call = new AbortController();
+    await postInstagramFirstComment({ accessToken: 't', mediaId: 'm', text: 'x', signal: call.signal });
+    const signal = signalOf(0);
+    call.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('Threads, on the container and on the publish', async () => {
+    fetchMock.mockImplementation(async () => reply(200, { id: 'c1' }));
+    const call = new AbortController();
+    await postThreadsFirstComment({ accessToken: 't', userId: 'u', postId: 'p', text: 'x', signal: call.signal });
+    const signals = [signalOf(0), signalOf(1)];
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('Facebook', async () => {
+    fetchMock.mockResolvedValue(reply(200, { id: 'c1' }));
+    const call = new AbortController();
+    await postFacebookFirstComment({ pageAccessToken: 't', postId: 'p', text: 'x', signal: call.signal });
+    const signal = signalOf(0);
+    call.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('LinkedIn', async () => {
+    fetchMock.mockResolvedValue(reply(200, { commentUrn: 'urn:li:comment:1' }));
+    const call = new AbortController();
+    await postLinkedInFirstComment({
+      accessToken: 't',
+      actorUrn: 'urn:li:person:1',
+      postUrn: 'urn:li:share:1',
+      text: 'x',
+      signal: call.signal,
+    });
+    const signal = signalOf(0);
+    call.abort();
+    expect(signal.aborted).toBe(true);
+  });
+
+  it('Bluesky', async () => {
+    fetchMock.mockResolvedValue(reply(200, { uri: 'at://did:plc:abc/app.bsky.feed.post/3k45' }));
+    const call = new AbortController();
+    await postBlueskyFirstComment({ accessJwt: 'jwt', did: 'did:plc:abc', post, text: 'x', signal: call.signal });
+    const signal = signalOf(0);
+    call.abort();
+    expect(signal.aborted).toBe(true);
+  });
+});
+
 describe('transport failures', () => {
   it('describes a non-JSON error body by its status', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>bad gateway</html>', { status: 502 }));

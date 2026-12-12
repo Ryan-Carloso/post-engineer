@@ -75,6 +75,22 @@
     },
     "GET /api/version": {
       "kind": "ops-public"
+    },
+    "POST /api/internal/collect-metrics": {
+      "kind": "secret-auth",
+      "mechanism": "wakeup-signature"
+    },
+    "POST /api/internal/expire-media": {
+      "kind": "secret-auth",
+      "mechanism": "wakeup-signature"
+    },
+    "POST /api/internal/publish-slot": {
+      "kind": "secret-auth",
+      "mechanism": "wakeup-signature"
+    },
+    "POST /api/internal/refresh-token": {
+      "kind": "secret-auth",
+      "mechanism": "wakeup-signature"
     }
   }
 }

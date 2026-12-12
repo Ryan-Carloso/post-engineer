@@ -23,8 +23,26 @@ function okFetch(body: unknown = { success: true }): FetchMock {
   return fetchMock;
 }
 
-function sentForm(fetchMock: FetchMock): FormData {
-  const init: unknown = fetchMock.mock.calls[0]?.[1];
+const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
+
+function signedUploadFetch(): FetchMock {
+  const fetchMock = vi.fn<typeof fetch>(async (input) => {
+    const url = String(input);
+    if (url.endsWith('/api/persona/photo-upload-url')) {
+      return Response.json({ success: true, uploadId: UPLOAD_ID, signedUrl: 'https://r2.test/k?X-Amz-Signature=s', expiresAt: '2026-12-11T10:05:00.000Z', maxBytes: MAX_PERSONA_PHOTO_BYTES });
+    }
+    if (url.startsWith('https://r2.test/')) return new Response(null, { status: 200 });
+    if (url.includes('/complete')) {
+      return Response.json({ success: true, uploadId: UPLOAD_ID, status: 'ready', sizeBytes: JPEG_BYTES.length, contentType: 'image/jpeg' });
+    }
+    return Response.json({ success: true });
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function sentForm(fetchMock: FetchMock, index = 0): FormData {
+  const init: unknown = fetchMock.mock.calls[index]?.[1];
   if (typeof init !== 'object' || init === null || !('body' in init) || !(init.body instanceof FormData)) {
     throw new Error('expected a multipart request');
   }
@@ -49,13 +67,36 @@ describe('persona avatar from a local file (avatarPath)', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('updatePersona uploads avatarPath as the photo file', async () => {
-    const fetchMock = okFetch();
+  it('updatePersona sends avatarPath by signed upload and passes only its upload id', async () => {
+    const fetchMock = signedUploadFetch();
     await client.updatePersona({ personaId: 'p-1', avatarPath: photoPath });
 
-    const form = sentForm(fetchMock);
-    expect(form.get('photo')).toBeInstanceOf(File);
+    const calls = fetchMock.mock.calls.map(([url, init]) => [init?.method, String(url).replace(client.baseUrl, '')]);
+    expect(calls).toEqual([
+      ['POST', '/api/persona/photo-upload-url'],
+      ['PUT', 'https://r2.test/k?X-Amz-Signature=s'],
+      ['POST', `/api/videos/uploads/${UPLOAD_ID}/complete`],
+      ['PATCH', '/api/persona?personaId=p-1'],
+    ]);
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toEqual({ contentType: 'image/jpeg', sizeBytes: JPEG_BYTES.length });
+    expect(new Headers(fetchMock.mock.calls[1]?.[1]?.headers).get('content-type')).toBe('image/jpeg');
+    const form = sentForm(fetchMock, 3);
+    expect(form.get('photoUploadId')).toBe(UPLOAD_ID);
+    expect(form.has('photo')).toBe(false);
     expect(form.has('avatarUrl')).toBe(false);
+  });
+
+  it('stops before the persona request when storage refuses the photo', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) =>
+      String(input).startsWith('https://r2.test/')
+        ? new Response(null, { status: 403 })
+        : Response.json({ success: true, uploadId: UPLOAD_ID, signedUrl: 'https://r2.test/k?X-Amz-Signature=s', expiresAt: '2026-12-11T10:05:00.000Z', maxBytes: 1 }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const failure = client.updatePersona({ personaId: 'p-1', avatarPath: photoPath });
+    await expect(failure).rejects.toThrow('Failed to upload the file to storage: HTTP 403.');
+    await expect(failure).rejects.not.toThrow('X-Amz-Signature');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('updatePersona sends no face field when neither source is given', async () => {
@@ -80,16 +121,16 @@ describe('persona avatar from a local file (avatarPath)', () => {
   it('appendPersonaAvatar rejects a photo over the size limit and an empty photo', async () => {
     const large = join(dir, 'large.jpg');
     await writeFile(large, Buffer.alloc(MAX_PERSONA_PHOTO_BYTES + 1, 0xff));
-    await expect(appendPersonaAvatar(new FormData(), { avatarPath: large })).rejects.toBeInstanceOf(ImageTooLargeError);
+    await expect(appendPersonaAvatar(client, new FormData(), { avatarPath: large })).rejects.toBeInstanceOf(ImageTooLargeError);
     const empty = join(dir, 'empty.jpg');
     await writeFile(empty, Buffer.alloc(0));
-    await expect(appendPersonaAvatar(new FormData(), { avatarPath: empty })).rejects.toThrow(`Image "${empty}" is empty.`);
+    await expect(appendPersonaAvatar(client, new FormData(), { avatarPath: empty })).rejects.toThrow(`Image "${empty}" is empty.`);
   });
 
   it('appendPersonaAvatar leaves the form untouched without an avatarPath', async () => {
     const form = new FormData();
-    await appendPersonaAvatar(form, { avatarPath: null });
-    await appendPersonaAvatar(form, {});
+    await appendPersonaAvatar(client, form, { avatarPath: null });
+    await appendPersonaAvatar(client, form, {});
     expect([...form.keys()]).toEqual([]);
   });
 });

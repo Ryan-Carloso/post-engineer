@@ -15,6 +15,13 @@ export type SocialProvider = (typeof SOCIAL_PROVIDERS)[number];
 
 export const META_PROVIDERS = ['instagram', 'threads', 'facebook'] as const satisfies readonly SocialProvider[];
 
+export const NATIVE_PROVIDERS = ['youtube', 'facebook', 'fanvue'] as const satisfies readonly SocialProvider[];
+export type NativeProvider = (typeof NATIVE_PROVIDERS)[number];
+
+export function isNativeProvider(value: unknown): value is NativeProvider {
+  return typeof value === 'string' && (NATIVE_PROVIDERS as readonly string[]).includes(value);
+}
+
 export const PUBLIC_PROVIDERS: readonly SocialProvider[] = SOCIAL_PROVIDERS.filter(
   (provider) => !(META_PROVIDERS as readonly string[]).includes(provider),
 );
@@ -57,6 +64,8 @@ type AiLabelProvider = (typeof AI_LABEL_PROVIDERS)[number];
 export function isAiLabelProvider(value: unknown): value is AiLabelProvider {
   return typeof value === 'string' && (AI_LABEL_PROVIDERS as readonly string[]).includes(value);
 }
+
+export const RESUMABLE_UPLOAD_PROVIDERS = ['youtube', 'linkedin', '3speak'] as const satisfies readonly SocialProvider[];
 
 export const COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const satisfies readonly SocialProvider[];
 export type CommentProvider = (typeof COMMENT_PROVIDERS)[number];

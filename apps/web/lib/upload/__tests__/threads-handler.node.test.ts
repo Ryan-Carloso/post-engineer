@@ -43,7 +43,7 @@ function formData(overrides: { caption?: string; video?: File; ids?: string[] } 
 }
 
 function tokens(value: Record<string, unknown>): never {
-  return { tokens: value } as never;
+  return { tokens: value, account: { id: 'row-42', tokenExpiresAt: null } } as never;
 }
 
 beforeEach(() => {
@@ -102,6 +102,17 @@ describe('handleThreadsUpload', () => {
     });
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', 'threads', '42');
     expect(cleanupPublishMedia).toHaveBeenCalledWith('threads');
+  });
+
+  it('finishes the R2 cleanup before returning when no request can keep it alive', async () => {
+    let cleaned = false;
+    vi.mocked(cleanupPublishMedia).mockImplementationOnce(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      cleaned = true;
+      return 1;
+    });
+    await handleThreadsUpload(formData(), 'user-1');
+    expect(cleaned).toBe(true);
   });
 
   it('rejects an aiLabel that is not true or false before storing anything', async () => {

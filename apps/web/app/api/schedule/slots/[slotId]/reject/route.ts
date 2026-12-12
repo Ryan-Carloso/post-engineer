@@ -8,6 +8,8 @@ import { statusSources } from '@/lib/contracts/slot-lifecycle';
 import { loadAwaitingApprovalSlot, notAwaitingApproval, type SlotRouteContext } from '../owned-slot';
 import { removeCancelledMediaImages } from '../../../cancel-media-cleanup';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { cancelNativeOnSlot } from '@/lib/native/sync-actions';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/reject';
 
@@ -22,6 +24,9 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
   const owned = await loadAwaitingApprovalSlot(context, auth.userId, personaScopeOf(auth), ROUTE, 'reject');
   if ('error' in owned) return owned.error;
   const slot = owned.slot;
+
+  const nativeFailure = await cancelNativeOnSlot(ROUTE, slot.id, auth.userId);
+  if (nativeFailure !== null) return nativeFailure;
 
   const { error: updateError } = await createSupabaseServiceClient()
     .from('scheduled_posts')
@@ -40,6 +45,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
       cause: updateError,
     });
   }
+  await syncSlotDispatch(slot.id);
   await removeCancelledMediaImages(createSupabaseServiceClient(), [
     { id: slot.id, status: slot.status, mediaKind: slot.media_kind, mediaRef: slot.media_ref },
   ], auth.userId);

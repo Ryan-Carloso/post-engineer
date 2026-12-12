@@ -58,5 +58,37 @@ Compose reads `KEY= # note` as the value `# note`.
 | `MCP_OAUTH_PRIVATE_KEY_PEM` | Required for MCP OAuth. P-256 PKCS8 PEM with newlines written as \n. pnpm dev:setup generates one. |
 | `E2E_TEST_EMAIL` | Optional. Cypress-only local user email. pnpm dev:web does not read it. |
 | `E2E_TEST_PASSWORD` | Optional. Cypress-only local user password. pnpm dev:web does not read it. |
+| `E2E_FAKE_NETWORKS` | Cypress only. `1` sends the native YouTube, Graph and Fanvue clients to the fake network server. Ignored unless `NODE_ENV` is anything but `production`. |
+| `E2E_FAKE_NETWORKS_PORT` | Cypress only. Port of that fake network server. Defaults to 3457. |
 | `RESEND_API_KEY` | Optional. Resend API key for owner failure email. Mail stays off when this is empty. |
 | `ACCOUNT_BREAK_FROM` | Optional. From address for that owner email. Used with RESEND_API_KEY. |
+
+## Native scheduling E2E (fake networks)
+
+`cypress/e2e/native-schedule.cy.ts` proves what post-engineer sends to YouTube, Facebook and Fanvue when a post scheduled natively on the network is edited or deleted:
+
+- editing the time or text calls YouTube `videos.update`, Graph `POST /{id}` and Fanvue `PATCH /posts/{uuid}` with the new data;
+- deleting the post calls `videos.delete`, Graph `DELETE /{id}` and Fanvue `DELETE /posts/{uuid}` before the row disappears, and a refused delete keeps the post and shows the refusal;
+- a Facebook edit the network refuses marks the account out of sync, and the "Cancel on Facebook and schedule again" button then deletes the item on the network and queues the upload again;
+- an edit inside the two-minute freeze answers 409 and makes no network call.
+
+It proves the app issues the right edit and delete HTTP requests against the API contract we implement. It does not prove that the real networks accept them.
+
+Two seams make the run possible, both inert in production:
+
+- `lib/native/base-urls.ts` returns the real API hosts unless `E2E_FAKE_NETWORKS=1` and `NODE_ENV` is not `production`, and then returns `http://127.0.0.1:<E2E_FAKE_NETWORKS_PORT>`. The `cypress` CI job therefore starts `next start` with `NODE_ENV=test` and the flag set. It also sets `SCHEDULER_ENABLED=false`, because the Next build folds `process.env.NODE_ENV` at build time, so only that flag reliably keeps the interval scheduler from claiming a slot mid-run. With the flag on, `lib/native/token-lookup.ts` reads the account token from `social_accounts` instead of asking Google for one.
+- `cypress/support/fake-network/` is a real HTTP server in the Cypress node process: it implements the endpoints the three adapters call, records every request (method, path, query, body, authorization presence) and lets the spec script a refusal through `cy.task('fakeNetwork:failNext')`.
+
+`cypress/supabase/seed-native.mjs` runs through `cy.task('native:seed')` and refuses a non-local Supabase URL. It upserts a persona, a schedule, one social account per native network with tokens encrypted by `lib/token-crypto`, and one `ready` slot per scenario whose `publish_outcomes` already carry `native` state and the access check as their `nextEventAt`.
+
+The access-lapse case fires the real handler: `cy.task('native:fire')` signs `{ key: 'slot:<id>', at, version }` with `WAKEUP_SIGNING_SECRET` and posts it to `/api/internal/publish-slot`, the way the Worker does, and `cy.task('native:access')` moves the E2E profile's `access_until` (it only patches a local Supabase stack). The app therefore needs `WAKEUP_URL`, `WAKEUP_API_TOKEN` and `WAKEUP_SIGNING_SECRET` set, with `PUBLISH_DISPATCH` left at `interval` so the scheduler stays off.
+
+Nothing here substitutes for a real-network run. Proving that the networks accept the same requests needs, per network:
+
+- YouTube: a Google OAuth test channel, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`, and a refresh token carrying the `https://www.googleapis.com/auth/youtube.force-ssl` scope.
+- Facebook: a test Page with a page access token, and Meta approval for scheduled publishing, inside the 10 minute to 6 month window.
+- Fanvue: a test creator account with an OAuth token.
+
+To run it locally, start the app and Cypress with `E2E_FAKE_NETWORKS=1`, `E2E_FAKE_NETWORKS_PORT=3457` and `NODE_ENV=test`, or with `SCHEDULER_ENABLED=false` and a `next dev`, which is not production either. The spec refuses to start when the flag is missing, so a run can never fall back to the real network hosts.
+
+Until those test accounts exist, this spec asserts our request shape only, never a real publish.

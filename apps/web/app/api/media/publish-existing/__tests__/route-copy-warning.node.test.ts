@@ -198,7 +198,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
 
     await post(body('asap'));
 
-    expect(scheduleAsapHold).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), expect.any(String));
+    expect(scheduleAsapHold).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), expect.any(String), 'hold');
   });
 
   it('passes the warning to the scheduled replay so a retry keeps it', async () => {
@@ -226,6 +226,7 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
       USER_ID,
       'POST /api/media/publish-existing',
       COPY_WARNING,
+      'hold',
     );
   });
 });

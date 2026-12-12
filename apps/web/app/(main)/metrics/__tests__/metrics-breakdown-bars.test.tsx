@@ -98,7 +98,7 @@ function row(): MetricsRowView {
     postId: 'post-1', personaId: null, provider: 'youtube', accountId: 'UC1', externalId: 'v1',
     publishedAt: '2026-10-21T12:00:00Z', views: 9, likes: 1, comments: 0, saves: 0, collectedAt: '2026-10-21T12:00:00Z',
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
+    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
   };
 }
 

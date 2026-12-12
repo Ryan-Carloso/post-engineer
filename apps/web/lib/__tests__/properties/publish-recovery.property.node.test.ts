@@ -1,13 +1,14 @@
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 
-import { ATTEMPT_LEASE_SECONDS, MAX_PUBLISH_ATTEMPTS, PUBLISH_IN_PROGRESS_DELAY_SECONDS, PUBLISH_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { ATTEMPT_LEASE_SECONDS, MAX_PUBLISH_ATTEMPTS, PUBLISH_IN_PROGRESS_DELAYS_SECONDS, PUBLISH_RETRY_DELAY_SECONDS, WAKEUP_ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { redactKnownUrl } from '@/lib/publisher/discord';
 import { imageCleanup } from '@/lib/publisher/existing-media';
 import {
   classifyFailure,
   failOutcome,
   isDue,
+  inProgressWait,
   isTerminal,
   leaseIso,
   nextDelaySeconds,
@@ -107,16 +108,23 @@ describe('publish backoff stops after the attempt cap', () => {
     expect(classifyFailure(null)).toEqual({ code: 'transient', requiresUser: false });
   });
 
-  it('holds an in-progress publish inside the lease and stops when the lease is spent', () => {
+  it('backs an in-progress publish off and stops once the backoff ladder is spent', () => {
+    const ladderTotal = PUBLISH_IN_PROGRESS_DELAYS_SECONDS.reduce((sum, delay) => sum + delay, 0);
     fc.assert(
-      fc.property(fc.integer({ min: 0, max: ATTEMPT_LEASE_SECONDS }), (waited) => {
+      fc.property(fc.integer({ min: 0, max: ladderTotal + ATTEMPT_LEASE_SECONDS }), (waited) => {
+        const now = new Date('2026-06-01T12:00:00.000Z');
         const held = outcome({ inProgressWaitSeconds: waited, attempts: 1 });
-        failOutcome(held, 'still uploading', 'publish_in_progress', new Date('2026-06-01T12:00:00.000Z'));
-        const spent = waited + PUBLISH_IN_PROGRESS_DELAY_SECONDS >= ATTEMPT_LEASE_SECONDS;
+        failOutcome(held, 'still uploading', 'publish_in_progress', now);
+        const spent = waited >= ladderTotal;
         expect(held.status).toBe(spent ? 'failed' : 'retrying');
         expect(held.code).toBe(spent ? 'publish_unknown' : 'publish_in_progress');
         expect(held.requiresUser).toBe(spent);
         expect(held.retryAt === null).toBe(spent);
+        if (!spent) {
+          const { delaySeconds } = inProgressWait(waited);
+          expect(held.inProgressWaitSeconds).toBe(waited + delaySeconds);
+          expect(held.retryAt).toBe(new Date(now.getTime() + delaySeconds * 1000).toISOString());
+        }
       }),
       { numRuns: RUNS },
     );
@@ -201,13 +209,17 @@ describe('image cleanup stays inside the slot owner prefix', () => {
   });
 });
 
-describe('a publish lease is half an hour ahead', () => {
+describe('a publish lease follows the lease the run was claimed with', () => {
   it('adds the lease to the clock that was passed in', () => {
     fc.assert(
-      fc.property(fc.integer({ min: Date.UTC(2024, 0, 1), max: Date.UTC(2030, 0, 1) }), (ms) => {
-        const now = new Date(ms);
-        expect(Date.parse(leaseIso(now)) - now.getTime()).toBe(ATTEMPT_LEASE_SECONDS * 1000);
-      }),
+      fc.property(
+        fc.integer({ min: Date.UTC(2024, 0, 1), max: Date.UTC(2030, 0, 1) }),
+        fc.constantFrom(ATTEMPT_LEASE_SECONDS, WAKEUP_ATTEMPT_LEASE_SECONDS),
+        (ms, leaseSeconds) => {
+          const now = new Date(ms);
+          expect(Date.parse(leaseIso(now, leaseSeconds)) - now.getTime()).toBe(leaseSeconds * 1000);
+        },
+      ),
       { numRuns: RUNS },
     );
   });

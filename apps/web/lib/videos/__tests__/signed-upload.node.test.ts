@@ -5,6 +5,7 @@ import {
   VideoUploadError,
   claimUploadForPublish,
   completeVideoUpload,
+  expireVideoUpload,
   mintVideoUpload,
   parseMintBody,
   sweepExpiredVideoUploads,
@@ -47,11 +48,13 @@ function makeStore(
     async deleteUpload(id) {
       map.delete(id);
     },
-    async listExpired(now, limit) {
+    async listExpired(now, limit, onlyId) {
       return [...map.values()]
         .filter(
           (row) =>
-            (row.status === 'pending' || row.status === 'ready') && Date.parse(row.expires_at) <= now.getTime(),
+            (row.status === 'pending' || row.status === 'ready') &&
+            Date.parse(row.expires_at) <= now.getTime() &&
+            (onlyId === undefined || row.id === onlyId),
         )
         .sort((a, b) => Date.parse(a.expires_at) - Date.parse(b.expires_at))
         .slice(0, limit)
@@ -189,7 +192,7 @@ describe('mintVideoUpload', () => {
     const storage = makeStorage();
     const sign = vi.spyOn(storage, 'createSignedUploadUrl');
     const result = await mintVideoUpload(makeStore(), storage, USER, { contentType: 'video/mp4', sizeBytes: 1 }, NOW);
-    expect(sign).toHaveBeenCalledWith(`${USER}/direct-uploads/${result.uploadId}.mp4`, 'video/mp4');
+    expect(sign).toHaveBeenCalledWith(`${USER}/direct-uploads/${result.uploadId}.mp4`, 'video/mp4', 15 * 60 * 1000);
   });
 
   it('still mints when the expiry sweep cannot list rows', async () => {
@@ -300,6 +303,55 @@ describe('sweepExpiredVideoUploads with scheduled uploads', () => {
     await expect(sweepExpiredVideoUploads(store, storage, NOW)).rejects.toThrow('db down');
     expect(storage.removed).toEqual([]);
     expect(store.rows.has('maybe')).toBe(true);
+  });
+});
+
+describe('expireVideoUpload', () => {
+  const HOUR = 60 * 60 * 1000;
+  const past = new Date(NOW.getTime() - 1_000).toISOString();
+
+  it('removes that one expired unused upload and nothing else', async () => {
+    const store = makeStore([
+      row({ id: 'target', status: 'ready', storage_path: 'u/target.mp4', expires_at: past }),
+      row({ id: 'other', status: 'ready', storage_path: 'u/other.mp4', expires_at: past }),
+    ]);
+    const storage = makeStorage();
+    expect(await expireVideoUpload(store, storage, 'target', NOW)).toBe('removed');
+    expect(storage.removed).toEqual([['u/target.mp4']]);
+    expect([...store.rows.keys()]).toEqual(['other']);
+  });
+
+  it('does nothing on an early fire, for a consumed upload or a missing row', async () => {
+    const store = makeStore([
+      row({ id: 'fresh', storage_path: 'u/fresh.mp4' }),
+      row({ id: 'used', status: 'consumed', storage_path: 'u/used.mp4', expires_at: past }),
+    ]);
+    const storage = makeStorage();
+    expect(await expireVideoUpload(store, storage, 'fresh', NOW)).toBe('not_expired');
+    expect(await expireVideoUpload(store, storage, 'used', NOW)).toBe('not_expired');
+    expect(await expireVideoUpload(store, storage, 'gone', NOW)).toBe('not_expired');
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.size).toBe(2);
+  });
+
+  it('keeps an upload a live slot still uses and moves its expiry like the sweep', async () => {
+    const slotAt = new Date(NOW.getTime() + 2 * 24 * HOUR).toISOString();
+    const store = makeStore(
+      [row({ id: 'scheduled', status: 'ready', storage_path: 'u/scheduled.mp4', expires_at: past })],
+      new Map([['scheduled', slotAt]]),
+    );
+    const storage = makeStorage();
+    expect(await expireVideoUpload(store, storage, 'scheduled', NOW)).toBe('kept');
+    expect(storage.removed).toEqual([]);
+    expect(store.rows.get('scheduled')?.expires_at).toBe(new Date(Date.parse(slotAt) + 24 * HOUR).toISOString());
+  });
+
+  it('answers failed and keeps the row when the object cannot be removed', async () => {
+    const store = makeStore([row({ id: 'busy', status: 'ready', storage_path: 'u/busy.mp4', expires_at: past })]);
+    const storage = makeStorage();
+    storage.remove = async () => ({ error: { message: 'busy' } });
+    expect(await expireVideoUpload(store, storage, 'busy', NOW)).toBe('failed');
+    expect(store.rows.has('busy')).toBe(true);
   });
 });
 

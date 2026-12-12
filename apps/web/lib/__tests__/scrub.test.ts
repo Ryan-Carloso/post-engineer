@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scrubSecrets } from '@/lib/scrub';
+import { UPLOAD_URL_PLACEHOLDER, redactCredentialFragments, redactUploadSessionUrls, scrubSecrets } from '@/lib/scrub';
 
 describe('scrubSecrets', () => {
   it('redacts secret-bearing keys (case-insensitive), keeps the key', () => {
@@ -65,5 +65,27 @@ describe('scrubSecrets', () => {
     scrubSecrets(input);
     expect(input['password']).toBe('x');
     expect((input['nested'] as Record<string, unknown>)['token']).toBe('y');
+  });
+});
+
+describe('redactUploadSessionUrls', () => {
+  it('redacts a YouTube resumable session URI', () => {
+    const text = 'PUT https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=AEnB2Uq failed';
+    expect(redactUploadSessionUrls(text)).toBe(`PUT ${UPLOAD_URL_PLACEHOLDER} failed`);
+  });
+
+  it('redacts presigned storage and LinkedIn part URLs', () => {
+    expect(redactUploadSessionUrls('https://r2.example/b/k.mp4?X-Amz-Expires=900&X-Amz-Signature=abc')).toBe(UPLOAD_URL_PLACEHOLDER);
+    expect(redactUploadSessionUrls('https://www.linkedin.com/dms-uploads/sp/v2/D4E10AQ/uploadedVideo?ca=x')).toBe(UPLOAD_URL_PLACEHOLDER);
+    expect(redactUploadSessionUrls('tus at https://uploads.3speak.tv/files/abc123')).toBe(`tus at ${UPLOAD_URL_PLACEHOLDER}`);
+  });
+
+  it('keeps ordinary links', () => {
+    const text = 'published https://www.youtube.com/watch?v=abc and https://example.com/a';
+    expect(redactUploadSessionUrls(text)).toBe(text);
+  });
+
+  it('is applied by redactCredentialFragments', () => {
+    expect(redactCredentialFragments('see https://www.googleapis.com/upload/youtube/v3/videos?upload_id=x')).toBe(`see ${UPLOAD_URL_PLACEHOLDER}`);
   });
 });

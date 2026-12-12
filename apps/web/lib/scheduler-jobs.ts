@@ -1,12 +1,8 @@
 import 'server-only';
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { collectPostMetrics, createPostMetricsStore, metricsTargets } from '@/lib/metrics/post-metrics';
-import {
-  collectPostMetricsDaily,
-  createPostMetricsDailyStore,
-  DAILY_RUN_TIME_BUDGET_MS,
-} from '@/lib/metrics/post-metrics-daily';
+import { isWakeupDispatch } from '@/lib/dispatch/config';
+import { collectPostMetrics, createPostMetricsStore } from '@/lib/metrics/post-metrics';
 import { fetchProviderCounters } from '@/lib/metrics/provider-counters';
 import { resolveYouTubeMetricsTarget } from '@/lib/metrics/youtube-account-resolution';
 import { trackApiEvent } from '@/lib/analytics';
@@ -20,12 +16,8 @@ import {
   sweepExpiredVideoUploads,
 } from '@/lib/videos/signed-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
-import { InstagramService } from '@/lib/instagram';
-import { refreshThreadsToken } from '@/lib/threads';
-import { isUnauthorizedError } from '@/lib/account-break';
-import { notifyAccountBreak } from '@/lib/owner-alert-mail';
 import { refreshExpiringSocialTokens } from '@/lib/social-token-refresh';
-import { createTokenRefreshStore } from '@/lib/social-token-refresh-store';
+import { createTokenRefreshDeps } from '@/lib/social-token-refresh-deps';
 import {
   getSchedulerLastSuccess,
   recordSchedulerSuccess,
@@ -33,12 +25,9 @@ import {
   tryAcquireSchedulerLease,
 } from '@/lib/scheduler-lease';
 
-const POST_METRICS_TICK_BUDGET_MS = 90_000;
-
 async function runPostMetricsTick(): Promise<void> {
   const supabase = createSupabaseServiceClient();
   const store = createPostMetricsStore(supabase);
-  const startedAt = Date.now();
   const report = await collectPostMetrics({
     ...store,
     fetchCounters: fetchProviderCounters,
@@ -49,19 +38,6 @@ async function runPostMetricsTick(): Promise<void> {
   if (report.errors.length > 0) {
     logger.error('[scheduler/post-metrics] completed with errors', null, {
       errors: report.errors,
-    });
-  }
-  const dailyReport = await collectPostMetricsDaily({
-    ...createPostMetricsDailyStore(supabase),
-    fetchCounters: fetchProviderCounters,
-    resolveTarget: resolveYouTubeMetricsTarget,
-    metricsTargets,
-    now: () => new Date(),
-    budgetMs: Math.max(0, Math.min(DAILY_RUN_TIME_BUDGET_MS, POST_METRICS_TICK_BUDGET_MS - (Date.now() - startedAt))),
-  });
-  if (dailyReport.errors.length > 0) {
-    logger.error('[scheduler/post-metrics] daily readings completed with errors', null, {
-      errors: dailyReport.errors,
     });
   }
   await flushPostHog();
@@ -83,34 +59,7 @@ async function runVideoUploadSweepTick(): Promise<void> {
 }
 
 async function runSocialTokenRefreshTick(): Promise<void> {
-  const report = await refreshExpiringSocialTokens({
-    store: createTokenRefreshStore(createSupabaseServiceClient()),
-    refreshers: {
-      instagram: async (accessToken) => {
-        const token = await new InstagramService().refreshLongLivedToken(accessToken);
-        return { accessToken: token.accessToken, expiresInSeconds: token.expiresIn };
-      },
-      threads: async (accessToken) => {
-        const token = await refreshThreadsToken(accessToken);
-        return { accessToken: token.access_token, expiresInSeconds: token.expires_in };
-      },
-    },
-    isUnauthorized: isUnauthorizedError,
-    reportBroken: (candidate, error) => {
-      void notifyAccountBreak({
-        userId: candidate.userId,
-        provider: candidate.provider,
-        accountId: candidate.providerAccountId,
-        socialAccountId: candidate.id,
-        error,
-      }).catch((notifyError: unknown) => {
-        logger.error('[scheduler/social-token-refresh] owner alert failed', notifyError);
-      });
-    },
-    track: trackApiEvent,
-    logger,
-    now: () => new Date(),
-  });
+  const report = await refreshExpiringSocialTokens(createTokenRefreshDeps());
   logger.info('[scheduler/social-token-refresh] completed', { ...report });
   await flushPostHog();
 }
@@ -153,6 +102,7 @@ export const SCHEDULER_JOBS: SchedulerJob[] = [
 ];
 
 export function isSchedulerEnabled(): boolean {
+  if (isWakeupDispatch()) return false;
   const flag = process.env.SCHEDULER_ENABLED;
   if (flag === 'true') return true;
   if (flag === 'false') return false;

@@ -65,6 +65,16 @@
       "action": "update"
     }
   ],
+  "POST /api/persona/photo-upload-url": [
+    {
+      "tool": "personas",
+      "action": "update"
+    },
+    {
+      "tool": "personas",
+      "action": "create"
+    }
+  ],
   "POST /api/media/publish-existing": [
     {
       "tool": "publish_video",
@@ -185,16 +195,14 @@
       "action": "disconnect"
     }
   ],
-  "POST /api/upload-content": [
-    {
-      "tool": "publish_video",
-      "action": "from_file"
-    }
-  ],
   "POST /api/videos/upload-url": [
     {
       "tool": "publish_video",
       "action": "create_upload"
+    },
+    {
+      "tool": "publish_video",
+      "action": "from_file"
     }
   ],
   "POST /api/videos/uploads/[uploadId]/complete": [
@@ -411,6 +419,18 @@
     {
       "tool": "schedules",
       "action": "replace_media"
+    }
+  ],
+  "POST /api/schedule/slots/[slotId]/dispatch": [
+    {
+      "tool": "schedules",
+      "action": "retry_dispatch"
+    }
+  ],
+  "POST /api/schedule/slots/[slotId]/native/resync": [
+    {
+      "tool": "schedules",
+      "action": "resync_native"
     }
   ]
 }

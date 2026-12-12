@@ -97,7 +97,7 @@ function mockHappyFetch() {
       }), { status: 200 });
     }
     if (url.startsWith('https://upload.li/')) {
-      return new Response(null, { status: 201 });
+      return new Response(null, { status: 201, headers: { etag: 'etag-1' } });
     }
     if (url.includes('finalizeUpload')) {
       return new Response(null, { status: 200 });

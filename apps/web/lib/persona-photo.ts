@@ -14,17 +14,6 @@ export function personaAssetPath(userId: string, personaId: string, fileName: st
   return `${userId}/${personaId}/${fileName}`;
 }
 
-export function isFileLike(value: unknown): value is File {
-  if (typeof value !== 'object' || value === null) return false;
-  const candidate = value as Record<string, unknown>;
-  return (
-    typeof candidate.name === 'string' &&
-    typeof candidate.type === 'string' &&
-    typeof candidate.size === 'number' &&
-    candidate.arrayBuffer instanceof Function
-  );
-}
-
 export async function rollbackStoragePath(
   supabase: SupabaseClient,
   path: string | null | undefined,

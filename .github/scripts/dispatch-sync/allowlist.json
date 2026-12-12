@@ -1,0 +1,26 @@
+[
+  {
+    "file": "apps/web/app/api/videos/publish-by-id/direct-slot.ts",
+    "sink": "slot-insert",
+    "kind": "synced-by-caller",
+    "reason": "insertSlot returns the new id to queueDirectPublish, which syncs the slot alarm through deps.syncDispatch (syncSlotDispatch, wired in publish-by-id/route.ts)"
+  },
+  {
+    "file": "apps/web/lib/publisher/claim-store.ts",
+    "sink": "slot-rpc",
+    "kind": "synced-by-caller",
+    "reason": "claim_publish_slot and expire_inactive_slot run only inside a fired alarm; lib/publisher/run-one.ts re-syncs the slot for the claimed, stale, not_due and access_lapsed answers, a missing or not-claimable slot needs no alarm, and a locked row answers 503 so the Worker retries that fire"
+  },
+  {
+    "file": "apps/web/lib/publisher/store.ts",
+    "sink": "slot-rpc",
+    "kind": "interval-scheduler",
+    "reason": "claim_next_publish_slot and expire_inactive_ready_slots are the interval tick's claim and sweep; wake-up mode never calls them"
+  },
+  {
+    "file": "apps/web/lib/publisher/store.ts",
+    "sink": "slot-update",
+    "kind": "synced-by-caller",
+    "reason": "updateSlot is the publisher's outcome write: the interval tick needs no alarm and the fired path re-syncs the slot in lib/publisher/run-one.ts after publishSlot returns"
+  }
+]

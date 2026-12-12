@@ -1,6 +1,13 @@
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
-import { publishThreespeakVideo, THREESPEAK_VIDEO_MAX_BYTES } from '@/lib/threespeak';
+import {
+  parseMp4DurationSeconds,
+  publishThreespeakUploadedVideo,
+  THREESPEAK_VIDEO_MAX_BYTES,
+} from '@/lib/threespeak';
+import { stepUpload } from '@/lib/upload/resumable/driver';
+import { hopState, pendingAfterFailure, type PendingUpload, type UploadHop } from '@/lib/upload/resumable/hop';
+import { createThreespeakResumableUpload } from '@/lib/upload/resumable/threespeak';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 
@@ -10,21 +17,97 @@ interface ThreespeakAccountResult {
   postId?: string;
   permalink?: string;
   error?: string;
+  errorCode?: string;
 }
 
 export interface ThreespeakUploadResponse {
   success: boolean;
   results: ThreespeakAccountResult[];
+  pending?: PendingUpload[];
 }
 
 function rejected(error: string): ThreespeakUploadResponse {
   return { success: false, results: [{ accountId: '', success: false, error }] };
 }
 
+interface ThreespeakAccountInput {
+  ownerUserId: string;
+  accountId: string;
+  caption: string;
+  filename: string;
+  contentType: string;
+  buffer: Buffer;
+  hop: UploadHop | undefined;
+  signal: AbortSignal | undefined;
+}
+
+async function publishAccount(input: ThreespeakAccountInput): Promise<{
+  result: ThreespeakAccountResult;
+  pending: PendingUpload | null;
+}> {
+  const supabase = createSupabaseServiceClient();
+  const { accountId, ownerUserId } = input;
+  try {
+    const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, '3speak', accountId);
+    const postingKey = tokens.access_token;
+    const username = typeof tokens.handle === 'string' ? tokens.handle : null;
+
+    if (typeof postingKey !== 'string' || postingKey === '') {
+      rememberDeadCredential('3speak', accountId, ownerUserId);
+      return { result: { accountId, success: false, error: '3Speak posting key not found' }, pending: null };
+    }
+    if (username === null || username === '') {
+      return { result: { accountId, success: false, error: '3Speak Hive username not found' }, pending: null };
+    }
+
+    const upload = createThreespeakResumableUpload({ filename: input.filename, contentType: input.contentType });
+    const resumed = input.hop === undefined ? undefined : hopState(input.hop, accountId, 'threespeak');
+    const step = await stepUpload(upload, resumed, input.buffer, input.hop?.deadline);
+    if (!step.done) {
+      return {
+        result: { accountId, success: false, error: 'upload paused at the deadline', errorCode: 'transient' },
+        pending: { accountId, state: step.state, reason: 'deadline' },
+      };
+    }
+
+    const published = await publishThreespeakUploadedVideo({
+      username,
+      postingKey,
+      videoUrl: step.result.videoUrl,
+      filename: input.filename,
+      size: input.buffer.length,
+      duration: parseMp4DurationSeconds(input.buffer) ?? 0,
+      caption: input.caption,
+      ...(input.signal === undefined ? {} : { signal: input.signal }),
+    });
+
+    await touchSocialAccount(supabase, ownerUserId, '3speak', accountId);
+    return {
+      result: {
+        accountId,
+        success: true,
+        postId: published.videoId,
+        ...(published.permalink === null ? {} : { permalink: published.permalink }),
+      },
+      pending: null,
+    };
+  } catch (error) {
+    reportAccountUnauthorized('3speak', accountId, ownerUserId, error);
+    return {
+      result: { accountId, success: false, error: error instanceof Error ? error.message : 'Unknown error' },
+      pending: input.hop === undefined ? null : pendingAfterFailure(accountId, error),
+    };
+  }
+}
+
 export async function handleThreespeakUpload(
   formData: FormData,
   ownerUserId: string,
+  waits?: UploadHop | AbortSignal,
+  callSignal?: AbortSignal,
 ): Promise<ThreespeakUploadResponse> {
+  const hop: UploadHop | undefined = waits instanceof AbortSignal ? { deadline: waits } : waits;
+  const signal = callSignal ?? (waits instanceof AbortSignal ? waits : undefined);
   const accountIds = getAccountIdsFromFormData(formData, 'threespeakAccountIds');
   const captionRaw = formData.get('caption');
   const rawFile = formData.get('video');
@@ -39,48 +122,23 @@ export async function handleThreespeakUpload(
   if (buffer.subarray(4, 8).toString('latin1') !== 'ftyp') return rejected('Video must be an MP4 or MOV file');
 
   const contentType = rawFile.type === 'video/quicktime' ? 'video/quicktime' : 'video/mp4';
-
-  const supabase = createSupabaseServiceClient();
   const results: ThreespeakAccountResult[] = [];
+  const pending: PendingUpload[] = [];
 
   for (const accountId of accountIds) {
-    try {
-      const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, '3speak', accountId);
-      const postingKey = tokens.access_token;
-      const username = typeof tokens.handle === 'string' ? tokens.handle : null;
-
-      if (typeof postingKey !== 'string' || postingKey === '') {
-        rememberDeadCredential('3speak', accountId, ownerUserId);
-        results.push({ accountId, success: false, error: '3Speak posting key not found' });
-        continue;
-      }
-      if (username === null || username === '') {
-        results.push({ accountId, success: false, error: '3Speak Hive username not found' });
-        continue;
-      }
-
-      const published = await publishThreespeakVideo({
-        username,
-        postingKey,
-        video: buffer,
-        filename: rawFile.name,
-        contentType,
-        caption,
-      });
-
-      await touchSocialAccount(supabase, ownerUserId, '3speak', accountId);
-      results.push({
-        accountId,
-        success: true,
-        postId: published.videoId,
-        ...(published.permalink === null ? {} : { permalink: published.permalink }),
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : 'Unknown error';
-      reportAccountUnauthorized('3speak', accountId, ownerUserId, error);
-      results.push({ accountId, success: false, error: message });
-    }
+    const settled = await publishAccount({
+      ownerUserId,
+      accountId,
+      caption,
+      filename: rawFile.name,
+      contentType,
+      buffer,
+      hop,
+      signal,
+    });
+    results.push(settled.result);
+    if (settled.pending !== null) pending.push(settled.pending);
   }
 
-  return { success: results.some((result) => result.success), results };
+  return { success: results.some((result) => result.success), results, ...(hop === undefined ? {} : { pending }) };
 }

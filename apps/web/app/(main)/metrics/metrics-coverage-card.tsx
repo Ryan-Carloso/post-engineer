@@ -16,7 +16,7 @@ import {
   type CoverageItem,
   type CoverageNetworkTotal,
   type CoverageReason,
-  type MetricsWindow,
+  type ReadableMetricsWindow,
 } from '@/lib/metrics/metrics-query';
 
 const pendingLabel: TranslationKey = 'metrics.coverageReasonPending';
@@ -59,7 +59,7 @@ interface MetricsCoverageCardProps {
   items: CoverageItem[];
   networks: CoverageNetworkTotal[];
   truncated: boolean;
-  window: MetricsWindow;
+  window: ReadableMetricsWindow;
   personaLabel: (id: string | null) => string;
   accountLabel: (id: string) => string;
   formatDateTime: (iso: string) => string;

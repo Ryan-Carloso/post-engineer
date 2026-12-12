@@ -51,3 +51,27 @@ def test_checks_out_the_merge_commit(workflow):
 def test_deploy_runs_serialized(workflow):
     assert workflow["concurrency"]["group"] == "deploy-main"
     assert workflow["concurrency"]["cancel-in-progress"] is False
+
+
+def test_migrate_job_checks_the_schema_against_the_code_after_pushing(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    names = [step.get("name", "") for step in steps]
+    push = next(i for i, step in enumerate(steps) if "supabase db push" in step.get("run", ""))
+    check = next(i for i, step in enumerate(steps) if "schema-drift/check.mjs" in step.get("run", ""))
+    assert names[check] == "Check the production schema matches the code"
+    assert push < check, "the drift check must run after the migrations are applied"
+
+
+def test_schema_drift_check_runs_the_committed_script_with_the_database_url(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
+    assert "node .github/scripts/schema-drift/check.mjs" in check["run"]
+    assert "SUPABASE_DB_URL" in check["run"]
+    assert "SUPABASE_DB_PASSWORD" in check["env"]
+    assert "SUPABASE_PROJECT_ID" in check["env"]
+
+
+def test_schema_drift_check_installs_the_psql_client_it_shells_out_to(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
+    assert "apt-get install -y -qq postgresql-client" in check["run"]

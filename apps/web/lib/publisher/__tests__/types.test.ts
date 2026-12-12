@@ -24,6 +24,16 @@ describe('parseClaimedSlot thumbnail', () => {
   });
 });
 
+describe('parseClaimedSlot dispatch hops', () => {
+  it('reads how many hops the attempt already took', () => {
+    expect(parseClaimedSlot({ id: 's', dispatch_hops: 7, schedules: SCHEDULE }).dispatchHops).toBe(7);
+  });
+
+  it('leaves the hop count out when the row has none, so an attempt starts at zero', () => {
+    expect(parseClaimedSlot({ id: 's', schedules: SCHEDULE })).not.toHaveProperty('dispatchHops');
+  });
+});
+
 describe('parseClaimedSlot', () => {
   it('maps the claim row, its schedule accounts and persona', () => {
     const slot = parseClaimedSlot({

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { getSlotPost, personaScopeOf } from '../post-detail';
 import { createSupabaseServiceClient } from '../supabase/service';
 import { logger } from '../logger';
+import { liveCountsForPosts, youtubeSeriesFor } from '@/lib/metrics/live-counts-store';
 
 vi.mock('@/lib/storage/r2-objects', () => ({
   deleteR2Object: vi.fn(),
@@ -15,6 +16,11 @@ vi.mock('../supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }))
 
 vi.mock('../publish-links', () => ({
   resolvePublishLinks: vi.fn(() => []),
+}));
+
+vi.mock('@/lib/metrics/live-counts-store', () => ({
+  liveCountsForPosts: vi.fn(async () => []),
+  youtubeSeriesFor: vi.fn(async () => []),
 }));
 
 vi.mock('../logger', () => ({
@@ -122,7 +128,7 @@ describe('getSlotPost', () => {
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
-      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id'
+      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_set_at'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
       'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, timezone, publish_mode'
@@ -133,6 +139,44 @@ describe('getSlotPost', () => {
     expect(detail?.prompt).toBeNull();
     expect(detail).not.toHaveProperty('generation');
     expect(detail?.slot).not.toHaveProperty('progress');
+  });
+
+  it('marks a ready slot whose wake-up was never set, in wake-up mode', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, dispatch_set_at: null }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+
+    expect(detail?.slot.dispatch).toEqual({ scheduled: false });
+  });
+
+  it('marks a ready slot whose wake-up was confirmed as scheduled', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, dispatch_set_at: '2026-10-18T09:40:00.000Z' }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+
+    expect(detail?.slot.dispatch).toEqual({ scheduled: true });
+  });
+
+  it('reports no wake-up state in interval mode, where the scheduler has no alarms', async () => {
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, dispatch_set_at: null }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+
+    expect(detail?.slot.dispatch).toBeUndefined();
   });
 
   it('returns the signed custom thumbnail of a scheduled and a published YouTube slot', async () => {
@@ -219,7 +263,7 @@ describe('getSlotPost', () => {
         data: [
           {
             persona_id: 'persona-1', provider: 'youtube', account_id: 'acct-1', external_id: 'vid-1',
-            metrics_window: '24h', views: 1200, likes: 40, comments: 5, saves: 2,
+            metrics_window: '3d', views: 1200, likes: 40, comments: 5, saves: 2,
             collected_at: '2026-10-19T10:00:00.000Z', analytics_status: 'ok',
             analytics_views: 1000, engaged_views: 640, average_view_percentage: 55, analytics_end_date: '2026-10-18',
           },
@@ -234,7 +278,7 @@ describe('getSlotPost', () => {
       },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
-    const day = detail?.metrics.find((window) => window.window === '24h');
+    const day = detail?.metrics.find((window) => window.window === '3d');
     expect(day?.entries).toHaveLength(1);
     expect(day?.entries[0]).toMatchObject({ provider: 'youtube', views: 1200, stayedToWatchPct: 64, collected: true });
     const week = detail?.metrics.find((window) => window.window === '7d');
@@ -242,28 +286,62 @@ describe('getSlotPost', () => {
     expect(week?.entries[0]?.analyticsStatus).toBe('scope_missing');
   });
 
-  it('returns the daily metrics series for a published slot', async () => {
-    const { supabase, chains } = mockSupabase({
+  it('returns the live counts and the YouTube daily series for a published slot', async () => {
+    const { supabase, from } = mockSupabase({
+      scheduled_posts: {
+        data: { ...SLOT_ROW, status: 'published', published_at: '2026-10-18T10:00:00.000Z', publish_outcomes: [{ provider: 'youtube' }] },
+        error: null,
+      },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+    const live = [{
+      postId: 'slot-1', personaId: 'persona-1', provider: 'youtube' as const, accountId: 'yt', externalId: 'vid-1',
+      publishedAt: '2026-10-18T10:00:00.000Z', views: 400, likes: 9, comments: 2, saves: null,
+      fetchedAt: '2026-10-21T10:00:00.000Z', viewsPerDay: 133.3,
+    }];
+    vi.mocked(liveCountsForPosts).mockResolvedValueOnce(live);
+    vi.mocked(youtubeSeriesFor).mockResolvedValueOnce([{
+      target: { postId: 'slot-1', personaId: 'persona-1', publishedAt: '2026-10-18T10:00:00.000Z', provider: 'youtube', accountId: 'yt', externalId: 'vid-1' },
+      days: [
+        { date: '2026-10-19', views: 100, likes: 3, comments: 1 },
+        { date: '2026-10-20', views: 200, likes: 6, comments: 1 },
+      ],
+      fetchedAt: '2026-10-21T10:00:00.000Z',
+    }]);
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.live).toEqual(live);
+    expect(detail?.dailyMetrics).toEqual([
+      { provider: 'youtube', externalId: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collectedAt: '2026-10-19T23:59:59.000Z', snapshotDate: '2026-10-19' },
+      { provider: 'youtube', externalId: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collectedAt: '2026-10-20T23:59:59.000Z', snapshotDate: '2026-10-20' },
+    ]);
+    expect(vi.mocked(liveCountsForPosts).mock.calls[0]?.[2]).toEqual([
+      { id: 'slot-1', personaId: 'persona-1', publishedAt: '2026-10-18T10:00:00.000Z', outcomes: [{ provider: 'youtube' }] },
+    ]);
+    expect(from).not.toHaveBeenCalledWith('post_metrics_daily');
+  });
+
+  it('keeps the post readable when the YouTube daily series fails', async () => {
+    const { supabase } = mockSupabase({
       scheduled_posts: { data: { ...SLOT_ROW, status: 'published', published_at: '2026-10-18T10:00:00.000Z' }, error: null },
       schedules: { data: SCHEDULE_ROW, error: null },
       personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
-      post_metrics_daily: {
-        data: [
-          { provider: 'youtube', external_id: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collected_at: '2026-10-20T12:00:00.000Z', snapshot_date: '2026-10-20' },
-          { provider: 'youtube', external_id: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collected_at: '2026-10-19T12:00:00.000Z', snapshot_date: '2026-10-19' },
-        ],
-        error: null,
-      },
+    });
+    vi.mocked(youtubeSeriesFor).mockRejectedValueOnce(new Error('quota'));
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.dailyMetrics).toEqual([]);
+    expect(logger.warn).toHaveBeenCalledWith('[post-detail] YouTube daily series unavailable', { slotId: 'slot-1', error: 'quota' });
+  });
+
+  it('reads no live counts for a post that is not published', async () => {
+    const { supabase } = mockSupabase({
+      scheduled_posts: { data: SLOT_ROW, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
     });
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
-    expect(detail?.dailyMetrics).toEqual([
-      { provider: 'youtube', externalId: 'vid-1', views: 300, likes: 9, comments: 2, saves: null, collectedAt: '2026-10-20T12:00:00.000Z', snapshotDate: '2026-10-20' },
-      { provider: 'youtube', externalId: 'vid-1', views: 100, likes: 3, comments: 1, saves: null, collectedAt: '2026-10-19T12:00:00.000Z', snapshotDate: '2026-10-19' },
-    ]);
-    expect(chains['post_metrics_daily'].select).toHaveBeenCalledWith(
-      'provider, external_id, views, likes, comments, saves, collected_at, snapshot_date',
-    );
-    expect(chains['post_metrics_daily'].limit).toHaveBeenCalledWith(400);
+    expect(detail?.live).toEqual([]);
+    expect(liveCountsForPosts).not.toHaveBeenCalled();
   });
 
   it('returns no custom thumbnail for a non-YouTube slot', async () => {
@@ -299,6 +377,80 @@ describe('getSlotPost', () => {
     expect(detail?.slot.commentWarnings).toEqual([
       { provider: 'facebook', accountId: 'page-1', code: 'FIRST_COMMENT_FAILED' },
     ]);
+  });
+
+  it('returns the native scheduling state of each account with its account label', async () => {
+    const from = vi.fn((table: string) => {
+      if (table === 'scheduled_posts') {
+        return {
+          select: () => ({
+            eq: () => ({
+              eq: () => ({
+                single: async () => ({
+                  data: {
+                    ...SLOT_ROW,
+                    publish_outcomes: [
+                      {
+                        provider: 'youtube',
+                        accountId: 'acct-1',
+                        status: 'pending',
+                        native: {
+                          network: 'youtube',
+                          remoteId: 'vid-1',
+                          publishAt: '2026-10-18T10:00:00.000Z',
+                          syncedVersion: 2,
+                          status: 'out_of_sync',
+                          outOfSyncReason: 'the network refused the edit',
+                        },
+                      },
+                    ],
+                  },
+                  error: null,
+                }),
+              }),
+            }),
+          }),
+        };
+      }
+      if (table === 'schedules') {
+        return { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: SCHEDULE_ROW, error: null }) }) }) }) };
+      }
+      if (table === 'personas') {
+        return { select: () => ({ eq: () => ({ single: async () => ({ data: { id: 'persona-1', name: 'Viva Leve' }, error: null }) }) }) };
+      }
+      if (table === 'social_accounts') {
+        return {
+          select: () => ({
+            eq: async () => ({ data: [{ provider_account_id: 'acct-1', account_name: 'Europa Na Estrada' }], error: null }),
+          }),
+        };
+      }
+      throw new Error(`unexpected table ${table}`);
+    });
+    const detail = await getSlotPost({ from } as unknown as SupabaseClient, 'slot-1', 'user-1', null);
+    expect(detail?.nativeAccounts).toEqual([
+      {
+        provider: 'youtube',
+        accountId: 'acct-1',
+        accountLabel: 'Europa Na Estrada',
+        status: 'out_of_sync',
+        publishAt: '2026-10-18T10:00:00.000Z',
+        remoteUrl: null,
+        outOfSyncReason: 'the network refused the edit',
+        canResync: true,
+      },
+    ]);
+  });
+
+  it('returns no native accounts and skips the account lookup without a scheduled item', async () => {
+    const { supabase, from } = mockSupabase({
+      scheduled_posts: { data: { ...SLOT_ROW, publish_outcomes: [{ provider: 'youtube', accountId: 'acct-1', status: 'pending' }] }, error: null },
+      schedules: { data: SCHEDULE_ROW, error: null },
+      personas: { data: { id: 'persona-1', name: 'Viva Leve' }, error: null },
+    });
+    const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
+    expect(detail?.nativeAccounts).toEqual([]);
+    expect(from).not.toHaveBeenCalledWith('social_accounts');
   });
 
   it('returns a null first comment and no warnings when the slot has none', async () => {

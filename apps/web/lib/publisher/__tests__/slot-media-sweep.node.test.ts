@@ -5,7 +5,7 @@ vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
-import { sweepExpiredSlotImages } from '@/lib/publisher/slot-media-sweep';
+import { expireSlotImage, sweepExpiredSlotImages } from '@/lib/publisher/slot-media-sweep';
 
 const SLOT_MEDIA_SWEEP_LIMIT = 50;
 
@@ -38,6 +38,11 @@ function fakeClient(rows: Row[], options: { removeErrors?: number; listError?: {
     in: (...args: unknown[]) => (calls.push(['in', args]), selectChain),
     lte: (...args: unknown[]) => (calls.push(['lte', args]), selectChain),
     order: (...args: unknown[]) => (calls.push(['order', args]), selectChain),
+    maybeSingle: async () => {
+      const idFilter = calls.find(([method, args]) => method === 'eq' && args[0] === 'id');
+      const match = rows.find((candidate) => idFilter !== undefined && candidate.id === idFilter[1][1]);
+      return { data: options.listError === undefined ? (match ?? null) : null, error: options.listError ?? null };
+    },
     limit: async (count: number) => {
       calls.push(['limit', [count]]);
       return { data: options.listError === undefined ? rows.slice(0, count) : null, error: options.listError ?? null };
@@ -137,5 +142,49 @@ describe('sweepExpiredSlotImages', () => {
     const { client } = fakeClient([], { listError: { message: 'db down' } });
 
     await expect(sweepExpiredSlotImages(client as never, NOW)).rejects.toThrow('expired slot images could not be listed: db down');
+  });
+});
+
+describe('expireSlotImage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('reads that one slot under the same conditions as the sweep, then removes it the same way', async () => {
+    const { client, calls, remove, updates } = fakeClient([row('s1')]);
+
+    expect(await expireSlotImage(client as never, 's1', NOW)).toBe('removed');
+
+    expect(calls).toEqual(
+      expect.arrayContaining([
+        ['eq', ['media_kind', 'image']],
+        ['in', ['status', ['failed', 'published']]],
+        ['lte', ['media_expires_at', NOW.toISOString()]],
+        ['eq', ['id', 's1']],
+      ]),
+    );
+    expect(remove).toHaveBeenCalledWith([`scheduled-media/${USER}/s1.jpg`]);
+    expect(updates).toEqual([{ media_expires_at: null }]);
+  });
+
+  it('does nothing for a slot that is not expired, not an image, retried or gone', async () => {
+    const { client, remove, updates } = fakeClient([]);
+
+    expect(await expireSlotImage(client as never, 's1', NOW)).toBe('not_expired');
+    expect(remove).not.toHaveBeenCalled();
+    expect(updates).toEqual([]);
+  });
+
+  it('answers failed when the image cannot be removed, so the alarm is retried', async () => {
+    const { client, updates } = fakeClient([row('s1')], { removeErrors: 2 });
+
+    expect(await expireSlotImage(client as never, 's1', NOW)).toBe('failed');
+    expect(updates).toEqual([]);
+  });
+
+  it('throws when the slot cannot be read', async () => {
+    const { client } = fakeClient([row('s1')], { listError: { message: 'db down' } });
+
+    await expect(expireSlotImage(client as never, 's1', NOW)).rejects.toThrow('expired slot image could not be read: db down');
   });
 });

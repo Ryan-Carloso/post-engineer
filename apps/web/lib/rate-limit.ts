@@ -1,7 +1,9 @@
 import 'server-only';
 
 import { NextResponse } from 'next/server';
+import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { clientBucket } from '@/lib/rate-limit-ip';
+import { sharedRateLimitHit, type RateLimitDecision } from '@/lib/rate-limit-shared';
 
 export interface RateLimitProfile {
   name: string;
@@ -118,7 +120,7 @@ function makeRoom(store: Map<string, WindowCounter>, now: number): void {
   }
 }
 
-function hit(key: string, profile: RateLimitProfile, now: number): { allowed: boolean; remaining: number; retryAfterSeconds: number } {
+function hit(key: string, profile: RateLimitProfile, now: number): RateLimitDecision {
   const store = rateLimitStore();
   const existing = store.get(key);
   store.delete(key);
@@ -169,7 +171,11 @@ export async function applyRateLimit(
   identifier?: string
 ): Promise<NextResponse | null> {
   const id = identifier ?? clientBucket(getClientIp(request));
-  const result = hit(`${profile.name}:${id}`, profile, Date.now());
+  const key = `${profile.name}:${id}`;
+  const now = Date.now();
+  const result = isWakeupDispatch()
+    ? await sharedRateLimitHit(key, profile, now, () => hit(key, profile, now))
+    : hit(key, profile, now);
 
   if (!result.allowed) {
     return NextResponse.json(

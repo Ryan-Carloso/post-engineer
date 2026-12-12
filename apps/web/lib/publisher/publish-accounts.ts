@@ -1,31 +1,25 @@
-import { META_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
-import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
-import { appendFirstComment } from '@/lib/first-comment/form-field';
-import { logger } from '@/lib/logger';
-import type { PublishContentInput, PublishContentRejected, PublishContentResult } from '@/lib/upload/publish-content';
-import { targetsFromResults } from '@/lib/publisher/account-results';
-import { MAX_PUBLISH_ATTEMPTS, PUBLISH_CALL_TIMEOUT_MS } from '@/lib/publisher/constants';
-import {
-  blankOutcome,
-  exhaustOutcome,
-  failOutcome,
-  indexOutcomes,
-  isDue,
-  isTerminal,
-  leaseIso,
-  outcomeKey,
-  priorAttempts,
-  publishOutcome,
-  upsertOutcome,
-} from '@/lib/publisher/outcomes';
-import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
-import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
+import type { NativeNetwork } from '@/lib/native/types';
+import { runNativeEvents } from '@/lib/publisher/native-events';
+import { indexOutcomes, outcomeKey } from '@/lib/publisher/outcomes';
+import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
+import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
-import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
+import type { PublishContentInput, PublishContentResult } from '@/lib/upload/publish-content';
+import { slotPublishScopeKey } from '@/lib/upload/ledger-contract';
+import type { RenewLedger } from '@/lib/publisher/round-ledger';
+import {
+  maxAttemptsOf,
+  providerOrder,
+  runProviderRound,
+  URL_INGEST_PROVIDERS,
+  type ProviderRound,
+} from '@/lib/publisher/provider-round';
+
+export { URL_INGEST_PROVIDERS };
 
 export type PublishFn = (input: PublishContentInput) => Promise<PublishContentResult>;
 
-type PersistOutcomes = (outcomes: AccountOutcome[], fields: Record<string, unknown>) => Promise<void>;
+export type PersistOutcomes = (outcomes: AccountOutcome[], fields: Record<string, unknown>) => Promise<void>;
 
 export interface StoredMediaRef {
   bucket: 'videos' | 'uploads';
@@ -39,8 +33,6 @@ export interface SlotMedia {
   storageRef?: StoredMediaRef;
 }
 
-export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
-
 export interface ProviderFailure {
   provider: string;
   status: number | null;
@@ -49,6 +41,7 @@ export interface ProviderFailure {
 
 export interface AccountPublishResult {
   outcomes: AccountOutcome[];
+  expired: boolean;
   publishedProviders: string[];
   failedProviders: string[];
   nonUserFailedProviders: string[];
@@ -56,6 +49,7 @@ export interface AccountPublishResult {
   maxAttempts: number;
   anyRetrying: boolean;
   anyPublished: boolean;
+  budgetExhausted: boolean;
   newUserNotices: string[];
   providerFailures: ProviderFailure[];
   failureReason: string;
@@ -71,61 +65,22 @@ export interface PublishAccountsInput {
   persistOutcomes: PersistOutcomes;
   clock: () => Date;
   logId: string;
+  leaseSeconds: number;
+  wait?: PublishWait;
+  native?: NativePublisherDeps;
+  syncAlarm?: () => Promise<unknown>;
+  renewLedger?: RenewLedger;
 }
 
-function accountIdsFor(provider: string, slot: PublishSlot): string[] {
-  const ids = isSocialProvider(provider) ? slot.schedule.accountIds[provider] : [];
-  return ids.length > 0 ? ids : [''];
+export interface NativeUploadTarget {
+  network: NativeNetwork;
+  publishAt: Date;
+  slotAt: string | null;
 }
 
-function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
-  const form = new FormData();
-  for (const [name, value] of plan.fields) form.append(name, value);
-  appendFirstComment(form, plan.provider, firstComment);
-  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
-    form.append('storedMediaPath', media.storageRef.path);
-    form.append('storedMediaBucket', media.storageRef.bucket);
-    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
-  } else {
-    if (media.bytes === null) {
-      throw new Error(`media bytes are required to publish to ${plan.provider}`);
-    }
-    const fileField = plan.provider === 'instagram' ? 'file' : 'video';
-    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
-  }
-  if (plan.provider === 'youtube' && thumbnail !== null) {
-    if (thumbnail.bytes === null) {
-      throw new Error('thumbnail bytes are required to publish to youtube');
-    }
-    form.append(THUMBNAIL_FIELD, new File([thumbnail.bytes], thumbnail.name, { type: thumbnail.contentType }));
-  }
-  return form;
-}
-
-function timedOut(): PublishContentRejected {
-  const error = `publish timed out after ${Math.round(PUBLISH_CALL_TIMEOUT_MS / 60_000)} minutes`;
-  return { ok: false, status: 504, errorCode: 'transient', error, cause: new Error(error) };
-}
-
-async function publishWithTimeout(publish: PublishFn, input: PublishContentInput): Promise<PublishContentResult> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const deadline = new Promise<PublishContentResult>((resolve) => {
-    timer = setTimeout(() => resolve(timedOut()), PUBLISH_CALL_TIMEOUT_MS);
-  });
-  try {
-    return await Promise.race([publish(input), deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
-  const warnings = outcome.warnings ?? [];
-  if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
-}
-
-function maxAttemptsOf(outcomes: AccountOutcome[]): number {
-  return outcomes.reduce((max, item) => Math.max(max, attemptsOf(item)), 0);
+export interface PublishWait {
+  signal: AbortSignal;
+  deadline: Date;
 }
 
 function summarize(
@@ -162,16 +117,27 @@ function summarize(
   else if (result.anyRetrying) result.failureReason = `some accounts still retrying: ${names}${detail}`;
 }
 
+async function nativeExpired(input: PublishAccountsInput, persistOutcomes: PersistOutcomes): Promise<boolean> {
+  if (input.native === undefined) return false;
+  const events = await runNativeEvents({
+    slot: input.slot,
+    deps: input.native,
+    now: input.clock(),
+    persist: (fields) => persistOutcomes(input.slot.outcomes, fields),
+  });
+  return events === 'expired';
+}
+
 export async function publishSlotAccounts(input: PublishAccountsInput): Promise<AccountPublishResult> {
   const { slot, media, title, description, publish, persistOutcomes, clock, logId } = input;
   const thumbnail = input.thumbnail ?? { media: null, unavailable: false };
   const outcomes = slot.outcomes;
-  const legacySlot = outcomes.length === 0;
   const indexed = indexOutcomes(outcomes);
   const alreadyUser = new Set<string>();
   for (const [key, outcome] of indexed) if (outcome.requiresUser) alreadyUser.add(key);
   const result: AccountPublishResult = {
     outcomes,
+    expired: false,
     publishedProviders: [],
     failedProviders: [],
     nonUserFailedProviders: [],
@@ -179,6 +145,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     maxAttempts: 0,
     anyRetrying: false,
     anyPublished: false,
+    budgetExhausted: false,
     newUserNotices: [],
     providerFailures: [],
     failureReason: '',
@@ -187,106 +154,40 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     if (result.firstError === '') result.firstError = message;
   };
 
-  const published = new Set(
-    outcomes.filter((item) => item.status === 'published').map((item) => `${item.provider}\u0000${item.accountId}`),
-  );
-  for (const provider of slot.schedule.providers) {
-    const key = (accountId: string) => outcomeKey(provider, accountId, media.name);
-    const pending = accountIdsFor(provider, slot).filter(
-      (accountId) =>
-        !published.has(`${provider}\u0000${accountId}`) &&
-        !isTerminal(indexed.get(key(accountId))) &&
-        isDue(indexed.get(key(accountId)), clock()),
-    );
-    if (pending.length === 0) continue;
+  const round: ProviderRound = {
+    slot,
+    media,
+    title,
+    description,
+    thumbnail,
+    publish,
+    persistOutcomes,
+    clock,
+    logId,
+    scopeKey: slotPublishScopeKey(slot.id, media.name),
+    leaseSeconds: input.leaseSeconds,
+    indexed,
+    legacySlot: outcomes.length === 0,
+    published: new Set(
+      outcomes.filter((item) => item.status === 'published').map((item) => `${item.provider}\u0000${item.accountId}`),
+    ),
+    result,
+    noteError,
+    ...(input.wait === undefined ? {} : { wait: input.wait }),
+    ...(input.native === undefined ? {} : { native: input.native }),
+    ...(input.syncAlarm === undefined ? {} : { syncAlarm: input.syncAlarm }),
+    ...(input.renewLedger === undefined ? {} : { renewLedger: input.renewLedger }),
+  };
 
-    const started: AccountOutcome[] = [];
-    for (const accountId of pending) {
-      const prior = indexed.get(key(accountId));
-      if (prior !== undefined && prior.status === 'retrying' && attemptsOf(prior) >= MAX_PUBLISH_ATTEMPTS) {
-        exhaustOutcome(prior);
-        upsertOutcome(outcomes, prior);
-        continue;
-      }
-      const attempt = priorAttempts(prior, slot.attempts, legacySlot) + 1;
-      const outcome = blankOutcome(provider, accountId, media.name, attempt);
-      if (prior !== undefined && prior.inProgressWaitSeconds !== undefined) {
-        outcome.inProgressWaitSeconds = prior.inProgressWaitSeconds;
-      }
-      upsertOutcome(outcomes, outcome);
-      indexed.set(key(accountId), outcome);
-      started.push(outcome);
-    }
-    if (started.length === 0) continue;
+  if (await nativeExpired(input, persistOutcomes)) {
+    result.expired = true;
+    summarize(result, alreadyUser);
+    return result;
+  }
 
-    await persistOutcomes(outcomes, {
-      status: 'publishing',
-      publish_attempts: maxAttemptsOf(outcomes),
-      publish_not_before: leaseIso(clock()),
-    });
-
-    const startedIds = started.map((item) => item.accountId);
-    let plan: ProviderPlan;
-    try {
-      plan = buildProviderPlan(provider, title, slot.schedule, description, startedIds, {
-        tags: slot.youtubeTags,
-        privacy: slot.youtubePrivacy,
-      });
-    } catch (error) {
-      if (!(error instanceof PublishPlanError)) throw error;
-      for (const outcome of started) failOutcome(outcome, error.message, 'publish_rejected', clock());
-      noteError(error.message);
-      await persistOutcomes(outcomes, { publish_attempts: maxAttemptsOf(outcomes) });
-      continue;
-    }
-
-    const form = buildForm(plan, media, slot.firstComment, thumbnail.media);
-    let publishResult: PublishContentResult;
-    try {
-      publishResult = await publishWithTimeout(publish, {
-        provider: plan.provider,
-        userId: slot.userId ?? slot.schedule.userId ?? '',
-        formData: form,
-        scopeKeyRaw: `slot:${slot.id}:video:${media.name}`,
-        logId,
-        startTime: Date.now(),
-      });
-    } catch (error) {
-      const message = errorMessageOf(error);
-      for (const outcome of started) failOutcome(outcome, message, null, clock());
-      result.providerFailures.push({ provider, status: null, message });
-      noteError(message);
-      logger.error('[publisher] publish call threw', error, { slotId: slot.id, provider });
-      await persistOutcomes(outcomes, { publish_attempts: maxAttemptsOf(outcomes) });
-      continue;
-    }
-
-    if (!publishResult.ok) {
-      for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
-      result.providerFailures.push({ provider, status: publishResult.status, message: publishResult.error });
-      noteError(publishResult.error);
-      logger.warn('[publisher] provider publish rejected', {
-        slotId: slot.id,
-        provider,
-        status: publishResult.status,
-        reason: diagnosticOf(publishResult.cause),
-      });
-    } else {
-      const targets = targetsFromResults(startedIds, publishResult.response.results);
-      for (const outcome of started) {
-        const target = targets.get(outcome.accountId);
-        if (target !== undefined && target.kind === 'published') {
-          publishOutcome(outcome, target.source);
-          if (provider === 'youtube' && thumbnail.unavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
-          continue;
-        }
-        const source = target === undefined ? {} : target.source;
-        const message = typeof source.error === 'string' && source.error !== '' ? source.error : 'publish reported account failure';
-        const code = typeof source.errorCode === 'string' ? source.errorCode : null;
-        failOutcome(outcome, message, code, clock());
-      }
-    }
-    await persistOutcomes(outcomes, { publish_attempts: maxAttemptsOf(outcomes) });
+  for (const provider of providerOrder(slot.schedule.providers, input.wait !== undefined)) {
+    await runProviderRound(round, provider);
+    if (result.budgetExhausted) break;
   }
 
   summarize(result, alreadyUser);

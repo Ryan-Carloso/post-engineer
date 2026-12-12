@@ -1,6 +1,7 @@
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { ThumbnailWarningCode } from '@/lib/contracts/thumbnail';
 import type { SocialProvider } from '@/lib/types';
+import type { PendingRemote } from '@/lib/upload/remote-work';
 
 type PublishWarningCode = FirstCommentWarningCode | ThumbnailWarningCode;
 
@@ -16,6 +17,7 @@ export interface ContentUploadAccountResult {
   error?: string;
   errorCode?: string;
   warnings?: PublishWarningCode[];
+  pendingRemote?: PendingRemote;
 }
 
 interface ContentUploadSuccess {

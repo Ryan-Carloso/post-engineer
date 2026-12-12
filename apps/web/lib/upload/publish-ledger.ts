@@ -1,12 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { PUBLISH_ACCOUNT_FIELDS } from '@/lib/contracts/providers';
+import { WAKEUP_ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { accountFailure } from '@/lib/upload/account-error';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
+import type { LedgerClaimIntents } from '@/lib/upload/ledger-contract';
+import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+
+export type { LedgerClaimIntents, LedgerGranted } from '@/lib/upload/ledger-contract';
 
 export const PUBLISH_LEDGER_LEASE_SECONDS = 30 * 60;
 
@@ -16,7 +22,7 @@ export const PUBLISH_UNKNOWN_CODE = 'publish_unknown';
 
 export const PUBLISH_LEDGER_STATUSES = ['in_progress', 'published', 'failed', 'unknown'] as const;
 
-type PublishLedgerOutcome = 'claimed' | 'published' | 'in_progress' | 'unknown';
+type PublishLedgerOutcome = 'claimed' | 'published' | 'in_progress' | 'unknown' | 'orphaned';
 
 export interface PublishLedgerClaim {
   outcome: PublishLedgerOutcome;
@@ -26,6 +32,10 @@ export interface PublishLedgerClaim {
 
 export function publishLedgerKey(scopeKey: string, provider: string, accountId: string): string {
   return `publish:${scopeKey}:${provider}:${accountId}`;
+}
+
+export function publishLedgerClaimLeaseSeconds(env: NodeJS.ProcessEnv = process.env): number {
+  return isWakeupDispatch(env) ? WAKEUP_ATTEMPT_LEASE_SECONDS : PUBLISH_LEDGER_LEASE_SECONDS;
 }
 
 const SCOPE_KEY_PATTERN = /^(slot:[^:\s]+:video:.+|direct:.+)$/;
@@ -49,6 +59,8 @@ export interface ClaimPublishAttemptInput {
   provider: string;
   accountId: string;
   userId: string;
+  previousToken?: string;
+  reclaim?: boolean;
 }
 
 export async function claimPublishAttempt(
@@ -61,8 +73,10 @@ export async function claimPublishAttempt(
     p_provider: input.provider,
     p_account_id: input.accountId,
     p_user_id: input.userId,
-    p_lease_seconds: PUBLISH_LEDGER_LEASE_SECONDS,
+    p_lease_seconds: publishLedgerClaimLeaseSeconds(),
     p_token: token,
+    p_previous_token: input.previousToken ?? null,
+    p_reclaim: input.reclaim === true,
   });
   if (error) throw new Error(`claim_publish_ledger failed: ${error.message}`);
   if (!isRecord(data)) throw new Error('claim_publish_ledger returned no result');
@@ -72,6 +86,7 @@ export async function claimPublishAttempt(
     return { outcome, claimToken: null, result: toAccountResult(data.result, input.accountId) };
   }
   if (outcome === 'unknown') return { outcome, claimToken: null, result: null };
+  if (outcome === 'orphaned') return { outcome, claimToken: null, result: null };
   if (outcome === 'in_progress') return { outcome, claimToken: null, result: null };
   if (outcome === 'forbidden') {
     throw new Error('claim_publish_ledger returned forbidden: scope key belongs to another user');
@@ -222,6 +237,7 @@ export async function partitionPublishAccounts(
   provider: SocialProvider,
   userId: string,
   formData: FormData,
+  intents: LedgerClaimIntents,
 ): Promise<PublishLedgerPartition> {
   const field = PUBLISH_ACCOUNT_FIELDS[provider];
   const accountIds = getAccountIdsFromFormData(formData, field);
@@ -231,12 +247,20 @@ export async function partitionPublishAccounts(
   const unknown: ContentUploadAccountResult[] = [];
   try {
     for (const accountId of accountIds) {
-      const claim = await claimPublishAttempt(supabase, { scopeKey, provider, accountId, userId });
+      const intent = intents[accountId];
+      const claim = await claimPublishAttempt(supabase, {
+        scopeKey,
+        provider,
+        accountId,
+        userId,
+        ...(intent?.previousToken === undefined ? {} : { previousToken: intent.previousToken }),
+        ...(intent?.reclaim === true ? { reclaim: true } : {}),
+      });
       if (claim.outcome === 'claimed' && claim.claimToken !== null) {
         granted.push({ accountId, claimToken: claim.claimToken });
       } else if (claim.outcome === 'published' && claim.result !== null) {
         replayed.push(claim.result);
-      } else if (claim.outcome === 'unknown') {
+      } else if (claim.outcome === 'unknown' || claim.outcome === 'orphaned') {
         unknown.push(publishUnknownResult(accountId));
       } else {
         waiting.push(publishInProgressResult(accountId));
@@ -275,10 +299,16 @@ function isAccountResult(value: unknown): value is ContentUploadAccountResult {
   );
 }
 
+function parkedHop(result: ContentUploadAccountResult, parked: ReadonlySet<string>): boolean {
+  if (parked.has(result.accountId)) return true;
+  return result.success === false && result.errorCode === PUBLISH_PROCESSING_CODE;
+}
+
 export async function recordPartitionResults(
   supabase: SupabaseClient,
   partition: PublishLedgerPartition,
   results: unknown,
+  parked: ReadonlySet<string>,
 ): Promise<string[]> {
   if (!Array.isArray(results)) return [];
   const byAccount = new Map<string, ContentUploadAccountResult>();
@@ -289,6 +319,7 @@ export async function recordPartitionResults(
   for (const granted of partition.granted) {
     const result = byAccount.get(granted.accountId);
     if (result === undefined) continue;
+    if (parkedHop(result, parked)) continue;
     const recorded = await recordPublishAttempt(supabase, {
       scopeKey: partition.scopeKey,
       provider: partition.provider,

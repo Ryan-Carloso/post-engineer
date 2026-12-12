@@ -9,7 +9,7 @@ vi.mock('@/lib/logger', () => ({
 }));
 
 import {
-  METRICS_NONE, METRICS_ROW_LIMIT, METRICS_WINDOW_START_HOURS, METRICS_WINDOW_WIDTH_HOURS, metricsWindowRange,
+  METRICS_NONE, METRICS_ROW_LIMIT, METRICS_WINDOWS, METRICS_WINDOW_START_HOURS, METRICS_WINDOW_WIDTH_HOURS, metricsWindowRange,
   type MetricsQuery, type MetricsRowView,
 } from '../metrics-query';
 import { computeCoverage, fetchCoverage, type CoveragePostInput } from '../metrics-coverage';
@@ -31,7 +31,7 @@ function post(overrides: Partial<CoveragePostInput> = {}): CoveragePostInput {
   return {
     id: 'post-1',
     personaId: PERSONA,
-    publishedAt: '2026-10-21T12:00:00.000Z',
+    publishedAt: '2026-10-19T12:00:00.000Z',
     outcomes: [YT_OUTCOME],
     ...overrides,
   };
@@ -42,15 +42,15 @@ const PUBLISHED_AT = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString(
 function row(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
   return {
     postId: 'post-1', personaId: PERSONA, provider: 'youtube', accountId: 'yt', externalId: 'abc123',
-    publishedAt: PUBLISHED_AT, views: 100, likes: null, comments: null, saves: null, collectedAt: '2026-10-21T12:00:00.000Z',
+    publishedAt: PUBLISHED_AT, views: 100, likes: null, comments: null, saves: null, collectedAt: '2026-10-19T12:00:00.000Z',
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
+    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
     ...overrides,
   };
 }
 
 function query(overrides: Partial<MetricsQuery> = {}): MetricsQuery {
-  return { window: '24h', personaId: null, accountId: null, provider: null, ...overrides };
+  return { window: '3d', personaId: null, accountId: null, provider: null, ...overrides };
 }
 
 function compute(
@@ -67,32 +67,32 @@ function compute(
 }
 
 describe('metricsWindowRange', () => {
-  it('opens start_hours after publish and closes 24h later (migration 025 bounds)', () => {
-    const range = metricsWindowRange('24h', new Date('2026-10-20T12:00:00.000Z'));
-    expect(range.opensAt.toISOString()).toBe('2026-10-21T12:00:00.000Z');
-    expect(range.closesAt.toISOString()).toBe('2026-10-22T12:00:00.000Z');
+  it('opens start_hours after publish and closes 72h later (migration 119 bounds)', () => {
+    const range = metricsWindowRange('3d', new Date('2026-10-19T12:00:00.000Z'));
+    expect(range.opensAt.toISOString()).toBe('2026-10-22T12:00:00.000Z');
+    expect(range.closesAt.toISOString()).toBe('2026-10-25T12:00:00.000Z');
     const week = metricsWindowRange('7d', new Date('2026-10-14T12:00:00.000Z'));
     expect(week.opensAt.toISOString()).toBe('2026-10-21T12:00:00.000Z');
-    expect(week.closesAt.toISOString()).toBe('2026-10-22T12:00:00.000Z');
+    expect(week.closesAt.toISOString()).toBe('2026-10-24T12:00:00.000Z');
     const month = metricsWindowRange('28d', new Date('2026-09-24T12:00:00.000Z'));
     expect(month.opensAt.toISOString()).toBe('2026-10-22T12:00:00.000Z');
-    expect(month.closesAt.toISOString()).toBe('2026-10-23T12:00:00.000Z');
+    expect(month.closesAt.toISOString()).toBe('2026-10-25T12:00:00.000Z');
   });
 });
 
-describe('metrics window hours (migrations 025/039)', () => {
+describe('metrics window hours (migration 119)', () => {
   it('matches the due SQL values the collector and coverage share', () => {
     const sql = readFileSync(
-      join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '039_post-metrics-retention.sql'),
+      join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '119_metrics-live-and-alarm.sql'),
       'utf8',
     );
     const fn = sql.slice(sql.indexOf('create or replace function public.find_post_metrics_due'));
-    const values = (Object.entries(METRICS_WINDOW_START_HOURS) as Array<[string, number]>)
-      .map(([window, hours]) => `('${window}', ${hours})`)
+    const values = METRICS_WINDOWS
+      .map((window) => `('${window}', ${METRICS_WINDOW_START_HOURS[window]})`)
       .join(', ');
     expect(fn).toContain(`values ${values}`);
-    expect(fn).toContain('make_interval(hours => w.start_hours + 24)');
-    expect(METRICS_WINDOW_WIDTH_HOURS).toBe(24);
+    expect(fn).toContain(`make_interval(hours => w.start_hours + ${METRICS_WINDOW_WIDTH_HOURS})`);
+    expect(METRICS_WINDOW_WIDTH_HOURS).toBe(72);
   });
 });
 
@@ -109,28 +109,28 @@ describe('computeCoverage', () => {
       accountId: 'yt',
       externalId: 'abc123',
       reason: 'retrying',
-      publishedAt: '2026-10-21T12:00:00.000Z',
+      publishedAt: '2026-10-19T12:00:00.000Z',
       windowOpensAt: '2026-10-22T12:00:00.000Z',
-      windowClosesAt: '2026-10-23T12:00:00.000Z',
+      windowClosesAt: '2026-10-25T12:00:00.000Z',
     }]);
   });
 
   it('lists a target as pending while its window has not opened yet', () => {
-    const { items } = compute({ posts: [post({ publishedAt: '2026-10-21T13:00:00.000Z' })] });
+    const { items } = compute({ posts: [post({ publishedAt: '2026-10-19T13:00:00.000Z' })] });
     expect(items).toHaveLength(1);
     expect(items[0]?.reason).toBe('pending');
     expect(items[0]?.windowOpensAt).toBe('2026-10-22T13:00:00.000Z');
   });
 
   it('lists a closed-window missing target as missed when the post is not done', () => {
-    const { items } = compute({ posts: [post({ publishedAt: '2026-10-20T12:00:00.000Z' })] });
+    const { items } = compute({ posts: [post({ publishedAt: '2026-10-16T12:00:00.000Z' })] });
     expect(items).toHaveLength(1);
     expect(items[0]?.reason).toBe('missed');
   });
 
   it('lists a closed-window missing target as no-target when the post is done', () => {
     const { items } = compute({
-      posts: [post({ publishedAt: '2026-10-20T12:00:00.000Z' })],
+      posts: [post({ publishedAt: '2026-10-16T12:00:00.000Z' })],
       donePostIds: new Set(['post-1']),
     });
     expect(items).toHaveLength(1);
@@ -241,10 +241,10 @@ describe('computeCoverage', () => {
   it('counts collected, waiting, missed, no-target and publish-failed per network', () => {
     const posts = [
       post({ id: 'collected', outcomes: [YT_OUTCOME] }),
-      post({ id: 'pending', publishedAt: '2026-10-21T13:00:00.000Z', outcomes: [YT_OUTCOME] }),
+      post({ id: 'pending', publishedAt: '2026-10-19T13:00:00.000Z', outcomes: [YT_OUTCOME] }),
       post({ id: 'retrying', outcomes: [IG_OUTCOME] }),
-      post({ id: 'missed', publishedAt: '2026-10-20T12:00:00.000Z', outcomes: [IG_OUTCOME] }),
-      post({ id: 'done', publishedAt: '2026-10-20T12:00:00.000Z', outcomes: [THREADS_OUTCOME] }),
+      post({ id: 'missed', publishedAt: '2026-10-16T12:00:00.000Z', outcomes: [IG_OUTCOME] }),
+      post({ id: 'done', publishedAt: '2026-10-16T12:00:00.000Z', outcomes: [THREADS_OUTCOME] }),
       post({ id: 'failed', outcomes: [IG_FAILED_OUTCOME] }),
     ];
     const { items, networks } = compute({
@@ -297,15 +297,15 @@ describe('computeCoverage', () => {
     expect(unknownProviders).toEqual(['tiktok']);
   });
 
-  it('skips posts older than the 29-day lookback', () => {
-    const { items } = compute({ posts: [post({ publishedAt: '2026-09-22T12:00:00.000Z' })] });
+  it('skips posts older than the 31-day lookback', () => {
+    const { items } = compute({ posts: [post({ publishedAt: '2026-09-20T12:00:00.000Z' })] });
     expect(items).toEqual([]);
   });
 
   it('caps items at the row limit, newest first, and flags truncation', () => {
     const posts = Array.from({ length: METRICS_ROW_LIMIT + 1 }, (_, index) => post({
       id: `post-${index}`,
-      publishedAt: '2026-10-21T12:00:00.000Z',
+      publishedAt: '2026-10-19T12:00:00.000Z',
     }));
     const { items, networks, truncated } = compute({ posts });
     expect(items).toHaveLength(METRICS_ROW_LIMIT);
@@ -339,7 +339,7 @@ describe('fetchCoverage', () => {
   function postRecord(overrides: Record<string, unknown> = {}): Record<string, unknown> {
     return {
       id: 'post-1', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-      published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+      published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
       ...overrides,
     };
   }
@@ -349,7 +349,7 @@ describe('fetchCoverage', () => {
       scheduled_posts: {
         data: [{
           id: 'post-1', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME],
+          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME, IG_FAILED_OUTCOME],
         }],
         error: null,
       },
@@ -365,8 +365,8 @@ describe('fetchCoverage', () => {
     expect(from).toHaveBeenCalledWith('post_metrics');
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['user_id', 'user-1'] });
     expect(calls).toContainEqual({ table: 'scheduled_posts', method: 'eq', args: ['status', 'published'] });
-    expect(calls).toContainEqual({ table: 'post_metrics_done', method: 'eq', args: ['metrics_window', '24h'] });
-    expect(calls).toContainEqual({ table: 'post_metrics', method: 'eq', args: ['metrics_window', '24h'] });
+    expect(calls).toContainEqual({ table: 'post_metrics_done', method: 'eq', args: ['metrics_window', '3d'] });
+    expect(calls).toContainEqual({ table: 'post_metrics', method: 'eq', args: ['metrics_window', '3d'] });
     expect(truncated).toBe(false);
     expect(items).toEqual([
       expect.objectContaining({ provider: 'youtube', reason: 'retrying', personaId: PERSONA }),
@@ -379,7 +379,7 @@ describe('fetchCoverage', () => {
       scheduled_posts: {
         data: [{
           id: 'post-1', schedule_id: 'sched-gone', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
         }],
         error: null,
       },
@@ -397,11 +397,11 @@ describe('fetchCoverage', () => {
         data: [
           {
             id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
           },
           {
             id: 'post-other', schedule_id: 'sched-other', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
           },
         ],
         error: null,
@@ -429,11 +429,11 @@ describe('fetchCoverage', () => {
         data: [
           {
             id: 'post-own', schedule_id: 'sched-own', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
           },
           {
             id: 'post-orphan', schedule_id: 'sched-gone', user_id: 'user-1', status: 'published',
-            published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+            published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
           },
         ],
         error: null,
@@ -451,7 +451,7 @@ describe('fetchCoverage', () => {
       scheduled_posts: {
         data: [{
           id: 'post-1', schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
         }],
         error: null,
       },
@@ -540,7 +540,7 @@ describe('fetchCoverage', () => {
     expect(noPersonaItems[0]?.personaId).toBeNull();
 
     const noDone = fakeClient({
-      scheduled_posts: { data: [postRecord({ published_at: '2026-10-20T12:00:00.000Z' })], error: null },
+      scheduled_posts: { data: [postRecord({ published_at: '2026-10-16T12:00:00.000Z' })], error: null },
       schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
       post_metrics_done: { data: 'junk', error: null },
       post_metrics: { data: [], error: null },
@@ -609,7 +609,7 @@ describe('fetchCoverage', () => {
       scheduled_posts: {
         data: [{
           schedule_id: 'sched-1', user_id: 'user-1', status: 'published',
-          published_at: '2026-10-21T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
+          published_at: '2026-10-19T12:00:00.000Z', publish_outcomes: [YT_OUTCOME],
         }],
         error: null,
       },
@@ -627,7 +627,7 @@ describe('fetchCoverage', () => {
 
   it('reads a done mark as no-target for a closed window', async () => {
     const { client } = fakeClient({
-      scheduled_posts: { data: [postRecord({ published_at: '2026-10-20T12:00:00.000Z' })], error: null },
+      scheduled_posts: { data: [postRecord({ published_at: '2026-10-16T12:00:00.000Z' })], error: null },
       schedules: { data: [{ id: 'sched-1', persona_id: PERSONA }], error: null },
       post_metrics_done: { data: [{ post_id: 'post-1' }, { post_id: 123 }], error: null },
       post_metrics: { data: [], error: null },
@@ -674,7 +674,7 @@ describe('fetchCoverage', () => {
     expect(items[0]).toMatchObject({ provider: 'youtube', externalId: 'abc123', reason: 'retrying' });
     expect(logger.warn).toHaveBeenCalledWith(
       '[metrics-coverage] rows read hit its cap; coverage may overstate missing snapshots',
-      { userId: 'user-1', window: '24h' },
+      { userId: 'user-1', window: '3d' },
     );
   });
 

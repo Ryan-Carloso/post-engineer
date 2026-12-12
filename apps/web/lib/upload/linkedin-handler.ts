@@ -2,13 +2,12 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import {
   LINKEDIN_VIDEO_MAX_BYTES,
-  initializeLinkedInVideoUpload,
-  uploadLinkedInVideoParts,
-  finalizeLinkedInVideoUpload,
   createLinkedInMemberPost,
   createLinkedInOrganizationPost,
   uploadLinkedInImage,
 } from '@/lib/linkedin';
+import { uploadToCompletion } from '@/lib/upload/resumable/driver';
+import { createLinkedInResumableUpload } from '@/lib/upload/resumable/linkedin';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import { postLinkedInFirstComment } from '@/lib/first-comment/linkedin';
 import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
@@ -36,6 +35,7 @@ export interface LinkedinUploadResponse {
 export async function handleLinkedinUpload(
   formData: FormData,
   ownerUserId: string,
+  signal?: AbortSignal,
 ): Promise<LinkedinUploadResponse> {
   const accountIds = getAccountIdsFromFormData(formData, 'linkedinAccountIds');
   const firstComment = readFirstCommentField(formData);
@@ -89,17 +89,15 @@ export async function handleLinkedinUpload(
       const ownerUrn = isOrganization ? accountId : `urn:li:person:${accountId}`;
       let mediaUrn: string;
       if (isImage) {
-        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer);
+        mediaUrn = await uploadLinkedInImage(accessToken, ownerUrn, buffer, signal);
       } else {
-        const upload = await initializeLinkedInVideoUpload(accessToken, ownerUrn, buffer.length, rawFile.type || 'video/mp4');
-        await uploadLinkedInVideoParts(accessToken, upload.uploadInstructions, [buffer]);
-        await finalizeLinkedInVideoUpload(accessToken, upload.video, upload.uploadToken);
-        mediaUrn = upload.video;
+        const upload = createLinkedInResumableUpload({ accessToken, ownerUrn, contentType: rawFile.type || 'video/mp4' });
+        mediaUrn = (await uploadToCompletion(upload, buffer, signal)).video;
       }
 
       const postId = isOrganization
-        ? await createLinkedInOrganizationPost(accessToken, accountId, mediaUrn, captionRaw.trim())
-        : await createLinkedInMemberPost(accessToken, accountId, mediaUrn, captionRaw.trim());
+        ? await createLinkedInOrganizationPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal)
+        : await createLinkedInMemberPost(accessToken, accountId, mediaUrn, captionRaw.trim(), signal);
 
       await touchSocialAccount(supabase, ownerUserId, 'linkedin', accountId);
       results.push({
@@ -107,7 +105,7 @@ export async function handleLinkedinUpload(
         success: true,
         postId,
         ...(await attemptFirstComment({ provider: 'linkedin', accountId, text: firstComment.text }, async (text) => {
-          await postLinkedInFirstComment({ accessToken, actorUrn: ownerUrn, postUrn: postId, text });
+          await postLinkedInFirstComment({ accessToken, actorUrn: ownerUrn, postUrn: postId, text, signal });
           return 'posted';
         })),
       });

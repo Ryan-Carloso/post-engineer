@@ -83,10 +83,10 @@ describe('GET /api/experiments', () => {
   });
 
   it('rejects an unknown window and an unknown parameter with 400 before any read', async () => {
-    const badWindow = await get('?window=30d');
+    const badWindow = await get('?window=24h');
     const unknown = await get('?persona=x');
     expect(badWindow.status).toBe(400);
-    expect(await badWindow.json()).toMatchObject({ code: 'VALIDATION_FAILED', error: 'window must be one of 24h, 7d, 28d.' });
+    expect(await badWindow.json()).toMatchObject({ code: 'VALIDATION_FAILED', error: 'window must be one of 3d, 7d, 28d.' });
     expect(unknown.status).toBe(400);
     expect(await unknown.json()).toMatchObject({ error: 'Unknown query parameter.' });
     expect(readPromptComparison).not.toHaveBeenCalled();

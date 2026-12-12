@@ -1,4 +1,5 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
+import { redactUploadSessionUrls } from '@/lib/scrub';
 import { isUserAccountErrorCode, type UserAccountErrorCode } from '@/lib/upload/account-error-codes';
 
 type PublishUserNoticeCode = UserAccountErrorCode | TerminalUserActionCode;
@@ -62,7 +63,7 @@ export function noticesFromOutcomes(raw: unknown): {
     const key = `${provider}:${accountId}:${code}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    const notice = failureNotice(provider, code, textOf(row.notice));
+    const notice = redactUploadSessionUrls(failureNotice(provider, code, textOf(row.notice)));
     if (row.requiresUser === true && isUserActionCode(code)) {
       userNotices.push({ provider, accountId, code, requiresUser: true, notice });
       providerFailures.push({ provider, accountId, code, requiresUser: true, notice });
@@ -75,6 +76,7 @@ export function noticesFromOutcomes(raw: unknown): {
 
 export function presentPublishRow(row: Record<string, unknown>): Record<string, unknown> {
   const { publish_outcomes: outcomes, ...rest } = row;
+  if (typeof rest.error === 'string') rest.error = redactUploadSessionUrls(rest.error);
   const { userNotices, providerFailures } = noticesFromOutcomes(outcomes);
   if (userNotices.length > 0) rest.userNotices = userNotices;
   if (providerFailures.length > 0) rest.providerFailures = providerFailures;

@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { LinkedInError as LinkedinError } from '@/lib/errors';
 export { LinkedInError as LinkedinError } from '@/lib/errors';
 
@@ -130,7 +131,7 @@ export async function fetchLinkedInAdminOrganizations(accessToken: string): Prom
     }));
 }
 
-export interface LinkedinUploadInstruction {
+interface LinkedinUploadInstruction {
   uploadUrl: string;
   firstByte: number;
   lastByte: number;
@@ -141,6 +142,7 @@ export interface LinkedinVideoUpload {
   video: string;
   uploadToken: string;
   uploadInstructions: LinkedinUploadInstruction[];
+  uploadUrlsExpireAt?: number;
 }
 
 export async function initializeLinkedInVideoUpload(
@@ -171,43 +173,17 @@ export async function initializeLinkedInVideoUpload(
   return body.value;
 }
 
-export async function uploadLinkedInVideoParts(
-  accessToken: string,
-  instructions: LinkedinUploadInstruction[],
-  parts: Uint8Array[],
-): Promise<void> {
-  for (let index = 0; index < instructions.length; index += 1) {
-    const instruction = instructions[index];
-    const part = parts[index];
-    if (!part) {
-      throw new LinkedinError(`LINKEDIN_PART_MISSING: part ${instruction.partNumber}`, 400);
-    }
-    const response = await fetch(instruction.uploadUrl, {
-      method: 'PUT',
-      headers: {
-        Authorization: `Bearer ${accessToken}`,
-        'Content-Type': 'application/octet-stream',
-        'Content-Range': `bytes ${instruction.firstByte}-${instruction.lastByte}/${parts.reduce((sum, current) => sum + current.length, 0)}`,
-      },
-      body: new Uint8Array(part),
-      signal: AbortSignal.timeout(LINKEDIN_UPLOAD_TIMEOUT_MS),
-    });
-    if (!response.ok) {
-      throw new LinkedinError(`LINKEDIN_PART_FAILED: part ${instruction.partNumber} status ${response.status}`, response.status);
-    }
-  }
-}
-
 export async function finalizeLinkedInVideoUpload(
   accessToken: string,
   videoUrn: string,
   uploadToken: string,
+  uploadedPartIds: string[],
 ): Promise<void> {
   const response = await fetch(`${LINKEDIN_API}/rest/videos?action=finalizeUpload`, {
     method: 'POST',
     headers: { ...linkedinHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      finalizeUploadRequest: { video: videoUrn, uploadToken },
+      finalizeUploadRequest: { video: videoUrn, uploadToken, uploadedPartIds },
     }),
     signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
   });
@@ -216,12 +192,17 @@ export async function finalizeLinkedInVideoUpload(
   }
 }
 
-export async function uploadLinkedInImage(accessToken: string, ownerUrn: string, bytes: Uint8Array): Promise<string> {
+export async function uploadLinkedInImage(
+  accessToken: string,
+  ownerUrn: string,
+  bytes: Uint8Array,
+  signal?: AbortSignal,
+): Promise<string> {
   const response = await fetch(`${LINKEDIN_API}/rest/images?action=initializeUpload`, {
     method: 'POST',
     headers: { ...linkedinHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify({ initializeUploadRequest: { owner: ownerUrn } }),
-    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
+    signal: withCallSignal(signal, LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     throw new LinkedinError(`LINKEDIN_INIT_FAILED: status ${response.status}`, response.status);
@@ -236,7 +217,7 @@ export async function uploadLinkedInImage(accessToken: string, ownerUrn: string,
     method: 'PUT',
     headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/octet-stream' },
     body: new Uint8Array(bytes),
-    signal: AbortSignal.timeout(LINKEDIN_UPLOAD_TIMEOUT_MS),
+    signal: withCallSignal(signal, LINKEDIN_UPLOAD_TIMEOUT_MS),
   });
   if (!put.ok) {
     throw new LinkedinError(`LINKEDIN_PART_FAILED: image status ${put.status}`, put.status);
@@ -254,12 +235,16 @@ interface PostRequestBody {
   isReshareDisabledByAuthor: boolean;
 }
 
-async function createPost(accessToken: string, requestBody: PostRequestBody): Promise<string> {
+async function createPost(
+  accessToken: string,
+  requestBody: PostRequestBody,
+  signal?: AbortSignal,
+): Promise<string> {
   const response = await fetch(`${LINKEDIN_API}/rest/posts`, {
     method: 'POST',
     headers: { ...linkedinHeaders(accessToken), 'Content-Type': 'application/json' },
     body: JSON.stringify(requestBody),
-    signal: AbortSignal.timeout(LINKEDIN_JSON_TIMEOUT_MS),
+    signal: withCallSignal(signal, LINKEDIN_JSON_TIMEOUT_MS),
   });
   if (!response.ok) {
     const errorBody = (await response.json().catch(() => ({}))) as { message?: string };
@@ -277,6 +262,7 @@ export async function createLinkedInMemberPost(
   memberId: string,
   mediaUrn: string,
   commentary: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   return createPost(accessToken, {
     author: `urn:li:person:${memberId}`,
@@ -290,7 +276,7 @@ export async function createLinkedInMemberPost(
     content: { media: { id: mediaUrn } },
     lifecycleState: 'PUBLISHED',
     isReshareDisabledByAuthor: false,
-  });
+  }, signal);
 }
 
 export async function createLinkedInOrganizationPost(
@@ -298,6 +284,7 @@ export async function createLinkedInOrganizationPost(
   organizationUrn: string,
   mediaUrn: string,
   commentary: string,
+  signal?: AbortSignal,
 ): Promise<string> {
   return createPost(accessToken, {
     author: organizationUrn,
@@ -311,7 +298,7 @@ export async function createLinkedInOrganizationPost(
     content: { media: { id: mediaUrn } },
     lifecycleState: 'PUBLISHED',
     isReshareDisabledByAuthor: false,
-  });
+  }, signal);
 }
 
 export async function getLinkedInSocialActions(accessToken: string, postUrn: string): Promise<unknown> {

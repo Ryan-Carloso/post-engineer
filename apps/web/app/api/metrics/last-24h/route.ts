@@ -27,7 +27,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
 
   try {
-    const result = await fetchLast24h(createSupabaseServiceClient(), auth.userId, parsed.query, new Date(), {
+    const result = await fetchLast24h(createSupabaseServiceClient(), auth.userId, parsed.query, {
       personaIds: isScopedApiKey(auth) ? (auth.personaIds ?? []).filter((id) => UUID.test(id)) : null,
     });
     return NextResponse.json({ success: true, ...result });

@@ -16,7 +16,7 @@ export const ExclusionSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('secret-auth'),
-      mechanism: z.enum(['cron-secret', 'engine-secret', 'stripe-signature']),
+      mechanism: z.enum(['cron-secret', 'engine-secret', 'stripe-signature', 'wakeup-signature']),
     })
     .strict(),
   z.object({ kind: z.literal('oauth-redirect') }).strict(),
@@ -138,6 +138,9 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       need(importedSecretRisk.length === 0, `secret-auth handler must not reach imported bearer handling (found ${importedSecretRisk.join(', ')})`);
       if (exclusion.mechanism === 'cron-secret') {
         need(returnsCronRejection(h), 'cron-secret handler must `const r = rejectUnauthorizedCron(request, …)` and `if (r !== null) return r;`');
+      } else if (exclusion.mechanism === 'wakeup-signature') {
+        need(key.startsWith('POST /api/internal/'), 'wakeup-signature only applies to a POST /api/internal/* route');
+        need(h.calls.has('readWakeupFire') || h.calls.has('answerWakeupFire'), 'wakeup-signature handler must verify the fire with readWakeupFire() or answerWakeupFire()');
       } else if (exclusion.mechanism === 'engine-secret') {
         need(h.headersRead.includes('x-engine-secret'), 'engine-secret handler must read the x-engine-secret header');
         need(h.calls.has('secretsMatch'), 'engine-secret handler must compare the secret with secretsMatch()');

@@ -29,3 +29,30 @@ describe('assertServerEnv', () => {
     );
   });
 });
+
+describe('assertServerEnv publish dispatch', () => {
+  const wakeupEnv = {
+    ...fullEnv,
+    PUBLISH_DISPATCH: 'wakeup',
+    WAKEUP_URL: 'https://wakeup.example.workers.dev',
+    WAKEUP_API_TOKEN: 'token',
+    WAKEUP_SIGNING_SECRET: 'secret',
+  } as NodeJS.ProcessEnv;
+
+  it('refuses to start on Vercel without wakeup dispatch', () => {
+    expect(() => assertServerEnv({ ...fullEnv, VERCEL: '1' })).toThrow(/PUBLISH_DISPATCH=wakeup is required on Vercel/);
+  });
+
+  it('starts on Vercel with complete wakeup settings', () => {
+    expect(() => assertServerEnv({ ...wakeupEnv, VERCEL: '1' })).not.toThrow();
+  });
+
+  it('refuses wakeup dispatch without its token, secret or url', () => {
+    expect(() => assertServerEnv({ ...wakeupEnv, WAKEUP_SIGNING_SECRET: ' ' })).toThrow(/WAKEUP_SIGNING_SECRET/);
+    expect(() => assertServerEnv({ ...wakeupEnv, WAKEUP_URL: 'http://plain.example' })).toThrow(/https/);
+  });
+
+  it('refuses an unknown dispatch mode', () => {
+    expect(() => assertServerEnv({ ...fullEnv, PUBLISH_DISPATCH: 'cron' })).toThrow(/interval" or "wakeup/);
+  });
+});

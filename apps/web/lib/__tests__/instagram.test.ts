@@ -643,4 +643,63 @@ describe('InstagramService', () => {
       expect(logger.error).not.toHaveBeenCalled();
     });
   });
+
+  describe('invocation deadline', () => {
+    function signalOf(call: unknown[]): AbortSignal {
+      const config = call[1] as { signal?: AbortSignal } | undefined;
+      if (!(config?.signal instanceof AbortSignal)) throw new Error('the request carried no signal');
+      return config.signal;
+    }
+
+    it('aborts the insights request when the call deadline expires', async () => {
+      mockGet.mockResolvedValueOnce({ data: { data: [] } });
+      const call = new AbortController();
+      await new InstagramService().getMediaInsights('media-9', 'token-1', call.signal);
+
+      const signal = signalOf(mockGet.mock.calls[0] as unknown[]);
+      expect(signal.aborted).toBe(false);
+      call.abort();
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('aborts the token refresh when the call deadline expires', async () => {
+      mockGet.mockResolvedValueOnce({ data: { access_token: 'fresh', token_type: 'bearer', expires_in: 5184000 } });
+      const call = new AbortController();
+      await new InstagramService().refreshLongLivedToken('old-tok', call.signal);
+
+      const signal = signalOf(mockGet.mock.calls[0] as unknown[]);
+      call.abort();
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('keeps the per-request timeout when no call deadline is given', async () => {
+      mockGet.mockResolvedValueOnce({ data: { access_token: 'fresh', token_type: 'bearer', expires_in: 5184000 } });
+      await new InstagramService().refreshLongLivedToken('old-tok');
+      expect(mockGet.mock.calls[0]?.[1]).not.toHaveProperty('signal');
+    });
+
+    it('aborts the profile read when the call deadline expires', async () => {
+      mockGet.mockResolvedValueOnce({ data: { id: 'ig-1', username: 'europa' } });
+      const call = new AbortController();
+      await new InstagramService().getProfile('token-1', call.signal);
+
+      const signal = signalOf(mockGet.mock.calls[0] as unknown[]);
+      call.abort();
+      expect(signal.aborted).toBe(true);
+    });
+
+    it('aborts the code exchange fetch when the call deadline expires', async () => {
+      mockFetch.mockResolvedValueOnce(new Response(JSON.stringify({ access_token: 'short', user_id: 7 }), { status: 200 }));
+      mockGet.mockResolvedValueOnce({ data: { access_token: 'long', token_type: 'bearer', expires_in: 60 } });
+      const call = new AbortController();
+      await new InstagramService().exchangeCodeForLongLivedToken('code-1', call.signal);
+
+      const fetchSignal = (mockFetch.mock.calls[0]?.[1] as { signal?: AbortSignal } | undefined)?.signal;
+      if (!(fetchSignal instanceof AbortSignal)) throw new Error('the token exchange carried no signal');
+      expect(signalOf(mockGet.mock.calls[0] as unknown[]).aborted).toBe(false);
+      call.abort();
+      expect(fetchSignal.aborted).toBe(true);
+      expect(signalOf(mockGet.mock.calls[0] as unknown[]).aborted).toBe(true);
+    });
+  });
 });

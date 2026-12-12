@@ -22,13 +22,14 @@ function isRefreshProvider(
 
 export function createTokenRefreshStore(supabase: SupabaseClient<Database>): TokenRefreshStore {
   return {
-    async listExpiring(providers, after, before, limit) {
-      const { data, error } = await supabase
+    async listExpiring(providers, after, before, limit, onlyId) {
+      const expiring = supabase
         .from('social_accounts')
         .select(CANDIDATE_COLUMNS)
         .in('provider', [...providers])
         .gt('token_expires_at', after.toISOString())
-        .lt('token_expires_at', before.toISOString())
+        .lt('token_expires_at', before.toISOString());
+      const { data, error } = await (onlyId === undefined ? expiring : expiring.eq('id', onlyId))
         .order('token_expires_at', { ascending: true })
         .order('id', { ascending: true })
         .limit(limit);

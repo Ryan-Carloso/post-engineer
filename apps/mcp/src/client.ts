@@ -3,7 +3,7 @@ import { redactSecretFromError } from './secret-redaction.js';
 
 import type {
   CreatePersonaInput,
-  DirectPublishResult,
+  QueuedPublishResult,
   PostEngineerClientOptions,
   PublishVideoDirectInput,
   UpdatePersonaInput,
@@ -11,7 +11,7 @@ import type {
 import { requirePublishingAccounts } from './require-publishing-accounts.js';
 import { resolveBaseUrl } from './client-base-url.js';
 import { appendCreatePersonaFields, appendUpdatePersonaFields } from './persona-form-fields.js';
-import { publishVideoDirect } from './client-publish-uploaded.js';
+import { publishVideoDirect } from './client-publish-file.js';
 import type { ResponseOf } from './contracts/endpoint.js';
 import { parseContractResponse } from './contract-response.js';
 import {
@@ -26,7 +26,9 @@ import {
   cancelSchedule as cancelScheduleContract,
   deleteSlot as deleteSlotContract,
   retrySlot as retrySlotContract,
+  retrySlotDispatch as retrySlotDispatchContract,
   replaceSlotMedia as replaceSlotMediaContract,
+  resyncNativeSlot as resyncNativeSlotContract,
   getSlot as getSlotContract,
   listPosts as listPostsContract,
   listSchedules as listSchedulesContract,
@@ -43,7 +45,7 @@ import {
 
 export type {
   CreatePersonaInput,
-  DirectPublishResult,
+  QueuedPublishResult,
   PostEngineerClientOptions,
   PublishVideoDirectInput,
   UpdatePersonaInput,
@@ -100,7 +102,7 @@ export class PostEngineerClient {
   async createPersona(input: CreatePersonaInput): Promise<ResponseOf<typeof createPersonaContract>> {
     const formData = new FormData();
     formData.set('publishingAccounts', JSON.stringify(requirePublishingAccounts(input.accounts)));
-    await appendPersonaAvatar(formData, input);
+    await appendPersonaAvatar(this, formData, input);
     appendCreatePersonaFields(formData, input);
     const raw = await this.request(
       '/api/persona',
@@ -123,7 +125,7 @@ export class PostEngineerClient {
   async updatePersona(input: UpdatePersonaInput): Promise<ResponseOf<typeof updatePersonaContract>> {
     const formData = new FormData();
     if (input.name !== undefined) formData.set('name', input.name);
-    await appendPersonaAvatar(formData, input);
+    await appendPersonaAvatar(this, formData, input);
     appendUpdatePersonaFields(formData, input);
     const raw = await this.request(
       `/api/persona?personaId=${encodeURIComponent(input.personaId)}`,
@@ -289,6 +291,32 @@ export class PostEngineerClient {
     return parseContractResponse(replaceSlotMediaContract, raw);
   }
 
+  async retrySlotDispatch(slotId: string): Promise<ResponseOf<typeof retrySlotDispatchContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/dispatch`,
+      { method: 'POST', headers: this.getHeaders() },
+      'retry slot dispatch'
+    );
+    return parseContractResponse(retrySlotDispatchContract, raw);
+  }
+
+  async resyncNativeSlot(
+    slotId: string,
+    provider: string,
+    accountId: string
+  ): Promise<ResponseOf<typeof resyncNativeSlotContract>> {
+    const raw = await this.request(
+      `/api/schedule/slots/${encodeURIComponent(slotId)}/native/resync`,
+      {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify({ provider, accountId }),
+      },
+      'resync native slot'
+    );
+    return parseContractResponse(resyncNativeSlotContract, raw);
+  }
+
   async getPersonaDeletePreview(personaId: string): Promise<ResponseOf<typeof getPersonaDeletePreviewContract>> {
     const raw = await this.request(
       `/api/persona/delete-preview?personaId=${encodeURIComponent(personaId)}`,
@@ -326,7 +354,7 @@ export class PostEngineerClient {
     return parseContractResponse(disconnectAccountContract, raw);
   }
 
-  async publishVideoDirect(input: PublishVideoDirectInput): Promise<DirectPublishResult> {
+  async publishVideoDirect(input: PublishVideoDirectInput): Promise<QueuedPublishResult> {
     return publishVideoDirect(this, input);
   }
 

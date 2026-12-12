@@ -94,26 +94,33 @@ vi.mock('@/lib/instagram', () => {
   };
 });
 
-vi.mock('@/lib/youtube', () => ({
-  createGoogleOAuth2Client: vi.fn().mockResolvedValue({
-    setCredentials: vi.fn(),
-    refreshAccessToken: vi.fn().mockResolvedValue({ credentials: {} }),
-  }),
-  createVideoMetadata: vi.fn((opts) => ({
-    snippet: {
-      title: opts.title,
-      description: opts.description || '',
-      tags: opts.tags || [],
-      categoryId: opts.categoryId || '22',
-    },
-    status: {
-      privacyStatus: opts.privacyStatus || 'public',
-      selfDeclaredMadeForKids: false,
-    },
-  })),
-  uploadYouTubeVideo: vi.fn().mockResolvedValue({ id: 'yt-123', url: 'https://youtube.com/watch?v=yt-123' }),
-  setYouTubeThumbnail: vi.fn().mockResolvedValue(undefined),
-}));
+vi.mock('@/lib/youtube', () => {
+  const uploadYouTubeVideo = vi.fn().mockResolvedValue({ id: 'yt-123', url: 'https://youtube.com/watch?v=yt-123' });
+  return {
+    uploadYouTubeVideoStep: vi.fn(async (...args: unknown[]) => ({
+      done: true,
+      result: await (uploadYouTubeVideo as (...a: unknown[]) => Promise<unknown>)(...args),
+    })),
+    createGoogleOAuth2Client: vi.fn().mockResolvedValue({
+      setCredentials: vi.fn(),
+      refreshAccessToken: vi.fn().mockResolvedValue({ credentials: {} }),
+    }),
+    createVideoMetadata: vi.fn((opts) => ({
+      snippet: {
+        title: opts.title,
+        description: opts.description || '',
+        tags: opts.tags || [],
+        categoryId: opts.categoryId || '22',
+      },
+      status: {
+        privacyStatus: opts.privacyStatus || 'public',
+        selfDeclaredMadeForKids: false,
+      },
+    })),
+    uploadYouTubeVideo,
+    setYouTubeThumbnail: vi.fn().mockResolvedValue(undefined),
+  };
+});
 
 vi.mock('@/lib/first-comment/youtube', () => ({ postYouTubeFirstComment: vi.fn() }));
 vi.mock('@/lib/first-comment/instagram', () => ({ postInstagramFirstComment: vi.fn() }));
@@ -1084,5 +1091,41 @@ describe('first comment on YouTube and Instagram', () => {
     await expect(
       handleInstagramUpload(instagramForm({ firstComment: 'x'.repeat(1001) }), OWNER_USER_ID, 'l', Date.now()),
     ).rejects.toThrow('firstComment');
+  });
+
+  it('YouTube: hands the invocation deadline to the thumbnail and the comment', async () => {
+    const { setYouTubeThumbnail } = await import('@/lib/youtube');
+    vi.mocked(setYouTubeThumbnail).mockClear().mockResolvedValue(undefined);
+    vi.mocked(postYouTubeFirstComment).mockClear().mockResolvedValue('thread-1');
+    await withAccessToken('ya29.tok');
+    const call = new AbortController();
+
+    await handleYoutubeUpload(
+      youtubeFormWithThumbnail(new File([JPEG_BYTES], 'cover.jpg', { type: 'image/jpeg' }), { firstComment: 'Link in bio' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+      undefined,
+      call.signal,
+    );
+
+    expect(vi.mocked(setYouTubeThumbnail).mock.calls[0]?.[3]).toBe(call.signal);
+    expect(vi.mocked(postYouTubeFirstComment).mock.calls[0]?.[0]).toMatchObject({ signal: call.signal });
+  });
+
+  it('Instagram: hands the invocation deadline to the comment', async () => {
+    vi.mocked(postInstagramFirstComment).mockClear().mockResolvedValue('c1');
+    const call = new AbortController();
+
+    await handleInstagramUpload(
+      instagramForm({ firstComment: 'Link in bio' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+      undefined,
+      call.signal,
+    );
+
+    expect(vi.mocked(postInstagramFirstComment).mock.calls[0]?.[0]).toMatchObject({ signal: call.signal });
   });
 });

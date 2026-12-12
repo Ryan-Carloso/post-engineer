@@ -1,16 +1,22 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
+import { nativeConfirmAt, nativeEventTimes, type NativeState } from '@/lib/native/types';
 import {
-  ATTEMPT_LEASE_SECONDS,
+  MAX_DISPATCH_HOPS,
   MAX_PUBLISH_ATTEMPTS,
-  PUBLISH_IN_PROGRESS_DELAY_SECONDS,
+  PUBLISH_IN_PROGRESS_DELAYS_SECONDS,
   PUBLISH_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
+import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
+import type { ResumableUploadState } from '@/lib/upload/resumable/hop';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
 const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
 const NON_USER_CODES: readonly string[] = ['transient', 'publish_rejected', 'publish_in_progress'];
+const UPLOAD_PENDING_CODE = 'upload_pending';
+const UPLOAD_RESUME_DELAY_SECONDS = 5;
+const NATIVE_SCHEDULED_STATUS = 'scheduled';
 const LINK_FIELDS = ['videoUrl', 'permalink', 'postId'] as const;
 
 export type OutcomeKey = `${string}\u0000${string}\u0000${string}`;
@@ -25,8 +31,8 @@ export function nextDelaySeconds(attempts: number): number | null {
   return PUBLISH_RETRY_DELAY_SECONDS[Math.min(index, PUBLISH_RETRY_DELAY_SECONDS.length - 1)] ?? null;
 }
 
-export function leaseIso(now: Date): string {
-  return new Date(now.getTime() + ATTEMPT_LEASE_SECONDS * 1000).toISOString();
+export function leaseIso(now: Date, leaseSeconds: number): string {
+  return new Date(now.getTime() + leaseSeconds * 1000).toISOString();
 }
 
 function providerLabel(provider: string): string {
@@ -115,13 +121,76 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.requiresUser = false;
   outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
   outcome.retryAt = null;
+  delete outcome.pendingRemote;
+}
+
+export interface InProgressWait {
+  delaySeconds: number;
+  exhausted: boolean;
+}
+
+export function inProgressWait(waitedSeconds: number): InProgressWait {
+  let spent = 0;
+  for (const delaySeconds of PUBLISH_IN_PROGRESS_DELAYS_SECONDS) {
+    if (waitedSeconds < spent + delaySeconds) return { delaySeconds, exhausted: false };
+    spent += delaySeconds;
+  }
+  return { delaySeconds: 0, exhausted: true };
+}
+
+function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date): void {
+  outcome.status = 'retrying';
+  outcome.code = code;
+  outcome.requiresUser = false;
+  outcome.notice = null;
+  outcome.error = null;
+  outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
+  outcome.retryAt = retryAt.toISOString();
+}
+
+export function processingOutcome(outcome: AccountOutcome, remote: PendingRemote, now: Date): void {
+  waitWithoutAttempt(outcome, PUBLISH_PROCESSING_CODE, nextRemoteCheckAt(remote, now));
+  outcome.pendingRemote = remote;
+}
+
+export function uploadPendingOutcome(outcome: AccountOutcome, state: ResumableUploadState, now: Date): void {
+  waitWithoutAttempt(outcome, UPLOAD_PENDING_CODE, new Date(now.getTime() + UPLOAD_RESUME_DELAY_SECONDS * 1000));
+  outcome.uploadState = state;
+}
+
+export const DISPATCH_HOPS_EXHAUSTED_MESSAGE =
+  `publish did not finish after ${MAX_DISPATCH_HOPS} dispatch hops, so the accounts still pending were not published`;
+
+export function continueOutcome(outcome: AccountOutcome, now: Date): void {
+  waitWithoutAttempt(outcome, 'transient', now);
+}
+
+function pendingOutcome(outcome: AccountOutcome): boolean {
+  if (isTerminal(outcome)) return false;
+  return outcome.native?.status !== NATIVE_SCHEDULED_STATUS;
+}
+
+export function failPendingOutcomes(outcomes: AccountOutcome[], message: string): void {
+  for (const outcome of outcomes) {
+    if (!pendingOutcome(outcome)) continue;
+    outcome.status = 'failed';
+    outcome.code = 'retries_exhausted';
+    outcome.requiresUser = false;
+    outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
+    outcome.error = scrubErrorText(message, 200);
+    outcome.retryAt = null;
+    delete outcome.pendingRemote;
+    delete outcome.uploadState;
+  }
 }
 
 export function failOutcome(outcome: AccountOutcome, message: string, errorCode: string | null, now: Date): void {
+  delete outcome.uploadState;
   outcome.error = scrubErrorText(message, 200);
   if (errorCode === 'publish_in_progress') {
-    const waited = (outcome.inProgressWaitSeconds ?? 0) + PUBLISH_IN_PROGRESS_DELAY_SECONDS;
-    if (waited >= ATTEMPT_LEASE_SECONDS) {
+    const wait = inProgressWait(outcome.inProgressWaitSeconds ?? 0);
+    if (wait.exhausted) {
+      delete outcome.pendingRemote;
       outcome.requiresUser = true;
       outcome.status = 'failed';
       outcome.code = 'publish_unknown';
@@ -129,18 +198,19 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
       outcome.retryAt = null;
       return;
     }
-    outcome.inProgressWaitSeconds = waited;
+    outcome.inProgressWaitSeconds = (outcome.inProgressWaitSeconds ?? 0) + wait.delaySeconds;
     outcome.requiresUser = false;
     outcome.status = 'retrying';
     outcome.code = 'publish_in_progress';
     outcome.notice = null;
     outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
-    outcome.retryAt = new Date(now.getTime() + PUBLISH_IN_PROGRESS_DELAY_SECONDS * 1000).toISOString();
+    outcome.retryAt = new Date(now.getTime() + wait.delaySeconds * 1000).toISOString();
     return;
   }
   const { code, requiresUser } = classifyFailure(errorCode);
   outcome.requiresUser = requiresUser;
   if (requiresUser || code !== 'transient') {
+    delete outcome.pendingRemote;
     outcome.status = 'failed';
     outcome.code = code;
     outcome.notice = actionSentence(outcome.provider, code);
@@ -161,6 +231,8 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
 }
 
 export function publishOutcome(outcome: AccountOutcome, source: Record<string, unknown>): void {
+  delete outcome.pendingRemote;
+  delete outcome.uploadState;
   outcome.status = 'published';
   outcome.code = null;
   outcome.requiresUser = false;
@@ -203,4 +275,66 @@ export function upsertOutcome(outcomes: AccountOutcome[], outcome: AccountOutcom
   );
   if (index === -1) outcomes.push(outcome);
   else outcomes[index] = outcome;
+}
+
+export interface NextEventOptions {
+  publishNotBefore?: string | null;
+  nativeUpload?: boolean;
+}
+
+function timeOf(value: string | null): number | null {
+  if (value === null || value === '') return null;
+  const parsed = Date.parse(value);
+  return Number.isNaN(parsed) ? null : parsed;
+}
+
+function publishTimeOf(slotAt: string | null, publishNotBefore: string | null): number | null {
+  const at = timeOf(slotAt);
+  const floor = timeOf(publishNotBefore);
+  if (at === null) return floor;
+  if (floor === null) return at;
+  return Math.max(at, floor);
+}
+
+function nativeNextEvent(native: NativeState, now: Date): Date | null {
+  if (native.status !== 'scheduled') return null;
+  const times = nativeEventTimes(native.publishAt, now);
+  if (times === null) return null;
+  if (times.accessCheckAt.getTime() > now.getTime()) return times.accessCheckAt;
+  const confirmAt = nativeConfirmAt(native.publishAt, native.checks ?? 0);
+  if (confirmAt === null) return null;
+  return confirmAt.getTime() > now.getTime() ? confirmAt : new Date(now.getTime());
+}
+
+function alarmNextEvent(
+  outcome: AccountOutcome,
+  slotAt: string | null,
+  publishNotBefore: string | null,
+  now: Date,
+): Date | null {
+  const candidates: number[] = [];
+  const publishAt = publishTimeOf(slotAt, publishNotBefore);
+  if (publishAt !== null) candidates.push(publishAt);
+  const retryAt = timeOf(outcome.retryAt);
+  if (retryAt !== null) candidates.push(retryAt);
+  if (outcome.pendingRemote !== undefined) {
+    candidates.push(nextRemoteCheckAt(outcome.pendingRemote, now).getTime());
+  }
+  if (outcome.uploadState !== undefined) {
+    candidates.push(now.getTime() + UPLOAD_RESUME_DELAY_SECONDS * 1000);
+  }
+  if (candidates.length === 0) return null;
+  return new Date(Math.min(...candidates));
+}
+
+export function nextEventAtOf(
+  outcome: AccountOutcome,
+  slotAt: string | null,
+  now: Date,
+  options: NextEventOptions = {},
+): Date | null {
+  if (isTerminal(outcome)) return null;
+  if (outcome.native !== undefined) return nativeNextEvent(outcome.native, now);
+  if (options.nativeUpload === true) return new Date(now.getTime());
+  return alarmNextEvent(outcome, slotAt, options.publishNotBefore ?? null, now);
 }
