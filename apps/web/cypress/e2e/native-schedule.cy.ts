@@ -249,7 +249,7 @@ describe('Native scheduling on the network', () => {
       cy.get(nativeAccountTestId('facebook', accountOf(1).accountId))
         .scrollIntoView()
         .should('contain.text', FACEBOOK_REFUSAL);
-      cy.get(nativeAccountTestId('youtube', accountOf(0).accountId)).should('be.visible');
+      cy.get(nativeAccountTestId('youtube', accountOf(0).accountId)).scrollIntoView().should('be.visible');
 
       cy.task('fakeNetwork:reset');
       cy.intercept('GET', '/api/posts/*').as('postDetailAfterResync');

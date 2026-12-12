@@ -179,33 +179,43 @@ describe('alarm delivery', () => {
 });
 
 describe('alarm retries', () => {
-  it('backs off after 5xx until six retries are spent, then clears', async () => {
+  it('backs off after 5xx and keeps retrying every 6 h after the backoff steps are spent, so an outage never drops a post', async () => {
     let clock = AT;
-    const { calls, fetchImpl } = scripted([500, 503, 429, 502, 500, 500, 500]);
+    const failures = RETRY_BACKOFF_MS.length + 3;
+    const { calls, fetchImpl } = scripted([...Array.from({ length: failures }, () => 503), 200]);
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
     const { entry } = await scheduledHarness({ now: () => clock, fetch: fetchImpl });
     const storage = entry.state.storage;
-    const retryTimes: number[] = [];
-    for (let retry = 1; retry <= RETRY_BACKOFF_MS.length; retry++) {
+    const gaps: number[] = [];
+    for (let retry = 1; retry <= failures; retry++) {
       await expect(entry.wakeup.alarm()).resolves.toBeUndefined();
       expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: retry, seq: retry + 1 });
-      retryTimes.push(storage.alarm as number);
+      gaps.push((storage.alarm as number) - clock);
       clock = storage.alarm as number;
     }
-    expect(retryTimes).toEqual([
-      AT + 30_000,
-      AT + 30_000 + 120_000,
-      AT + 30_000 + 120_000 + 600_000,
-      AT + 30_000 + 120_000 + 600_000 + 1_800_000,
-      AT + 30_000 + 120_000 + 600_000 + 1_800_000 + 7_200_000,
-      AT + 30_000 + 120_000 + 600_000 + 1_800_000 + 7_200_000 + 21_600_000,
-    ]);
+    expect(gaps).toEqual([30_000, 120_000, 600_000, 1_800_000, 7_200_000, 21_600_000, 21_600_000, 21_600_000, 21_600_000]);
     await expect(entry.wakeup.alarm()).resolves.toBeUndefined();
-    expect(calls).toHaveLength(7);
-    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: 8 });
-    expect(storage.setAlarmCalls).toHaveLength(7);
+    expect(calls).toHaveLength(failures + 1);
+    expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: failures + 2 });
     await entry.wakeup.alarm();
-    expect(calls).toHaveLength(7);
+    expect(calls).toHaveLength(failures + 1);
+  });
+
+  it('stops the 6 h retries once a DELETE lands', async () => {
+    let clock = AT;
+    const { calls, fetchImpl } = scripted(Array.from({ length: RETRY_BACKOFF_MS.length + 1 }, () => 503));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { h, entry } = await scheduledHarness({ now: () => clock, fetch: fetchImpl });
+    for (let retry = 1; retry <= RETRY_BACKOFF_MS.length + 1; retry++) {
+      await entry.wakeup.alarm();
+      clock = entry.state.storage.alarm as number;
+    }
+    const response = await worker.fetch(deleteRequest(SLOT_KEY, 3), h.env);
+    expect(response.status).toBe(200);
+    await entry.wakeup.alarm();
+    expect(calls).toHaveLength(RETRY_BACKOFF_MS.length + 1);
   });
 
   it('never throws when fetch rejects and schedules a retry', async () => {

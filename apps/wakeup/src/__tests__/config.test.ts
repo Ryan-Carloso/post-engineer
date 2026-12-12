@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { ROUTE_BY_KIND, httpsOrigin, isValidKey, kindOfKey, targetUrlFor } from '../keys';
-import { DELIVERY_TIMEOUT_MS, MAX_RETRY_ATTEMPTS, RETRY_BACKOFF_MS, classifyStatus } from '../schedule';
+import { DELIVERY_TIMEOUT_MS, RETRY_BACKOFF_MS, classifyStatus, retryDelayMs } from '../schedule';
 import { constantTimeEqual, signWakeup } from '../signing';
 
 const UUID = '00000000-0000-4000-8000-000000000001';
@@ -124,9 +124,11 @@ describe('no periodic schedule anywhere', () => {
 });
 
 describe('retry schedule', () => {
-  it('backs off 30 s, 2 min, 10 min, 30 min, 2 h, 6 h and stops after six retries', () => {
+  it('backs off 30 s, 2 min, 10 min, 30 min, 2 h, 6 h and then keeps the 6 h step forever', () => {
     expect(RETRY_BACKOFF_MS).toEqual([30_000, 120_000, 600_000, 1_800_000, 7_200_000, 21_600_000]);
-    expect(MAX_RETRY_ATTEMPTS).toBe(6);
+    expect([1, 2, 3, 4, 5, 6, 7, 8, 100].map(retryDelayMs)).toEqual([
+      30_000, 120_000, 600_000, 1_800_000, 7_200_000, 21_600_000, 21_600_000, 21_600_000, 21_600_000,
+    ]);
     expect(DELIVERY_TIMEOUT_MS).toBe(30_000);
   });
 

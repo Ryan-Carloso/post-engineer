@@ -4,7 +4,9 @@ const HOUR = 60 * MINUTE;
 
 export const RETRY_BACKOFF_MS: readonly number[] = [30 * SECOND, 2 * MINUTE, 10 * MINUTE, 30 * MINUTE, 2 * HOUR, 6 * HOUR];
 
-export const MAX_RETRY_ATTEMPTS = RETRY_BACKOFF_MS.length;
+export function retryDelayMs(attempt: number): number {
+  return RETRY_BACKOFF_MS[Math.min(attempt, RETRY_BACKOFF_MS.length) - 1];
+}
 
 export const DELIVERY_TIMEOUT_MS = 30 * SECOND;
 

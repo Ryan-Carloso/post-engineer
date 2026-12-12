@@ -19,7 +19,7 @@ Keys: `slot:<uuid>`, `media:video_upload:<uuid>`, `media:slot_image:<uuid>`, `to
 | token | `/api/internal/refresh-token` |
 | metrics | `/api/internal/collect-metrics` |
 
-When the alarm fires the Worker POSTs `{"key", "at", "version"}` with `x-wakeup-timestamp` (unix seconds) and `x-wakeup-signature` (hex HMAC-SHA256 of `timestamp + "." + body` with `WAKEUP_SIGNING_SECRET`). A 2xx or a 400/401/403/404 clears the wakeup; anything else retries after 30 s, 2 min, 10 min, 30 min, 2 h and 6 h, then gives up.
+When the alarm fires the Worker POSTs `{"key", "at", "version"}` with `x-wakeup-timestamp` (unix seconds) and `x-wakeup-signature` (hex HMAC-SHA256 of `timestamp + "." + body` with `WAKEUP_SIGNING_SECRET`). A 2xx or a 400 clears the wakeup; anything else retries after 30 s, 2 min, 10 min, 30 min, 2 h and 6 h, then every 6 h until a delivery succeeds or a newer PUT or a DELETE replaces the wakeup. The Worker never drops a wakeup on its own, so a long Vercel outage or a misconfigured secret delays posts but never leaves one marked as scheduled with no alarm.
 
 ## Deploy
 

@@ -3,7 +3,7 @@ import type { CancelCommand, ScheduleCommand } from './commands';
 import type { DurableObjectState, WakeupEnv } from './cloudflare-types';
 import { targetUrlFor } from './keys';
 import { describeError, logError, logInfo } from './log';
-import { DELIVERY_TIMEOUT_MS, MAX_RETRY_ATTEMPTS, RETRY_BACKOFF_MS, classifyStatus } from './schedule';
+import { DELIVERY_TIMEOUT_MS, RETRY_BACKOFF_MS, classifyStatus, retryDelayMs } from './schedule';
 import type { DeliveryOutcome } from './schedule';
 import { signWakeup } from './signing';
 
@@ -175,12 +175,10 @@ export class Wakeup {
     const current = await this.readScheduled();
     if (current === null || current.seq !== fired.seq) return;
     const attempt = fired.attempt + 1;
-    if (attempt > MAX_RETRY_ATTEMPTS) {
-      logError('wakeup.gave_up', { key: fired.key, version: fired.version, attempts: fired.attempt });
-      await this.retire(fired);
-      return;
+    if (attempt > RETRY_BACKOFF_MS.length) {
+      logError('wakeup.still_failing', { key: fired.key, version: fired.version, attempts: fired.attempt });
     }
-    const nextAt = this.deps.now() + RETRY_BACKOFF_MS[attempt - 1];
+    const nextAt = this.deps.now() + retryDelayMs(attempt);
     await this.state.storage.put(RECORD_STORAGE_KEY, { ...current, attempt, seq: nextSeq(current) });
     await this.state.storage.setAlarm(nextAt);
     logInfo('wakeup.retry_scheduled', { key: fired.key, version: fired.version, attempt, at: nextAt });
