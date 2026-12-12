@@ -67,6 +67,53 @@ describe('buildInstallPrompt', () => {
     }
   });
 
+  it.each([
+    ['en', '<MY_API_KEY>'],
+    ['pt', '<MINHA_API_KEY>'],
+  ] as const)('gives each client family a config shape it actually parses (%s)', (locale, placeholder) => {
+    const lines = buildInstallPrompt(locale).split('\n');
+    const snippets: unknown[] = [];
+    let current: string[] | null = null;
+    for (const line of lines) {
+      if (line === '   {') current = [];
+      if (current !== null) current.push(line);
+      if (line === '   }' && current !== null) {
+        snippets.push(JSON.parse(current.join('\n')));
+        current = null;
+      }
+    }
+    expect(snippets).toEqual([
+      {
+        mcpServers: {
+          'post-engineer': {
+            command: 'npx',
+            args: ['-y', 'post-engineer-mcp@latest'],
+            env: { POST_ENGINEER_API_KEY: placeholder },
+          },
+        },
+      },
+      {
+        mcp: {
+          'post-engineer': {
+            type: 'local',
+            command: ['npx', '-y', 'post-engineer-mcp@latest'],
+            environment: { POST_ENGINEER_API_KEY: placeholder },
+            timeout: 30000,
+          },
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ['en', 'The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection.'],
+    ['pt', 'O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas.'],
+  ] as const)('warns in the remote section that OAuth reaches every persona (%s)', (locale, notice) => {
+    const lines = buildInstallPrompt(locale).split('\n');
+    const remote = lines.find((line) => line.includes('https://post-engineer.com/mcp'));
+    expect(remote).toContain(notice);
+  });
+
   it('points at the prompts hub, never the removed /api-keys page', () => {
     for (const locale of ['en', 'pt'] as const) {
       const prompt = buildInstallPrompt(locale);
@@ -110,13 +157,13 @@ describe('buildInstallPrompt', () => {
         .find((line) => line.startsWith('3. '));
       expect(step3Line, `${locale} prompt step 3`).toBeDefined();
       expect(step3Line, `${locale} prompt step 3`).toContain('3h');
-      const commandLine = prompts[locale]
+      const packageLines = prompts[locale]
         .split('\n')
-        .find((line) => line.includes('"command":') && line.includes('npx'));
-      expect(commandLine, `${locale} prompt npx command`).toBeDefined();
-      expect(commandLine, `${locale} prompt npx command`).toContain(
-        'post-engineer-mcp@latest',
-      );
+        .filter((line) => line.includes('"-y", "post-engineer-mcp'));
+      expect(packageLines, `${locale} prompt npx package lines`).toHaveLength(2);
+      for (const line of packageLines) {
+        expect(line, `${locale} prompt npx package`).toContain('"post-engineer-mcp@latest"]');
+      }
     }
   });
 });
@@ -127,22 +174,35 @@ const EXPECTED_EN_PROMPT: string[] = [
   'I already generated my API key on https://post-engineer.com/recipes.',
   '',
   'Installation:',
-  '1. Configure the MCP server (opencode.json, claude_desktop_config.json, .mcp.json, or Cursor settings) with:',
+  '1. Configure the MCP server. Claude Desktop (claude_desktop_config.json), Claude Code (.mcp.json) and Cursor (.cursor/mcp.json) use mcpServers:',
   '   {',
   '     "mcpServers": {',
+  '       "post-engineer": {',
+  '         "command": "npx",',
+  '         "args": ["-y", "post-engineer-mcp@latest"],',
+  '         "env": {',
+  '           "POST_ENGINEER_API_KEY": "<MY_API_KEY>"',
+  '         }',
+  '       }',
+  '     }',
+  '   }',
+  '   OpenCode (opencode.json) uses mcp instead, with the command as an array, environment instead of env, and a 30 s timeout so the first npx download does not time out:',
+  '   {',
+  '     "mcp": {',
   '       "post-engineer": {',
   '         "type": "local",',
   '         "command": ["npx", "-y", "post-engineer-mcp@latest"],',
   '         "environment": {',
   '           "POST_ENGINEER_API_KEY": "<MY_API_KEY>"',
-  '         }',
+  '         },',
+  '         "timeout": 30000',
   '       }',
   '     }',
   '   }',
   '2. Never paste my API key into this chat and never ask me for it. Tell me to replace <MY_API_KEY> in the POST_ENGINEER_API_KEY environment variable myself, or to load it from my vault or secret store. No repository clone or local build is required. The @latest tag forces npx to fetch the newest version instead of reusing a stale cached copy.',
   '',
   'Remote (hosted) option — no local install needed:',
-  'If your agent supports remote MCP servers (for example ChatGPT), connect it to https://post-engineer.com/mcp instead of the npx command above. It serves the same 14 tools over Streamable HTTP with OAuth sign-in — sign in to Post Engineer when prompted. The actions that read a file from your own machine (publish_video from_file, and a local imagePath or avatarPath) are not available remotely: upload a video or image with publish_video create_upload (PUT the bytes to its signed URL), then complete_upload, then publish_upload or publish_existing.',
+  'If your agent supports remote MCP servers (for example ChatGPT), connect it to https://post-engineer.com/mcp instead of the npx command above. It serves the same 14 tools over Streamable HTTP with OAuth sign-in — sign in to Post Engineer when prompted. The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection. To limit an agent to some personas, use the npx server with an API key that selects those personas instead. The actions that read a file from your own machine (publish_video from_file, and a local imagePath or avatarPath) are not available remotely: upload a video or image with publish_video create_upload (PUT the bytes to its signed URL), then complete_upload, then publish_upload or publish_existing.',
   '',
   'Available tools after connecting (14 tools; every one takes an "action"; persona and account fields accept a name or an id). Post Engineer does not generate video: I make the media with my own tools, and these tools upload, publish, schedule and measure it:',
   '- publish_video: publish media I made: from_file (a local .mp4/.mov, max 200 MB, published now), create_upload, complete_upload and publish_upload (a signed upload, video or JPEG/PNG: the bytes never pass through the server; published now), and publish_existing (a completed upload, or a local image, to every network of its accounts in one call, with mode asap or scheduled at publishAt 3h-30d ahead; a scheduled post accepts a promptVersionId for experiments; a YouTube video accepts a thumbnailUploadId, a JPEG/PNG upload up to 2 MB, as its custom thumbnail). Every publish action requires a persona (publish_existing takes persona by name or id; from_file and publish_upload take personaId), target accounts must be bound to that persona, and a firstComment is required on comment networks. YouTube needs title, description, tags and privacyStatus; Rumble and Fanvue title and description; the other networks a caption. Publishing needs an active account: until the account is admitted to the closed beta (request access on Discord), or while the subscription is inactive, the call fails with BETA_ACCESS_REQUIRED or SUBSCRIPTION_INACTIVE and names the contact link.',
@@ -175,22 +235,35 @@ const EXPECTED_PT_PROMPT: string[] = [
   'Eu já gerei minha API key em https://post-engineer.com/recipes.',
   '',
   'Instalação:',
-  '1. Configure o servidor MCP (opencode.json, claude_desktop_config.json, .mcp.json ou Cursor) com:',
+  '1. Configure o servidor MCP. Claude Desktop (claude_desktop_config.json), Claude Code (.mcp.json) e Cursor (.cursor/mcp.json) usam mcpServers:',
   '   {',
   '     "mcpServers": {',
+  '       "post-engineer": {',
+  '         "command": "npx",',
+  '         "args": ["-y", "post-engineer-mcp@latest"],',
+  '         "env": {',
+  '           "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>"',
+  '         }',
+  '       }',
+  '     }',
+  '   }',
+  '   O OpenCode (opencode.json) usa mcp, com o comando como array, environment no lugar de env e timeout de 30 s para o primeiro download do npx não estourar:',
+  '   {',
+  '     "mcp": {',
   '       "post-engineer": {',
   '         "type": "local",',
   '         "command": ["npx", "-y", "post-engineer-mcp@latest"],',
   '         "environment": {',
   '           "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>"',
-  '         }',
+  '         },',
+  '         "timeout": 30000',
   '       }',
   '     }',
   '   }',
   '2. Nunca cole minha API key neste chat e nunca peça que eu a envie. Diga-me para substituir <MINHA_API_KEY> na variável de ambiente POST_ENGINEER_API_KEY eu mesmo, ou para carregá-la do meu cofre de segredos. Não é necessário clonar o repositório nem fazer build local. A tag @latest força o npx a baixar a versão mais nova em vez de reutilizar uma cópia antiga em cache.',
   '',
   'Opção remota (hospedada) — sem instalação local:',
-  'Se o seu agente suporta servidores MCP remotos (por exemplo, ChatGPT), conecte-o a https://post-engineer.com/mcp em vez do comando npx acima. Ele serve as mesmas 14 tools por Streamable HTTP com login OAuth — faça login no Post Engineer quando solicitado. As actions que leem um arquivo da sua máquina (publish_video from_file, e um imagePath ou avatarPath local) não estão disponíveis remotamente: envie um vídeo ou imagem com publish_video create_upload (PUT dos bytes na signed URL), depois complete_upload, depois publish_upload ou publish_existing.',
+  'Se o seu agente suporta servidores MCP remotos (por exemplo, ChatGPT), conecte-o a https://post-engineer.com/mcp em vez do comando npx acima. Ele serve as mesmas 14 tools por Streamable HTTP com login OAuth — faça login no Post Engineer quando solicitado. O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas. Para limitar um agente a algumas personas, use o servidor npx com uma API key que seleciona essas personas. As actions que leem um arquivo da sua máquina (publish_video from_file, e um imagePath ou avatarPath local) não estão disponíveis remotamente: envie um vídeo ou imagem com publish_video create_upload (PUT dos bytes na signed URL), depois complete_upload, depois publish_upload ou publish_existing.',
   '',
   'Tools disponíveis após conectar (14 tools; todas recebem um "action"; os campos de persona e de conta aceitam um nome ou um id). O Post Engineer não gera vídeo: eu faço a mídia com minhas próprias ferramentas, e estas tools enviam, publicam, agendam e medem:',
   '- publish_video: publicar a mídia que eu fiz: from_file (um .mp4/.mov local, máx 200 MB, publicado na hora), create_upload, complete_upload e publish_upload (um upload assinado, vídeo ou JPEG/PNG: os bytes nunca passam pelo servidor; publicado na hora), e publish_existing (um upload concluído, ou uma imagem local, para todas as redes das contas em uma chamada, com mode asap ou scheduled em publishAt de 3h a 30d à frente; um post agendado aceita um promptVersionId para experimentos; um vídeo do YouTube aceita um thumbnailUploadId, um upload JPEG/PNG de até 2 MB, como miniatura personalizada). Toda action de publicação exige uma persona (publish_existing recebe persona por nome ou id; from_file e publish_upload recebem personaId), as contas de destino precisam estar ligadas a essa persona, e um firstComment é obrigatório nas redes com comentários. YouTube exige title, description, tags e privacyStatus; Rumble e Fanvue title e description; as demais redes uma caption. Publicar exige conta ativa: até a conta ser liberada no beta fechado (peça acesso no Discord), ou enquanto a assinatura não está ativa, a chamada falha com BETA_ACCESS_REQUIRED ou SUBSCRIPTION_INACTIVE e mostra o link de contato.',

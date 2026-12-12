@@ -5,6 +5,7 @@ import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyConsentRequest } from '@/lib/oauth/tokens';
 import { resolveClient } from '@/lib/oauth/resolve-client';
 import { sanitizeClientName } from '@/lib/oauth/client-name';
+import { OAUTH_PERSONA_SCOPE_NOTICE } from '@/lib/oauth/persona-scope-notice';
 
 export default async function OAuthConsentPage({
   searchParams,
@@ -42,6 +43,12 @@ export default async function OAuthConsentPage({
         <p className="mt-3 text-sm leading-relaxed text-muted-text">
           Este aplicativo quer agir no seu Post Engineer (criar personas, publicar e agendar
           posts) com a sua conta <span className="font-medium text-ink">{user.email}</span>.
+        </p>
+        <p
+          data-testid="oauth-persona-scope-notice"
+          className="mt-3 rounded-xl bg-surface px-4 py-3 text-sm leading-relaxed text-ink ring-1 ring-hairline"
+        >
+          {OAUTH_PERSONA_SCOPE_NOTICE}
         </p>
         <ul className="mt-5 space-y-2">
           {scopes.map((scope) => (

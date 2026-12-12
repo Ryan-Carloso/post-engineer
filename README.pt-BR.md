@@ -110,15 +110,23 @@ usá-lo com a plataforma hospedada:
 {
   "mcpServers": {
     "post-engineer": {
-      "type": "local",
-      "command": ["npx", "-y", "post-engineer-mcp@latest"],
-      "environment": {
+      "command": "npx",
+      "args": ["-y", "post-engineer-mcp@latest"],
+      "env": {
         "POST_ENGINEER_API_KEY": "<MY_API_KEY>"
       }
     }
   }
 }
 ```
+
+Esse é o formato do Claude Desktop, Claude Code (`.mcp.json`) e Cursor; o
+OpenCode usa `mcp` com `command` como array e `environment` (veja
+[apps/mcp/README.md](apps/mcp/README.md#opencode)). Agentes que suportam
+servidores MCP remotos podem se conectar a `https://post-engineer.com/mcp` com
+login OAuth, sem instalação; esse login acessa todas as personas da conta,
+inclusive as criadas depois. Para limitar um agente a algumas personas, use uma
+API key que seleciona essas personas.
 
 Gere `<MY_API_KEY>` em
 [post-engineer.com/recipes](https://post-engineer.com/recipes). A tag
