@@ -5,8 +5,8 @@ Run: python3 .github/scripts/validate-opencode-review.py
 Guards the design decisions of the OpenCode review workflow:
 - direct `opencode run` (verified against the installed CLI: there is no
   --standalone flag), no third-party wrapper
-- static model chain in REVIEW_MODELS: two OpenCode free models measured on
-  the real review prompt, 12 minutes per attempt
+- static model chain in REVIEW_MODELS: OpenCode free models that resolve
+  on the Zen endpoint, 12 minutes per attempt
 - the job always runs (free OpenCode models need no secret); each paid tier
   is skipped when its key is missing (secret gating via step outputs); only a
   half-configured Modal pair fails it
@@ -107,11 +107,12 @@ def main() -> int:
     chain_match = re.search(r"^  REVIEW_MODELS: \$\{\{ vars\.REVIEW_MODELS \|\| '([^']+)' \}\}$", text, re.M)
     chain = chain_match.group(1).split(",") if chain_match else []
     check(
-        "REVIEW_MODELS default races the measured models across two providers",
+        "REVIEW_MODELS default races free models across two providers",
         chain
         == [
+            "opencode/deepseek-v4.1-flash-free",
+            "opencode/flint-v1.1-free",
             "opencode/nemotron-3.5-lightning-free",
-            "opencode/flint-40b-free",
             "openrouter/nvidia/nemotron-3-ultra-550b-a55b:free",
         ],
         f"chain={chain}",
