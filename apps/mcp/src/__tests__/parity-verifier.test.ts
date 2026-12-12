@@ -266,7 +266,7 @@ describe('parity verifier: wakeup-signature', () => {
       }
       export const POST = withApiErrorReporting('POST /api/internal/publish-slot', postHandler);
     `;
-    expect(verify('POST /api/internal/publish-slot', { kind: 'secret-auth', mechanism: 'wakeup-signature' }, text).length).toBe(1);
+    expect(verify('POST /api/internal/publish-slot', { kind: 'secret-auth', mechanism: 'wakeup-signature' }, text)).toHaveLength(1);
   });
 
   it('accepts a wakeup route that returns the answer', () => {
