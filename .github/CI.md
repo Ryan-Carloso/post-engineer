@@ -6,7 +6,7 @@
 | --- | --- | --- | --- |
 | `review-workflows`, `secrets-hygiene`, `web`, `mcp` | always | always | yes |
 | `codecov/patch` | after the uploads below | after the uploads | yes |
-| `ci-change-detection` | always | always (reports `true` for both) | no |
+| `ci-change-detection` | always | always (reports `true` for `cypress`, `migrations` and `wakeup`) | no |
 | `cypress` | when `ci-change-detection` does not report `false` | always | no |
 | `supabase-migrations` | when `ci-change-detection` does not report `false` | always | no |
 | `wakeup` | when `ci-change-detection` does not report `false` | always | no |
@@ -24,7 +24,7 @@ Safety properties, each pinned by a test in `.github/scripts/ci-changes/` or `.g
 
 - Fail open. Cypress, migration validation and `wakeup` all run unless detection reports exactly `false`. If detection fails or prints nothing, the jobs run and the failed `ci-change-detection` job is itself red.
 - UI coverage gate. Every UI file the gate measures lives under `apps/web/`, so Cypress runs whenever the gate has work. If the two detectors ever drift, `ui-coverage-gates` fails with `UI files changed but the cypress job was skipped` instead of passing without E2E coverage.
-- Branch protection. `cypress`, `supabase-migrations`, `wakeup` and `ui-coverage-gates` are not required contexts. A job skipped by an `if:` condition reports as skipped, which GitHub treats as passing for required checks, so adding one of them to the ruleset later would not block pull requests that skip it. Pushes to `main` run all of them, so a skipped pull request check never hides a broken `main`.
+- Branch protection. `cypress`, `supabase-migrations`, `wakeup` and `ui-coverage-gates` are not required contexts. A job skipped by an `if:` condition reports as skipped, which GitHub treats as passing for required checks, so adding one of them to the ruleset later would not block pull requests that skip it. Pushes to `main` run `cypress`, `supabase-migrations` and `wakeup`, so a skipped pull request check never hides a broken `main`; `ui-coverage-gates` is skipped on `main` too.
 - Codecov. `codecov.yml` carries the `cypress` flag forward, so a pull request that skips Cypress does not read as an E2E coverage drop.
 
 ## Feedback time, before and after
