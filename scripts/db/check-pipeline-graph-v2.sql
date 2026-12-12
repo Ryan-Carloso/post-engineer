@@ -1,6 +1,3 @@
--- Silent on success: a mismatch raises with a label and the expected/got pair,
--- psql stops on it and prints the error on stderr. Passing assertions print
--- nothing, so `\o /dev/null` swallows the command tags and the empty rows.
 \o /dev/null
 
 begin;
@@ -151,7 +148,6 @@ values
   ('dddddddd-dddd-dddd-dddd-dddddddddd21', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya'),
   ('dddddddd-dddd-dddd-dddd-dddddddddd22', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other');
 
--- A persona has several pipelines, and versions count per (persona, slug).
 select pg_temp.expect_value(
   $$select version::text || ':' || slug || ':' || name || ':' || is_default::text
     from public.save_persona_pipeline(
@@ -248,7 +244,6 @@ select pg_temp.expect_value(
   'FOREIGN KEY (pipeline_id) REFERENCES persona_pipelines(id) ON DELETE CASCADE',
   'an item is dropped with the pipeline it points at');
 
--- An item is enqueued on the newest version of the pipeline that was named.
 select pg_temp.expect_value(
   $$select node_id || ':' || status || ':' || (parent_item_id is null)::text
     from public.enqueue_pipeline_item(
@@ -290,8 +285,6 @@ select pg_temp.expect_value(
       null)$$,
   'ideas:ready:2:true', 'a morning item starts on the newest version of its pipeline');
 
--- The claim lease comes from the graph version the item is on (5 minutes on
--- version 2, 60 on version 1).
 select pg_temp.expect_value(
   $$select node_id || ':' || status || ':' || (claim_expires_at = timestamptz '2026-06-01 12:05:00+00')::text
     from public.claim_next_pipeline_item(
@@ -320,7 +313,6 @@ select pg_temp.expect_value(
       timestamptz '2026-06-01 12:05:00+00')$$,
   'ideas', 'the same item is claimed again once the lease has ended');
 
--- Several payloads finish the parent and fan out one child per payload.
 select pg_temp.expect_value(
   $$select count(*)::text from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -375,7 +367,6 @@ select pg_temp.expect_value(
       'never-saved')$$,
   '0', 'a slug that was never saved answers nothing instead of raising');
 
--- The gate decides.
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.decide_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -484,7 +475,6 @@ select pg_temp.expect_state(
       timestamptz '2026-06-01 12:15:00+00')$$,
   'PT409', 'deciding an item that already finished conflicts');
 
--- submit keeps its claim guard and its payload limits.
 select pg_temp.expect_state(
   $$select public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -525,7 +515,6 @@ select pg_temp.expect_state(
       timestamptz '2026-06-01 12:16:00+00')$$,
   'PT400', 'a payload list of non-objects is refused');
 
--- Unknown pipelines, unknown items and unknown decisions.
 select pg_temp.expect_state(
   $$select public.enqueue_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -586,7 +575,6 @@ select pg_temp.expect_state(
       timestamptz '2026-06-01 12:18:00+00')$$,
   'PT400', 'reject on a node without a reject edge is still refused');
 
--- One payload keeps moving the same row, the way 113 did it.
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
@@ -688,7 +676,6 @@ select pg_temp.expect_state(
       timestamptz '2026-06-01 12:21:00+00')$$,
   'PT400', 'a fan-out past the schedule node is refused');
 
--- Switching the default pipeline leaves exactly one default row behind.
 select pg_temp.expect_value(
   $$select version::text || ':' || is_default::text
     from public.save_persona_pipeline(
@@ -728,7 +715,6 @@ select pg_temp.expect_value(
     where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and is_default$$,
   '1', 'a persona never ends up with two defaults');
 
--- The pipeline RPCs are service-role only, once each.
 select pg_temp.expect_value(
   $$select count(*)::text
     from pg_proc as proc
@@ -780,7 +766,6 @@ select pg_temp.expect_value(
   $$select has_table_privilege('authenticated', 'public.persona_pipeline_items', 'insert')::text$$,
   'false', 'a session cannot write pipeline items');
 
--- Accounts do not see each other's pipelines, and a pipeline takes its items.
 select pg_temp.expect_value(
   $$select version::text from public.save_persona_pipeline(
       'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',

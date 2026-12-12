@@ -1,40 +1,59 @@
 export function personaPipelineOperationSchemas({ success, object, str, int }) {
-  const node = { type: 'object', additionalProperties: true, description: 'A pipeline node: id, type, position and config.' };
+  const bool = { type: 'boolean' };
+  const node = { type: 'object', additionalProperties: true, description: 'A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine.' };
   const edge = { type: 'object', additionalProperties: true, description: 'A pipeline edge: id, source, target and kind forward or reject.' };
   const graph = {
     nodes: { type: 'array', items: node },
     edges: { type: 'array', items: edge },
   };
-  const item = { type: 'object', additionalProperties: true, description: 'A pipeline item at one node.' };
+  const item = { type: 'object', additionalProperties: true, description: 'A pipeline item at one node. output carries text, links and media references.' };
   const counts = { type: 'object', additionalProperties: object({ ready: int, claimed: int }) };
+  const slug = { type: 'string', description: 'Pipeline slug. Defaults to default.' };
+  const payload = {
+    type: 'object',
+    additionalProperties: false,
+    description: 'One item payload: text, links or media, at least one.',
+    properties: {
+      text: { type: 'string' },
+      links: { type: 'array', items: { type: 'string', format: 'uri' } },
+      media: {
+        type: 'array',
+        items: object({ url: { type: 'string', format: 'uri' }, kind: { type: 'string', enum: ['video', 'image', 'audio'] } }, ['url', 'kind']),
+      },
+    },
+  };
+  const pipelineMeta = { pipeline: slug, name: str, isDefault: bool };
   return {
     'GET /api/persona/pipeline': {
-      description: 'The persona pipeline graph. version is null and the body is the default template until the first save. counts are ready and claimed items at each node.',
-      query: [{ name: 'personaId', required: true }],
-      response: success({ version: { type: 'integer', nullable: true }, ...graph, counts }),
-      extraResponses: { 403: 'This API key cannot access this persona.' },
+      description: 'The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node.',
+      query: [{ name: 'personaId', required: true }, { name: 'pipeline', required: false }],
+      response: success({ ...pipelineMeta, version: { type: 'integer', nullable: true }, ...graph, counts }),
+      extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
     'PUT /api/persona/pipeline': {
-      description: 'Replace the persona pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, or a reject loop without a cap) are refused. Items already in flight keep the version they started on.',
-      request: object({ personaId: str, ...graph }, ['personaId', 'nodes', 'edges']),
-      response: success({ version: int, ...graph }),
+      description: 'Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on.',
+      request: object({ personaId: str, ...pipelineMeta, ...graph }, ['personaId', 'nodes', 'edges']),
+      response: success({ ...pipelineMeta, version: int, ...graph }),
       extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona.', 404: 'Persona not found.' },
     },
     'POST /api/pipeline/items': {
-      description: 'Put an item on the start node of the latest pipeline version.',
-      request: object({ personaId: str, text: str }, ['personaId']),
+      description: 'Put an item on the start node of the latest version of one pipeline.',
+      request: object({ personaId: str, pipeline: slug, item: payload }, ['personaId']),
       response: success({ item }),
       extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
     'POST /api/pipeline/claim': {
       description: 'Claim the next ready item at a node, or a claimed item whose lease has ended. item is null when the node has nothing waiting.',
-      request: object({ personaId: str, nodeId: str }, ['personaId', 'nodeId']),
+      request: object({ personaId: str, nodeId: str, pipeline: slug }, ['personaId', 'nodeId']),
       response: success({ item: { ...item, nullable: true } }),
       extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The claim lost a race.' },
     },
     'POST /api/pipeline/submit': {
-      description: 'Move a claimed item along its forward edge, or mark it done on a schedule node.',
-      request: object({ itemId: str, text: str }, ['itemId', 'text']),
+      description: 'Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node.',
+      request: object(
+        { itemId: str, items: { type: 'array', minItems: 1, maxItems: 10, items: payload } },
+        ['itemId', 'items'],
+      ),
       response: success({ item }),
       extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed.' },
     },
@@ -43,6 +62,12 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       request: object({ itemId: str, comment: str }, ['itemId', 'comment']),
       response: success({ item }),
       extraResponses: { 400: 'This node has no reject target.', 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed.' },
+    },
+    'POST /api/pipeline/decide': {
+      description: 'Answer the human_approval node an item is parked at. approve moves the item to the next node; reject sends it back through the reject edge and keeps the comment, or fails the item when the node has no reject edge.',
+      request: object({ itemId: str, decision: { type: 'string', enum: ['approve', 'reject'] }, comment: str }, ['itemId', 'decision']),
+      response: success({ item }),
+      extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The item is not parked at a gate.' },
     },
   };
 }

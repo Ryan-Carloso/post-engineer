@@ -21,10 +21,10 @@ const PIPELINE_MAX_EDGES = 48;
 const PIPELINE_BOT_ROLE_MAX = 40;
 const PIPELINE_TOOL_MAX = 40;
 export const PIPELINE_LABEL_MAX = 60;
-export const PIPELINE_INSTRUCTIONS_MAX = 2000;
+const PIPELINE_INSTRUCTIONS_MAX = 2000;
 const PIPELINE_ROUTINE_COUNT_MAX = 100;
 const ROUTINE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-export const PIPELINE_OUTPUT_MAX = 20000;
+const PIPELINE_OUTPUT_MAX = 20000;
 export const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
 
@@ -140,7 +140,6 @@ export type PipelinePayload = z.infer<typeof PipelinePayloadSchema>;
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
 
 type PipelineNodeConfig = z.infer<typeof PipelineNodeConfigSchema>;
-export type PipelineRoutine = z.infer<typeof PipelineRoutineSchema>;
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
 type PipelineEdge = z.infer<typeof PipelineEdgeSchema>;
 export type PersonaPipelineGraph = z.infer<typeof PersonaPipelineGraphSchema>;

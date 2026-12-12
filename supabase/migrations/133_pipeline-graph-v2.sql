@@ -1,10 +1,3 @@
--- The pipeline graph becomes data a persona can have several of: persona_pipelines
--- gains slug/name/is_default, an item points at the pipeline row it was born on,
--- and every pipeline RPC takes the slug so two pipelines of the same persona never
--- see each other's items. Additive: no column and no row from 113 is dropped, an
--- item in flight keeps the graph version it started on.
-
--- persona_pipelines: slug, name, is_default.
 do $$
 begin
   if not exists (
@@ -28,8 +21,6 @@ begin
     where table_schema = 'public' and table_name = 'persona_pipelines' and column_name = 'is_default'
   ) then
     alter table public.persona_pipelines add column is_default boolean not null default true;
-    -- 113 stored one pipeline per persona row by row of versions; the newest
-    -- version is the one that stays the default so the partial unique below holds.
     update public.persona_pipelines as pipeline
     set is_default = (
       pipeline.version = (
@@ -65,7 +56,6 @@ create unique index if not exists persona_pipelines_persona_default_idx
   on public.persona_pipelines (persona_id)
   where is_default;
 
--- persona_pipeline_items: pipeline_id, parent_item_id.
 do $$
 begin
   if not exists (
@@ -82,8 +72,6 @@ begin
   end if;
 end $$;
 
--- The FK from 113 is the backfill's guarantee: an item's (persona_id,
--- pipeline_version) always named exactly one pipeline row before this migration.
 update public.persona_pipeline_items as item
 set pipeline_id = pipeline.id
 from public.persona_pipelines as pipeline
@@ -102,8 +90,6 @@ begin
   end if;
 end $$;
 
--- One pipeline per persona row was a unique (persona_id, version); a persona now
--- has several pipelines, so the unique moves to (persona_id, slug, version).
 do $$
 begin
   if exists (
@@ -141,8 +127,6 @@ begin
       add constraint persona_pipeline_items_pipeline_id_fkey
       foreign key (pipeline_id) references public.persona_pipelines (id) on delete cascade;
   end if;
-  -- A fan-out child is live work: deleting the record of the burst must not
-  -- delete the work it produced, so the trail is cut instead of the subtree.
   if not exists (
     select 1 from pg_constraint
     where conrelid = 'public.persona_pipeline_items'::regclass
@@ -161,8 +145,6 @@ create index if not exists persona_pipeline_items_parent_idx
   on public.persona_pipeline_items (parent_item_id)
   where parent_item_id is not null;
 
--- save_persona_pipeline: the graph is saved under a slug, and the version counts
--- per (persona_id, slug).
 drop function if exists public.save_persona_pipeline(uuid, uuid, jsonb, jsonb);
 
 create or replace function public.save_persona_pipeline(
@@ -215,8 +197,6 @@ begin
   end if;
   v_default := coalesce(p_is_default, false);
   if v_default then
-    -- One default per persona: the newest version of the pipeline being saved
-    -- carries the flag, every other row of the persona drops it.
     update public.persona_pipelines as pipeline
     set is_default = false
     where pipeline.persona_id = p_persona_id
@@ -252,8 +232,6 @@ begin
 end;
 $$;
 
--- enqueue_pipeline_item: an item starts on the newest version of the pipeline it
--- is enqueued into.
 drop function if exists public.enqueue_pipeline_item(uuid, uuid, jsonb);
 
 create or replace function public.enqueue_pipeline_item(
@@ -321,8 +299,6 @@ begin
 end;
 $$;
 
--- claim_next_pipeline_item: the slug scopes the claim, the item still moves on the
--- graph version it started on (and takes its lease from that version).
 drop function if exists public.claim_next_pipeline_item(uuid, uuid, text, timestamptz);
 
 create or replace function public.claim_next_pipeline_item(
@@ -409,8 +385,6 @@ begin
 end;
 $$;
 
--- submit_pipeline_item: one payload keeps moving the same row; several payloads
--- finish the row and fan out one child per payload on the next node.
 drop function if exists public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz);
 
 create or replace function public.submit_pipeline_item(
@@ -540,8 +514,6 @@ begin
 end;
 $$;
 
--- reject_pipeline_item: the reject edge of the node, read from the graph version
--- the item is on; a node without one still refuses the reject.
 drop function if exists public.reject_pipeline_item(uuid, uuid, text, timestamptz);
 
 create or replace function public.reject_pipeline_item(
@@ -638,9 +610,6 @@ begin
 end;
 $$;
 
--- decide_pipeline_item: the gate decides. Approve walks the forward edge (or
--- finishes the item on schedule); reject loops through the reject edge when the
--- node has one and otherwise fails the item, keeping the comment either way.
 drop function if exists public.decide_pipeline_item(uuid, uuid, text, text, timestamptz);
 
 create or replace function public.decide_pipeline_item(
@@ -812,9 +781,6 @@ begin
 end;
 $$;
 
--- pipeline_item_counts: the queue of one pipeline, across the versions its items
--- are still on. A slug with no row yet answers nothing (the canvas opens before
--- the first save) instead of raising.
 drop function if exists public.pipeline_item_counts(uuid, uuid);
 
 create or replace function public.pipeline_item_counts(

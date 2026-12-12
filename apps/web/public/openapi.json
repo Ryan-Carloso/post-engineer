@@ -10580,6 +10580,16 @@
                         true
                       ]
                     },
+                    "pipeline": {
+                      "type": "string",
+                      "description": "Pipeline slug. Defaults to default."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "isDefault": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "nullable": true
@@ -10589,7 +10599,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline node: id, type, position and config."
+                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                       }
                     },
                     "edges": {
@@ -10653,7 +10663,7 @@
             }
           },
           "404": {
-            "description": "Resource not found.",
+            "description": "Pipeline not found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10681,9 +10691,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "pipeline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
-        "description": "The persona pipeline graph. version is null and the body is the default template until the first save. counts are ready and claimed items at each node."
+        "description": "The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node."
       },
       "put": {
         "operationId": "put_personas_set_pipeline",
@@ -10710,6 +10728,16 @@
                         true
                       ]
                     },
+                    "pipeline": {
+                      "type": "string",
+                      "description": "Pipeline slug. Defaults to default."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "isDefault": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer"
                     },
@@ -10718,7 +10746,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline node: id, type, position and config."
+                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                       }
                     },
                     "edges": {
@@ -10798,12 +10826,22 @@
                   "personaId": {
                     "type": "string"
                   },
+                  "pipeline": {
+                    "type": "string",
+                    "description": "Pipeline slug. Defaults to default."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
                   "nodes": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline node: id, type, position and config."
+                      "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                     }
                   },
                   "edges": {
@@ -10824,7 +10862,7 @@
             }
           }
         },
-        "description": "Replace the persona pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, or a reject loop without a cap) are refused. Items already in flight keep the version they started on."
+        "description": "Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on."
       }
     },
     "/api/pipeline/items": {
@@ -10856,7 +10894,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node."
+                      "description": "A pipeline item at one node. output carries text, links and media references."
                     }
                   },
                   "required": [
@@ -10927,8 +10965,50 @@
                   "personaId": {
                     "type": "string"
                   },
-                  "text": {
-                    "type": "string"
+                  "pipeline": {
+                    "type": "string",
+                    "description": "Pipeline slug. Defaults to default."
+                  },
+                  "item": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One item payload: text, links or media, at least one.",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "links": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      },
+                      "media": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "video",
+                                "image",
+                                "audio"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "kind"
+                          ]
+                        }
+                      }
+                    }
                   }
                 },
                 "required": [
@@ -10938,7 +11018,7 @@
             }
           }
         },
-        "description": "Put an item on the start node of the latest pipeline version."
+        "description": "Put an item on the start node of the latest version of one pipeline."
       }
     },
     "/api/pipeline/claim": {
@@ -10970,7 +11050,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node.",
+                      "description": "A pipeline item at one node. output carries text, links and media references.",
                       "nullable": true
                     }
                   },
@@ -11054,6 +11134,10 @@
                   },
                   "nodeId": {
                     "type": "string"
+                  },
+                  "pipeline": {
+                    "type": "string",
+                    "description": "Pipeline slug. Defaults to default."
                   }
                 },
                 "required": [
@@ -11096,7 +11180,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node."
+                      "description": "A pipeline item at one node. output carries text, links and media references."
                     }
                   },
                   "required": [
@@ -11177,19 +11261,62 @@
                   "itemId": {
                     "type": "string"
                   },
-                  "text": {
-                    "type": "string"
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "description": "One item payload: text, links or media, at least one.",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "links": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "media": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "video",
+                                  "image",
+                                  "audio"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "kind"
+                            ]
+                          }
+                        }
+                      }
+                    }
                   }
                 },
                 "required": [
                   "itemId",
-                  "text"
+                  "items"
                 ]
               }
             }
           }
         },
-        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node."
+        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node."
       }
     },
     "/api/pipeline/reject": {
@@ -11221,7 +11348,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node."
+                      "description": "A pipeline item at one node. output carries text, links and media references."
                     }
                   },
                   "required": [
@@ -11315,6 +11442,138 @@
           }
         },
         "description": "Send a claimed item to the reject target of its human-approval node and keep the comment. Past the loop cap the item fails."
+      }
+    },
+    "/api/pipeline/decide": {
+      "post": {
+        "operationId": "post_pipeline_posts_decide",
+        "summary": "pipeline posts decide",
+        "tags": [
+          "pipeline"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "item": {
+                      "type": "object",
+                      "additionalProperties": true,
+                      "description": "A pipeline item at one node. output carries text, links and media references."
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "This API key cannot access this persona.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The item is not parked at a gate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "itemId": {
+                    "type": "string"
+                  },
+                  "decision": {
+                    "type": "string",
+                    "enum": [
+                      "approve",
+                      "reject"
+                    ]
+                  },
+                  "comment": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "itemId",
+                  "decision"
+                ]
+              }
+            }
+          }
+        },
+        "description": "Answer the human_approval node an item is parked at. approve moves the item to the next node; reject sends it back through the reject edge and keeps the comment, or fails the item when the node has no reject edge."
       }
     },
     "/api/schedule/slots/{slotId}/replace-media": {
