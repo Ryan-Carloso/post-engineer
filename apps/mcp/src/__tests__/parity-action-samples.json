@@ -879,13 +879,5 @@
         "accountId": "acct-yt"
       }
     }
-  ],
-  "schedules.retry_dispatch": [
-    {
-      "args": {
-        "action": "retry_dispatch",
-        "slotId": "sl1"
-      }
-    }
   ]
 }

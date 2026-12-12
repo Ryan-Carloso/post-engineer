@@ -432,11 +432,5 @@
       "tool": "schedules",
       "action": "resync_native"
     }
-  ],
-  "POST /api/schedule/slots/[slotId]/dispatch": [
-    {
-      "tool": "schedules",
-      "action": "retry_dispatch"
-    }
   ]
 }
