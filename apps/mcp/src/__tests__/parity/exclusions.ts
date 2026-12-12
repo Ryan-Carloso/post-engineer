@@ -141,6 +141,10 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       } else if (exclusion.mechanism === 'wakeup-signature') {
         need(key.startsWith('POST /api/internal/'), 'wakeup-signature only applies to a POST /api/internal/* route');
         need(h.calls.has('readWakeupFire') || h.calls.has('answerWakeupFire'), 'wakeup-signature handler must verify the fire with readWakeupFire() or answerWakeupFire()');
+        need(
+          returnsWakeupRejection(h),
+          'wakeup-signature handler must serve that rejection: `return answerWakeupFire(request, …)`, or `const read = await readWakeupFire(request, …); if (!read.ok) return …;`',
+        );
       } else if (exclusion.mechanism === 'engine-secret') {
         need(h.headersRead.includes('x-engine-secret'), 'engine-secret handler must read the x-engine-secret header');
         need(h.calls.has('secretsMatch'), 'engine-secret handler must compare the secret with secretsMatch()');
@@ -245,6 +249,49 @@ function returnsCronRejection(h: HandlerFacts): boolean {
       ) {
         guarded = true;
       }
+    });
+  }
+  return guarded;
+}
+
+function returnsWakeupRejection(h: HandlerFacts): boolean {
+  let answered = false;
+  const reads = new Set<string>();
+  for (const root of h.nodes) {
+    walk(root, (node) => {
+      if (ts.isReturnStatement(node) && node.expression !== undefined) {
+        const expression = ts.isAwaitExpression(node.expression) ? node.expression.expression : node.expression;
+        if (ts.isCallExpression(expression) && calleeName(expression) === 'answerWakeupFire') answered = true;
+      }
+      if (
+        ts.isVariableDeclaration(node) &&
+        ts.isIdentifier(node.name) &&
+        node.initializer !== undefined &&
+        ts.isAwaitExpression(node.initializer) &&
+        ts.isCallExpression(node.initializer.expression) &&
+        calleeName(node.initializer.expression) === 'readWakeupFire'
+      ) {
+        reads.add(node.name.text);
+      }
+    });
+  }
+  if (answered) return true;
+  let guarded = false;
+  for (const root of h.nodes) {
+    walk(root, (node) => {
+      if (!ts.isIfStatement(node)) return;
+      const cond = node.expression;
+      const tested =
+        ts.isPrefixUnaryExpression(cond) &&
+        cond.operator === ts.SyntaxKind.ExclamationToken &&
+        ts.isPropertyAccessExpression(cond.operand) &&
+        ts.isIdentifier(cond.operand.expression) &&
+        cond.operand.name.text === 'ok'
+          ? cond.operand.expression.text
+          : null;
+      if (tested === null || !reads.has(tested)) return;
+      const then = ts.isBlock(node.thenStatement) ? node.thenStatement.statements[0] : node.thenStatement;
+      if (then !== undefined && ts.isReturnStatement(then) && then.expression !== undefined) guarded = true;
     });
   }
   return guarded;

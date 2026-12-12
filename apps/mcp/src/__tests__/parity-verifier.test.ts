@@ -257,6 +257,42 @@ describe('parity verifier: secret-auth', () => {
   });
 });
 
+describe('parity verifier: wakeup-signature', () => {
+  it('rejects a wakeup claim whose answer is computed but never returned', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const answer = await answerWakeupFire(request, 'slot', 'publish-slot', async () => ({ outcome: 'done', retry: false }));
+        return NextResponse.json({ ok: true, answer });
+      }
+      export const POST = withApiErrorReporting('POST /api/internal/publish-slot', postHandler);
+    `;
+    expect(verify('POST /api/internal/publish-slot', { kind: 'secret-auth', mechanism: 'wakeup-signature' }, text).length).toBe(1);
+  });
+
+  it('accepts a wakeup route that returns the answer', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        return answerWakeupFire(request, 'slot', 'publish-slot', async () => ({ outcome: 'done', retry: false }));
+      }
+      export const POST = withApiErrorReporting('POST /api/internal/publish-slot', postHandler);
+    `;
+    expect(verify('POST /api/internal/publish-slot', { kind: 'secret-auth', mechanism: 'wakeup-signature' }, text)).toEqual([]);
+  });
+
+  it('accepts a wakeup route that returns the read rejection', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const read = await readWakeupFire(request, 'slot');
+        if (!read.ok) return NextResponse.json({ error: read.error }, { status: read.status });
+        const { fire } = read;
+        return NextResponse.json({ fire });
+      }
+      export const POST = withApiErrorReporting('POST /api/internal/publish-slot', postHandler);
+    `;
+    expect(verify('POST /api/internal/publish-slot', { kind: 'secret-auth', mechanism: 'wakeup-signature' }, text)).toEqual([]);
+  });
+});
+
 describe('parity verifier: ops-public', () => {
   it('rejects an endpoint outside the reviewed opsPublic list', () => {
     const text = `
