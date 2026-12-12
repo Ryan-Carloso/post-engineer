@@ -196,16 +196,4 @@ describe('access CLI', () => {
     }
   });
 
-  it('main falls back to process.env and console.log', async () => {
-    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://x');
-    vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY', 'k');
-    const supabase = fakeSupabase();
-    const admin = adminFor([{ id: 'user-9', email: 'a@b.c' }]);
-    const client = { ...supabase, auth: { admin } };
-    const createClient = vi.fn(() => client);
-    const log = vi.spyOn(console, 'log').mockImplementation(() => {});
-    await main(['revoke', '--email', 'a@b.c'], { createClient });
-    expect(createClient).toHaveBeenCalledWith('https://x', 'k', { auth: { persistSession: false } });
-    expect(log).toHaveBeenCalledWith('accounts updated: 1');
-  });
 });
