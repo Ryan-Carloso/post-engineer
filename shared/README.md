@@ -33,7 +33,7 @@ from it. The prompt comparison (`GET /api/experiments`), the prompts catalog
 detail (`GET /api/posts/[id]`) and the metrics reads
 (`GET /api/metrics`, `GET /api/metrics/retention-curve`, including their
 strict query parsing) and the media calls (`POST /api/media/upload`,
-`POST /api/media/check`, `POST /api/upload-content`) follow the same
+`POST /api/media/check`, `POST /api/videos/publish-by-id`) follow the same
 shape: renaming a field there fails `pnpm typecheck` in BOTH apps in the same change, with no
 runtime change (same URLs, same 400 messages). The accounts calls
 (`GET /api/account`, `DELETE /api/account`, `POST /api/account/connect-url`,

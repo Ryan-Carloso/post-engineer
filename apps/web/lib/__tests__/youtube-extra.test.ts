@@ -1,6 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-const { mockInsert, mockList, mockGenerateAuthUrl, mockYoutube } = vi.hoisted(() => {
+const { mockList, mockGenerateAuthUrl, mockYoutube } = vi.hoisted(() => {
   const mockInsert = vi.fn();
   const mockList = vi.fn();
   const mockGenerateAuthUrl = vi.fn().mockReturnValue('https://accounts.google.com/o/oauth2/auth?state=x');
@@ -8,7 +8,7 @@ const { mockInsert, mockList, mockGenerateAuthUrl, mockYoutube } = vi.hoisted(()
     __opts: opts,
     videos: { insert: mockInsert, list: mockList },
   }));
-  return { mockInsert, mockList, mockGenerateAuthUrl, mockYoutube };
+  return { mockList, mockGenerateAuthUrl, mockYoutube };
 });
 
 vi.mock('googleapis', () => ({
@@ -68,42 +68,33 @@ describe('youtube generateGoogleAuthUrl', () => {
 });
 
 describe('youtube uploadYouTubeVideo with File', () => {
+  const fetchMock = vi.fn();
+
   beforeEach(() => {
-    mockInsert.mockReset();
-    mockInsert.mockResolvedValue({ data: { id: 'file-yt-id' } });
+    fetchMock.mockReset();
+    vi.stubGlobal('fetch', fetchMock);
   });
 
-  it('streams a File input', async () => {
-    const streamProto = Object.getPrototypeOf(new File([], 'x')) as { stream: () => unknown };
-    const originalStream = streamProto.stream;
-    streamProto.stream = () =>
-      new ReadableStream({
-        start(controller) {
-          controller.enqueue(new Uint8Array([1, 2, 3]));
-          controller.close();
-        },
-      });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
-    try {
-      const file = new File([new Uint8Array([1, 2, 3])], 'video.mp4', {
-        type: 'video/mp4',
-      });
-      const metadata = {
-        snippet: { title: 'T' },
-        status: { privacyStatus: 'public' as const },
-      };
-      const result = await uploadYouTubeVideo(fakeAuth, file, metadata);
-      expect(result).toEqual({
-        id: 'file-yt-id',
-        url: 'https://www.youtube.com/watch?v=file-yt-id',
-      });
-      const insertArgs = mockInsert.mock.calls[0][0] as {
-      media: { body: unknown };
-    };
-      expect(insertArgs.media.body).toBeDefined();
-    } finally {
-      streamProto.stream = originalStream;
-    }
+  it('uploads the bytes of a File with its own content type', async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { Location: 'https://upload.example/s' } }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({ id: 'file-yt-id' }), { status: 200 }));
+    const file = new File([new Uint8Array([1, 2, 3])], 'video.mp4', { type: 'video/quicktime' });
+    const metadata = { snippet: { title: 'T' }, status: { privacyStatus: 'public' as const } };
+    const auth = { getAccessToken: async () => ({ token: 'tok' }) } as never;
+
+    const result = await uploadYouTubeVideo(auth, file, metadata);
+
+    expect(result).toEqual({ id: 'file-yt-id', url: 'https://www.youtube.com/watch?v=file-yt-id' });
+    const startHeaders = (fetchMock.mock.calls[0] as [string, RequestInit])[1].headers as Record<string, string>;
+    expect(startHeaders['X-Upload-Content-Type']).toBe('video/quicktime');
+    expect(startHeaders['X-Upload-Content-Length']).toBe('3');
+    const sent = (fetchMock.mock.calls[1] as [string, RequestInit])[1].body as Uint8Array;
+    expect([...sent]).toEqual([1, 2, 3]);
   });
 });
 

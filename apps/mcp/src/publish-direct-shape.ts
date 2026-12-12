@@ -20,7 +20,7 @@ export const PublishVideoDirectShape = {
     .string()
     .min(1, 'videoPath is required')
     .describe(
-      `Local path to the video file (.mp4 or .mov, max ${MAX_UPLOAD_VIDEO_MB} MB). The video is published as-is: no generation, no schedule.`,
+      `Local path to the video file (.mp4 or .mov, max ${MAX_UPLOAD_VIDEO_MB} MB). It is uploaded straight to storage and queued to publish now as-is: no generation.`,
     ),
   accountIds: z
     .array(z.string().min(1))
@@ -58,13 +58,6 @@ export const PublishVideoDirectShape = {
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
     .optional()
     .describe(FIRST_COMMENT_DESCRIPTION),
-  idempotencyKey: z
-    .string()
-    .min(1)
-    .optional()
-    .describe(
-      'Idempotency key: if the call times out or fails ambiguously, retry with the SAME key — the server returns the original publish result instead of posting the video again. Omitted: a key is generated per call.',
-    ),
 };
 
 export function requireFirstCommentForProvider(

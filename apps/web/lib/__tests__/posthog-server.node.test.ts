@@ -6,6 +6,7 @@ import {
   __resetPostHogServerForTests,
   getPostHogServer,
   isPostHogServerConfigured,
+  setPostHogFlushScheduler,
 } from '@/lib/posthog-server';
 import { findRepoRoot } from '@/test/repo-root';
 
@@ -138,6 +139,31 @@ describe('capture delivery (posthog-node v5 has no automatic flush)', () => {
     client?.captureException(new Error('boom'), { route: 'GET /api/test' });
 
     await vi.waitFor(() => expect(flushSpy).toHaveBeenCalled());
+  });
+
+  it('hands the flush to the installed scheduler so after() keeps the function alive for it', async () => {
+    const { PostHog } = await import('posthog-node');
+    const flushSpy = vi.spyOn(PostHog.prototype, 'flush').mockResolvedValue(undefined);
+    const tasks: Array<() => Promise<void>> = [];
+    setPostHogFlushScheduler(async (task) => {
+      tasks.push(task);
+    });
+    try {
+      getPostHogServer()?.capture('server_success', { route: 'GET /api/version' });
+      await vi.waitFor(() => expect(tasks).toHaveLength(1));
+      expect(flushSpy).not.toHaveBeenCalled();
+      await tasks[0]();
+      expect(flushSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      delete (globalThis as Record<symbol, unknown>)[Symbol.for('post-engineer.posthog-flush-scheduler')];
+    }
+  });
+
+  it('warns instead of throwing when a flush fails', async () => {
+    const { PostHog } = await import('posthog-node');
+    vi.spyOn(PostHog.prototype, 'flush').mockRejectedValue(new Error('network down'));
+    getPostHogServer()?.capture('server_success', {});
+    await vi.waitFor(() => expect(console.warn).toHaveBeenCalledWith('[posthog] flush failed: network down'));
   });
 
   it('does not pass the stale flushAt option (ignored by posthog-node v5)', () => {

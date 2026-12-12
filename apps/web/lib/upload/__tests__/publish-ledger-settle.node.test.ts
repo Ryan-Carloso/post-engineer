@@ -50,7 +50,7 @@ describe('settlePartition', () => {
     const merged = await settlePartition(client, partition(), [
       { accountId: 'ig-1', success: true, mediaId: 'm-1' },
       { accountId: 'ig-2', success: false, error: 'token revoked' },
-    ]);
+    ], new Set());
     expect(merged.map((result) => result.accountId)).toEqual(['ig-0', 'ig-1', 'ig-2']);
     expect(calls.map((call) => [call.fn, call.args.p_status])).toEqual([
       ['record_publish_ledger', 'published'],
@@ -62,7 +62,7 @@ describe('settlePartition', () => {
     const { client, calls } = fakeLedger(false);
     await settlePartition(client, partition({ granted: [{ accountId: 'ig-1', claimToken: 'tok-1' }] }), [
       { accountId: 'ig-1', success: true, mediaId: 'm-1' },
-    ]);
+    ], new Set());
     const park = calls.find((call) => call.fn === 'mark_publish_unknown');
     expect(park?.args).toEqual({
       p_key: 'publish:direct:existing:abc:instagram:ig-1',
@@ -73,7 +73,7 @@ describe('settlePartition', () => {
 
   it('releases every claim when the handler rejected the whole request', async () => {
     const { client, calls } = fakeLedger();
-    await settlePartition(client, partition(), [{ accountId: '', success: false, error: 'Caption is required', errorCode: 'publish_rejected' }]);
+    await settlePartition(client, partition(), [{ accountId: '', success: false, error: 'Caption is required', errorCode: 'publish_rejected' }], new Set());
     const failed = calls.filter((call) => call.fn === 'record_publish_ledger' && call.args.p_status === 'failed');
     expect(failed.map((call) => call.args.p_token)).toEqual(['tok-1', 'tok-2']);
   });

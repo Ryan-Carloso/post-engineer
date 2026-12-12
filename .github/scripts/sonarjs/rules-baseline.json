@@ -54,12 +54,6 @@
     "sonarjs/no-nested-conditional": 1,
     "sonarjs/no-nested-template-literals": 2
   },
-  "apps/mcp/src/tools-publish-uploaded.ts": {
-    "sonarjs/no-nested-template-literals": 1
-  },
-  "apps/mcp/src/tools.ts": {
-    "sonarjs/no-nested-template-literals": 1
-  },
   "apps/web/app/__tests__/theme-tokens.node.test.ts": {
     "sonarjs/regex-complexity": 1,
     "sonarjs/super-linear-regex": 2
@@ -107,9 +101,6 @@
   "apps/web/app/(main)/posts/new/post-composer.tsx": {
     "sonarjs/no-nested-conditional": 7
   },
-  "apps/web/app/(main)/posts/page.tsx": {
-    "sonarjs/no-nested-conditional": 1
-  },
   "apps/web/app/(main)/posts/pipeline-board.tsx": {
     "sonarjs/no-nested-conditional": 1
   },
@@ -148,8 +139,7 @@
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/schedule/slots/[slotId]/__tests__/route.node.test.ts": {
-    "sonarjs/no-nested-conditional": 3,
-    "sonarjs/parameterized-tests": 1
+    "sonarjs/no-nested-conditional": 3
   },
   "apps/web/app/api/schedule/status/__tests__/route.test.ts": {
     "sonarjs/no-nested-conditional": 9
@@ -158,12 +148,6 @@
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/api/telegram-connect/route.ts": {
-    "sonarjs/no-nested-conditional": 1
-  },
-  "apps/web/app/api/upload-content/__tests__/route.node.test.ts": {
-    "sonarjs/prefer-specific-assertions": 1
-  },
-  "apps/web/app/api/upload-content/route.ts": {
     "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/auth/callback/__tests__/route.test.ts": {
@@ -225,9 +209,6 @@
   "apps/web/lib/__tests__/pipeline-posts.test.ts": {
     "sonarjs/no-nested-conditional": 2
   },
-  "apps/web/lib/__tests__/post-metrics-daily-migration.node.test.ts": {
-    "sonarjs/super-linear-regex": 1
-  },
   "apps/web/lib/__tests__/posthog-server.node.test.ts": {
     "sonarjs/super-linear-regex": 1
   },
@@ -275,9 +256,6 @@
   "apps/web/lib/metrics/__tests__/metrics-dashboard.test.ts": {
     "sonarjs/no-floating-point-equality": 3
   },
-  "apps/web/lib/metrics/__tests__/post-metrics-daily.test.ts": {
-    "sonarjs/prefer-specific-assertions": 1
-  },
   "apps/web/lib/metrics/__tests__/retention-drop.test.ts": {
     "sonarjs/no-floating-point-equality": 1
   },
@@ -303,9 +281,6 @@
   },
   "apps/web/lib/pinterest.ts": {
     "sonarjs/no-nested-template-literals": 1
-  },
-  "apps/web/lib/pipeline-posts.ts": {
-    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/lib/post-composer/__tests__/request.test.ts": {
     "sonarjs/public-static-readonly": 1
@@ -349,9 +324,6 @@
   },
   "apps/web/lib/upload/bluesky-handler.ts": {
     "sonarjs/no-nested-template-literals": 1
-  },
-  "apps/web/lib/upload/fanvue-handler.ts": {
-    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/lib/upload/pinterest-handler.ts": {
     "sonarjs/no-nested-conditional": 1

@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { CalendarCheck2, CircleAlert, CircleCheck } from 'lucide-react';
+import { CalendarCheck2, CircleAlert, CircleCheck, Clock3 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
 import { PROVIDER_LABELS } from '@/lib/account-options';
@@ -61,6 +61,35 @@ export function ResultPanel({
           ) : null}
           <Button asChild size="sm" variant="outline">
             <Link href="/posts">{t('composer.successScheduledAction')}</Link>
+          </Button>
+          <Button type="button" size="sm" variant="ghost" onClick={onAgain}>
+            {t('composer.successAgain')}
+          </Button>
+        </div>
+      </section>
+    );
+  }
+
+  if (result.mode === 'queued') {
+    return (
+      <section
+        className="rounded-2xl border border-line bg-card p-6"
+        data-testid="composer-result"
+      >
+        <div className="flex items-start gap-3">
+          <Clock3 className="mt-0.5 size-5 shrink-0 text-accent" aria-hidden />
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold text-ink">{t('composer.successQueuedTitle')}</h2>
+            <p className="mt-1 text-sm text-ink-soft">{t('composer.successQueuedBody')}</p>
+            {result.replayed ? (
+              <p className="mt-1 text-xs text-muted-text">{t('composer.resultReplayed')}</p>
+            ) : null}
+          </div>
+        </div>
+        <NearDuplicateNote similarPost={result.similarPost} />
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button asChild size="sm">
+            <Link href={`/posts/${encodeURIComponent(result.slot.id)}`}>{t('composer.successViewPost')}</Link>
           </Button>
           <Button type="button" size="sm" variant="ghost" onClick={onAgain}>
             {t('composer.successAgain')}

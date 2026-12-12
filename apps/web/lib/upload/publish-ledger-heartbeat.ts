@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isWakeupDispatch } from '@/lib/dispatch/config';
 import { logger } from '@/lib/logger';
 import {
   PUBLISH_LEDGER_LEASE_SECONDS,
@@ -13,6 +14,7 @@ export interface TouchPublishLedgerInput {
   provider: string;
   accountId: string;
   claimToken: string;
+  leaseSeconds: number;
 }
 
 export async function touchPublishLedger(
@@ -22,7 +24,7 @@ export async function touchPublishLedger(
   const { data, error } = await supabase.rpc('touch_publish_ledger', {
     p_key: publishLedgerKey(input.scopeKey, input.provider, input.accountId),
     p_token: input.claimToken,
-    p_lease_seconds: PUBLISH_LEDGER_LEASE_SECONDS,
+    p_lease_seconds: input.leaseSeconds,
   });
   if (error) {
     logger.error('[publish-ledger] touch failed', error, {
@@ -43,6 +45,7 @@ export function startLedgerHeartbeat(
   supabase: SupabaseClient,
   partition: PublishLedgerPartition,
 ): () => void {
+  if (isWakeupDispatch()) return () => undefined;
   const timer = setInterval(() => {
     void Promise.all(
       partition.granted.map((granted) =>
@@ -51,6 +54,7 @@ export function startLedgerHeartbeat(
           provider: partition.provider,
           accountId: granted.accountId,
           claimToken: granted.claimToken,
+          leaseSeconds: PUBLISH_LEDGER_LEASE_SECONDS,
         }),
       ),
     );

@@ -13,11 +13,12 @@ import { logger } from '@/lib/logger';
 import { parsePatchBody } from './patch-body';
 import { parsePersonaIdQuery } from '@/lib/contracts/personas';
 import { collectPersonaStoragePaths } from './delete-storage-paths';
+import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 import { personaCheckViolationResponse } from './check-violation';
 import { personaValidationError } from './validation-error';
 import { savePersonaBinding } from './create-binding';
 import { grantCreatorKey } from './grant-creator-key';
-import { uploadFile } from './upload-photo';
+import { takeUploadedPhoto } from './take-photo';
 import { apiErrorResponse, routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
@@ -26,6 +27,7 @@ import { attachCreationTotal } from '@/lib/creation-totals';
 import { scopedPersonaIdQuery } from './persona-id-query';
 import { buildPersonaInsertRow } from './create-row';
 import { applyPersonaPatchFields } from './patch-updates';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 
 async function postHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -50,12 +52,11 @@ async function postHandler(request: Request): Promise<NextResponse> {
   const body = parsed.value;
 
   const personaId = randomUUID();
-  const photoPath =
-    body.photo && body.photoExtension
-      ? await uploadFile(user.id, personaId, body.photo, body.photoExtension)
-      : null;
-  if (body.photo && !photoPath) {
-    return routeErrorResponse(500, 'Failed to upload photo.', 'POST /api/persona');
+  let photoPath: string | null = null;
+  if (body.photoUploadId !== null) {
+    const taken = await takeUploadedPhoto('POST /api/persona', user.id, personaId, body.photoUploadId);
+    if (!taken.ok) return taken.response;
+    photoPath = taken.photoPath;
   }
 
   const { data: persona, error: insertError } = await createSupabaseServiceClient()
@@ -154,9 +155,10 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   const patchError = applyPersonaPatchFields(patch, updates, {});
   if (patchError !== null) return personaValidationError(patchError, 'PATCH /api/persona');
 
-  if (patch.photo && patch.photoExtension) {
-    const photoPath = await uploadFile(user.id, personaId, patch.photo, patch.photoExtension);
-    if (!photoPath) return routeErrorResponse(500, 'Failed to upload photo.', 'PATCH /api/persona');
+  if (patch.photoUploadId !== null) {
+    const taken = await takeUploadedPhoto('PATCH /api/persona', user.id, personaId, patch.photoUploadId);
+    if (!taken.ok) return taken.response;
+    const photoPath = taken.photoPath;
     updates.photo_path = photoPath;
     updates.avatar_url = null;
     replacementPhotoPath = photoPath;
@@ -186,6 +188,14 @@ async function patchHandler(request: Request): Promise<NextResponse> {
   }
 
   return NextResponse.json({ success: true });
+}
+
+function deletedSlotIds(rows: unknown): string[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row: unknown) => {
+    const id = typeof row === 'object' && row !== null ? (row as { id?: unknown }).id : null;
+    return typeof id === 'string' ? [id] : [];
+  });
 }
 
 async function deleteHandler(request: Request): Promise<NextResponse> {
@@ -248,16 +258,21 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     .map((row) => (typeof row === 'object' && row !== null ? (row as { id: unknown }).id : null))
     .filter((id): id is string => typeof id === 'string');
 
+  const nativeFailure = await cancelNativeOnSchedules(ROUTE, scheduleIds, user.id);
+  if (nativeFailure !== null) return nativeFailure;
+
   let slotsDeleted = 0;
   if (scheduleIds.length > 0) {
-    const { error: slotsError, count: slotsCount } = await service
+    const { data: deletedSlots, error: slotsError, count: slotsCount } = await service
       .from('scheduled_posts')
       .delete({ count: 'exact' })
       .in('schedule_id', scheduleIds)
-      .eq('user_id', user.id);
+      .eq('user_id', user.id)
+      .select('id');
     if (slotsError) return cascadeFail('scheduled_posts', slotsError);
     slotsDeleted = slotsCount ?? 0;
     completedSteps.push('scheduled_posts');
+    await syncSlotsDispatch(deletedSlotIds(deletedSlots));
   }
 
   const { error: schedulesDeleteError, count: schedulesCount } = await service
@@ -279,13 +294,11 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
   completedSteps.push('personas');
 
   if (paths.length > 0) {
-    after(() => {
-      void (async () => {
-        const { error: storageError } = await removeMedia('personas', paths, supabase);
-        if (storageError) {
-          logger.error('[api/persona] storage cleanup failed after delete', storageError, { paths });
-        }
-      })();
+    after(async () => {
+      const { error: storageError } = await removeMedia('personas', paths, supabase);
+      if (storageError) {
+        logger.error('[api/persona] storage cleanup failed after delete', storageError, { paths });
+      }
     });
   }
 

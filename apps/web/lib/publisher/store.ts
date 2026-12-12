@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { EXPIRE_BATCH_LIMIT, VIDEOS_BUCKET } from '@/lib/publisher/constants';
-import { retainSlotMedia } from '@/lib/publisher/media-retention';
+import { retainSlotMedia } from '@/lib/publisher/retain-slot-media';
 import { markVideoScriptUsed } from '@/lib/video-scripts/mark-used';
 import { redactCredentialFragments } from '@/lib/scrub';
 import { mediaKey, readMedia, removeMedia } from '@/lib/storage/media-store';

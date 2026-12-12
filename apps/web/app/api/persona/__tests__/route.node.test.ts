@@ -1,9 +1,12 @@
 import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+vi.mock('@/lib/persona-photo-upload', async () => (await import('@/test/persona-photo-upload-mock')).personaPhotoUploadMock());
 import { NextResponse } from 'next/server';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { findRepoRoot } from '@/test/repo-root';
+import { PHOTO_UPLOAD_ID } from '@/test/persona-photo-upload-mock';
+import { PERSONA_PHOTO_FORM_RETIRED_MESSAGE } from '@/lib/persona-photo-field';
 import { putR2Object } from '@/lib/storage/r2-objects';
 
 vi.mock('next/server', async (importOriginal) => {
@@ -287,18 +290,26 @@ describe('POST /api/persona', () => {
 
   it('creates a persona with an uploaded photo: uploads to Storage and inserts the path', async () => {
     const { inserted, uploaded } = mockSupabase();
-    const res = await POST(formRequest({ name: 'Ana' }, [photo()]));
+    const res = await POST(formRequest({ name: 'Ana', photoUploadId: PHOTO_UPLOAD_ID }));
     expect(res.status).toBe(200);
     expect(uploaded).toHaveLength(1);
     expect(uploaded[0]?.options.contentType).toBe('image/png');
     expect(inserted[0]?.photo_path).toBe(uploaded[0]?.path);
   });
 
-  it('returns 400 with an unsupported photo format', async () => {
+  it('refuses a photo file in the form and names the signed upload flow', async () => {
     const { inserted, uploaded } = mockSupabase();
-    const res = await POST(formRequest({ name: 'Ana' }, [new File(['gif'], 'a.gif', { type: 'image/gif' })]));
+    const res = await POST(formRequest({ name: 'Ana' }, [photo()]));
     expect(res.status).toBe(400);
+    expect(((await res.json()) as { error: string }).error).toBe(PERSONA_PHOTO_FORM_RETIRED_MESSAGE);
     expect(uploaded).toEqual([]);
+    expect(inserted).toEqual([]);
+  });
+
+  it('refuses a photoUploadId that is not an upload id', async () => {
+    const { inserted } = mockSupabase();
+    const res = await POST(formRequest({ name: 'Ana', photoUploadId: 'photo.png' }));
+    expect(res.status).toBe(400);
     expect(inserted).toEqual([]);
   });
 
@@ -344,7 +355,7 @@ describe('POST /api/persona', () => {
 
   it('returns 500 when the Storage upload fails', async () => {
     const { inserted } = mockSupabase({ uploadError: { message: 'down' } });
-    const res = await POST(formRequest({ name: 'Ana' }, [photo()]));
+    const res = await POST(formRequest({ name: 'Ana', photoUploadId: PHOTO_UPLOAD_ID }));
     expect(res.status).toBe(500);
     expect(inserted).toEqual([]);
   });
@@ -651,7 +662,7 @@ describe('PATCH /api/persona', () => {
   it('nova foto substitui a antiga: sobe arquivo novo e remove o antigo', async () => {
     const { uploaded, removed, updated } = mockSupabaseForPatch();
 
-    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Com Foto' }, [photo()]));
+    const res = await PATCH(patchRequest('persona-uuid-1', { name: 'Com Foto', photoUploadId: PHOTO_UPLOAD_ID }));
 
     expect(res.status).toBe(200);
     expect(uploaded[0].path).toBe(`${USER_ID}/persona-uuid-1/photo.png`);
@@ -659,18 +670,16 @@ describe('PATCH /api/persona', () => {
     expect(removed).toContain(`${USER_ID}/foto-antiga.png`);
   });
 
-  it('returns 400 with an unsupported photo format', async () => {
-    mockSupabaseForPatch();
-    const gif = new File(['gif'], 'foto.gif', { type: 'image/gif' });
+  it('refuses a photo file in the form and names the signed upload flow', async () => {
+    const { uploaded } = mockSupabaseForPatch();
 
-    const res = await PATCH(patchRequest('persona-uuid-1', {}, [gif]));
+    const res = await PATCH(patchRequest('persona-uuid-1', {}, [photo()]));
 
     expect(res.status).toBe(400);
-    const body = (await res.json()) as { error: string; code?: string; field?: string };
-    expect(body.error).toBe('Unsupported photo format: image/gif');
+    const body = (await res.json()) as { error: string; code?: string };
+    expect(body.error).toBe(PERSONA_PHOTO_FORM_RETIRED_MESSAGE);
     expect(body.code).toBe('VALIDATION_FAILED');
-    expect(body.field).toBeUndefined();
-    expect(loggedWarnings()).toContain('[PATCH /api/persona] 400 Unsupported photo format.');
+    expect(uploaded).toEqual([]);
   });
 
   it('returns 500 when update fails with a non-23514 error', async () => {

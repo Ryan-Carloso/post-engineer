@@ -6,17 +6,12 @@ import { findRepoRoot } from '@/test/repo-root';
 
 const WEB_ROOT = join(findRepoRoot(import.meta.url), 'apps', 'web');
 
-const GATED_ROUTES = [
-  'app/api/upload-content/route.ts',
-];
-
 const UNGATED_FORM_DATA_READERS = [
   'app/api/persona/patch-body.ts',
   'app/api/persona/route.ts',
   'app/oauth/approve/route.ts',
   'app/oauth/token/route.ts',
   'lib/connect-fields.ts',
-  'lib/upload/bounded-form-data.ts',
 ];
 
 const DIRECT_FORM_DATA = '.formData()';
@@ -34,13 +29,7 @@ function sourceFiles(dir: string): string[] {
   return found;
 }
 
-describe('multipart upload routes', () => {
-  it.each(GATED_ROUTES)('%s parses its body only through readBoundedFormData', (route) => {
-    const source = readFileSync(join(WEB_ROOT, route), 'utf8');
-    expect(source).toContain('readBoundedFormData(');
-    expect(source.includes(DIRECT_FORM_DATA)).toBe(false);
-  });
-
+describe('multipart form reads', () => {
   it('keeps every other direct formData() read in the known list', () => {
     const readers = [...sourceFiles(join(WEB_ROOT, 'app/api')), ...sourceFiles(join(WEB_ROOT, 'app/oauth')), ...sourceFiles(join(WEB_ROOT, 'lib'))]
       .filter((file) => readFileSync(file, 'utf8').includes(DIRECT_FORM_DATA))

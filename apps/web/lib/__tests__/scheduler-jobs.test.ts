@@ -57,4 +57,15 @@ describe('isSchedulerEnabled', () => {
     setEnv('NODE_ENV', 'production');
     expect(isSchedulerEnabled()).toBe(false);
   });
+
+  it('stays off in wakeup dispatch, even when SCHEDULER_ENABLED=true', () => {
+    process.env.SCHEDULER_ENABLED = 'true';
+    setEnv('NODE_ENV', 'production');
+    process.env.PUBLISH_DISPATCH = 'wakeup';
+    try {
+      expect(isSchedulerEnabled()).toBe(false);
+    } finally {
+      delete process.env.PUBLISH_DISPATCH;
+    }
+  });
 });

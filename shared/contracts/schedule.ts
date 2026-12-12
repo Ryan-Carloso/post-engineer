@@ -197,6 +197,11 @@ export const RetrySlotResponseSchema = z.object({
   status: z.literal('ready'),
 });
 
+const RetrySlotDispatchResponseSchema = z.object({
+  success: z.literal(true),
+  scheduled: z.literal(true),
+});
+
 const ReplaceSlotMediaBodySchema = z.object({
   uploadId: z.string().uuid('uploadId must be a UUID.'),
 });
@@ -244,10 +249,32 @@ export const deleteSlot = defineEndpoint({
   response: DeleteSlotResponseSchema,
 });
 
+const ResyncNativeSlotBodySchema = z.object({
+  provider: z.string().min(1, 'provider is required.'),
+  accountId: z.string().min(1, 'accountId is required.'),
+});
+
+const ResyncNativeSlotResponseSchema = z.object({
+  success: z.boolean(),
+});
+
+export const resyncNativeSlot = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/native/resync',
+  body: ResyncNativeSlotBodySchema,
+  response: ResyncNativeSlotResponseSchema,
+});
+
 export const retrySlot = defineEndpoint({
   method: 'POST',
   path: '/api/schedule/slots/:slotId/retry',
   response: RetrySlotResponseSchema,
+});
+
+export const retrySlotDispatch = defineEndpoint({
+  method: 'POST',
+  path: '/api/schedule/slots/:slotId/dispatch',
+  response: RetrySlotDispatchResponseSchema,
 });
 
 export const replaceSlotMedia = defineEndpoint({

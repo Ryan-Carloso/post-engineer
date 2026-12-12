@@ -8,21 +8,21 @@ const ROWS = [
   {
     postId: 'post-1', personaId: PERSONA_ID, provider: 'youtube', accountId: 'UC1',
     externalId: 'video-1', publishedAt: PUBLISHED_AT, views: 1200, likes: 90,
-    comments: 12, saves: 4, collectedAt: '2026-10-21T12:00:00Z',
+    comments: 12, saves: 4, collectedAt: '2026-10-21T12:00:00Z', ageHours: 72,
     analyticsViews: 1000, engagedViews: 641, stayedToWatchPct: 64.1, averageViewDurationSeconds: 21.4,
     averageViewPercentage: 78.2, contentType: 'SHORTS', analyticsStatus: 'ok', provisional: true,
   },
   {
     postId: 'post-2', personaId: null, provider: 'youtube', accountId: 'UC1',
     externalId: 'video-2', publishedAt: PUBLISHED_AT, views: 300, likes: 10,
-    comments: 1, saves: 0, collectedAt: '2026-10-21T12:00:00Z',
+    comments: 1, saves: 0, collectedAt: '2026-10-21T12:00:00Z', ageHours: 72,
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
     averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
   },
   {
     postId: 'post-3', personaId: PERSONA_ID, provider: 'youtube', accountId: 'UC1',
     externalId: 'video-3', publishedAt: PUBLISHED_AT, views: null, likes: null,
-    comments: null, saves: null, collectedAt: '2026-10-21T12:00:00Z',
+    comments: null, saves: null, collectedAt: '2026-10-21T12:00:00Z', ageHours: 72,
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
     averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
   },
@@ -67,7 +67,7 @@ function interceptLast24h(body: unknown, statusCode = 200): void {
 }
 
 function openFirstDay(): void {
-  cy.contains('button', 'Primeiras 24h').click();
+  cy.contains('button', 'Primeiros 3d').click();
   cy.wait('@getMetrics');
 }
 
@@ -100,7 +100,7 @@ describe('metrics dashboard', () => {
   });
 
   it('renders totals and rows sorted by views; filters through the Sheet and clears', () => {
-    interceptMetrics({ success: true, truncated: true, rows: ROWS });
+    interceptMetrics({ success: true, truncated: true, rows: ROWS, live: [] });
     cy.visit(RESULTS_PATH);
     openFirstDay();
 
@@ -132,7 +132,7 @@ describe('metrics dashboard', () => {
   });
 
   it('shows the three charts in the chart view; clicking a top bar scrolls to its row', () => {
-    interceptMetrics({ success: true, truncated: true, rows: ROWS });
+    interceptMetrics({ success: true, truncated: true, rows: ROWS, live: [] });
     cy.visit(RESULTS_PATH);
     openFirstDay();
 
@@ -239,7 +239,7 @@ describe('metrics dashboard', () => {
   });
 
   it('shows the empty state when nothing was measured', () => {
-    interceptMetrics({ success: true, truncated: false, rows: [] });
+    interceptMetrics({ success: true, truncated: false, rows: [], live: [] });
     cy.visit(RESULTS_PATH);
     openFirstDay();
     cy.contains('button', 'Lista').click();
@@ -252,12 +252,12 @@ describe('metrics dashboard', () => {
       if (fail) {
         req.reply({ statusCode: 500, body: { success: false, error: 'boom' } });
       } else {
-        req.reply({ statusCode: 200, body: { success: true, truncated: false, rows: ROWS } });
+        req.reply({ statusCode: 200, body: { success: true, truncated: false, rows: ROWS, live: [] } });
       }
     }).as('getMetricsFlaky');
 
     cy.visit(RESULTS_PATH);
-    cy.contains('button', 'Primeiras 24h').click();
+    cy.contains('button', 'Primeiros 3d').click();
     cy.contains('button', 'Lista').click();
     cy.contains('Não foi possível carregar as métricas', { timeout: 15_000 }).scrollIntoView().should('be.visible');
 
@@ -290,7 +290,7 @@ function gainRow(overrides: Record<string, unknown> = {}): Record<string, unknow
   };
 }
 
-describe('last 24 hours', () => {
+describe('last YouTube day', () => {
   beforeEach(() => {
     cy.loginE2EUser();
     interceptShell();
@@ -315,8 +315,8 @@ describe('last 24 hours', () => {
     cy.wait('@getLast24h');
 
     cy.get('[data-testid="persona-metrics"]').should('exist');
-    cy.contains('button', 'Últimas 24 horas').should('have.attr', 'data-state', 'active');
-    cy.contains('Ganho das últimas ~24 horas').scrollIntoView().should('be.visible');
+    cy.contains('button', 'Último dia (YouTube)').should('have.attr', 'data-state', 'active');
+    cy.contains('Só YouTube').scrollIntoView().should('be.visible');
     cy.contains('não é o que rolou').should('not.exist');
     cy.contains('Vídeos únicos').scrollIntoView().should('be.visible');
     cy.contains('Vídeos distintos').scrollIntoView().should('be.visible');
@@ -324,7 +324,7 @@ describe('last 24 hours', () => {
     cy.contains('Uma por vídeo por rede').scrollIntoView().should('be.visible');
     cy.contains('Total até agora').scrollIntoView().should('be.visible');
     cy.contains('[data-testid="persona-metrics"] p', '42').scrollIntoView().should('be.visible');
-    cy.contains('Ganho das últimas ~24h').scrollIntoView().should('be.visible');
+    cy.contains('Último dia do YouTube').scrollIntoView().should('be.visible');
     cy.contains('[data-testid="persona-metrics"] p', '5').scrollIntoView().should('be.visible');
     cy.contains('[data-testid="persona-metrics"] p', '47').scrollIntoView().should('be.visible');
     cy.contains('[data-testid="persona-metrics"] p', '2').scrollIntoView().should('be.visible');
@@ -334,7 +334,7 @@ describe('last 24 hours', () => {
     interceptLast24h(last24hPayload());
     cy.visit(RESULTS_PATH);
     cy.wait('@getLast24h');
-    cy.contains('Nenhuma leitura ainda').scrollIntoView().should('be.visible');
+    cy.contains('Nenhum dia do YouTube ainda').scrollIntoView().should('be.visible');
     cy.contains('Vídeos únicos').should('not.exist');
 
     interceptLast24h(last24hPayload([
@@ -389,7 +389,7 @@ describe('last 24 hours', () => {
     cy.contains('[data-testid="persona-metrics"] p', '42').scrollIntoView().should('be.visible');
   });
 
-  it('keeps the persona on the last-24h route and adds the network filter', () => {
+  it('keeps the persona on the last-day route and adds the network filter', () => {
     interceptLast24h(last24hPayload([gainRow()]));
     cy.visit(RESULTS_PATH);
     cy.wait('@getLast24h').its('request.url').should('include', `persona=${PERSONA_ID}`);

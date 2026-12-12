@@ -83,3 +83,13 @@ describe('experiments client', () => {
     );
   });
 });
+
+describe('PromptComparisonSchema window', () => {
+  it('accepts 3d, 7d and 28d and rejects the retired 24h', async () => {
+    const { PromptComparisonSchema } = await import('../tools-experiments.js');
+    for (const window of ['3d', '7d', '28d']) {
+      expect(PromptComparisonSchema.safeParse({ window }).success).toBe(true);
+    }
+    expect(PromptComparisonSchema.safeParse({ window: '24h' }).success).toBe(false);
+  });
+});

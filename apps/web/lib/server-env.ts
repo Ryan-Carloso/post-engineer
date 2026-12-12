@@ -1,3 +1,5 @@
+import { dispatchEnvProblems } from '@/lib/dispatch/config';
+
 export const REQUIRED_SERVER_ENV = [
   'NEXT_PUBLIC_SUPABASE_URL',
   'NEXT_PUBLIC_SUPABASE_ANON_KEY',
@@ -17,5 +19,9 @@ export function assertServerEnv(env: NodeJS.ProcessEnv = process.env): void {
       `Missing required server environment variables: ${missing.join(', ')}. ` +
         'Set them in the environment (see apps/web/.env.example) and redeploy; the server refuses to start misconfigured.',
     );
+  }
+  const dispatch = dispatchEnvProblems(env);
+  if (dispatch.length > 0) {
+    throw new Error(`Invalid publish dispatch configuration: ${dispatch.join('; ')}. The server refuses to start misconfigured.`);
   }
 }

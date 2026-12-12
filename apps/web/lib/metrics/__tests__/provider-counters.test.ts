@@ -4,8 +4,10 @@ vi.mock('@/lib/youtube', () => ({ getYouTubeVideoInfo: vi.fn() }));
 vi.mock('../youtube-retention', () => ({ youtubeRetention: vi.fn() }));
 vi.mock('@/lib/upload/handlers', () => ({ getAuthenticatedClient: vi.fn() }));
 vi.mock('@/lib/linkedin', () => ({ getLinkedInSocialActions: vi.fn() }));
+vi.mock('@/lib/threads', () => ({ getThreadsInsights: vi.fn() }));
 vi.mock('@/lib/facebook', () => ({ getFacebookVideoInsights: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ getSocialAccountTokens: vi.fn() }));
+vi.mock('@/lib/upload/fresh-token', () => ({ getFreshSocialAccountTokens: vi.fn() }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(() => ({})) }));
 const { getMediaInsights } = vi.hoisted(() => ({ getMediaInsights: vi.fn() }));
 vi.mock('@/lib/instagram', () => ({
@@ -17,6 +19,7 @@ vi.mock('@/lib/instagram', () => ({
 import {
   COUNTER_FETCHERS,
   blueskyCounters,
+  fetchLiveCounters,
   fetchProviderCounters,
   instagramCounters,
   linkedinCounters,
@@ -24,6 +27,7 @@ import {
   youtubeCounters,
 } from '../provider-counters';
 import { getLinkedInSocialActions } from '@/lib/linkedin';
+import { getThreadsInsights } from '@/lib/threads';
 import { getFacebookVideoInsights } from '@/lib/facebook';
 import { SOCIAL_PROVIDERS } from '@/lib/providers/registry';
 import { getYouTubeVideoInfo } from '@/lib/youtube';
@@ -32,6 +36,7 @@ import { youtubeRetention } from '../youtube-retention';
 
 const CTX = { window: '7d' as const, now: new Date('2026-11-07T12:00:00Z') };
 import { getSocialAccountTokens } from '@/lib/social-accounts';
+import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -81,30 +86,51 @@ describe('fetchProviderCounters', () => {
     expect(counters).toEqual({ views: 10, likes: 2, comments: 1, saves: null, retention });
   });
 
-  it('reads Instagram insights with the owner token', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'tok' } } as never);
+  it('reads Instagram insights with the token refreshed before the call', async () => {
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'tok' } } as never);
     getMediaInsights.mockResolvedValue({ views: 50, likes: 4, comments: 1, saved: 2 });
 
     const counters = await fetchProviderCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' }, CTX);
 
-    expect(getSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'instagram', 'ig');
+    expect(getFreshSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'instagram', 'ig');
     expect(getMediaInsights).toHaveBeenCalledWith('m1', 'tok');
     expect(counters).toEqual({ views: 50, likes: 4, comments: 1, saves: 2 });
   });
 
   it('throws on a missing or expired Instagram token without calling the API', async () => {
-    vi.mocked(getSocialAccountTokens).mockResolvedValueOnce({ tokens: {} } as never);
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValueOnce({ tokens: {} } as never);
     await expect(
       fetchProviderCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' }, CTX),
     ).rejects.toThrow('Instagram token not found');
 
-    vi.mocked(getSocialAccountTokens).mockResolvedValueOnce({
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValueOnce({
       tokens: { access_token: 'tok', expiry_date: Date.now() - 1000 },
     } as never);
     await expect(
       fetchProviderCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' }, CTX),
     ).rejects.toThrow('Instagram token expired');
     expect(getMediaInsights).not.toHaveBeenCalled();
+  });
+
+  it('reports a refresh that cannot read the account instead of masking it', async () => {
+    vi.mocked(getFreshSocialAccountTokens).mockRejectedValueOnce(new Error('token row is gone'));
+    getMediaInsights.mockClear();
+
+    await expect(
+      fetchProviderCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' }, CTX),
+    ).rejects.toThrow('token row is gone');
+    expect(getMediaInsights).not.toHaveBeenCalled();
+  });
+
+  it('reads Threads insights with the token refreshed before the call', async () => {
+    vi.mocked(getFreshSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'th-tok' } } as never);
+    vi.mocked(getThreadsInsights).mockResolvedValue({ views: 7, likes: 2, replies: 1 });
+
+    const counters = await fetchProviderCounters('user-1', { provider: 'threads', accountId: 'th', externalId: 'p1' }, CTX);
+
+    expect(getFreshSocialAccountTokens).toHaveBeenCalledWith({}, 'user-1', 'threads', 'th');
+    expect(getThreadsInsights).toHaveBeenCalledWith('th-tok', 'p1');
+    expect(counters).toEqual({ views: 7, likes: 2, comments: 1, saves: null });
   });
 });
 
@@ -217,5 +243,23 @@ describe('fetchProviderCounters (rumble)', () => {
     const counters = await fetchProviderCounters('user-1', { provider: 'rumble', accountId: 'chan-1', externalId: 'vid-1' }, CTX);
     expect(counters).toEqual({ views: null, likes: null, comments: null, saves: null });
     expect(getSocialAccountTokens).not.toHaveBeenCalled();
+  });
+});
+
+describe('fetchLiveCounters', () => {
+  it('reads YouTube statistics only, with no Analytics query', async () => {
+    vi.mocked(getAuthenticatedClient).mockResolvedValue('client' as never);
+    vi.mocked(getYouTubeVideoInfo).mockResolvedValue({ statistics: { viewCount: '42', likeCount: '3', commentCount: '1' } });
+    const counters = await fetchLiveCounters('user-1', { provider: 'youtube', accountId: 'yt', externalId: 'vid' });
+    expect(getYouTubeVideoInfo).toHaveBeenCalledWith('client', 'vid');
+    expect(youtubeRetention).not.toHaveBeenCalled();
+    expect(counters).toEqual({ views: 42, likes: 3, comments: 1, saves: null });
+  });
+
+  it('reads other networks through their usual counters', async () => {
+    vi.mocked(getSocialAccountTokens).mockResolvedValue({ tokens: { access_token: 'tok' } } as never);
+    getMediaInsights.mockResolvedValue({ views: 5, likes: 1, comments: 0, saved: 0 });
+    const counters = await fetchLiveCounters('user-1', { provider: 'instagram', accountId: 'ig', externalId: 'm1' });
+    expect(counters).toEqual({ views: 5, likes: 1, comments: 0, saves: 0 });
   });
 });

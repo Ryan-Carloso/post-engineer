@@ -1,6 +1,6 @@
 import { formatBuildInfo, getBuildInfo } from "./lib/version";
 import { toError } from "./lib/logger";
-import { flushPostHog, getPostHogServer } from "./lib/posthog-server";
+import { flushPostHog, getPostHogServer, setPostHogFlushScheduler } from "./lib/posthog-server";
 
 export async function register() {
   if (process.env.NEXT_RUNTIME === 'nodejs') {
@@ -10,6 +10,10 @@ export async function register() {
   const build = getBuildInfo();
   const commitSuffix = build.commit ? ` ${build.commit}` : '';
   console.log(`[web] starting version ${formatBuildInfo(build)}${commitSuffix}`);
+  if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { afterResponseOrAwait } = await import('./lib/after-or-await');
+    setPostHogFlushScheduler(afterResponseOrAwait);
+  }
   if (process.env.NODE_ENV === 'production') {
     const key = process.env.POSTHOG_API_KEY ?? process.env.NEXT_PUBLIC_POSTHOG_KEY;
     if (!key) {
@@ -24,6 +28,11 @@ export async function register() {
   }
 
   if (process.env.NEXT_RUNTIME === 'nodejs') {
+    const { isWakeupDispatch } = await import('./lib/dispatch/config');
+    if (isWakeupDispatch()) {
+      console.log('[web] publish dispatch: wake-up alarms, no internal scheduler');
+      return;
+    }
     if (process.env.NODE_ENV === 'production') {
       const { reportSchemaDrift } = await import('./lib/schema-drift');
       void reportSchemaDrift();

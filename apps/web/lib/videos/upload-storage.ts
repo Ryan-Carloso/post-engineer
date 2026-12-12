@@ -6,12 +6,11 @@ import { logger } from '@/lib/logger';
 import { R2NotConfiguredError, presignR2Get } from '@/lib/storage/r2';
 import { deleteR2Object, getR2Object, headR2Object, presignR2Put, readR2ObjectStart } from '@/lib/storage/r2-objects';
 import { signMediaReadUrl } from '@/lib/storage/media-store';
-import { MediaOverLimitError, spoolToMediaFile } from '@/lib/storage/spooled-media';
+import { MediaOverLimitError, readToMediaFile } from '@/lib/storage/media-file';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createLegacyVideoUploadStorage, type LegacyVideoUploadStorage } from '@/lib/videos/legacy-upload-storage';
 import {
   UPLOAD_HEADER_BYTES,
-  VIDEO_UPLOAD_TTL_MS,
   VideoUploadError,
   tooLarge,
   type VideoUploadStorage,
@@ -45,9 +44,9 @@ function legacyStorage(client?: SupabaseClient): LegacyVideoUploadStorage {
 export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadStorage {
   const legacy = legacyStorage(client);
   return {
-    createSignedUploadUrl: (path, contentType) =>
+    createSignedUploadUrl: (path, contentType, ttlMs) =>
       guarded(async () => {
-        const signedUrl = await presignR2Put(path, contentType, VIDEO_UPLOAD_TTL_MS / 1000);
+        const signedUrl = await presignR2Put(path, contentType, Math.ceil(ttlMs / 1000));
         return { signedUrl, token: new URL(signedUrl).searchParams.get('X-Amz-Signature') ?? '' };
       }),
     inspect: (path) =>
@@ -71,7 +70,7 @@ export function createVideoUploadStorage(client?: SupabaseClient): VideoUploadSt
         const response = await getR2Object(path);
         if (response === null) return legacy.open(path, maxBytes);
         if (response.body === null) throw new Error('R2 download returned no body');
-        return spoolToMediaFile(response.body, maxBytes);
+        return readToMediaFile(response.body, maxBytes);
       }),
     async remove(paths) {
       try {

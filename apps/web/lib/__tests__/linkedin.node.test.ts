@@ -1,3 +1,5 @@
+import { createLinkedInResumableUpload } from '@/lib/upload/resumable/linkedin';
+import { uploadToCompletion } from '@/lib/upload/resumable/driver';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockFetch = vi.fn();
@@ -16,8 +18,6 @@ import {
   fetchLinkedInMemberProfile,
   fetchLinkedInAdminOrganizations,
   initializeLinkedInVideoUpload,
-  uploadLinkedInVideoParts,
-  finalizeLinkedInVideoUpload,
   createLinkedInMemberPost,
   createLinkedInOrganizationPost,
   LINKEDIN_VIDEO_MAX_BYTES,
@@ -128,7 +128,7 @@ describe('video upload flow', () => {
     mockFetch.mockReset();
   });
 
-  it('initialize → uploadInstructions; finalizeURN retornado', async () => {
+  it('initialize → part with ETag → finalize with the part ids; URN returned', async () => {
     mockFetch
       .mockResolvedValueOnce(new Response(JSON.stringify({
         value: {
@@ -137,18 +137,19 @@ describe('video upload flow', () => {
           uploadInstructions: [{ uploadUrl: 'https://upload.linkedin.com/part1', firstByte: 0, lastByte: 9, partNumber: 0 }],
         },
       }), { status: 200 }))
-      .mockResolvedValueOnce(new Response(null, { status: 201 }))
+      .mockResolvedValueOnce(new Response(null, { status: 200, headers: { etag: 'etag-1' } }))
       .mockResolvedValueOnce(new Response(null, { status: 200 }));
 
-    const init = await initializeLinkedInVideoUpload('at-1', 'urn:li:person:member-123', 10, 'video/mp4');
-    expect(init.video).toBe('urn:li:video:V1');
-    expect(init.uploadInstructions).toHaveLength(1);
+    const upload = createLinkedInResumableUpload({ accessToken: 'at-1', ownerUrn: 'urn:li:person:member-123', contentType: 'video/mp4' });
+    const result = await uploadToCompletion(upload, new Uint8Array(10));
 
-    await uploadLinkedInVideoParts('at-1', init.uploadInstructions, [new Uint8Array(10)]);
-    expect(mockFetch).toHaveBeenCalledTimes(2);
-
-    await finalizeLinkedInVideoUpload('at-1', init.video, 'ut-1');
+    expect(result.video).toBe('urn:li:video:V1');
     expect(mockFetch).toHaveBeenCalledTimes(3);
+    expect(mockFetch.mock.calls[1][0]).toBe('https://upload.linkedin.com/part1');
+    expect(mockFetch.mock.calls[1][1].method).toBe('PUT');
+    expect(String(mockFetch.mock.calls[2][0])).toContain('finalizeUpload');
+    const finalizeBody = JSON.parse(String(mockFetch.mock.calls[2][1].body)) as { finalizeUploadRequest: unknown };
+    expect(finalizeBody.finalizeUploadRequest).toEqual({ video: 'urn:li:video:V1', uploadToken: 'ut-1', uploadedPartIds: ['etag-1'] });
   });
 
   it('rejects buffers above 5GB without any network call', async () => {

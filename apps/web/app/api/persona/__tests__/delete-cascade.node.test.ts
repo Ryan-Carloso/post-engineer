@@ -2,6 +2,7 @@ import '@testing-library/jest-dom/vitest';
 
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
@@ -27,16 +28,25 @@ vi.mock('@/lib/posthog-server', () => ({
 vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotsDispatch: vi.fn(async () => []),
+}));
+vi.mock('@/lib/native/sync-actions', () => ({
+  cancelNativeOnSchedules: vi.fn(async () => null),
+}));
 vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
 });
+const afterResults: unknown[] = [];
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
   return {
     ...actual,
     after: (callback: () => unknown) => {
-      void Promise.resolve().then(() => callback());
+      void Promise.resolve().then(() => {
+        afterResults.push(callback());
+      });
     },
   };
 });
@@ -48,6 +58,8 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { trackApiEvent } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { cancelNativeOnSchedules } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-uuid-1';
 const OTHER_USER = 'user-uuid-2';
@@ -111,9 +123,10 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
             delPredicates.push((row) => vals.includes(row[col]));
             return delBuilder;
           }),
+          select: vi.fn(() => delBuilder),
           then: (resolve: (v: unknown) => void) => {
             if (deleteErrorOn === table) {
-              resolve({ error: { message: 'boom' }, count: null });
+              resolve({ data: null, error: { message: 'boom' }, count: null });
               return;
             }
             const doomed = (tables[table] ?? []).filter((row) =>
@@ -122,7 +135,7 @@ function makeClient(tables: Record<string, Row[]>, deleteErrorOn?: string, remov
             tables[table] = (tables[table] ?? []).filter(
               (row) => !delPredicates.every((p) => p(row)),
             );
-            resolve({ error: null, count: doomed.length });
+            resolve({ data: doomed, error: null, count: doomed.length });
           },
         };
         return delBuilder;
@@ -228,6 +241,42 @@ describe('DELETE /api/persona cascade', () => {
     expect(res.status).toBe(200);
     expect(body.success).toBe(true);
     expect(deletes).toEqual(['scheduled_posts', 'schedules', 'personas']);
+    expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-1', 'slot-2', 'slot-3']);
+  });
+
+  it('cancels the posts scheduled on the networks for every schedule of the persona first', async () => {
+    const { deletes } = setup();
+    let deletesWhenCancelled = -1;
+    vi.mocked(cancelNativeOnSchedules).mockImplementationOnce(async () => {
+      deletesWhenCancelled = deletes.length;
+      return null;
+    });
+
+    const res = await del(PERSONA_ID);
+
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnSchedules).toHaveBeenCalledWith('DELETE /api/persona', ['sched-1', 'sched-2'], USER_ID);
+    expect(deletesWhenCancelled).toBe(0);
+    expect(deletes).toEqual(['scheduled_posts', 'schedules', 'personas']);
+  });
+
+  it('refuses the persona delete while a scheduled item is still live on a network', async () => {
+    const { deletes } = setup();
+    vi.mocked(cancelNativeOnSchedules).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'still live on YouTube' }, { status: 409 }),
+    );
+
+    const res = await del(PERSONA_ID);
+
+    expect(res.status).toBe(409);
+    expect(deletes).toEqual([]);
+  });
+
+  it('sets no alarm when the slot delete fails', async () => {
+    setup(baseTables(), 'scheduled_posts');
+    const res = await del(PERSONA_ID);
+    expect(res.status).toBe(500);
+    expect(syncSlotsDispatch).not.toHaveBeenCalled();
   });
 
   it('logs storage cleanup failures on the after() path without failing the delete', async () => {
@@ -265,6 +314,17 @@ describe('DELETE /api/persona cascade', () => {
     await del(PERSONA_ID);
     const touchedTables = vi.mocked(client.from).mock.calls.map((c) => c[0]);
     expect(touchedTables).not.toContain('user_profiles');
+  });
+
+  it('hands after() the cleanup promise so the function waits for the storage delete', async () => {
+    afterResults.length = 0;
+    const { removed } = setup();
+    await del(PERSONA_ID);
+    await flushAfterCallbacks();
+    expect(afterResults).toHaveLength(1);
+    expect(afterResults[0]).toBeInstanceOf(Promise);
+    await afterResults[0];
+    expect(removed).toEqual([['user-uuid-1/persona-uuid-1/photo.png']]);
   });
 
   it('removes the persona photo from storage after the rows are gone', async () => {

@@ -35,8 +35,42 @@ export function scrubSecrets(metadata: Record<string, unknown>, depth = 0): Reco
   return scrubbed;
 }
 
+const URL_PATTERN = /https?:\/\/[^\s"'<>]+/gi;
+const UPLOAD_SESSION_QUERY_KEYS = new Set([
+  'upload_id',
+  'uploadid',
+  'upload_protocol',
+  'x-amz-signature',
+  'x-amz-credential',
+  'x-goog-signature',
+  'x-goog-credential',
+  'signature',
+  'sig',
+]);
+const UPLOAD_SESSION_PATH_MARKERS = ['/upload/', '/dms-uploads/', '/mediaupload/', '/files/'];
+export const UPLOAD_URL_PLACEHOLDER = '[upload-url]';
+
+function isUploadSessionUrl(candidate: string): boolean {
+  let url: URL;
+  try {
+    url = new URL(candidate);
+  } catch {
+    return false;
+  }
+  for (const key of url.searchParams.keys()) {
+    if (UPLOAD_SESSION_QUERY_KEYS.has(key.toLowerCase())) return true;
+  }
+  if (url.searchParams.get('uploadType') === 'resumable') return true;
+  const path = url.pathname.toLowerCase();
+  return UPLOAD_SESSION_PATH_MARKERS.some((marker) => path.includes(marker));
+}
+
+export function redactUploadSessionUrls(text: string): string {
+  return text.replace(URL_PATTERN, (match) => (isUploadSessionUrl(match) ? UPLOAD_URL_PLACEHOLDER : match));
+}
+
 export function redactCredentialFragments(text: string): string {
-  return text
+  return redactUploadSessionUrls(text)
     .replace(/\bBearer\s+[^\s]+/gi, 'Bearer [redacted]')
     .replace(/(https?:\/\/)[^\s/@]+@/gi, '$1[redacted]@')
     .replace(/([?&](?:api[_-]?key|access[_-]?token|token)=)[^\s&]+/gi, '$1[redacted]')

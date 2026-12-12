@@ -2,6 +2,8 @@ import { inspect } from 'node:util';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+vi.mock('@/lib/persona-photo-upload', async () => (await import('@/test/persona-photo-upload-mock')).personaPhotoUploadMock());
+import { PHOTO_UPLOAD_ID } from '@/test/persona-photo-upload-mock';
 
 vi.mock('next/server', async (importOriginal) => {
   const actual = await importOriginal<typeof import('next/server')>();
@@ -128,20 +130,16 @@ function mockSupabase(options: { failWrite?: boolean; constraint?: string; code?
   return { inserted, updated, removed };
 }
 
-function pngPhoto(): File {
-  return new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47])], 'face.png', { type: 'image/png' });
-}
-
-function createRequest(card?: string, photo?: File): Request {
+function createRequest(card?: string, photoUploadId?: string): Request {
   const formData = new FormData();
   formData.set('name', 'Maria');
   formData.set('publishingAccounts', JSON.stringify({ youtube: ['acct-1'] }));
   if (card !== undefined) formData.set('identityCard', card);
-  if (photo !== undefined) formData.set('photo', photo);
+  if (photoUploadId !== undefined) formData.set('photoUploadId', photoUploadId);
   return new Request('http://localhost/api/persona', { method: 'POST', body: formData });
 }
 
-function patchRequest(fields: Record<string, string | File>): Request {
+function patchRequest(fields: Record<string, string>): Request {
   const formData = new FormData();
   for (const [key, value] of Object.entries(fields)) formData.set(key, value);
   return new Request('http://localhost/api/persona?personaId=persona-uuid-1', { method: 'PATCH', body: formData });
@@ -296,7 +294,7 @@ describe('persona DB failures keep the failing row out of every sink', () => {
 describe('persona check violations name the constraint that failed', () => {
   it('rolls the uploaded photo back when a 23514 insert returns 400', async () => {
     const { removed } = mockSupabase({ failWrite: true });
-    const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD), pngPhoto()));
+    const res = await POST(createRequest(JSON.stringify(FIXTURE_CARD), PHOTO_UPLOAD_ID));
     expect(res.status).toBe(400);
     expect(await errorOf(res)).toBe('identityCard: must be an object');
     expect(removed.some((paths) => paths.some((path) => path.endsWith('/photo.png')))).toBe(true);
@@ -337,7 +335,7 @@ describe('persona check violations name the constraint that failed', () => {
 
   it('rolls the replacement photo back when a 23514 update returns 400', async () => {
     const { removed } = mockSupabase({ failWrite: true });
-    const res = await PATCH(patchRequest({ photo: pngPhoto() }));
+    const res = await PATCH(patchRequest({ photoUploadId: PHOTO_UPLOAD_ID }));
     expect(res.status).toBe(400);
     expect(removed.some((paths) => paths.some((path) => path.endsWith('.png')))).toBe(true);
   });

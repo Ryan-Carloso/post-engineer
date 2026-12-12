@@ -9,6 +9,7 @@ export async function postLinkedInFirstComment(input: {
   actorUrn: string;
   postUrn: string;
   text: string;
+  signal?: AbortSignal;
 }): Promise<string> {
   if (!POST_URN_PATTERN.test(input.postUrn)) {
     throw new FirstCommentError('LINKEDIN_COMMENT_FAILED: the publish returned no post URN', 502);
@@ -24,6 +25,7 @@ export async function postLinkedInFirstComment(input: {
         'X-Restli-Protocol-Version': '2.0.0',
       },
     ),
+    input.signal,
   );
   return typeof body.commentUrn === 'string' ? body.commentUrn : '';
 }

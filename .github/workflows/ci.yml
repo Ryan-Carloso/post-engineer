@@ -50,7 +50,7 @@ jobs:
           node-version: '22'
 
       - name: Test CI policy and reporting scripts
-        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
+        run: node --test .github/scripts/ci-alert/*.test.mjs .github/scripts/ci-changes/*.test.mjs .github/scripts/ci-health/*.test.mjs .github/scripts/ci-policy/*.test.mjs .github/scripts/cypress-ui-screenshots/*.test.mjs .github/scripts/schema-drift/*.test.mjs .github/scripts/stale-cleanup/*.test.mjs scripts/dev/*.test.mjs
 
       - name: Enforce flake quarantine deadlines
         run: node .github/scripts/ci-policy/check-quarantine.mjs
@@ -171,6 +171,38 @@ jobs:
           fail_ci_if_error: true
           verbose: true
 
+  wakeup:
+    needs: [ci-change-detection]
+    if: ${{ !cancelled() && needs.ci-change-detection.outputs.wakeup != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup-pnpm
+
+      - name: Test the wake-up Worker
+        run: pnpm exec nx test wakeup
+
+      - name: Typecheck the wake-up Worker
+        run: pnpm exec nx typecheck wakeup
+
+      - name: Validate the Wrangler configuration without deploying
+        working-directory: apps/wakeup
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: |-
+          set -euo pipefail
+          pnpm dlx wrangler@4.58.0 deploy --dry-run --outdir /tmp/wakeup-dry-run --env=""
+          pnpm dlx wrangler@4.58.0 deploy --dry-run --outdir /tmp/wakeup-dry-run-preview --env preview
+
   ci-change-detection:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -179,6 +211,7 @@ jobs:
     outputs:
       cypress: ${{ steps.detect.outputs.cypress || steps.branch.outputs.cypress }}
       migrations: ${{ steps.detect.outputs.migrations || steps.branch.outputs.migrations }}
+      wakeup: ${{ steps.detect.outputs.wakeup || steps.branch.outputs.wakeup }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -203,6 +236,7 @@ jobs:
         run: |
           echo "cypress=true" >> "$GITHUB_OUTPUT"
           echo "migrations=true" >> "$GITHUB_OUTPUT"
+          echo "wakeup=true" >> "$GITHUB_OUTPUT"
 
   cypress:
     needs: [ci-change-detection]
@@ -221,6 +255,12 @@ jobs:
       CYPRESS_COVERAGE: "1"
       CYPRESS_CAPTURE_UI_SCREENSHOTS: "true"
       TESTING: "1"
+      E2E_FAKE_NETWORKS: "1"
+      E2E_FAKE_NETWORKS_PORT: "3457"
+      SCHEDULER_ENABLED: "false"
+      WAKEUP_URL: https://wakeup.e2e.invalid
+      WAKEUP_API_TOKEN: e2e-wakeup-token
+      WAKEUP_SIGNING_SECRET: e2e-wakeup-signing-secret
     defaults:
       run:
         working-directory: apps/web
@@ -303,6 +343,10 @@ jobs:
 
       - name: Start app server
         shell: bash
+        env:
+          NODE_ENV: test
+          E2E_FAKE_NETWORKS: "1"
+          E2E_FAKE_NETWORKS_PORT: "3457"
         run: |
           set -euo pipefail
           (pnpm exec next start -p 3434 > /tmp/next-start.log 2>&1 &)
@@ -528,6 +572,45 @@ jobs:
         run: |
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-metrics-gone-accounts.sql
+
+      - name: Check the per-user metrics alarm and live readings
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-metrics-alarm.sql
+
+      - name: Check the wake-up dispatch columns and claim
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-wakeup-dispatch.sql
+
+      - name: Check the user-activity slot re-arm
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-activity-hook.sql
+
+      - name: Check the native next-event wake-up
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-next-event.sql
+
+      - name: Check the native access lapse
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-access-lapse.sql
+
+      - name: Check the native dispatch lease watchdog
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-lease-watchdog.sql
+      - name: Check the mixed-post dispatch keeps its publish time
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-native-mixed-dispatch.sql
+
+      - name: Check the publish ledger refuses an orphaned claim
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-publish-ledger-orphan.sql
 
       - name: Check the schema snapshot is up to date
         run: |

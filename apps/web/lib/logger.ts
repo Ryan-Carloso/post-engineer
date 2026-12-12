@@ -1,5 +1,5 @@
 import { getPostHogServer } from './posthog-server';
-import { scrubSecrets, redactCredentialFragments } from './scrub';
+import { scrubSecrets, redactCredentialFragments, redactUploadSessionUrls } from './scrub';
 import { scrubErrorText, scrubTextLeaves } from './scrub-error-text';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -103,6 +103,25 @@ function reportWarningToPostHog(message: string, metadata?: Record<string, unkno
   }
 }
 
+function withoutUploadUrls(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') return redactUploadSessionUrls(value);
+  if (depth >= 5 || value === null || typeof value !== 'object') return value;
+  if (value instanceof Error) {
+    const message = redactUploadSessionUrls(value.message);
+    const stack = value.stack === undefined ? undefined : redactUploadSessionUrls(value.stack);
+    if (message === value.message && stack === value.stack) return value;
+    const copy = new Error(message);
+    copy.name = value.name;
+    if (stack !== undefined) copy.stack = stack;
+    return copy;
+  }
+  if (Array.isArray(value)) return value.map((item) => withoutUploadUrls(item, depth + 1));
+  if (value instanceof Date) return value;
+  const copy: Record<string, unknown> = {};
+  for (const [key, item] of Object.entries(value)) copy[key] = withoutUploadUrls(item, depth + 1);
+  return copy;
+}
+
 function writeConsole(
   level: 'INFO' | 'WARN' | 'ERROR' | 'DEBUG',
   message: string,
@@ -112,9 +131,9 @@ function writeConsole(
   const timestamp = new Date().toISOString();
   const logId = `${timestamp.slice(0, 10)}_${timestamp.slice(11, 19).replace(/:/g, '')}_${crypto.randomUUID().replace(/-/g, '').substring(0, 6)}`;
 
-  const metaWithId = { logId, ...(metadata ?? {}) };
-  const args: unknown[] = [message, metaWithId];
-  if (error !== undefined) args.push(error);
+  const metaWithId = withoutUploadUrls({ logId, ...(metadata ?? {}) });
+  const args: unknown[] = [redactUploadSessionUrls(message), metaWithId];
+  if (error !== undefined) args.push(withoutUploadUrls(error));
 
   if (level === 'ERROR') {
     console.error(...args);

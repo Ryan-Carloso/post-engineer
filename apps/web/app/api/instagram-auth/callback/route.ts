@@ -122,7 +122,7 @@ async function getHandler(request: NextRequest) {
     viaMcp: callbackAuth.viaMcp,
   });
   try {
-    token = await instagram.exchangeCodeForLongLivedToken(code);
+    token = await instagram.exchangeCodeForLongLivedToken(code, request.signal);
   } catch (tokenErr) {
     const err = tokenErr instanceof Error ? tokenErr : new Error(String(tokenErr));
     logger.error('[instagram-callback] token exchange failed', err, { logId, stateRef });
@@ -134,7 +134,7 @@ async function getHandler(request: NextRequest) {
 
   let profile: Awaited<ReturnType<typeof instagram.getProfile>>;
   try {
-    profile = await instagram.getProfile(token.accessToken);
+    profile = await instagram.getProfile(token.accessToken, request.signal);
     reportProfileFetched('instagram', 'connect', {
       accountName: profile.username === INSTAGRAM_USERNAME_FALLBACK ? null : profile.username,
       pictureUrl: profile.profilePictureUrl ?? null,

@@ -4,6 +4,7 @@ import {
   metricsSearchParams,
   type CoverageItem,
   type CoverageNetworkTotal,
+  type LiveCountView,
   type MetricsQuery,
   type MetricsResponse,
   type MetricsRowView,
@@ -12,6 +13,7 @@ import { isSocialProvider } from '@/lib/providers/registry';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 import type { RetentionDrop } from '@/lib/contracts/metrics';
 import { RETENTION_DROP_PHASES } from '@/lib/contracts/retention-drop';
+import { narrowLiveCounts } from '@/lib/slot-detail';
 
 export interface MetricsSummary {
   measurements: number;
@@ -20,7 +22,16 @@ export interface MetricsSummary {
 }
 
 export type MetricsFetchResult =
-  | { success: true; rows: MetricsRowView[]; truncated: boolean; coverage: CoverageItem[]; coverageByNetwork: CoverageNetworkTotal[]; coverageTruncated: boolean; asOf: string | null }
+  | {
+    success: true;
+    rows: MetricsRowView[];
+    live: LiveCountView[];
+    truncated: boolean;
+    coverage: CoverageItem[];
+    coverageByNetwork: CoverageNetworkTotal[];
+    coverageTruncated: boolean;
+    asOf: string | null;
+  }
   | { success: false; error: string };
 
 function isMetricsResponse(value: unknown): value is MetricsResponse {
@@ -121,7 +132,13 @@ export async function fetchMetrics(query: MetricsQuery): Promise<MetricsFetchRes
     }
     const body: unknown = await response.json().catch(() => null);
     if (!isMetricsResponse(body)) return { success: false, error: 'unexpected response' };
-    return { success: true, rows: body.rows, truncated: body.truncated, ...parseCoverage(body) };
+    return {
+      success: true,
+      rows: body.rows,
+      live: narrowLiveCounts((body as { live?: unknown }).live),
+      truncated: body.truncated,
+      ...parseCoverage(body),
+    };
   } catch (error) {
     return { success: false, error: error instanceof Error ? error.message : String(error) };
   }

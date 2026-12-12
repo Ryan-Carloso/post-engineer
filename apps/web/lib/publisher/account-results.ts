@@ -25,7 +25,9 @@ export function interpretResult(result: Record<string, unknown>): AccountTarget 
     return result.success === false ? { kind: 'failed', source: result } : { kind: 'published', source: result };
   }
   const message = typeof result.error === 'string' && result.error !== '' ? result.error : DEFAULT_FAILURE;
-  return failure(message, errorCodeOf(result));
+  const parked = failure(message, errorCodeOf(result));
+  if (result.pendingRemote !== undefined) parked.source.pendingRemote = result.pendingRemote;
+  return parked;
 }
 
 function placeholderTarget(results: Record<string, unknown>[]): AccountTarget {

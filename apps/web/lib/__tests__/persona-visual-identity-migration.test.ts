@@ -45,7 +45,7 @@ describe('PATCH /api/persona — the identity swap the constraint requires', () 
   it('clears avatar_url when a new photo is uploaded', () => {
     const route = readFileSync(routePath, 'utf8');
 
-    const start = route.indexOf('if (patch.photo && patch.photoExtension) {');
+    const start = route.indexOf('if (patch.photoUploadId !== null) {');
     expect(start).toBeGreaterThan(-1);
     const branch = route.slice(start, route.indexOf('\n  }\n', start));
     expect(branch).toContain('updates.photo_path = photoPath;');

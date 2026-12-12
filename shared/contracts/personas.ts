@@ -2,6 +2,12 @@ import { z } from 'zod';
 
 import { defineEndpoint } from './endpoint.js';
 import { PersonaPublishingAccountsSchema } from './accounts.js';
+import {
+  MAX_PERSONA_PHOTO_BYTES,
+  PERSONA_PHOTO_CONTENT_TYPES,
+  PERSONA_PHOTO_CONTENT_TYPE_MESSAGE,
+  PERSONA_PHOTO_TOO_LARGE_MESSAGE,
+} from './upload-types.js';
 
 const PersonaListItemSchema = z.object({
   id: z.string(),
@@ -104,4 +110,30 @@ export const deletePersona = defineEndpoint({
   method: 'DELETE',
   path: '/api/persona',
   response: DeletePersonaResponseSchema,
+});
+
+export const MintPersonaPhotoUploadBodySchema = z
+  .object({
+    contentType: z.enum(PERSONA_PHOTO_CONTENT_TYPES, { error: () => PERSONA_PHOTO_CONTENT_TYPE_MESSAGE }),
+    sizeBytes: z
+      .number({ error: () => 'sizeBytes must be a positive integer.' })
+      .int('sizeBytes must be a positive integer.')
+      .positive('sizeBytes must be a positive integer.')
+      .max(MAX_PERSONA_PHOTO_BYTES, PERSONA_PHOTO_TOO_LARGE_MESSAGE),
+  })
+  .strict();
+
+export const MintPersonaPhotoUploadResponseSchema = z.object({
+  success: z.literal(true),
+  uploadId: z.string(),
+  signedUrl: z.string(),
+  expiresAt: z.string(),
+  maxBytes: z.number(),
+});
+
+export const mintPersonaPhotoUpload = defineEndpoint({
+  method: 'POST',
+  path: '/api/persona/photo-upload-url',
+  body: MintPersonaPhotoUploadBodySchema,
+  response: MintPersonaPhotoUploadResponseSchema,
 });

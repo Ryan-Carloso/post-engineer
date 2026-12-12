@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects-mock')).r2ObjectsMock());
+vi.mock('@/lib/persona-photo-upload', async () => (await import('@/test/persona-photo-upload-mock')).personaPhotoUploadMock());
 
 vi.mock('@/lib/supabase/server', () => ({
   createSupabaseServerClient: vi.fn(),
@@ -24,18 +25,9 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { PHOTO_UPLOAD_ID } from '@/test/persona-photo-upload-mock';
 
 const USER_ID = 'user-uuid-1';
-const PNG_BYTES = Uint8Array.from([
-  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
-]);
-
-function png(name: string): File {
-  const bytes = new Uint8Array(64);
-  bytes.set(PNG_BYTES);
-  return new File([bytes], name, { type: 'image/png' });
-}
-
 describe('POST/PATCH personaWrite coverage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -53,7 +45,7 @@ describe('POST/PATCH personaWrite coverage', () => {
     vi.mocked(applyRateLimit).mockResolvedValueOnce(limited as never);
     const form = new FormData();
     form.append('name', 'Ana');
-    form.append('photo', png('main.png'));
+    form.append('photoUploadId', PHOTO_UPLOAD_ID);
     const res = await POST(new Request('http://localhost/api/persona', { method: 'POST', body: form }));
     expect(res.status).toBe(429);
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.personaWrite, USER_ID);
@@ -98,7 +90,7 @@ describe('POST/PATCH personaWrite coverage', () => {
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const form = new FormData();
     form.append('name', 'Uploaded');
-    form.append('photo', png('face.png'));
+    form.append('photoUploadId', PHOTO_UPLOAD_ID);
     form.append('publishingAccounts', JSON.stringify({ youtube: ['UC-1'] }));
     const res = await POST(new Request('http://localhost/api/persona', { method: 'POST', body: form }));
     expect(res.status).toBe(500);

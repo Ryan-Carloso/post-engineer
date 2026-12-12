@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { NATIVE_PROVIDERS } from '@/lib/contracts/providers';
 import { findRepoRoot } from '@/test/repo-root';
 
 const root = findRepoRoot(import.meta.url);
@@ -90,7 +91,6 @@ describe('public/openapi.json', () => {
     expect(statuses('/api/media/publish-existing', 'post')).toEqual(expect.arrayContaining(['402', '409', '410', '502']));
     expect(statuses('/api/videos/upload-url', 'post')).toEqual(expect.arrayContaining(['402', '413']));
     expect(statuses('/api/videos/publish-by-id', 'post')).toEqual(expect.arrayContaining(['402', '409']));
-    expect(statuses('/api/upload-content', 'post')).toEqual(expect.arrayContaining(['402']));
   });
 
   it('documents the optional persona filter of the experiments comparison', () => {
@@ -101,6 +101,15 @@ describe('public/openapi.json', () => {
     expect(persona?.required).toBe(false);
     expect(persona?.schema.format).toBe('uuid');
     expect(persona?.description).toContain('never widens');
+  });
+
+  it('takes the native resync provider enum from the shared native list', () => {
+    const operation = spec.paths['/api/schedule/slots/{slotId}/native/resync'].post as unknown as {
+      requestBody: { content: Record<string, { schema: { properties: Record<string, { enum: string[] }> } }> };
+    };
+    expect(operation.requestBody.content['application/json'].schema.properties.provider.enum).toEqual([
+      ...NATIVE_PROVIDERS,
+    ]);
   });
 
   it('uses unique operation ids and Bearer security on every operation', () => {

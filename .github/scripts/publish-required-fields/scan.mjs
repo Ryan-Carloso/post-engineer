@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { callName, importsOf } from '../cli/source-scan.mjs';
+import { callName, chainReadsTable, importsOf, stringArg as stringArgOf } from '../cli/source-scan.mjs';
 
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
 const ts = require('typescript');
@@ -24,23 +24,11 @@ const DANGEROUS_STATUSES = new Set(['ready', 'awaiting_approval', 'publishing'])
 const DANGEROUS_STATUS_IDENTIFIERS = new Set(['SLOT_PUBLISHING']);
 
 function stringArg(node, index = 0) {
-  const arg = node.arguments[index];
-  return arg !== undefined && ts.isStringLiteral(arg) ? arg.text : null;
+  return stringArgOf(ts, node, index);
 }
 
 function chainHasScheduledPosts(node) {
-  let current = node;
-  while (current !== undefined) {
-    if (ts.isCallExpression(current) && callName(ts, current) === 'from' && stringArg(current) === 'scheduled_posts') {
-      return true;
-    }
-    if (ts.isCallExpression(current) || ts.isPropertyAccessExpression(current)) {
-      current = current.expression;
-    } else {
-      return false;
-    }
-  }
-  return false;
+  return chainReadsTable(ts, node, 'scheduled_posts');
 }
 
 function dangerousStatusValue(node) {

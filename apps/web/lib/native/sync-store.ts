@@ -1,0 +1,127 @@
+import 'server-only';
+
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { getNativeAdapter } from '@/lib/native/adapter';
+import type { NativeSyncDeps, NativeSyncSlot, NativeOutcome } from '@/lib/native/sync';
+import { createPublisherStore } from '@/lib/publisher/store';
+import { loadOutcomes } from '@/lib/publisher/types';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
+
+const SLOT_COLUMNS =
+  'id, user_id, slot_at, publish_not_before, media_kind, title, description, youtube_tags, publish_outcomes';
+
+const LIVE_SLOT_STATUSES = ['pending', 'generating', 'ready', 'awaiting_approval', 'publishing', 'failed', 'expired'];
+
+interface SlotRow {
+  id: string;
+  user_id: string | null;
+  slot_at: string | null;
+  publish_not_before: string | null;
+  media_kind: string | null;
+  title: string | null;
+  description: string | null;
+  youtube_tags: string[] | null;
+  publish_outcomes: unknown;
+}
+
+function textOf(value: unknown): string | null {
+  return typeof value === 'string' && value !== '' ? value : null;
+}
+
+function tagsOf(value: unknown): string[] | null {
+  if (!Array.isArray(value)) return null;
+  const tags = value.filter((tag): tag is string => typeof tag === 'string' && tag !== '');
+  return tags.length === 0 ? null : tags;
+}
+
+export function nativeSyncSlotOf(row: unknown): NativeSyncSlot | null {
+  if (typeof row !== 'object' || row === null) return null;
+  const record = row as SlotRow;
+  const userId = textOf(record.user_id);
+  if (typeof record.id !== 'string' || record.id === '' || userId === null) return null;
+  return {
+    id: record.id,
+    userId,
+    slotAt: textOf(record.slot_at),
+    publishNotBefore: textOf(record.publish_not_before),
+    mediaKind: textOf(record.media_kind),
+    title: textOf(record.title),
+    description: textOf(record.description),
+    tags: tagsOf(record.youtube_tags),
+    outcomes: loadOutcomes(record.publish_outcomes),
+  };
+}
+
+function slotsOf(rows: unknown): NativeSyncSlot[] {
+  if (!Array.isArray(rows)) return [];
+  return rows.flatMap((row) => {
+    const slot = nativeSyncSlotOf(row);
+    return slot === null ? [] : [slot];
+  });
+}
+
+export async function loadNativeSyncSlot(
+  supabase: SupabaseClient,
+  slotId: string,
+  userId: string,
+): Promise<NativeSyncSlot | null> {
+  const { data, error } = await supabase
+    .from('scheduled_posts')
+    .select(SLOT_COLUMNS)
+    .eq('id', slotId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
+  return nativeSyncSlotOf(data);
+}
+
+export async function loadNativeSyncSlotsOfSchedule(
+  supabase: SupabaseClient,
+  scheduleId: string,
+  userId: string,
+): Promise<NativeSyncSlot[]> {
+  const { data, error } = await supabase
+    .from('scheduled_posts')
+    .select(SLOT_COLUMNS)
+    .eq('schedule_id', scheduleId)
+    .eq('user_id', userId);
+  if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
+  return slotsOf(data);
+}
+
+export function nativeOutcomeOf(
+  slot: NativeSyncSlot,
+  provider: string,
+  accountId: string,
+): NativeOutcome | null {
+  for (const outcome of slot.outcomes) {
+    if (outcome.native === undefined) continue;
+    if (outcome.native.network !== provider || outcome.accountId !== accountId) continue;
+    return outcome as NativeOutcome;
+  }
+  return null;
+}
+
+export async function loadNativeSyncSlotsOfAccount(
+  supabase: SupabaseClient,
+  userId: string,
+  provider: string,
+  accountId: string,
+): Promise<NativeSyncSlot[]> {
+  const { data, error } = await supabase
+    .from('scheduled_posts')
+    .select(SLOT_COLUMNS)
+    .eq('user_id', userId)
+    .in('status', LIVE_SLOT_STATUSES);
+  if (error) throw new Error(`scheduled_posts native read failed: ${error.message}`);
+  return slotsOf(data).filter((slot) => nativeOutcomeOf(slot, provider, accountId) !== null);
+}
+
+export function nativeSyncDeps(): NativeSyncDeps {
+  const store = createPublisherStore(createSupabaseServiceClient());
+  return {
+    adapter: (network) => getNativeAdapter(network),
+    saveOutcomes: (slotId, outcomes) => store.updateSlot(slotId, { publish_outcomes: outcomes }),
+    clock: () => new Date(),
+  };
+}

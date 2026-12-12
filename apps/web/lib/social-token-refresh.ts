@@ -31,6 +31,7 @@ export interface TokenRefreshStore {
     after: Date,
     before: Date,
     limit: number,
+    onlyId?: string,
   ): Promise<TokenRefreshCandidate[]>;
   saveRefreshed(
     candidate: TokenRefreshCandidate,
@@ -50,7 +51,8 @@ export interface TokenRefreshDeps {
   store: TokenRefreshStore;
   refreshers: Record<TokenRefreshProvider, TokenRefresher>;
   isUnauthorized: (error: unknown) => boolean;
-  reportBroken: (candidate: TokenRefreshCandidate, error: unknown) => void;
+  reportBroken: (candidate: TokenRefreshCandidate, error: unknown) => Promise<void>;
+  rearm: (accountId: string, expiresAt: Date) => Promise<unknown>;
   track: (event: string, properties: Record<string, unknown>) => void;
   logger: TokenRefreshLogger;
   now: () => Date;
@@ -74,9 +76,70 @@ function validateRefreshed(provider: TokenRefreshProvider, refreshed: RefreshedT
   return refreshed;
 }
 
-export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promise<TokenRefreshReport> {
+export type TokenRefreshResult = 'refreshed' | 'row_changed' | 'skipped' | 'unauthorized' | 'failed';
+
+async function refreshCandidate(deps: TokenRefreshDeps, candidate: TokenRefreshCandidate): Promise<TokenRefreshResult> {
+  const accessToken = candidate.tokens.access_token;
+  if (typeof accessToken !== 'string' || accessToken === '') {
+    deps.logger.error('[token-refresh] stored token has no access_token', null, {
+      provider: candidate.provider,
+      accountId: candidate.providerAccountId,
+    });
+    return 'skipped';
+  }
+  try {
+    const refreshed = validateRefreshed(
+      candidate.provider,
+      await deps.refreshers[candidate.provider](accessToken),
+    );
+    const expiresAt = new Date(deps.now().getTime() + refreshed.expiresInSeconds * 1000);
+    const saved = await deps.store.saveRefreshed(
+      candidate,
+      { ...candidate.tokens, access_token: refreshed.accessToken, expiry_date: expiresAt.getTime() },
+      expiresAt,
+    );
+    if (saved === 'row_changed') {
+      deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {
+        provider: candidate.provider,
+        accountId: candidate.providerAccountId,
+      });
+      return 'row_changed';
+    }
+    await deps.rearm(candidate.id, expiresAt);
+    return 'refreshed';
+  } catch (error) {
+    const unauthorized = deps.isUnauthorized(error);
+    deps.logger.error('[token-refresh] refresh failed', error, {
+      provider: candidate.provider,
+      accountId: candidate.providerAccountId,
+      unauthorized,
+    });
+    deps.track(TOKEN_REFRESH_FAILED_EVENT, {
+      provider: candidate.provider,
+      account_id: candidate.providerAccountId,
+      user_id: candidate.userId,
+      unauthorized,
+    });
+    if (!unauthorized) return 'failed';
+    await deps.reportBroken(candidate, error);
+    return 'unauthorized';
+  }
+}
+
+function tally(report: TokenRefreshReport, result: TokenRefreshResult): void {
+  if (result === 'refreshed') report.refreshed += 1;
+  if (result === 'skipped' || result === 'row_changed') report.skipped += 1;
+  if (result === 'failed' || result === 'unauthorized') report.failed += 1;
+  if (result === 'unauthorized') report.unauthorized += 1;
+}
+
+function refreshWindow(deps: TokenRefreshDeps): { now: Date; before: Date } {
   const now = deps.now();
-  const before = new Date(now.getTime() + TOKEN_REFRESH_WINDOW_MS);
+  return { now, before: new Date(now.getTime() + TOKEN_REFRESH_WINDOW_MS) };
+}
+
+export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promise<TokenRefreshReport> {
+  const { now, before } = refreshWindow(deps);
   const listed = await deps.store.listExpiring(
     TOKEN_REFRESH_PROVIDERS,
     now,
@@ -88,52 +151,7 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
   const report: TokenRefreshReport = { refreshed: 0, failed: 0, unauthorized: 0, skipped: 0, truncated };
 
   for (const candidate of candidates) {
-    const accessToken = candidate.tokens.access_token;
-    if (typeof accessToken !== 'string' || accessToken === '') {
-      report.skipped += 1;
-      deps.logger.error('[token-refresh] stored token has no access_token', null, {
-        provider: candidate.provider,
-        accountId: candidate.providerAccountId,
-      });
-      continue;
-    }
-    try {
-      const refreshed = validateRefreshed(
-        candidate.provider,
-        await deps.refreshers[candidate.provider](accessToken),
-      );
-      const expiresAt = new Date(deps.now().getTime() + refreshed.expiresInSeconds * 1000);
-      const saved = await deps.store.saveRefreshed(
-        candidate,
-        { ...candidate.tokens, access_token: refreshed.accessToken, expiry_date: expiresAt.getTime() },
-        expiresAt,
-      );
-      if (saved === 'row_changed') {
-        report.skipped += 1;
-        deps.logger.info('[token-refresh] account changed during refresh, kept the newer row', {
-          provider: candidate.provider,
-          accountId: candidate.providerAccountId,
-        });
-        continue;
-      }
-      report.refreshed += 1;
-    } catch (error) {
-      const unauthorized = deps.isUnauthorized(error);
-      report.failed += 1;
-      if (unauthorized) report.unauthorized += 1;
-      deps.logger.error('[token-refresh] refresh failed', error, {
-        provider: candidate.provider,
-        accountId: candidate.providerAccountId,
-        unauthorized,
-      });
-      deps.track(TOKEN_REFRESH_FAILED_EVENT, {
-        provider: candidate.provider,
-        account_id: candidate.providerAccountId,
-        user_id: candidate.userId,
-        unauthorized,
-      });
-      if (unauthorized) deps.reportBroken(candidate, error);
-    }
+    tally(report, await refreshCandidate(deps, candidate));
   }
 
   if (truncated) {
@@ -142,4 +160,14 @@ export async function refreshExpiringSocialTokens(deps: TokenRefreshDeps): Promi
     });
   }
   return report;
+}
+
+export async function refreshTokenIfNeededWith(
+  deps: TokenRefreshDeps,
+  accountId: string,
+): Promise<TokenRefreshResult | 'not_due'> {
+  const { now, before } = refreshWindow(deps);
+  const [candidate] = await deps.store.listExpiring(TOKEN_REFRESH_PROVIDERS, now, before, 1, accountId);
+  if (candidate === undefined) return 'not_due';
+  return refreshCandidate(deps, candidate);
 }

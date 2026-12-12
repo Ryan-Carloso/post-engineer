@@ -300,6 +300,5 @@ export async function uploadVideoToFanvueVault(
   }
 
   await completeFanvueUploadSession(input.accessToken, session.uploadId, uploadedParts);
-  await waitForFanvueMediaReady(input.accessToken, session.mediaUuid);
   return session.mediaUuid;
 }

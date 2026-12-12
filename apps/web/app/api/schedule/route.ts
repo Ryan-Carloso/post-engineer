@@ -15,6 +15,8 @@ import { scrubSecrets } from '@/lib/scrub';
 import { parseCancelScheduleQuery } from '@/lib/contracts/schedule';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { removeCancelledMediaImages } from './cancel-media-cleanup';
+import { cancelNativeOnSchedule } from '@/lib/native/sync-actions';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import {
   CANCELLABLE_SLOT_STATUSES,
   isCancellableStatus,
@@ -90,6 +92,19 @@ async function getHandler(request: Request): Promise<NextResponse> {
   return NextResponse.json({ success: true, schedules });
 }
 
+function readCancelSlots(slotData: unknown, scheduleId: string, userId: string): ScheduleCancelSlot[] {
+  const seen: ScheduleCancelSlot[] = [];
+  for (const raw of Array.isArray(slotData) ? slotData : []) {
+    const slot = narrowCancelSlot(raw);
+    if (!slot) {
+      logger.error('[api/schedule] cancel skipped a slot row that could not be read', { scheduleId, userId });
+      continue;
+    }
+    seen.push(slot);
+  }
+  return seen.filter((slot) => isCancellableStatus(slot.status));
+}
+
 async function deleteHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -124,19 +139,10 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
     });
   }
 
-  const seen: ScheduleCancelSlot[] = [];
-  for (const raw of slotData ?? []) {
-    const slot = narrowCancelSlot(raw);
-    if (!slot) {
-      logger.error('[api/schedule] cancel skipped a slot row that could not be read', {
-        scheduleId,
-        userId: user.id,
-      });
-      continue;
-    }
-    seen.push(slot);
-  }
-  const cancellable = seen.filter((slot) => isCancellableStatus(slot.status));
+  const cancellable = readCancelSlots(slotData, scheduleId, user.id);
+
+  const nativeFailure = await cancelNativeOnSchedule('DELETE /api/schedule', scheduleId, user.id);
+  if (nativeFailure) return nativeFailure;
 
   const service = createSupabaseServiceClient();
   const { error: slotDeleteError } = await service
@@ -150,6 +156,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
       cause: slotDeleteError,
     });
   }
+  await syncSlotsDispatch(cancellable.map((slot) => slot.id));
 
   const { data: remainingData, error: remainingError } = await supabase
     .from('scheduled_posts')

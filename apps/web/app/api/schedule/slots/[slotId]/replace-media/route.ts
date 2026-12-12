@@ -1,15 +1,14 @@
 import { NextResponse } from 'next/server';
-import { requireSupabaseSession } from '@/lib/request-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
-import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { personaScopeOf } from '@/lib/post-detail';
-import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { clearNativeOnReupload } from '@/lib/native/sync-actions';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
@@ -20,6 +19,7 @@ import {
   uploadAlreadyScheduledError,
 } from '@/lib/videos/upload-slot-reference';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
+import { openSlotRequest } from '../slot-session';
 import { canStartOperation, reachableByOperation, type SlotOperationSources } from '@/lib/contracts/slot-lifecycle';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/replace-media';
@@ -88,6 +88,15 @@ async function bindReadyUpload(
   return { uploadRow };
 }
 
+async function bindReplacementUpload(
+  userId: string,
+  uploadId: string,
+  slotAt: string,
+  providers: string[] | null,
+): Promise<{ uploadRow: ReadyUpload } | { error: NextResponse }> {
+  return bindReadyUpload(userId, uploadId, slotAt, providers === null ? [] : providers);
+}
+
 async function persistReplacePatch(
   serviceClient: ReturnType<typeof createSupabaseServiceClient>,
   slot: { id: string; slot_at: string },
@@ -105,7 +114,10 @@ async function persistReplacePatch(
     .in('status', [currentStatus])
     .select('id')
     .single();
-  if (updateError === null) return null;
+  if (updateError === null) {
+    await syncSlotDispatch(slot.id);
+    return null;
+  }
   if ((updateError as { code?: string }).code === 'PGRST116') {
     return apiErrorResponse(409, 'The slot changed before this update. Reload and try again.', { route: ROUTE });
   }
@@ -126,19 +138,14 @@ async function persistReplacePatch(
 }
 
 async function postHandler(request: Request, context: SlotRouteContext): Promise<NextResponse> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
-  if (authError || !auth) return authError;
-  const limited = await applyRateLimit(request, RATE_LIMITS.slotWrite, auth.userId);
-  if (limited) return limited;
-  const slotId = resolveSlotUuid((await context.params).slotId);
-  if (slotId === null) return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
+  const opened = await openSlotRequest(request, context, RATE_LIMITS.slotWrite, ROUTE);
+  if ('error' in opened) return opened.error;
+  const { auth, supabase, slotId } = opened;
 
   const parsedUploadId = await readUploadId(request);
   if (parsedUploadId instanceof NextResponse) return parsedUploadId;
   const uploadId = parsedUploadId;
 
-  const supabase =
-    auth.isApiKey === true || auth.isOAuth === true ? createSupabaseServiceClient() : await createSupabaseServerClient();
   const owned = await loadOwnedSlot(supabase, slotId, auth.userId, personaScopeOf(auth));
   if ('error' in owned) return owned.error;
   const { slot } = owned;
@@ -169,9 +176,10 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     throw error;
   }
 
-  const providers = owned.schedule.providers === null ? [] : owned.schedule.providers;
-  const bound = await bindReadyUpload(auth.userId, uploadId, slot.slot_at, providers);
+  const bound = await bindReplacementUpload(auth.userId, uploadId, slot.slot_at, owned.schedule.providers);
   if ('error' in bound) return bound.error;
+  const nativeFailure = await clearNativeOnReupload(ROUTE, slot.id, auth.userId);
+  if (nativeFailure !== null) return nativeFailure;
   const updateFailure = await persistReplacePatch(serviceClient, slot, auth.userId, currentStatus, bound.uploadRow);
   if (updateFailure !== null) return updateFailure;
   return NextResponse.json({ success: true, status: 'ready' });
