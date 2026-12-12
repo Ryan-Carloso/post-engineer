@@ -521,8 +521,12 @@ jobs:
             echo ""
             cat heuristics.md
           } > comment.md
-          gh pr comment "$PR_NUMBER" --body-file comment.md
-          echo "Posted new review comment for ${HEAD_SHORT}"
+          if gh pr comment "$PR_NUMBER" --body-file comment.md; then
+            echo "Posted new review comment for ${HEAD_SHORT}"
+          else
+            echo "Could not post the review comment (fork PR tokens are read-only); writing it to the job summary instead."
+            cat comment.md >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Fail job on mechanical check failure
         if: steps.check.outputs.has_key == 'true'
