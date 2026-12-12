@@ -47,6 +47,34 @@ test('clearing an expiry, other tables, other columns and type declarations are 
   assert.deepEqual(kinds(ROUTE, text), []);
 });
 
+test('a patch reached through a variable fails closed instead of reporting no sink', () => {
+  const text = `
+    export async function write(supabase, store, patch) {
+      await store.updateUpload(id, 'ready', patch);
+      await supabase.from('video_uploads').update(patch).eq('id', id);
+      await store.updateUpload(id, 'ready');
+    }
+  `;
+  assert.deepEqual(kinds(ROUTE, text), ['video-upload-expires-at', 'video-upload-expires-at']);
+});
+
+test('assigning expires_at, or spreading an unknown patch, is a sink', () => {
+  const text = `
+    export async function write(store, patch) {
+      patch.expires_at = later;
+      await store.updateUpload(id, 'ready', { ...patch });
+    }
+  `;
+  assert.deepEqual(kinds(ROUTE, text), ['video-upload-expires-at', 'video-upload-expires-at']);
+});
+
+test('a variable patch that skips the sync is a violation', () => {
+  const text = `export async function f(supabase, patch) { await supabase.from('video_uploads').update(patch).eq('id', id); }`;
+  const violations = findViolations([scanSource(ROUTE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.match(violations[0].message, /^video-upload-expires-at changes a media expiry without syncing/);
+});
+
 test('a write without a sync in the file or its imports is a violation', () => {
   const text = `export async function f(store) { await store.updateUpload(id, 'ready', { expires_at: later }); }`;
   const violations = findViolations([scanSource(ROUTE, text)], []);
