@@ -8,7 +8,7 @@ import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import type { PublishUploadedInput } from '@/lib/videos/publish-uploaded';
 import { VideoUploadError, type VideoUploadRow } from '@/lib/videos/signed-upload';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { fakeUploadStorage, fakeUploadStore, type FakeStorage, type FakeStore } from '@/test/video-upload-fakes';
 import { directSlotText, queueDirectPublish, type DirectSlotDeps } from '../direct-slot';
 
@@ -163,7 +163,7 @@ describe('queueDirectPublish', () => {
     });
     expect(store.rows.get(UPLOAD_ID)).toMatchObject({
       status: 'ready',
-      expires_at: new Date(NOW.getTime() + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+      expires_at: uploadHoldUntil(NOW),
     });
     expect(storage.removed).toEqual([]);
     expect(syncDispatch).toHaveBeenCalledWith(SLOT_ID);

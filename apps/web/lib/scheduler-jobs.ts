@@ -9,7 +9,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { flushPostHog } from '@/lib/posthog-server';
 import { logger } from '@/lib/logger';
 import { announcePublishScheduler, runPublishDueTick } from '@/lib/publisher/job';
-import { sweepExpiredSlotImages } from '@/lib/publisher/slot-media-sweep';
+import { sweepExpiredSlotMedia } from '@/lib/publisher/slot-media-sweep';
 import { createScheduler, type SchedulerHandle, type SchedulerJob } from '@/lib/scheduler';
 import {
   createSupabaseVideoUploadStore,
@@ -52,9 +52,9 @@ async function runVideoUploadSweepTick(): Promise<void> {
   if (removed > 0) {
     logger.info('[scheduler/video-upload-sweep] removed expired uploads', { removed });
   }
-  const images = await sweepExpiredSlotImages(createSupabaseServiceClient(), new Date());
-  if (images > 0) {
-    logger.info('[scheduler/video-upload-sweep] removed expired failed-post images', { removed: images });
+  const slots = await sweepExpiredSlotMedia(createSupabaseServiceClient(), new Date());
+  if (slots > 0) {
+    logger.info('[scheduler/video-upload-sweep] removed media of finished posts', { removed: slots });
   }
 }
 

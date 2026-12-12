@@ -259,7 +259,7 @@ async function updateSlotPatch(
   }
   if (patch.status === 'ready') await seedNativeSlot(owned.slot.id);
   if (patch.thumbnail_upload_id !== undefined) {
-    await keepSlotThumbnail(patch.thumbnail_upload_id, owned.slot.slot_at);
+    await keepSlotThumbnail(patch.thumbnail_upload_id, new Date());
     await syncSlotMediaExpiry(owned.slot.id);
   }
   if (patch.slot_at !== undefined || patch.status !== undefined || patch.publish_not_before !== undefined) {

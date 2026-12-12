@@ -1,18 +1,22 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
-import { removeMedia } from '@/lib/storage/media-store';
 import { imageCleanup } from '@/lib/publisher/existing-media';
+import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
+import { removeMedia } from '@/lib/storage/media-store';
 
 const SLOT_MEDIA_SWEEP_LIMIT = 50;
 
-interface ExpiredImageRow {
+const PURGEABLE_STATUSES = ['published', 'failed', 'cancelled'] as const;
+
+interface ExpiringRow {
   id: string;
   user_id: string | null;
   media_kind: string | null;
   media_ref: string | null;
+  thumbnail_upload_id: string | null;
 }
 
-export type SlotImageExpiryResult = 'removed' | 'failed';
+export type SlotMediaExpiryResult = 'removed' | 'failed';
 
 async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<boolean> {
   for (let attempt = 0; attempt < 2; attempt += 1) {
@@ -22,64 +26,120 @@ async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<
   return false;
 }
 
-function expiredImages(supabase: SupabaseClient, nowIso: string) {
+async function removeUploadObject(supabase: SupabaseClient, uploadId: string, userId: string | null): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('video_uploads')
+    .select('storage_path, user_id')
+    .eq('id', uploadId)
+    .maybeSingle();
+  if (error !== null) {
+    logger.error('[scheduler/slot-media-sweep] upload lookup failed', error, { uploadId });
+    return false;
+  }
+  if (typeof data !== 'object' || data === null) return true;
+  const row: Record<string, unknown> = { ...data };
+  const path = safeStoragePath(row);
+  if (path === null) return true;
+  if (typeof row.user_id === 'string' && userId !== null && row.user_id !== userId) return true;
+  const { error: removeError } = await createVideoUploadStorage(supabase).remove([path]);
+  if (removeError === null) return true;
+  logger.error('[scheduler/slot-media-sweep] stored upload could not be removed', removeError, { uploadId });
+  return false;
+}
+
+function safeStoragePath(row: Record<string, unknown>): string | null {
+  const path = row.storage_path;
+  if (typeof path !== 'string' || path === '') return null;
+  if (path.split('/').some((part) => part === '' || part === '.' || part === '..')) return null;
+  return path;
+}
+
+export interface SlotMediaRefs {
+  slotId: string;
+  userId: string | null;
+  mediaKind: string | null;
+  mediaRef: string | null;
+  thumbnailUploadId: string | null;
+}
+
+export async function purgeSlotMedia(supabase: SupabaseClient, refs: SlotMediaRefs): Promise<boolean> {
+  let ok = true;
+  const image = imageCleanup({ mediaKind: refs.mediaKind, mediaRef: refs.mediaRef, userId: refs.userId });
+  if (image !== null && !(await removeWithRetry(supabase, image.path))) ok = false;
+  if (refs.mediaKind === 'upload' && refs.mediaRef !== null) {
+    if (!(await removeUploadObject(supabase, refs.mediaRef, refs.userId))) ok = false;
+  }
+  if (refs.thumbnailUploadId !== null) {
+    if (!(await removeUploadObject(supabase, refs.thumbnailUploadId, refs.userId))) ok = false;
+  }
+  return ok;
+}
+
+function refsOf(row: ExpiringRow): SlotMediaRefs {
+  return {
+    slotId: row.id,
+    userId: row.user_id,
+    mediaKind: row.media_kind,
+    mediaRef: row.media_ref,
+    thumbnailUploadId: row.thumbnail_upload_id,
+  };
+}
+
+function expiringMedia(supabase: SupabaseClient, nowIso: string) {
   return supabase
     .from('scheduled_posts')
-    .select('id, user_id, media_kind, media_ref')
-    .eq('media_kind', 'image')
-    .in('status', ['failed', 'published'])
+    .select('id, user_id, media_kind, media_ref, thumbnail_upload_id')
+    .in('status', [...PURGEABLE_STATUSES])
     .lte('media_expires_at', nowIso);
 }
 
-async function expireListedImage(
+async function expireListedSlot(
   supabase: SupabaseClient,
-  row: ExpiredImageRow,
+  row: ExpiringRow,
   nowIso: string,
-): Promise<SlotImageExpiryResult> {
-  const cleanup = imageCleanup({ mediaKind: row.media_kind, mediaRef: row.media_ref, userId: row.user_id });
-  if (cleanup !== null && !(await removeWithRetry(supabase, cleanup.path))) {
-    logger.error('[scheduler/slot-media-sweep] expired slot image could not be removed', null, { slotId: row.id });
-    return 'failed';
-  }
-  const { error: clearError } = await supabase
+): Promise<SlotMediaExpiryResult> {
+  if (!(await purgeSlotMedia(supabase, refsOf(row)))) return 'failed';
+  const { error } = await supabase
     .from('scheduled_posts')
     .update({ media_expires_at: null })
     .eq('id', row.id)
     .lte('media_expires_at', nowIso);
-  if (clearError) {
-    logger.error('[scheduler/slot-media-sweep] expired slot image could not be marked removed', clearError, { slotId: row.id });
+  if (error) {
+    logger.error('[scheduler/slot-media-sweep] expired slot media could not be marked removed', error, {
+      slotId: row.id,
+    });
     return 'failed';
   }
   return 'removed';
 }
 
-export async function sweepExpiredSlotImages(
+export async function sweepExpiredSlotMedia(
   supabase: SupabaseClient,
   now: Date,
   limit: number = SLOT_MEDIA_SWEEP_LIMIT,
 ): Promise<number> {
   const nowIso = now.toISOString();
-  const { data, error } = await expiredImages(supabase, nowIso)
+  const { data, error } = await expiringMedia(supabase, nowIso)
     .order('media_expires_at', { ascending: true })
     .order('id', { ascending: true })
     .limit(limit);
-  if (error) throw new Error(`expired slot images could not be listed: ${error.message}`);
+  if (error) throw new Error(`expired slot media could not be listed: ${error.message}`);
 
   let removed = 0;
-  for (const row of (data ?? []) as ExpiredImageRow[]) {
-    if ((await expireListedImage(supabase, row, nowIso)) === 'removed') removed += 1;
+  for (const row of (data ?? []) as ExpiringRow[]) {
+    if ((await expireListedSlot(supabase, row, nowIso)) === 'removed') removed += 1;
   }
   return removed;
 }
 
-export async function expireSlotImage(
+export async function expireSlotMedia(
   supabase: SupabaseClient,
   slotId: string,
   now: Date,
-): Promise<SlotImageExpiryResult | 'not_expired'> {
+): Promise<SlotMediaExpiryResult | 'not_expired'> {
   const nowIso = now.toISOString();
-  const { data, error } = await expiredImages(supabase, nowIso).eq('id', slotId).maybeSingle();
-  if (error) throw new Error(`expired slot image could not be read: ${error.message}`);
+  const { data, error } = await expiringMedia(supabase, nowIso).eq('id', slotId).maybeSingle();
+  if (error) throw new Error(`expired slot media could not be read: ${error.message}`);
   if (data === null) return 'not_expired';
-  return expireListedImage(supabase, data as ExpiredImageRow, nowIso);
+  return expireListedSlot(supabase, data as ExpiringRow, nowIso);
 }

@@ -5,6 +5,7 @@ export interface ScheduleCancelSlot {
   status: string;
   mediaKind: string | null;
   mediaRef: string | null;
+  thumbnailUploadId: string | null;
 }
 
 function nullableString(value: unknown): string | null {
@@ -26,6 +27,7 @@ export function narrowCancelSlot(value: unknown): ScheduleCancelSlot | null {
     status: row.status,
     mediaKind: nullableString(mediaKind),
     mediaRef: nullableString(mediaRef),
+    thumbnailUploadId: nullableString(row.thumbnail_upload_id),
   };
 }
 

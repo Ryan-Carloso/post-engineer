@@ -1,4 +1,3 @@
-import { cleanupExistingMedia, expiredSlotCleanup } from '@/lib/publisher/existing-media';
 import { isConnectionFailure, type OutageLogger } from '@/lib/publisher/outage';
 import { hasLiveOutcome } from '@/lib/publisher/outcomes';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -32,10 +31,12 @@ async function expireInactive(deps: RunDueDeps): Promise<number> {
   const expired = await deps.store.expireInactiveReadySlots(deps.clock());
   for (const slot of expired) {
     try {
-      await cleanupExistingMedia(deps.store, slot.id, await expiredSlotCleanup(deps.store, slot));
+      await deps.store.retainSlotMedia(slot.id, deps.clock());
     } catch (error) {
       if (isConnectionFailure(error)) throw error;
-      deps.logger.error('[publisher] expired slot media cleanup failed', error, { slotId: slot.id });
+      deps.logger.error('[publisher] expired slot media could not be held for its removal window', error, {
+        slotId: slot.id,
+      });
     }
   }
   return expired.length;

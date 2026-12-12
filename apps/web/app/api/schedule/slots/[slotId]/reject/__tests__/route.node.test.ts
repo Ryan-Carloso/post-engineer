@@ -20,7 +20,7 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'cancelled') }));
 vi.mock('@/lib/native/sync-actions', () => ({ cancelNativeOnSlot: vi.fn(async () => null) }));
 vi.mock('../../../../cancel-media-cleanup', () => ({
-  removeCancelledMediaImages: vi.fn().mockResolvedValue(undefined),
+  removeCancelledMedia: vi.fn().mockResolvedValue(undefined),
 }));
 
 import { POST } from '../route';
@@ -28,7 +28,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { removeCancelledMediaImages } from '../../../../cancel-media-cleanup';
+import { removeCancelledMedia } from '../../../../cancel-media-cleanup';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { cancelNativeOnSlot } from '@/lib/native/sync-actions';
 
@@ -153,9 +153,17 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
     const inCall = serviceClient.calls.find((c) => c.op === 'in');
     expect(inCall?.args).toEqual(['status', ['awaiting_approval']]);
     expect(vi.mocked(applyRateLimit)).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.slotApprove, USER_ID);
-    expect(vi.mocked(removeCancelledMediaImages)).toHaveBeenCalledWith(
+    expect(vi.mocked(removeCancelledMedia)).toHaveBeenCalledWith(
       expect.anything(),
-      [{ id: 'slot-1', status: 'awaiting_approval', mediaKind: 'image', mediaRef: 'scheduled-media/user-1/abc.png' }],
+      [
+        {
+          id: 'slot-1',
+          status: 'awaiting_approval',
+          mediaKind: 'image',
+          mediaRef: 'scheduled-media/user-1/abc.png',
+          thumbnailUploadId: null,
+        },
+      ],
       USER_ID,
     );
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
@@ -213,9 +221,17 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
     const response = await postReject(SLOT_ID);
 
     expect(response.status).toBe(200);
-    expect(vi.mocked(removeCancelledMediaImages)).toHaveBeenCalledWith(
+    expect(vi.mocked(removeCancelledMedia)).toHaveBeenCalledWith(
       expect.anything(),
-      [{ id: 'slot-1', status: 'awaiting_approval', mediaKind: 'upload', mediaRef: 'upload-1' }],
+      [
+        {
+          id: 'slot-1',
+          status: 'awaiting_approval',
+          mediaKind: 'upload',
+          mediaRef: 'upload-1',
+          thumbnailUploadId: null,
+        },
+      ],
       USER_ID,
     );
   });

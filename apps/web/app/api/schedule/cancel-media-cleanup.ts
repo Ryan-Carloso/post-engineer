@@ -1,26 +1,24 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import { logger } from '@/lib/logger';
-import { removeMedia } from '@/lib/storage/media-store';
+import { purgeSlotMedia } from '@/lib/publisher/slot-media-sweep';
 import type { ScheduleCancelSlot } from './cancel-slots';
 
-export async function removeCancelledMediaImages(
+export async function removeCancelledMedia(
   serviceClient: SupabaseClient,
   removedSlots: ScheduleCancelSlot[],
   userId: string,
 ): Promise<void> {
-  const prefix = `scheduled-media/${userId}/`;
-  const paths: string[] = [];
   for (const slot of removedSlots) {
-    if (slot.mediaKind !== 'image' || slot.mediaRef === null) continue;
-    const ref = slot.mediaRef;
-    if (!ref.startsWith(prefix)) continue;
-    if (ref.split('/').some((part) => part === '' || part === '.' || part === '..')) continue;
-    paths.push(ref);
-  }
-  if (paths.length === 0) return;
-  const { error } = await removeMedia('uploads', paths, serviceClient);
-  if (error) {
-    logger.error('[api/schedule] cancel could not remove stored images', error, { paths });
+    const purged = await purgeSlotMedia(serviceClient, {
+      slotId: slot.id,
+      userId,
+      mediaKind: slot.mediaKind,
+      mediaRef: slot.mediaRef,
+      thumbnailUploadId: slot.thumbnailUploadId,
+    });
+    if (!purged) {
+      logger.error('[api/schedule] cancel could not remove stored media', null, { slotId: slot.id });
+    }
   }
 }

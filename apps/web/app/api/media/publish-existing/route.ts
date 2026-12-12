@@ -79,11 +79,10 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   const slot = resolvePublishAtSlot(schedule.publishAt, schedule.timezone, ROUTE);
   if (slot instanceof NextResponse) return slot;
   const { slots } = slot;
-  const slotAt = slots[0].slotAtISO;
   const idem = resolveIdempotency(userId, input.idempotencyKey, ctx.request, PUBLISH_EXISTING_NAMESPACE);
   const scheduleId = idem.scheduleId;
 
-  const staged = await stageSlotMedia(ctx, slotAt);
+  const staged = await stageSlotMedia(ctx);
   if ('error' in staged) return staged.error;
   const media = staged.media;
 

@@ -7,8 +7,8 @@ export function fakeUploadStore(rows: VideoUploadRow[] = []): FakeStore {
   const map = new Map(rows.map((r) => [r.id, { ...r }]));
   return {
     rows: map,
-    async listLiveSlotTimes() {
-      return new Map();
+    async listLiveUploadIds() {
+      return new Set<string>();
     },
     async insertUpload(row) {
       map.set(row.id, { ...row });

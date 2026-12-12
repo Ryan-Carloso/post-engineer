@@ -6,7 +6,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { personaScopeOf } from '@/lib/post-detail';
 import { statusSources } from '@/lib/contracts/slot-lifecycle';
 import { loadAwaitingApprovalSlot, notAwaitingApproval, type SlotRouteContext } from '../owned-slot';
-import { removeCancelledMediaImages } from '../../../cancel-media-cleanup';
+import { removeCancelledMedia } from '../../../cancel-media-cleanup';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { cancelNativeOnSlot } from '@/lib/native/sync-actions';
@@ -46,9 +46,19 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     });
   }
   await syncSlotDispatch(slot.id);
-  await removeCancelledMediaImages(createSupabaseServiceClient(), [
-    { id: slot.id, status: slot.status, mediaKind: slot.media_kind, mediaRef: slot.media_ref },
-  ], auth.userId);
+  await removeCancelledMedia(
+    createSupabaseServiceClient(),
+    [
+      {
+        id: slot.id,
+        status: slot.status,
+        mediaKind: slot.media_kind,
+        mediaRef: slot.media_ref,
+        thumbnailUploadId: slot.thumbnail_upload_id ?? null,
+      },
+    ],
+    auth.userId,
+  );
   return NextResponse.json({ success: true, status: 'cancelled' });
 }
 

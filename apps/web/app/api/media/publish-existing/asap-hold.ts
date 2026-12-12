@@ -73,7 +73,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   const slotAtISO = new Date().toISOString();
   const slotTime = slotAtISO.slice(11, 16);
 
-  const staged = await stageSlotMedia(ctx, slotAtISO);
+  const staged = await stageSlotMedia(ctx);
   if ('error' in staged) return staged.error;
   const media = staged.media;
 

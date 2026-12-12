@@ -1,4 +1,5 @@
 import { runAfterResponse } from '@/lib/after-response';
+import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { logger } from '@/lib/logger';
 import {
   BINDING_RETRY_DELAY_SECONDS,
@@ -16,13 +17,8 @@ import {
   publishFailedProperties,
   publishTrackingContext,
 } from '@/lib/publisher/events';
-import {
-  claimedUploadCleanup,
-  cleanupExistingMedia,
-  imageCleanup,
-  resolveExistingMedia,
-} from '@/lib/publisher/existing-media';
-import { allAccountsPublished } from '@/lib/publisher/media-retention';
+import { resolveExistingMedia } from '@/lib/publisher/existing-media';
+import { allAccountsPublished, publishedMediaExpiresAt } from '@/lib/publisher/media-retention';
 import {
   DISPATCH_HOPS_EXHAUSTED_MESSAGE,
   failPendingOutcomes,
@@ -41,10 +37,10 @@ import {
   type PublishWait,
   type SlotMedia,
 } from '@/lib/publisher/publish-accounts';
-import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
+import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
-import type { AccountOutcome, MediaCleanup, PublishSlot } from '@/lib/publisher/types';
+import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishFailedMail, PublishFailure, PublishPartialMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
 import {
   partialPublishMessage,
@@ -202,7 +198,6 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const description = (slot.description ?? '').trim();
   const personaName = slot.schedule.personaName ?? 'Persona';
   const resumed = slot.resumed;
-  let mediaCleanup: MediaCleanup = imageCleanup(slot) ?? (await claimedUploadCleanup(store, slot, resumed));
   const wait = workWait(deps);
 
   const plan = await validateBoundPlan(deps, slot, slot.title ?? '', description, now);
@@ -225,9 +220,8 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     resumed,
   );
   if (resolved === null) return false;
-  mediaCleanup = resolved.cleanup ?? mediaCleanup;
   try {
-    return await publishResolvedSlot(deps, slot, resolved.media, mediaCleanup, { title, description, personaName }, wait);
+    return await publishResolvedSlot(deps, slot, resolved.media, { title, description, personaName }, wait);
   } finally {
     await resolved.release?.();
   }
@@ -310,23 +304,25 @@ async function finishPublished(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   result: Awaited<ReturnType<typeof publishSlotAccounts>>,
-  mediaCleanup: MediaCleanup,
   thumbnail: Awaited<ReturnType<typeof resolveSlotThumbnail>>,
   names: PublishedNames,
 ): Promise<void> {
   const { store, clock } = deps;
   const { title, personaName } = names;
+  const now = clock();
+  const everyAccountPublished = allAccountsPublished(result.outcomes);
   const outcomeFields = { publish_outcomes: result.outcomes, publish_attempts: result.maxAttempts };
   await store.updateSlot(slot.id, {
     status: SLOT_PUBLISHED,
-    published_at: clock().toISOString(),
+    published_at: now.toISOString(),
     publish_not_before: null,
+    ...(everyAccountPublished ? { media_expires_at: publishedMediaExpiresAt(now) } : {}),
     ...outcomeFields,
   });
   await noteSlotPublished(deps, slot);
-  if (allAccountsPublished(result.outcomes)) {
-    await cleanupExistingMedia(store, slot.id, mediaCleanup);
-    await discardSlotThumbnail(store, slot.id, thumbnail, clock());
+  if (everyAccountPublished) {
+    await claimSlotThumbnail(store, slot.id, thumbnail, now);
+    await syncSlotMediaExpiry(slot.id);
   } else {
     await keepMediaForRetry(deps, slot.id);
   }
@@ -394,7 +390,6 @@ async function publishResolvedSlot(
   deps: PublishSlotDeps,
   slot: PublishSlot,
   media: SlotMedia,
-  mediaCleanup: MediaCleanup,
   { title, description, personaName }: { title: string; description: string; personaName: string },
   wait: PublishWait | undefined,
 ): Promise<boolean> {
@@ -442,7 +437,7 @@ async function publishResolvedSlot(
   }
 
   if (result.anyPublished) {
-    await finishPublished(deps, slot, result, mediaCleanup, thumbnail, { title, description, personaName });
+    await finishPublished(deps, slot, result, thumbnail, { title, description, personaName });
     return true;
   }
 

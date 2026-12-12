@@ -64,21 +64,17 @@ export async function resolveSlotThumbnail(store: PublisherStore, slot: PublishS
   }
 }
 
-export async function discardSlotThumbnail(
+export async function claimSlotThumbnail(
   store: PublisherStore,
   slotId: string,
   thumbnail: SlotThumbnail,
   now: Date,
 ): Promise<void> {
-  const { uploadId, cleanup } = thumbnail;
-  if (uploadId === null || cleanup === null) return;
+  const { uploadId } = thumbnail;
+  if (uploadId === null) return;
   try {
-    if (!(await store.removeStorageObject(cleanup.bucket, cleanup.path))) {
-      logger.warn('[publisher] slot thumbnail could not be removed', { slotId, bucket: cleanup.bucket });
-      return;
-    }
     await store.claimVideoUpload(uploadId, now);
   } catch (error) {
-    logger.warn('[publisher] slot thumbnail cleanup failed', { slotId, reason: scrubErrorText(errorMessageOf(error), 200) });
+    logger.warn('[publisher] slot thumbnail claim failed', { slotId, reason: scrubErrorText(errorMessageOf(error), 200) });
   }
 }

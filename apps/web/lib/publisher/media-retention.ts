@@ -1,3 +1,6 @@
+export const PUBLISHED_MEDIA_RETENTION_DAYS = 1;
+export const PUBLISHED_MEDIA_RETENTION_MS = PUBLISHED_MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
+
 export const FAILED_MEDIA_RETENTION_DAYS = 7;
 export const FAILED_MEDIA_RETENTION_MS = FAILED_MEDIA_RETENTION_DAYS * 24 * 60 * 60 * 1000;
 
@@ -32,4 +35,12 @@ export function slotRetryState(
   if (mediaExpiresAt === null) return 'media_expired';
   const expires = Date.parse(mediaExpiresAt);
   return !Number.isNaN(expires) && expires > now.getTime() ? 'available' : 'media_expired';
+}
+
+export function publishedMediaExpiresAt(now: Date): string {
+  return new Date(now.getTime() + PUBLISHED_MEDIA_RETENTION_MS).toISOString();
+}
+
+export function failedMediaExpiresAt(now: Date): string {
+  return new Date(now.getTime() + FAILED_MEDIA_RETENTION_MS).toISOString();
 }

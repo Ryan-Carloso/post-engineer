@@ -8,9 +8,9 @@ const HOUR = 60 * 60 * 1000;
 
 const h = vi.hoisted(() => ({
   rows: new Map<string, VideoUploadRow>(),
-  liveSlots: new Map<string, string>(),
+  liveUploads: new Set<string>(),
   removed: [] as string[][],
-  expireSlotImage: vi.fn(),
+  expireSlotMedia: vi.fn(),
   syncUploadExpiry: vi.fn(async () => 'scheduled'),
   syncSlotMediaExpiry: vi.fn(async () => 'scheduled'),
 }));
@@ -33,7 +33,7 @@ function fakeStore(): VideoUploadStore {
         .filter((row) => ['pending', 'ready'].includes(row.status) && Date.parse(row.expires_at) <= now.getTime())
         .filter((row) => onlyId === undefined || row.id === onlyId)
         .slice(0, limit),
-    listLiveSlotTimes: async (ids) => new Map([...h.liveSlots].filter(([id]) => ids.includes(id))),
+    listLiveUploadIds: async (ids) => new Set([...h.liveUploads].filter((id) => ids.includes(id))),
   };
 }
 
@@ -49,7 +49,7 @@ vi.mock('@/lib/videos/upload-storage', () => ({
     },
   }),
 }));
-vi.mock('@/lib/publisher/slot-media-sweep', () => ({ expireSlotImage: h.expireSlotImage }));
+vi.mock('@/lib/publisher/slot-media-sweep', () => ({ expireSlotMedia: h.expireSlotMedia }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({ service: true }) }));
 vi.mock('@/lib/dispatch/media-expiry', () => ({
   syncUploadExpiry: h.syncUploadExpiry,
@@ -76,7 +76,7 @@ function upload(overrides: Partial<VideoUploadRow>): VideoUploadRow {
 
 beforeEach(() => {
   h.rows.clear();
-  h.liveSlots.clear();
+  h.liveUploads.clear();
   h.removed.length = 0;
   vi.clearAllMocks();
 });
@@ -89,13 +89,12 @@ describe('answerMediaFire for a video upload', () => {
     expect(h.rows.has(UPLOAD)).toBe(false);
   });
 
-  it('extends an upload still attached to a live slot instead of deleting it', async () => {
-    const slotAt = new Date(FIRED.getTime() + 48 * HOUR).toISOString();
+  it('extends an upload a waiting post still needs instead of deleting it', async () => {
     h.rows.set(UPLOAD, upload({}));
-    h.liveSlots.set(UPLOAD, slotAt);
+    h.liveUploads.add(UPLOAD);
     expect(await answerMediaFire({ mediaKind: 'video_upload', id: UPLOAD }, FIRED, FIRED)).toBe('kept');
     expect(h.removed).toEqual([]);
-    expect(h.rows.get(UPLOAD)?.expires_at).toBe(new Date(Date.parse(slotAt) + 24 * HOUR).toISOString());
+    expect(h.rows.get(UPLOAD)?.expires_at).toBe(new Date(FIRED.getTime() + 24 * HOUR).toISOString());
   });
 
   it('ignores an early fire and moves the alarm to the current expiry', async () => {
@@ -116,15 +115,15 @@ describe('answerMediaFire for a video upload', () => {
 
 describe('answerMediaFire for a slot image', () => {
   it('expires the slot image at the later of now and the alarm time', async () => {
-    h.expireSlotImage.mockResolvedValue('removed');
+    h.expireSlotMedia.mockResolvedValue('removed');
     const now = new Date(FIRED.getTime() - 10);
     expect(await answerMediaFire({ mediaKind: 'slot_image', id: SLOT }, FIRED, now)).toBe('removed');
-    expect(h.expireSlotImage).toHaveBeenCalledWith({ service: true }, SLOT, FIRED);
+    expect(h.expireSlotMedia).toHaveBeenCalledWith({ service: true }, SLOT, FIRED);
     expect(h.syncSlotMediaExpiry).not.toHaveBeenCalled();
   });
 
   it('re-arms an image whose expiry moved, and reports a failed removal', async () => {
-    h.expireSlotImage.mockResolvedValueOnce('not_expired').mockResolvedValueOnce('failed');
+    h.expireSlotMedia.mockResolvedValueOnce('not_expired').mockResolvedValueOnce('failed');
     expect(await answerMediaFire({ mediaKind: 'slot_image', id: SLOT }, FIRED, FIRED)).toBe('not_expired');
     expect(h.syncSlotMediaExpiry).toHaveBeenCalledWith(SLOT, FIRED);
     expect(await answerMediaFire({ mediaKind: 'slot_image', id: SLOT }, FIRED, FIRED)).toBe('failed');
