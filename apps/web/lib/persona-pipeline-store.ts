@@ -3,13 +3,16 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import {
+  PIPELINE_DEFAULT_SLUG,
   PIPELINE_ITEM_STATUSES,
   defaultPersonaPipelineGraph,
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
+  type PipelineDecision,
   type PipelineItemStatus,
+  type PipelinePayload,
 } from '@/lib/contracts/persona-pipeline';
-import type { PipelineCaller } from '@/lib/persona-pipeline-request';
+import type { PipelineCaller, PipelineTarget } from '@/lib/persona-pipeline-request';
 
 interface RpcError {
   code?: string;
@@ -19,6 +22,8 @@ interface RpcError {
 interface PipelineItemView {
   id: string;
   personaId: string;
+  pipelineId: string;
+  parentItemId: string | null;
   pipelineVersion: number;
   nodeId: string;
   status: PipelineItemStatus;
@@ -45,13 +50,17 @@ function isStatus(value: string): value is PipelineItemStatus {
 function presentPipelineItem(value: unknown): PipelineItemView | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== 'string' || typeof value.persona_id !== 'string' || typeof value.node_id !== 'string') return null;
+  if (typeof value.pipeline_id !== 'string') return null;
   if (typeof value.pipeline_version !== 'number' || typeof value.status !== 'string' || !isStatus(value.status)) return null;
   if (typeof value.loop_count !== 'number' || typeof value.created_at !== 'string') return null;
   const claimExpiresAt = value.claim_expires_at === null || typeof value.claim_expires_at === 'string' ? value.claim_expires_at : null;
   if (value.claim_expires_at !== null && typeof value.claim_expires_at !== 'string') return null;
+  const parentItemId = typeof value.parent_item_id === 'string' ? value.parent_item_id : null;
   return {
     id: value.id,
     personaId: value.persona_id,
+    pipelineId: value.pipeline_id,
+    parentItemId,
     pipelineVersion: value.pipeline_version,
     nodeId: value.node_id,
     status: value.status,
@@ -117,15 +126,21 @@ function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
   return counts;
 }
 
-export async function readPipeline(caller: PipelineCaller, personaId: string, route: string): Promise<NextResponse> {
+export async function readPipeline(
+  caller: PipelineCaller,
+  personaId: string,
+  target: PipelineTarget,
+  route: string,
+): Promise<NextResponse> {
   const owned = await ownedPersona(caller, personaId, route);
   if (owned instanceof NextResponse) return owned;
   const db = createSupabaseServiceClient();
   const stored = await db
     .from('persona_pipelines')
-    .select('version, nodes, edges')
+    .select('version, nodes, edges, slug, name, is_default')
     .eq('persona_id', personaId)
     .eq('user_id', caller.userId)
+    .eq('slug', target.slug)
     .order('version', { ascending: false })
     .limit(1)
     .maybeSingle();
@@ -134,6 +149,8 @@ export async function readPipeline(caller: PipelineCaller, personaId: string, ro
   }
   let version: number | null = null;
   let graph: PersonaPipelineGraph = defaultPersonaPipelineGraph();
+  let name = target.name ?? 'Pipeline';
+  let isDefault = target.isDefault ?? true;
   if (stored.data !== null) {
     const parsed = parsePersonaPipelineGraph({ nodes: stored.data.nodes, edges: stored.data.edges });
     if (!parsed.ok) {
@@ -148,23 +165,48 @@ export async function readPipeline(caller: PipelineCaller, personaId: string, ro
     }
     version = stored.data.version;
     graph = parsed.value;
+    if (typeof stored.data.name === 'string') name = stored.data.name;
+    if (typeof stored.data.is_default === 'boolean') isDefault = stored.data.is_default;
+  } else if (target.slug !== PIPELINE_DEFAULT_SLUG) {
+    return apiErrorResponse(404, 'Pipeline not found.', {
+      route,
+      code: ERROR_CODES.PIPELINE_NOT_FOUND,
+      field: 'pipeline',
+    });
   }
-  const counts = await db.rpc('pipeline_item_counts', { p_user_id: caller.userId, p_persona_id: personaId });
+  const counts = await db.rpc('pipeline_item_counts', {
+    p_user_id: caller.userId,
+    p_persona_id: personaId,
+    p_slug: target.slug,
+  });
   if (counts.error) {
     return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: counts.error });
   }
-  return NextResponse.json({ success: true, version, nodes: graph.nodes, edges: graph.edges, counts: countsByNode(counts.data) });
+  return NextResponse.json({
+    success: true,
+    pipeline: target.slug,
+    name,
+    isDefault,
+    version,
+    nodes: graph.nodes,
+    edges: graph.edges,
+    counts: countsByNode(counts.data),
+  });
 }
 
 export async function savePipeline(
   caller: PipelineCaller,
   personaId: string,
+  target: PipelineTarget,
   graph: PersonaPipelineGraph,
   route: string,
 ): Promise<NextResponse> {
   const saved = await createSupabaseServiceClient().rpc('save_persona_pipeline', {
     p_user_id: caller.userId,
     p_persona_id: personaId,
+    p_slug: target.slug,
+    p_name: target.name ?? 'Pipeline',
+    p_is_default: target.isDefault ?? true,
     p_nodes: graph.nodes,
     p_edges: graph.edges,
   });
@@ -173,7 +215,15 @@ export async function savePipeline(
   if (!isRecord(row) || typeof row.version !== 'number') {
     return apiErrorResponse(500, 'Failed to save the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR });
   }
-  return NextResponse.json({ success: true, version: row.version, nodes: graph.nodes, edges: graph.edges });
+  return NextResponse.json({
+    success: true,
+    pipeline: typeof row.slug === 'string' ? row.slug : target.slug,
+    name: typeof row.name === 'string' ? row.name : target.name ?? 'Pipeline',
+    isDefault: typeof row.is_default === 'boolean' ? row.is_default : target.isDefault ?? true,
+    version: row.version,
+    nodes: graph.nodes,
+    edges: graph.edges,
+  });
 }
 
 async function itemPersona(caller: PipelineCaller, itemId: string, route: string): Promise<string | NextResponse> {
@@ -219,32 +269,53 @@ async function oneItem(route: string, data: unknown, error: RpcError | null, emp
   return NextResponse.json({ success: true, item });
 }
 
-export async function enqueueItem(caller: PipelineCaller, personaId: string, output: { text: string } | null, route: string): Promise<NextResponse> {
+export async function enqueueItem(
+  caller: PipelineCaller,
+  personaId: string,
+  slug: string,
+  payload: PipelinePayload | null,
+  route: string,
+): Promise<NextResponse> {
   const result = await createSupabaseServiceClient().rpc('enqueue_pipeline_item', {
     p_user_id: caller.userId,
     p_persona_id: personaId,
-    p_output: output,
+    p_slug: slug,
+    p_output: payload,
   });
   return oneItem(route, result.data, result.error, 'missing');
 }
 
-export async function claimItem(caller: PipelineCaller, personaId: string, nodeId: string, now: string, route: string): Promise<NextResponse> {
+export async function claimItem(
+  caller: PipelineCaller,
+  personaId: string,
+  slug: string,
+  nodeId: string,
+  now: string,
+  route: string,
+): Promise<NextResponse> {
   const result = await createSupabaseServiceClient().rpc('claim_next_pipeline_item', {
     p_user_id: caller.userId,
     p_persona_id: personaId,
+    p_slug: slug,
     p_node_id: nodeId,
     p_now: now,
   });
   return oneItem(route, result.data, result.error, 'null');
 }
 
-export async function submitItem(caller: PipelineCaller, itemId: string, output: { text: string }, now: string, route: string): Promise<NextResponse> {
+export async function submitItems(
+  caller: PipelineCaller,
+  itemId: string,
+  items: PipelinePayload[],
+  now: string,
+  route: string,
+): Promise<NextResponse> {
   const denied = await assertItemPersona(caller, itemId, route);
   if (denied !== null) return denied;
   const result = await createSupabaseServiceClient().rpc('submit_pipeline_item', {
     p_user_id: caller.userId,
     p_item_id: itemId,
-    p_output: output,
+    p_items: items,
     p_now: now,
   });
   return oneItem(route, result.data, result.error, 'missing');
@@ -256,6 +327,26 @@ export async function rejectItem(caller: PipelineCaller, itemId: string, comment
   const result = await createSupabaseServiceClient().rpc('reject_pipeline_item', {
     p_user_id: caller.userId,
     p_item_id: itemId,
+    p_comment: comment,
+    p_now: now,
+  });
+  return oneItem(route, result.data, result.error, 'missing');
+}
+
+export async function decideItem(
+  caller: PipelineCaller,
+  itemId: string,
+  decision: PipelineDecision,
+  comment: string | null,
+  now: string,
+  route: string,
+): Promise<NextResponse> {
+  const denied = await assertItemPersona(caller, itemId, route);
+  if (denied !== null) return denied;
+  const result = await createSupabaseServiceClient().rpc('decide_pipeline_item', {
+    p_user_id: caller.userId,
+    p_item_id: itemId,
+    p_decision: decision,
     p_comment: comment,
     p_now: now,
   });

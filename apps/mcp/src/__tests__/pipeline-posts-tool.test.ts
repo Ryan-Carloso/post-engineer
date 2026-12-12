@@ -25,6 +25,39 @@ async function connect(client: PostEngineerClient): Promise<Client> {
   return mcp;
 }
 
+function advertisedField(tool: { inputSchema: { properties?: Record<string, unknown> } } | undefined, name: string): unknown {
+  const properties = tool?.inputSchema.properties;
+  if (typeof properties !== 'object' || properties === null) return undefined;
+  return properties[name];
+}
+
+function actionEnum(tool: { inputSchema: { properties?: Record<string, unknown> } } | undefined): string[] {
+  const action = advertisedField(tool, 'action');
+  if (typeof action !== 'object' || action === null || !('enum' in action)) return [];
+  const values = (action as { enum?: unknown }).enum;
+  return Array.isArray(values) && values.every((entry) => typeof entry === 'string') ? values : [];
+}
+
+describe('pipeline_posts surface', () => {
+  it('keeps the legacy actions next to the pipeline queue actions', async () => {
+    const mcp = await connect({} as unknown as PostEngineerClient);
+    try {
+      const { tools } = await mcp.listTools();
+      const tool = tools.find((entry) => entry.name === 'pipeline_posts');
+      expect(actionEnum(tool)).toEqual(
+        expect.arrayContaining(['create', 'list', 'update_status', 'enqueue', 'claim', 'submit', 'reject', 'decide']),
+      );
+      expect(advertisedField(tool, 'items')).toBeDefined();
+      expect(advertisedField(tool, 'item')).toBeDefined();
+      expect(advertisedField(tool, 'decision')).toBeDefined();
+      expect(advertisedField(tool, 'pipeline')).toBeDefined();
+      expect(advertisedField(tool, 'text')).toBeUndefined();
+    } finally {
+      await mcp.close();
+    }
+  });
+});
+
 describe('pipeline_posts update_status thumbnail', () => {
   it('sends the thumbnail upload id with the finished video', async () => {
     const updatePipelineStatus = vi.fn(async () => ({ success: true, post: { id: POST_ID } }));

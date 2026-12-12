@@ -61,6 +61,12 @@ function plainText(min: number, max: number) {
 
 const nodeId = z.string().regex(NODE_ID, 'must be a short id');
 
+const PIPELINE_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
+export const PIPELINE_DEFAULT_SLUG = 'default';
+export const PipelineSlugSchema = z.string().regex(PIPELINE_SLUG, 'must be a short slug');
+export const PIPELINE_DECISIONS = ['approve', 'reject'] as const;
+export type PipelineDecision = (typeof PIPELINE_DECISIONS)[number];
+
 const finiteCoordinate = z.number().finite().min(-20000).max(20000);
 
 const PipelineRoutineSchema = z.discriminatedUnion('kind', [
@@ -103,9 +109,33 @@ const PersonaPipelineGraphSchema = z.strictObject({
   edges: z.array(PipelineEdgeSchema).max(PIPELINE_MAX_EDGES),
 });
 
-export const PipelineOutputSchema = z.strictObject({
-  text: plainText(1, PIPELINE_OUTPUT_MAX),
+const PIPELINE_LINK_MAX = 2048;
+const PIPELINE_ITEMS_MAX = 10;
+const PIPELINE_MEDIA_KINDS = ['video', 'image', 'audio'] as const;
+
+const pipelineLink = z
+  .string()
+  .max(PIPELINE_LINK_MAX)
+  .refine((value) => value.startsWith('https://') || value.startsWith('http://'), { message: 'must be a link' });
+
+const PipelineMediaSchema = z.strictObject({
+  url: pipelineLink,
+  kind: z.enum(PIPELINE_MEDIA_KINDS),
 });
+
+export const PipelinePayloadSchema = z
+  .strictObject({
+    text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
+    links: z.array(pipelineLink).min(1).max(PIPELINE_ITEMS_MAX).optional(),
+    media: z.array(PipelineMediaSchema).min(1).max(PIPELINE_ITEMS_MAX).optional(),
+  })
+  .refine((value) => value.text !== undefined || value.links !== undefined || value.media !== undefined, {
+    message: 'needs text, a link or media',
+  });
+
+export const PipelinePayloadListSchema = z.array(PipelinePayloadSchema).min(1).max(PIPELINE_ITEMS_MAX);
+
+export type PipelinePayload = z.infer<typeof PipelinePayloadSchema>;
 
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
 
@@ -345,6 +375,8 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
 const PipelineItemSchema = z.object({
   id: z.string().uuid(),
   personaId: z.string().uuid(),
+  pipelineId: z.string().uuid(),
+  parentItemId: z.string().uuid().nullable(),
   pipelineVersion: z.number().int(),
   nodeId: z.string(),
   status: z.enum(PIPELINE_ITEM_STATUSES),
@@ -359,6 +391,9 @@ const nodeCounts = z.object({ ready: z.number().int().nonnegative(), claimed: z.
 
 export const GetPersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
+  pipeline: PipelineSlugSchema,
+  name: z.string(),
+  isDefault: z.boolean(),
   version: z.number().int().nullable(),
   nodes: z.array(PipelineNodeSchema),
   edges: z.array(PipelineEdgeSchema),
@@ -367,6 +402,9 @@ export const GetPersonaPipelineResponseSchema = z.object({
 
 export const SavePersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
+  pipeline: PipelineSlugSchema,
+  name: z.string(),
+  isDefault: z.boolean(),
   version: z.number().int(),
   nodes: z.array(PipelineNodeSchema),
   edges: z.array(PipelineEdgeSchema),
@@ -380,6 +418,7 @@ const PipelineItemResponseSchema = z.object({
 export const getPersonaPipeline = defineEndpoint({
   method: 'GET',
   path: '/api/persona/pipeline',
+  query: z.strictObject({ personaId: z.string().uuid(), pipeline: PipelineSlugSchema.optional() }),
   response: GetPersonaPipelineResponseSchema,
 });
 
@@ -388,6 +427,9 @@ export const savePersonaPipeline = defineEndpoint({
   path: '/api/persona/pipeline',
   body: z.strictObject({
     personaId: z.string().uuid(),
+    pipeline: PipelineSlugSchema.optional(),
+    name: plainText(1, PIPELINE_LABEL_MAX).optional(),
+    isDefault: z.boolean().optional(),
     nodes: z.array(PipelineNodeSchema),
     edges: z.array(PipelineEdgeSchema),
   }),
@@ -397,21 +439,25 @@ export const savePersonaPipeline = defineEndpoint({
 export const enqueuePipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/items',
-  body: z.strictObject({ personaId: z.string().uuid(), text: plainText(1, PIPELINE_OUTPUT_MAX).optional() }),
+  body: z.strictObject({
+    personaId: z.string().uuid(),
+    pipeline: PipelineSlugSchema.optional(),
+    item: PipelinePayloadSchema.optional(),
+  }),
   response: PipelineItemResponseSchema,
 });
 
 export const claimPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/claim',
-  body: z.strictObject({ personaId: z.string().uuid(), nodeId: nodeId }),
+  body: z.strictObject({ personaId: z.string().uuid(), nodeId: nodeId, pipeline: PipelineSlugSchema.optional() }),
   response: PipelineItemResponseSchema,
 });
 
 export const submitPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/submit',
-  body: z.strictObject({ itemId: z.string().uuid(), text: plainText(1, PIPELINE_OUTPUT_MAX) }),
+  body: z.strictObject({ itemId: z.string().uuid(), items: PipelinePayloadListSchema }),
   response: PipelineItemResponseSchema,
 });
 
@@ -419,5 +465,16 @@ export const rejectPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/reject',
   body: z.strictObject({ itemId: z.string().uuid(), comment: PipelineRejectCommentSchema }),
+  response: PipelineItemResponseSchema,
+});
+
+export const decidePipelineItem = defineEndpoint({
+  method: 'POST',
+  path: '/api/pipeline/decide',
+  body: z.strictObject({
+    itemId: z.string().uuid(),
+    decision: z.enum(PIPELINE_DECISIONS),
+    comment: PipelineRejectCommentSchema.optional(),
+  }),
   response: PipelineItemResponseSchema,
 });

@@ -5,7 +5,13 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
-import { PipelineNodeSchema } from '@/lib/contracts/persona-pipeline';
+import { z } from 'zod';
+import {
+  PIPELINE_DEFAULT_SLUG,
+  PIPELINE_LABEL_MAX,
+  PipelineNodeSchema,
+  PipelineSlugSchema,
+} from '@/lib/contracts/persona-pipeline';
 
 export interface PipelineCaller {
   userId: string;
@@ -76,4 +82,52 @@ export function unknownField(fields: Record<string, unknown>, allowed: readonly 
   const extra = Object.keys(fields).find((key) => !allowed.includes(key));
   if (extra === undefined) return null;
   return apiErrorResponse(400, 'body: unknown field', { route, code: ERROR_CODES.VALIDATION_FAILED, field: extra });
+}
+
+const PipelineNameSchema = z.string().trim().min(1).max(PIPELINE_LABEL_MAX);
+
+export interface PipelineTarget {
+  slug: string;
+  name: string | null;
+  isDefault: boolean | null;
+}
+
+export function parsePipelineTarget(
+  fields: { pipeline?: unknown; name?: unknown; isDefault?: unknown },
+  route: string,
+): PipelineTarget | NextResponse {
+  const slug = PipelineSlugSchema.safeParse(fields.pipeline === undefined ? PIPELINE_DEFAULT_SLUG : fields.pipeline);
+  if (!slug.success) {
+    return apiErrorResponse(400, 'pipeline must be a short slug.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'pipeline',
+    });
+  }
+  let name: string | null = null;
+  if (fields.name !== undefined) {
+    const parsed = PipelineNameSchema.safeParse(fields.name);
+    if (!parsed.success) {
+      return apiErrorResponse(400, 'name must be 1-60 characters.', {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'name',
+      });
+    }
+    name = parsed.data;
+  }
+  if (fields.isDefault !== undefined && typeof fields.isDefault !== 'boolean') {
+    return apiErrorResponse(400, 'isDefault must be true or false.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'isDefault',
+    });
+  }
+  return { slug: slug.data, name, isDefault: fields.isDefault === undefined ? null : (fields.isDefault as boolean) };
+}
+
+export function pipelineSlugFromQuery(url: string): string {
+  const raw = new URL(url).searchParams.get('pipeline');
+  const parsed = PipelineSlugSchema.safeParse(raw === null ? PIPELINE_DEFAULT_SLUG : raw);
+  return parsed.success ? parsed.data : '__invalid__';
 }

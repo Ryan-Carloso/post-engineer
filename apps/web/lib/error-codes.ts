@@ -51,6 +51,7 @@ export const ERROR_CODES = {
   PERSONA_MEMORY_LIMIT_REACHED: 'PERSONA_MEMORY_LIMIT_REACHED',
   PIPELINE_ITEM_NOT_FOUND: 'PIPELINE_ITEM_NOT_FOUND',
   PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
+  PIPELINE_NOT_FOUND: 'PIPELINE_NOT_FOUND',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -115,6 +116,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_MEMORY_LIMIT_REACHED: 'This persona already has {limit} memories. Delete or merge old ones before you add more.',
   PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',
   PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
+  PIPELINE_NOT_FOUND: 'Unknown pipeline.',
 };
 
 export function errorMessage(code: ErrorCode): string {

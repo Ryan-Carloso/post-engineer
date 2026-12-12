@@ -133,6 +133,7 @@ describe('definer-function-grants', () => {
         'claim_post_metrics_refresh',
         'claim_publish_ledger',
         'claim_publish_slot',
+        'decide_pipeline_item',
         'delete_slot_if_not_last',
         'enqueue_pipeline_item',
         'expire_inactive_ready_slots',

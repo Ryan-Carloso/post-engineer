@@ -84,9 +84,9 @@ describe('PersonaPipelineEditor', () => {
       vi.fn(async (_url: string, init?: RequestInit) => {
         if (init?.method === 'PUT') {
           const body = JSON.parse(String(init.body)) as { nodes: unknown; edges: unknown };
-          return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+          return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
         }
-        return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 0 } } });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 0 } } });
       }),
     );
   });
@@ -115,10 +115,10 @@ describe('PersonaPipelineEditor', () => {
         if (init?.method === 'PUT') {
           await gate;
           const body = JSON.parse(String(init.body)) as { nodes: unknown[]; edges: unknown };
-          return Response.json({ success: true, version: 3, nodes: body.nodes, edges: body.edges });
+          return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 3, nodes: body.nodes, edges: body.edges });
         }
         const stored = defaultPersonaPipelineGraph();
-        return Response.json({ success: true, version: 1, nodes: stored.nodes, edges: stored.edges, counts: {} });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 1, nodes: stored.nodes, edges: stored.edges, counts: {} });
       }),
     );
     renderEditor();
@@ -180,7 +180,7 @@ describe('PersonaPipelineEditor', () => {
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       const stored = defaultPersonaPipelineGraph();
       if (init?.method === 'PUT') return Response.json({ success: false }, { status: 500 });
-      return Response.json({ success: true, version: 7, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 7, nodes: stored.nodes, edges: stored.edges, counts: {} });
     }));
     renderEditor();
     expect(await screen.findByTestId('pipeline-version')).toHaveTextContent('v7');
@@ -200,9 +200,9 @@ describe('PersonaPipelineEditor', () => {
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         bodies.push(body);
-        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
       }
-      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 2 } } });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 2 } } });
     }));
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'ideas' }));

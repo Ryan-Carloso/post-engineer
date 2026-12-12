@@ -81,6 +81,7 @@ table['POST /api/pipeline/items'] = 'pipeline_item_enqueued';
 table['POST /api/pipeline/claim'] = 'pipeline_item_claimed';
 table['POST /api/pipeline/submit'] = 'pipeline_item_submitted';
 table['POST /api/pipeline/reject'] = 'pipeline_item_rejected';
+table['POST /api/pipeline/decide'] = 'pipeline_item_decided';
 table['POST /api/videos/upload-url'] = 'video_upload_signed_url_created';
 table['POST /api/persona/photo-upload-url'] = 'persona_photo_signed_url_created';
 table['POST /api/internal/publish-slot'] = 'wakeup_slot_fired';

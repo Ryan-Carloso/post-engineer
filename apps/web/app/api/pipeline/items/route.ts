@@ -3,8 +3,8 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { PIPELINE_GRAPH_MAX_BYTES, PipelineOutputSchema } from '@/lib/contracts/persona-pipeline';
-import { pipelineCaller, readJsonObject, requirePersona, unknownField } from '@/lib/persona-pipeline-request';
+import { PIPELINE_GRAPH_MAX_BYTES, PipelinePayloadSchema } from '@/lib/contracts/persona-pipeline';
+import { parsePipelineTarget, pipelineCaller, readJsonObject, requirePersona, unknownField } from '@/lib/persona-pipeline-request';
 import { enqueueItem } from '@/lib/persona-pipeline-store';
 
 const ROUTE = 'POST /api/pipeline/items';
@@ -16,16 +16,22 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
   const body = await readJsonObject(request, ROUTE, PIPELINE_GRAPH_MAX_BYTES);
   if (body instanceof NextResponse) return body;
-  const extra = unknownField(body, ['personaId', 'text'], ROUTE);
+  const extra = unknownField(body, ['personaId', 'pipeline', 'item'], ROUTE);
   if (extra !== null) return extra;
   const personaId = requirePersona(caller, body.personaId, ROUTE);
   if (personaId instanceof NextResponse) return personaId;
-  if (body.text === undefined) return enqueueItem(caller, personaId, null, ROUTE);
-  const text = PipelineOutputSchema.safeParse({ text: body.text });
-  if (!text.success) {
-    return apiErrorResponse(400, 'text is required and must be plain text.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED, field: 'text' });
+  const target = parsePipelineTarget(body, ROUTE);
+  if (target instanceof NextResponse) return target;
+  if (body.item === undefined) return enqueueItem(caller, personaId, target.slug, null, ROUTE);
+  const item = PipelinePayloadSchema.safeParse(body.item);
+  if (!item.success) {
+    return apiErrorResponse(400, 'item needs text, a link or media.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'item',
+    });
   }
-  return enqueueItem(caller, personaId, text.data, ROUTE);
+  return enqueueItem(caller, personaId, target.slug, item.data, ROUTE);
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

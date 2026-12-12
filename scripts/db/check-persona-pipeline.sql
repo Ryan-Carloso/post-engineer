@@ -43,6 +43,9 @@ select pg_temp.expect_state(
   $$select public.save_persona_pipeline(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd12',
+      'default',
+      'Pipeline',
+      true,
       '[]'::jsonb,
       '[]'::jsonb)$$,
   'PT404', 'a persona of another account is refused');
@@ -51,6 +54,9 @@ select pg_temp.expect_value(
   $$select version::text from public.save_persona_pipeline(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
+      'Pipeline',
+      true,
       '[{"id":"ideas","type":"ideas","position":{"x":0,"y":0},"config":{"botRole":"Ideator","tool":"","claimLeaseMinutes":5,"captions":false}},{"id":"approval","type":"human_approval","position":{"x":280,"y":0},"config":{"botRole":"Human","tool":"","claimLeaseMinutes":15,"captions":false,"rejectTargetId":"ideas","maxLoops":3}},{"id":"schedule","type":"schedule","position":{"x":560,"y":0},"config":{"botRole":"Publisher","tool":"","claimLeaseMinutes":15,"captions":false}}]'::jsonb,
       '[{"id":"f1","source":"ideas","target":"approval","kind":"forward"},{"id":"f2","source":"approval","target":"schedule","kind":"forward"},{"id":"r1","source":"approval","target":"ideas","kind":"reject"}]'::jsonb)$$,
   '1', 'the first save is version 1');
@@ -59,6 +65,7 @@ select pg_temp.expect_value(
   $$select node_id from public.enqueue_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
       null)$$,
   'ideas', 'a new item waits at the start node');
 
@@ -70,6 +77,9 @@ select pg_temp.expect_value(
   $$select version::text from public.save_persona_pipeline(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
+      'Pipeline',
+      true,
       '[{"id":"ideas","type":"ideas","position":{"x":0,"y":0},"config":{"botRole":"Ideator","tool":"","claimLeaseMinutes":60,"captions":false}},{"id":"approval","type":"human_approval","position":{"x":280,"y":0},"config":{"botRole":"Human","tool":"","claimLeaseMinutes":15,"captions":false,"rejectTargetId":"ideas","maxLoops":3}},{"id":"schedule","type":"schedule","position":{"x":560,"y":0},"config":{"botRole":"Publisher","tool":"","claimLeaseMinutes":15,"captions":false}}]'::jsonb,
       '[{"id":"f1","source":"ideas","target":"approval","kind":"forward"},{"id":"f2","source":"approval","target":"schedule","kind":"forward"},{"id":"r1","source":"approval","target":"ideas","kind":"reject"}]'::jsonb)$$,
   '2', 'editing the graph stores a new version');
@@ -79,6 +89,7 @@ select pg_temp.expect_value(
     from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
       'ideas',
       timestamptz '2026-06-01 12:00:00+00')$$,
   'true', 'the claim lease comes from the version the item started on');
@@ -87,6 +98,7 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
       'ideas',
       timestamptz '2026-06-01 12:01:00+00')$$,
   '0', 'a second claim during the lease takes nothing');
@@ -95,6 +107,7 @@ select pg_temp.expect_value(
   $$select node_id from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
       'ideas',
       timestamptz '2026-06-01 12:05:00+00')$$,
   'ideas', 'the same item can be claimed again once the lease has ended');
@@ -103,7 +116,7 @@ select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       (select id from public.persona_pipeline_items where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd11'),
-      '{"text":"a morning idea"}'::jsonb,
+      '[{"text":"a morning idea"}]'::jsonb,
       timestamptz '2026-06-01 12:06:00+00')$$,
   'approval:ready', 'submit moves a claimed item along the forward edge of its own version');
 
@@ -111,7 +124,7 @@ select pg_temp.expect_state(
   $$select public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       (select id from public.persona_pipeline_items where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd11'),
-      '{"text":"again"}'::jsonb,
+      '[{"text":"again"}]'::jsonb,
       timestamptz '2026-06-01 12:07:00+00')$$,
   'PT409', 'submit of an item that is not claimed conflicts');
 
@@ -119,6 +132,7 @@ select pg_temp.expect_value(
   $$select node_id from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
       'approval',
       timestamptz '2026-06-01 12:08:00+00')$$,
   'approval', 'the next node can claim the item');
@@ -172,6 +186,7 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.claim_next_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
+      'default',
       'approval',
       timestamptz '2026-06-01 12:23:00+00')$$,
   '0', 'a failed item is not claimed again');
@@ -199,7 +214,7 @@ select pg_temp.expect_value(
   $$select status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       (select id from public.persona_pipeline_items where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd11'),
-      '{"text":"publish it"}'::jsonb,
+      '[{"text":"publish it"}]'::jsonb,
       timestamptz '2026-06-01 12:26:00+00')$$,
   'done', 'submit on the schedule node finishes the item');
 
@@ -221,10 +236,10 @@ select pg_temp.expect_value(
   $$select has_table_privilege('anon', 'public.persona_pipelines', 'select')::text$$,
   'false', 'an anonymous caller cannot read the pipeline');
 select pg_temp.expect_value(
-  $$select has_function_privilege('authenticated', 'public.claim_next_pipeline_item(uuid, uuid, text, timestamptz)', 'execute')::text$$,
+  $$select has_function_privilege('authenticated', 'public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz)', 'execute')::text$$,
   'false', 'a session cannot claim a pipeline item');
 select pg_temp.expect_value(
-  $$select has_function_privilege('service_role', 'public.claim_next_pipeline_item(uuid, uuid, text, timestamptz)', 'execute')::text$$,
+  $$select has_function_privilege('service_role', 'public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz)', 'execute')::text$$,
   'true', 'the service role can claim a pipeline item');
 select pg_temp.expect_value(
   $$select has_function_privilege('service_role', 'public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz)', 'execute')::text$$,

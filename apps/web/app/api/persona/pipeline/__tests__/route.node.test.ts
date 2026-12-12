@@ -35,10 +35,14 @@ const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_PERSONA_ID = '22222222-2222-4222-8222-222222222222';
 const ITEM_ID = '33333333-3333-4333-8333-333333333333';
 
+const PIPELINE_ID = '44444444-4444-4444-8444-444444444444';
+
 const ITEM_ROW = {
   id: ITEM_ID,
   user_id: USER_ID,
   persona_id: PERSONA_ID,
+  pipeline_id: PIPELINE_ID,
+  parent_item_id: null,
   pipeline_version: 1,
   node_id: 'ideas',
   status: 'claimed',
@@ -163,7 +167,7 @@ describe('persona pipeline routes', () => {
     const claimed = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
     expect(claimed.status).toBe(200);
     await expect(claimed.json()).resolves.toMatchObject({ item: { id: ITEM_ID, nodeId: 'ideas', status: 'claimed' } });
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'ideas', p_persona_id: PERSONA_ID }));
+    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'ideas', p_persona_id: PERSONA_ID, p_slug: 'default' }));
 
     rpc.mockResolvedValueOnce({ data: [], error: null });
     const empty = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
@@ -186,7 +190,7 @@ describe('persona pipeline routes', () => {
       auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] },
       item: { data: { persona_id: PERSONA_ID }, error: null },
     });
-    const response = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, text: 'the cut' }));
+    const response = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, items: [{ text: 'the cut' }] }));
     expect(response.status).toBe(403);
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -200,9 +204,9 @@ describe('persona pipeline routes', () => {
     expect(rejected.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('reject_pipeline_item', expect.objectContaining({ p_comment: 'cut the intro', p_item_id: ITEM_ID }));
 
-    const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, text: 'a morning idea' }));
+    const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'a morning idea' } }));
     expect(queued.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' } }));
+    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' }, p_slug: 'default' }));
   });
 
   it('returns the caller, rate limit and body errors before touching the database', async () => {
@@ -247,17 +251,20 @@ describe('persona pipeline routes', () => {
     const unknown = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas', pad: 1 }));
     await expect(unknown.json()).resolves.toMatchObject({ error: 'body: unknown field', field: 'pad' });
 
-    const persona = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: 'not-a-uuid', text: 'hi' }));
+    const persona = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: 'not-a-uuid', item: { text: 'hi' } }));
     await expect(persona.json()).resolves.toMatchObject({ error: 'personaId must be a UUID.', field: 'personaId' });
 
     const node = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'has space' }));
     await expect(node.json()).resolves.toMatchObject({ error: 'nodeId must be a short id.', field: 'nodeId' });
 
-    const item = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: 'nope', text: 'hi' }));
+    const item = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: 'nope', items: [{ text: 'hi' }] }));
     await expect(item.json()).resolves.toMatchObject({ error: 'itemId must be a UUID.', field: 'itemId' });
 
-    const text = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, text: '' }));
-    await expect(text.json()).resolves.toMatchObject({ error: 'text is required and must be plain text.', field: 'text' });
+    const items = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, items: [] }));
+    await expect(items.json()).resolves.toMatchObject({
+      error: 'items must carry 1-10 payloads of text, links or media.',
+      field: 'items',
+    });
 
     const comment = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, comment: '' }));
     await expect(comment.json()).resolves.toMatchObject({ error: 'comment is required and must be plain text.', field: 'comment' });

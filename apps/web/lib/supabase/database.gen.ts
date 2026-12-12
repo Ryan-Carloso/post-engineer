@@ -215,6 +215,8 @@ export interface Database {
         output: Json | null;
         created_at: string;
         updated_at: string;
+        pipeline_id: string;
+        parent_item_id: string | null;
         };
         Insert: {
         id?: string;
@@ -229,6 +231,8 @@ export interface Database {
         output?: Json | null;
         created_at?: string;
         updated_at?: string;
+        pipeline_id: string;
+        parent_item_id?: string | null;
         };
         Update: {
         id?: string;
@@ -243,6 +247,8 @@ export interface Database {
         output?: Json | null;
         created_at?: string;
         updated_at?: string;
+        pipeline_id?: string;
+        parent_item_id?: string | null;
         };
         Relationships: [];
       };
@@ -255,6 +261,9 @@ export interface Database {
         nodes: Json;
         edges: Json;
         created_at: string;
+        slug: string;
+        name: string;
+        is_default: boolean;
         };
         Insert: {
         id?: string;
@@ -264,6 +273,9 @@ export interface Database {
         nodes: Json;
         edges: Json;
         created_at?: string;
+        slug?: string;
+        name?: string;
+        is_default?: boolean;
         };
         Update: {
         id?: string;
@@ -273,6 +285,9 @@ export interface Database {
         nodes?: Json;
         edges?: Json;
         created_at?: string;
+        slug?: string;
+        name?: string;
+        is_default?: boolean;
         };
         Relationships: [];
       };
