@@ -1,11 +1,19 @@
 type LogFields = Record<string, string | number | boolean>;
 
+function emit(write: (line: string) => void, line: string): void {
+  try {
+    write(line);
+  } catch (error) {
+    console.warn(JSON.stringify({ level: 'warn', event: 'log.write_failed', error: describeError(error) }));
+  }
+}
+
 export function logInfo(event: string, fields: LogFields): void {
-  console.log(JSON.stringify({ level: 'info', event, ...fields }));
+  emit((line) => console.log(line), JSON.stringify({ level: 'info', event, ...fields }));
 }
 
 export function logError(event: string, fields: LogFields): void {
-  console.error(JSON.stringify({ level: 'error', event, ...fields }));
+  emit((line) => console.error(line), JSON.stringify({ level: 'error', event, ...fields }));
 }
 
 export function describeError(error: unknown): string {

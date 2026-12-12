@@ -176,6 +176,17 @@ describe('alarm delivery', () => {
     expect(entry.state.storage.setAlarmCalls).toEqual([AT, AT + RETRY_BACKOFF_MS[0]]);
     expect(entry.state.storage.deleteAlarmCalls).toBe(0);
   });
+
+  it('retries instead of clearing the record when the route answers 401', async () => {
+    const { calls, fetchImpl } = scripted([401]);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { entry } = await scheduledHarness({ now: () => AT, fetch: fetchImpl });
+    await entry.wakeup.alarm();
+    expect(calls).toHaveLength(1);
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({ key: SLOT_KEY, at: AT, version: 3, attempt: 1, seq: 2 });
+    expect(entry.state.storage.alarm).toBe(AT + 30_000);
+    expect(entry.state.storage.deleteAlarmCalls).toBe(0);
+  });
 });
 
 describe('alarm retries', () => {
@@ -200,6 +211,31 @@ describe('alarm retries', () => {
     expect(storage.values.get(RECORD_STORAGE_KEY)).toEqual({ cancelledVersion: 3, seq: failures + 2 });
     await entry.wakeup.alarm();
     expect(calls).toHaveLength(failures + 1);
+  });
+
+  it('arms the next 6 h retry when the logger throws after the backoff steps are spent', async () => {
+    let clock = AT;
+    const { fetchImpl } = scripted(Array.from({ length: RETRY_BACKOFF_MS.length + 1 }, () => 503));
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { entry } = await scheduledHarness({ now: () => clock, fetch: fetchImpl });
+    for (let retry = 1; retry <= RETRY_BACKOFF_MS.length; retry++) {
+      await entry.wakeup.alarm();
+      clock = entry.state.storage.alarm as number;
+    }
+    errors.mockImplementation(() => {
+      throw new Error('logger down');
+    });
+    await expect(entry.wakeup.alarm()).resolves.toBeUndefined();
+    expect(entry.state.storage.values.get(RECORD_STORAGE_KEY)).toEqual({
+      key: SLOT_KEY,
+      at: AT,
+      version: 3,
+      attempt: RETRY_BACKOFF_MS.length + 1,
+      seq: RETRY_BACKOFF_MS.length + 2,
+    });
+    expect(entry.state.storage.alarm).toBe(clock + 21_600_000);
   });
 
   it('stops the 6 h retries once a DELETE lands', async () => {

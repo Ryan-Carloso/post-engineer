@@ -175,12 +175,12 @@ export class Wakeup {
     const current = await this.readScheduled();
     if (current === null || current.seq !== fired.seq) return;
     const attempt = fired.attempt + 1;
-    if (attempt > RETRY_BACKOFF_MS.length) {
-      logError('wakeup.still_failing', { key: fired.key, version: fired.version, attempts: fired.attempt });
-    }
     const nextAt = this.deps.now() + retryDelayMs(attempt);
     await this.state.storage.put(RECORD_STORAGE_KEY, { ...current, attempt, seq: nextSeq(current) });
     await this.state.storage.setAlarm(nextAt);
+    if (attempt > RETRY_BACKOFF_MS.length) {
+      logError('wakeup.still_failing', { key: fired.key, version: fired.version, attempts: fired.attempt });
+    }
     logInfo('wakeup.retry_scheduled', { key: fired.key, version: fired.version, attempt, at: nextAt });
   }
 
