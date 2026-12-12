@@ -96,16 +96,17 @@ export async function run(argv, deps) {
   return { updated: 1 };
 }
 
-async function main() {
+export async function main(argv = process.argv.slice(2), deps = {}) {
   const root = join(fileURLToPath(new URL('.', import.meta.url)), '..', '..', '..');
-  const env = { ...(await loadEnvFile(root)), ...process.env };
+  const env = deps.env ?? { ...(await loadEnvFile(root)), ...process.env };
   const { url, serviceKey } = readEnv(env);
-  const { createClient } = await import('@supabase/supabase-js');
-  const result = await run(process.argv.slice(2), {
+  const createClient = deps.createClient ?? (await import('@supabase/supabase-js')).createClient;
+  const log = deps.log ?? ((line) => console.log(line));
+  const result = await run(argv, {
     supabase: createClient(url, serviceKey, { auth: { persistSession: false } }),
-    log: (line) => console.log(line),
+    log,
   });
-  console.log(`accounts updated: ${result.updated}`);
+  log(`accounts updated: ${result.updated}`);
 }
 
 if (process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`) {
