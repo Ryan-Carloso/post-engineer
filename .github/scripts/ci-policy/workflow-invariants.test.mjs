@@ -138,6 +138,17 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(block.includes('UI files changed but the cypress job was skipped'));
   });
 
+  it('does not fail ui-coverage-gates when the PR comment cannot be posted', () => {
+    const gates = jobBlock(ci, 'ui-coverage-gates');
+    const comment = steps(gates).find((step) => step.includes('Post/update PR comment'));
+    assert.notEqual(comment, undefined);
+    assert.match(comment, /continue-on-error: true/);
+    const fail = steps(gates).find((step) => step.includes('Fail on gate violations'));
+    assert.notEqual(fail, undefined);
+    assert.ok(!fail.includes('continue-on-error'), 'the gate verdict step must still fail the job');
+    assert.ok(fail.includes('STEPS_EVALUATE_OUTPUTS_GATES_EXIT'));
+  });
+
   it('starts Stryker at minute zero and keeps ui-coverage-gates as the aggregator', () => {
     const mutation = jobBlock(ci, 'ui-mutation');
     assert.ok(!mutation.includes('needs:'), 'ui-mutation must not wait for web or cypress');

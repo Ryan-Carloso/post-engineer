@@ -106,4 +106,22 @@ describe('PipelineFlowCard', () => {
     expect(screen.getByTestId('pipeline-node-generate')).not.toHaveAttribute('data-external');
     expect(screen.getByTestId('pipeline-node-generate').className).not.toContain('border-dashed');
   });
+
+  it('keeps the dashed border without an external label, and no chip', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    render(<Card {...cardProps({ nodeType: 'review', title: 'Drive review' })} />);
+    expect(screen.getByTestId('pipeline-node-review')).toHaveAttribute('data-external', 'true');
+    expect(screen.getByTestId('pipeline-node-review').className).toContain('border-dashed');
+    expect(screen.queryByTestId('pipeline-node-external-review')).toBeNull();
+  });
+
+  it('does not select the card when the plus button is clicked', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    const onCardClick = vi.fn();
+    document.body.addEventListener('click', onCardClick);
+    render(<Card {...cardProps({ onAddAfter: vi.fn(), addAfterLabel: 'Add after' })} />);
+    fireEvent.click(screen.getByTestId('pipeline-node-add-after-ideas'));
+    document.body.removeEventListener('click', onCardClick);
+    expect(onCardClick).not.toHaveBeenCalled();
+  });
 });
