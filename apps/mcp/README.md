@@ -47,7 +47,10 @@ The hosted remote endpoint is `https://post-engineer.com/mcp`
 `https://post-engineer.com/.well-known/oauth-protected-resource`). Point
 a remote MCP client — including ChatGPT, which requires a public HTTPS
 endpoint, OAuth, and tool annotations — at that URL and sign in; no
-local install or API key is needed. Every tool carries MCP annotations
+local install or API key is needed. The OAuth sign-in reaches every
+persona of the account, including personas created later: it has no
+persona selection. To limit an agent to some personas, use the stdio
+package with an API key that selects them. Every tool carries MCP annotations
 (`readOnlyHint` for `posts`/`experiments`/`persona_media`, `destructiveHint` for
 `personas`/`persona_bible`/`persona_memory`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
 throughout) so annotation-aware clients can auto-approve reads and confirm
@@ -100,21 +103,23 @@ a hub slug is recorded as `unknown`.
 
 ## Use
 
-Configure your agent (`opencode.json`, `claude_desktop_config.json`, `.mcp.json`, or Cursor settings):
+Claude Desktop (`claude_desktop_config.json`), Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`) use `mcpServers`, with `command` as a string, `args` as an array, and `env`:
 
 ```json
 {
   "mcpServers": {
     "post-engineer": {
-      "type": "local",
-      "command": ["npx", "-y", "post-engineer-mcp@latest"],
-      "environment": {
+      "command": "npx",
+      "args": ["-y", "post-engineer-mcp@latest"],
+      "env": {
         "POST_ENGINEER_API_KEY": "<MY_API_KEY>"
       }
     }
   }
 }
 ```
+
+OpenCode uses a different shape; see [OpenCode](#opencode) below.
 
 Replace `<MY_API_KEY>` with the key you generated on https://post-engineer.com/recipes. No repository clone or local build is required.
 
@@ -124,7 +129,7 @@ Replace `<MY_API_KEY>` with the key you generated on https://post-engineer.com/r
 
 ### OpenCode
 
-OpenCode uses `mcp` instead of `mcpServers`. Its local MCP tool-discovery timeout defaults to 5 seconds, which can be too short while `npx` downloads the package on the first launch. Set a longer timeout:
+OpenCode uses `mcp` instead of `mcpServers`, `command` as one array, and `environment` instead of `env`. Its local MCP tool-discovery timeout defaults to 5 seconds, which can be too short while `npx` downloads the package on the first launch. Set a longer timeout:
 
 ```json
 {
