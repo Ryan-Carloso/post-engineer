@@ -72,7 +72,7 @@ describe('apiErrorFromResponse', () => {
 
 describe('BETA_ACCESS_REQUIRED responses', () => {
   function betaResponse(body: Record<string, unknown>): Response {
-    return new Response(JSON.stringify({ success: false, error: 'Your account has not joined the closed beta yet.', code: 'BETA_ACCESS_REQUIRED', ...body }), { status: 402 });
+    return new Response(JSON.stringify({ success: false, error: 'Your account has no active access window.', code: 'BETA_ACCESS_REQUIRED', ...body }), { status: 402 });
   }
 
   it('names the contact link the API returns', async () => {

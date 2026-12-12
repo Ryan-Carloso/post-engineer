@@ -22,7 +22,7 @@ export function videoOperationSchemas({ success, object, str }) {
         maxBytes: { type: 'integer' },
       }),
       extraResponses: {
-        402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; uploading for publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
+        402: 'BETA_ACCESS_REQUIRED: the account has no active access window; uploading for publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
         413: 'VIDEO_UPLOAD_TOO_LARGE: declared size over the 200 MB video or 8 MB image limit.',
         502: 'The signed upload URL could not be created.',
         503: 'STORAGE_NOT_CONFIGURED: media storage is not configured on this server.',
@@ -70,7 +70,7 @@ export function videoOperationSchemas({ success, object, str }) {
         logId: str,
       }),
       extraResponses: {
-        402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
+        402: 'BETA_ACCESS_REQUIRED: the account has no active access window; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
         409: 'The upload is not completed yet, was already used to publish, or a scheduled post already holds it.',
         410: 'The upload expired before publishing. Mint a new one.',
         413: 'VIDEO_UPLOAD_TOO_LARGE: the stored video is over the 200 MB limit.',
