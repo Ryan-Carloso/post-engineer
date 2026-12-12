@@ -95,17 +95,19 @@ describe('MCP npx install command sync', () => {
 
   for (const { label, content } of npxSurfaces) {
     it(`pins post-engineer-mcp@latest in the npx command in ${label}`, () => {
-      const commandLines = content
-        .split('\n')
-        .filter((line) => line.includes('"command"') && line.includes('npx'));
+      const lines = content.split('\n');
+      const packageArgLines = lines.filter((line) => line.includes('"post-engineer-mcp'));
       expect(
-        commandLines.length,
+        packageArgLines.length,
         `${label} is expected to carry an npx install command`,
       ).toBeGreaterThan(0);
+      for (const line of packageArgLines) {
+        expect(line, `${label} npx package argument`).toContain('"post-engineer-mcp@latest"]');
+      }
+      const commandLines = lines.filter((line) => line.includes('"command"') && line.includes('npx'));
       for (const line of commandLines) {
-        expect(line, `${label} npx command line`).toContain(
-          'post-engineer-mcp@latest',
-        );
+        if (line.includes('"command": "npx"')) continue;
+        expect(line, `${label} npx command line`).toContain('"post-engineer-mcp@latest"]');
       }
     });
   }
