@@ -78,6 +78,18 @@ test('a sync in the same function makes the sink clean, for one slot or a batch'
   assert.deepEqual(findViolations([scanSource(ROUTE, many)], []), []);
 });
 
+test('a sync before the write does not count, because it arms the old time', () => {
+  const text = `
+    export async function write(supabase) {
+      await syncSlotDispatch(id);
+      await supabase.from('scheduled_posts').update({ slot_at: later }).eq('id', id);
+    }
+  `;
+  const violations = findViolations([scanSource(ROUTE, text)], []);
+  assert.equal(violations.length, 1);
+  assert.equal(violations[0].line, 4);
+});
+
 test('a sink at module level is never synced', () => {
   const sinks = scanSource(ROUTE, `await supabase.from('scheduled_posts').delete(); syncSlotDispatch(id);`).sinks;
   assert.equal(sinks.length, 1);

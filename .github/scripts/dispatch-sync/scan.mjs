@@ -59,18 +59,19 @@ function enclosingFunction(node) {
   return null;
 }
 
-function callsSync(scope) {
-  let found = false;
+function callsSyncAfter(scope, write) {
+  let synced = false;
+  const writeStart = write.getStart();
   const visit = (node) => {
-    if (found) return;
-    if (ts.isCallExpression(node) && SYNC_MARKERS.has(callName(ts, node))) {
-      found = true;
+    if (synced) return;
+    if (ts.isCallExpression(node) && SYNC_MARKERS.has(callName(ts, node)) && node.getStart() > writeStart) {
+      synced = true;
       return;
     }
     ts.forEachChild(node, visit);
   };
-  visit(scope);
-  return found;
+  ts.forEachChild(scope, visit);
+  return synced;
 }
 
 function functionLabel(scope, source) {
@@ -98,7 +99,7 @@ export function scanSource(file, text) {
           kind: sinkKind,
           line: source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1,
           scope: functionLabel(scope, source),
-          synced: scope !== null && callsSync(scope),
+          synced: scope !== null && callsSyncAfter(scope, node),
         });
       }
     }
