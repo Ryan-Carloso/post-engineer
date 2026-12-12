@@ -3,7 +3,10 @@ import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { findRepoRoot } from '@/test/repo-root';
 import { loadEnvFile, main, parseArgs, readEnv, run } from '../access.mjs';
+
+const SCRIPTS_ROOT = join(findRepoRoot(import.meta.url), 'apps', 'web', 'scripts');
 
 interface FakeErrors {
   upsert?: string;
@@ -181,10 +184,10 @@ describe('access CLI', () => {
   });
 
   it('runs the entrypoint when the checkout path contains a space', () => {
-    const dir = mkdtempSync(join(process.cwd(), 'scripts/__tests__/cli space-'));
+    const dir = mkdtempSync(join(SCRIPTS_ROOT, 'cli space-'));
     try {
       const script = join(dir, 'access.mjs');
-      copyFileSync(join(process.cwd(), 'scripts/access.mjs'), script);
+      copyFileSync(join(SCRIPTS_ROOT, 'access.mjs'), script);
       const result = spawnSync(process.execPath, [script], {
         env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: 'https://x', SUPABASE_SERVICE_ROLE_KEY: 'k' },
         encoding: 'utf8',
