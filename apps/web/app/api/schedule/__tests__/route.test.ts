@@ -30,6 +30,12 @@ vi.mock('@/lib/analytics', () => ({
 vi.mock('@/lib/posthog-server', () => ({
   getPostHogServer: vi.fn(),
 }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotsDispatch: vi.fn(async () => []),
+}));
+vi.mock('@/lib/native/sync-actions', () => ({
+  cancelNativeOnSchedule: vi.fn(async () => null),
+}));
 
 import * as scheduleRoute from '../route';
 import { GET, DELETE } from '../route';
@@ -38,6 +44,8 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { getPostHogServer } from '@/lib/posthog-server';
+import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { cancelNativeOnSchedule } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-1';
 
@@ -352,6 +360,34 @@ describe('/api/schedule', () => {
 
 
 
+  it('DELETE cancels the scheduled items on the networks before it removes the slots', async () => {
+    const db = mockSupabase({ remove: { error: null } });
+    let deletesWhenCancelled = -1;
+    vi.mocked(cancelNativeOnSchedule).mockImplementationOnce(async () => {
+      deletesWhenCancelled = db.deleteCalls.length;
+      return null;
+    });
+    const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
+    expect(res.status).toBe(200);
+    expect(cancelNativeOnSchedule).toHaveBeenCalledWith(
+      'DELETE /api/schedule',
+      '11111111-1111-4111-8111-111111111111',
+      USER_ID,
+    );
+    expect(deletesWhenCancelled).toBe(0);
+    expect(db.deleteCalls.map((call) => call.table)).toEqual(['scheduled_posts', 'schedules']);
+  });
+
+  it('DELETE refuses to remove the schedule while an item is still live on a network', async () => {
+    const db = mockSupabase({ remove: { error: null } });
+    vi.mocked(cancelNativeOnSchedule).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'still live on YouTube' }, { status: 409 }),
+    );
+    const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
+    expect(res.status).toBe(409);
+    expect(db.deleteCalls).toEqual([]);
+  });
+
   it('DELETE removes by id', async () => {
     const db = mockSupabase({ remove: { error: null } });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
@@ -535,6 +571,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
     expect(res.status).toBe(200);
     expect(db.rpcCalls).toEqual([]);
     expect(db.deleteCalls.map((call) => call.table)).toEqual(['scheduled_posts', 'schedules']);
+    expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-ready', 'slot-pending']);
   });
 
   it('removes stored images of cancelled image slots, and only those', async () => {
@@ -563,6 +600,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
     expect(body.error).toBe('Failed to cancel unpublished slots.');
     expect(db.deleteCalls.map((call) => call.table)).toEqual(['scheduled_posts']);
     expect(db.rpcCalls).toEqual([]);
+    expect(syncSlotsDispatch).not.toHaveBeenCalled();
   });
 
   it('stops before any delete when the slot list cannot be read', async () => {

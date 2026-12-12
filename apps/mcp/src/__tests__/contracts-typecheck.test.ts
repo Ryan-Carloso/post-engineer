@@ -3,7 +3,8 @@ import type { PostEngineerClient } from '../client.js';
 import { getPromptComparison } from '../client-experiments.js';
 import { getPrompt, listPrompts } from '../client-prompts.js';
 import { getPost, getPostMetrics, getYouTubeRetentionCurve } from '../client-posts.js';
-import { createVideoUpload, completeVideoUpload, publishUploadedVideo, publishVideoDirect } from '../client-publish-uploaded.js';
+import { createVideoUpload, completeVideoUpload, publishUploadedVideo } from '../client-publish-uploaded.js';
+import { publishVideoDirect } from '../client-publish-file.js';
 import { getPersonaPublishingAccounts } from '../client-publishing-accounts.js';
 
 type ComparisonResult = Awaited<ReturnType<typeof getPromptComparison>>;
@@ -112,7 +113,7 @@ describe('contracts typecheck', () => {
       return expectTypeOf(result).exclude<undefined>().not.toHaveProperty('generation');
     };
     const direct = (result: DirectPublishResult): unknown => {
-      return expectTypeOf(result.results[0]).exclude<undefined>().not.toHaveProperty('account_id');
+      return expectTypeOf(result.slot).not.toHaveProperty('slot_at');
     };
     expect(typeof detail).toBe('function');
     expect(typeof generation).toBe('function');

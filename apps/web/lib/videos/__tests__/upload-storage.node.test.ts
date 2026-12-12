@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { logger } from '@/lib/logger';
-import { spoolToMediaFile } from '@/lib/storage/spooled-media';
+import { readToMediaFile } from '@/lib/storage/media-file';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createVideoUploadStorage, signStoredObjectReadUrl, signVideoUploadReadUrl } from '@/lib/videos/upload-storage';
 
@@ -61,10 +61,6 @@ function legacyClient(options: { download?: Blob; error?: { message: string; sta
 
 let scratch = '';
 
-function mediaDirectories(): string[] {
-  return readdirSync(scratch).filter((name) => name.startsWith('post-engineer-media-'));
-}
-
 beforeEach(() => {
   vi.clearAllMocks();
   scratch = mkdtempSync(join(tmpdir(), 'upload-storage-test-'));
@@ -82,7 +78,7 @@ afterEach(() => {
 
 describe('createSignedUploadUrl', () => {
   it('presigns an R2 PUT for 15 minutes with the content type inside the signature', async () => {
-    const { signedUrl, token } = await createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4');
+    const { signedUrl, token } = await createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4', 15 * 60 * 1000);
     const url = new URL(signedUrl);
     expect(`${url.origin}${url.pathname}`).toBe(`${BUCKET_URL}/${KEY}`);
     expect(url.searchParams.get('X-Amz-Expires')).toBe('900');
@@ -94,7 +90,7 @@ describe('createSignedUploadUrl', () => {
 
   it('answers 503 STORAGE_NOT_CONFIGURED when an R2 variable is missing', async () => {
     vi.stubEnv('R2_SECRET_ACCESS_KEY', '');
-    await expect(createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4')).rejects.toMatchObject({
+    await expect(createVideoUploadStorage().createSignedUploadUrl(KEY, 'video/mp4', 15 * 60 * 1000)).rejects.toMatchObject({
       status: 503,
       code: 'STORAGE_NOT_CONFIGURED',
     });
@@ -147,13 +143,21 @@ describe('inspect', () => {
 });
 
 describe('open', () => {
-  it('streams the R2 object into a temporary file that release deletes', async () => {
+  it('reads the R2 object into memory without writing a temporary file', async () => {
     stubR2(objectStore(MP4));
+    const before = readdirSync(scratch);
     const file = await createVideoUploadStorage().open(KEY, 1024);
     expect(file).not.toBeNull();
+    expect(readdirSync(scratch)).toEqual(before);
     expect(Buffer.from(await file!.blob.arrayBuffer()).equals(Buffer.from(MP4))).toBe(true);
     await file!.release();
-    await expect(file!.blob.arrayBuffer()).rejects.toThrow();
+  });
+
+  it('opens a video when no temporary directory can be written', async () => {
+    stubR2(objectStore(MP4));
+    vi.stubEnv('TMPDIR', join(scratch, 'missing', 'tmp'));
+    const file = await createVideoUploadStorage().open(KEY, 1024);
+    expect(file?.blob.size).toBe(MP4.length);
   });
 
   it('refuses an object over the ceiling with 413', async () => {
@@ -246,10 +250,20 @@ describe('signStoredObjectReadUrl', () => {
   });
 });
 
-describe('temporary files', () => {
-  it('leaves nothing behind when the download is refused', async () => {
-    const before = mediaDirectories();
-    await expect(spoolToMediaFile(new Response(MP4).body!, 1)).rejects.toThrow('media is larger than 1 bytes');
-    expect(mediaDirectories()).toEqual(before);
+describe('readToMediaFile', () => {
+  it('stops reading at the ceiling', async () => {
+    await expect(readToMediaFile(new Response(MP4).body!, 1)).rejects.toThrow('media is larger than 1 bytes');
+  });
+
+  it('keeps every chunk in order', async () => {
+    const parts = [Uint8Array.from([1, 2]), Uint8Array.from([3]), Uint8Array.from([4, 5, 6])];
+    const body = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (const part of parts) controller.enqueue(part);
+        controller.close();
+      },
+    });
+    const file = await readToMediaFile(body, 6);
+    expect([...new Uint8Array(await file.blob.arrayBuffer())]).toEqual([1, 2, 3, 4, 5, 6]);
   });
 });

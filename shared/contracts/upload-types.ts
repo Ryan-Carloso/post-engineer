@@ -13,3 +13,8 @@ export const UPLOAD_CONTENT_TYPE_MESSAGE = 'contentType must be video/mp4, video
 export function isImageUploadContentType(value: unknown): value is ImageUploadContentType {
   return typeof value === 'string' && (IMAGE_UPLOAD_CONTENT_TYPES as readonly string[]).includes(value);
 }
+export const PERSONA_PHOTO_CONTENT_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const;
+export type PersonaPhotoContentType = (typeof PERSONA_PHOTO_CONTENT_TYPES)[number];
+export const MAX_PERSONA_PHOTO_BYTES = 10 * 1024 * 1024;
+export const PERSONA_PHOTO_CONTENT_TYPE_MESSAGE = 'contentType must be image/jpeg, image/png or image/webp.';
+export const PERSONA_PHOTO_TOO_LARGE_MESSAGE = 'Persona photo is too large. Maximum is 10 MB.';

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
+import { NATIVE_PROVIDERS } from './contracts/providers.js';
 
 export const ListSchedulesShape = {};
 
@@ -72,6 +73,24 @@ export const DeleteSlotShape = {
 
 export const DeleteSlotSchema = z.object(DeleteSlotShape);
 
+export const ResyncNativeSlotShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The slot ID whose post is scheduled on a network (YouTube, Facebook or Fanvue). The scheduled item is removed there and uploaded again with the current title, text and time.',
+    ),
+  provider: z
+    .enum(NATIVE_PROVIDERS)
+    .describe('The network that holds the scheduled item: youtube, facebook or fanvue.'),
+  accountId: z
+    .string()
+    .min(1, 'accountId is required')
+    .describe('The account that has the item scheduled. posts (action: get) lists it under nativeAccounts.'),
+};
+
+export const ResyncNativeSlotSchema = z.object(ResyncNativeSlotShape);
+
 export const RetrySlotShape = {
   slotId: z
     .string()
@@ -82,6 +101,17 @@ export const RetrySlotShape = {
 };
 
 export const RetrySlotSchema = z.object(RetrySlotShape);
+
+export const RetrySlotDispatchShape = {
+  slotId: z
+    .string()
+    .min(1, 'slotId is required')
+    .describe(
+      'The ready or publishing slot whose wake-up is missing: posts (action: get) reports "not scheduled" when such a post lost its alarm. Setting it again succeeds when the wake-up service answers; a slot whose status has no wake-up is refused.',
+    ),
+};
+
+export const RetrySlotDispatchSchema = z.object(RetrySlotDispatchShape);
 
 export const ReplaceSlotMediaShape = {
   slotId: z

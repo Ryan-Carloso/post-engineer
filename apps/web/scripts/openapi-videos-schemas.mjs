@@ -1,5 +1,5 @@
 import { SOCIAL_PROVIDERS as PROVIDERS } from '../../../shared/contracts/providers.ts';
-import { MAX_VIDEO_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
+import { MAX_VIDEO_UPLOAD_BYTES, PERSONA_PHOTO_CONTENT_TYPES, UPLOAD_CONTENT_TYPES } from '../../../shared/contracts/upload-types.ts';
 
 export function videoOperationSchemas({ success, object, str }) {
   return {
@@ -34,7 +34,7 @@ export function videoOperationSchemas({ success, object, str }) {
       response: success({
         uploadId: str,
         status: { type: 'string', enum: ['ready'] },
-        contentType: { type: 'string', enum: [...UPLOAD_CONTENT_TYPES] },
+        contentType: { type: 'string', enum: [...UPLOAD_CONTENT_TYPES, ...PERSONA_PHOTO_CONTENT_TYPES] },
         sizeBytes: { type: 'integer' },
       }),
       extraResponses: {
@@ -47,7 +47,7 @@ export function videoOperationSchemas({ success, object, str }) {
     },
     'POST /api/videos/publish-by-id': {
       description:
-        'Publish a completed signed-upload video by uploadId — the remote replacement for publish_video (action: from_file). Single-use: one publish consumes the upload. Provider field rules mirror publish_video (action: from_file) (YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption).',
+        'Queue a completed signed upload (video, or a JPEG/PNG for an image network) for publishing by uploadId. The route answers at once with a slot due now (status ready): poll GET /api/posts/{slot.id} for the publish results. Single-use: the publish consumes the upload. Provider field rules: YouTube: title, description, tags, privacyStatus; Rumble/Fanvue: title, description; Pinterest: boardId plus description or caption; the rest: caption.',
       request: object(
         {
           uploadId: str,
@@ -64,14 +64,14 @@ export function videoOperationSchemas({ success, object, str }) {
         ['uploadId', 'provider', 'accountIds'],
       ),
       response: success({
+        status: { type: 'string', enum: ['queued'] },
         provider: { type: 'string', enum: PROVIDERS },
-        results: { type: 'array', items: object({ accountId: str, success: { type: 'boolean' } }, ['accountId', 'success']) },
-        successCount: { type: 'integer' },
+        slot: object({ id: str, slotAt: str, status: { type: 'string', enum: ['ready'] } }, ['id', 'slotAt', 'status']),
         logId: str,
       }),
       extraResponses: {
         402: 'BETA_ACCESS_REQUIRED: the account has not joined the closed beta; publishing is blocked. MONTHLY_POST_LIMIT_REACHED: reserved for a configured monthly post cap (limit, published, resetsAt). No cap is set in this beta, so this code is not returned and the product shows the limit as x.',
-        409: 'The upload is not completed yet, or was already used to publish.',
+        409: 'The upload is not completed yet, was already used to publish, or a scheduled post already holds it.',
         410: 'The upload expired before publishing. Mint a new one.',
         413: 'VIDEO_UPLOAD_TOO_LARGE: the stored video is over the 200 MB limit.',
         502: 'VIDEO_UPLOAD_STORAGE_FAILED: media storage is unavailable. Retry.',

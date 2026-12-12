@@ -86,7 +86,10 @@ export async function claimAsapLedger(
     for (const provider of providers) {
       const form = new FormData();
       for (const accountId of accountIds[provider] ?? []) form.append(PUBLISH_ACCOUNT_FIELDS[provider], accountId);
-      ledger.partitions.set(provider, await partitionPublishAccounts(ledger.client, scopeKey, provider, userId, form));
+      ledger.partitions.set(
+        provider,
+        await partitionPublishAccounts(ledger.client, scopeKey, provider, userId, form, {}),
+      );
     }
   } catch (error) {
     await releaseAsapLedger(ledger, error);
@@ -166,7 +169,10 @@ async function publishToProvider(
       const failures = accountIds.length > 0 ? accountIds.map((accountId) => accountFailure(accountId, error)) : [accountFailure('', error)];
       return { provider, success: false, results: partition !== null ? mergePartitionResults(partition, failures) : failures };
     }
-    const results = ledger !== null && partition !== null ? await settlePartition(ledger.client, partition, response.results) : response.results;
+    const results =
+      ledger !== null && partition !== null
+        ? await settlePartition(ledger.client, partition, response.results, new Set())
+        : response.results;
     return { provider, success: response.success, results };
   } finally {
     stopHeartbeat?.();

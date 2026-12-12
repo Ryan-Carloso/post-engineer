@@ -71,9 +71,15 @@ interface DiscoveredHandler {
   handler: HandlerFacts;
 }
 
+function isWorkerCallbackRoute(file: string): boolean {
+  const apiRelative = relative(apiDir, dirname(file));
+  return apiRelative === 'internal' || apiRelative.startsWith(`internal${sep}`);
+}
+
 function discoverEndpoints(): Map<string, DiscoveredHandler> {
   const endpoints = new Map<string, DiscoveredHandler>();
   for (const file of collectFiles(apiDir, (name) => name === 'route.ts')) {
+    if (isWorkerCallbackRoute(file)) continue;
     const route = readRouteFile(file, readFileSync(file, 'utf8'));
     if (route.handlers.length === 0) {
       throw new Error(
@@ -142,7 +148,7 @@ describe('Web -> MCP parity', () => {
     expect(toolNames.length).toBeGreaterThan(0);
   });
 
-  it('maps every discovered endpoint to an MCP tool or a typed exclusion', () => {
+  it('maps every user-facing endpoint to an MCP tool or a typed exclusion', () => {
     const uncovered = uncoveredEndpoints(discovered, ENDPOINT_MAPPING, EXCLUDED_ENDPOINTS);
     expect(
       uncovered,

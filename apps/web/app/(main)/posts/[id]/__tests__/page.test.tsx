@@ -57,6 +57,10 @@ vi.mock('@/lib/api-slot-reschedule', () => ({
   useRescheduleSlotMutation: vi.fn(),
 }));
 
+vi.mock('@/lib/api-native-resync', () => ({
+  useNativeResyncMutation: vi.fn(() => ({ mutate: vi.fn(), isPending: false, isError: false })),
+}));
+
 vi.mock('@/lib/social-accounts-queries', () => ({
   useRumbleAccountsQuery: vi.fn(() => ({ data: { authenticated: true, accounts: [] }, isLoading: false, error: null })),
 }));
@@ -281,6 +285,37 @@ describe('PostDetailPage', () => {
     expect(screen.queryByRole('button', { name: 'posts.editFirstComment' })).toBeNull();
     expect(screen.queryByLabelText('posts.metricsTitle')).toBeNull();
     expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
+  });
+
+  it('shows the native scheduling state of the accounts on the network', () => {
+    mockQueries({
+      slot: slotPayload(
+        { status: 'ready' },
+        {
+          nativeAccounts: [
+            {
+              provider: 'youtube',
+              accountId: 'ch1',
+              accountLabel: 'Europa Na Estrada',
+              status: 'out_of_sync',
+              publishAt: '2030-06-01T10:00:00.000Z',
+              remoteUrl: null,
+              outOfSyncReason: 'the edit was refused',
+              canResync: true,
+            },
+          ],
+        },
+      ),
+    });
+    render(<DetailPage />);
+    const section = screen.getByTestId('native-accounts-section');
+    expect(within(section).getByText('Europa Na Estrada')).toBeInTheDocument();
+    expect(screen.getByTestId('native-resync-youtube-ch1')).toHaveTextContent('posts.nativeResync');
+  });
+
+  it('shows no network section for a post that is not scheduled on a network', () => {
+    render(<DetailPage />);
+    expect(screen.queryByTestId('native-accounts-section')).toBeNull();
   });
 
   it('shows the description below the video, on the left', () => {
@@ -585,6 +620,24 @@ describe('PostDetailPage', () => {
 
     const mutate = vi.mocked(useDeleteSlotMutation).mock.results[0].value.mutate as ReturnType<typeof vi.fn>;
     expect(mutate).toHaveBeenCalledWith('r2', expect.anything());
+  });
+
+  it('keeps the post and shows the network refusal the delete route returned', () => {
+    mockQueries({ slot: slotPayload({ id: 'r2', status: 'ready' }) });
+    vi.mocked(useDeleteSlotMutation).mockReturnValue({
+      mutate: vi.fn(),
+      mutateAsync: vi.fn().mockResolvedValue(undefined),
+      isPending: false,
+      isError: true,
+      error: new Error(
+        'The scheduled post is still live on Facebook (Facebook is down), so this post was not deleted. Remove it on Facebook or try again.',
+      ),
+    } as never);
+    vi.mocked(useParams).mockReturnValue({ id: 'r2' });
+    render(<DetailPage />);
+
+    expect(screen.getByText(/still live on Facebook \(Facebook is down\)/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'posts.delete' })).toBeInTheDocument();
   });
 
   it('offers no Try again on an unchanged failed slot and disables Delete while a retry runs', () => {
@@ -1289,7 +1342,7 @@ describe('PostDetailPage — script and metrics', () => {
   it('shows the collection due date for a published post with no metrics', () => {
     mockQueries({
       slot: publishedWithMetrics([
-        { window: '24h', entries: [] },
+        { window: '3d', entries: [] },
         { window: '7d', entries: [] },
         { window: '28d', entries: [] },
       ]),
@@ -1303,7 +1356,7 @@ describe('PostDetailPage — script and metrics', () => {
   it('renders the collected metrics per account with the window tabs', () => {
     mockQueries({
       slot: publishedWithMetrics([
-        { window: '24h', entries: [METRIC_ENTRY] },
+        { window: '3d', entries: [METRIC_ENTRY] },
         { window: '7d', entries: [] },
         { window: '28d', entries: [] },
       ]),
@@ -1313,14 +1366,14 @@ describe('PostDetailPage — script and metrics', () => {
     const section = screen.getByLabelText('posts.metricsTitle');
     expect(section).toHaveTextContent('Europa Na Estrada');
     expect(section).toHaveTextContent('1.2K');
-    expect(screen.getByRole('tab', { name: 'posts.metricsRange1d' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('tab', { name: 'posts.metricsRange3d' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tab', { name: 'posts.metricsRange7d' })).toHaveAttribute('aria-selected', 'false');
   });
 
   it('explains a missing YouTube analytics scope instead of showing nothing', () => {
     mockQueries({
       slot: publishedWithMetrics([
-        { window: '24h', entries: [{ ...METRIC_ENTRY, analyticsStatus: 'scope_missing', collected: false }] },
+        { window: '3d', entries: [{ ...METRIC_ENTRY, analyticsStatus: 'scope_missing', collected: false }] },
         { window: '7d', entries: [] },
         { window: '28d', entries: [] },
       ]),

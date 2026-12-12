@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { narrowDailyMetrics, narrowPostMetrics, narrowPostScript } from '../slot-detail';
+import { narrowDailyMetrics, narrowLiveCounts, narrowPostMetrics, narrowPostScript } from '../slot-detail';
 
 describe('narrowPostScript', () => {
   it('returns the script facts for a well-formed payload', () => {
@@ -45,18 +45,19 @@ describe('narrowPostMetrics', () => {
     provisional: true,
     collected: true,
     collectedAt: '2026-11-02T10:00:00Z',
+    ageHours: 24.5,
   };
 
   it('returns an empty list for a non-array payload', () => {
     expect(narrowPostMetrics(null)).toEqual([]);
     expect(narrowPostMetrics(undefined)).toEqual([]);
     expect(narrowPostMetrics('metrics')).toEqual([]);
-    expect(narrowPostMetrics({ window: '24h', entries: [] })).toEqual([]);
+    expect(narrowPostMetrics({ window: '3d', entries: [] })).toEqual([]);
   });
 
   it('narrows a full entry and keeps every measured field', () => {
-    expect(narrowPostMetrics([{ window: '24h', entries: [validEntry] }])).toEqual([
-      { window: '24h', entries: [validEntry] },
+    expect(narrowPostMetrics([{ window: '3d', entries: [validEntry] }])).toEqual([
+      { window: '3d', entries: [validEntry] },
     ]);
   });
 
@@ -67,7 +68,7 @@ describe('narrowPostMetrics', () => {
 
   it('skips windows with an unknown window or non-array entries', () => {
     expect(narrowPostMetrics([{ window: '30d', entries: [validEntry] }])).toEqual([]);
-    expect(narrowPostMetrics([{ window: '24h', entries: 'none' }])).toEqual([]);
+    expect(narrowPostMetrics([{ window: '3d', entries: 'none' }])).toEqual([]);
     expect(narrowPostMetrics(['window', 42, null])).toEqual([]);
   });
 
@@ -83,24 +84,24 @@ describe('narrowPostMetrics', () => {
     expect(
       narrowPostMetrics([
         {
-          window: '24h',
+          window: '3d',
           entries: [badProvider, missingPostId, missingAccountId, missingExternalId, missingPublishedAt, missingCollectedAt],
         },
       ]),
-    ).toEqual([{ window: '24h', entries: [] }]);
+    ).toEqual([{ window: '3d', entries: [] }]);
   });
 
   it('nulls non-finite or non-number measurements', () => {
     expect(
       narrowPostMetrics([
         {
-          window: '24h',
+          window: '3d',
           entries: [{ ...validEntry, views: '100', likes: Number.NaN, comments: Number.POSITIVE_INFINITY, saves: undefined }],
         },
       ]),
     ).toEqual([
       {
-        window: '24h',
+        window: '3d',
         entries: [{ ...validEntry, views: null, likes: null, comments: null, saves: null }],
       },
     ]);
@@ -110,13 +111,13 @@ describe('narrowPostMetrics', () => {
     expect(
       narrowPostMetrics([
         {
-          window: '24h',
+          window: '3d',
           entries: [{ ...validEntry, analyticsStatus: 'weird', contentType: 5, personaId: 9 }],
         },
       ]),
     ).toEqual([
       {
-        window: '24h',
+        window: '3d',
         entries: [{ ...validEntry, analyticsStatus: null, contentType: null, personaId: null }],
       },
     ]);
@@ -125,11 +126,11 @@ describe('narrowPostMetrics', () => {
   it('treats provisional and collected as false unless exactly true', () => {
     expect(
       narrowPostMetrics([
-        { window: '24h', entries: [{ ...validEntry, provisional: 1, collected: 'yes' }] },
+        { window: '3d', entries: [{ ...validEntry, provisional: 1, collected: 'yes' }] },
       ]),
     ).toEqual([
       {
-        window: '24h',
+        window: '3d',
         entries: [{ ...validEntry, provisional: false, collected: false }],
       },
     ]);
@@ -146,5 +147,18 @@ describe('narrowDailyMetrics', () => {
       { provider: 'youtube', externalId: 'vid-1', views: 321, likes: 9, comments: 2, saves: null, collectedAt: '2026-12-08T20:00:00.000Z', snapshotDate: '2026-12-08' },
     ]);
     expect(narrowDailyMetrics(undefined)).toEqual([]);
+  });
+});
+
+describe('narrowLiveCounts', () => {
+  const live = {
+    postId: 'post-1', personaId: null, provider: 'youtube', accountId: 'a', externalId: 'v',
+    publishedAt: '2026-11-01T10:00:00Z', views: 10, likes: null, comments: 1, saves: null,
+    fetchedAt: '2026-11-02T10:00:00Z', viewsPerDay: 10,
+  };
+
+  it('keeps well-formed live counts and drops the rest', () => {
+    expect(narrowLiveCounts([live, { ...live, provider: 'tiktok' }, null, { ...live, views: 'x' }])).toEqual([live]);
+    expect(narrowLiveCounts(undefined)).toEqual([]);
   });
 });

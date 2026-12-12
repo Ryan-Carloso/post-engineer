@@ -4,10 +4,14 @@ export function metricsOperationSchemas({ success, object, anyObject, str }) {
   return {
     'GET /api/metrics': {
       query: [
-        { name: 'window', required: true, enum: ['24h', '7d', '28d'] },
+        { name: 'window', required: true, enum: ['3d', '7d', '28d'] },
         ...['persona', 'account', 'provider', 'angle'].map((name) => ({ name, required: false })),
       ],
-      response: success({ rows: { type: 'array', items: anyObject }, truncated: { type: 'boolean' } }),
+      response: success({
+        rows: { type: 'array', items: anyObject },
+        live: { type: 'array', items: anyObject },
+        truncated: { type: 'boolean' },
+      }),
     },
     'GET /api/metrics/last-24h': {
       query: ['persona', 'account', 'provider'].map((name) => ({ name, required: false })),

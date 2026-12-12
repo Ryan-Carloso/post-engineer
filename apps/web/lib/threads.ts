@@ -38,8 +38,18 @@ function describeFailure(body: Record<string, unknown>, status: number): string 
   return `status ${status}`;
 }
 
-async function threadsFetch(code: string, url: string, init?: RequestInit): Promise<Record<string, unknown>> {
-  const response = await fetch(url, { ...init, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+function requestSignal(signal: AbortSignal | undefined): AbortSignal {
+  const timeout = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  return signal === undefined ? timeout : AbortSignal.any([timeout, signal]);
+}
+
+async function threadsFetch(
+  code: string,
+  url: string,
+  init?: RequestInit,
+  signal?: AbortSignal,
+): Promise<Record<string, unknown>> {
+  const response = await fetch(url, { ...init, signal: requestSignal(signal) });
   const body = await readBody(response);
   if (!response.ok) {
     throw new ThreadsError(`${code}: ${describeFailure(body, response.status)}`, response.status, readMetaErrorCode(body), readMetaErrorSubcode(body));
@@ -154,45 +164,67 @@ export interface PublishThreadsMediaInput {
   aiLabel?: boolean;
   sleep?: (ms: number) => Promise<void>;
   onPermalinkError?: (error: unknown) => void;
+  signal?: AbortSignal;
 }
 
 const realSleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
+export type ThreadsContainerState = 'processing' | 'ready' | 'published';
+
+export async function readThreadsContainer(
+  containerId: string,
+  accessToken: string,
+  signal?: AbortSignal,
+): Promise<ThreadsContainerState> {
+  const params = new URLSearchParams({ fields: 'status,error_message', access_token: accessToken });
+  const body = await threadsFetch(
+    'THREADS_CONTAINER_FAILED',
+    `${THREADS_GRAPH}/${encodeURIComponent(containerId)}?${params.toString()}`,
+    undefined,
+    signal,
+  );
+  if (body.status === 'FINISHED') return 'ready';
+  if (body.status === 'PUBLISHED') return 'published';
+  if (body.status === 'ERROR' || body.status === 'EXPIRED') {
+    throw new ThreadsError(`THREADS_CONTAINER_FAILED: ${describeFailure(body, 502)}`, 502);
+  }
+  return 'processing';
+}
 
 async function waitForContainer(
   containerId: string,
   accessToken: string,
   sleep: (ms: number) => Promise<void>,
 ): Promise<void> {
-  const params = new URLSearchParams({ fields: 'status,error_message', access_token: accessToken });
   for (let attempt = 0; attempt < CONTAINER_POLL_MAX_ATTEMPTS; attempt += 1) {
-    const body = await threadsFetch(
-      'THREADS_CONTAINER_FAILED',
-      `${THREADS_GRAPH}/${encodeURIComponent(containerId)}?${params.toString()}`,
-    );
-    if (body.status === 'FINISHED') return;
-    if (body.status === 'ERROR' || body.status === 'EXPIRED') {
-      throw new ThreadsError(`THREADS_CONTAINER_FAILED: ${describeFailure(body, 502)}`, 502);
-    }
+    if ((await readThreadsContainer(containerId, accessToken)) === 'ready') return;
     await sleep(CONTAINER_POLL_INTERVAL_MS);
   }
   throw new ThreadsError('THREADS_CONTAINER_TIMEOUT: container did not finish processing', 504);
 }
 
-export async function publishThreadsMedia(input: PublishThreadsMediaInput): Promise<ThreadsPublishResult> {
+export async function createThreadsContainer(input: PublishThreadsMediaInput): Promise<string> {
   const { accessToken, userId, media, text } = input;
   const mediaParams: Record<string, string> = media.kind === 'image' ? { media_type: 'IMAGE', image_url: media.url } : { media_type: 'VIDEO', video_url: media.url };
-  const graphUser = `${THREADS_GRAPH}/${encodeURIComponent(userId)}`;
   const container = await threadsFetch(
     'THREADS_CONTAINER_FAILED',
-    `${graphUser}/threads`,
+    `${THREADS_GRAPH}/${encodeURIComponent(userId)}/threads`,
     formPost({ ...mediaParams, text, ...(input.aiLabel === true ? { is_made_with_ai: 'true' } : {}), access_token: accessToken }),
+    input.signal,
   );
-  const containerId = requireId('THREADS_CONTAINER_FAILED', container);
-  await waitForContainer(containerId, accessToken, input.sleep ?? realSleep);
+  return requireId('THREADS_CONTAINER_FAILED', container);
+}
+
+export async function publishThreadsContainer(
+  input: Pick<PublishThreadsMediaInput, 'accessToken' | 'userId' | 'onPermalinkError' | 'signal'>,
+  containerId: string,
+): Promise<ThreadsPublishResult> {
+  const { accessToken, userId } = input;
   const published = await threadsFetch(
     'THREADS_PUBLISH_FAILED',
-    `${graphUser}/threads_publish`,
+    `${THREADS_GRAPH}/${encodeURIComponent(userId)}/threads_publish`,
     formPost({ creation_id: containerId, access_token: accessToken }),
+    input.signal,
   );
   const postId = requireId('THREADS_PUBLISH_FAILED', published);
 
@@ -202,12 +234,20 @@ export async function publishThreadsMedia(input: PublishThreadsMediaInput): Prom
     const media = await threadsFetch(
       'THREADS_PERMALINK_FAILED',
       `${THREADS_GRAPH}/${encodeURIComponent(postId)}?${params.toString()}`,
+      undefined,
+      input.signal,
     );
     permalink = typeof media.permalink === 'string' ? media.permalink : null;
   } catch (error) {
     input.onPermalinkError?.(error);
   }
   return { postId, permalink };
+}
+
+export async function publishThreadsMedia(input: PublishThreadsMediaInput): Promise<ThreadsPublishResult> {
+  const containerId = await createThreadsContainer(input);
+  await waitForContainer(containerId, input.accessToken, input.sleep ?? realSleep);
+  return publishThreadsContainer(input, containerId);
 }
 
 export async function getThreadsInsights(accessToken: string, mediaId: string): Promise<Record<string, number>> {

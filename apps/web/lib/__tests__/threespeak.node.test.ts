@@ -3,13 +3,11 @@ import { Memo, PrivateKey } from '@hiveio/dhive';
 import {
   loginToThreespeak,
   parseMp4DurationSeconds,
-  tusUploadVideo,
+  publishThreespeakUploadedVideo,
   registerThreespeakVideo,
   updateThreespeakVideoInfo,
-  publishThreespeakVideo,
   extractHashtags,
   threespeakWatchUrl,
-  THREESPEAK_TUS_ENDPOINT,
 } from '@/lib/threespeak';
 
 const POSTING_KEY = PrivateKey.fromSeed('threespeak-test-seed');
@@ -125,83 +123,6 @@ describe('parseMp4DurationSeconds', () => {
   });
 });
 
-describe('tusUploadVideo', () => {
-  it('creates the upload, PATCHes the bytes, and returns the id after the endpoint', async () => {
-    const seen: Array<{ url: string; init?: RequestInit }> = [];
-    const fetchFn = mockFetch([
-      (url, init) => {
-        seen.push({ url, init });
-        return new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}abc123` } });
-      },
-      (url, init) => {
-        seen.push({ url, init });
-        return new Response(null, { status: 204, headers: { 'Upload-Offset': '11' } });
-      },
-    ]);
-    const video = Buffer.from('hello world');
-    const videoUrl = await tusUploadVideo(video, 'clip.mp4', 'video/mp4', fetchFn);
-    expect(videoUrl).toBe('abc123');
-    const createHeaders = new Headers(seen[0].init?.headers);
-    expect(createHeaders.get('Tus-Resumable')).toBe('1.0.0');
-    expect(createHeaders.get('Upload-Length')).toBe('11');
-    const metadata = createHeaders.get('Upload-Metadata') ?? '';
-    expect(Buffer.from(metadata.split(' ')[1], 'base64').toString()).toBe('clip.mp4');
-    expect(seen[1].url).toBe(`${THREESPEAK_TUS_ENDPOINT}abc123`);
-    expect(new Headers(seen[1].init?.headers).get('Upload-Offset')).toBe('0');
-  });
-
-  it('uploads in 5MB chunks', async () => {
-    let patchCalls = 0;
-    const fetchFn = mockFetch([
-      () => new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}big` } }),
-      () => {
-        patchCalls += 1;
-        return new Response(null, { status: 204, headers: { 'Upload-Offset': String(patchCalls * 5 * 1024 * 1024) } });
-      },
-      () => {
-        patchCalls += 1;
-        return new Response(null, { status: 204, headers: { 'Upload-Offset': String(patchCalls * 5 * 1024 * 1024) } });
-      },
-      () => {
-        patchCalls += 1;
-        return new Response(null, { status: 204, headers: { 'Upload-Offset': String(12 * 1024 * 1024) } });
-      },
-    ]);
-    await tusUploadVideo(Buffer.alloc(12 * 1024 * 1024), 'big.mp4', 'video/mp4', fetchFn);
-    expect(patchCalls).toBe(3);
-  });
-
-  it('resumes from the server offset after a failed PATCH', async () => {
-    const offsets: string[] = [];
-    let patchAttempts = 0;
-    const fetchFn = mockFetch([
-      () => new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}res` } }),
-      (_url, init) => {
-        patchAttempts += 1;
-        offsets.push(new Headers(init?.headers).get('Upload-Offset') ?? '');
-        if (patchAttempts === 1) throw new Error('connection reset');
-        return new Response(null, { status: 204, headers: { 'Upload-Offset': '11' } });
-      },
-      () => new Response(null, { status: 200, headers: { 'Upload-Offset': '5' } }),
-      (_url, init) => {
-        offsets.push(new Headers(init?.headers).get('Upload-Offset') ?? '');
-        return new Response(null, { status: 204, headers: { 'Upload-Offset': '11' } });
-      },
-    ]);
-    const videoUrl = await tusUploadVideo(Buffer.from('hello world'), 'clip.mp4', 'video/mp4', fetchFn);
-    expect(videoUrl).toBe('res');
-    expect(offsets).toEqual(['0', '5']);
-  });
-
-  it('throws upload_failed when creation is rejected', async () => {
-    const fetchFn = mockFetch([() => new Response('nope', { status: 403 })]);
-    await expect(tusUploadVideo(Buffer.from('x'), 'clip.mp4', 'video/mp4', fetchFn)).rejects.toMatchObject({
-      name: 'ThreespeakError',
-      code: 'upload_failed',
-    });
-  });
-});
-
 describe('registerThreespeakVideo', () => {
   it('posts upload_info with the Bearer token and returns the video id', async () => {
     let body: Record<string, unknown> = {};
@@ -271,22 +192,21 @@ describe('extractHashtags', () => {
   });
 });
 
-describe('publishThreespeakVideo', () => {
-  it('logs in, uploads, registers, and publishes, returning the watch URL', async () => {
+describe('publishThreespeakUploadedVideo', () => {
+  it('logs in, registers the uploaded file, and publishes, returning the watch URL', async () => {
     const fetchFn = mockFetch([
       () => jsonResponse({ memo: memoFor('jwt-9') }),
-      () => new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}up-1` } }),
-      () => new Response(null, { status: 204, headers: { 'Upload-Offset': String(mp4Buffer(1000, 45000).length) } }),
       () => jsonResponse({ _id: 'video-9' }),
       () => jsonResponse({ permlink: 'my-first-video' }),
     ]);
-    const result = await publishThreespeakVideo(
+    const result = await publishThreespeakUploadedVideo(
       {
         username: 'alice',
         postingKey: POSTING_KEY.toString(),
-        video: mp4Buffer(1000, 45000),
+        videoUrl: 'up-1',
         filename: 'clip.mp4',
-        contentType: 'video/mp4',
+        size: 100,
+        duration: 45,
         caption: 'My first video #hive',
       },
       fetchFn,
@@ -297,16 +217,94 @@ describe('publishThreespeakVideo', () => {
   it('still succeeds without a permlink, returning the video id only', async () => {
     const fetchFn = mockFetch([
       () => jsonResponse({ memo: memoFor('jwt-9') }),
-      () => new Response(null, { status: 201, headers: { Location: `${THREESPEAK_TUS_ENDPOINT}up-1` } }),
-      () => new Response(null, { status: 204, headers: { 'Upload-Offset': '100' } }),
       () => jsonResponse({ _id: 'video-9' }),
       () => jsonResponse({}),
     ]);
-    const result = await publishThreespeakVideo(
-      { username: 'alice', postingKey: POSTING_KEY.toString(), video: Buffer.from('x'), filename: 'c.mp4', contentType: 'video/mp4', caption: 'hi' },
+    const result = await publishThreespeakUploadedVideo(
+      {
+        username: 'alice',
+        postingKey: POSTING_KEY.toString(),
+        videoUrl: 'up-1',
+        filename: 'c.mp4',
+        size: 1,
+        duration: 0,
+        caption: 'hi',
+      },
       fetchFn,
     );
     expect(result).toEqual({ videoId: 'video-9', permalink: null });
+  });
+});
+
+describe('every 3Speak JSON call carries the invocation deadline', () => {
+  function signalOf(init: RequestInit | undefined): AbortSignal {
+    if (!(init?.signal instanceof AbortSignal)) throw new Error('the request carried no signal');
+    return init.signal;
+  }
+
+  function recordingFetch(): { fetchFn: typeof fetch; signals: AbortSignal[] } {
+    const signals: AbortSignal[] = [];
+    const fetchFn = (async (_url: string, init?: RequestInit) => {
+      signals.push(signalOf(init));
+      return jsonResponse({ memo: memoFor('jwt-1'), _id: 'video-1', permlink: 'my-video' });
+    }) as typeof fetch;
+    return { fetchFn, signals };
+  }
+
+  it('login', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await loginToThreespeak('alice', POSTING_KEY.toString(), fetchFn, call.signal);
+    call.abort();
+    expect(signals.length).toBeGreaterThan(0);
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('upload_info', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await registerThreespeakVideo(
+      'jwt-1',
+      { videoUrl: 'abc', oFilename: 'c.mp4', size: 1, duration: 0, thumbnail: '', owner: 'alice', isReel: false },
+      fetchFn,
+      call.signal,
+    );
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('update_info', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await updateThreespeakVideoInfo(
+      'jwt-1',
+      { videoId: 'v', title: 't', description: 'd', tags: [], thumbnail: '' },
+      fetchFn,
+      call.signal,
+    );
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
+  });
+
+  it('the publish hands the same deadline to all three calls', async () => {
+    const { fetchFn, signals } = recordingFetch();
+    const call = new AbortController();
+    await publishThreespeakUploadedVideo(
+      {
+        username: 'alice',
+        postingKey: POSTING_KEY.toString(),
+        videoUrl: 'up-1',
+        filename: 'c.mp4',
+        size: 1,
+        duration: 0,
+        caption: 'hi',
+        signal: call.signal,
+      },
+      fetchFn,
+    );
+    expect(signals).toHaveLength(3);
+    call.abort();
+    for (const signal of signals) expect(signal.aborted).toBe(true);
   });
 });
 

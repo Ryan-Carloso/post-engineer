@@ -26,7 +26,7 @@ type PromptView = AccountView['prompts'][number];
 const CARD_CLASS = 'rounded-2xl border border-hairline bg-card shadow-[0_8px_24px_rgba(20,32,51,0.04)]';
 
 const WINDOW_LABEL_KEYS: Record<MetricsWindow, TranslationKey> = {
-  '24h': 'experiments.window24h',
+  '3d': 'experiments.window3d',
   '7d': 'experiments.window7d',
   '28d': 'experiments.window28d',
 };

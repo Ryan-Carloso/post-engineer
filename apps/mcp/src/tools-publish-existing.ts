@@ -13,6 +13,7 @@ import { publishWarningSuffix } from './publish-warnings.js';
 import { promptDecisionFailure } from './prompt-decision.js';
 import { sanitizeEngineError } from './tools.js';
 import { type McpToolResponse } from './tools-call.js';
+import { uploadBytes } from './signed-upload.js';
 
 function warningSentence(warning: PublishExistingWarning): string {
   if (warning.code === 'account_needs_reconnect') {
@@ -75,7 +76,7 @@ async function resolveTargets(
   return { kind: 'ok', value: { accounts: bound, note } };
 }
 
-async function resolveMedia(args: PublishExistingArgs): Promise<Resolved<PublishExistingInput['media']>> {
+async function resolveMedia(client: PostEngineerClient, args: PublishExistingArgs): Promise<Resolved<PublishExistingInput['media']>> {
   if (args.mediaKind === 'upload' && args.uploadId !== undefined) return { kind: 'ok', value: { kind: 'upload', uploadId: args.uploadId } };
   if (args.imagePath !== undefined) {
     let image: { buffer: Buffer; mimeType: string };
@@ -87,7 +88,8 @@ async function resolveMedia(args: PublishExistingArgs): Promise<Resolved<Publish
     if (image.mimeType !== 'image/jpeg' && image.mimeType !== 'image/png') {
       return { kind: 'response', response: failure('Image posts take a JPEG or PNG; convert the WebP first.') };
     }
-    return { kind: 'ok', value: { kind: 'image', imageData: image.buffer.toString('base64'), contentType: image.mimeType } };
+    const uploadId = await uploadBytes(client, 'media', image.mimeType, new Uint8Array(image.buffer));
+    return { kind: 'ok', value: { kind: 'upload', uploadId } };
   }
   return { kind: 'response', response: failure(`mediaKind ${args.mediaKind} needs its media reference.`) };
 }
@@ -126,6 +128,22 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       })
     );
   }
+  if (result.mode === 'asap' && 'queued' in result) {
+    return (
+      `${resolved}Queued existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already queued)' : ''}: ` +
+      `post ${result.slot.id} is due now (status ${result.slot.status}). ` +
+      `It publishes in the background, so nothing is live yet: poll posts (action: get, id: ${result.slot.id}) until its status is published or failed, and read the per-account results and links there.\n` +
+      warningSentences(result) +
+      JSON.stringify({
+        success: true,
+        mode: 'asap',
+        status: 'queued',
+        replayed: result.replayed,
+        slot: result.slot,
+        ...warningsJson(result),
+      })
+    );
+  }
   if (result.mode === 'asap' && 'approvalRequired' in result && result.approvalRequired === false) {
     return (
       `${resolved}This hold was already ${result.slot.status}; nothing new was posted.\n` +
@@ -142,6 +160,10 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       })
     );
   }
+  return publishedSummary(result, mediaKind, resolved);
+}
+
+function publishedSummary(result: Extract<PublishExistingResult, { publishes: unknown }>, mediaKind: string, resolved: string): string {
   const lines = result.publishes.map((publish) => {
     const accounts = publish.results
       .map((account) => {
@@ -196,7 +218,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
     if (input.mediaKind === 'image' && videoOnly.length > 0) {
       return failure(`images go to ${IMAGE_PROVIDERS.join(', ')} only; drop the ${videoOnly.join(', ')} account(s).`);
     }
-    const media = await resolveMedia(input);
+    const media = await resolveMedia(client, input);
     if (media.kind === 'response') return media.response;
     const result = await publishExisting(client, {
       media: media.value,

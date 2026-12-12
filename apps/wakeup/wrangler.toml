@@ -1,0 +1,28 @@
+name = "post-engineer-wakeup"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+[[durable_objects.bindings]]
+name = "WAKEUP"
+class_name = "Wakeup"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Wakeup"]
+
+[vars]
+VERCEL_ORIGIN = "https://example.invalid"
+
+[env.preview]
+name = "post-engineer-wakeup-preview"
+
+[[env.preview.durable_objects.bindings]]
+name = "WAKEUP"
+class_name = "Wakeup"
+
+[[env.preview.migrations]]
+tag = "v1"
+new_sqlite_classes = ["Wakeup"]
+
+[env.preview.vars]
+VERCEL_ORIGIN = "https://example.invalid"

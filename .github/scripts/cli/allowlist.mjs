@@ -40,3 +40,22 @@ export function exemptionProblem(entry, at, kinds, minReasonLength) {
   }
   return null;
 }
+
+export function parseSinkAllowlist(data, config) {
+  return parseTypedAllowlist(data, {
+    path: config.path,
+    keys: 'file,kind,reason,sink',
+    keyLabel: 'file, sink, kind, reason',
+    validateEntry: (entry, at) => {
+      if (typeof entry.file !== 'string' || config.selectSources([entry.file]).length !== 1) {
+        return `${at}.file must be a production source under ${config.sourceRoots.join(' or ')}`;
+      }
+      if (typeof entry.sink !== 'string' || !config.sinkKinds.includes(entry.sink)) {
+        return `${at}.sink must be one of ${config.sinkKinds.join(', ')}`;
+      }
+      return exemptionProblem(entry, at, config.exemptionKinds, config.minReasonLength);
+    },
+    identity: (entry) => `${entry.file} ${entry.sink}`,
+    duplicateLabel: (entry) => `${entry.sink} ${entry.file}`,
+  });
+}

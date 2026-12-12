@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { RumbleError } from '@/lib/errors';
 
 export const RUMBLE_TITLE_MAX_LENGTH = 100;
@@ -35,6 +36,7 @@ export interface UploadRumbleVideoInput {
   video: Blob;
   filename: string;
   contentType: string;
+  signal?: AbortSignal;
 }
 
 function describeFailure(body: JsonRecord | null, status: number): string {
@@ -66,7 +68,7 @@ export async function uploadRumbleVideo(input: UploadRumbleVideoInput): Promise<
     response = await fetch(RUMBLE_SIMPLE_UPLOAD_URL, {
       method: 'POST',
       body: form,
-      signal: AbortSignal.timeout(RUMBLE_UPLOAD_TIMEOUT_MS),
+      signal: withCallSignal(input.signal, RUMBLE_UPLOAD_TIMEOUT_MS),
     });
   } catch (error) {
     throw new RumbleError('upload_failed', `RUMBLE_PUBLISH_FAILED: ${error instanceof Error ? error.message : String(error)}`, 502);

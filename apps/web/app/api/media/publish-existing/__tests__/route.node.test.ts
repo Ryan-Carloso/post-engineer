@@ -31,6 +31,14 @@ vi.mock('@/lib/creation-totals', () => ({
   attachCreationTotal: vi.fn(async () => undefined),
 }));
 vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() }));
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: vi.fn(async () => 'scheduled'),
+  syncSlotsDispatch: vi.fn(async () => []),
+}));
+vi.mock('@/lib/native/seed-wiring', () => ({
+  seedNativeSlot: vi.fn(async () => 'seeded'),
+  seedNativeSlots: vi.fn(async () => ['seeded']),
+}));
 vi.mock('@/lib/videos/upload-storage', () => ({ createVideoUploadStorage: vi.fn() }));
 vi.mock('@/lib/videos/signed-upload', () => {
   class VideoUploadError extends Error {
@@ -48,6 +56,7 @@ vi.mock('@/lib/videos/signed-upload', () => {
     assertUploadFitsProviders: vi.fn(),
     claimUploadForPublish: vi.fn(),
     createSupabaseVideoUploadStore: vi.fn(),
+    signedUploadKindOf: (row: { storage_path: string }) => (row.storage_path.split('/')[1] === 'persona-photos' ? 'persona_photo' : 'media'),
   };
 });
 vi.mock('@/lib/videos/publish-uploaded', () => ({
@@ -67,6 +76,8 @@ vi.mock('@/lib/upload/handlers', () => ({
 
 import { POST } from '../route';
 import { attachCreationTotal } from '@/lib/creation-totals';
+import { syncSlotDispatch, syncSlotsDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot, seedNativeSlots } from '@/lib/native/seed-wiring';
 import { logger } from '@/lib/logger';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit } from '@/lib/rate-limit';
@@ -416,6 +427,8 @@ describe('POST /api/media/publish-existing', () => {
     expect(vi.mocked(claimUploadForPublish)).toHaveBeenCalledTimes(1);
     expect(vi.mocked(claimUploadForPublish).mock.calls[0]?.[5]).toEqual(['youtube', 'instagram']);
     expect(storage.remove).toHaveBeenCalledWith([`${USER_ID}/direct-uploads/${UPLOAD_ID}.mp4`]);
+    expect(client.__insertedSlots).toHaveLength(0);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('refuses an image upload for a video-only network before claiming it (400 IMAGE_PROVIDER_UNSUPPORTED)', async () => {
@@ -496,16 +509,31 @@ describe('POST /api/media/publish-existing', () => {
     }
   });
 
-  it('publishes an image ASAP to instagram through the image handler', async () => {
+  it('refuses an inline base64 image and names the signed upload flow', async () => {
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase({ socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }] }) as never);
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'image', imageData: 'AAAA', contentType: 'image/jpeg' },
+        title: 'Sunset photo',
+        description: 'Edited photo.',
+        publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(JSON.stringify(await response.json())).toContain('POST /api/videos/upload-url');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+  });
+
+  it('publishes an uploaded image ASAP to instagram through the image handler', async () => {
     const client = fakeSupabase({
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
 
     const response = await POST(
       jsonRequest({
-        media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
         title: 'Sunset photo',
         description: 'Edited photo.',
         publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
@@ -517,11 +545,12 @@ describe('POST /api/media/publish-existing', () => {
     expect(vi.mocked(dispatchPublish)).toHaveBeenCalledTimes(1);
     const [provider, form] = vi.mocked(dispatchPublish).mock.calls[0] ?? [];
     expect(provider).toBe('instagram');
-    expect(form?.get('file')).toBeInstanceOf(File);
+    expect(form?.get('storedMediaKind')).toBe('image');
+    expect(form?.get('storedMediaPath')).toBe(`${USER_ID}/direct-uploads/${UPLOAD_ID}.mp4`);
     expect(form?.get('caption')).toBe('Edited photo.');
   });
 
-  it('publishes an image ASAP to several image networks: the image rides in each form', async () => {
+  it('publishes an uploaded image ASAP to several image networks: each form carries it', async () => {
     const client = fakeSupabase({
       socialRows: [
         { provider: 'instagram', provider_account_id: 'ig-1' },
@@ -530,11 +559,11 @@ describe('POST /api/media/publish-existing', () => {
       ],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
 
     const response = await POST(
       jsonRequest({
-        media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
         title: 'Sunset photo',
         description: 'Edited photo.',
         publishing: {
@@ -548,9 +577,11 @@ describe('POST /api/media/publish-existing', () => {
     const calls = vi.mocked(dispatchPublish).mock.calls;
     expect(calls.map(([provider]) => provider)).toEqual(['instagram', 'bluesky', 'threads']);
     for (const [provider, form] of calls) {
-      const file = form.get(provider === 'instagram' ? 'file' : 'video');
-      expect(file).toBeInstanceOf(File);
-      expect((file as File).type).toBe('image/jpeg');
+      if (provider === 'bluesky') {
+        expect((form.get('video') as File).type).toBe('image/jpeg');
+      } else {
+        expect(form.get('storedMediaKind')).toBe('image');
+      }
     }
   });
 
@@ -559,14 +590,14 @@ describe('POST /api/media/publish-existing', () => {
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
     const dispatch = vi.mocked(dispatchPublish);
     const originalImplementation = dispatch.getMockImplementation();
     dispatch.mockRejectedValue(new Error('instagram down'));
     try {
       const response = await POST(
         jsonRequest({
-          media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
+          media: { kind: 'upload', uploadId: UPLOAD_ID },
           title: 'Sunset photo',
           description: 'Edited photo.',
           publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
@@ -595,7 +626,7 @@ describe('POST /api/media/publish-existing', () => {
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
     const dispatch = vi.mocked(dispatchPublish);
     const originalImplementation = dispatch.getMockImplementation();
     dispatch.mockResolvedValue({
@@ -607,7 +638,7 @@ describe('POST /api/media/publish-existing', () => {
     try {
       const response = await POST(
         jsonRequest({
-          media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
+          media: { kind: 'upload', uploadId: UPLOAD_ID },
           title: 'Sunset photo',
           description: 'Edited photo.',
           publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
@@ -706,6 +737,37 @@ describe('POST /api/media/publish-existing', () => {
       UPLOAD_ID,
       'ready',
       expect.objectContaining({ expires_at: expect.any(String) }),
+    );
+    expect(syncSlotsDispatch).toHaveBeenCalledWith(['slot-1']);
+  });
+
+  it('seeds the native upload step of a scheduled slot before the alarm', async () => {
+    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Ready video',
+        description: 'Edited outside.',
+        publishing: {
+          mode: 'scheduled',
+          providers: ['youtube'],
+          accounts: { youtube: ['UC1'] },
+          schedule: { publishAt: futurePublishAt(48), timezone: 'UTC' },
+        },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'seed-scheduled-key',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const seed = vi.mocked(seedNativeSlots);
+    expect(seed).toHaveBeenCalledWith(['slot-1']);
+    expect(seed.mock.invocationCallOrder[0]).toBeLessThan(
+      vi.mocked(syncSlotsDispatch).mock.invocationCallOrder[0] ?? 0,
     );
   });
 
@@ -1082,6 +1144,148 @@ describe('POST /api/media/publish-existing', () => {
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
     expect(client.__rpcCalls).toHaveLength(0);
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
+  });
+
+  it('queues an ASAP upload as a ready slot due now in wakeup mode instead of publishing inline', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    const { store } = mockUploadStore({ uploadRow: uploadRow() });
+
+    const before = Date.now();
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Queued video',
+        description: 'Publishes in the background.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'queue-key-1',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      success: true,
+      mode: 'asap',
+      status: 'queued',
+      approvalRequired: false,
+      slot: { id: 'slot-1', status: 'ready' },
+    });
+    expect(body).not.toHaveProperty('replayed');
+    const insertedSchedule = client.__insertedSchedules[0] ?? {};
+    expect(insertedSchedule.publish_mode).toBe('asap');
+    const insertedSlot = client.__insertedSlots[0] ?? {};
+    expect(insertedSlot.status).toBe('ready');
+    expect(Date.parse(String(insertedSlot.slot_at))).toBeGreaterThanOrEqual(before - 1000);
+    expect(Date.parse(String(insertedSlot.slot_at))).toBeLessThanOrEqual(Date.now());
+    expect(store.updateUpload).toHaveBeenCalledWith(UPLOAD_ID, 'ready', {
+      expires_at: new Date(Date.parse(String(insertedSlot.slot_at)) + 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
+    expect(client.__rpcCalls).toHaveLength(0);
+  });
+
+  it('seeds the native upload step of a queued ASAP slot before the alarm', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Queued video',
+        description: 'Publishes in the background.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'queue-seed-key',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    const seed = vi.mocked(seedNativeSlot);
+    expect(seed).toHaveBeenCalledWith('slot-1');
+    expect(seed.mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(syncSlotDispatch).mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it('does not seed the native upload step of an ASAP hold that waits for approval', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    mockUploadStore({ uploadRow: uploadRow() });
+    authAs(null, true, 'approval');
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Held video',
+        description: 'Waits for the owner.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'hold-seed-key',
+      }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.json()) as { approvalRequired: boolean }).toMatchObject({ approvalRequired: true });
+    expect(seedNativeSlot).not.toHaveBeenCalled();
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
+  });
+
+  it('replays a queued ASAP publish in wakeup mode with the same idempotency key', async () => {
+    vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:queue-key-2`);
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+      existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
+      existingSlots: [
+        {
+          id: 'slot-9',
+          schedule_id: scheduleId,
+          user_id: USER_ID,
+          title: 'Queued video',
+          slot_at: '2026-11-20T18:00:00Z',
+          status: 'published',
+          media_ref: UPLOAD_ID,
+          media_kind: 'upload',
+        },
+      ],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Queued video',
+        description: 'Publishes in the background.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'queue-key-2',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      success: true,
+      mode: 'asap',
+      status: 'queued',
+      approvalRequired: false,
+      replayed: true,
+      slot: { id: 'slot-9', status: 'published' },
+    });
+    expect(client.__insertedSlots).toHaveLength(0);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
   });
 
   it('replays an approval-key ASAP hold with the same idempotency key', async () => {
@@ -1180,17 +1384,17 @@ describe('POST /api/media/publish-existing', () => {
     expect(client.__rpcCalls).toHaveLength(0);
   });
 
-  it('stores an approval-key ASAP image for the later approval instead of publishing inline', async () => {
+  it('holds an approval-key ASAP image upload for the later approval instead of publishing inline', async () => {
     const client = fakeSupabase({
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     authAs(null, true, 'approval');
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
+    mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
 
     const response = await POST(
       jsonRequest({
-        media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
         title: 'Hold photo',
         description: 'Approve it later.',
         publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
@@ -1200,10 +1404,10 @@ describe('POST /api/media/publish-existing', () => {
     const body = await response.json();
     expect(response.status).toBe(200);
     expect(body).toMatchObject({ success: true, mode: 'asap', approvalRequired: true, slot: { status: 'awaiting_approval' } });
-    expect(client.__uploadedPaths).toHaveLength(1);
     const insertedSlot = client.__insertedSlots[0] ?? {};
-    expect(insertedSlot.media_kind).toBe('image');
-    expect(insertedSlot.media_ref).toBe(client.__uploadedPaths[0]);
+    expect(insertedSlot.media_kind).toBe('upload');
+    expect(insertedSlot.media_ref).toBe(UPLOAD_ID);
+    expect(insertedSlot.media_content_type).toBe('image/jpeg');
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     expect(client.__rpcCalls).toHaveLength(0);
   });
@@ -1242,73 +1446,6 @@ describe('POST /api/media/publish-existing', () => {
     expect(body.replayed).toBe(true);
     expect(body.schedule.id).toBe(scheduleId);
     expect(client.__insertedSlots).toHaveLength(0);
-  });
-
-  it('logs a failed cleanup of the stored image when the schedule insert fails, and still answers 500', async () => {
-    const publishAt = futurePublishAt(48);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
-      scheduleInsertError: { code: '23503', message: 'insert or update on table "schedules" violates foreign key constraint' },
-      storageRemoveError: new Error('storage unavailable'),
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
-        title: 'Sunset photo',
-        description: 'Edited photo.',
-        publishing: {
-          mode: 'scheduled',
-          providers: ['instagram'],
-          accounts: { instagram: ['ig-1'] },
-          schedule: { publishAt, timezone: 'UTC' },
-        },
-        idempotencyKey: 'key-cleanup-fail',
-      }),
-    );
-    expect(response.status).toBe(500);
-    expect(client.__uploadedPaths).toHaveLength(1);
-    expect(logger.error).toHaveBeenCalledWith(
-      '[publish-existing] stored image cleanup failed',
-      expect.any(Error),
-      expect.objectContaining({ userId: USER_ID }),
-    );
-  });
-
-  it('schedules an image, storing the bytes and pointing the slot at them', async () => {
-    const publishAt = futurePublishAt(48);
-    const client = fakeSupabase({
-      socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
-    });
-    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01]);
-
-    const response = await POST(
-      jsonRequest({
-        media: { kind: 'image', imageData: jpeg.toString('base64'), contentType: 'image/jpeg' },
-        title: 'Sunset photo',
-        description: 'Edited photo.',
-        publishing: {
-          mode: 'scheduled',
-          providers: ['instagram'],
-          accounts: { instagram: ['ig-1'] },
-          schedule: { publishAt, timezone: 'UTC' },
-        },
-        idempotencyKey: 'key-3',
-      }),
-    );
-    const body = await response.json();
-    expect(response.status).toBe(200);
-    expect(body.success).toBe(true);
-    expect(client.__uploadedPaths).toHaveLength(1);
-    expect(client.__uploadedPaths[0]?.startsWith(`scheduled-media/${USER_ID}/`)).toBe(true);
-    const slot = client.__insertedSlots[0] as Record<string, unknown>;
-    expect(slot.status).toBe('ready');
-    expect(slot.media_kind).toBe('image');
-    expect(slot.media_ref).toBe(client.__uploadedPaths[0]);
-    expect(slot.media_content_type).toBe('image/jpeg');
   });
 
   it('replays a scheduled request with the same idempotency key', async () => {

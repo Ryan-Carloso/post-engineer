@@ -1,5 +1,5 @@
-import { describe, expect, it, vi } from 'vitest';
-import { allAccountsPublished, retainSlotMedia, slotRetryState } from '@/lib/publisher/media-retention';
+import { describe, expect, it } from 'vitest';
+import { allAccountsPublished, slotRetryState } from '@/lib/publisher/media-retention';
 
 const NOW = new Date('2026-11-30T12:00:00.000Z');
 const published = { status: 'published' };
@@ -49,18 +49,5 @@ describe('slotRetryState', () => {
     expect(slotRetryState('published', [published], future, NOW)).toBeNull();
     expect(slotRetryState('published', [published], past, NOW)).toBeNull();
     expect(slotRetryState('ready', [], future, NOW)).toBeNull();
-  });
-});
-
-describe('retainSlotMedia', () => {
-  it('calls retain_slot_media with the slot and the 7-day expiry', async () => {
-    const rpc = vi.fn(async () => ({ data: null, error: null }));
-    await retainSlotMedia({ rpc } as never, 'slot-1', NOW);
-    expect(rpc).toHaveBeenCalledWith('retain_slot_media', { p_slot_id: 'slot-1', p_expires_at: '2026-12-07T12:00:00.000Z' });
-  });
-
-  it('throws on a database error instead of swallowing it', async () => {
-    const rpc = vi.fn(async () => ({ data: null, error: { message: 'permission denied' } }));
-    await expect(retainSlotMedia({ rpc } as never, 'slot-1', NOW)).rejects.toThrow('retain_slot_media failed: permission denied');
   });
 });

@@ -28,6 +28,7 @@ function row(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
     contentType: null,
     analyticsStatus: null,
     provisional: false,
+    ageHours: null,
     collectedAt: '2026-10-21T12:00:00Z',
     ...overrides,
   };

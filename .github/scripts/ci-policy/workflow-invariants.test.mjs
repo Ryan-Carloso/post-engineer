@@ -74,6 +74,43 @@ function checkName(text, job) {
 const ci = workflows.find((workflow) => workflow.file === 'ci.yml').text;
 
 describe('workflow hygiene', () => {
+  it('runs exactly the reviewed workflow inventory', () => {
+    assert.deepEqual(
+      workflows.map((workflow) => workflow.file).sort(),
+      [
+        'api-naming.yml',
+        'ci-health.yml',
+        'ci.yml',
+        'codeql.yml',
+        'comments.yml',
+        'cypress-screenshots.yml',
+        'dead-code.yml',
+        'dependency-audit.yml',
+        'deploy.yml',
+        'dispatch-sync.yml',
+        'duplication.yml',
+        'expiry-sync.yml',
+        'file-size.yml',
+        'frontend-ci.yml',
+        'main-ci-alert.yml',
+        'mutation.yml',
+        'no-masking.yml',
+        'opencode-review.yml',
+        'provider-lists.yml',
+        'public-copy.yml',
+        'publish-required-fields.yml',
+        'rate-limits.yml',
+        'release-mcp.yml',
+        'route-validation.yml',
+        'self-host.yml',
+        'sonarjs.yml',
+        'stale-cleanup.yml',
+        'workflow-quality.yml',
+      ],
+      'a new workflow or a renamed one must be listed here, because the ruleset, ci-health and the alerting read these files',
+    );
+  });
+
   it('pins every third-party action to a full commit SHA with a version comment', () => {
     const unpinned = [];
     for (const { file, text } of workflows) {
@@ -142,20 +179,32 @@ describe('workflow hygiene', () => {
 });
 
 describe('path-based job gating in ci.yml', () => {
-  it('runs cypress and supabase-migrations unless detection says exactly false, so a failed detection fails open', () => {
-    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations']]) {
+  it('runs cypress, supabase-migrations and wakeup unless detection says exactly false, so a failed detection fails open', () => {
+    for (const [job, output] of [['cypress', 'cypress'], ['supabase-migrations', 'migrations'], ['wakeup', 'wakeup']]) {
       const block = jobBlock(ci, job);
       assert.match(block, /needs: \[ci-change-detection\]/, job);
       assert.ok(block.includes(`if: \${{ !cancelled() && needs.ci-change-detection.outputs.${output} != 'false' }}`), job);
     }
   });
 
-  it('runs both gated jobs on every push to main', () => {
+  it('runs every gated job on each push to main', () => {
     const detection = jobBlock(ci, 'ci-change-detection');
     assert.match(detection, /id: detect\n\s+if: github\.event_name == 'pull_request'/);
     assert.match(detection, /id: branch\n\s+if: github\.event_name != 'pull_request'/);
     assert.match(detection, /echo "cypress=true" >> "\$GITHUB_OUTPUT"/);
     assert.match(detection, /echo "migrations=true" >> "\$GITHUB_OUTPUT"/);
+    assert.match(detection, /echo "wakeup=true" >> "\$GITHUB_OUTPUT"/);
+    assert.match(detection, /^ {6}wakeup: \$\{\{ steps\.detect\.outputs\.wakeup \|\| steps\.branch\.outputs\.wakeup \}\}$/m);
+  });
+
+  it('tests and typechecks the wake-up Worker without deploying it', () => {
+    const block = jobBlock(ci, 'wakeup');
+    assert.match(block, /pnpm exec nx test wakeup/);
+    assert.match(block, /pnpm exec nx typecheck wakeup/);
+    assert.ok(block.includes('apps/wakeup'), 'the Wrangler validation runs in the Worker package');
+    for (const line of block.split('\n').filter((entry) => entry.includes('wrangler'))) {
+      assert.ok(/deploy --dry-run/.test(line), `the Worker job may only dry-run a deploy, not run one: ${line.trim()}`);
+    }
   });
 
   it('keeps the unconditional required contexts out of path gating', () => {

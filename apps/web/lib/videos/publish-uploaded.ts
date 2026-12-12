@@ -1,18 +1,12 @@
 import 'server-only';
 
 import { ValidationError } from '@/lib/errors';
-import { logger } from '@/lib/logger';
 import { isSocialProvider, type SocialProvider } from '@/lib/providers/registry';
-import { PUBLISH_ACCOUNT_FIELDS, isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
+import { isCommentProvider, isTitleProvider } from '@/lib/contracts/providers';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
-import { appendFirstComment, narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
+import { narrowFirstCommentWarnings } from '@/lib/first-comment/form-field';
 import { PUBLISH_HANDLERS } from '@/lib/upload/publish-handlers';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
-import {
-  claimUploadForPublish,
-  type VideoUploadStorage,
-  type VideoUploadStore,
-} from './signed-upload';
 
 export interface PublishUploadedInput {
   personaId: string;
@@ -129,50 +123,6 @@ function validatePublishFields(input: PublishUploadedInput): void {
   }
 }
 
-export function buildPublishForm(
-  input: PublishUploadedInput,
-  media: Blob,
-  contentType: string,
-): FormData {
-  const extension = contentType === 'video/quicktime' ? 'mov' : 'mp4';
-  const file = new File([media], `upload.${extension}`, { type: contentType });
-  const formData = new FormData();
-  formData.append('provider', input.provider);
-  formData.append('personaId', input.personaId);
-  appendFirstComment(formData, input.provider, input.firstComment);
-  if (input.provider === 'youtube') {
-    formData.append('video', file);
-    formData.append('title', (input.title ?? '').trim());
-    formData.append('description', (input.description ?? '').trim());
-    formData.append('tags', (input.tags ?? []).join(','));
-    formData.append('privacyStatus', input.privacyStatus ?? '');
-    for (const accountId of input.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.youtube, accountId);
-    return formData;
-  }
-  if (input.provider === 'instagram') {
-    formData.append('file', file);
-    formData.append('caption', (input.caption ?? '').trim());
-    for (const accountId of input.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
-    return formData;
-  }
-  formData.append('video', file);
-  if (isTitleProvider(input.provider)) {
-    formData.append('title', (input.title ?? '').trim());
-    formData.append('description', (input.description ?? '').trim());
-  } else {
-    formData.append('caption', (input.caption ?? '').trim());
-    if (input.provider === 'pinterest') {
-      formData.append('title', (input.title ?? '').trim());
-      const description =
-        (input.description ?? '').trim() !== '' ? (input.description ?? '') : (input.caption ?? '');
-      formData.append('description', description.trim());
-      formData.append('boardId', (input.boardId ?? '').trim());
-    }
-  }
-  for (const accountId of input.accountIds) formData.append(PUBLISH_ACCOUNT_FIELDS[input.provider], accountId);
-  return formData;
-}
-
 export interface PublishUploadedResult {
   success: boolean;
   provider: SocialProvider;
@@ -221,27 +171,4 @@ export async function dispatchPublish(
 ): Promise<PublishUploadedResult> {
   const response: unknown = await PUBLISH_HANDLERS[provider](formData, userId, logId, startTime);
   return normalizePublishResponse(provider, response, logId);
-}
-
-export async function publishUploadedVideo(
-  store: VideoUploadStore,
-  storage: VideoUploadStorage,
-  userId: string,
-  input: PublishUploadedInput,
-  logId: string,
-  startTime: number,
-  now: Date,
-): Promise<PublishUploadedResult> {
-  const claimed = await claimUploadForPublish(store, storage, userId, input.uploadId, now, [input.provider]);
-  try {
-    const formData = buildPublishForm(input, claimed.media, claimed.contentType);
-    return await dispatchPublish(input.provider, formData, userId, logId, startTime);
-  } finally {
-    void storage.remove([claimed.row.storage_path]).catch(() => undefined);
-    await claimed.release();
-    logger.info('[publish-by-id] upload consumed', {
-      logId,
-      metadata: { uploadId: input.uploadId, provider: input.provider },
-    });
-  }
 }

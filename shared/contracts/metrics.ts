@@ -3,8 +3,12 @@ import { defineEndpoint } from './endpoint.js';
 import { SOCIAL_PROVIDERS, isSocialProvider, type SocialProvider } from './providers.js';
 import { RETENTION_DROP_PHASES } from './retention-drop.js';
 
-export const METRICS_WINDOWS = ['24h', '7d', '28d'] as const;
+export const METRICS_WINDOWS = ['3d', '7d', '28d'] as const;
 export type MetricsWindow = (typeof METRICS_WINDOWS)[number];
+
+export const HISTORY_METRICS_WINDOWS = ['24h'] as const;
+type HistoryMetricsWindow = (typeof HISTORY_METRICS_WINDOWS)[number];
+export type ReadableMetricsWindow = MetricsWindow | HistoryMetricsWindow;
 
 export const METRICS_NONE = '^@none';
 
@@ -30,13 +34,21 @@ export function isMetricsWindow(value: unknown): value is MetricsWindow {
   return typeof value === 'string' && (METRICS_WINDOWS as readonly string[]).includes(value);
 }
 
+export function isHistoryMetricsWindow(value: unknown): value is HistoryMetricsWindow {
+  return typeof value === 'string' && (HISTORY_METRICS_WINDOWS as readonly string[]).includes(value);
+}
+
+export function isReadableMetricsWindow(value: unknown): value is ReadableMetricsWindow {
+  return isMetricsWindow(value) || isHistoryMetricsWindow(value);
+}
+
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LAST_24H_FILTERS = new Set(['persona', 'account', 'provider']);
 const KNOWN_PARAMS = new Set(['window', 'persona', 'account', 'provider']);
 
 export interface MetricsQuery {
-  window: MetricsWindow;
+  window: ReadableMetricsWindow;
   personaId: string | null;
   accountId: string | null;
   provider: SocialProvider | null;
@@ -65,7 +77,7 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   for (const value of [window, persona, account, provider]) {
     if (typeof value === 'object' && value !== null) return { ok: false, error: value.error };
   }
-  if (!isMetricsWindow(window)) return { ok: false, error: 'window must be 24h, 7d or 28d.' };
+  if (!isReadableMetricsWindow(window)) return { ok: false, error: 'window must be 3d, 7d or 28d.' };
   if (typeof persona === 'string' && persona !== METRICS_NONE && !UUID.test(persona)) {
     return { ok: false, error: `persona must be a uuid or ${METRICS_NONE}.` };
   }
@@ -96,7 +108,7 @@ export function parseLast24hQuery(params: URLSearchParams): Last24hParseResult {
     if (!LAST_24H_FILTERS.has(key)) return { ok: false, error: `Unknown parameter: ${key}.` };
   }
   const withWindow = new URLSearchParams(params);
-  withWindow.set('window', '24h');
+  withWindow.set('window', '3d');
   const parsed = parseMetricsQuery(withWindow);
   if (!parsed.ok) return parsed;
   const { personaId, accountId, provider } = parsed.query;
@@ -175,6 +187,7 @@ export const MetricsRowSchema = z.object({
   analyticsStatus: z.enum(ANALYTICS_STATUSES).nullable(),
   provisional: z.boolean(),
   collectedAt: z.string(),
+  ageHours: z.number().nullable(),
 });
 export type MetricsRowView = z.infer<typeof MetricsRowSchema>;
 
@@ -201,9 +214,17 @@ const CoverageNetworkTotalSchema = z.object({
 });
 export type CoverageNetworkTotal = z.infer<typeof CoverageNetworkTotalSchema>;
 
+export const LiveCountSchema = z.object({
+  ...PostCountsShape,
+  fetchedAt: z.string().nullable(),
+  viewsPerDay: z.number().nullable(),
+});
+export type LiveCountView = z.infer<typeof LiveCountSchema>;
+
 export const MetricsResponseSchema = z.object({
   success: z.literal(true),
   rows: z.array(MetricsRowSchema),
+  live: z.array(LiveCountSchema),
   truncated: z.boolean(),
   coverage: z.array(CoverageItemSchema),
   coverageByNetwork: z.array(CoverageNetworkTotalSchema),

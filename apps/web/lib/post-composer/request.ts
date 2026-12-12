@@ -35,6 +35,7 @@ export type SimilarPost = NearDuplicateCopyWarning['similarPost'];
 
 export type PublishResult =
   | { mode: 'asap'; success: boolean; replayed: boolean; publishes: ProviderPublish[]; similarPost: SimilarPost | null }
+  | { mode: 'queued'; replayed: boolean; slot: { id: string; slotAt: string; status: string }; similarPost: SimilarPost | null }
   | {
       mode: 'scheduled';
       replayed: boolean;
@@ -303,6 +304,18 @@ export async function publishExisting(
   }
   if (payload.mode !== 'asap') {
     throw new ComposerRequestError('publish', response.status, null, null, null);
+  }
+  if (payload.status === 'queued') {
+    const slot = payload.slot;
+    if (!isRecord(slot) || typeof slot.id !== 'string' || typeof slot.slotAt !== 'string') {
+      throw new ComposerRequestError('publish', response.status, null, null, null);
+    }
+    return {
+      mode: 'queued',
+      replayed: payload.replayed === true,
+      slot: { id: slot.id, slotAt: slot.slotAt, status: optionalString(slot, 'status') ?? 'ready' },
+      similarPost: parseSimilarPost(payload.warnings),
+    };
   }
   return {
     mode: 'asap',

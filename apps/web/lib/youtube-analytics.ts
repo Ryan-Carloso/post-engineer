@@ -204,3 +204,40 @@ export async function queryRetentionCurve(client: OAuth2Client, range: Analytics
   points.sort((a, b) => a.ratio - b.ratio);
   return { kind: 'ok', points };
 }
+
+export interface DailySeriesPoint {
+  date: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+}
+
+export type DailySeriesResult = { kind: 'ok'; days: DailySeriesPoint[] } | { kind: 'scope_missing' };
+
+export function dailySeriesFromTable(table: Table): DailySeriesPoint[] {
+  const days: DailySeriesPoint[] = [];
+  for (const row of table) {
+    if (typeof row.day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(row.day)) continue;
+    days.push({ date: row.day, views: num(row.views), likes: num(row.likes), comments: num(row.comments) });
+  }
+  days.sort((a, b) => a.date.localeCompare(b.date));
+  return days;
+}
+
+export async function queryVideoDailySeries(client: OAuth2Client, range: AnalyticsRange): Promise<DailySeriesResult> {
+  assertRange(range);
+  let data: unknown;
+  try {
+    data = await runQuery(client, {
+      startDate: range.startDate,
+      endDate: range.endDate,
+      metrics: 'views,likes,comments',
+      dimensions: 'day',
+      filters: `video==${range.videoId}`,
+      sort: 'day',
+    });
+  } catch (error) {
+    return classify(error, 'daily series');
+  }
+  return { kind: 'ok', days: dailySeriesFromTable(reportTable(data)) };
+}

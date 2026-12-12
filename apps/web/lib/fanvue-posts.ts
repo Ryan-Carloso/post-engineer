@@ -12,6 +12,8 @@ export interface CreateFanvuePostInput {
   accessToken: string;
   mediaUuid: string;
   text: string;
+  publishAt?: string;
+  signal?: AbortSignal;
 }
 
 export interface FanvuePublishResult {
@@ -30,11 +32,13 @@ export async function createFanvuePost(
 
   const body = await fanvueFetch('FANVUE_PUBLISH_FAILED', `${FANVUE_API_BASE}/posts`, {
     ...jsonBearer(input.accessToken),
+    ...(input.signal === undefined ? {} : { signal: input.signal }),
     method: 'POST',
     body: JSON.stringify({
       text: input.text,
       mediaUuids: [input.mediaUuid],
       audience: 'subscribers',
+      ...(input.publishAt === undefined ? {} : { publishAt: input.publishAt }),
     }),
   });
 

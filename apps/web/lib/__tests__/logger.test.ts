@@ -47,6 +47,16 @@ describe('logger', () => {
 
 
 
+  it('never writes an upload session URI to the console', () => {
+    const uri = 'https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&upload_id=SECRET1';
+    logger.error(`upload to ${uri} failed`, new Error(`PUT ${uri} 503`), { session: { uri }, list: [uri] });
+    const printed = JSON.stringify(vi.mocked(console.error).mock.calls, (_key, value: unknown) =>
+      value instanceof Error ? `${value.message} ${value.stack ?? ''}` : value,
+    );
+    expect(printed).not.toContain('SECRET1');
+    expect(printed).toContain('[upload-url]');
+  });
+
   it('logOAuth* cover start/callback/success/error', () => {
     const logId = 'id';
     logger.logOAuthStart(logId);

@@ -7,17 +7,39 @@ vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
 vi.mock('@/lib/account-needs-reconnect', () => ({ markAccountNeedsReconnect: vi.fn(async () => undefined) }));
 vi.mock('@/lib/threespeak', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/threespeak')>()),
-  publishThreespeakVideo: vi.fn(),
+  publishThreespeakUploadedVideo: vi.fn(),
 }));
+vi.mock('@/lib/upload/resumable/threespeak', () => ({ createThreespeakResumableUpload: vi.fn() }));
 
 import { trackApiEvent } from '@/lib/analytics';
-import { ThreespeakError, THREESPEAK_VIDEO_MAX_BYTES } from '@/lib/threespeak';
+import { ThreespeakError, THREESPEAK_VIDEO_MAX_BYTES, publishThreespeakUploadedVideo } from '@/lib/threespeak';
 import { handleThreespeakUpload } from '@/lib/upload/threespeak-handler';
+import { createThreespeakResumableUpload, type ThreespeakUploadState } from '@/lib/upload/resumable/threespeak';
+import type { UploadHop } from '@/lib/upload/resumable/hop';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
-import { publishThreespeakVideo } from '@/lib/threespeak';
 import { markAccountNeedsReconnect } from '@/lib/account-needs-reconnect';
 
 const MP4_BYTES = new Uint8Array([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x69, 0x73, 0x6f, 0x6d]);
+const STATE: ThreespeakUploadState = {
+  kind: 'threespeak',
+  v: 1,
+  sessionUri: 'https://uploads.3speak.tv/files/up-1',
+  offset: 4,
+  total: 12,
+  restarts: 0,
+};
+
+type Step = { done: true; result: { videoUrl: string } } | { done: false; state: ThreespeakUploadState };
+
+function uploadStub(step: Step, seen: { state: ThreespeakUploadState | undefined } = { state: undefined }) {
+  return {
+    start: vi.fn(async () => STATE),
+    continue: vi.fn(async (state: ThreespeakUploadState) => {
+      seen.state = state;
+      return step;
+    }),
+  };
+}
 
 function formData(overrides: { caption?: string | null; video?: File | null; ids?: string[] } = {}): FormData {
   const fd = new FormData();
@@ -36,29 +58,42 @@ function tokens(value: Record<string, unknown>): never {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getSocialAccountTokens).mockResolvedValue(tokens({ access_token: '5Kpostingkey', handle: 'alice' }));
-  vi.mocked(publishThreespeakVideo).mockResolvedValue({ videoId: 'video-1', permalink: 'https://3speak.tv/watch?v=alice/my-video' });
+  vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({
+    videoId: 'video-1',
+    permalink: 'https://3speak.tv/watch?v=alice/my-video',
+  });
+  vi.mocked(createThreespeakResumableUpload).mockReturnValue(
+    uploadStub({ done: true, result: { videoUrl: 'up-1' } }) as never,
+  );
 });
 
 describe('handleThreespeakUpload', () => {
-  it("publishes the stored video to the owner's Hive account and records use", async () => {
+  it("uploads the video, publishes it on the owner's Hive account and records use", async () => {
     const result = await handleThreespeakUpload(formData({ caption: '  my post  ' }), 'user-1');
     expect(result).toEqual({
       success: true,
       results: [{ accountId: 'alice', success: true, postId: 'video-1', permalink: 'https://3speak.tv/watch?v=alice/my-video' }],
     });
     expect(getSocialAccountTokens).toHaveBeenCalledWith(expect.anything(), 'user-1', '3speak', 'alice');
-    expect(vi.mocked(publishThreespeakVideo).mock.calls[0][0]).toMatchObject({
+    expect(vi.mocked(publishThreespeakUploadedVideo).mock.calls[0][0]).toMatchObject({
       username: 'alice',
       postingKey: '5Kpostingkey',
+      videoUrl: 'up-1',
       filename: 'clip.mp4',
-      contentType: 'video/mp4',
+      size: MP4_BYTES.length,
       caption: 'my post',
     });
     expect(touchSocialAccount).toHaveBeenCalledWith(expect.anything(), 'user-1', '3speak', 'alice');
   });
 
+  it('hands the invocation deadline to the 3Speak publish', async () => {
+    const call = new AbortController();
+    await handleThreespeakUpload(formData(), 'user-1', undefined, call.signal);
+    expect(vi.mocked(publishThreespeakUploadedVideo).mock.calls[0][0]).toMatchObject({ signal: call.signal });
+  });
+
   it('omits the permalink when 3Speak returned no permlink', async () => {
-    vi.mocked(publishThreespeakVideo).mockResolvedValue({ videoId: 'video-1', permalink: null });
+    vi.mocked(publishThreespeakUploadedVideo).mockResolvedValue({ videoId: 'video-1', permalink: null });
     const result = await handleThreespeakUpload(formData(), 'user-1');
     expect(result.results[0]).toEqual({ accountId: 'alice', success: true, postId: 'video-1' });
   });
@@ -73,14 +108,14 @@ describe('handleThreespeakUpload', () => {
     const result = await handleThreespeakUpload(formData(overrides), 'user-1');
     expect(result.success).toBe(false);
     expect(result.results[0].error).toContain(message);
-    expect(publishThreespeakVideo).not.toHaveBeenCalled();
+    expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });
 
   it('reports an account without a stored posting key without calling 3Speak', async () => {
     vi.mocked(getSocialAccountTokens).mockResolvedValue(tokens({}));
     const result = await handleThreespeakUpload(formData(), 'user-1');
     expect(result).toEqual({ success: false, results: [{ accountId: 'alice', success: false, error: '3Speak posting key not found' }] });
-    expect(publishThreespeakVideo).not.toHaveBeenCalled();
+    expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
     expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', '3speak', 'alice');
   });
 
@@ -88,11 +123,11 @@ describe('handleThreespeakUpload', () => {
     vi.mocked(getSocialAccountTokens).mockResolvedValue(tokens({ access_token: '5Kpostingkey' }));
     const result = await handleThreespeakUpload(formData(), 'user-1');
     expect(result).toEqual({ success: false, results: [{ accountId: 'alice', success: false, error: '3Speak Hive username not found' }] });
-    expect(publishThreespeakVideo).not.toHaveBeenCalled();
+    expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });
 
   it('emits publish_account_unauthorized when the stored posting key is dead', async () => {
-    vi.mocked(publishThreespeakVideo).mockRejectedValueOnce(
+    vi.mocked(publishThreespeakUploadedVideo).mockRejectedValueOnce(
       new ThreespeakError('invalid_credentials', 'Could not decrypt the 3Speak login memo with this posting key.'),
     );
     const result = await handleThreespeakUpload(formData(), 'user-1');
@@ -117,11 +152,11 @@ describe('handleThreespeakUpload', () => {
       success: false,
       results: [{ accountId: '', success: false, error: 'Video exceeds the 3Speak 2GB limit' }],
     });
-    expect(publishThreespeakVideo).not.toHaveBeenCalled();
+    expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });
 
   it('continues with the remaining accounts after one fails', async () => {
-    vi.mocked(publishThreespeakVideo)
+    vi.mocked(publishThreespeakUploadedVideo)
       .mockRejectedValueOnce(new Error('upload failed'))
       .mockResolvedValueOnce({ videoId: 'video-2', permalink: null });
     const result = await handleThreespeakUpload(formData({ ids: ['alice', 'bob'] }), 'user-1');
@@ -130,5 +165,51 @@ describe('handleThreespeakUpload', () => {
       { accountId: 'alice', success: false, error: 'upload failed' },
       { accountId: 'bob', success: true, postId: 'video-2' },
     ]);
+  });
+});
+
+describe('handleThreespeakUpload across invocations', () => {
+  it('parks the account at the deadline with the upload state instead of failing', async () => {
+    vi.mocked(createThreespeakResumableUpload).mockReturnValue(
+      uploadStub({ done: false, state: STATE }) as never,
+    );
+    const hop: UploadHop = { deadline: new Date(Date.now() + 240_000) };
+    const result = await handleThreespeakUpload(formData(), 'user-1', hop);
+
+    expect(result.success).toBe(false);
+    expect(result.pending).toEqual([{ accountId: 'alice', state: STATE, reason: 'deadline' }]);
+    expect(result.results[0]).toMatchObject({ accountId: 'alice', success: false, errorCode: 'transient' });
+    expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
+  });
+
+  it('resumes the saved upload on the next hop and publishes once it is complete', async () => {
+    const seen: { state: ThreespeakUploadState | undefined } = { state: undefined };
+    vi.mocked(createThreespeakResumableUpload).mockReturnValue(
+      uploadStub({ done: true, result: { videoUrl: 'up-1' } }, seen) as never,
+    );
+    const hop: UploadHop = { states: { alice: STATE } };
+    const result = await handleThreespeakUpload(formData(), 'user-1', hop);
+
+    expect(seen.state).toEqual(STATE);
+    expect(publishThreespeakUploadedVideo).toHaveBeenCalledTimes(1);
+    expect(result.results[0]).toMatchObject({ accountId: 'alice', success: true, postId: 'video-1' });
+    expect(result.pending).toEqual([]);
+  });
+
+  it('fails the account without a resume state when the upload session cannot be restarted', async () => {
+    const upload = uploadStub({ done: true, result: { videoUrl: 'up-1' } });
+    vi.mocked(createThreespeakResumableUpload).mockReturnValue(upload as never);
+    upload.continue.mockRejectedValueOnce(
+      new ThreespeakError('upload_failed', '3Speak upload failed: the upload made no progress', { status: 503 }),
+    );
+    const hop: UploadHop = { states: { alice: STATE } };
+    const result = await handleThreespeakUpload(formData(), 'user-1', hop);
+
+    expect(result.pending).toEqual([]);
+    expect(result.results[0]).toMatchObject({
+      accountId: 'alice',
+      success: false,
+      error: '3Speak upload failed: the upload made no progress',
+    });
   });
 });

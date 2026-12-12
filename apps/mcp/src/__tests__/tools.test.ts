@@ -335,6 +335,21 @@ describe('MCP Tool Handlers', () => {
     await expect(listPostsInRange(mockClient, { from: 'a', to: 'b' })).rejects.toThrow('Failed to list posts: 400');
   });
 
+  it('handleCancelSchedule carries the refusal of a network that still holds an item', async () => {
+    vi.mocked(mockClient.cancelSchedule).mockRejectedValue(
+      new Error(
+        'YouTube will not let this app remove the scheduled post. Open it on YouTube to remove it there. ' +
+          'https://www.youtube.com/watch?v=vid-1',
+      ),
+    );
+
+    const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1' });
+
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('Open it on YouTube to remove it there.');
+    expect(textOf(response)).toContain('https://www.youtube.com/watch?v=vid-1');
+  });
+
   it('handleCancelSchedule cancels by id', async () => {
     vi.mocked(mockClient.cancelSchedule).mockResolvedValue(FULL_CANCEL_RESULT);
 
@@ -731,7 +746,9 @@ describe('slot tools', () => {
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
     retrySlot: vi.fn(),
+    retrySlotDispatch: vi.fn(),
     replaceSlotMedia: vi.fn(),
+    resyncNativeSlot: vi.fn(),
   } as unknown as PostEngineerClient;
 
   beforeEach(() => {
@@ -871,6 +888,53 @@ describe('slot tools', () => {
     expect(textOf(response)).toContain('slot-1');
   });
 
+  it('handleResyncNativeSlot removes and re-uploads the item on the network', async () => {
+    const { handleResyncNativeSlot } = await import('../tools.js');
+    vi.mocked(mockClient.resyncNativeSlot).mockResolvedValue({ success: true });
+
+    const response = await handleResyncNativeSlot(mockClient, {
+      slotId: 'slot-1',
+      provider: 'youtube',
+      accountId: 'acct-yt',
+    });
+
+    expect(mockClient.resyncNativeSlot).toHaveBeenCalledWith('slot-1', 'youtube', 'acct-yt');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('the youtube item was removed');
+  });
+
+  it('handleResyncNativeSlot carries the reason the network would not remove the item', async () => {
+    const { handleResyncNativeSlot } = await import('../tools.js');
+    vi.mocked(mockClient.resyncNativeSlot).mockRejectedValue(
+      new Error('The scheduled post is still live on YouTube (YouTube timed out), so this post was not deleted.'),
+    );
+
+    const response = await handleResyncNativeSlot(mockClient, {
+      slotId: 'slot-1',
+      provider: 'youtube',
+      accountId: 'acct-yt',
+    });
+
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('still live on YouTube');
+  });
+
+  it('handleDeleteSlot carries the refusal of a network that still holds the item', async () => {
+    const { handleDeleteSlot } = await import('../tools.js');
+    vi.mocked(mockClient.deleteSlot).mockRejectedValue(
+      new Error(
+        'The scheduled post is still live on YouTube (YouTube timed out), so this post was not deleted. ' +
+          'Remove it on YouTube or try again.',
+      ),
+    );
+
+    const response = await handleDeleteSlot(mockClient, { slotId: 'slot-1' });
+
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('still live on YouTube');
+    expect(textOf(response)).toContain('Remove it on YouTube');
+  });
+
   it('handleRetrySlot queues the failed slot for a retry', async () => {
     const { handleRetrySlot } = await import('../tools.js');
     vi.mocked(mockClient.retrySlot).mockResolvedValue({ success: true, status: 'ready' });
@@ -888,6 +952,25 @@ describe('slot tools', () => {
     const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('media of this post expired');
+  });
+
+  it('handleRetrySlotDispatch sets the missing wake-up again', async () => {
+    const { handleRetrySlotDispatch } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlotDispatch).mockResolvedValue({ success: true, scheduled: true });
+
+    const response = await handleRetrySlotDispatch(mockClient, { slotId: 'slot-1' });
+    expect(mockClient.retrySlotDispatch).toHaveBeenCalledWith('slot-1');
+    expect(response.isError).toBeUndefined();
+    expect(textOf(response)).toContain('Slot slot-1 is scheduled again');
+  });
+
+  it('handleRetrySlotDispatch surfaces a wake-up service failure as a tool error', async () => {
+    const { handleRetrySlotDispatch } = await import('../tools.js');
+    vi.mocked(mockClient.retrySlotDispatch).mockRejectedValue(new Error('Could not set the wake-up.'));
+
+    const response = await handleRetrySlotDispatch(mockClient, { slotId: 'slot-1' });
+    expect(response.isError).toBe(true);
+    expect(textOf(response)).toContain('Could not set the wake-up.');
   });
 
   it('handleReplaceSlotMedia binds the new upload and queues the slot again', async () => {
@@ -913,6 +996,13 @@ describe('slot tools', () => {
     const { RetrySlotSchema } = await import('../tools.js');
     expect(RetrySlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
     expect(RetrySlotSchema.safeParse({ slotId: '' }).success).toBe(false);
+  });
+
+  it('RetrySlotDispatchSchema requires a non-empty slotId', async () => {
+    const { RetrySlotDispatchSchema } = await import('../tools.js');
+    expect(RetrySlotDispatchSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+    expect(RetrySlotDispatchSchema.safeParse({ slotId: '' }).success).toBe(false);
+    expect(RetrySlotDispatchSchema.safeParse({}).success).toBe(false);
   });
 
   it('ReplaceSlotMediaSchema requires a slotId and an uploadId', async () => {
@@ -1172,16 +1262,13 @@ describe('publish video direct tool', () => {
     expect(PublishVideoDirectSchema.safeParse({ ...noComment, provider: 'pinterest', boardId: 'b1', caption: 'pin' }).success).toBe(true);
   });
 
-  it('handlePublishVideoDirect summarizes per-account results as human text + machine JSON', async () => {
+  it('handlePublishVideoDirect reports the queued slot and says to poll it', async () => {
     const { handlePublishVideoDirect } = await import('../tools.js');
     vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({
       success: true,
+      status: 'queued',
       provider: 'youtube',
-      results: [
-        { accountId: 'chan-1', success: true, videoId: 'vid-1', videoUrl: 'https://youtu.be/vid-1' },
-        { accountId: 'chan-2', success: false, error: 'quota exceeded' },
-      ],
-      successCount: 1,
+      slot: { id: 'slot-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
       logId: 'log-1',
     });
 
@@ -1198,10 +1285,9 @@ describe('publish video direct tool', () => {
     });
     expect(response.isError).toBeUndefined();
     const text = textOf(response);
-    expect(text).toContain('1/2');
-    expect(text).toContain('chan-1');
-    expect(text).toContain('quota exceeded');
-    expect(text).toContain('"successCount":1');
+    expect(text).toContain('Queued for youtube: post slot-1 is due now (status ready).');
+    expect(text).toContain('poll posts (action: get, id: slot-1)');
+    expect(text).toContain('"status":"queued"');
   });
 
   it('handlePublishVideoDirect surfaces API errors with the structured contract', async () => {
@@ -1221,36 +1307,6 @@ describe('publish video direct tool', () => {
     });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('"code":"UPLOAD_ERROR"');
-  });
-
-  it('handlePublishVideoDirect forwards the idempotency key so a retry replays instead of reposting', async () => {
-    const { handlePublishVideoDirect } = await import('../tools.js');
-    vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({
-      success: true,
-      provider: 'youtube',
-      results: [
-        { accountId: 'chan-1', success: true, videoId: 'vid-1', videoUrl: 'https://youtu.be/vid-1' },
-      ],
-      successCount: 1,
-      logId: 'log-1',
-    });
-
-    const response = await handlePublishVideoDirect(mockClient, {
-      provider: 'youtube',
-      personaId: PERSONA_ID,
-      firstComment: 'First!',
-      videoPath: '/tmp/clip.mp4',
-      accountIds: ['chan-1'],
-      title: 't',
-      description: 'd',
-      tags: ['x'],
-      privacyStatus: 'unlisted',
-      idempotencyKey: 'retry-1',
-    });
-    expect(response.isError).toBeUndefined();
-    expect(vi.mocked(mockClient.publishVideoDirect).mock.calls[0][0]).toMatchObject({
-      idempotencyKey: 'retry-1',
-    });
   });
 
   it('handlePublishVideoDirect rejects missing persona and first comment before publishing', async () => {
@@ -1282,15 +1338,13 @@ describe('publish video direct tool', () => {
     expect(mockClient.publishVideoDirect).not.toHaveBeenCalled();
   });
 
-  it('handlePublishVideoDirect forwards the pinterest boardId and shows the pin link', async () => {
+  it('handlePublishVideoDirect forwards the pinterest boardId', async () => {
     const { handlePublishVideoDirect } = await import('../tools.js');
     vi.mocked(mockClient.publishVideoDirect).mockResolvedValue({
       success: true,
+      status: 'queued',
       provider: 'pinterest',
-      results: [
-        { accountId: 'user-9', success: true, postId: '123456789', permalink: 'https://www.pinterest.com/pin/123456789/' },
-      ],
-      successCount: 1,
+      slot: { id: 'slot-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
       logId: 'log-1',
     });
 
@@ -1310,6 +1364,6 @@ describe('publish video direct tool', () => {
       boardId: 'b1',
       title: 'My pin',
     });
-    expect(textOf(response)).toContain('https://www.pinterest.com/pin/123456789/');
+    expect(textOf(response)).toContain('Queued for pinterest');
   });
 });

@@ -9,7 +9,7 @@
     "source": "github",
     "subfolder": "apps/mcp"
   },
-  "version": "1.52.0",
+  "version": "1.53.0",
   "remotes": [
     {
       "type": "streamable-http",
@@ -20,7 +20,7 @@
     {
       "registryType": "npm",
       "identifier": "post-engineer-mcp",
-      "version": "1.52.0",
+      "version": "1.53.0",
       "transport": {
         "type": "stdio"
       },

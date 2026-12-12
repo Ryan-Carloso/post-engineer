@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { noticeSummary } from './publish-notices.js';
-import { publishWarningSuffix } from './publish-warnings.js';
+import { queuedPublishText } from './queued-publish.js';
 import {
   CancelScheduleSchema,
   CancelScheduleShape,
@@ -11,10 +11,14 @@ import {
   ListPostsSchema,
   ListPostsShape,
   ListSchedulesShape,
+  RetrySlotDispatchSchema,
+  RetrySlotDispatchShape,
   RetrySlotSchema,
   RetrySlotShape,
   ReplaceSlotMediaSchema,
   ReplaceSlotMediaShape,
+  ResyncNativeSlotSchema,
+  ResyncNativeSlotShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 } from './schedule-shapes.js';
@@ -34,10 +38,14 @@ export {
   ListSchedulesShape,
   PublishVideoDirectSchema,
   PublishVideoDirectShape,
+  RetrySlotDispatchSchema,
+  RetrySlotDispatchShape,
   RetrySlotSchema,
   RetrySlotShape,
   ReplaceSlotMediaSchema,
   ReplaceSlotMediaShape,
+  ResyncNativeSlotSchema,
+  ResyncNativeSlotShape,
   UpdateSlotTitleSchema,
   UpdateSlotTitleShape,
 };
@@ -222,6 +230,17 @@ export async function handleRetrySlot(
   );
 }
 
+export async function handleRetrySlotDispatch(
+  client: PostEngineerClient,
+  args: z.infer<typeof RetrySlotDispatchSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.retrySlotDispatch(args.slotId),
+    'setting the wake-up',
+    `Slot ${args.slotId} is scheduled again: its wake-up is set`
+  );
+}
+
 export async function handleReplaceSlotMedia(
   client: PostEngineerClient,
   args: z.infer<typeof ReplaceSlotMediaSchema>
@@ -230,6 +249,17 @@ export async function handleReplaceSlotMedia(
     () => client.replaceSlotMedia(args.slotId, args.uploadId),
     'replacing slot media',
     `Slot ${args.slotId} now uses the new upload and is queued again as ready`
+  );
+}
+
+export async function handleResyncNativeSlot(
+  client: PostEngineerClient,
+  args: z.infer<typeof ResyncNativeSlotSchema>
+): Promise<McpToolResponse> {
+  return handleLibraryCall(
+    () => client.resyncNativeSlot(args.slotId, args.provider, args.accountId),
+    'rescheduling the post on the network',
+    `Slot ${args.slotId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
   );
 }
 
@@ -348,32 +378,9 @@ export async function handlePublishVideoDirect(
       description: args.description,
       tags: args.tags,
       privacyStatus: args.privacyStatus,
-      caption: args.caption, boardId: args.boardId, firstComment: args.firstComment, idempotencyKey: args.idempotencyKey,
+      caption: args.caption, boardId: args.boardId, firstComment: args.firstComment,
     });
-    const lines = result.results.map((account) => {
-      if (account.success) {
-        const link = account.videoUrl ?? account.permalink ?? account.postId ?? account.videoId ?? '';
-        return `- ${account.accountId}: published${link ? ` (${link})` : ''}${publishWarningSuffix(account)}`;
-      }
-      return `- ${account.accountId}: FAILED — ${account.error ?? 'unknown error'}`;
-    });
-    return {
-      content: [
-        {
-          type: 'text',
-          text:
-            `Direct publish to ${result.provider}: ${result.successCount}/${result.results.length} accounts succeeded.\n` +
-            lines.join('\n') +
-            `\n${JSON.stringify({
-              success: result.success,
-              provider: result.provider,
-              successCount: result.successCount,
-              results: result.results,
-              logId: result.logId,
-            })}`,
-        },
-      ],
-    };
+    return { content: [{ type: 'text', text: queuedPublishText(result) }] };
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {
       return {

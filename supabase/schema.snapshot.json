@@ -450,6 +450,12 @@
                     "type": "uuid",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "age_seconds",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -463,7 +469,7 @@
                 "post_metrics_pkey": "PRIMARY KEY (id)",
                 "post_metrics_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
                 "post_metrics_provider_check": "CHECK ((provider = ANY (ARRAY['youtube'::text, 'instagram'::text, 'bluesky'::text, 'linkedin'::text, 'threads'::text, 'facebook'::text, 'pinterest'::text, '3speak'::text, 'rumble'::text, 'fanvue'::text, 'telegram'::text])))",
-                "post_metrics_metrics_window_check": "CHECK ((metrics_window = ANY (ARRAY['24h'::text, '7d'::text, '28d'::text])))",
+                "post_metrics_metrics_window_check": "CHECK ((metrics_window = ANY (ARRAY['24h'::text, '3d'::text, '7d'::text, '28d'::text])))",
                 "post_metrics_analytics_status_check": "CHECK ((analytics_status = ANY (ARRAY['ok'::text, 'scope_missing'::text, 'not_owned'::text, 'no_data'::text])))",
                 "post_metrics_post_id_provider_external_id_metrics_window_key": "UNIQUE (post_id, provider, external_id, metrics_window)"
             }
@@ -638,6 +644,36 @@
                 {
                     "name": "subscription_status",
                     "type": "text",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "activity_hook_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "metrics_alarm_fired_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "metrics_alarm_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "metrics_alarm_version",
+                    "type": "bigint",
+                    "default": "0",
+                    "notNull": true
+                },
+                {
+                    "name": "metrics_alarm_set_at",
+                    "type": "timestamp with time zone",
                     "default": null,
                     "notNull": false
                 }
@@ -1241,6 +1277,30 @@
                     "type": "uuid",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "dispatch_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "dispatch_version",
+                    "type": "bigint",
+                    "default": "0",
+                    "notNull": true
+                },
+                {
+                    "name": "dispatch_set_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "dispatch_hops",
+                    "type": "integer",
+                    "default": "0",
+                    "notNull": true
                 }
             ],
             "policies": {
@@ -1635,7 +1695,7 @@
             "constraints": {
                 "post_metrics_done_pkey": "PRIMARY KEY (post_id, metrics_window)",
                 "post_metrics_done_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
-                "post_metrics_done_metrics_window_check": "CHECK ((metrics_window = ANY (ARRAY['24h'::text, '7d'::text, '28d'::text])))"
+                "post_metrics_done_metrics_window_check": "CHECK ((metrics_window = ANY (ARRAY['24h'::text, '3d'::text, '7d'::text, '28d'::text])))"
             }
         },
         "user_tool_configs": {
@@ -1825,6 +1885,141 @@
             },
             "constraints": {
                 "owner_alert_notices_pkey": "PRIMARY KEY (user_id, dedup_key)"
+            }
+        },
+        "post_metrics_latest": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "id",
+                    "type": "uuid",
+                    "default": "gen_random_uuid()",
+                    "notNull": true
+                },
+                {
+                    "name": "post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "user_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "provider",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "account_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "external_id",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "views",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "likes",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "comments",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "saves",
+                    "type": "bigint",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "fetched_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "refresh_claimed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "daily_series",
+                    "type": "jsonb",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "series_fetched_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "series_claimed_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": false
+                }
+            ],
+            "policies": {
+                "post_metrics_latest_select_own": {
+                    "cmd": "r",
+                    "qual": "(auth.uid() = user_id)",
+                    "withCheck": null
+                }
+            },
+            "constraints": {
+                "post_metrics_latest_pkey": "PRIMARY KEY (id)",
+                "post_metrics_latest_post_id_fkey": "FOREIGN KEY (post_id) REFERENCES scheduled_posts(id) ON DELETE CASCADE",
+                "post_metrics_latest_post_id_provider_external_id_key": "UNIQUE (post_id, provider, external_id)"
+            }
+        },
+        "rate_limit_counters": {
+            "rls": true,
+            "columns": [
+                {
+                    "name": "key",
+                    "type": "text",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "count",
+                    "type": "integer",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "window_ends_at",
+                    "type": "timestamp with time zone",
+                    "default": null,
+                    "notNull": true
+                }
+            ],
+            "policies": {
+            },
+            "constraints": {
+                "rate_limit_counters_pkey": "PRIMARY KEY (key)"
             }
         },
         "test_deploy_supabase": {

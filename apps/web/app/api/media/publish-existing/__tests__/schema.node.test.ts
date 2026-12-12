@@ -1,10 +1,9 @@
 import { describe, it, expect } from 'vitest';
 
 import {
-  IMAGE_MAX_BYTES,
+  INLINE_IMAGE_RETIRED_MESSAGE,
   imageProvidersIssue,
   checkPublishExistingSemantics,
-  decodeImageMedia,
   parsePublishExistingBody,
 } from '../schema';
 
@@ -23,11 +22,6 @@ const ASAP_BODY = {
   privacyStatus: 'public',
   firstComment: 'Link in bio',
 };
-
-const JPEG_BYTES = Buffer.from([
-  0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10, 0x4a, 0x46, 0x49, 0x46, 0x00, 0x01, 0x02, 0x03, 0x04, 0x05,
-]);
-const JPEG_BASE64 = JPEG_BYTES.toString('base64');
 
 function scheduledBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -183,64 +177,6 @@ describe('checkPublishExistingSemantics', () => {
     }
   });
 
-  it('rejects an image for a video-only network, naming it', () => {
-    const parsed = parsePublishExistingBody({
-      personaId: PERSONA_ID,
-      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
-      title: 'Sunset photo',
-      description: 'Edited photo, straight to the feed.',
-      publishing: { mode: 'asap', providers: ['rumble'], accounts: { rumble: ['rb-1'] } },
-    });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) {
-      const checked = checkPublishExistingSemantics(parsed.value);
-      expect(checked.ok).toBe(false);
-      if (!checked.ok) {
-        expect(checked.issues[0]?.field).toBe('publishing.providers');
-        expect(checked.issues[0]?.message).toBe(
-          'Images can be published to instagram, bluesky, linkedin, threads, facebook, pinterest, telegram only; rumble takes video.',
-        );
-      }
-    }
-  });
-
-  it('refuses an image for YouTube, which takes video only', () => {
-    const parsed = parsePublishExistingBody({
-      personaId: PERSONA_ID,
-      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
-      title: 'Sunset photo',
-      description: 'Edited photo, straight to the feed.',
-      publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-      tags: ['sunset'],
-      privacyStatus: 'public',
-      firstComment: 'Link in bio',
-    });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) {
-      const checked = checkPublishExistingSemantics(parsed.value);
-      expect(checked.ok).toBe(false);
-      if (!checked.ok) expect(checked.issues[0]?.message).toContain('youtube takes video');
-    }
-  });
-
-  it('accepts an image for every image network at once', () => {
-    const parsed = parsePublishExistingBody({
-      personaId: PERSONA_ID,
-      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
-      title: 'Sunset photo',
-      description: 'Edited photo, straight to the feed.',
-      publishing: {
-        mode: 'asap',
-        providers: ['instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'pinterest'],
-        accounts: { instagram: ['ig-1'], bluesky: ['did:plc:a'], linkedin: ['li-1'], threads: ['th-1'], facebook: ['fb-1'], pinterest: ['pi-1'] },
-        pinterestBoardId: '123',
-      },
-      firstComment: 'Link in bio',
-    });
-    expect(parsed.ok).toBe(true);
-    if (parsed.ok) expect(checkPublishExistingSemantics(parsed.value)).toMatchObject({ ok: true });
-  });
-
   it('imageProvidersIssue names every video-only network', () => {
     expect(imageProvidersIssue(['instagram', 'rumble', '3speak'])?.message).toContain('rumble, 3speak take video');
     expect(imageProvidersIssue(['youtube'])?.message).toContain('youtube takes video');
@@ -289,35 +225,17 @@ describe('checkPublishExistingSemantics', () => {
   });
 });
 
-describe('decodeImageMedia', () => {
-  it('decodes a JPEG whose magic bytes match the declared type', () => {
-    const decoded = decodeImageMedia({ imageData: JPEG_BASE64, contentType: 'image/jpeg' });
-    expect(decoded.ok).toBe(true);
-    if (decoded.ok) {
-      expect(decoded.value.contentType).toBe('image/jpeg');
-      expect(decoded.value.buffer.equals(JPEG_BYTES)).toBe(true);
+describe('inline images', () => {
+  it('refuses media.kind image and names the signed upload flow', () => {
+    const parsed = parsePublishExistingBody({
+      ...ASAP_BODY,
+      media: { kind: 'image', imageData: 'AAAA', contentType: 'image/jpeg' },
+    });
+    expect(parsed.ok).toBe(false);
+    if (!parsed.ok) {
+      expect(parsed.issues).toEqual([{ ...parsed.issues[0], field: 'media.kind', message: INLINE_IMAGE_RETIRED_MESSAGE }]);
+      expect(INLINE_IMAGE_RETIRED_MESSAGE).toContain('POST /api/videos/upload-url');
     }
-  });
-
-  it('rejects bytes whose magic type differs from the declared type', () => {
-    const decoded = decodeImageMedia({ imageData: JPEG_BASE64, contentType: 'image/png' });
-    expect(decoded.ok).toBe(false);
-    if (!decoded.ok) expect(decoded.issues[0]?.field).toBe('media.imageData');
-  });
-
-  it('rejects malformed base64', () => {
-    const decoded = decodeImageMedia({ imageData: '!!!not-base64!!!', contentType: 'image/jpeg' });
-    expect(decoded.ok).toBe(false);
-  });
-
-  it('rejects an image over the 8 MB inline limit', () => {
-    const big = Buffer.alloc(IMAGE_MAX_BYTES + 1, 0xff);
-    big[0] = 0xff;
-    big[1] = 0xd8;
-    big[2] = 0xff;
-    const decoded = decodeImageMedia({ imageData: big.toString('base64'), contentType: 'image/jpeg' });
-    expect(decoded.ok).toBe(false);
-    if (!decoded.ok) expect(decoded.issues[0]?.message).toContain('8 MB');
   });
 });
 
@@ -471,18 +389,6 @@ describe('scriptId', () => {
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.issues[0]).toMatchObject({ field: 'scriptId' });
   });
-
-  it('rejects a script for an image post, which has no video from a script', () => {
-    const result = checked({
-      ...ASAP_BODY,
-      personaId: PERSONA_ID,
-      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
-      publishing: { mode: 'asap', providers: ['instagram'], accounts: { instagram: ['ig-1'] } },
-      scriptId: SCRIPT_ID,
-    });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.issues).toContainEqual(expect.objectContaining({ field: 'scriptId' }));
-  });
 });
 
 describe('thumbnailUploadId', () => {
@@ -523,18 +429,6 @@ describe('thumbnailUploadId', () => {
       expect(result.issues).toContainEqual(expect.objectContaining({ field: 'thumbnailUploadId' }));
       expect(JSON.stringify(result.issues)).toContain('only applies to YouTube');
     }
-  });
-
-  it('rejects a thumbnail for an image post, which has no video to dress', () => {
-    const result = checked({
-      ...ASAP_BODY,
-      personaId: PERSONA_ID,
-      media: { kind: 'image', imageData: JPEG_BASE64, contentType: 'image/jpeg' },
-      publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
-      thumbnailUploadId: THUMBNAIL_ID,
-    });
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(JSON.stringify(result.issues)).toContain('needs a video');
   });
 
   it('rejects a thumbnail that is the video upload itself', () => {

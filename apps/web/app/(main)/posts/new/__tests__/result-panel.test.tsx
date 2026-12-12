@@ -126,6 +126,22 @@ describe('ResultPanel', () => {
     expect(screen.queryByText('composer.resultReplayed')).not.toBeInTheDocument();
   });
 
+  it('renders a queued publish with a link to its post and no per-account results', () => {
+    const { onAgain } = renderPanel({
+      mode: 'queued',
+      replayed: true,
+      slot: { id: 'slot-7', slotAt: '2026-12-02T20:00:00Z', status: 'ready' },
+      similarPost: null,
+    });
+    expect(screen.getByText('composer.successQueuedTitle')).toBeInTheDocument();
+    expect(screen.getByText('composer.successQueuedBody')).toBeInTheDocument();
+    expect(screen.getByText('composer.resultReplayed')).toBeInTheDocument();
+    expect(screen.queryByText('composer.resultOk')).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'composer.successViewPost' })).toHaveAttribute('href', '/posts/slot-7');
+    fireEvent.click(screen.getByRole('button', { name: 'composer.successAgain' }));
+    expect(onAgain).toHaveBeenCalledTimes(1);
+  });
+
   it('renders the partial title when any publish failed', () => {
     renderPanel({ ...ASAP, success: false, replayed: true });
     expect(screen.getByText('composer.successPartialTitle')).toBeInTheDocument();

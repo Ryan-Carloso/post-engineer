@@ -5,7 +5,7 @@ vi.mock('@/lib/session-expiry', () => ({ notifyIfSessionExpired: vi.fn() }));
 import { fetchPromptComparison } from '../comparison-query';
 import { notifyIfSessionExpired } from '@/lib/session-expiry';
 
-const BODY = { success: true, window: '24h', truncated: false, accounts: [] };
+const BODY = { success: true, window: '3d', truncated: false, accounts: [] };
 
 function stubFetch(response: Response | Error): ReturnType<typeof vi.fn> {
   const fetchMock = vi.fn(async () => {
@@ -23,8 +23,8 @@ afterEach(() => {
 describe('fetchPromptComparison', () => {
   it('asks for the window and returns the parsed comparison', async () => {
     const fetchMock = stubFetch(Response.json(BODY));
-    expect(await fetchPromptComparison('24h', 'p-1')).toEqual(BODY);
-    expect(fetchMock).toHaveBeenCalledWith('/api/experiments?window=24h&personaId=p-1');
+    expect(await fetchPromptComparison('3d', 'p-1')).toEqual(BODY);
+    expect(fetchMock).toHaveBeenCalledWith('/api/experiments?window=3d&personaId=p-1');
     expect(notifyIfSessionExpired).toHaveBeenCalled();
   });
 

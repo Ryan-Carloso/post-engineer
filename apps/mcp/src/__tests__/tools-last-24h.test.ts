@@ -150,6 +150,6 @@ describe('handleGetLast24hMetrics', () => {
     const request = vi.fn().mockRejectedValue(new Error('Failed to load metrics.'));
     const result = await handleGetLast24hMetrics(fakeClient(request), {});
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toBe('Error getting last 24 hours metrics: Failed to load metrics.');
+    expect(textOf(result)).toBe('Error getting the last YouTube day metrics: Failed to load metrics.');
   });
 });

@@ -77,10 +77,36 @@ function withOriginTags(properties?: Record<string, unknown>): Record<string, un
   return { ...properties, source: TELEMETRY_SOURCE, environment: getTelemetryEnvironment() };
 }
 
+type FlushScheduler = (task: () => Promise<void>) => Promise<void>;
+
+const FLUSH_SCHEDULER_KEY = Symbol.for('post-engineer.posthog-flush-scheduler');
+
+export function setPostHogFlushScheduler(scheduler: FlushScheduler): void {
+  (globalThis as Record<symbol, unknown>)[FLUSH_SCHEDULER_KEY] = scheduler;
+}
+
+function flushScheduler(): FlushScheduler | null {
+  const scheduler = (globalThis as Record<symbol, unknown>)[FLUSH_SCHEDULER_KEY];
+  return typeof scheduler === 'function' ? (scheduler as FlushScheduler) : null;
+}
+
+function flushSoon(sdk: PostHogNodeClient): void {
+  const task = () =>
+    sdk.flush().catch((error: unknown) => {
+      warnOnce(`[posthog] flush failed: ${error instanceof Error ? error.message : String(error)}`);
+    });
+  const scheduler = flushScheduler();
+  if (scheduler === null) {
+    void task();
+    return;
+  }
+  void scheduler(task);
+}
+
 function toClient(sdk: PostHogNodeClient): ServerPostHogClient {
   const captureAndFlush = (send: () => void): void => {
     send();
-    void sdk.flush().catch(() => {});
+    flushSoon(sdk);
   };
   return {
     capture: (event, properties) => {

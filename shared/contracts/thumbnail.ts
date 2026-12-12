@@ -5,7 +5,7 @@ export type YoutubeThumbnailContentType = (typeof YOUTUBE_THUMBNAIL_CONTENT_TYPE
 
 export const THUMBNAIL_FIELD = 'thumbnail';
 
-export const THUMBNAIL_WARNING_CODES = ['THUMBNAIL_FAILED', 'THUMBNAIL_CHANNEL_UNVERIFIED'] as const;
+const THUMBNAIL_WARNING_CODES = ['THUMBNAIL_FAILED', 'THUMBNAIL_CHANNEL_UNVERIFIED'] as const;
 export type ThumbnailWarningCode = (typeof THUMBNAIL_WARNING_CODES)[number];
 
 export function isThumbnailWarningCode(value: unknown): value is ThumbnailWarningCode {

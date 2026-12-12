@@ -21,10 +21,13 @@ import {
 import { isPersonaAllowed, type ApprovalMode } from '@/lib/api-keys';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
-import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { videoApprovalPatch } from '@/lib/pipeline-video-approval';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { mapWithConcurrency } from '@/lib/concurrency';
 import {
   accountsProviders,
@@ -203,6 +206,7 @@ export async function createPipelinePost(
     if (removed.error) logger.error('[pipeline] schedule cleanup failed', removed.error);
     return fail({ status: 500, error: 'Failed to create the pipeline post.' });
   }
+  await syncSlotDispatch(String(postInsert.data.id));
   return {
     ok: true,
     value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null, null),
@@ -239,6 +243,32 @@ async function scheduledPatch(
   return { ok: true, value: { status: requiresApproval ? 'awaiting_approval' : 'ready', slot_at: when.value } };
 }
 
+function textMovePatch(
+  move: StatusMove,
+): { ok: true; patch: Record<string, unknown> } | { ok: false; failure: PipelineFailure } {
+  const patch: Record<string, unknown> = {};
+  if (move.status === 'script_awaiting_approval') {
+    const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
+    if (!script.ok || script.value === null) return { ok: false, failure: { status: 400, error: script.ok ? 'script is required.' : script.error } };
+    patch.script = script.value;
+  }
+  if (move.status === 'prompt_failed') {
+    const message = boundedText(move.error, PIPELINE_ERROR_MAX, 'error', true);
+    if (!message.ok || message.value === null) return { ok: false, failure: { status: 400, error: message.ok ? 'error is required.' : message.error } };
+    patch.pipeline_error = message.value;
+  }
+  if (move.status === 'prompt') {
+    patch.pipeline_error = null;
+    patch.rejected_reason = null;
+  }
+  if (move.status === 'rejected') {
+    const reason = boundedText(move.reason, PIPELINE_REASON_MAX, 'reason', false);
+    if (!reason.ok) return { ok: false, failure: { status: 400, error: reason.error } };
+    patch.rejected_reason = reason.value;
+  }
+  return { ok: true, patch };
+}
+
 export async function updatePipelinePost(
   supabase: SupabaseClient,
   caller: PipelineCaller,
@@ -257,38 +287,18 @@ export async function updatePipelinePost(
   if (personaId === null) return fail({ status: 409, error: 'The pipeline post has no persona.' });
   const denied = assertPersonaAccess(caller, personaId);
   if (denied) return fail(denied);
-  const patch: Record<string, unknown> = { pipeline_status: move.status, updated_at: new Date().toISOString(), updated_by_api_key_id: caller.isApiKey ? caller.keyId : null };
-  if (move.status === 'script_awaiting_approval') {
-    const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
-    if (!script.ok || script.value === null) return fail({ status: 400, error: script.ok ? 'script is required.' : script.error });
-    patch.script = script.value;
-  }
-  if (move.status === 'prompt_failed') {
-    const message = boundedText(move.error, PIPELINE_ERROR_MAX, 'error', true);
-    if (!message.ok || message.value === null) return fail({ status: 400, error: message.ok ? 'error is required.' : message.error });
-    patch.pipeline_error = message.value;
-  }
-  if (move.status === 'prompt') {
-    patch.pipeline_error = null;
-    patch.rejected_reason = null;
-  }
-  if (move.status === 'rejected') {
-    const reason = boundedText(move.reason, PIPELINE_REASON_MAX, 'reason', false);
-    if (!reason.ok) return fail({ status: 400, error: reason.error });
-    patch.rejected_reason = reason.value;
-  }
+  const text = textMovePatch(move);
+  if (!text.ok) return fail(text.failure);
+  const patch: Record<string, unknown> = {
+    pipeline_status: move.status,
+    updated_at: new Date().toISOString(),
+    updated_by_api_key_id: caller.isApiKey ? caller.keyId : null,
+    ...text.patch,
+  };
   if (move.status === 'video_awaiting_approval') {
-    if (typeof move.uploadId !== 'string' || move.uploadId.trim() === '') {
-      return fail({ status: 400, error: 'uploadId is required.' });
-    }
-    const media = await readyUpload(supabase, caller.userId, move.uploadId.trim());
+    const media = await videoApprovalPatch(supabase, caller.userId, move.uploadId, move.thumbnailUploadId);
     if (!media.ok) return media;
-    patch.media_kind = 'upload';
-    patch.media_ref = media.value.id;
-    patch.media_content_type = media.value.contentType;
-    const thumbnail = await readyThumbnailUpload(supabase, caller.userId, move.thumbnailUploadId);
-    if (!thumbnail.ok) return fail(thumbnail.failure);
-    patch.thumbnail_upload_id = thumbnail.uploadId;
+    Object.assign(patch, media.value);
   }
   if (move.status === 'scheduled') {
     const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, caller.approvalMode === 'approval');
@@ -309,34 +319,14 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
+  if (patch.status !== undefined) {
+    if (patch.status === 'ready') await seedNativeSlot(updatedRow.id);
+    await syncSlotDispatch(updatedRow.id);
+  }
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;
   return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null, thumbnailUrl) };
-}
-
-async function readyUpload(
-  supabase: SupabaseClient,
-  userId: string,
-  uploadId: string,
-): Promise<PipelineResult<{ id: string; contentType: string | null }>> {
-  const { data, error } = await supabase
-    .from('video_uploads')
-    .select('id, status, detected_content_type, declared_content_type')
-    .eq('id', uploadId)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) {
-    logger.error('[pipeline] upload lookup failed', error);
-    return fail({ status: 500, error: 'Failed to update the pipeline post.' });
-  }
-  if (!data || data.status !== 'ready') return fail({ status: 404, error: 'Upload not found.' });
-  const contentType = typeof data.detected_content_type === 'string'
-    ? data.detected_content_type
-    : typeof data.declared_content_type === 'string'
-      ? data.declared_content_type
-      : null;
-  return { ok: true, value: { id: data.id as string, contentType } };
 }
 
 async function loadOwned(
