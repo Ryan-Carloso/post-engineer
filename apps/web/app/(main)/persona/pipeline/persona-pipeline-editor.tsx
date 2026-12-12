@@ -27,6 +27,7 @@ const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
   generate: 'personaPipeline.roleGenerator',
   review: 'personaPipeline.roleReviewer',
   edit: 'personaPipeline.roleEditor',
+  custom: 'personaPipeline.roleRunner',
   schedule: 'personaPipeline.rolePublisher',
 };
 
@@ -37,6 +38,7 @@ const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
   dangling_edge: 'personaPipeline.issueDangling',
   forward_cycle: 'personaPipeline.issueForwardCycle',
   unbounded_cycle: 'personaPipeline.issueUnbounded',
+  custom_label: 'personaPipeline.issueCustomLabel',
   parallel_branch: 'personaPipeline.issueParallel',
   reject_target: 'personaPipeline.issueReject',
   unreachable: 'personaPipeline.issueUnreachable',

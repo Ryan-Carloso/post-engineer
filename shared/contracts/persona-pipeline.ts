@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 
-export const PIPELINE_NODE_TYPES = ['ideas', 'script', 'generate', 'review', 'edit', 'human_approval', 'schedule'] as const;
+export const PIPELINE_NODE_TYPES = [
+  'ideas',
+  'script',
+  'generate',
+  'review',
+  'edit',
+  'custom',
+  'human_approval',
+  'schedule',
+] as const;
 const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
 export const PIPELINE_DEFAULT_MAX_LOOPS = 3;
@@ -11,6 +20,10 @@ const PIPELINE_MAX_NODES = 24;
 const PIPELINE_MAX_EDGES = 48;
 const PIPELINE_BOT_ROLE_MAX = 40;
 const PIPELINE_TOOL_MAX = 40;
+export const PIPELINE_LABEL_MAX = 60;
+export const PIPELINE_INSTRUCTIONS_MAX = 2000;
+const PIPELINE_ROUTINE_COUNT_MAX = 100;
+const ROUTINE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 export const PIPELINE_OUTPUT_MAX = 20000;
 export const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
@@ -26,7 +39,8 @@ export type PipelineGraphIssue =
   | 'unbounded_cycle'
   | 'parallel_branch'
   | 'reject_target'
-  | 'unreachable';
+  | 'unreachable'
+  | 'custom_label';
 
 const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -49,6 +63,15 @@ const nodeId = z.string().regex(NODE_ID, 'must be a short id');
 
 const finiteCoordinate = z.number().finite().min(-20000).max(20000);
 
+const PipelineRoutineSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('queue') }),
+  z.strictObject({
+    kind: z.literal('daily'),
+    at: z.string().regex(ROUTINE_TIME, 'must be HH:MM'),
+    count: z.number().int().min(1).max(PIPELINE_ROUTINE_COUNT_MAX).optional(),
+  }),
+]);
+
 const PipelineNodeConfigSchema = z.strictObject({
   botRole: plainText(1, PIPELINE_BOT_ROLE_MAX),
   tool: plainText(0, PIPELINE_TOOL_MAX),
@@ -56,6 +79,9 @@ const PipelineNodeConfigSchema = z.strictObject({
   captions: z.boolean(),
   rejectTargetId: nodeId.optional(),
   maxLoops: z.number().int().min(1).max(20).optional(),
+  label: plainText(1, PIPELINE_LABEL_MAX).optional(),
+  instructions: plainText(0, PIPELINE_INSTRUCTIONS_MAX).optional(),
+  routine: PipelineRoutineSchema.optional(),
 });
 
 export const PipelineNodeSchema = z.strictObject({
@@ -84,6 +110,7 @@ export const PipelineOutputSchema = z.strictObject({
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
 
 type PipelineNodeConfig = z.infer<typeof PipelineNodeConfigSchema>;
+export type PipelineRoutine = z.infer<typeof PipelineRoutineSchema>;
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
 type PipelineEdge = z.infer<typeof PipelineEdgeSchema>;
 export type PersonaPipelineGraph = z.infer<typeof PersonaPipelineGraphSchema>;
@@ -193,6 +220,7 @@ function structuralIssue(graph: PersonaPipelineGraph): PipelineGraphIssue | null
   const nodeIds = graph.nodes.map((node) => node.id);
   if (new Set(nodeIds).size !== nodeIds.length) return 'invalid';
   if (new Set(graph.edges.map((edge) => edge.id)).size !== graph.edges.length) return 'invalid';
+  if (graph.nodes.some((node) => node.type === 'custom' && node.config.label === undefined)) return 'custom_label';
   const known = new Set(nodeIds);
   for (const edge of graph.edges) {
     if (!known.has(edge.source) || !known.has(edge.target) || edge.source === edge.target) return 'dangling_edge';
@@ -295,6 +323,7 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
     node('ideas', 'ideas', 0, 40, 'Ideator'),
     node('approve-idea', 'human_approval', 280, 40, 'Human'),
     node('generate', 'generate', 560, 40, 'Generator'),
+    node('review', 'review', 840, 40, 'Reviewer'),
     node('edit', 'edit', 40, 220, 'Editor', { captions: true }),
     node('approve-cut', 'human_approval', 320, 220, 'Human', { rejectTargetId: 'edit', maxLoops: PIPELINE_DEFAULT_MAX_LOOPS }),
     node('schedule', 'schedule', 600, 220, 'Publisher'),
@@ -302,7 +331,8 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
   const edges = [
     forward('ideas', 'approve-idea'),
     forward('approve-idea', 'generate'),
-    forward('generate', 'edit'),
+    forward('generate', 'review'),
+    forward('review', 'edit'),
     forward('edit', 'approve-cut'),
     forward('approve-cut', 'schedule'),
     { id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' as const },
