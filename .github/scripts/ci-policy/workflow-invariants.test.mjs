@@ -53,6 +53,24 @@ function jobNames(text) {
   return lines.slice(jobsAt + 1).filter((line) => /^ {2}[\w-]+:$/.test(line)).map((line) => line.trim().slice(0, -1));
 }
 
+function triggers(text) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => line === 'on:');
+  const found = [];
+  for (let index = start + 1; index < lines.length; index += 1) {
+    if (lines[index].trim().length === 0) continue;
+    if (indentOf(lines[index]) === 0) break;
+    const match = /^ {2}([\w-]+):?$/.exec(lines[index]);
+    if (match) found.push(match[1]);
+  }
+  return found;
+}
+
+function checkName(text, job) {
+  const explicit = /^ {4}name: (.+)$/m.exec(jobBlock(text, job));
+  return explicit === null ? job : explicit[1].trim();
+}
+
 const ci = workflows.find((workflow) => workflow.file === 'ci.yml').text;
 
 describe('workflow hygiene', () => {
@@ -141,6 +159,23 @@ describe('workflow hygiene', () => {
     }
     assert.deepEqual(risky, []);
   });
+
+  it('gives every job a check name no other workflow uses', () => {
+    const owners = new Map();
+    for (const { file, text } of workflows) {
+      const workflowTriggers = triggers(text);
+      if (workflowTriggers.length === 1 && workflowTriggers[0] === 'workflow_call') continue;
+      for (const job of jobNames(text)) {
+        const name = checkName(text, job);
+        if (!owners.has(name)) owners.set(name, []);
+        owners.get(name).push(`${file}: ${job}`);
+      }
+    }
+    const shared = [...owners]
+      .filter(([, where]) => where.length > 1)
+      .map(([name, where]) => `${name} <- ${where.join(', ')}`);
+    assert.deepEqual(shared, [], 'a ruleset cannot require two workflows that report the same check name');
+  });
 });
 
 describe('path-based job gating in ci.yml', () => {
@@ -214,6 +249,21 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(!block.includes('issues: write'), 'PR body edits need pull-requests: write; issues: write returns 403');
     assert.ok(!block.includes('ref:'), 'the publisher must check out the default branch, never PR code');
     assert.match(block, /node \.github\/scripts\/cypress-ui-screenshots\/comment\.mjs/);
+  });
+
+  it('uploads cypress coverage from the job the UI coverage gate waits for', () => {
+    const cypress = jobBlock(ci, 'cypress');
+    const upload = /- name: Upload Cypress coverage for UI gates\n([\s\S]*?)(?=\n {6}- name:|\s*$)/.exec(cypress);
+    assert.notEqual(upload, null, 'the cypress job must upload coverage for the UI gates');
+    assert.ok(upload[1].includes('if: always()'), 'a failed cypress run must still upload its coverage');
+    assert.ok(upload[1].includes('name: coverage-cypress'), 'the cypress job must upload coverage-cypress');
+    assert.ok(upload[1].includes('path: apps/web/coverage/lcov.info'), 'the upload must carry the cypress lcov report');
+    const publisher = workflows.find((workflow) => workflow.file === 'cypress-screenshots.yml');
+    assert.notEqual(publisher, undefined, 'cypress-screenshots.yml workflow missing');
+    assert.ok(!jobBlock(publisher.text, 'publish-cypress-screenshots').includes('coverage-cypress'), 'the publisher runs after CI completes, so the gate cannot wait for it');
+    const gate = jobBlock(ci, 'ui-coverage-gates');
+    assert.match(gate, /needs: \[[^\]]*\bcypress\b[^\]]*\]/, 'the gate must wait for the job that uploads coverage-cypress');
+    assert.ok(gate.includes('-n coverage-cypress'), 'the gate must download coverage-cypress');
   });
 
   it('carries forward the codecov flag of every path-gated job so a skipped upload is not a coverage drop', () => {

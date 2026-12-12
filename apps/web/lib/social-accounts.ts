@@ -185,16 +185,18 @@ export async function getEncryptedTokensByIds(
   supabase: SupabaseClient<Database>,
   userId: string,
   accountIds: readonly string[],
+  signal?: AbortSignal,
 ): Promise<Map<string, string>> {
   const ids = [...new Set(accountIds)];
   const tokensById = new Map<string, string>();
   for (let start = 0; start < ids.length; start += TOKEN_BATCH_SIZE) {
     const batch = ids.slice(start, start + TOKEN_BATCH_SIZE);
-    const { data, error } = await supabase
+    const query = supabase
       .from('social_accounts')
       .select('id, encrypted_tokens')
       .eq('user_id', userId)
       .in('id', batch);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
     if (error) {
       throw new Error(`Failed to list social account tokens: ${error.message}`);

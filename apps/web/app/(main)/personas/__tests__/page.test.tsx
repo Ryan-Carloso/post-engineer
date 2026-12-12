@@ -66,7 +66,19 @@ beforeEach(() => {
 });
 
 describe('app/(main)/personas/page — PersonasPage', () => {
+  it('shows the captured skeleton while the list is loading', () => {
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: true } as never);
+    const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
+    expect(container.querySelector('[data-boneyard="personas"]')).toHaveAttribute('aria-busy', 'true');
+  });
 
+  it('does not show the empty state before the list has delivered data', () => {
+    vi.mocked(usePersonaListQuery).mockReturnValue({ data: undefined, isLoading: false } as never);
+    const { container } = render(<PersonasPage />, { wrapper: createWrapper() });
+
+    expect(container.querySelector('[data-boneyard="personas"]')).toHaveAttribute('aria-busy', 'true');
+    expect(screen.queryByText('personas.emptyTitle')).toBeNull();
+  });
 
   it('shows recovery UI when the list fails', () => {
     vi.mocked(usePersonaListQuery).mockReturnValue({

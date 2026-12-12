@@ -93,6 +93,7 @@ function mockSupabase(
     bindingsError?: { message: string } | null;
     bindings?: typeof BINDING_ROWS;
     signErrorPaths?: string[];
+    signThrowPaths?: string[];
     signEmptyUrlPaths?: string[];
     signNullDataPaths?: string[];
     isApiKey?: boolean;
@@ -152,6 +153,9 @@ function mockSupabase(
           signed.push(path);
           if (overrides.signErrorPaths?.includes(path)) {
             return { data: { signedUrl: 'https://bad.example/signed' }, error: { message: 'sign failed' } };
+          }
+          if (overrides.signThrowPaths?.includes(path)) {
+            throw new Error('signed url transport failed');
           }
           if (overrides.signEmptyUrlPaths?.includes(path)) {
             return { data: { signedUrl: '' }, error: null };
@@ -319,6 +323,25 @@ describe('GET /api/persona/list', () => {
     expect(call?.[1]).toMatchObject({ message: 'sign failed' });
   });
 
+  it('swallows a thrown signing failure without an unhandled rejection', async () => {
+    const errorSpy = vi.spyOn(logger, 'error');
+    mockSupabase({ signThrowPaths: [`${USER_ID}/foto.png`] });
+    const leaked = vi.fn();
+    process.on('unhandledRejection', leaked);
+    try {
+      const res = await GET(new Request('http://localhost:3434/api/persona/list'));
+      const body = (await res.json()) as { personas: Array<{ photoUrl?: string }> };
+
+      expect(res.status).toBe(200);
+      expect(body.personas[0].photoUrl).toBeUndefined();
+      expect(errorSpy.mock.calls.some((call) => String(call[0]).includes('photo sign failed'))).toBe(true);
+      await new Promise((resolve) => setTimeout(resolve, 25));
+      expect(leaked).not.toHaveBeenCalled();
+    } finally {
+      process.off('unhandledRejection', leaked);
+    }
+  });
+
   it('logs an Error cause when createSignedUrl returns no signedUrl and no error', async () => {
     const errorSpy = vi.spyOn(logger, 'error');
     mockSupabase({ signEmptyUrlPaths: [`${USER_ID}/foto.png`] });
@@ -329,6 +352,102 @@ describe('GET /api/persona/list', () => {
     const call = errorSpy.mock.calls.find((c) => String(c[0]).includes('photo sign failed'));
     expect(call?.[1]).toBeInstanceOf(Error);
     expect((call?.[1] as Error).message).toBe('no url');
+  });
+
+  it('signs a photo_path shared by multiple personas only once', async () => {
+    const sharedPath = `${USER_ID}/shared.png`;
+    const { signed } = mockSupabase({
+      personas: [
+        {
+          id: 'p-1',
+          name: 'Ana',
+          photo_path: sharedPath,
+          avatar_url: null,
+          created_at: '2026-08-29T00:00:00Z',
+        },
+        {
+          id: 'p-2',
+          name: 'Robo',
+          photo_path: sharedPath,
+          avatar_url: null,
+          created_at: '2026-08-29T01:00:00Z',
+        },
+      ],
+      bindings: [],
+    });
+
+    const res = await GET(new Request('http://localhost:3434/api/persona/list'));
+    const body = (await res.json()) as { personas: Array<{ photoUrl?: string }> };
+
+    expect(res.status).toBe(200);
+    expect(signed).toEqual([sharedPath]);
+    expect(body.personas.map((p) => p.photoUrl)).toEqual([
+      `https://supabase.test/signed/${sharedPath}`,
+      `https://supabase.test/signed/${sharedPath}`,
+    ]);
+  });
+
+  it('starts photo signing before the bindings query resolves', async () => {
+    mockAuth();
+    const events: string[] = [];
+    let releaseBindings: () => void = () => undefined;
+    const bindingsGate = new Promise<void>((resolve) => {
+      releaseBindings = resolve;
+    });
+    const photoPath = `${USER_ID}/foto.png`;
+    const client = {
+      from: vi.fn((table: string) => {
+        if (table === 'persona_default_accounts') {
+          return {
+            select: vi.fn(() => ({
+              in: vi.fn(async () => {
+                await bindingsGate;
+                events.push('bindings');
+                return { data: [], error: null };
+              }),
+            })),
+          };
+        }
+        return {
+          select: vi.fn(() => ({
+            eq: vi.fn(() => ({
+              order: vi.fn(async () => ({
+                data: [
+                  {
+                    id: 'p-1',
+                    name: 'Ana',
+                    photo_path: photoPath,
+                    avatar_url: null,
+                    created_at: '2026-08-29T00:00:00Z',
+                  },
+                ],
+                error: null,
+              })),
+            })),
+          })),
+        };
+      }),
+      storage: {
+        from: vi.fn(() => ({
+          createSignedUrl: vi.fn(async (path: string) => {
+            events.push('sign');
+            return { data: { signedUrl: `https://supabase.test/signed/${path}` }, error: null };
+          }),
+        })),
+      },
+    };
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const responsePromise = GET(new Request('http://localhost:3434/api/persona/list'));
+    await vi.waitFor(() => {
+      expect(events).toContain('sign');
+    });
+
+    releaseBindings();
+    const res = await responsePromise;
+
+    expect(res.status).toBe(200);
+    expect(events).toEqual(['sign', 'bindings']);
   });
 
 });

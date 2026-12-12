@@ -49,16 +49,23 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .eq('user_id', auth.userId)
     .eq('metrics_window', query.window);
 
-  if (isScopedApiKey(auth)) {
-    const personaIds = auth.personaIds.filter((id) => UUID.test(id));
-    select = personaIds.length > 0
-      ? select.or(`persona_id.in.(${personaIds.join(',')}),persona_id.is.null`)
+  const scopedPersonaIds = isScopedApiKey(auth)
+    ? (auth.personaIds ?? []).filter((id) => UUID.test(id))
+    : null;
+  if (scopedPersonaIds !== null) {
+    select = scopedPersonaIds.length > 0
+      ? select.or(`persona_id.in.(${scopedPersonaIds.join(',')}),persona_id.is.null`)
       : select.is('persona_id', null);
   }
   if (query.personaId === METRICS_NONE) select = select.is('persona_id', null);
   else if (query.personaId !== null) select = select.eq('persona_id', query.personaId);
   if (query.accountId !== null) select = select.eq('account_id', query.accountId);
   if (query.provider !== null) select = select.eq('provider', query.provider);
+
+  const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date(), {
+    personaIds: scopedPersonaIds,
+  });
+  void coveragePromise.catch(() => undefined);
 
   const { data, error } = await select
     .order('collected_at', { ascending: false })
@@ -129,14 +136,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
       ageHours: ageHoursOf(record.age_seconds),
     });
   }
-  const personaIds = isScopedApiKey(auth) ? auth.personaIds.filter((id) => UUID.test(id)) : null;
   let coverage: CoverageItem[] = [];
   let coverageByNetwork: CoverageNetworkTotal[] = [];
   let coverageTruncated = false;
   try {
-    const found = await fetchCoverage(supabase, auth.userId, query, new Date(), {
-      personaIds,
-    });
+    const found = await coveragePromise;
     coverage = found.items;
     coverageByNetwork = found.networks;
     coverageTruncated = found.truncated;
@@ -147,7 +151,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const live = await liveCountsFor(
     supabase,
     auth.userId,
-    { personaId: query.personaId, personaIds },
+    { personaId: query.personaId, personaIds: scopedPersonaIds },
     { provider: query.provider, accountId: query.accountId },
   );
 

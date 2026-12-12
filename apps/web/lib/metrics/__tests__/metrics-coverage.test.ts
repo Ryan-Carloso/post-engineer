@@ -317,7 +317,7 @@ describe('computeCoverage', () => {
   });
 });
 
-function fakeClient(tables: Record<string, { data: unknown; error: unknown }>) {
+function fakeClient(tables: Record<string, { data: unknown; error: unknown; reject?: Error }>) {
   const calls: Array<{ table: string; method: string; args: unknown[] }> = [];
   const from = vi.fn((table: string) => {
     const builder: Record<string, unknown> = {};
@@ -326,7 +326,9 @@ function fakeClient(tables: Record<string, { data: unknown; error: unknown }>) {
     }
     builder.limit = vi.fn(async (...args: unknown[]) => {
       calls.push({ table, method: 'limit', args });
-      return tables[table] ?? { data: [], error: null };
+      const entry = tables[table] ?? { data: [], error: null };
+      if (entry.reject !== undefined) throw entry.reject;
+      return entry;
     });
     return builder;
   });
@@ -487,6 +489,16 @@ describe('fetchCoverage', () => {
     const { client } = fakeClient({
       scheduled_posts: { data: [postRecord()], error: null },
       schedules: { data: null, error: { message: 'boom' } },
+    });
+    await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage schedules lookup failed: boom');
+  });
+
+  it('keeps the schedules error when a later read rejects on transport', async () => {
+    const { client } = fakeClient({
+      scheduled_posts: { data: [postRecord()], error: null },
+      schedules: { data: null, error: { message: 'boom' } },
+      post_metrics_done: { data: [], error: null },
+      post_metrics: { data: null, error: null, reject: new Error('socket hang up') },
     });
     await expect(fetchCoverage(client, 'user-1', query(), NOW)).rejects.toThrow('coverage schedules lookup failed: boom');
   });

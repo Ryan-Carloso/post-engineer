@@ -662,6 +662,82 @@ describe('GET query contracts', () => {
     expect(body.upcoming[0].media_content_type).toBeUndefined();
   });
 
+  it('resolves awaiting upload previews with one batched video_uploads query', async () => {
+    const awaiting = [
+      {
+        id: 'aw-1',
+        slot_at: '2026-09-25T10:00:00Z',
+        status: 'awaiting_approval',
+        title: 'Held 1',
+        schedule_id: 's1',
+        error: null,
+        published_at: null,
+        media_kind: 'upload',
+        media_ref: 'upload-1',
+        media_content_type: 'video/mp4',
+      },
+      {
+        id: 'aw-2',
+        slot_at: '2026-09-26T10:00:00Z',
+        status: 'awaiting_approval',
+        title: 'Held 2',
+        schedule_id: 's1',
+        error: null,
+        published_at: null,
+        media_kind: 'upload',
+        media_ref: 'upload-2',
+        media_content_type: 'video/mp4',
+      },
+      {
+        id: 'aw-3',
+        slot_at: '2026-09-27T10:00:00Z',
+        status: 'awaiting_approval',
+        title: 'Held 3 (duplicate ref)',
+        schedule_id: 's1',
+        error: null,
+        published_at: null,
+        media_kind: 'upload',
+        media_ref: 'upload-1',
+        media_content_type: 'video/mp4',
+      },
+    ];
+    const client = mockPostsClient([], [], [], undefined, awaiting);
+    const uploadsIn = vi.fn(async () => ({
+      data: [
+        { id: 'upload-1', storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: USER_ID, status: 'ready' },
+        { id: 'upload-2', storage_path: 'user-1/direct-uploads/upload-2.mp4', user_id: USER_ID, status: 'ready' },
+      ],
+      error: null,
+    }));
+    const uploadsSelect = vi.fn(() => ({ in: uploadsIn }));
+    const uploadsFrom = vi.fn(() => ({ select: uploadsSelect }));
+    const from = vi.fn((table: string) => (table === 'video_uploads' ? uploadsFrom() : client.from()));
+    const createSignedUrl = vi.fn(async () => ({
+      data: { signedUrl: 'https://example.com/signed.mp4' },
+      error: null,
+    }));
+    const storageFrom = vi.fn(() => ({ createSignedUrl }));
+    const mediaClient = { ...client, from, storage: { from: storageFrom } };
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(mediaClient as never);
+
+    const response = await GET(new Request('https://example.com/api/schedule/status'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(ListPostsResponseSchema.safeParse(body).success).toBe(true);
+    expect(body.upcoming.map((slot: { id: string }) => slot.id)).toEqual(['aw-1', 'aw-2', 'aw-3']);
+    expect(body.upcoming.map((slot: { media: { url: string | null } }) => slot.media.url)).toEqual([
+      'https://example.com/signed.mp4',
+      'https://example.com/signed.mp4',
+      'https://example.com/signed.mp4',
+    ]);
+    expect(uploadsSelect).toHaveBeenCalledTimes(1);
+    expect(uploadsSelect).toHaveBeenCalledWith('id, storage_path, user_id, status');
+    expect(uploadsIn).toHaveBeenCalledTimes(1);
+    expect(uploadsIn).toHaveBeenCalledWith('id', ['upload-1', 'upload-2']);
+    expect(createSignedUrl).toHaveBeenCalledTimes(2);
+  });
+
   it('counts every awaiting_approval slot even when the list is capped', async () => {
     const awaiting = [
       { id: 'aw-1', slot_at: '2026-09-25T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },

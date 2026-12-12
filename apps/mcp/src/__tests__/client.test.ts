@@ -140,6 +140,7 @@ describe('PostEngineerClient', () => {
   it('lists social accounts successfully', async () => {
     const mockAccounts = {
       authenticated: true,
+      refreshPending: false,
       accounts: [
         {
           provider: 'youtube',
@@ -170,6 +171,63 @@ describe('PostEngineerClient', () => {
       })
     );
     expect(result).toEqual(mockAccounts);
+  });
+
+  it('asks for a synchronous refresh when requested', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () =>
+        JSON.stringify({
+          authenticated: true,
+          refreshPending: false,
+          accounts: [
+            {
+              provider: 'youtube',
+              recordId: 'rec-1',
+              channelId: 'chan-1',
+              channelName: 'Refreshed Chan',
+              connectedAt: 1700000000000,
+              lastUsed: 1700000000000,
+            },
+          ],
+          message: 'Accounts retrieved from Supabase',
+        }),
+    });
+
+    const result = await client.listSocialAccounts({ refresh: true });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      `${baseUrl}/api/account?refresh=1`,
+      expect.objectContaining({ method: 'GET' })
+    );
+    expect(result.accounts).toMatchObject([{ channelName: 'Refreshed Chan' }]);
+  });
+
+  it('defaults refreshPending when the web build predates the field', async () => {
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      text: async () => JSON.stringify({
+        authenticated: true,
+        accounts: [
+          {
+            provider: 'youtube',
+            recordId: 'rec-1',
+            channelId: 'chan-1',
+            channelName: 'Chan',
+            connectedAt: 1700000000000,
+            lastUsed: 1700000000000,
+          },
+        ],
+        message: 'Accounts retrieved from Supabase',
+      }),
+    });
+
+    const result = await client.listSocialAccounts();
+
+    expect(result.refreshPending).toBe(false);
+    expect(result.accounts).toHaveLength(1);
   });
 
   it('lists schedules successfully', async () => {
@@ -919,7 +977,7 @@ describe('PostEngineerClient configuration', () => {
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
-      text: async () => JSON.stringify({ authenticated: true, accounts: [{ provider: 'youtube', channelId: 'chan-1' }], message: 'ok' }),
+      text: async () => JSON.stringify({ authenticated: true, refreshPending: false, accounts: [{ provider: 'youtube', channelId: 'chan-1' }], message: 'ok' }),
     });
 
     await expect(new PostEngineerClient({ apiKey: 'k' }).listSocialAccounts()).rejects.toThrow('Malformed response from GET /api/account');

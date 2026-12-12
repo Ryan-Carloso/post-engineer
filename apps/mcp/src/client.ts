@@ -135,12 +135,21 @@ export class PostEngineerClient {
     return parseContractResponse(updatePersonaContract, raw);
   }
 
-  async listSocialAccounts(): Promise<ResponseOf<typeof listSocialAccountsContract>> {
-    const raw = await this.request(
-      '/api/account',
-      { method: 'GET', headers: this.getHeaders() },
-      'list social accounts'
-    );
+  async listSocialAccounts(
+    options: { refresh?: boolean } = {}
+  ): Promise<ResponseOf<typeof listSocialAccountsContract>> {
+    const raw =
+      options.refresh === true
+        ? await this.request(
+            '/api/account?refresh=1',
+            { method: 'GET', headers: this.getHeaders() },
+            'list social accounts'
+          )
+        : await this.request(
+            '/api/account',
+            { method: 'GET', headers: this.getHeaders() },
+            'list social accounts'
+          );
     return parseContractResponse(listSocialAccountsContract, raw);
   }
 
