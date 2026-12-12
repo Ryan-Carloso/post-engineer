@@ -41,7 +41,9 @@ async function expireInactive(deps: RunDueDeps): Promise<number> {
   return expired.length;
 }
 
-async function publishClaimed(deps: RunDueDeps, slot: PublishSlot): Promise<'published' | 'done' | 'failed'> {
+export type PublishClaimedDeps = Pick<RunDueDeps, 'publishSlot' | 'failSlot' | 'logger'>;
+
+export async function publishClaimed(deps: PublishClaimedDeps, slot: PublishSlot): Promise<'published' | 'done' | 'failed'> {
   try {
     return (await deps.publishSlot(slot)) ? 'published' : 'done';
   } catch (error) {

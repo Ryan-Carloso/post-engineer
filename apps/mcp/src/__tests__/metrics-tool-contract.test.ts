@@ -4,6 +4,7 @@ import {
   parseMetricsQuery,
   parseRetentionCurveQuery,
 } from '../contracts/metrics.js';
+import type { MetricsWindow } from '../contracts/metrics.js';
 import type { SocialProvider } from '../contracts/providers.js';
 import { METRICS_NONE } from '../limits.js';
 import { GetPostMetricsSchema, GetYouTubeRetentionCurveSchema } from '../tools-posts.js';
@@ -15,7 +16,7 @@ type MetricsCase = { args: Record<string, string>; accept: boolean };
 const METRICS_CASES: MetricsCase[] = [
   { args: { window: '7d' }, accept: true },
   {
-    args: { window: '24h', persona: PERSONA, account: 'UC-1', provider: 'youtube' },
+    args: { window: '3d', persona: PERSONA, account: 'UC-1', provider: 'youtube' },
     accept: true,
   },
   { args: { window: '28d', persona: METRICS_NONE }, accept: true },
@@ -27,7 +28,7 @@ const METRICS_CASES: MetricsCase[] = [
 
 function metricsParams(args: Record<string, string>): URLSearchParams {
   return metricsSearchParams({
-    window: args.window as '24h' | '7d' | '28d',
+    window: args.window as MetricsWindow,
     personaId: args.persona ?? null,
     accountId: args.account ?? null,
     provider: (args.provider ?? null) as SocialProvider | null,
@@ -38,6 +39,11 @@ describe('get_post_metrics tool schema agrees with the shared contract', () => {
   it.each(METRICS_CASES)('tool and contract agree on $args', ({ args, accept }) => {
     expect(GetPostMetricsSchema.safeParse(args).success).toBe(accept);
     expect(parseMetricsQuery(metricsParams(args)).ok).toBe(accept);
+  });
+
+  it('the tool rejects the retired 24h window that the route still reads as history', () => {
+    expect(GetPostMetricsSchema.safeParse({ window: '24h' }).success).toBe(false);
+    expect(parseMetricsQuery(new URLSearchParams({ window: '24h' })).ok).toBe(true);
   });
 
   it('a missing window is rejected by both', () => {

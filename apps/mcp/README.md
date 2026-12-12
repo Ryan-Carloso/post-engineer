@@ -47,7 +47,10 @@ The hosted remote endpoint is `https://post-engineer.com/mcp`
 `https://post-engineer.com/.well-known/oauth-protected-resource`). Point
 a remote MCP client — including ChatGPT, which requires a public HTTPS
 endpoint, OAuth, and tool annotations — at that URL and sign in; no
-local install or API key is needed. Every tool carries MCP annotations
+local install or API key is needed. The OAuth sign-in reaches every
+persona of the account, including personas created later: it has no
+persona selection. To limit an agent to some personas, use the stdio
+package with an API key that selects them. Every tool carries MCP annotations
 (`readOnlyHint` for `posts`/`experiments`/`persona_media`, `destructiveHint` for
 `personas`/`persona_bible`/`persona_memory`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
 throughout) so annotation-aware clients can auto-approve reads and confirm
@@ -100,21 +103,23 @@ a hub slug is recorded as `unknown`.
 
 ## Use
 
-Configure your agent (`opencode.json`, `claude_desktop_config.json`, `.mcp.json`, or Cursor settings):
+Claude Desktop (`claude_desktop_config.json`), Claude Code (`.mcp.json`) and Cursor (`.cursor/mcp.json`) use `mcpServers`, with `command` as a string, `args` as an array, and `env`:
 
 ```json
 {
   "mcpServers": {
     "post-engineer": {
-      "type": "local",
-      "command": ["npx", "-y", "post-engineer-mcp@latest"],
-      "environment": {
+      "command": "npx",
+      "args": ["-y", "post-engineer-mcp@latest"],
+      "env": {
         "POST_ENGINEER_API_KEY": "<MY_API_KEY>"
       }
     }
   }
 }
 ```
+
+OpenCode uses a different shape; see [OpenCode](#opencode) below.
 
 Replace `<MY_API_KEY>` with the key you generated on https://post-engineer.com/recipes. No repository clone or local build is required.
 
@@ -124,7 +129,7 @@ Replace `<MY_API_KEY>` with the key you generated on https://post-engineer.com/r
 
 ### OpenCode
 
-OpenCode uses `mcp` instead of `mcpServers`. Its local MCP tool-discovery timeout defaults to 5 seconds, which can be too short while `npx` downloads the package on the first launch. Set a longer timeout:
+OpenCode uses `mcp` instead of `mcpServers`, `command` as one array, and `environment` instead of `env`. Its local MCP tool-discovery timeout defaults to 5 seconds, which can be too short while `npx` downloads the package on the first launch. Set a longer timeout:
 
 ```json
 {
@@ -181,14 +186,14 @@ The server offers **14 intent tools**, not one tool per API endpoint. A tool is 
 
 | Tool | Actions | What it is for |
 |---|---|---|
-| `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. Every publish action requires a persona (`publish_existing` takes `persona` by name or id; `from_file` and `publish_upload` take `personaId`), and target accounts must be bound to that persona. `publish_existing` takes a completed upload (`uploadId`) or a local image (`imagePath`, stdio only; over HTTP an image goes through `create_upload` like a video, never as base64), sends it to every network of its `accounts` (names or ids, or the persona's bound accounts) in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead). A retry with the same `idempotencyKey` replays the original result in both modes. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest and Telegram; YouTube and the other networks take video only. A `firstComment` (up to 1000 characters; required on comment networks, checked against the resolved target accounts) is posted as a comment on the new post of YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; the other networks skip it, a failed comment never fails the post (the account result carries a `warnings` code) and it cannot be pinned. `schedules` `update_slot_title` also edits the `firstComment` of a ready slot; it cannot be cleared, only replaced. |
+| `publish_video` | `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing` | Publish media you made elsewhere. Every publish action requires a persona (`publish_existing` takes `persona` by name or id; `from_file` and `publish_upload` take `personaId`), and target accounts must be bound to that persona. `from_file` sends the local video to storage by signed upload (never through the server), and `from_file` and `publish_upload` queue the post at once: they return its id with status `ready`, nothing is live yet, so poll `posts` `get` with that id for the per-account results. `publish_existing` takes a completed upload (`uploadId`) or a local image (`imagePath`, stdio only; over HTTP an image goes through `create_upload` like a video, never as base64), sends it to every network of its `accounts` (names or ids, or the persona's bound accounts) in one call, and needs `mode`: `asap`, or `scheduled` once at `publishAt` (3h-30d ahead). `publish_existing` takes an optional `idempotencyKey`: a retry with the same key replays the original result in both modes. `from_file` and `publish_upload` do not take one, so a timed-out call to either is not safe to retry blindly: check `posts` `list` before publishing again. Images (JPEG/PNG, 8 MB) post to Instagram, Bluesky (1 MB), LinkedIn, Threads, Facebook, Pinterest and Telegram; YouTube and the other networks take video only. A `firstComment` (up to 1000 characters; required on comment networks, checked against the resolved target accounts) is posted as a comment on the new post of YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; the other networks skip it, a failed comment never fails the post (the account result carries a `warnings` code) and it cannot be pinned. `schedules` `update_slot_title` also edits the `firstComment` of a ready slot; it cannot be cleared, only replaced. |
 | `personas` | `list`, `get`, `create`, `update`, `delete`, `get_pipeline`, `set_pipeline` | Personas: a name, the publishing accounts they group, an optional photo and an identity card. `delete` previews first and needs the `confirmToken` of that preview to delete. `get_pipeline` reads the persona's pipeline graph and `set_pipeline` replaces it; items already in flight keep the version they started on. |
 | `persona_media` | `get_card`, `render_prompt` | The identity card and the image prompts rendered from it (see "Identity card"). |
 | `persona_bible` | `get`, `set` | Who the persona is: summary, backstory, audience, tone, values, catchphrases, what to avoid, content pillars and example hooks (see "Persona bible"). |
 | `persona_memory` | `context`, `list`, `add`, `update`, `delete` | Shared memory of a persona: learnings, decisions and notes every agent reads and writes, plus a context pack (bible, memories, recent posts with metrics) to read before writing (see "Persona memory"). |
 | `accounts` | `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards` | Social accounts and the accounts each persona publishes to. |
 | `tool_config` | `get`, `save` | The saved research/stock tool configuration: which search tool (Tavily/Exa/own) and stock sources (Pexels/Pixabay/Coverr) the account has keys for. `save` replaces the whole set; keys are stored encrypted and are never returned in full — `get` shows presence and last 4 characters only. |
-| `schedules` | `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`, `replace_media` | Future slots; `retry_slot` publishes a failed post again to the accounts that failed (its media is kept 7 days). `replace_media` gives a failed or expired post a new upload and queues it again when its media is gone. |
+| `schedules` | `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native` | Future slots; `retry_slot` publishes a failed post again to the accounts that failed (its media is kept 7 days). `retry_dispatch` sets the wake-up of a post the site shows as not scheduled, so it publishes at its time. `replace_media` gives a failed or expired post a new upload and queues it again when its media is gone. `resync_native` removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, for an account the network refused to edit. |
 | `posts` | `list`, `get` | Published and scheduled posts. |
 | `insights` | `post_metrics`, `last_day`, `retention_curve` | How posts performed: per-video metrics, the last 24 hours, and a YouTube retention curve. |
 | `scripts` | `create`, `list`, `get`, `review`, `next`, `release` | Video scripts between a prompt and a video. A writer `create`s a draft for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the `promptVersionId` it followed; the server opens every source and refuses the draft when an excerpt is not on its page. The user approves or rejects it on the site; `review` can reject from any key but approves only with an API key in yolo mode (approving copies the persona's identity card into the script, so a later persona edit does not change what was approved); a video maker calls `next` to take the oldest approved script (optionally of one persona) with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |

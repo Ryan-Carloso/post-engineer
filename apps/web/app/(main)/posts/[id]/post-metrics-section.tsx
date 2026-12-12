@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { MetricsWindow } from '@/lib/contracts/metrics';
 import type { PostDailyMetric, PostMetricsWindow } from '@/lib/slot-detail';
+import type { LiveCountView } from '@/lib/contracts/metrics';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { cn } from '@/lib/utils';
@@ -10,7 +11,7 @@ import type { AccountCardData } from './account-cards';
 import { MetricsRow } from '../../metrics/metrics-row';
 
 const WINDOW_LABEL_KEY = {
-  '24h': 'posts.metricsRange1d',
+  '3d': 'posts.metricsRange3d',
   '7d': 'posts.metricsRange7d',
   '28d': 'posts.metricsRange28d',
 } as const;
@@ -21,7 +22,7 @@ interface DailyChartPoint {
 }
 
 function rangeDays(window: MetricsWindow): number {
-  if (window === '24h') return 1;
+  if (window === '3d') return 3;
   if (window === '7d') return 7;
   return 28;
 }
@@ -54,6 +55,7 @@ function latestDailyMetrics(daily: PostDailyMetric[]): PostDailyMetric[] {
 }
 
 const EMPTY_DAILY: PostDailyMetric[] = [];
+const EMPTY_LIVE: LiveCountView[] = [];
 
 const pillClassName = (selected: boolean): string =>
   cn(
@@ -100,8 +102,50 @@ const MetricsDayPills = ({
   );
 };
 
+const LiveCountList = ({
+  live,
+  accountName,
+  formatNumber,
+  formatDate,
+}: {
+  live: LiveCountView[];
+  accountName: (accountId: string) => string | null;
+  formatNumber: (value: number) => string;
+  formatDate: (iso: string) => string;
+}) => {
+  const { t } = useI18n();
+  if (live.length === 0) return null;
+  return (
+    <div className="mt-3">
+      <p className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t('posts.metricsLive')}</p>
+      <ul className="mt-2 divide-y divide-line rounded-xl border border-input px-3.5">
+        {live.map((entry) => (
+          <li key={`${entry.provider}:${entry.externalId}`} className="flex items-center justify-between gap-3 py-2.5 text-sm">
+            <span className="min-w-0">
+              <span className="block font-semibold wrap-break-word text-primary">
+                {accountName(entry.accountId) ?? PROVIDER_LABELS[entry.provider]}
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                {entry.fetchedAt === null ? t('posts.metricsLiveUnread') : t('posts.metricsLiveRead', { date: formatDate(entry.fetchedAt) })}
+              </span>
+            </span>
+            <span className="shrink-0 text-right text-primary tabular-nums">
+              <span className="block">{entry.views === null ? '—' : formatNumber(entry.views)}</span>
+              {entry.viewsPerDay !== null && (
+                <span className="block text-xs text-muted-foreground">
+                  {t('posts.metricsLivePerDay', { count: formatNumber(entry.viewsPerDay) })}
+                </span>
+              )}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+};
+
 const WINDOW_HOURS: Record<MetricsWindow, number> = {
-  '24h': 24,
+  '3d': 72,
   '7d': 168,
   '28d': 672,
 };
@@ -111,14 +155,16 @@ export function PostMetricsSection({
   accounts,
   publishedAt = null,
   daily = EMPTY_DAILY,
+  live = EMPTY_LIVE,
 }: {
   windows: PostMetricsWindow[];
   accounts: AccountCardData[];
   publishedAt?: string | null;
   daily?: PostDailyMetric[];
+  live?: LiveCountView[];
 }): React.JSX.Element | null {
   const { t, locale } = useI18n();
-  const [selected, setSelected] = useState<MetricsWindow>('24h');
+  const [selected, setSelected] = useState<MetricsWindow>('3d');
   const current = windows.find((window) => window.window === selected) ?? windows[0];
   if (current === undefined) return null;
   const accountName = (accountId: string): string | null =>
@@ -147,6 +193,7 @@ export function PostMetricsSection({
   return (
     <section aria-label={t('posts.metricsTitle')} className="mt-6">
       <h2 className="text-xs font-semibold text-muted-foreground">{t('posts.metricsTitle')}</h2>
+      <LiveCountList live={live} accountName={accountName} formatNumber={formatNumber} formatDate={formatDate} />
       <div className="mt-3">
         <MetricsDayPills
           windows={windows.map((window) => window.window)}

@@ -4,6 +4,9 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
+const syncMediaExpiry = vi.hoisted(() => vi.fn(async () => 'scheduled'));
+vi.mock('@/lib/dispatch/media-expiry', () => ({ syncMediaExpiry }));
+
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import {
   createSupabaseVideoUploadStore,
@@ -45,7 +48,8 @@ function installClient(options: {
     error: options.list?.error ?? null,
   }));
   const orderList = vi.fn(() => ({ limit: limitList }));
-  const inList = vi.fn(() => ({ order: orderList }));
+  const eqList = vi.fn(() => ({ order: orderList }));
+  const inList = vi.fn(() => ({ order: orderList, eq: eqList }));
   const lteList = vi.fn(() => ({ in: inList }));
   const selectGet = vi.fn(() => ({ eq: eqGet, lte: lteList }));
   const selectUpdate = vi.fn(async () => ({
@@ -72,6 +76,7 @@ function installClient(options: {
     eqDelete,
     lteList,
     inList,
+    eqList,
     orderList,
     limitList,
   };
@@ -79,6 +84,7 @@ function installClient(options: {
 
 beforeEach(() => {
   vi.mocked(createSupabaseServiceClient).mockReset();
+  syncMediaExpiry.mockClear();
 });
 
 describe('createSupabaseVideoUploadStore', () => {
@@ -197,5 +203,40 @@ describe('createSupabaseVideoUploadStore', () => {
     );
     expect(client.from).toHaveBeenCalledWith('video_uploads');
     expect(client.eqDelete).toHaveBeenCalledWith('id', ROW.id);
+  });
+
+  it('sets the upload alarm at its expiry after an insert, and none after a failed insert', async () => {
+    installClient({});
+    await createSupabaseVideoUploadStore().insertUpload(ROW);
+    expect(syncMediaExpiry).toHaveBeenCalledWith('video_upload', ROW.id, ROW.expires_at);
+
+    syncMediaExpiry.mockClear();
+    installClient({ insertError: { message: 'dup' } });
+    await expect(createSupabaseVideoUploadStore().insertUpload(ROW)).rejects.toThrow();
+    expect(syncMediaExpiry).not.toHaveBeenCalled();
+  });
+
+  it('moves the upload alarm only when an update changed expires_at', async () => {
+    const expiresAt = '2026-11-20T00:00:00.000Z';
+    installClient({ update: { data: [{ id: ROW.id }], error: null } });
+    await createSupabaseVideoUploadStore().updateUpload(ROW.id, 'ready', { expires_at: expiresAt });
+    expect(syncMediaExpiry).toHaveBeenCalledWith('video_upload', ROW.id, expiresAt);
+
+    syncMediaExpiry.mockClear();
+    installClient({ update: { data: [{ id: ROW.id }], error: null } });
+    await createSupabaseVideoUploadStore().updateUpload(ROW.id, 'ready', { status: 'consumed' });
+    installClient({ update: { data: [], error: null } });
+    await createSupabaseVideoUploadStore().updateUpload(ROW.id, 'ready', { expires_at: expiresAt });
+    expect(syncMediaExpiry).not.toHaveBeenCalled();
+  });
+
+  it('narrows the expired list to one upload with the same conditions', async () => {
+    const now = new Date('2026-11-12T01:00:00.000Z');
+    const listed = installClient({ list: { data: [], error: null } });
+    await createSupabaseVideoUploadStore().listExpired(now, 1, ROW.id);
+    expect(listed.lteList).toHaveBeenCalledWith('expires_at', now.toISOString());
+    expect(listed.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
+    expect(listed.eqList).toHaveBeenCalledWith('id', ROW.id);
+    expect(listed.limitList).toHaveBeenCalledWith(1);
   });
 });

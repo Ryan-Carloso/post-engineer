@@ -1,0 +1,106 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  cancelTokenAlarm,
+  cancelTokenAlarmWith,
+  GONE_ACCOUNT_CANCEL_VERSION,
+  resyncTokenAlarmWith,
+  syncTokenAlarm,
+  syncTokenAlarmWith,
+  tokenAlarmAt,
+} from '@/lib/dispatch/token-alarm';
+import { TOKEN_REFRESH_WINDOW_MS } from '@/lib/social-token-refresh';
+import { alarmHarness } from '@/test/alarm-deps';
+
+vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: () => ({ from: vi.fn() }) }));
+
+const ACCOUNT = '00000000-0000-4000-8000-0000000000c1';
+const NOW = new Date('2030-01-01T00:00:00.000Z');
+const DAY = 24 * 60 * 60 * 1000;
+const EXPIRES = new Date(NOW.getTime() + 60 * DAY);
+const DUE = new Date(EXPIRES.getTime() - TOKEN_REFRESH_WINDOW_MS);
+
+describe('tokenAlarmAt', () => {
+  it('is the expiry minus the refresh window', () => {
+    expect(tokenAlarmAt(EXPIRES, NOW, null)).toEqual(DUE);
+  });
+
+  it('is now for a token already inside the window, and never for an expired token', () => {
+    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, null)).toEqual(NOW);
+    expect(tokenAlarmAt(NOW, NOW, null)).toBeNull();
+  });
+
+  it('is always after the fire that re-arms it, so the Worker accepts the higher version', () => {
+    expect(tokenAlarmAt(new Date(NOW.getTime() + DAY), NOW, NOW)).toEqual(new Date(NOW.getTime() + 1));
+  });
+});
+
+describe('syncTokenAlarmWith', () => {
+  it('sets token:<accountId> at expiry minus the window, versioned by that time in ms', async () => {
+    const h = alarmHarness({}, { now: NOW });
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES.toISOString())).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, DUE, DUE.getTime());
+  });
+
+  it('sets nothing for a token without expiry or already expired', async () => {
+    const h = alarmHarness({}, { now: NOW });
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, null)).toBe('none');
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, new Date(NOW.getTime() - 1))).toBe('none');
+    expect(h.wakeup.set).not.toHaveBeenCalled();
+  });
+
+  it('logs and answers failed when the Worker is down', async () => {
+    const h = alarmHarness({}, { now: NOW, failWakeup: true });
+    expect(await syncTokenAlarmWith(h.deps, ACCOUNT, EXPIRES)).toBe('failed');
+    expect(h.warn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('resyncTokenAlarmWith', () => {
+  it('re-reads an Instagram or Threads account and sets its alarm after the fire', async () => {
+    const h = alarmHarness(
+      { social_accounts: { [ACCOUNT]: { provider: 'threads', token_expires_at: EXPIRES.toISOString() } } },
+      { now: NOW },
+    );
+    expect(await resyncTokenAlarmWith(h.deps, ACCOUNT, NOW)).toBe('scheduled');
+    expect(h.wakeup.set).toHaveBeenCalledWith(`token:${ACCOUNT}`, DUE, DUE.getTime());
+  });
+
+  it('sets nothing for a deleted account or another provider', async () => {
+    const h = alarmHarness(
+      { social_accounts: { other: { provider: 'youtube', token_expires_at: EXPIRES.toISOString() } } },
+      { now: NOW },
+    );
+    expect(await resyncTokenAlarmWith(h.deps, ACCOUNT, NOW)).toBe('none');
+    expect(await resyncTokenAlarmWith(h.deps, 'other', NOW)).toBe('none');
+    expect(h.wakeup.set).not.toHaveBeenCalled();
+  });
+});
+
+describe('cancelTokenAlarmWith', () => {
+  it('cancels with the highest version, since a deleted account id never comes back', async () => {
+    const h = alarmHarness({});
+    await cancelTokenAlarmWith(h.deps, ACCOUNT);
+    expect(h.wakeup.cancel).toHaveBeenCalledWith(`token:${ACCOUNT}`, GONE_ACCOUNT_CANCEL_VERSION);
+  });
+
+  it('never throws when the Worker is down', async () => {
+    const h = alarmHarness({}, { failWakeup: true });
+    expect(await cancelTokenAlarmWith(h.deps, ACCOUNT)).toBe('failed');
+  });
+});
+
+describe('interval mode', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
+  });
+
+  it('never calls the Worker', async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal('fetch', fetchSpy);
+    vi.stubEnv('PUBLISH_DISPATCH', '');
+    expect(await syncTokenAlarm(ACCOUNT, EXPIRES)).toBe('interval');
+    expect(await cancelTokenAlarm(ACCOUNT)).toBe('interval');
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+});

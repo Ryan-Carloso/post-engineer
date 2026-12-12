@@ -6,6 +6,7 @@ import {
   last24hSearchParams,
   listMetrics as listMetricsContract,
   metricsSearchParams,
+  type MetricsWindow,
 } from './contracts/metrics.js';
 import type { SocialProvider } from './contracts/providers.js';
 import { getPost as getPostContract } from './contracts/posts.js';
@@ -13,7 +14,7 @@ import { listPostsInRange as listPostsInRangeContract } from './contracts/schedu
 import type { ResponseOf } from './contracts/endpoint.js';
 
 export interface PostMetricsQuery {
-  window: '24h' | '7d' | '28d';
+  window: MetricsWindow;
   persona?: string;
   account?: string;
   provider?: SocialProvider;

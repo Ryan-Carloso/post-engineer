@@ -26,4 +26,10 @@ profile_body="$(jq -n --arg id "$user_id" --arg until "$E2E_ACCESS_UNTIL" '{id: 
 curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/user_profiles" "${auth_headers[@]}" \
   -H "Prefer: resolution=merge-duplicates,return=minimal" -d "$profile_body"
 
-echo "seeded E2E user $user_id with beta access until $E2E_ACCESS_UNTIL"
+readonly E2E_APP_URL="${NEXT_PUBLIC_APP_URL:-http://localhost:3434}"
+client_body="$(jq -n --arg name "E2E MCP client" --arg uri "$E2E_APP_URL/oauth/e2e-callback" \
+  '{client_id: "e2e-oauth-client", client_name: $name, redirect_uris: [$uri]}')"
+curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/mcp_oauth_clients" "${auth_headers[@]}" \
+  -H "Prefer: resolution=merge-duplicates,return=minimal" -d "$client_body"
+
+echo "seeded E2E user $user_id with beta access until $E2E_ACCESS_UNTIL and OAuth client e2e-oauth-client ($E2E_APP_URL/oauth/e2e-callback)"

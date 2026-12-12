@@ -150,6 +150,7 @@ function localFieldVariants(call: ToolCall): ToolCall[] {
 const INSTAGRAM_ACCOUNTS = {
   'GET /api/account': {
     authenticated: true,
+    refreshPending: false,
     accounts: [{ provider: 'instagram', recordId: 'rec-ig', igUserId: 'ig-1', username: 'maria', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
     message: 'Accounts retrieved from Supabase',
   },

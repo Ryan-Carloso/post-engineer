@@ -41,7 +41,7 @@ function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_SPECS> 
 }
 
 function personasDescription(remote: boolean): string {
-  const photo = remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, uploaded directly)';
+  const photo = remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)';
   return actionDescription(
     `Manage your personas (a named group of publishing accounts with an optional photo and identity card). list: names and ids. get: one persona with its bound publishing accounts. create: at least one publishing account (accounts) is REQUIRED; ${photo}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media get_card and render_prompt). delete: preview first, then confirm with the token. get_pipeline: the persona's pipeline graph (the default template when none is saved) and how many items are ready or claimed at each node. set_pipeline: replace the graph; a new version is stored and items already in flight keep the version they started on. ${POINTER_PERSONA_ACCOUNTS}`,
     offeredSpecs(PERSONAS_SPECS, personasOptions(remote)),

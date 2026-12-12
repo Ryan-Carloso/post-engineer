@@ -115,15 +115,23 @@ hosted platform:
 {
   "mcpServers": {
     "post-engineer": {
-      "type": "local",
-      "command": ["npx", "-y", "post-engineer-mcp@latest"],
-      "environment": {
+      "command": "npx",
+      "args": ["-y", "post-engineer-mcp@latest"],
+      "env": {
         "POST_ENGINEER_API_KEY": "<MY_API_KEY>"
       }
     }
   }
 }
 ```
+
+That is the Claude Desktop, Claude Code (`.mcp.json`) and Cursor shape;
+OpenCode uses `mcp` with a `command` array and `environment` (see
+[apps/mcp/README.md](apps/mcp/README.md#opencode)). Agents that support remote
+MCP servers can connect to `https://post-engineer.com/mcp` with OAuth sign-in
+instead, no install needed; that sign-in reaches every persona of the account,
+including personas created later. To limit an agent to some personas, use an
+API key that selects them.
 
 Generate `<MY_API_KEY>` at
 [post-engineer.com/recipes](https://post-engineer.com/recipes). The

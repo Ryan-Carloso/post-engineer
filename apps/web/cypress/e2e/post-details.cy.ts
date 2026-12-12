@@ -172,10 +172,11 @@ function publishedSlotDetailPayload() {
       instagramAccountIds: [],
     },
     metrics: [
-      { window: '24h', entries: [] },
+      { window: '3d', entries: [] },
       { window: '7d', entries: [] },
       { window: '28d', entries: [] },
     ],
+    live: [],
     dailyMetrics: [
       {
         provider: 'youtube',
@@ -215,7 +216,7 @@ describe('Published post details page', () => {
     cy.contains('a', /Ver no YouTube|View on YouTube/)
       .should('have.attr', 'href', 'https://www.youtube.com/watch?v=e2e-video');
     cy.get('button[aria-label="Reproduzir vídeo"], button[aria-label="Play video"]').scrollIntoView().should('be.visible');
-    cy.get('[role="img"][aria-label*="1D"]').scrollIntoView().should('be.visible');
+    cy.get('[role="img"][aria-label*="3D"]').scrollIntoView().should('be.visible');
     cy.contains('button', '7D').scrollIntoView().click();
     cy.get('[role="img"][aria-label*="7D"]').should('be.visible');
     cy.contains('button', '28D').should('be.visible');

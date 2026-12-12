@@ -8,7 +8,7 @@ import {
   CreateVideoUploadSchema,
   PublishUploadedVideoSchema,
 } from './publish-uploaded-shape.js';
-import { publishWarningSuffix } from './publish-warnings.js';
+import { queuedPublishText } from './queued-publish.js';
 import { sanitizeEngineError } from './tools.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
@@ -41,30 +41,7 @@ export async function handlePublishUploadedVideo(
   try {
     const input = PublishUploadedVideoSchema.parse(args);
     const result = await publishUploadedVideo(client, input);
-    const lines = result.results.map((account) => {
-      if (account.success) {
-        const link = account.videoUrl ?? account.permalink ?? account.postId ?? account.videoId ?? '';
-        return `- ${account.accountId}: published${link ? ` (${link})` : ''}${publishWarningSuffix(account)}`;
-      }
-      return `- ${account.accountId}: FAILED — ${account.error ?? 'unknown error'}`;
-    });
-    return {
-      content: [
-        {
-          type: 'text',
-          text:
-            `Published uploaded video to ${result.provider}: ${result.successCount}/${result.results.length} accounts succeeded.\n` +
-            lines.join('\n') +
-            `\n${JSON.stringify({
-              success: result.success,
-              provider: result.provider,
-              successCount: result.successCount,
-              results: result.results,
-              logId: result.logId,
-            })}`,
-        },
-      ],
-    };
+    return { content: [{ type: 'text', text: queuedPublishText(result) }] };
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {
       return {

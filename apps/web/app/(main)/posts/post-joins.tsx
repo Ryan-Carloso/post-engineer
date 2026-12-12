@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FilterX } from 'lucide-react';
 import { useSchedulesQuery, usePersonaListQuery, type ScheduleConfig, type ScheduledSlot } from '@/lib/api';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/contracts/providers';
-import { useSocialAccountsQuery } from '@/lib/social-accounts-queries';
+import { useSocialAccountsQueryWhenEnabled } from '@/lib/social-accounts-queries';
 import { useI18n } from '@/lib/i18n/provider';
 import { PROVIDER_LABELS, accountOption, type AccountOption } from '@/lib/account-options';
 import { Button } from '@/components/ui/button';
@@ -32,13 +32,15 @@ export interface PostJoins {
   accountOptions: AccountOption[];
   isLoading: boolean;
   isError: boolean;
+  accountsLoading: boolean;
+  accountsError: boolean;
   refetch: () => void;
 }
 
-export function usePostJoins(): PostJoins {
+export function usePostJoins({ withAccounts = true }: { withAccounts?: boolean } = {}): PostJoins {
   const schedulesQuery = useSchedulesQuery();
   const personasQuery = usePersonaListQuery();
-  const accountsQuery = useSocialAccountsQuery();
+  const accountsQuery = useSocialAccountsQueryWhenEnabled(withAccounts);
 
   const scheduleById = useMemo(
     () => new Map((schedulesQuery.data ?? []).map((schedule) => [schedule.id, schedule])),
@@ -76,14 +78,10 @@ export function usePostJoins(): PostJoins {
     personaNameById,
     personaPhotoById,
     accountOptions,
-    isLoading:
-      schedulesQuery.isLoading ||
-      personasQuery.isLoading ||
-      accountsQuery.isLoading,
-    isError:
-      schedulesQuery.isError ||
-      personasQuery.isError ||
-      accountsQuery.isError,
+    isLoading: schedulesQuery.isLoading || personasQuery.isLoading,
+    isError: schedulesQuery.isError || personasQuery.isError,
+    accountsLoading: accountsQuery.isLoading,
+    accountsError: accountsQuery.isError,
     refetch,
   };
 }

@@ -341,7 +341,7 @@ export interface Database {
         provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram';
         account_id: string;
         external_id: string;
-        metrics_window: '24h' | '7d' | '28d';
+        metrics_window: '24h' | '3d' | '7d' | '28d';
         views: number | null;
         likes: number | null;
         comments: number | null;
@@ -357,6 +357,7 @@ export interface Database {
         analytics_end_date: string | null;
         analytics_status: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id: string | null;
+        age_seconds: number | null;
         };
         Insert: {
         id?: string;
@@ -365,7 +366,7 @@ export interface Database {
         provider: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram';
         account_id: string;
         external_id: string;
-        metrics_window: '24h' | '7d' | '28d';
+        metrics_window: '24h' | '3d' | '7d' | '28d';
         views?: number | null;
         likes?: number | null;
         comments?: number | null;
@@ -381,6 +382,7 @@ export interface Database {
         analytics_end_date?: string | null;
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
+        age_seconds?: number | null;
         };
         Update: {
         id?: string;
@@ -389,7 +391,7 @@ export interface Database {
         provider?: 'youtube' | 'instagram' | 'bluesky' | 'linkedin' | 'threads' | 'facebook' | 'pinterest' | '3speak' | 'rumble' | 'fanvue' | 'telegram';
         account_id?: string;
         external_id?: string;
-        metrics_window?: '24h' | '7d' | '28d';
+        metrics_window?: '24h' | '3d' | '7d' | '28d';
         views?: number | null;
         likes?: number | null;
         comments?: number | null;
@@ -405,6 +407,7 @@ export interface Database {
         analytics_end_date?: string | null;
         analytics_status?: 'ok' | 'scope_missing' | 'not_owned' | 'no_data' | null;
         prompt_version_id?: string | null;
+        age_seconds?: number | null;
         };
         Relationships: [];
       };
@@ -471,18 +474,72 @@ export interface Database {
       post_metrics_done: {
         Row: {
         post_id: string;
-        metrics_window: '24h' | '7d' | '28d';
+        metrics_window: '24h' | '3d' | '7d' | '28d';
         done_at: string;
         };
         Insert: {
         post_id: string;
-        metrics_window: '24h' | '7d' | '28d';
+        metrics_window: '24h' | '3d' | '7d' | '28d';
         done_at?: string;
         };
         Update: {
         post_id?: string;
-        metrics_window?: '24h' | '7d' | '28d';
+        metrics_window?: '24h' | '3d' | '7d' | '28d';
         done_at?: string;
+        };
+        Relationships: [];
+      };
+      post_metrics_latest: {
+        Row: {
+        id: string;
+        post_id: string;
+        user_id: string;
+        provider: string;
+        account_id: string;
+        external_id: string;
+        views: number | null;
+        likes: number | null;
+        comments: number | null;
+        saves: number | null;
+        fetched_at: string | null;
+        refresh_claimed_at: string | null;
+        daily_series: Json | null;
+        series_fetched_at: string | null;
+        series_claimed_at: string | null;
+        };
+        Insert: {
+        id?: string;
+        post_id: string;
+        user_id: string;
+        provider: string;
+        account_id: string;
+        external_id: string;
+        views?: number | null;
+        likes?: number | null;
+        comments?: number | null;
+        saves?: number | null;
+        fetched_at?: string | null;
+        refresh_claimed_at?: string | null;
+        daily_series?: Json | null;
+        series_fetched_at?: string | null;
+        series_claimed_at?: string | null;
+        };
+        Update: {
+        id?: string;
+        post_id?: string;
+        user_id?: string;
+        provider?: string;
+        account_id?: string;
+        external_id?: string;
+        views?: number | null;
+        likes?: number | null;
+        comments?: number | null;
+        saves?: number | null;
+        fetched_at?: string | null;
+        refresh_claimed_at?: string | null;
+        daily_series?: Json | null;
+        series_fetched_at?: string | null;
+        series_claimed_at?: string | null;
         };
         Relationships: [];
       };
@@ -570,6 +627,24 @@ export interface Database {
         };
         Relationships: [];
       };
+      rate_limit_counters: {
+        Row: {
+        key: string;
+        count: number;
+        window_ends_at: string;
+        };
+        Insert: {
+        key: string;
+        count: number;
+        window_ends_at: string;
+        };
+        Update: {
+        key?: string;
+        count?: number;
+        window_ends_at?: string;
+        };
+        Relationships: [];
+      };
       scheduled_posts: {
         Row: {
         id: string;
@@ -603,6 +678,10 @@ export interface Database {
         updated_by_api_key_id: string | null;
         thumbnail_upload_id: string | null;
         script_id: string | null;
+        dispatch_at: string | null;
+        dispatch_version: number;
+        dispatch_set_at: string | null;
+        dispatch_hops: number;
         };
         Insert: {
         id?: string;
@@ -636,6 +715,10 @@ export interface Database {
         updated_by_api_key_id?: string | null;
         thumbnail_upload_id?: string | null;
         script_id?: string | null;
+        dispatch_at?: string | null;
+        dispatch_version?: number;
+        dispatch_set_at?: string | null;
+        dispatch_hops?: number;
         };
         Update: {
         id?: string;
@@ -669,6 +752,10 @@ export interface Database {
         updated_by_api_key_id?: string | null;
         thumbnail_upload_id?: string | null;
         script_id?: string | null;
+        dispatch_at?: string | null;
+        dispatch_version?: number;
+        dispatch_set_at?: string | null;
+        dispatch_hops?: number;
         };
         Relationships: [];
       };
@@ -913,6 +1000,11 @@ export interface Database {
         updated_at: string;
         access_until: string;
         subscription_status: 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused' | 'beta' | null;
+        activity_hook_at: string | null;
+        metrics_alarm_fired_at: string | null;
+        metrics_alarm_at: string | null;
+        metrics_alarm_version: number;
+        metrics_alarm_set_at: string | null;
         };
         Insert: {
         id: string;
@@ -920,6 +1012,11 @@ export interface Database {
         updated_at?: string;
         access_until?: string;
         subscription_status?: 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused' | 'beta' | null;
+        activity_hook_at?: string | null;
+        metrics_alarm_fired_at?: string | null;
+        metrics_alarm_at?: string | null;
+        metrics_alarm_version?: number;
+        metrics_alarm_set_at?: string | null;
         };
         Update: {
         id?: string;
@@ -927,6 +1024,11 @@ export interface Database {
         updated_at?: string;
         access_until?: string;
         subscription_status?: 'trialing' | 'active' | 'past_due' | 'canceled' | 'unpaid' | 'incomplete' | 'incomplete_expired' | 'paused' | 'beta' | null;
+        activity_hook_at?: string | null;
+        metrics_alarm_fired_at?: string | null;
+        metrics_alarm_at?: string | null;
+        metrics_alarm_version?: number;
+        metrics_alarm_set_at?: string | null;
         };
         Relationships: [];
       };

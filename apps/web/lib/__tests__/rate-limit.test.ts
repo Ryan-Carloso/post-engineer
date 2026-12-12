@@ -6,6 +6,7 @@ vi.mock('@/lib/supabase/service', () => ({
 }));
 
 import { applyRateLimit, getClientIp, MAX_TRACKED_KEYS, RATE_LIMITS } from '@/lib/rate-limit';
+import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 function makeRequest(headers: Record<string, string> = {}): NextRequest {
   return new NextRequest('http://localhost/api/test', {
@@ -292,6 +293,36 @@ describe('rate-limit', () => {
       const profile = { name: 'test-explicit', limit: 1, windowMs: 60_000 };
       await applyRateLimit(makeRequest(), profile, '2001:db8:1:2::1');
       expect(g.__rateLimitStore?.has('test-explicit:2001:db8:1:2::1')).toBe(true);
+    });
+  });
+
+  describe('shared store in wakeup mode', () => {
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it('counts in Postgres when PUBLISH_DISPATCH=wakeup and refuses past the shared limit', async () => {
+      vi.stubEnv('PUBLISH_DISPATCH', 'wakeup');
+      const rpc = vi.fn()
+        .mockResolvedValueOnce({ data: { count: 2, windowEndsAt: new Date(Date.now() + 60_000).toISOString() }, error: null })
+        .mockResolvedValueOnce({ data: { count: 3, windowEndsAt: new Date(Date.now() + 20_000).toISOString() }, error: null });
+      vi.mocked(createSupabaseServiceClient).mockReturnValue({ rpc } as never);
+      const profile = { name: 'test-shared', limit: 2, windowMs: 60_000 };
+      expect(await applyRateLimit(makeRequest(), profile, 'user-1')).toBeNull();
+      const blocked = await applyRateLimit(makeRequest(), profile, 'user-1');
+      expect(blocked?.status).toBe(429);
+      expect(Number(blocked?.headers.get('Retry-After'))).toBeGreaterThanOrEqual(19);
+      expect(rpc).toHaveBeenCalledWith('hit_rate_limit', { p_key: 'test-shared:user-1', p_window_ms: 60_000 });
+      expect(g.__rateLimitStore?.size).toBe(0);
+    });
+
+    it('keeps the in-process counter in interval mode', async () => {
+      vi.stubEnv('PUBLISH_DISPATCH', 'interval');
+      const rpc = vi.fn();
+      vi.mocked(createSupabaseServiceClient).mockReturnValue({ rpc } as never);
+      await applyRateLimit(makeRequest(), { name: 'test-interval', limit: 1, windowMs: 60_000 }, 'user-1');
+      expect(rpc).not.toHaveBeenCalled();
+      expect(g.__rateLimitStore?.has('test-interval:user-1')).toBe(true);
     });
   });
 });

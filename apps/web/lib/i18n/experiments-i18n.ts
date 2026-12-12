@@ -3,7 +3,7 @@ export const experimentsStrings = {
     experiments: {
       title: 'Experiments',
       subtitle: 'Which of your prompts performs better, compared inside each account.',
-      window24h: '24h',
+      window3d: '3d',
       window7d: '7d',
       window28d: '28d',
       howItWorks: 'Each video is measured against the other videos of the same account: its views divided by their median. Above 1× beats the account, below 1× trails it. To compare prompts fairly, rotate them on the same account, swap their posting times and make at least {recommended} videos per prompt (with {min} a prompt only gets a first reading). The more prompts you compare, the stronger a lead must be to show as Clear or Indicative.',
@@ -40,7 +40,7 @@ export const experimentsStrings = {
     experiments: {
       title: 'Experimentos',
       subtitle: 'Qual dos seus prompts performa melhor, comparado dentro de cada conta.',
-      window24h: '24h',
+      window3d: '3d',
       window7d: '7d',
       window28d: '28d',
       howItWorks: 'Cada vídeo é medido contra os outros vídeos da mesma conta: as views dele divididas pela mediana dos outros. Acima de 1× supera a conta, abaixo de 1× fica atrás. Para comparar prompts de forma justa, reveze os prompts na mesma conta, troque os horários entre eles e faça pelo menos {recommended} vídeos por prompt (com {min} o prompt só ganha uma primeira leitura). Quanto mais prompts você compara, maior precisa ser a vantagem para aparecer como Claro ou Indício.',

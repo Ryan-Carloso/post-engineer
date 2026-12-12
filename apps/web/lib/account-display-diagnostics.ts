@@ -109,15 +109,20 @@ export function thumbnailHostAllowed(host: string): boolean {
   );
 }
 
-export function pictureUrlExpired(url: string, now = Date.now()): boolean {
+export function pictureUrlExpiresAt(url: string): number | null {
   try {
     const oe = new URL(url).searchParams.get('oe');
-    if (oe === null || oe.length === 0) return false;
+    if (oe === null || oe.length === 0) return null;
     const expiresAtMs = Number.parseInt(oe, 16) * 1000;
-    return Number.isFinite(expiresAtMs) && expiresAtMs < now;
+    return Number.isFinite(expiresAtMs) ? expiresAtMs : null;
   } catch {
-    return false;
+    return null;
   }
+}
+
+export function pictureUrlExpired(url: string, now = Date.now()): boolean {
+  const expiresAtMs = pictureUrlExpiresAt(url);
+  return expiresAtMs !== null && expiresAtMs < now;
 }
 
 function isTruncated(el: ElementBox | null | undefined): boolean {

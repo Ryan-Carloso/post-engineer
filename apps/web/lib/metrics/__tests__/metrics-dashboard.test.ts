@@ -14,7 +14,7 @@ function view(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
     postId: 'p', personaId: 'persona-a', provider: 'youtube', accountId: 'yt', externalId: 'v',
     publishedAt: PUBLISHED_AT, views: 100, likes: null, comments: 3, saves: null, collectedAt: '2026-10-21T12:00:00Z',
     analyticsViews: null, engagedViews: null, stayedToWatchPct: null, averageViewDurationSeconds: null,
-    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false,
+    averageViewPercentage: null, contentType: null, analyticsStatus: null, provisional: false, ageHours: null,
     ...overrides,
   };
 }
@@ -73,15 +73,27 @@ describe('sortByViews', () => {
 });
 
 describe('fetchMetrics', () => {
-  const query = { window: '24h' as const, personaId: null, accountId: 'yt', provider: null };
+  const query = { window: '3d' as const, personaId: null, accountId: 'yt', provider: null };
 
   it('returns rows on success and sends the filters', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, rows: [view()], truncated: false })));
     vi.stubGlobal('fetch', fetchMock);
     await expect(fetchMetrics(query)).resolves.toEqual({
-      success: true, rows: [view()], truncated: false, coverage: [], coverageByNetwork: [], coverageTruncated: false, asOf: null,
+      success: true, rows: [view()], truncated: false, coverage: [], coverageByNetwork: [], coverageTruncated: false, asOf: null, live: [],
     });
-    expect(fetchMock).toHaveBeenCalledWith('/api/metrics?window=24h&account=yt');
+    expect(fetchMock).toHaveBeenCalledWith('/api/metrics?window=3d&account=yt');
+  });
+
+  it('passes the live counts through and drops malformed ones', async () => {
+    const live = {
+      postId: 'p', personaId: null, provider: 'youtube', accountId: 'yt', externalId: 'v',
+      publishedAt: '2026-10-21T12:00:00.000Z', views: 50, likes: 1, comments: 0, saves: null,
+      fetchedAt: '2026-10-22T12:00:00.000Z', viewsPerDay: 50,
+    };
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      success: true, rows: [], truncated: false, live: [live, { postId: 'bad' }],
+    }))));
+    await expect(fetchMetrics(query)).resolves.toMatchObject({ success: true, live: [live] });
   });
 
   it('returns coverage and the as-of timestamp when the response carries them', async () => {
@@ -98,7 +110,7 @@ describe('fetchMetrics', () => {
     await expect(fetchMetrics(query)).resolves.toEqual({
       success: true, rows: [view()], truncated: false, coverage: [item], coverageByNetwork: [{
         provider: 'youtube', collected: 3, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0,
-      }], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z',
+      }], coverageTruncated: false, asOf: '2026-10-21T12:00:00Z', live: [],
     });
   });
 
@@ -122,7 +134,7 @@ describe('fetchMetrics', () => {
     await expect(fetchMetrics(query)).resolves.toEqual({
       success: true, rows: [view()], truncated: false, coverage: [item], coverageByNetwork: [{
         provider: 'youtube', collected: 1, waiting: 0, missed: 0, noTarget: 0, publishFailed: 0,
-      }], coverageTruncated: false, asOf: null,
+      }], coverageTruncated: false, asOf: null, live: [],
     });
   });
 
@@ -160,11 +172,11 @@ describe('parseMetricsQuery / metricsSearchParams', () => {
   });
 
   it('rejects the removed angle filter as an unknown parameter', () => {
-    expect(parseMetricsQuery(new URLSearchParams({ window: '24h', angle: 'myth' })).ok).toBe(false);
+    expect(parseMetricsQuery(new URLSearchParams({ window: '3d', angle: 'myth' })).ok).toBe(false);
   });
 
   it('rejects over-length filters', () => {
-    const params = new URLSearchParams({ window: '24h', account: 'a'.repeat(METRICS_FILTER_MAX_LENGTH + 1) });
+    const params = new URLSearchParams({ window: '3d', account: 'a'.repeat(METRICS_FILTER_MAX_LENGTH + 1) });
     expect(parseMetricsQuery(params)).toEqual({ ok: false, error: 'account is too long.' });
   });
 });
@@ -202,9 +214,12 @@ describe('retention helpers (metrics-query)', () => {
     expect(isProvisional(null, '2026-10-21T12:00:00Z')).toBe(false);
   });
 
-  it('accepts the 28d window and rejects anything else', () => {
+  it('accepts the 3d, 7d and 28d windows, reads old 24h history, and rejects anything else', () => {
     expect(parseMetricsQuery(new URLSearchParams({ window: '28d' })).ok).toBe(true);
-    expect(parseMetricsQuery(new URLSearchParams({ window: '30d' }))).toEqual({ ok: false, error: 'window must be 24h, 7d or 28d.' });
+    expect(parseMetricsQuery(new URLSearchParams({ window: '3d' })).ok).toBe(true);
+    expect(parseMetricsQuery(new URLSearchParams({ window: '24h' }))).toMatchObject({ ok: true, query: { window: '24h' } });
+    expect(parseMetricsQuery(new URLSearchParams({ window: '2d' })).ok).toBe(false);
+    expect(parseMetricsQuery(new URLSearchParams({ window: '30d' }))).toEqual({ ok: false, error: 'window must be 3d, 7d or 28d.' });
   });
 
   it('reads numeric columns from numbers or decimal strings only', () => {

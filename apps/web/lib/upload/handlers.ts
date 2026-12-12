@@ -2,11 +2,10 @@ import 'server-only';
 
 import { NextResponse } from 'next/server';
 import crypto from 'crypto';
-import { createGoogleOAuth2Client, uploadYouTubeVideo, createVideoMetadata, setYouTubeThumbnail } from '@/lib/youtube';
+import { createGoogleOAuth2Client, setYouTubeThumbnail } from '@/lib/youtube';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 import { logger } from '@/lib/logger';
 import { AccountNotFoundError, ValidationError, UploadError, AuthError, InstagramApiError } from '@/lib/errors';
-import { withUploadTimeout } from '@/lib/timeout';
 import {
   getSocialAccountTokens,
   touchSocialAccount,
@@ -14,9 +13,10 @@ import {
   type SocialTokenPayload,
 } from '@/lib/social-accounts';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import { MAX_VIDEO_UPLOAD_BYTES, VIDEO_TOO_LARGE_MESSAGE } from '@/lib/contracts/upload-types';
 import { MAX_FILE_SIZE, parseMediaUpload } from '@/lib/media/upload-schema';
-import { InstagramService } from '@/lib/instagram';
+import { publishInstagramAccount } from '@/lib/upload/instagram-remote';
+import { remoteAccountResult, type PublishCall } from '@/lib/upload/remote-work';
+import { runAfterResponse } from '@/lib/after-response';
 import { cleanupPublishMedia, presignPublishMedia, uploadPublishMedia } from '@/lib/upload/publish-media';
 import { resolveStoredPublishMedia } from '@/lib/upload/publish-media-file';
 import { httpStatusOf, rememberDeadCredential, reportAccountUnauthorized } from './account-unauthorized';
@@ -26,10 +26,13 @@ import { uploadErrorStatus } from '@/lib/upload/upload-error-status';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
 import { postInstagramFirstComment } from '@/lib/first-comment/instagram';
 import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
-import { attemptThumbnail, readThumbnailField } from '@/lib/upload/youtube-thumbnail';
+import { attemptThumbnail } from '@/lib/upload/youtube-thumbnail';
+import { readYoutubeForm, youtubeUploadMetadata } from '@/lib/upload/youtube-form';
 import type { OAuth2Client } from 'google-auth-library';
-
 import type { ContentUploadAccountResult, ContentUploadResponse } from './content-upload-result';
+import { getFreshSocialAccountTokens } from '@/lib/upload/fresh-token';
+import { pendingAfterFailure, type PendingUpload, type UploadHop } from '@/lib/upload/resumable/hop';
+import { youtubeAccountUpload } from '@/lib/upload/resumable/account-steps';
 
 function isRevokedGoogleGrant(error: unknown): boolean {
   const status = httpStatusOf(error);
@@ -86,85 +89,31 @@ export async function getAuthenticatedClient(
   }
 }
 
-function parseAccountIds(formData: FormData, field: 'accountIds' | 'igAccountIds'): string[] {
-  return getAccountIdsFromFormData(formData, field);
-}
-
 export async function handleYoutubeUpload(
   formData: FormData,
   ownerUserId: string,
   logId: string,
   startTime: number,
-): Promise<ContentUploadResponse> {
-  const video = formData.get('video');
-  const title = formData.get('title');
-  const description = formData.get('description');
-  const tags = formData.get('tags');
-  const privacyStatus = formData.get('privacyStatus');
-  const accountIds = parseAccountIds(formData, 'accountIds');
-
-  if (accountIds.length === 0) {
-    throw new ValidationError('At least one account ID is required', 'accountIds');
-  }
-  if (!(video instanceof File)) {
-    throw new ValidationError('No video file was sent', 'video');
-  }
-  if (typeof title !== 'string' || title.trim() === '') {
-    throw new ValidationError('Video title is required', 'title');
-  }
-  if (typeof description !== 'string' || description.trim() === '') {
-    throw new ValidationError('Video description is required', 'description');
-  }
-  if (typeof tags !== 'string' || tags.trim() === '') {
-    throw new ValidationError('Video tags are required', 'tags');
-  }
-  if (video.size > MAX_VIDEO_UPLOAD_BYTES) {
-    throw new ValidationError(VIDEO_TOO_LARGE_MESSAGE, 'video');
-  }
-  if (!video.type.startsWith('video/')) {
-    throw new ValidationError('Invalid file. Must be a video', 'video');
-  }
-
-  const parsedTags = tags.split(',').map((tag) => tag.trim()).filter((tag) => tag.length > 0);
-  if (parsedTags.length === 0) {
-    throw new ValidationError('At least one tag is required', 'tags');
-  }
-
-  const validPrivacyStatus = ['public', 'private', 'unlisted'];
-  if (typeof privacyStatus !== 'string' || !validPrivacyStatus.includes(privacyStatus)) {
-    throw new ValidationError('Invalid privacy status. Use "public", "private" or "unlisted"', 'privacyStatus');
-  }
-
-  const aiLabelRaw = formData.get('aiLabel');
-  if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
-    throw new ValidationError('Invalid aiLabel. Use "true" or "false"', 'aiLabel');
-  }
-  const firstComment = readFirstCommentField(formData);
-  if (!firstComment.ok) throw new ValidationError(firstComment.error, 'firstComment');
-  const thumbnail = await readThumbnailField(formData);
-  const metadata = {
-    title: title.trim(),
-    description: description.trim(),
-    tags: parsedTags,
-    privacyStatus: privacyStatus as 'public' | 'private' | 'unlisted',
-    aiLabel: aiLabelRaw === 'true',
-  };
-
-  const videoMetadata = createVideoMetadata(metadata);
-
+  hop?: UploadHop,
+  callSignal?: AbortSignal,
+): Promise<ContentUploadResponse & { pending?: PendingUpload[] }> {
+  const { video, accountIds, firstCommentText, thumbnail, metadata, publishAt } = await readYoutubeForm(formData);
+  const videoMetadata = youtubeUploadMetadata(metadata, publishAt);
   const results: ContentUploadAccountResult[] = [];
+  const pending: PendingUpload[] = [];
 
   for (const accountId of accountIds) {
     const accountStart = Date.now();
     try {
       const oauth2Client = await getAuthenticatedClient(ownerUserId, accountId);
-
-      const uploadResult = await withUploadTimeout(
-        uploadYouTubeVideo(oauth2Client, video, videoMetadata),
-      );
-
+      const step = await youtubeAccountUpload(oauth2Client, video, videoMetadata, accountId, hop);
+      if (!step.done) {
+        pending.push({ accountId, state: step.state, reason: 'deadline' });
+        results.push({ accountId, success: false, error: 'upload paused at the deadline', errorCode: 'transient' });
+        continue;
+      }
+      const uploadResult = step.result;
       const durationStr = `${((Date.now() - accountStart) / 1000).toFixed(2)}s`;
-
       logger.logUploadSuccess(logId, {
         videoId: uploadResult.id,
         videoUrl: uploadResult.url,
@@ -172,12 +121,12 @@ export async function handleYoutubeUpload(
       });
 
       const thumbnailOutcome = await attemptThumbnail({ accountId, videoId: uploadResult.id, thumbnail }, (bytes) =>
-        setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes),
+        setYouTubeThumbnail(oauth2Client, uploadResult.id, bytes, callSignal),
       );
-      const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstComment.text }, async (text) => {
+      const commentOutcome = await attemptFirstComment({ provider: 'youtube', accountId, text: firstCommentText }, async (text) => {
         const { token } = await oauth2Client.getAccessToken();
         if (typeof token !== 'string' || token === '') throw new AuthError('No access token for the comment', 'invalid_token');
-        await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text });
+        await postYouTubeFirstComment({ accessToken: token, videoId: uploadResult.id, text, signal: callSignal });
         return 'posted';
       });
       const warnings = [...(commentOutcome.warnings ?? []), ...(thumbnailOutcome.warnings ?? [])];
@@ -197,6 +146,8 @@ export async function handleYoutubeUpload(
       });
       reportAccountUnauthorized('youtube', accountId, ownerUserId, error);
       results.push({ accountId, success: false, ...classifyUploadAccountError(error) });
+      const resumable = hop === undefined ? null : pendingAfterFailure(accountId, error);
+      if (resumable !== null) pending.push(resumable);
     }
   }
 
@@ -210,7 +161,7 @@ export async function handleYoutubeUpload(
     },
   });
 
-  return { success: true, provider: 'youtube', results, logId };
+  return { success: true, provider: 'youtube', results, logId, ...(hop === undefined ? {} : { pending }) };
 }
 
 function getExtension(mimeType: string): string {
@@ -333,13 +284,30 @@ async function resolveInstagramPublishMedia(
   };
 }
 
+async function liveInstagramToken(
+  supabase: ReturnType<typeof createSupabaseServiceClient>,
+  ownerUserId: string,
+  igUserId: string,
+): Promise<string> {
+  const { tokens } = await getFreshSocialAccountTokens(supabase, ownerUserId, 'instagram', igUserId);
+  if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
+    throw new InstagramApiError('Instagram token not found', 401);
+  }
+  if (typeof tokens.expiry_date === 'number' && Date.now() >= tokens.expiry_date) {
+    throw new InstagramApiError('Instagram token expired. Please reconnect the account.', 401);
+  }
+  return tokens.access_token;
+}
+
 export async function handleInstagramUpload(
   formData: FormData,
   ownerUserId: string,
   logId: string,
   startTime: number,
+  call?: PublishCall,
+  callSignal?: AbortSignal,
 ): Promise<ContentUploadResponse> {
-  const accountIds = parseAccountIds(formData, 'igAccountIds');
+  const accountIds = getAccountIdsFromFormData(formData, 'igAccountIds');
   const aiLabelRaw = formData.get('aiLabel');
   if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
     throw new ValidationError('Invalid aiLabel. Use "true" or "false"', 'aiLabel');
@@ -366,13 +334,7 @@ export async function handleInstagramUpload(
 
   logger.info('upload-content/instagram: media stored, starting publishes', {
     logId,
-    metadata: {
-      accountCount: accountIds.length,
-      detectedType,
-      isVideo,
-      fileSize,
-      storagePath,
-    },
+    metadata: { accountCount: accountIds.length, detectedType, isVideo, fileSize, storagePath },
   });
 
   const supabase = createSupabaseServiceClient();
@@ -380,26 +342,14 @@ export async function handleInstagramUpload(
 
   for (const igUserId of accountIds) {
     try {
-      const { tokens } = await getSocialAccountTokens(supabase, ownerUserId, 'instagram', igUserId);
+      const accessToken = await liveInstagramToken(supabase, ownerUserId, igUserId);
 
-      if (typeof tokens.access_token !== 'string' || tokens.access_token === '') {
-        throw new InstagramApiError('Instagram token not found', 401);
-      }
-      if (typeof tokens.expiry_date === 'number' && Date.now() >= tokens.expiry_date) {
-        throw new InstagramApiError('Instagram token expired. Please reconnect the account.', 401);
-      }
-
-      const instagram = new InstagramService();
-      const published = await instagram.publishMedia(
-        igUserId,
-        tokens.access_token,
-        captionRaw.trim(),
-        publicUrl,
-        isVideo,
-        aiLabelRaw === 'true',
-      );
-
+      const published = await publishInstagramAccount(call, { igUserId, accessToken, caption: captionRaw.trim(), mediaUrl: publicUrl, isVideo, aiLabel: aiLabelRaw === 'true' });
       await touchSocialAccount(supabase, ownerUserId, 'instagram', igUserId);
+      if (published === null) {
+        results.push({ accountId: igUserId, success: true });
+        continue;
+      }
 
       results.push({
         accountId: igUserId,
@@ -408,13 +358,16 @@ export async function handleInstagramUpload(
         mediaId: published.mediaId,
         permalink: published.permalink,
         ...(await attemptFirstComment({ provider: 'instagram', accountId: igUserId, text: firstComment.text }, async (text) => {
-          const accessToken = tokens.access_token;
-          if (typeof accessToken !== 'string') throw new InstagramApiError('Instagram token not found', 401);
-          await postInstagramFirstComment({ accessToken, mediaId: published.postId, text });
+          await postInstagramFirstComment({ accessToken, mediaId: published.postId, text, signal: callSignal });
           return 'posted';
         })),
       });
     } catch (error) {
+      const remote = remoteAccountResult(igUserId, error);
+      if (remote !== null) {
+        results.push(remote);
+        continue;
+      }
       const message = error instanceof Error ? error.message : 'Unknown publishing error';
       logger.warn('upload-content/instagram: one account failed (continuing with the rest)', {
         logId,
@@ -426,7 +379,7 @@ export async function handleInstagramUpload(
   }
 
   if (!usedArchive) {
-    void cleanupPublishMedia('instagram');
+    await runAfterResponse('instagram publish media cleanup', () => cleanupPublishMedia('instagram'));
   }
 
   logger.info('Content upload (instagram) finished', {

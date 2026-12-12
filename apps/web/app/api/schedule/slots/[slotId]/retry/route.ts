@@ -10,6 +10,9 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { assertAccessActive } from '@/lib/access';
 import { logger } from '@/lib/logger';
+import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { loadOwnedSlot, validateOwnedSlotPlan, type SlotRouteContext } from '../owned-slot';
 import { reachableByOperation } from '@/lib/contracts/slot-lifecycle';
 
@@ -42,7 +45,12 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     logger.error('[api/schedule/slots] retry failed', error, { slotId, userId: auth.userId });
     return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), { route: ROUTE, code: ERROR_CODES.INTERNAL_ERROR });
   }
-  if (data === 'ok') return NextResponse.json({ success: true, status: 'ready' });
+  if (data === 'ok') {
+    await syncSlotMediaExpiry(slotId);
+    await seedNativeSlot(slotId);
+    await syncSlotDispatch(slotId);
+    return NextResponse.json({ success: true, status: 'ready' });
+  }
   if (data === 'not_found') return apiErrorResponse(404, 'Slot not found.', { route: ROUTE });
   if (data === 'not_retryable') {
     return apiErrorResponse(409, errorMessage(ERROR_CODES.SLOT_NOT_RETRYABLE), {

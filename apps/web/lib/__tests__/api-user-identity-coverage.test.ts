@@ -22,6 +22,10 @@ const ANONYMOUS_ROUTES = new Set([
   'pinterest-auth/callback/route.ts',
   'pinterest-auth/start/route.ts',
   'version/route.ts',
+  'internal/collect-metrics/route.ts',
+  'internal/expire-media/route.ts',
+  'internal/publish-slot/route.ts',
+  'internal/refresh-token/route.ts',
 ]);
 
 function collectRouteFiles(dir: string): string[] {

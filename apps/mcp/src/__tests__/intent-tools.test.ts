@@ -86,6 +86,7 @@ describe('personas delete over the server', () => {
 
 const ACCOUNTS = {
   authenticated: true,
+  refreshPending: false,
   accounts: [
     { provider: 'youtube', recordId: 'rec-1', channelId: 'UC1', channelName: 'Maria', connectedAt: 1700000000000, lastUsed: 1700000000000 },
     { provider: 'instagram', recordId: 'rec-2', igUserId: '9', username: 'maria', connectedAt: 1700000000000, lastUsed: 1700000000000 },
@@ -121,6 +122,7 @@ describe('accounts', () => {
     const seen: string[] = [];
     let accounts: unknown = {
       authenticated: true,
+      refreshPending: false,
       accounts: [{ provider: 'youtube', recordId: 'rec-1', channelId: 'UC1', channelName: 'Maria', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
       message: 'Accounts retrieved from Supabase',
     };
@@ -141,6 +143,7 @@ describe('accounts', () => {
       expect((await client.callTool({ name: 'accounts', arguments: { action: 'disconnect', account: 'Maria' } })).isError).not.toBe(true);
       accounts = {
         authenticated: true,
+        refreshPending: false,
         accounts: [{ provider: 'instagram', recordId: 'rec-2', igUserId: '9', username: 'new.account', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
         message: 'Accounts retrieved from Supabase',
       };

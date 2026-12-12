@@ -21,10 +21,23 @@ import {
 import { isPersonaAllowed, type ApprovalMode } from '@/lib/api-keys';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
-import { readyThumbnailUpload, thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
+import { videoApprovalPatch } from '@/lib/pipeline-video-approval';
 import { SCHEDULE_ACCOUNT_COLUMNS } from '@/lib/contracts/providers';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { validateRequiredAccountFields, validateStoredPublishSlot } from '@/lib/publisher/required-fields';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
+import { mapWithConcurrency } from '@/lib/concurrency';
+import {
+  accountsProviders,
+  PIPELINE_PREVIEW_STATUSES,
+  POST_COLUMNS,
+  toPost,
+  type StoredPost,
+} from '@/lib/pipeline-post-view';
+
+const PIPELINE_MEDIA_CONCURRENCY = 8;
 
 export interface PipelineCaller {
   userId: string;
@@ -95,32 +108,6 @@ function boundedText(value: unknown, max: number, label: string, required: boole
   if (trimmed.length > max) return { ok: false, error: `${label} is too long.` };
   return { ok: true, value: trimmed };
 }
-
-interface StoredPost {
-  id: string;
-  title: string | null;
-  description: string | null;
-  youtube_tags: string[] | null;
-  youtube_privacy: string | null;
-  pipeline_status: string | null;
-  pipeline_error: string | null;
-  script: string | null;
-  rejected_reason: string | null;
-  slot_at: string;
-  status: string;
-  schedule_id: string;
-  created_by_api_key_id: string | null;
-  updated_by_api_key_id: string | null;
-  media_kind: string | null;
-  media_ref: string | null;
-  media_content_type: string | null;
-  thumbnail_upload_id: string | null;
-}
-
-const PIPELINE_PREVIEW_STATUSES = new Set(['pending', 'ready', 'awaiting_approval']);
-
-const POST_COLUMNS =
-  'id, title, description, pipeline_status, pipeline_error, script, rejected_reason, slot_at, status, schedule_id, created_by_api_key_id, updated_by_api_key_id, media_kind, media_ref, media_content_type, thumbnail_upload_id, youtube_tags, youtube_privacy';
 
 async function personaOfSchedule(
   supabase: SupabaseClient,
@@ -219,48 +206,10 @@ export async function createPipelinePost(
     if (removed.error) logger.error('[pipeline] schedule cleanup failed', removed.error);
     return fail({ status: 500, error: 'Failed to create the pipeline post.' });
   }
+  await syncSlotDispatch(String(postInsert.data.id));
   return {
     ok: true,
     value: toPost(postInsert.data as StoredPost, input.personaId, owned.data.name as string, accountsProviders(accounts), null, null, null, null),
-  };
-}
-
-function accountsProviders(accounts: ReturnType<typeof emptyPersonaDefaultAccounts>): string[] {
-  return Object.entries(accounts).flatMap(([provider, ids]) => (ids.length > 0 ? [provider] : []));
-}
-
-function toPost(
-  row: StoredPost,
-  personaId: string | null,
-  personaName: string | null,
-  providers: string[],
-  keyName: string | null,
-  movedByKeyName: string | null,
-  mediaUrl: string | null,
-  thumbnailUrl: string | null,
-): PipelinePost {
-  const status = isPipelineStatus(row.pipeline_status) ? row.pipeline_status : 'prompt';
-  return {
-    id: row.id,
-    title: row.title,
-    description: row.description ?? null,
-    pipelineStatus: status,
-    pipelineError: row.pipeline_error,
-    script: row.script,
-    rejectedReason: row.rejected_reason,
-    slotAt: row.slot_at,
-    status: row.status,
-    personaId,
-    personaName,
-    providers,
-    createdByKeyId: row.created_by_api_key_id,
-    createdByKeyName: keyName,
-    lastMovedByKeyName: movedByKeyName,
-    mediaKind: row.media_kind,
-    mediaRef: row.media_ref,
-    mediaUrl,
-    thumbnailUploadId: row.thumbnail_upload_id,
-    thumbnailUrl,
   };
 }
 
@@ -294,6 +243,32 @@ async function scheduledPatch(
   return { ok: true, value: { status: requiresApproval ? 'awaiting_approval' : 'ready', slot_at: when.value } };
 }
 
+function textMovePatch(
+  move: StatusMove,
+): { ok: true; patch: Record<string, unknown> } | { ok: false; failure: PipelineFailure } {
+  const patch: Record<string, unknown> = {};
+  if (move.status === 'script_awaiting_approval') {
+    const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
+    if (!script.ok || script.value === null) return { ok: false, failure: { status: 400, error: script.ok ? 'script is required.' : script.error } };
+    patch.script = script.value;
+  }
+  if (move.status === 'prompt_failed') {
+    const message = boundedText(move.error, PIPELINE_ERROR_MAX, 'error', true);
+    if (!message.ok || message.value === null) return { ok: false, failure: { status: 400, error: message.ok ? 'error is required.' : message.error } };
+    patch.pipeline_error = message.value;
+  }
+  if (move.status === 'prompt') {
+    patch.pipeline_error = null;
+    patch.rejected_reason = null;
+  }
+  if (move.status === 'rejected') {
+    const reason = boundedText(move.reason, PIPELINE_REASON_MAX, 'reason', false);
+    if (!reason.ok) return { ok: false, failure: { status: 400, error: reason.error } };
+    patch.rejected_reason = reason.value;
+  }
+  return { ok: true, patch };
+}
+
 export async function updatePipelinePost(
   supabase: SupabaseClient,
   caller: PipelineCaller,
@@ -312,38 +287,18 @@ export async function updatePipelinePost(
   if (personaId === null) return fail({ status: 409, error: 'The pipeline post has no persona.' });
   const denied = assertPersonaAccess(caller, personaId);
   if (denied) return fail(denied);
-  const patch: Record<string, unknown> = { pipeline_status: move.status, updated_at: new Date().toISOString(), updated_by_api_key_id: caller.isApiKey ? caller.keyId : null };
-  if (move.status === 'script_awaiting_approval') {
-    const script = boundedText(move.script, PIPELINE_SCRIPT_MAX, 'script', true);
-    if (!script.ok || script.value === null) return fail({ status: 400, error: script.ok ? 'script is required.' : script.error });
-    patch.script = script.value;
-  }
-  if (move.status === 'prompt_failed') {
-    const message = boundedText(move.error, PIPELINE_ERROR_MAX, 'error', true);
-    if (!message.ok || message.value === null) return fail({ status: 400, error: message.ok ? 'error is required.' : message.error });
-    patch.pipeline_error = message.value;
-  }
-  if (move.status === 'prompt') {
-    patch.pipeline_error = null;
-    patch.rejected_reason = null;
-  }
-  if (move.status === 'rejected') {
-    const reason = boundedText(move.reason, PIPELINE_REASON_MAX, 'reason', false);
-    if (!reason.ok) return fail({ status: 400, error: reason.error });
-    patch.rejected_reason = reason.value;
-  }
+  const text = textMovePatch(move);
+  if (!text.ok) return fail(text.failure);
+  const patch: Record<string, unknown> = {
+    pipeline_status: move.status,
+    updated_at: new Date().toISOString(),
+    updated_by_api_key_id: caller.isApiKey ? caller.keyId : null,
+    ...text.patch,
+  };
   if (move.status === 'video_awaiting_approval') {
-    if (typeof move.uploadId !== 'string' || move.uploadId.trim() === '') {
-      return fail({ status: 400, error: 'uploadId is required.' });
-    }
-    const media = await readyUpload(supabase, caller.userId, move.uploadId.trim());
+    const media = await videoApprovalPatch(supabase, caller.userId, move.uploadId, move.thumbnailUploadId);
     if (!media.ok) return media;
-    patch.media_kind = 'upload';
-    patch.media_ref = media.value.id;
-    patch.media_content_type = media.value.contentType;
-    const thumbnail = await readyThumbnailUpload(supabase, caller.userId, move.thumbnailUploadId);
-    if (!thumbnail.ok) return fail(thumbnail.failure);
-    patch.thumbnail_upload_id = thumbnail.uploadId;
+    Object.assign(patch, media.value);
   }
   if (move.status === 'scheduled') {
     const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, caller.approvalMode === 'approval');
@@ -364,34 +319,14 @@ export async function updatePipelinePost(
   }
   if (!updated.data) return fail({ status: 409, error: 'That status change is not allowed.' });
   const updatedRow = updated.data as StoredPost;
+  if (patch.status !== undefined) {
+    if (patch.status === 'ready') await seedNativeSlot(updatedRow.id);
+    await syncSlotDispatch(updatedRow.id);
+  }
   const media = await resolveSlotMedia(supabase, updatedRow.id, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, updatedRow, PIPELINE_PREVIEW_STATUSES);
   const movedByKeyName = caller.isApiKey ? await loadKeyName(supabase, caller.userId, caller.keyId) : null;
   return { ok: true, value: toPost(updatedRow, personaId, current.personaName, current.providers, current.keyName, movedByKeyName, media?.url ?? null, thumbnailUrl) };
-}
-
-async function readyUpload(
-  supabase: SupabaseClient,
-  userId: string,
-  uploadId: string,
-): Promise<PipelineResult<{ id: string; contentType: string | null }>> {
-  const { data, error } = await supabase
-    .from('video_uploads')
-    .select('id, status, detected_content_type, declared_content_type')
-    .eq('id', uploadId)
-    .eq('user_id', userId)
-    .maybeSingle();
-  if (error) {
-    logger.error('[pipeline] upload lookup failed', error);
-    return fail({ status: 500, error: 'Failed to update the pipeline post.' });
-  }
-  if (!data || data.status !== 'ready') return fail({ status: 404, error: 'Upload not found.' });
-  const contentType = typeof data.detected_content_type === 'string'
-    ? data.detected_content_type
-    : typeof data.declared_content_type === 'string'
-      ? data.declared_content_type
-      : null;
-  return { ok: true, value: { id: data.id as string, contentType } };
 }
 
 async function loadOwned(
@@ -444,25 +379,30 @@ export async function listPipelinePosts(
   const truncated = rows.length > PIPELINE_LIST_LIMIT;
   const page = rows.slice(0, PIPELINE_LIST_LIMIT);
   const scheduleIds = [...new Set(page.map((row) => row.schedule_id))];
-  const schedules = await loadSchedules(supabase, caller.userId, scheduleIds);
+  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
+  const [schedules, keyNames] = await Promise.all([
+    loadSchedules(supabase, caller.userId, scheduleIds),
+    loadKeyNames(supabase, caller.userId, keyIds),
+  ]);
   if (!schedules.ok) return schedules;
   const personaIds = [...new Set([...schedules.value.values()].flatMap((item) => (item.personaId === null ? [] : [item.personaId])))];
   const names = await loadNames(supabase, caller.userId, personaIds);
-  const keyIds = [...new Set(page.flatMap((row) => [row.created_by_api_key_id, row.updated_by_api_key_id]).filter((id): id is string => id !== null))];
-  const keyNames = await loadKeyNames(supabase, caller.userId, keyIds);
-  const posts: PipelinePost[] = [];
-  for (const row of page) {
-    if (!isPipelineStatus(row.pipeline_status)) continue;
-    const schedule = schedules.value.get(row.schedule_id);
-    const personaId = schedule?.personaId ?? null;
-    if (caller.isApiKey && !isPersonaAllowed(caller.personaIds, personaId ?? '')) continue;
-    if (filter.personaId !== undefined && personaId !== filter.personaId) continue;
-    const providers = schedule?.providers ?? [];
-    if (filter.provider !== undefined && !providers.includes(filter.provider)) continue;
-    const media = await resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    const thumbnailUrl = await thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES);
-    posts.push(toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl));
-  }
+  const posts = (
+    await mapWithConcurrency(page, PIPELINE_MEDIA_CONCURRENCY, async (row) => {
+      if (!isPipelineStatus(row.pipeline_status)) return null;
+      const schedule = schedules.value.get(row.schedule_id);
+      const personaId = schedule?.personaId ?? null;
+      if (caller.isApiKey && !isPersonaAllowed(caller.personaIds, personaId ?? '')) return null;
+      if (filter.personaId !== undefined && personaId !== filter.personaId) return null;
+      const providers = schedule?.providers ?? [];
+      if (filter.provider !== undefined && !providers.includes(filter.provider)) return null;
+      const [media, thumbnailUrl] = await Promise.all([
+        resolveSlotMedia(supabase, row.id, caller.userId, row, PIPELINE_PREVIEW_STATUSES),
+        thumbnailPreviewUrl(supabase, caller.userId, row, PIPELINE_PREVIEW_STATUSES),
+      ]);
+      return toPost(row, personaId, personaId === null ? null : names.get(personaId) ?? null, providers, row.created_by_api_key_id === null ? null : keyNames.get(row.created_by_api_key_id) ?? null, row.updated_by_api_key_id === null ? null : keyNames.get(row.updated_by_api_key_id) ?? null, media?.url ?? null, thumbnailUrl);
+    })
+  ).filter((post): post is PipelinePost => post !== null);
   return { ok: true, value: { posts, truncated } };
 }
 

@@ -89,6 +89,8 @@ const JOINS: PostJoins = {
   accountOptions: [{ id: 'ch1', provider: 'youtube', label: 'E2E Channel' }],
   isLoading: false,
   isError: false,
+  accountsLoading: false,
+  accountsError: false,
   refetch: () => {},
 };
 
@@ -252,6 +254,22 @@ describe('ReviewDeck', () => {
     fireEvent.click(screen.getByTestId('review-approve'));
 
     expect(screen.getByText('posts.reviewStackEnd')).toBeInTheDocument();
+  });
+
+  it('waits for account labels before showing the deck', () => {
+    queueState.slots = [slot()];
+    queueState.count = 1;
+    renderDeck({ ...JOINS, accountsLoading: true });
+
+    expect(screen.getByTestId('review-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('review-card')).toBeNull();
+  });
+
+  it('surfaces an accounts load error instead of an empty deck', () => {
+    renderDeck({ ...JOINS, accountsError: true });
+
+    expect(screen.getByText('posts.loadError')).toBeInTheDocument();
+    expect(screen.queryByTestId('review-card')).toBeNull();
   });
 
   it('surfaces load errors instead of an empty deck', () => {

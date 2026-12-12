@@ -6,6 +6,7 @@ import { encryptTokens, decryptTokens } from '@/lib/token-crypto';
 import { AccountNotFoundError } from '@/lib/errors';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
+import { cancelTokenAlarm, hasRefreshableToken, syncTokenAlarm } from '@/lib/dispatch/token-alarm';
 
 export type { SocialProvider };
 
@@ -148,7 +149,9 @@ export async function upsertSocialAccount(
     throw new Error(`Failed to upsert social account: ${error.message}`);
   }
 
-  return rowToRecord(asPublicRow(data));
+  const record = rowToRecord(asPublicRow(data));
+  if (hasRefreshableToken(record.provider)) await syncTokenAlarm(record.id, record.tokenExpiresAt);
+  return record;
 }
 
 export async function listSocialAccounts(
@@ -182,16 +185,18 @@ export async function getEncryptedTokensByIds(
   supabase: SupabaseClient<Database>,
   userId: string,
   accountIds: readonly string[],
+  signal?: AbortSignal,
 ): Promise<Map<string, string>> {
   const ids = [...new Set(accountIds)];
   const tokensById = new Map<string, string>();
   for (let start = 0; start < ids.length; start += TOKEN_BATCH_SIZE) {
     const batch = ids.slice(start, start + TOKEN_BATCH_SIZE);
-    const { data, error } = await supabase
+    const query = supabase
       .from('social_accounts')
       .select('id, encrypted_tokens')
       .eq('user_id', userId)
       .in('id', batch);
+    const { data, error } = await (signal ? query.abortSignal(signal) : query);
 
     if (error) {
       throw new Error(`Failed to list social account tokens: ${error.message}`);
@@ -351,6 +356,7 @@ export async function deleteSocialAccount(
   if (error) {
     throw new Error(`Failed to delete social account: ${error.message}`);
   }
+  if (hasRefreshableToken(provider)) await cancelTokenAlarm(accountId);
 }
 
 function asPublicRow(data: unknown): SocialAccountPublicRow {

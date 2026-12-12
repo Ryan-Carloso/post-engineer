@@ -24,6 +24,7 @@ vi.mock('../analytics.js', () => ({
 
 const ACCOUNTS_LISTING = {
   authenticated: true,
+  refreshPending: false,
   accounts: [
     { provider: 'youtube', recordId: 'rec-1', channelId: 'UC1', channelName: 'Maria Cooks' },
     { provider: 'instagram', recordId: 'rec-2', igUserId: 'ig-1', username: 'maria.cooks' },

@@ -1,0 +1,30 @@
+{
+  "breakpoints": [
+    375,
+    640,
+    768,
+    1024,
+    1280,
+    1536
+  ],
+  "out": "./bones",
+  "wait": 1200,
+  "select": "viewport",
+  "animate": "shimmer",
+  "color": "#e4edf3",
+  "darkColor": "#1b2840",
+  "shimmerColor": "#f7fafc",
+  "darkShimmerColor": "#25344f",
+  "speed": "1.8s",
+  "routes": [
+    "/posts",
+    "/accounts",
+    "/personas",
+    "/recipes",
+    "/posts/new",
+    "/posts/review",
+    "/posts/scripts",
+    "/account"
+  ],
+  "url": "http://localhost:3434"
+}

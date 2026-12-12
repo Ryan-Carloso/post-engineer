@@ -65,6 +65,7 @@ describe('publishContent', () => {
     expect(result).toEqual({
       ok: true,
       response: { success: true, successCount: 1, results: [{ accountId: 'a', success: true }] },
+      ledgerClaims: [],
     });
     expect(partitionPublishAccounts).not.toHaveBeenCalled();
     expect(handler).toHaveBeenCalledWith(request.formData, 'user-1', 'log-1', request.startTime);
@@ -84,6 +85,7 @@ describe('publishContent', () => {
         successCount: 0,
         results: [{ accountId: 'a', success: false, errorCode: 'publish_in_progress' }],
       },
+      ledgerClaims: [],
     });
   });
 
@@ -107,6 +109,7 @@ describe('publishContent', () => {
           { accountId: 'b', success: false },
         ],
       },
+      ledgerClaims: [{ accountId: 'a', claimToken: 't', scopeKey: SCOPE }],
     });
     expect(startLedgerHeartbeat).toHaveBeenCalledTimes(1);
     expect(stopHeartbeat).toHaveBeenCalledTimes(1);

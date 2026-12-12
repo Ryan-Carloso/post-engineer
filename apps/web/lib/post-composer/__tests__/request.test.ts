@@ -284,6 +284,38 @@ describe('publishExisting', () => {
     });
   });
 
+  it('returns the queued slot of an asap publish that runs in the background', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse({
+          success: true,
+          mode: 'asap',
+          status: 'queued',
+          approvalRequired: false,
+          slot: { id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', status: 'ready' },
+        }),
+      ),
+    );
+    const result = await publishExisting(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1');
+    expect(result).toEqual({
+      mode: 'queued',
+      replayed: false,
+      slot: { id: 'slot-1', slotAt: '2026-12-02T20:00:00Z', status: 'ready' },
+      similarPost: null,
+    });
+  });
+
+  it('fails the publish stage when a queued result has no slot', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse({ success: true, mode: 'asap', status: 'queued', slot: { id: 'slot-1' } })),
+    );
+    await expect(publishExisting(PLAN, { kind: 'upload', uploadId: 'upload-1' }, 'key-1')).rejects.toMatchObject({
+      stage: 'publish',
+    });
+  });
+
   it('raises a publish error carrying the server field and code', async () => {
     vi.stubGlobal(
       'fetch',

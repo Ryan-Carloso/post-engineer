@@ -86,6 +86,8 @@ function makeJoins(overrides: { schedules?: ScheduleConfig[]; personas?: { id: s
     accountOptions: [],
     isLoading: false,
     isError: false,
+    accountsLoading: false,
+    accountsError: false,
     refetch: vi.fn(),
   };
 }

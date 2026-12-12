@@ -1,3 +1,5 @@
+import { createLinkedInResumableUpload } from '@/lib/upload/resumable/linkedin';
+import { uploadToCompletion } from '@/lib/upload/resumable/driver';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const mockFetch = vi.fn();
@@ -7,7 +9,6 @@ import {
   exchangeLinkedInCodeForToken,
   fetchLinkedInAdminOrganizations,
   initializeLinkedInVideoUpload,
-  uploadLinkedInVideoParts,
   finalizeLinkedInVideoUpload,
   createLinkedInMemberPost,
 } from '@/lib/linkedin';
@@ -42,12 +43,11 @@ describe('linkedin — timeouts de saída', () => {
     }), { status: 200 }));
     await initializeLinkedInVideoUpload('at-1', 'urn:li:person:1', 2, 'video/mp4');
     mockFetch.mockResolvedValue(new Response('', { status: 200 }));
-    await uploadLinkedInVideoParts('at-1', [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 1, partNumber: 1 }], [new Uint8Array([1, 2])]);
-    await finalizeLinkedInVideoUpload('at-1', 'urn:li:video:V1', 'ut');
+    await finalizeLinkedInVideoUpload('at-1', 'urn:li:video:V1', 'ut', ['etag-1']);
     mockFetch.mockResolvedValue(new Response(JSON.stringify({ id: 'urn:li:share:1' }), { status: 201 }));
     await createLinkedInMemberPost('at-1', 'member-1', 'urn:li:video:V1', 'texto');
 
-    expect(mockFetch.mock.calls).toHaveLength(6);
+    expect(mockFetch.mock.calls).toHaveLength(5);
     for (let index = 0; index < mockFetch.mock.calls.length; index += 1) {
       expect(signalOf(index)).toBeInstanceOf(AbortSignal);
     }
@@ -55,9 +55,17 @@ describe('linkedin — timeouts de saída', () => {
 
   it('gives part uploads a longer budget than JSON calls', async () => {
     const timeoutSpy = vi.spyOn(AbortSignal, 'timeout');
-    mockFetch.mockResolvedValue(new Response('', { status: 200 }));
+    mockFetch
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        value: { video: 'urn:li:video:V1', uploadToken: 'ut', uploadInstructions: [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 0, partNumber: 1 }] },
+      }), { status: 200 }))
+      .mockResolvedValueOnce(new Response('', { status: 200, headers: { etag: 'e1' } }))
+      .mockResolvedValueOnce(new Response('', { status: 200 }));
 
-    await uploadLinkedInVideoParts('at-1', [{ uploadUrl: 'https://upload.example/1', firstByte: 0, lastByte: 1, partNumber: 1 }], [new Uint8Array([1])]);
+    await uploadToCompletion(
+      createLinkedInResumableUpload({ accessToken: 'at-1', ownerUrn: 'urn:li:person:1', contentType: 'video/mp4' }),
+      new Uint8Array([1]),
+    );
 
     expect(timeoutSpy).toHaveBeenCalledWith(120_000);
     timeoutSpy.mockRestore();

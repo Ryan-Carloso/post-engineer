@@ -1,7 +1,5 @@
-import { randomUUID } from 'node:crypto';
 import type { PublishUploadedVideoInput, PublishVideoDirectInput } from './client-types.js';
-import { FIRST_COMMENT_FIELD } from './contracts/first-comment.js';
-import { PUBLISH_ACCOUNT_FIELDS, isCommentProvider, isTitleProvider } from './contracts/providers.js';
+import { isCommentProvider, isTitleProvider } from './contracts/providers.js';
 
 export type DirectPublishFieldInput = PublishVideoDirectInput | PublishUploadedVideoInput;
 
@@ -76,55 +74,4 @@ export function requireDirectPublishFields(input: DirectPublishFieldInput): Dire
     caption = input.caption.trim();
   }
   return { title, description, tags, privacyStatus, caption, boardId, firstComment };
-}
-
-export function buildDirectPublishForm(
-  input: PublishVideoDirectInput,
-  fields: DirectPublishFields,
-  videoBlob: Blob,
-  filename: string,
-): FormData {
-  const formData = new FormData();
-  formData.append('provider', input.provider);
-  formData.append('personaId', input.personaId.trim());
-  if (fields.firstComment !== '' && isCommentProvider(input.provider)) {
-    formData.append(FIRST_COMMENT_FIELD, fields.firstComment);
-  }
-  if (input.provider === 'youtube') {
-    formData.append('video', videoBlob, filename);
-    formData.append('title', fields.title);
-    formData.append('description', fields.description);
-    formData.append('tags', fields.tags.join(','));
-    formData.append('privacyStatus', fields.privacyStatus);
-    for (const accountId of input.accountIds) {
-      formData.append(PUBLISH_ACCOUNT_FIELDS.youtube, accountId);
-    }
-  } else if (input.provider === 'instagram') {
-    formData.append('file', videoBlob, filename);
-    formData.append('caption', fields.caption);
-    for (const accountId of input.accountIds) {
-      formData.append(PUBLISH_ACCOUNT_FIELDS.instagram, accountId);
-    }
-  } else {
-    formData.append('video', videoBlob, filename);
-    if (isTitleProvider(input.provider)) {
-      formData.append('title', fields.title);
-      formData.append('description', fields.description);
-    } else {
-      formData.append('caption', fields.caption);
-      if (input.provider === 'pinterest') {
-        formData.append('title', fields.title);
-        formData.append('description', fields.description);
-        formData.append('boardId', fields.boardId);
-      }
-    }
-    for (const accountId of input.accountIds) {
-      formData.append(PUBLISH_ACCOUNT_FIELDS[input.provider], accountId);
-    }
-  }
-  const key = input.idempotencyKey !== undefined && input.idempotencyKey.trim().length > 0
-    ? input.idempotencyKey.trim()
-    : randomUUID();
-  formData.append('publishScopeKey', `direct:${key}`);
-  return formData;
 }

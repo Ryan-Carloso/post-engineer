@@ -8,6 +8,8 @@ import {
   type PersonaRecord,
 } from '@/lib/api';
 import { DeletePersonaModal } from './delete-persona-modal';
+import { PersonasPageSkeleton } from './page-skeleton';
+import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import PersonaAvatar from '@/components/persona-avatar';
 import { ProviderIcon } from '@/components/provider-icon';
 import { emptyPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
@@ -28,16 +30,18 @@ export default function PersonasPage() {
   }
 
   if (personasQuery.isPending || personasQuery.isLoading || personasQuery.data === undefined) {
-    return <PersonasPageSkeleton />;
+    return <BoneyardSkeleton name="personas" loading fallback={<PersonasPageSkeleton />} />;
   }
 
   const personas = personasQuery.data ?? [];
 
   return (
-    <div className="space-y-8">
-      <PersonasHeader />
-      {personas.length === 0 ? <PersonasEmptyState /> : <PersonasList personas={personas} />}
-    </div>
+    <BoneyardSkeleton name="personas" loading={false} fallback={<PersonasPageSkeleton />}>
+      <div className="space-y-8">
+        <PersonasHeader />
+        {personas.length === 0 ? <PersonasEmptyState /> : <PersonasList personas={personas} />}
+      </div>
+    </BoneyardSkeleton>
   );
 }
 
@@ -204,31 +208,3 @@ const PersonaCard = ({
     </div>
   );
 };
-
-const PersonasPageSkeleton = () => (
-  <div aria-busy="true" aria-live="polite" className="space-y-8">
-    <div className="flex items-center gap-3">
-      <div className="skeleton-shimmer size-10 shrink-0 rounded-xl" />
-      <div className="space-y-2">
-        <div className="skeleton-shimmer h-5 w-40 rounded" />
-        <div className="skeleton-shimmer h-3.5 w-64 rounded" />
-      </div>
-    </div>
-    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {[0, 1, 2].map((item) => (
-        <div key={item} className="flex min-h-30 items-center gap-4 rounded-2xl border border-line bg-card p-4 shadow-sm">
-          <div className="skeleton-shimmer size-14 shrink-0 rounded-full" />
-          <div className="min-w-0 flex-1 space-y-3">
-            <div className="skeleton-shimmer h-4 w-32 rounded" />
-            <div className="skeleton-shimmer h-6 w-24 rounded-full" />
-            <div className="skeleton-shimmer h-5 w-36 rounded-full" />
-          </div>
-        </div>
-      ))}
-      <div className="flex min-h-30 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line bg-card/60">
-        <div className="skeleton-shimmer size-10 rounded-full" />
-        <div className="skeleton-shimmer h-4 w-32 rounded" />
-      </div>
-    </div>
-  </div>
-);

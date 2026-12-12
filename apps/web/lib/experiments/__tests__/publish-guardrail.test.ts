@@ -36,8 +36,8 @@ describe('comparisonPeriod', () => {
       start: '2026-06-01T12:00:00.000Z',
       end: '2026-06-08T12:00:00.000Z',
     });
-    expect(comparisonPeriod(['not-a-date', '2026-06-08T12:00:00.000Z', '2026-06-10T00:00:00.000Z'], '24h')).toEqual({
-      start: '2026-06-07T12:00:00.000Z',
+    expect(comparisonPeriod(['not-a-date', '2026-06-08T12:00:00.000Z', '2026-06-10T00:00:00.000Z'], '3d')).toEqual({
+      start: '2026-06-05T12:00:00.000Z',
       end: '2026-06-10T00:00:00.000Z',
     });
     const start = comparisonPeriod(['2026-06-29T00:00:00.000Z'], '28d')?.start;

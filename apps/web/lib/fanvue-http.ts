@@ -1,3 +1,4 @@
+import { withCallSignal } from '@/lib/call-signal';
 import { FanvueError } from '@/lib/errors';
 
 export const FANVUE_API_BASE = 'https://api.fanvue.com';
@@ -53,7 +54,11 @@ export async function fanvueFetch(
     'X-Fanvue-API-Version': FANVUE_API_VERSION,
     ...((init.headers as Record<string, string> | undefined) ?? {}),
   };
-  const response = await fetch(url, { ...init, headers, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  const response = await fetch(url, {
+    ...init,
+    headers,
+    signal: withCallSignal(init.signal ?? undefined, REQUEST_TIMEOUT_MS),
+  });
   const parsed: unknown = await response.json().catch(() => null);
   const body = isRecord(parsed) ? parsed : null;
   if (!response.ok) {

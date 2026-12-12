@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { HttpStatusError } from '@/lib/errors';
 import { fetchScheduleStatus, mapSlot, type ScheduledSlot, type SlotRow } from '@/lib/api';
 
@@ -25,12 +25,20 @@ export async function fetchScheduleRange(from: string, to: string): Promise<Sche
   return { slots: data.slots.map(mapSlot), truncated: data.truncated === true };
 }
 
+export function scheduleRangeQueryOptions(monthKey: string, from: string, to: string) {
+  return {
+    queryKey: ['schedule-range', monthKey, from, to] as const,
+    queryFn: () => fetchScheduleRange(from, to),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+    placeholderData: keepPreviousData,
+  };
+}
+
 export function useScheduleRangeQuery(monthKey: string, from: string, to: string, enabled: boolean) {
   return useQuery<ScheduleRange>({
-    queryKey: ['schedule-range', monthKey, from, to],
-    queryFn: () => fetchScheduleRange(from, to),
+    ...scheduleRangeQueryOptions(monthKey, from, to),
     enabled,
-    refetchInterval: 60_000,
   });
 }
 

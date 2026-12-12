@@ -79,13 +79,13 @@ export function ReviewDeck({ joins }: { joins: PostJoins }) {
     stage(active.id, decision);
   };
 
-  const loading = review.isLoading || joins.isLoading;
+  const loading = review.isLoading || joins.isLoading || joins.accountsLoading;
 
   return (
     <div className="mx-auto w-full max-w-lg">
       {!mounted || loading ? (
         <ReviewSkeleton />
-      ) : review.isError || joins.isError ? (
+      ) : review.isError || joins.isError || joins.accountsError ? (
         <EmptyState
           icon={Inbox}
           title={t('posts.loadError')}

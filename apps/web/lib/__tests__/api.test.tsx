@@ -43,7 +43,6 @@ describe('api', () => {
         if (url === '/api/health') return jsonResponse({ status: 'ok' });
         if (url === '/api/google-oauth/start') return jsonResponse({ url: 'http://oauth' });
         if (url === '/api/instagram-auth/start') return jsonResponse({ url: 'http://ig' });
-        if (url === '/api/upload-content') return jsonResponse({ success: true }, false, 500);
         if (url === '/api/schedule') {
           return jsonResponse({
             success: true,

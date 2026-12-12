@@ -67,6 +67,64 @@ describe('buildInstallPrompt', () => {
     }
   });
 
+  it.each([
+    ['en', '<MY_API_KEY>'],
+    ['pt', '<MINHA_API_KEY>'],
+  ] as const)('gives each client family a config shape it actually parses (%s)', (locale, placeholder) => {
+    const lines = buildInstallPrompt(locale).split('\n');
+    const snippets: unknown[] = [];
+    let current: string[] | null = null;
+    for (const line of lines) {
+      if (line === '   {') current = [];
+      if (current !== null) current.push(line);
+      if (line === '   }' && current !== null) {
+        snippets.push(JSON.parse(current.join('\n')));
+        current = null;
+      }
+    }
+    expect(snippets).toEqual([
+      {
+        mcpServers: {
+          'post-engineer': {
+            command: 'npx',
+            args: ['-y', 'post-engineer-mcp@latest'],
+            env: { POST_ENGINEER_API_KEY: placeholder },
+          },
+        },
+      },
+      {
+        mcp: {
+          'post-engineer': {
+            type: 'local',
+            command: ['npx', '-y', 'post-engineer-mcp@latest'],
+            environment: { POST_ENGINEER_API_KEY: placeholder },
+            timeout: 30000,
+          },
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'en',
+      'If your agent supports remote MCP servers',
+      'The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection.',
+    ],
+    [
+      'pt',
+      'Se o seu agente suporta servidores MCP remotos',
+      'O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas.',
+    ],
+  ] as const)('warns in the remote section that OAuth reaches every persona (%s)', (locale, anchor, notice) => {
+    const remote = buildInstallPrompt(locale)
+      .split('\n')
+      .find((line) => line.startsWith(anchor));
+    expect(remote, `${locale} remote section`).toBeDefined();
+    expect(remote).toContain(notice);
+    expect(remote?.match(/https?:\/\/\S+/g) ?? []).toEqual(['https://post-engineer.com/mcp']);
+  });
+
   it('points at the prompts hub, never the removed /api-keys page', () => {
     for (const locale of ['en', 'pt'] as const) {
       const prompt = buildInstallPrompt(locale);
@@ -110,13 +168,13 @@ describe('buildInstallPrompt', () => {
         .find((line) => line.startsWith('3. '));
       expect(step3Line, `${locale} prompt step 3`).toBeDefined();
       expect(step3Line, `${locale} prompt step 3`).toContain('3h');
-      const commandLine = prompts[locale]
+      const packageLines = prompts[locale]
         .split('\n')
-        .find((line) => line.includes('"command":') && line.includes('npx'));
-      expect(commandLine, `${locale} prompt npx command`).toBeDefined();
-      expect(commandLine, `${locale} prompt npx command`).toContain(
-        'post-engineer-mcp@latest',
-      );
+        .filter((line) => line.includes('"-y", "post-engineer-mcp'));
+      expect(packageLines, `${locale} prompt npx package lines`).toHaveLength(2);
+      for (const line of packageLines) {
+        expect(line, `${locale} prompt npx package`).toContain('"post-engineer-mcp@latest"]');
+      }
     }
   });
 });
@@ -127,22 +185,35 @@ const EXPECTED_EN_PROMPT: string[] = [
   'I already generated my API key on https://post-engineer.com/recipes.',
   '',
   'Installation:',
-  '1. Configure the MCP server (opencode.json, claude_desktop_config.json, .mcp.json, or Cursor settings) with:',
+  '1. Configure the MCP server. Claude Desktop (claude_desktop_config.json), Claude Code (.mcp.json) and Cursor (.cursor/mcp.json) use mcpServers:',
   '   {',
   '     "mcpServers": {',
+  '       "post-engineer": {',
+  '         "command": "npx",',
+  '         "args": ["-y", "post-engineer-mcp@latest"],',
+  '         "env": {',
+  '           "POST_ENGINEER_API_KEY": "<MY_API_KEY>"',
+  '         }',
+  '       }',
+  '     }',
+  '   }',
+  '   OpenCode (opencode.json) uses mcp instead, with the command as an array, environment instead of env, and a 30 s timeout so the first npx download does not time out:',
+  '   {',
+  '     "mcp": {',
   '       "post-engineer": {',
   '         "type": "local",',
   '         "command": ["npx", "-y", "post-engineer-mcp@latest"],',
   '         "environment": {',
   '           "POST_ENGINEER_API_KEY": "<MY_API_KEY>"',
-  '         }',
+  '         },',
+  '         "timeout": 30000',
   '       }',
   '     }',
   '   }',
   '2. Never paste my API key into this chat and never ask me for it. Tell me to replace <MY_API_KEY> in the POST_ENGINEER_API_KEY environment variable myself, or to load it from my vault or secret store. No repository clone or local build is required. The @latest tag forces npx to fetch the newest version instead of reusing a stale cached copy.',
   '',
   'Remote (hosted) option — no local install needed:',
-  'If your agent supports remote MCP servers (for example ChatGPT), connect it to https://post-engineer.com/mcp instead of the npx command above. It serves the same 14 tools over Streamable HTTP with OAuth sign-in — sign in to Post Engineer when prompted. The actions that read a file from your own machine (publish_video from_file, and a local imagePath or avatarPath) are not available remotely: upload a video or image with publish_video create_upload (PUT the bytes to its signed URL), then complete_upload, then publish_upload or publish_existing.',
+  'If your agent supports remote MCP servers (for example ChatGPT), connect it to https://post-engineer.com/mcp instead of the npx command above. It serves the same 14 tools over Streamable HTTP with OAuth sign-in — sign in to Post Engineer when prompted. The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection. To limit an agent to some personas, use the npx server with an API key that selects those personas instead. The actions that read a file from your own machine (publish_video from_file, and a local imagePath or avatarPath) are not available remotely: upload a video or image with publish_video create_upload (PUT the bytes to its signed URL), then complete_upload, then publish_upload or publish_existing.',
   '',
   'Available tools after connecting (14 tools; every one takes an "action"; persona and account fields accept a name or an id). Post Engineer does not generate video: I make the media with my own tools, and these tools upload, publish, schedule and measure it:',
   '- publish_video: publish media I made: from_file (a local .mp4/.mov, max 200 MB, published now), create_upload, complete_upload and publish_upload (a signed upload, video or JPEG/PNG: the bytes never pass through the server; published now), and publish_existing (a completed upload, or a local image, to every network of its accounts in one call, with mode asap or scheduled at publishAt 3h-30d ahead; a scheduled post accepts a promptVersionId for experiments; a YouTube video accepts a thumbnailUploadId, a JPEG/PNG upload up to 2 MB, as its custom thumbnail). Every publish action requires a persona (publish_existing takes persona by name or id; from_file and publish_upload take personaId), target accounts must be bound to that persona, and a firstComment is required on comment networks. YouTube needs title, description, tags and privacyStatus; Rumble and Fanvue title and description; the other networks a caption. Publishing needs an active account: until the account is admitted to the closed beta (request access on Discord), or while the subscription is inactive, the call fails with BETA_ACCESS_REQUIRED or SUBSCRIPTION_INACTIVE and names the contact link.',
@@ -154,9 +225,9 @@ const EXPECTED_EN_PROMPT: string[] = [
   '- tool_config: get (my saved search and stock tool configuration: which search tool and stock sources I have keys for — keys are never shown back in full) and save (replace the whole set, keys included, stored encrypted).',
   '- schedules: list, cancel (a whole schedule), get_slot, update_slot_title, delete_slot and retry_slot (one scheduled post; retry_slot publishes a failed post again).',
   '- posts: list (my upcoming and past posts; optional limit, default 20, max 500; each slot carries postUrl, the link to its detail page — send it in chat) and get (one post by slot id).',
-  '- insights: post_metrics (per-video performance for window 24h, 7d or 28d, optional persona, provider and account filters), last_day (views and engagement each video gained in the last 24 hours, optional persona, provider and account filters) and retention_curve (the audience retention curve of one of my own YouTube videos).',
+  '- insights: post_metrics (per-video snapshots at 3d, 7d or 28d after publishing plus a live count read at most once an hour, optional persona, provider and account filters), last_day (views and engagement each YouTube video gained on its latest YouTube Analytics day, optional persona, provider and account filters) and retention_curve (the audience retention curve of one of my own YouTube videos).',
   '- scripts: create (save a video script as a draft: persona, title, hook, body, scene — the outfit and setting — and 1-10 sources, each with its URL and an excerpt copied word for word from the page; the server opens every source and refuses the script when an excerpt is not there, so never invent a fact; pass the promptVersionId of the prompt I followed), list and get (my scripts with their sources and status: draft, approved, rejected, in_production, used), review (reject one with a note; only an API key in yolo mode can approve, otherwise I approve on the site), next (take the oldest approved script, optionally of one persona, with imagePrompt built from the persona identity card and the scene; nobody else can take it) and release (give a script back when it is the wrong one or the video cannot be made).',
-  '- experiments: results (compare my prompts inside each publishing account: every post scheduled with a promptVersionId records that prompt version; window 24h, 7d or 28d; a label says whether a difference is clear, indicative or not there yet).',
+  '- experiments: results (compare my prompts inside each publishing account: every post scheduled with a promptVersionId records that prompt version; window 3d, 7d or 28d; a label says whether a difference is clear, indicative or not there yet).',
   '- prompts: list (the prompts this server can run: mine and the public ones; call it first when I ask for copy about a topic) and get (one prompt by slug, as ready-to-run instructions; unverified community prompts carry a notice, verified ones do not). It also writes my own prompts, private by default: create (the slug comes from the title), update (title, text, or visibility: public lets anyone read it, private keeps it to me), delete and restore (make an old version the current text, as a new version); versions only reads the saved texts of my prompt, newest first (pass version to read one in full). Only I can change my prompts and read their history.',
   '- pipeline_posts: create (start a post for a persona with a title and description; pinterestBoardId when the persona publishes to Pinterest), list (the posts of one persona, or every persona the key can see) and update_status (move a post to a new status, attaching the script, the error or the finished video upload with an optional YouTube thumbnailUploadId, and schedule it with publishAt). enqueue puts an item on the start node of the persona pipeline, claim takes the next item at a node, submit moves it forward and reject sends it back with a comment (or fails it past the loop cap). A missing persona permission returns 403 and the post stays where it is.',
   '- Prompts: find and run one yourself with the prompts tool (list, then get) — do not wait for me to copy one.',
@@ -175,22 +246,35 @@ const EXPECTED_PT_PROMPT: string[] = [
   'Eu já gerei minha API key em https://post-engineer.com/recipes.',
   '',
   'Instalação:',
-  '1. Configure o servidor MCP (opencode.json, claude_desktop_config.json, .mcp.json ou Cursor) com:',
+  '1. Configure o servidor MCP. Claude Desktop (claude_desktop_config.json), Claude Code (.mcp.json) e Cursor (.cursor/mcp.json) usam mcpServers:',
   '   {',
   '     "mcpServers": {',
+  '       "post-engineer": {',
+  '         "command": "npx",',
+  '         "args": ["-y", "post-engineer-mcp@latest"],',
+  '         "env": {',
+  '           "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>"',
+  '         }',
+  '       }',
+  '     }',
+  '   }',
+  '   O OpenCode (opencode.json) usa mcp, com o comando como array, environment no lugar de env e timeout de 30 s para o primeiro download do npx não estourar:',
+  '   {',
+  '     "mcp": {',
   '       "post-engineer": {',
   '         "type": "local",',
   '         "command": ["npx", "-y", "post-engineer-mcp@latest"],',
   '         "environment": {',
   '           "POST_ENGINEER_API_KEY": "<MINHA_API_KEY>"',
-  '         }',
+  '         },',
+  '         "timeout": 30000',
   '       }',
   '     }',
   '   }',
   '2. Nunca cole minha API key neste chat e nunca peça que eu a envie. Diga-me para substituir <MINHA_API_KEY> na variável de ambiente POST_ENGINEER_API_KEY eu mesmo, ou para carregá-la do meu cofre de segredos. Não é necessário clonar o repositório nem fazer build local. A tag @latest força o npx a baixar a versão mais nova em vez de reutilizar uma cópia antiga em cache.',
   '',
   'Opção remota (hospedada) — sem instalação local:',
-  'Se o seu agente suporta servidores MCP remotos (por exemplo, ChatGPT), conecte-o a https://post-engineer.com/mcp em vez do comando npx acima. Ele serve as mesmas 14 tools por Streamable HTTP com login OAuth — faça login no Post Engineer quando solicitado. As actions que leem um arquivo da sua máquina (publish_video from_file, e um imagePath ou avatarPath local) não estão disponíveis remotamente: envie um vídeo ou imagem com publish_video create_upload (PUT dos bytes na signed URL), depois complete_upload, depois publish_upload ou publish_existing.',
+  'Se o seu agente suporta servidores MCP remotos (por exemplo, ChatGPT), conecte-o a https://post-engineer.com/mcp em vez do comando npx acima. Ele serve as mesmas 14 tools por Streamable HTTP com login OAuth — faça login no Post Engineer quando solicitado. O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas. Para limitar um agente a algumas personas, use o servidor npx com uma API key que seleciona essas personas. As actions que leem um arquivo da sua máquina (publish_video from_file, e um imagePath ou avatarPath local) não estão disponíveis remotamente: envie um vídeo ou imagem com publish_video create_upload (PUT dos bytes na signed URL), depois complete_upload, depois publish_upload ou publish_existing.',
   '',
   'Tools disponíveis após conectar (14 tools; todas recebem um "action"; os campos de persona e de conta aceitam um nome ou um id). O Post Engineer não gera vídeo: eu faço a mídia com minhas próprias ferramentas, e estas tools enviam, publicam, agendam e medem:',
   '- publish_video: publicar a mídia que eu fiz: from_file (um .mp4/.mov local, máx 200 MB, publicado na hora), create_upload, complete_upload e publish_upload (um upload assinado, vídeo ou JPEG/PNG: os bytes nunca passam pelo servidor; publicado na hora), e publish_existing (um upload concluído, ou uma imagem local, para todas as redes das contas em uma chamada, com mode asap ou scheduled em publishAt de 3h a 30d à frente; um post agendado aceita um promptVersionId para experimentos; um vídeo do YouTube aceita um thumbnailUploadId, um upload JPEG/PNG de até 2 MB, como miniatura personalizada). Toda action de publicação exige uma persona (publish_existing recebe persona por nome ou id; from_file e publish_upload recebem personaId), as contas de destino precisam estar ligadas a essa persona, e um firstComment é obrigatório nas redes com comentários. YouTube exige title, description, tags e privacyStatus; Rumble e Fanvue title e description; as demais redes uma caption. Publicar exige conta ativa: até a conta ser liberada no beta fechado (peça acesso no Discord), ou enquanto a assinatura não está ativa, a chamada falha com BETA_ACCESS_REQUIRED ou SUBSCRIPTION_INACTIVE e mostra o link de contato.',
@@ -202,9 +286,9 @@ const EXPECTED_PT_PROMPT: string[] = [
   '- tool_config: get (minha configuração salva de pesquisa e stock: qual ferramenta de busca e fontes de stock tenho chaves — as chaves nunca são exibidas por inteiro) e save (substitui tudo, chaves incluídas, guardadas com criptografia).',
   '- schedules: list, cancel (um agendamento inteiro), get_slot, update_slot_title, delete_slot e retry_slot (um post agendado; retry_slot publica de novo um post que falhou).',
   '- posts: list (meus posts futuros e passados; limit opcional, padrão 20, máx 500; cada slot traz postUrl, o link da página de detalhe — envie no chat) e get (um post por id de slot).',
-  '- insights: post_metrics (desempenho por vídeo para a janela 24h, 7d ou 28d, filtros opcionais persona, provider e account), last_day (views e engajamento que cada vídeo ganhou nas últimas 24h, filtros opcionais persona, provider e account) e retention_curve (a curva de retenção da audiência de um dos meus vídeos do YouTube).',
+  '- insights: post_metrics (retratos por vídeo 3d, 7d ou 28d depois da publicação mais uma contagem ao vivo lida no máximo uma vez por hora, filtros opcionais persona, provider e account), last_day (views e engajamento que cada vídeo do YouTube ganhou no último dia do YouTube Analytics, filtros opcionais persona, provider e account) e retention_curve (a curva de retenção da audiência de um dos meus vídeos do YouTube).',
   '- scripts: create (salva um roteiro de vídeo como rascunho: persona, título, gancho, corpo, cena — a roupa e o cenário — e de 1 a 10 fontes, cada uma com a URL e um trecho copiado palavra por palavra da página; o servidor abre cada fonte e recusa o roteiro quando o trecho não está lá, então nunca invente um fato; passe o promptVersionId do prompt que segui), list e get (meus roteiros com as fontes e o status: draft, approved, rejected, in_production, used), review (rejeita um com uma nota; só uma chave de API em modo yolo pode aprovar, senão eu aprovo no site), next (pega o roteiro aprovado mais antigo, opcionalmente de uma persona, com o imagePrompt montado do cartão de identidade da persona e da cena; ninguém mais pode pegá-lo) e release (devolve um roteiro quando é o errado ou o vídeo não pode ser feito).',
-  '- experiments: results (compara meus prompts dentro de cada conta de publicação: cada post agendado com um promptVersionId guarda essa versão do prompt; janela 24h, 7d ou 28d; um rótulo diz se a diferença é clara, um indício ou ainda não existe).',
+  '- experiments: results (compara meus prompts dentro de cada conta de publicação: cada post agendado com um promptVersionId guarda essa versão do prompt; janela 3d, 7d ou 28d; um rótulo diz se a diferença é clara, um indício ou ainda não existe).',
   '- prompts: list (os prompts que este servidor executa: os meus e os públicos; chame primeiro quando eu pedir um texto sobre um assunto) e get (um prompt pelo slug, como instruções prontas para executar; prompts da comunidade não verificados vêm com um aviso, os verificados não). Também escreve meus próprios prompts, privados por padrão: create (o slug vem do título), update (título, texto ou visibility: public deixa qualquer pessoa ler, private mantém só comigo), delete e restore (volta um texto antigo como texto atual, em uma nova versão); versions só lê os textos salvos do meu prompt, do mais recente ao mais antigo (passe version para ler um completo). Só eu posso alterar meus prompts e ler o histórico deles.',
   '- pipeline_posts: create (começa um post de uma persona com título e descrição; pinterestBoardId quando a persona publica no Pinterest), list (os posts de uma persona, ou de todas as personas que a chave pode ver) e update_status (move um post para um novo status, anexando o roteiro, o erro ou o upload de vídeo concluído com um thumbnailUploadId opcional do YouTube, e agenda com publishAt). enqueue coloca um item no nó inicial do pipeline da persona, claim pega o próximo item de um nó, submit avança-o e reject devolve-o com um comentário (ou falha-o depois do limite de voltas). Uma permissão de persona ausente retorna 403 e o post fica onde está.',
   '- Prompts: encontre e rode um você mesmo com a tool prompts (list, depois get) — não espere eu copiar um.',

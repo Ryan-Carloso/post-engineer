@@ -1,0 +1,166 @@
+import type { SocialProvider } from '@/lib/providers/registry';
+import type { LiveCountView } from './metrics-query';
+import { metricsTargets, type MetricsCounters, type MetricsTarget } from './post-metrics';
+
+export const METRICS_REFRESH_MIN_AGE_MS = 60 * 60 * 1000;
+export const LIVE_MAX_POSTS = 50;
+export const LIVE_BUDGET_MS = 45_000;
+const LIVE_CONCURRENCY = 5;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface LivePost {
+  id: string;
+  personaId: string | null;
+  publishedAt: string;
+  outcomes: unknown[];
+}
+
+export interface LiveTarget extends MetricsTarget {
+  postId: string;
+  personaId: string | null;
+  publishedAt: string;
+}
+
+export interface LiveReading {
+  postId: string;
+  provider: SocialProvider;
+  accountId: string;
+  externalId: string;
+  views: number | null;
+  likes: number | null;
+  comments: number | null;
+  saves: number | null;
+  fetchedAt: string | null;
+}
+
+export interface LiveFilter {
+  provider: SocialProvider | null;
+  accountId: string | null;
+}
+
+export interface LiveLogger {
+  warn(message: string, metadata?: Record<string, unknown>): unknown;
+}
+
+export interface LiveCountsDeps {
+  claim: (userId: string, targets: LiveTarget[], now: Date) => Promise<Set<string>>;
+  readLatest: (userId: string, postIds: string[]) => Promise<LiveReading[]>;
+  fetchCounters: (userId: string, target: MetricsTarget) => Promise<MetricsCounters>;
+  resolveTarget: (userId: string, target: MetricsTarget) => Promise<MetricsTarget | null>;
+  save: (userId: string, target: LiveTarget, counters: MetricsCounters, fetchedAt: Date) => Promise<void>;
+  now: () => Date;
+  logger: LiveLogger;
+}
+
+const NO_FILTER: LiveFilter = { provider: null, accountId: null };
+
+export function liveKey(target: { postId: string; provider: string; externalId: string }): string {
+  return `${target.postId}:${target.provider}:${target.externalId}`;
+}
+
+export function liveTargets(posts: readonly LivePost[], filter: LiveFilter = NO_FILTER): LiveTarget[] {
+  const targets: LiveTarget[] = [];
+  const seen = new Set<string>();
+  for (const post of posts) {
+    for (const target of metricsTargets(post.outcomes).targets) {
+      if (filter.provider !== null && target.provider !== filter.provider) continue;
+      if (filter.accountId !== null && target.accountId !== filter.accountId) continue;
+      const live = { ...target, postId: post.id, personaId: post.personaId, publishedAt: post.publishedAt };
+      if (seen.has(liveKey(live))) continue;
+      seen.add(liveKey(live));
+      targets.push(live);
+    }
+  }
+  return targets;
+}
+
+export function viewsPerDay(views: number | null, publishedAt: string, fetchedAt: string | null): number | null {
+  if (views === null || fetchedAt === null) return null;
+  const published = Date.parse(publishedAt);
+  const fetched = Date.parse(fetchedAt);
+  if (Number.isNaN(published) || Number.isNaN(fetched)) return null;
+  const days = Math.max(1, (fetched - published) / DAY_MS);
+  return Math.round((views / days) * 10) / 10;
+}
+
+function remainingMs(startedAt: Date, now: Date, budgetMs: number): number {
+  return budgetMs - (now.getTime() - startedAt.getTime());
+}
+
+export async function runWithinBudget<T>(
+  items: readonly T[],
+  work: (item: T) => Promise<void>,
+  options: { now: () => Date; startedAt: Date; budgetMs: number; concurrency?: number },
+): Promise<number> {
+  const size = options.concurrency ?? LIVE_CONCURRENCY;
+  let started = 0;
+  for (let index = 0; index < items.length; index += size) {
+    const left = remainingMs(options.startedAt, options.now(), options.budgetMs);
+    if (left <= 0) break;
+    const chunk = items.slice(index, index + size);
+    started += chunk.length;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadline = new Promise<'deadline'>((resolve) => {
+      timer = setTimeout(() => resolve('deadline'), left);
+    });
+    const outcome = await Promise.race([Promise.all(chunk.map(work)).then(() => 'done' as const), deadline]);
+    clearTimeout(timer);
+    if (outcome === 'deadline') break;
+  }
+  return started;
+}
+
+async function refreshOne(deps: LiveCountsDeps, userId: string, target: LiveTarget): Promise<void> {
+  try {
+    const resolved = await deps.resolveTarget(userId, target);
+    if (resolved === null) return;
+    const counters = await deps.fetchCounters(userId, resolved);
+    await deps.save(userId, { ...target, accountId: resolved.accountId }, counters, deps.now());
+  } catch (error) {
+    deps.logger.warn('[metrics-live] live count not read', {
+      postId: target.postId,
+      provider: target.provider,
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+}
+
+function toView(target: LiveTarget, reading: LiveReading | undefined): LiveCountView {
+  const fetchedAt = reading?.fetchedAt ?? null;
+  const views = reading?.views ?? null;
+  return {
+    postId: target.postId,
+    personaId: target.personaId,
+    provider: target.provider,
+    accountId: reading?.accountId ?? target.accountId,
+    externalId: target.externalId,
+    publishedAt: target.publishedAt,
+    views,
+    likes: reading?.likes ?? null,
+    comments: reading?.comments ?? null,
+    saves: reading?.saves ?? null,
+    fetchedAt,
+    viewsPerDay: viewsPerDay(views, target.publishedAt, fetchedAt),
+  };
+}
+
+export async function readLiveCounts(
+  deps: LiveCountsDeps,
+  userId: string,
+  posts: readonly LivePost[],
+  filter: LiveFilter = NO_FILTER,
+): Promise<LiveCountView[]> {
+  const targets = liveTargets(posts.slice(0, LIVE_MAX_POSTS), filter);
+  if (targets.length === 0) return [];
+  const startedAt = deps.now();
+  const claimed = await deps.claim(userId, targets, startedAt);
+  const stale = targets.filter((target) => claimed.has(liveKey(target)));
+  await runWithinBudget(stale, (target) => refreshOne(deps, userId, target), {
+    now: deps.now,
+    startedAt,
+    budgetMs: LIVE_BUDGET_MS,
+  });
+  const readings = await deps.readLatest(userId, [...new Set(targets.map((target) => target.postId))]);
+  const byKey = new Map(readings.map((reading) => [liveKey(reading), reading]));
+  return targets.map((target) => toView(target, byKey.get(liveKey(target))));
+}

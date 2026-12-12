@@ -41,8 +41,9 @@ function duePost(overrides: Partial<DuePost> = {}): DuePost {
   return {
     id: 'post-1',
     userId: 'user-1',
+    publishedAt: '2026-10-18T12:00:00.000Z',
     publishOutcomes: [YT_ENTRY, IG_ENTRY],
-    window: '24h',
+    window: '3d',
     collectedKeys: new Set(),
     ...overrides,
   };
@@ -160,17 +161,18 @@ describe('collectPostMetrics', () => {
     expect(d.saveMetrics).toHaveBeenCalledWith({
       postId: 'post-1',
       userId: 'user-1',
-      window: '24h',
+      window: '3d',
       provider: 'youtube',
       accountId: 'yt-acct',
       externalId: 'abc123',
+      ageSeconds: 259_200,
       ...COUNTERS,
     });
     expect(d.track).toHaveBeenCalledWith('post_metrics_collected', {
       post_id: 'post-1',
       user_id: 'user-1',
       provider: 'instagram',
-      window: '24h',
+      window: '3d',
       ...COUNTERS,
       engaged_views: null,
       analytics_status: null,
@@ -221,7 +223,7 @@ describe('collectPostMetrics', () => {
   it('marks the post done for the window once every video is in', async () => {
     const d = deps();
     await collectPostMetrics(d);
-    expect(d.markDone).toHaveBeenCalledWith('post-1', '24h');
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 
   it('keeps the post open when the Analytics scope is missing, so a reconnect backfills it', async () => {
@@ -246,7 +248,7 @@ describe('collectPostMetrics', () => {
     const d = deps({ listDuePosts: vi.fn(async () => [duePost({ publishOutcomes: [] })]) });
     const report = await collectPostMetrics(d);
     expect(report.recorded).toBe(0);
-    expect(d.markDone).toHaveBeenCalledWith('post-1', '24h');
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 
   it('keeps the post open when a video fails', async () => {
@@ -264,7 +266,7 @@ describe('collectPostMetrics', () => {
     const report = await collectPostMetrics(d);
     expect(report.checked).toBe(2);
     expect(report.errors).toEqual(['post-1: mark done failed']);
-    expect(d.markDone).toHaveBeenLastCalledWith('post-2', '24h');
+    expect(d.markDone).toHaveBeenLastCalledWith('post-2', '3d');
   });
 
   it('resolves a placeholder YouTube account to the real account before fetching', async () => {
@@ -276,9 +278,9 @@ describe('collectPostMetrics', () => {
     await collectPostMetrics(d);
 
     expect(d.resolveTarget).toHaveBeenCalledWith('user-1', { provider: 'youtube', accountId: 'unknown', externalId: 'abc123' });
-    expect(d.fetchCounters).toHaveBeenCalledWith('user-1', resolved, { window: '24h', now: new Date('2026-10-21T12:00:00.000Z') });
+    expect(d.fetchCounters).toHaveBeenCalledWith('user-1', resolved, { window: '3d', now: new Date('2026-10-21T12:00:00.000Z') });
     expect(d.saveMetrics).toHaveBeenCalledWith(expect.objectContaining({ accountId: 'UC-real' }));
-    expect(d.markDone).toHaveBeenCalledWith('post-1', '24h');
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 
   it('skips a target that resolves to nothing and still closes the window', async () => {
@@ -297,7 +299,7 @@ describe('collectPostMetrics', () => {
       externalId: 'abc123',
       accountId: 'unknown',
     });
-    expect(d.markDone).toHaveBeenCalledWith('post-1', '24h');
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 
   it('collects the real videos and closes the window when a placeholder target is skipped', async () => {
@@ -310,7 +312,7 @@ describe('collectPostMetrics', () => {
     expect(report.recorded).toBe(1);
     expect(d.fetchCounters).toHaveBeenCalledTimes(1);
     expect(d.fetchCounters).toHaveBeenCalledWith('user-1', expect.objectContaining({ provider: 'instagram' }), expect.anything());
-    expect(d.markDone).toHaveBeenCalledWith('post-1', '24h');
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 
   it('keeps the post open when resolving a target fails', async () => {
@@ -337,7 +339,7 @@ describe('collectPostMetrics', () => {
       provider: 'instagram',
       accountId: 'ig-acct',
       externalId: 'media-9',
-    }, { window: '24h', now: new Date('2026-10-21T12:00:00.000Z') });
+    }, { window: '3d', now: new Date('2026-10-21T12:00:00.000Z') });
     expect(d.resolveTarget).toHaveBeenCalledTimes(1);
     expect(d.resolveTarget).toHaveBeenCalledWith('user-1', {
       provider: 'instagram',
@@ -415,7 +417,7 @@ describe('collectPostMetrics', () => {
       status: 400,
       metaCode: 100,
     });
-    expect(d.markDone).toHaveBeenCalledWith('post-1', '24h');
+    expect(d.markDone).toHaveBeenCalledWith('post-1', '3d');
   });
 
   it('retries a transient Instagram failure and logs status with meta code', async () => {
@@ -478,7 +480,7 @@ describe('createPostMetricsStore', () => {
       id: 'post-1',
       user_id: 'user-1',
       status: 'published',
-      published_at: '2026-10-20T12:00:00.000Z',
+      published_at: '2026-10-18T12:00:00.000Z',
       publish_outcomes: [YT_ENTRY, IG_ENTRY],
       ...overrides,
     };
@@ -492,7 +494,7 @@ describe('createPostMetricsStore', () => {
           user_id: 'user-1',
           published_at: '2026-10-20T10:00:00.000Z',
           publish_outcomes: [YT_ENTRY],
-          metrics_window: '24h',
+          metrics_window: '3d',
           collected_keys: ['youtube:abc123'],
         },
         { post_id: 'post-2', user_id: 'user-1', publish_outcomes: 'junk', metrics_window: '28d', collected_keys: [] },
@@ -508,8 +510,8 @@ describe('createPostMetricsStore', () => {
       p_limit: 51,
     });
     expect(posts).toEqual([
-      { id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY], window: '24h', collectedKeys: new Set(['youtube:abc123']) },
-      { id: 'post-2', userId: 'user-1', publishOutcomes: [], window: '28d', collectedKeys: new Set() },
+      { id: 'post-1', userId: 'user-1', publishedAt: '2026-10-20T10:00:00.000Z', publishOutcomes: [YT_ENTRY], window: '3d', collectedKeys: new Set(['youtube:abc123']) },
+      { id: 'post-2', userId: 'user-1', publishedAt: null, publishOutcomes: [], window: '28d', collectedKeys: new Set() },
     ]);
   });
 
@@ -526,7 +528,7 @@ describe('createPostMetricsStore', () => {
       from: fakeFrom({
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
-          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '24h', analytics_status: 'ok' }],
+          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '3d', analytics_status: 'ok' }],
           error: null,
         },
       }),
@@ -534,7 +536,7 @@ describe('createPostMetricsStore', () => {
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
 
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(['youtube:abc123']),
     }]);
   });
@@ -546,14 +548,14 @@ describe('createPostMetricsStore', () => {
       from: fakeFrom({
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
-          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '24h', analytics_status: 'scope_missing' }],
+          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '3d', analytics_status: 'scope_missing' }],
           error: null,
         },
       }),
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(),
     }]);
   });
@@ -565,14 +567,14 @@ describe('createPostMetricsStore', () => {
       from: fakeFrom({
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
-          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '24h', analytics_status: null }],
+          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '3d', analytics_status: null }],
           error: null,
         },
       }),
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(),
     }]);
   });
@@ -584,14 +586,14 @@ describe('createPostMetricsStore', () => {
       from: fakeFrom({
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
-          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '24h', analytics_status: 'ok' }],
+          data: [{ post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '3d', analytics_status: 'ok' }],
           error: null,
         },
       }),
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(['youtube:abc123']),
     }]);
   });
@@ -603,14 +605,14 @@ describe('createPostMetricsStore', () => {
       from: fakeFrom({
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
-          data: [{ post_id: 'post-1', provider: 'instagram', external_id: 'media-9', metrics_window: '24h', analytics_status: null }],
+          data: [{ post_id: 'post-1', provider: 'instagram', external_id: 'media-9', metrics_window: '3d', analytics_status: null }],
           error: null,
         },
       }),
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(['instagram:media-9']),
     }]);
   });
@@ -623,8 +625,8 @@ describe('createPostMetricsStore', () => {
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
           data: [
-            { post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '24h', analytics_status: 'ok' },
-            { post_id: 'post-1', provider: 'instagram', external_id: 'media-9', metrics_window: '24h', analytics_status: null },
+            { post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '3d', analytics_status: 'ok' },
+            { post_id: 'post-1', provider: 'instagram', external_id: 'media-9', metrics_window: '3d', analytics_status: null },
           ],
           error: null,
         },
@@ -633,7 +635,7 @@ describe('createPostMetricsStore', () => {
     await expect(store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51)).resolves.toEqual([]);
   });
 
-  it('re-opens for the 7d window when that window is open and the 24h one is closed', async () => {
+  it('re-opens for the 7d window when that window is open and the 3d one is closed', async () => {
     const rpc = vi.fn(async () => ({ data: [], error: null }));
     const store = createPostMetricsStore({
       rpc,
@@ -644,7 +646,7 @@ describe('createPostMetricsStore', () => {
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '7d', collectedKeys: new Set(),
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-14T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '7d', collectedKeys: new Set(),
     }]);
   });
 
@@ -662,7 +664,7 @@ describe('createPostMetricsStore', () => {
 
   it('never collects the same post and window twice in one run', async () => {
     const rpc = vi.fn(async () => ({
-      data: [{ post_id: 'post-1', user_id: 'user-1', metrics_window: '24h', collected_keys: [] }],
+      data: [{ post_id: 'post-1', user_id: 'user-1', metrics_window: '3d', collected_keys: [] }],
       error: null,
     }));
     const store = createPostMetricsStore({
@@ -674,12 +676,12 @@ describe('createPostMetricsStore', () => {
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toHaveLength(1);
-    expect(posts[0]).toMatchObject({ id: 'post-1', window: '24h' });
+    expect(posts[0]).toMatchObject({ id: 'post-1', window: '3d' });
   });
 
   it('keeps the RPC posts when the re-open scan fails', async () => {
     const rpc = vi.fn(async () => ({
-      data: [{ post_id: 'post-1', user_id: 'user-1', metrics_window: '24h', collected_keys: [] }],
+      data: [{ post_id: 'post-1', user_id: 'user-1', metrics_window: '3d', collected_keys: [] }],
       error: null,
     }));
     const store = createPostMetricsStore({
@@ -699,7 +701,7 @@ describe('createPostMetricsStore', () => {
         scheduled_posts: { data: [scannedPost()], error: null },
         post_metrics: {
           data: Array.from({ length: REOPEN_ROWS_LIMIT }, (_, index) => ({
-            post_id: `post-${index}`, provider: 'youtube', external_id: `v${index}`, metrics_window: '24h', analytics_status: 'ok',
+            post_id: `post-${index}`, provider: 'youtube', external_id: `v${index}`, metrics_window: '3d', analytics_status: 'ok',
           })),
           error: null,
         },
@@ -714,7 +716,7 @@ describe('createPostMetricsStore', () => {
   it('caps the re-opened posts at the remaining run budget', async () => {
     const rpc = vi.fn(async () => ({
       data: Array.from({ length: 49 }, (_, index) => ({
-        post_id: `post-${index}`, user_id: 'user-1', metrics_window: '24h', collected_keys: [],
+        post_id: `post-${index}`, user_id: 'user-1', metrics_window: '3d', collected_keys: [],
       })),
       error: null,
     }));
@@ -733,13 +735,13 @@ describe('createPostMetricsStore', () => {
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toHaveLength(50);
-    expect(posts[49]).toMatchObject({ id: 'post-99', window: '24h' });
+    expect(posts[49]).toMatchObject({ id: 'post-99', window: '3d' });
   });
 
   it('skips the re-open scan when the RPC already filled the run budget', async () => {
     const rpc = vi.fn(async () => ({
       data: Array.from({ length: 51 }, (_, index) => ({
-        post_id: `post-${index}`, user_id: 'user-1', metrics_window: '24h', collected_keys: [],
+        post_id: `post-${index}`, user_id: 'user-1', metrics_window: '3d', collected_keys: [],
       })),
       error: null,
     }));
@@ -751,7 +753,7 @@ describe('createPostMetricsStore', () => {
 
     const rpc50 = vi.fn(async () => ({
       data: Array.from({ length: 50 }, (_, index) => ({
-        post_id: `post-${index}`, user_id: 'user-1', metrics_window: '24h', collected_keys: [],
+        post_id: `post-${index}`, user_id: 'user-1', metrics_window: '3d', collected_keys: [],
       })),
       error: null,
     }));
@@ -764,7 +766,7 @@ describe('createPostMetricsStore', () => {
 
   it('keeps the RPC posts when the re-open rows lookup fails', async () => {
     const rpc = vi.fn(async () => ({
-      data: [{ post_id: 'post-1', user_id: 'user-1', metrics_window: '24h', collected_keys: [] }],
+      data: [{ post_id: 'post-1', user_id: 'user-1', metrics_window: '3d', collected_keys: [] }],
       error: null,
     }));
     const store = createPostMetricsStore({
@@ -796,7 +798,7 @@ describe('createPostMetricsStore', () => {
     } as unknown as SupabaseClient);
     const posts = await noRows.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(),
     }]);
   });
@@ -818,8 +820,8 @@ describe('createPostMetricsStore', () => {
         },
         post_metrics: {
           data: [
-            { post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '24h', analytics_status: 'ok' },
-            { post_id: 'post-1', provider: 'youtube', external_id: null, metrics_window: '24h' },
+            { post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '3d', analytics_status: 'ok' },
+            { post_id: 'post-1', provider: 'youtube', external_id: null, metrics_window: '3d' },
             { post_id: 'post-1', provider: 'youtube', external_id: 'abc123', metrics_window: '30d' },
           ],
           error: null,
@@ -828,7 +830,7 @@ describe('createPostMetricsStore', () => {
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [YT_ENTRY, IG_ENTRY], window: '3d',
       collectedKeys: new Set(['youtube:abc123']),
     }]);
   });
@@ -850,7 +852,7 @@ describe('createPostMetricsStore', () => {
     } as unknown as SupabaseClient);
     const posts = await store.listDuePosts(new Date('2026-10-21T12:00:00.000Z'), 51);
     expect(posts).toEqual([{
-      id: 'post-1', userId: 'user-1', publishOutcomes: [IG_ENTRY, { provider: 'tiktok', status: 'published', accountId: 'tt1', postId: 'v9' }], window: '24h',
+      id: 'post-1', userId: 'user-1', publishedAt: '2026-10-18T12:00:00.000Z', publishOutcomes: [IG_ENTRY, { provider: 'tiktok', status: 'published', accountId: 'tt1', postId: 'v9' }], window: '3d',
       collectedKeys: new Set(),
     }]);
     expect(logger.warn).toHaveBeenCalledWith('[post-metrics] unknown provider in re-opened publish outcomes', { postId: 'post-1', provider: 'tiktok' });
@@ -870,6 +872,7 @@ describe('createPostMetricsStore', () => {
       accountId: 'yt-acct',
       externalId: 'abc123',
       window: '7d',
+      ageSeconds: 604_900,
       ...COUNTERS,
     });
 
@@ -894,6 +897,7 @@ describe('createPostMetricsStore', () => {
         content_type: null,
         analytics_start_date: null,
         analytics_end_date: null,
+        age_seconds: 604_900,
       },
       { onConflict: 'post_id,provider,external_id,metrics_window' },
     );
@@ -903,7 +907,7 @@ describe('createPostMetricsStore', () => {
     single.mockResolvedValueOnce({ data: null, error: { message: 'denied' } } as never);
     await expect(
       store.saveMetrics({
-        postId: 'post-1', userId: 'user-1', provider: 'youtube', accountId: 'a', externalId: 'b', window: '7d', ...COUNTERS,
+        postId: 'post-1', userId: 'user-1', provider: 'youtube', accountId: 'a', externalId: 'b', window: '7d', ageSeconds: null, ...COUNTERS,
       }),
     ).rejects.toThrow('metrics write failed: denied');
   });
@@ -984,7 +988,7 @@ describe('migration 039 (post metrics retention + 28d window)', () => {
     const upsert = vi.fn((_row: unknown, _options: unknown) => ({ select: () => ({ single }) }));
     const store = createPostMetricsStore({ from: vi.fn(() => ({ upsert })) } as unknown as SupabaseClient);
     await store.saveMetrics({
-      postId: 'p', userId: 'u', provider: 'youtube', accountId: 'a', externalId: 'v', window: '28d',
+      postId: 'p', userId: 'u', provider: 'youtube', accountId: 'a', externalId: 'v', window: '28d', ageSeconds: null,
       ...COUNTERS,
       retention: {
         status: 'ok', analyticsViews: 1000, engagedViews: 640, averageViewDurationSeconds: 21.4,

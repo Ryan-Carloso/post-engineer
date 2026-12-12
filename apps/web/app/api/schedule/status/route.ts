@@ -5,7 +5,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { isScopedApiKey } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
-import { resolveSlotMedia } from '@/lib/post-detail-media';
+import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
 
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import {
@@ -33,22 +33,27 @@ async function withAwaitingMedia(
   service: SupabaseClient,
   userId: string,
 ): Promise<Record<string, unknown>[]> {
-  return Promise.all(
-    rows.map(async (row) => {
-      const { media_kind, media_ref, media_content_type, ...rest } = row;
-      const media = await resolveSlotMedia(service, typeof row.id === 'string' ? row.id : '', userId, {
-        media_kind: typeof media_kind === 'string' ? media_kind : null,
-        media_ref: typeof media_ref === 'string' ? media_ref : null,
-        media_content_type: typeof media_content_type === 'string' ? media_content_type : null,
+  const media = await resolveSlotMediaBatch(
+    service,
+    userId,
+    rows.map((row) => ({
+      slotId: typeof row.id === 'string' ? row.id : '',
+      row: {
+        media_kind: typeof row.media_kind === 'string' ? row.media_kind : null,
+        media_ref: typeof row.media_ref === 'string' ? row.media_ref : null,
+        media_content_type: typeof row.media_content_type === 'string' ? row.media_content_type : null,
         status: typeof row.status === 'string' ? row.status : '',
-      });
-      return {
-        ...rest,
-        description: typeof row.description === 'string' ? row.description : null,
-        media,
-      };
-    }),
+      },
+    })),
   );
+  return rows.map((row, index) => {
+    const { media_kind, media_ref, media_content_type, ...rest } = row;
+    return {
+      ...rest,
+      description: typeof row.description === 'string' ? row.description : null,
+      media: media[index] ?? null,
+    };
+  });
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {

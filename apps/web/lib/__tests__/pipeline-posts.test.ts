@@ -9,6 +9,11 @@ vi.mock('@/lib/storage/r2-objects', () => ({
   readR2ObjectStart: vi.fn(),
 }));
 
+const syncSlotDispatch = vi.hoisted(() => vi.fn(async (_slotId: string) => 'scheduled'));
+vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch }));
+const seedNativeSlot = vi.hoisted(() => vi.fn(async (_slotId: string) => 'seeded'));
+vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot }));
+
 import {
   createPipelinePost,
   listPipelinePosts,
@@ -262,6 +267,23 @@ describe('listPipelinePosts media and mover', () => {
     expect(result.value.posts[0]?.createdByKeyName).toBe('Agente');
     expect(result.value.posts[0]?.lastMovedByKeyName).toBe('Editor');
   });
+
+  it('lists many posts in order with each preview resolved', async () => {
+    const store = tables([
+      postRow({ id: 'post-1', media_ref: 'upload-1' }),
+      postRow({ id: 'post-2', media_ref: 'upload-2' }),
+      postRow({ id: 'post-3', media_ref: 'upload-1' }),
+    ]);
+    const result = await listPipelinePosts(makeSupabase(store), SESSION_CALLER, {});
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.posts.map((post) => post.id)).toEqual(['post-1', 'post-2', 'post-3']);
+    expect(result.value.posts.map((post) => post.mediaUrl)).toEqual([
+      'https://signed.invalid/v1.mp4',
+      null,
+      'https://signed.invalid/v1.mp4',
+    ]);
+  });
 });
 
 describe('pipeline post thumbnail', () => {
@@ -427,6 +449,7 @@ describe('updatePipelinePost mover', () => {
 describe('createPipelinePost', () => {
   it('creates the schedule and the post in prompt with the persona default accounts', async () => {
     const log = journal();
+    syncSlotDispatch.mockClear();
     const result = await createPipelinePost(makeSupabase(tables(), { journal: log }), SESSION_CALLER, {
       personaId: 'persona-1',
       title: '  Morning routine  ',
@@ -438,6 +461,7 @@ describe('createPipelinePost', () => {
     expect(result.value.title).toBe('Morning routine');
     expect(result.value.description).toBe('Morning copy');
     expect(result.value.personaId).toBe('persona-1');
+    expect(syncSlotDispatch).toHaveBeenCalledWith(result.value.id);
     expect(result.value.personaName).toBe('Persona');
     expect(result.value.providers).toEqual(['youtube']);
     expect(result.value.mediaUrl).toBeNull();
@@ -593,6 +617,7 @@ describe('createPipelinePost', () => {
 
   it('deletes the schedule again when the post insert fails', async () => {
     const log = journal();
+    syncSlotDispatch.mockClear();
     const result = await createPipelinePost(
       makeSupabase(tables(), { errors: { scheduled_posts: { message: 'db down' } }, journal: log }),
       SESSION_CALLER,
@@ -600,12 +625,14 @@ describe('createPipelinePost', () => {
     );
     expect(result).toEqual({ ok: false, failure: { status: 500, error: 'Failed to create the pipeline post.' } });
     expect(log.deletes).toEqual([{ table: 'schedules' }]);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 });
 
 describe('updatePipelinePost transitions', () => {
   it('attaches the trimmed script when moving prompt to script_awaiting_approval', async () => {
     const store = tables([postRow({ pipeline_status: 'prompt', script: null })]);
+    syncSlotDispatch.mockClear();
     const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'script_awaiting_approval',
       script: '  Scene 1.  ',
@@ -614,6 +641,7 @@ describe('updatePipelinePost transitions', () => {
     if (!result.ok) return;
     expect(result.value.pipelineStatus).toBe('script_awaiting_approval');
     expect(store.scheduled_posts[0]?.script).toBe('Scene 1.');
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -828,6 +856,7 @@ describe('updatePipelinePost transitions', () => {
 
   it('publishes now without approval when the key is yolo', async () => {
     const store = tables();
+    syncSlotDispatch.mockClear();
     const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
       status: 'scheduled',
       publishNow: true,
@@ -836,6 +865,34 @@ describe('updatePipelinePost transitions', () => {
     if (!result.ok) return;
     expect(result.value.status).toBe('ready');
     expect(store.scheduled_posts[0]?.status).toBe('ready');
+    expect(syncSlotDispatch).toHaveBeenCalledWith('post-1');
+  });
+
+  it('seeds the native upload step of a queued pipeline post before its alarm', async () => {
+    const store = tables();
+    seedNativeSlot.mockClear();
+    syncSlotDispatch.mockClear();
+    const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(seedNativeSlot).toHaveBeenCalledWith('post-1');
+    expect(seedNativeSlot.mock.invocationCallOrder[0]).toBeLessThan(
+      syncSlotDispatch.mock.invocationCallOrder[0] ?? 0,
+    );
+  });
+
+  it('seeds nothing while the post waits for approval', async () => {
+    const store = tables();
+    seedNativeSlot.mockClear();
+    const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
+      status: 'scheduled',
+      publishNow: true,
+    });
+    expect(result.ok).toBe(true);
+    expect(seedNativeSlot).not.toHaveBeenCalled();
+    expect(syncSlotDispatch).toHaveBeenCalledWith('post-1');
   });
 
   it('keeps a future slot time when scheduling without a publish time', async () => {

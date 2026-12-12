@@ -8,6 +8,7 @@ on:
 
 jobs:
   lint:
+    name: route-validation
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -1,11 +1,8 @@
 import { NextResponse } from 'next/server';
-import { requireSupabaseSession } from '@/lib/request-auth';
-import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { apiErrorResponse } from '@/lib/api-error';
-import { applyRateLimit, RATE_LIMITS, type RateLimitProfile } from '@/lib/rate-limit';
+import { RATE_LIMITS } from '@/lib/rate-limit';
 import { getSlotPost, personaScopeOf } from '@/lib/post-detail';
-import { resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { validateScheduleWindow } from '@/lib/schedule-window';
 import { hasExplicitOffset } from '@/lib/timezone';
 import { checkFirstComment } from '@/lib/contracts/first-comment';
@@ -14,34 +11,14 @@ import { isSlotMutable } from '@/lib/contracts/slot-lifecycle';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { assertAccessActive } from '@/lib/access';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
+import { keepSlotThumbnail, readSlotThumbnail } from '@/lib/slot-thumbnail-edit';
+import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
+import { seedNativeSlot } from '@/lib/native/seed-wiring';
+import { cancelNativeOnSlot, syncNativeOnEdit, type NativeEditRequest } from '@/lib/native/sync-actions';
 import { loadOwnedSlot, validateOwnedSlotPlan, type OwnedSlot, type SlotRouteContext } from './owned-slot';
-
-type SlotSession = {
-  auth: NonNullable<Awaited<ReturnType<typeof requireSupabaseSession>>['auth']>;
-  supabase: ReturnType<typeof createSupabaseServiceClient> | Awaited<ReturnType<typeof createSupabaseServerClient>>;
-  slotId: string;
-};
-
-async function openSlotRequest(
-  request: Request,
-  context: SlotRouteContext,
-  profile: RateLimitProfile,
-  route: string,
-): Promise<SlotSession | { error: NextResponse }> {
-  const { auth, error: authError } = await requireSupabaseSession(request);
-  if (authError || !auth) return { error: authError };
-  const limited = await applyRateLimit(request, profile, auth.userId);
-  if (limited) return { error: limited };
-  const supabase =
-    auth.isApiKey === true || auth.isOAuth === true
-      ? createSupabaseServiceClient()
-      : await createSupabaseServerClient();
-  const slotId = resolveSlotUuid((await context.params).slotId);
-  if (slotId === null) {
-    return { error: apiErrorResponse(404, 'Slot not found.', { route }) };
-  }
-  return { auth, supabase, slotId };
-}
+import { openSlotRequest } from './slot-session';
 
 function notDeletable(status: string): NextResponse {
   return apiErrorResponse(
@@ -91,6 +68,9 @@ async function deleteHandler(
     return notDeletable(slot.status);
   }
 
+  const nativeFailure = await cancelNativeOnSlot('DELETE /api/schedule/slots', slot.id, auth.userId);
+  if (nativeFailure !== null) return nativeFailure;
+
   const { data: deleteResult, error: rpcError } = await createSupabaseServiceClient().rpc('delete_slot_if_not_last', {
     p_slot_id: slot.id,
     p_user_id: auth.userId,
@@ -112,6 +92,7 @@ async function deleteHandler(
   if (deleteResult !== 'deleted') {
     return notDeletable(slot.status);
   }
+  await syncSlotDispatch(slot.id);
   return NextResponse.json({ success: true });
 }
 
@@ -123,6 +104,47 @@ function parseTextField(raw: unknown, field: string, maxLength: number): TextFie
   const text = raw.trim();
   if (text.length > maxLength) return { ok: false, error: `${field} must be at most ${maxLength} characters.` };
   return { ok: true, text };
+}
+
+type ThumbnailPatch = { uploadId: string; thumbnail: YoutubeThumbnail };
+
+async function parseThumbnailPatch(
+  owned: OwnedSlot,
+  userId: string,
+  raw: unknown,
+): Promise<ThumbnailPatch | { error: NextResponse } | undefined> {
+  if (raw === undefined) return undefined;
+  if (typeof raw !== 'string' || raw.trim() === '') {
+    return { error: apiErrorResponse(400, 'thumbnailUploadId must be an upload id.', { route: 'PATCH /api/schedule/slots', field: 'thumbnailUploadId' }) };
+  }
+  const providers = owned.schedule.providers;
+  if (providers === null || !providers.includes('youtube')) {
+    return {
+      error: apiErrorResponse(400, 'thumbnailUploadId only applies to YouTube: add youtube to the providers.', {
+        route: 'PATCH /api/schedule/slots',
+        field: 'thumbnailUploadId',
+      }),
+    };
+  }
+  if (owned.slot.media_kind !== 'upload') {
+    return {
+      error: apiErrorResponse(400, 'thumbnailUploadId needs a video: use replace-media first.', {
+        route: 'PATCH /api/schedule/slots',
+        field: 'thumbnailUploadId',
+      }),
+    };
+  }
+  const read = await readSlotThumbnail(createSupabaseServiceClient(), userId, raw.trim());
+  if (!read.ok) {
+    return {
+      error: apiErrorResponse(read.status, read.error, {
+        route: 'PATCH /api/schedule/slots',
+        code: read.code,
+        field: 'thumbnailUploadId',
+      }),
+    };
+  }
+  return { uploadId: read.row.id, thumbnail: read.thumbnail };
 }
 
 type SlotAtResult = { ok: true; isoSlotAt: string } | { ok: false; status: number; error: string };
@@ -145,6 +167,7 @@ type SlotUpdatePatch = {
   title?: string;
   description?: string;
   slot_at?: string;
+  thumbnail_upload_id?: string;
   first_comment?: string | null;
   status?: 'ready';
   error?: null;
@@ -198,6 +221,7 @@ async function updateSlotPatch(
   owned: OwnedSlot,
   userId: string,
   patch: SlotUpdatePatch,
+  nativeEdit: NativeEditRequest,
 ): Promise<NextResponse | null> {
   const serviceClient = createSupabaseServiceClient();
   const planFailure = await validateOwnedSlotPlan(
@@ -209,6 +233,9 @@ async function updateSlotPatch(
     patch.description,
   );
   if (planFailure !== null) return planFailure;
+
+  const nativeFailure = await syncNativeOnEdit('PATCH /api/schedule/slots', owned.slot.id, userId, nativeEdit);
+  if (nativeFailure !== null) return nativeFailure;
 
   const { error: updateError } = await serviceClient
     .from('scheduled_posts')
@@ -230,6 +257,32 @@ async function updateSlotPatch(
       cause: updateError,
     });
   }
+  if (patch.status === 'ready') await seedNativeSlot(owned.slot.id);
+  if (patch.thumbnail_upload_id !== undefined) {
+    await keepSlotThumbnail(patch.thumbnail_upload_id, owned.slot.slot_at);
+    await syncSlotMediaExpiry(owned.slot.id);
+  }
+  if (patch.slot_at !== undefined || patch.status !== undefined || patch.publish_not_before !== undefined) {
+    await syncSlotDispatch(owned.slot.id);
+  }
+  return null;
+}
+
+function applyTextPatches(
+  patch: SlotUpdatePatch,
+  rawTitle: unknown,
+  rawDescription: unknown,
+): NextResponse | null {
+  const description = parseTextField(rawDescription, 'description', 5000);
+  if (description !== undefined && !description.ok) {
+    return apiErrorResponse(400, description.error, { route: 'PATCH /api/schedule/slots' });
+  }
+  if (description !== undefined) patch.description = description.text;
+  const title = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
+  if (title !== undefined && !title.ok) {
+    return apiErrorResponse(400, title.error, { route: 'PATCH /api/schedule/slots' });
+  }
+  if (title !== undefined) patch.title = title.text;
   return null;
 }
 
@@ -252,6 +305,75 @@ function parseFirstCommentPatch(
   return { firstComment: checked.value };
 }
 
+interface RawEditFields {
+  title?: unknown;
+  description?: unknown;
+  slotAt?: unknown;
+  firstComment?: unknown;
+  thumbnailUploadId?: unknown;
+}
+
+function readEditFields(body: unknown): RawEditFields {
+  const record = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+  return {
+    title: record.title,
+    description: record.description,
+    slotAt: record.slotAt,
+    firstComment: record.firstComment,
+    thumbnailUploadId: record.thumbnailUploadId,
+  };
+}
+
+function isEmptyEdit(fields: RawEditFields): boolean {
+  return Object.values(fields).every((value) => value === undefined);
+}
+
+function editNeedsApprovalFirst(fields: RawEditFields): boolean {
+  return (
+    fields.title !== undefined ||
+    fields.description !== undefined ||
+    fields.firstComment !== undefined ||
+    fields.thumbnailUploadId !== undefined
+  );
+}
+
+interface EditPlan {
+  patch: SlotUpdatePatch;
+  slotAt: string | undefined;
+  firstComment: string | null | undefined;
+}
+
+async function planEdit(
+  owned: OwnedSlot,
+  userId: string,
+  fields: RawEditFields,
+): Promise<EditPlan | { error: NextResponse }> {
+  const patch: SlotUpdatePatch = {};
+  let firstComment: string | null | undefined;
+  if (fields.firstComment !== undefined) {
+    const parsed = parseFirstCommentPatch(owned, fields.firstComment);
+    if ('error' in parsed) return parsed;
+    firstComment = parsed.firstComment;
+    patch.first_comment = firstComment;
+  }
+  if (fields.slotAt !== undefined) {
+    const blocked = await assertAccessActive(userId, { route: 'PATCH /api/schedule/slots' });
+    if (blocked) return { error: blocked };
+  }
+  const textFailure = applyTextPatches(patch, fields.title, fields.description);
+  if (textFailure !== null) return { error: textFailure };
+  const parsedSlotAt = parseSlotAt(fields.slotAt, owned.publishMode);
+  if (parsedSlotAt !== undefined && !parsedSlotAt.ok) {
+    return { error: apiErrorResponse(parsedSlotAt.status, parsedSlotAt.error, { route: 'PATCH /api/schedule/slots' }) };
+  }
+  const slotAt = parsedSlotAt?.isoSlotAt;
+  if (slotAt !== undefined) {
+    const slotAtFailure = applySlotAtPatch(owned.slot, patch, slotAt);
+    if (slotAtFailure !== null) return { error: slotAtFailure };
+  }
+  return { patch, slotAt, firstComment };
+}
+
 async function patchHandler(
   request: Request,
   context: SlotRouteContext,
@@ -262,7 +384,7 @@ async function patchHandler(
 
   const owned = await loadOwnedSlot(supabase, resolvedSlotId, auth.userId, personaScopeOf(auth));
   if ('error' in owned) return owned.error;
-  const { slot, publishMode } = owned;
+  const { slot } = owned;
 
   if (!isSlotMutable(slot.status)) {
     return apiErrorResponse(409, 'This slot cannot be edited in its current state.', {
@@ -279,64 +401,40 @@ async function patchHandler(
       route: 'PATCH /api/schedule/slots',
     });
   }
-  const rawTitle = (body as { title?: unknown } | null)?.title;
-  const rawDescription = (body as { description?: unknown } | null)?.description;
-  const rawSlotAt = (body as { slotAt?: unknown } | null)?.slotAt;
-  const rawFirstComment = (body as { firstComment?: unknown } | null)?.firstComment;
-  if (rawTitle === undefined && rawDescription === undefined && rawSlotAt === undefined && rawFirstComment === undefined) {
-    return apiErrorResponse(400, 'Provide title, description, slotAt or firstComment to update.', {
+  const fields = readEditFields(body);
+  if (isEmptyEdit(fields)) {
+    return apiErrorResponse(400, 'Provide title, description, slotAt, firstComment or thumbnailUploadId to update.', {
       route: 'PATCH /api/schedule/slots',
     });
   }
-  if (slot.status === 'awaiting_approval' && (rawTitle !== undefined || rawDescription !== undefined || rawFirstComment !== undefined)) {
+  if (slot.status === 'awaiting_approval' && editNeedsApprovalFirst(fields)) {
     return apiErrorResponse(409, 'An awaiting-approval slot can only move its scheduled time.', {
       route: 'PATCH /api/schedule/slots',
       metadata: { status: slot.status },
     });
   }
-  const patch: SlotUpdatePatch = {};
-  let firstComment: string | null | undefined;
-  if (rawFirstComment !== undefined) {
-    const parsed = parseFirstCommentPatch(owned, rawFirstComment);
-    if ('error' in parsed) return parsed.error;
-    firstComment = parsed.firstComment;
-    patch.first_comment = firstComment;
-  }
-  if (rawSlotAt !== undefined) {
-    const blocked = await assertAccessActive(auth.userId, { route: 'PATCH /api/schedule/slots' });
-    if (blocked) return blocked;
-  }
-  const parsedDescription = parseTextField(rawDescription, 'description', 5000);
-  if (parsedDescription !== undefined && !parsedDescription.ok) {
-    return apiErrorResponse(400, parsedDescription.error, { route: 'PATCH /api/schedule/slots' });
-  }
-  const description = parsedDescription?.text;
-  if (description !== undefined) patch.description = description;
-  const parsedTitle = parseTextField(rawTitle, 'title', Number.POSITIVE_INFINITY);
-  if (parsedTitle !== undefined && !parsedTitle.ok) {
-    return apiErrorResponse(400, parsedTitle.error, { route: 'PATCH /api/schedule/slots' });
-  }
-  const title = parsedTitle?.text;
-  if (title !== undefined) patch.title = title;
-  const parsedSlotAt = parseSlotAt(rawSlotAt, publishMode);
-  if (parsedSlotAt !== undefined && !parsedSlotAt.ok) {
-    return apiErrorResponse(parsedSlotAt.status, parsedSlotAt.error, { route: 'PATCH /api/schedule/slots' });
-  }
-  const slotAt = parsedSlotAt?.isoSlotAt;
-  if (slotAt !== undefined) {
-    const slotAtFailure = applySlotAtPatch(slot, patch, slotAt);
-    if (slotAtFailure !== null) return slotAtFailure;
-  }
+  const planned = await planEdit(owned, auth.userId, fields);
+  if ('error' in planned) return planned.error;
+  const { patch, slotAt, firstComment } = planned;
 
-  const updateFailure = await updateSlotPatch(owned, auth.userId, patch);
+  const thumbnailPatch = await parseThumbnailPatch(owned, auth.userId, fields.thumbnailUploadId);
+  if (thumbnailPatch !== undefined && 'error' in thumbnailPatch) return thumbnailPatch.error;
+  if (thumbnailPatch !== undefined) patch.thumbnail_upload_id = thumbnailPatch.uploadId;
+
+  const updateFailure = await updateSlotPatch(owned, auth.userId, patch, {
+    slotAt,
+    title: patch.title,
+    description: patch.description,
+    ...(thumbnailPatch === undefined ? {} : { thumbnail: thumbnailPatch.thumbnail }),
+  });
   if (updateFailure !== null) return updateFailure;
-
   return NextResponse.json({
     success: true,
-    ...(title !== undefined ? { title } : {}),
-    ...(description !== undefined ? { description } : {}),
-    ...(slotAt !== undefined ? { slotAt } : {}),
+    ...(patch.title === undefined ? {} : { title: patch.title }),
+    ...(patch.description === undefined ? {} : { description: patch.description }),
+    ...(slotAt === undefined ? {} : { slotAt }),
     ...(firstComment !== undefined ? { firstComment } : {}),
+    ...(thumbnailPatch === undefined ? {} : { thumbnailUploadId: thumbnailPatch.uploadId }),
   });
 }
 

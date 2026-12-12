@@ -9,6 +9,7 @@ import { APPROVAL_MODES } from '@/lib/api-keys';
 import { ScheduleRowSchema } from '@/lib/contracts/schedule';
 import { PUBLISH_LEDGER_STATUSES } from '@/lib/upload/publish-ledger';
 import { ANALYTICS_STATUSES, METRICS_WINDOWS } from '@/lib/metrics/metrics-query';
+import { HISTORY_METRICS_WINDOWS } from '@/lib/contracts/metrics';
 import { VIDEO_UPLOAD_STATUSES } from '@/lib/videos/signed-upload';
 import { UPLOAD_CONTENT_TYPES } from '@/lib/contracts/videos';
 import { SCHEDULED_MEDIA_KINDS } from '@/app/api/media/publish-existing/schema';
@@ -72,8 +73,8 @@ const EXPECTED: Record<string, readonly string[]> = {
   post_metrics_provider_check: SOCIAL_PROVIDERS,
   post_metrics_daily_provider_check: SOCIAL_PROVIDERS,
   schedules_publish_mode_check: ScheduleRowSchema.shape.publish_mode.options,
-  post_metrics_metrics_window_check: METRICS_WINDOWS,
-  post_metrics_done_metrics_window_check: METRICS_WINDOWS,
+  post_metrics_metrics_window_check: [...HISTORY_METRICS_WINDOWS, ...METRICS_WINDOWS],
+  post_metrics_done_metrics_window_check: [...HISTORY_METRICS_WINDOWS, ...METRICS_WINDOWS],
   post_metrics_analytics_status_check: ANALYTICS_STATUSES,
   publish_ledger_status_check: PUBLISH_LEDGER_STATUSES,
   video_uploads_status_check: VIDEO_UPLOAD_STATUSES,

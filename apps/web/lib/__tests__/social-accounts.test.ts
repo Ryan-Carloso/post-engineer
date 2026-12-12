@@ -275,6 +275,21 @@ describe('social-accounts', () => {
         'Failed to list social account tokens: db down',
       );
     });
+
+    it('forwards the abort signal to the batch query', async () => {
+      const controller = new AbortController();
+      const chain = {
+        select: vi.fn().mockReturnThis(),
+        eq: vi.fn().mockReturnThis(),
+        in: vi.fn().mockReturnThis(),
+        abortSignal: vi.fn().mockResolvedValue({ data: [{ id: 'a', encrypted_tokens: 'e1' }], error: null }),
+      };
+
+      const map = await getEncryptedTokensByIds({ from: vi.fn(() => chain) } as never, 'u1', ['a'], controller.signal);
+
+      expect(chain.abortSignal).toHaveBeenCalledWith(controller.signal);
+      expect([...map.entries()]).toEqual([['a', 'e1']]);
+    });
   });
 
   describe('touchSocialAccount', () => {

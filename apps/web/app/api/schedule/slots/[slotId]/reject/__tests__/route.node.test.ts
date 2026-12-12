@@ -17,6 +17,8 @@ vi.mock('@/lib/rate-limit', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/rate-limit')>();
   return { ...actual, applyRateLimit: vi.fn().mockResolvedValue(null) };
 });
+vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'cancelled') }));
+vi.mock('@/lib/native/sync-actions', () => ({ cancelNativeOnSlot: vi.fn(async () => null) }));
 vi.mock('../../../../cancel-media-cleanup', () => ({
   removeCancelledMediaImages: vi.fn().mockResolvedValue(undefined),
 }));
@@ -27,6 +29,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { removeCancelledMediaImages } from '../../../../cancel-media-cleanup';
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { cancelNativeOnSlot } from '@/lib/native/sync-actions';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
@@ -154,6 +158,42 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
       [{ id: 'slot-1', status: 'awaiting_approval', mediaKind: 'image', mediaRef: 'scheduled-media/user-1/abc.png' }],
       USER_ID,
     );
+    expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
+  });
+
+  it('removes any scheduled item on a network before the slot is cancelled', async () => {
+    const { serviceClient } = mockOwnedClients({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'T', media_kind: null, media_ref: null },
+      schedule: { id: 's1', user_id: USER_ID },
+    });
+    mockSession();
+    let updatesWhenCancelled = -1;
+    vi.mocked(cancelNativeOnSlot).mockImplementationOnce(async () => {
+      updatesWhenCancelled = serviceClient.calls.filter((call) => call.op === 'update').length;
+      return null;
+    });
+
+    const response = await postReject(SLOT_ID);
+
+    expect(response.status).toBe(200);
+    expect(cancelNativeOnSlot).toHaveBeenCalledWith('POST /api/schedule/slots/[slotId]/reject', 'slot-1', USER_ID);
+    expect(updatesWhenCancelled).toBe(0);
+  });
+
+  it('keeps the post awaiting approval when a network will not remove its item', async () => {
+    const { serviceClient } = mockOwnedClients({
+      slot: { id: 'slot-1', schedule_id: 's1', status: 'awaiting_approval', title: 'T', media_kind: null, media_ref: null },
+      schedule: { id: 's1', user_id: USER_ID },
+    });
+    mockSession();
+    vi.mocked(cancelNativeOnSlot).mockResolvedValueOnce(
+      NextResponse.json({ success: false, error: 'still live on YouTube' }, { status: 409 }),
+    );
+
+    const response = await postReject(SLOT_ID);
+
+    expect(response.status).toBe(409);
+    expect(serviceClient.calls.some((call) => call.op === 'update')).toBe(false);
   });
 
   it('hands an upload slot to the media cleanup too, which skips non-image media', async () => {
@@ -208,6 +248,7 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
     expect(response.status).toBe(409);
     const raceBody = (await response.json()) as { code?: string };
     expect(raceBody.code).toBe('SLOT_NOT_AWAITING_APPROVAL');
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
   });
 
   it('returns 403 for an API-key caller without touching the database', async () => {

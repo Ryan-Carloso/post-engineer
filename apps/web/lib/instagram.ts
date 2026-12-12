@@ -2,9 +2,15 @@ import 'server-only';
 
 import axios, { AxiosError } from 'axios';
 import crypto from 'crypto';
+import { withCallSignal } from '@/lib/call-signal';
 import { logger } from '@/lib/logger';
 import { InstagramApiError } from '@/lib/errors';
-import { readMetaErrorCode, readMetaErrorSubcode } from '@/lib/meta-error-code';
+import {
+  createInstagramContainer,
+  publishInstagramContainer,
+  throwInstagramApiError,
+  type InstagramPublishResult,
+} from '@/lib/instagram-container';
 import { parseInstagramInsightsPayload } from '@/lib/instagram-insights';
 import { INSTAGRAM_USERNAME_FALLBACK } from '@/lib/providers/registry';
 
@@ -32,10 +38,14 @@ export interface InstagramProfile {
   mediaCount?: number;
 }
 
-export interface InstagramPublishResult {
-  mediaId: string;
-  postId: string;
-  permalink?: string;
+function signalOf(callSignal: AbortSignal | undefined, timeoutMs: number): { signal?: AbortSignal } {
+  return callSignal === undefined ? {} : { signal: withCallSignal(callSignal, timeoutMs) };
+}
+
+function throwIfCallExpired(callSignal: AbortSignal | undefined): void {
+  if (callSignal?.aborted === true) {
+    throw new InstagramApiError('Instagram publishing stopped at the invocation deadline', 504);
+  }
 }
 
 function isRetryablePollError(error: unknown): boolean {
@@ -88,49 +98,16 @@ export class InstagramService {
     return `https://www.instagram.com/oauth/authorize?${params.toString()}`;
   }
 
-  private handleApiError(error: unknown, context: string, { log }: { log: boolean } = { log: true }): never {
-    const asError = error instanceof Error ? error : new Error(String(error));
-    if (axios.isAxiosError(error)) {
-      const axiosError = error as AxiosError<Record<string, unknown>>;
-      const responseData = axiosError.response?.data;
+  private handleApiError(error: unknown, context: string, options: { log: boolean } = { log: true }): never {
+    throwInstagramApiError(error, context, options);
+  }
 
-      let message = axiosError.message;
-      if (responseData) {
-        const em = responseData.error_message;
-        const rm = responseData.message;
-        const ed = responseData.error_description;
-        const rawError = responseData.error;
-
-        if (typeof em === 'string' && em) {
-          message = em;
-        } else if (typeof rm === 'string' && rm) {
-          message = rm;
-        } else if (typeof ed === 'string' && ed) {
-          message = ed;
-        } else if (typeof rawError === 'string' && rawError) {
-          message = rawError;
-        } else if (typeof rawError === 'object' && rawError !== null) {
-          const errObj = rawError as Record<string, unknown>;
-          message = typeof errObj.message === 'string' ? errObj.message : JSON.stringify(rawError);
-        } else {
-          message = JSON.stringify(responseData);
-        }
-      }
-
-      if (log) {
-        logger.error('[instagram] API ERROR', asError, {
-          context,
-          status: axiosError.response?.status,
-          message,
-          responseData,
-        });
-      }
-      throw new InstagramApiError(message, axiosError.response?.status ?? 500, asError, readMetaErrorCode(responseData), readMetaErrorSubcode(responseData));
-    }
-    if (log) {
-      logger.error('[instagram] NON-AXIOS ERROR', asError, { context, message: asError.message });
-    }
-    throw new InstagramApiError(asError.message, 500, asError);
+  private requestConfig(
+    params: Record<string, unknown>,
+    timeoutMs: number,
+    callSignal: AbortSignal | undefined,
+  ): Record<string, unknown> {
+    return { params, timeout: timeoutMs, ...signalOf(callSignal, timeoutMs) };
   }
 
   private redactSecrets(text: string): string {
@@ -167,7 +144,8 @@ export class InstagramService {
   }
 
   private async exchangeCodeForShortLivedToken(
-    code: string
+    code: string,
+    callSignal?: AbortSignal,
   ): Promise<{ accessToken: string; userId: string }> {
     const tokenEndpoint = 'https://api.instagram.com/oauth/access_token';
 
@@ -185,7 +163,7 @@ export class InstagramService {
           redirect_uri: this.redirectUri,
           code,
         }),
-        signal: AbortSignal.timeout(INSTAGRAM_REQUEST_TIMEOUT_MS),
+        signal: withCallSignal(callSignal, INSTAGRAM_REQUEST_TIMEOUT_MS),
       });
     } catch (networkError) {
       const rawMessage =
@@ -234,20 +212,27 @@ export class InstagramService {
     };
   }
 
-  async exchangeCodeForLongLivedToken(code: string): Promise<InstagramLongLivedToken> {
+  async exchangeCodeForLongLivedToken(
+    code: string,
+    callSignal?: AbortSignal,
+  ): Promise<InstagramLongLivedToken> {
     const longLivedEndpoint = 'https://graph.instagram.com/access_token';
 
-    const shortLived = await this.exchangeCodeForShortLivedToken(code);
+    const shortLived = await this.exchangeCodeForShortLivedToken(code, callSignal);
 
     try {
-      const longTokenResponse = await axios.get(longLivedEndpoint, {
-        params: {
-          grant_type: 'ig_exchange_token',
-          client_secret: this.clientSecret,
-          access_token: shortLived.accessToken,
-        },
-        timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-      });
+      const longTokenResponse = await axios.get(
+        longLivedEndpoint,
+        this.requestConfig(
+          {
+            grant_type: 'ig_exchange_token',
+            client_secret: this.clientSecret,
+            access_token: shortLived.accessToken,
+          },
+          INSTAGRAM_REQUEST_TIMEOUT_MS,
+          callSignal,
+        ),
+      );
 
       const longLived = longTokenResponse.data as {
         access_token: string;
@@ -264,14 +249,15 @@ export class InstagramService {
       this.handleApiError(error, 'exchangeCodeForLongLivedToken');
     }
   }
-  async getMediaInsights(mediaId: string, accessToken: string): Promise<Record<string, number>> {
+  async getMediaInsights(
+    mediaId: string,
+    accessToken: string,
+    callSignal?: AbortSignal,
+  ): Promise<Record<string, number>> {
     try {
       const response = await axios.get(
         `https://graph.instagram.com/${this.apiVersion}/${encodeURIComponent(mediaId)}/insights`,
-        {
-          params: { metric: 'views,likes,comments,saved', access_token: accessToken },
-          timeout: 15_000,
-        },
+        this.requestConfig({ metric: 'views,likes,comments,saved', access_token: accessToken }, 15_000, callSignal),
       );
       return parseInstagramInsightsPayload(response.data);
     } catch (error) {
@@ -279,17 +265,18 @@ export class InstagramService {
     }
   }
 
-  async getProfile(accessToken: string): Promise<InstagramProfile> {
+  async getProfile(accessToken: string, callSignal?: AbortSignal): Promise<InstagramProfile> {
     try {
       const response = await axios.get(
         `https://graph.instagram.com/${this.apiVersion}/me`,
-        {
-          params: {
+        this.requestConfig(
+          {
             fields: INSTAGRAM_PROFILE_FIELDS,
             access_token: accessToken,
           },
-          timeout: INSTAGRAM_PROFILE_TIMEOUT_MS,
-        }
+          INSTAGRAM_PROFILE_TIMEOUT_MS,
+          callSignal,
+        ),
       );
 
       const data = response.data as {
@@ -322,62 +309,27 @@ export class InstagramService {
     caption: string,
     mediaUrl: string,
     isVideo: boolean,
-    aiLabel = false
+    aiLabel = false,
+    callSignal?: AbortSignal,
   ): Promise<InstagramPublishResult> {
     const mediaType = isVideo ? 'REELS' : 'IMAGE';
 
     try {
-      const containerResponse = await axios.post(
-        `https://graph.instagram.com/${this.apiVersion}/${igUserId}/media`,
-        null,
-        {
-          params: {
-            caption,
-            access_token: accessToken,
-            ...(isVideo
-              ? { media_type: 'REELS', video_url: mediaUrl, ...(aiLabel ? { is_ai_generated: true } : {}) }
-              : { image_url: mediaUrl }),
-          },
-          timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-        }
-      );
+      const creationId = await createInstagramContainer({
+        apiVersion: this.apiVersion,
+        igUserId,
+        accessToken,
+        caption,
+        mediaUrl,
+        isVideo,
+        aiLabel,
+        signal: callSignal,
+      });
 
-      const { id: creationId } = containerResponse.data as { id: string };
+      await this.waitForContainer(creationId, accessToken, callSignal);
 
-      await this.waitForContainer(creationId, accessToken);
-
-      const publishResponse = await axios.post(
-        `https://graph.instagram.com/${this.apiVersion}/${igUserId}/media_publish`,
-        null,
-        {
-          params: {
-            creation_id: creationId,
-            access_token: accessToken,
-          },
-          timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-        }
-      );
-
-      const published = publishResponse.data as { id: string };
-
-      let permalink: string | undefined;
-      try {
-        const permalinkResponse = await axios.get(
-          `https://graph.instagram.com/${this.apiVersion}/${published.id}`,
-          {
-            params: { fields: 'permalink', access_token: accessToken },
-            timeout: INSTAGRAM_REQUEST_TIMEOUT_MS,
-          }
-        );
-        permalink = (permalinkResponse.data as { permalink?: string }).permalink;
-      } catch {
-      }
-
-      return {
-        mediaId: creationId,
-        postId: published.id,
-        permalink,
-      };
+      const published = await publishInstagramContainer(this.apiVersion, igUserId, accessToken, creationId, callSignal);
+      return published;
     } catch (error) {
       const axiosData = error && typeof error === 'object' && 'response' in error
         ? (error as { response?: { status?: number; data?: unknown } })
@@ -394,19 +346,31 @@ export class InstagramService {
     }
   }
 
-  private async waitForContainer(creationId: string, accessToken: string): Promise<void> {
+  private pollFailure(error: unknown, creationId: string, attempt: number): void {
+    if (error instanceof InstagramApiError) throw error;
+    logger.error('[instagram] waitForContainer polling failed', error, { creationId, attempt });
+    if (!isRetryablePollError(error)) this.handleApiError(error, 'waitForContainer', { log: false });
+  }
+
+  private async waitForContainer(
+    creationId: string,
+    accessToken: string,
+    callSignal?: AbortSignal,
+  ): Promise<void> {
     const maxAttempts = 30;
     const startedAt = Date.now();
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const remainingMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
       if (remainingMs <= 0) break;
+      throwIfCallExpired(callSignal);
       try {
         const response = await axios.get(
           `https://graph.instagram.com/${this.apiVersion}/${creationId}`,
-          {
-            params: { fields: 'status_code', access_token: accessToken },
-            timeout: Math.min(INSTAGRAM_REQUEST_TIMEOUT_MS, remainingMs),
-          }
+          this.requestConfig(
+            { fields: 'status_code', access_token: accessToken },
+            Math.min(INSTAGRAM_REQUEST_TIMEOUT_MS, remainingMs),
+            callSignal,
+          ),
         );
         const status = (response.data as { status_code?: string }).status_code;
         if (status === 'FINISHED') return;
@@ -414,11 +378,7 @@ export class InstagramService {
           throw new InstagramApiError(`Instagram media processing failed (creation ${creationId}, attempt ${attempt})`, 400);
         }
       } catch (error) {
-        if (error instanceof InstagramApiError) throw error;
-        logger.error('[instagram] waitForContainer polling failed', error, { creationId, attempt });
-        if (!isRetryablePollError(error)) {
-          this.handleApiError(error, 'waitForContainer', { log: false });
-        }
+        this.pollFailure(error, creationId, attempt);
       }
       const budgetLeftMs = CONTAINER_POLL_DEADLINE_MS - (Date.now() - startedAt);
       if (budgetLeftMs <= 0) break;
@@ -432,17 +392,11 @@ export class InstagramService {
     throw new InstagramApiError('Timed out waiting for media processing', 408);
   }
 
-  async refreshLongLivedToken(accessToken: string): Promise<InstagramLongLivedToken> {
+  async refreshLongLivedToken(accessToken: string, callSignal?: AbortSignal): Promise<InstagramLongLivedToken> {
     try {
       const response = await axios.get(
         'https://graph.instagram.com/refresh_access_token',
-        {
-          params: {
-            grant_type: 'ig_refresh_token',
-            access_token: accessToken,
-          },
-          timeout: 15_000,
-        }
+        this.requestConfig({ grant_type: 'ig_refresh_token', access_token: accessToken }, 15_000, callSignal),
       );
 
       const data = response.data as { access_token?: unknown; token_type?: unknown; expires_in?: unknown };

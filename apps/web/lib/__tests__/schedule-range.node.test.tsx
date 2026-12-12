@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
-import { fetchScheduleRange, RANGE_MAX_SLOTS } from '../schedule-range';
+import { keepPreviousData } from '@tanstack/react-query';
+import { fetchScheduleRange, RANGE_MAX_SLOTS, scheduleRangeQueryOptions } from '../schedule-range';
 
 vi.mock('@/lib/supabase/client', () => ({ createSupabaseClient: () => ({ auth: { getSession: vi.fn() } }) }));
 
@@ -54,5 +55,16 @@ describe('RANGE_MAX_SLOTS sync', () => {
     const root = findRepoRoot(import.meta.url);
     const source = readFileSync(join(root, 'shared/contracts/schedule.ts'), 'utf8');
     expect(source.includes(`export const RANGE_MAX_SLOTS = ${RANGE_MAX_SLOTS};`)).toBe(true);
+  });
+});
+
+
+describe('scheduleRangeQueryOptions', () => {
+  it('keys a month by its range and keeps the previous month visible while the next loads', () => {
+    const options = scheduleRangeQueryOptions('2030-06', 'from-iso', 'to-iso');
+    expect(options.queryKey).toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso']);
+    expect(options.placeholderData).toBe(keepPreviousData);
+    expect(options.staleTime).toBe(30_000);
+    expect(options.refetchInterval).toBe(60_000);
   });
 });

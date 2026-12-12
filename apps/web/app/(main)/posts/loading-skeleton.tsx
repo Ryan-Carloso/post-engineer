@@ -9,9 +9,22 @@ function LoadingLabel() {
   return <p className="mb-3 text-sm font-medium text-muted-foreground">{t('posts.loadingPosts')}</p>;
 }
 
+export function DayCardsSkeleton({ count }: { count: number }) {
+  return (
+    <div aria-hidden data-skeleton-day-cards className="grid grid-cols-1 gap-2 sm:max-md:grid-cols-2">
+      {Array.from({ length: Math.min(count, 4) }, (_, i) => (
+        <div key={`day-card-${i}`} data-skeleton-day-card className="h-20 rounded-xl border border-line bg-card p-3">
+          <div className={`${SHAPE} h-4 w-2/3 rounded`} />
+          <div className={`${SHAPE} mt-2 h-3 w-1/2 rounded`} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function CalendarLoadingSkeleton({ weeks }: { weeks: number }) {
   return (
-    <div role="status">
+    <div role="status" data-route-loading="posts-calendar">
       <LoadingLabel />
       <div>
         <div aria-hidden data-skeleton-calendar className="min-w-0 rounded-xl border border-line bg-card p-2 sm:p-4">

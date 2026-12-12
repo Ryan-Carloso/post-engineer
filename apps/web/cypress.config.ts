@@ -4,6 +4,14 @@ import { loadEnvConfig } from '@next/env';
 import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { shouldCaptureUiScreenshots } from './cypress/capture-mode';
+import {
+  fakeNetworkCalls,
+  resetFakeNetwork,
+  scriptFakeNetworkFailure,
+  startFakeNetworkTask,
+} from './cypress/support/fake-network/tasks';
+import { fireSlotWakeup } from './cypress/support/native-fire/tasks';
+import { readSeededSlot, seedNativeScenario, setE2EAccess } from './cypress/support/native-seed/tasks';
 
 loadEnvConfig(process.cwd());
 
@@ -35,6 +43,7 @@ export default defineConfig({
       e2eTestEmail: process.env.E2E_TEST_EMAIL,
       e2eTestPassword: process.env.E2E_TEST_PASSWORD,
       captureUiScreenshots: shouldCaptureUiScreenshots(process.env),
+      fakeNetworks: process.env.E2E_FAKE_NETWORKS === '1',
       codeCoverage: {
         url: '/api/coverage',
         include: [
@@ -53,6 +62,15 @@ export default defineConfig({
     setupNodeEvents(on, config) {
       registerCodeCoverageTasks(on, config);
       on('task', {
+        'fakeNetwork:start': (): ReturnType<typeof startFakeNetworkTask> => startFakeNetworkTask(),
+        'fakeNetwork:calls': (): ReturnType<typeof fakeNetworkCalls> => fakeNetworkCalls(),
+        'fakeNetwork:reset': (): ReturnType<typeof resetFakeNetwork> => resetFakeNetwork(),
+        'fakeNetwork:failNext': (rule: unknown): ReturnType<typeof scriptFakeNetworkFailure> =>
+          scriptFakeNetworkFailure(rule),
+        'native:seed': (scenario: unknown): ReturnType<typeof seedNativeScenario> => seedNativeScenario(scenario),
+        'native:slot': (slotId: unknown): ReturnType<typeof readSeededSlot> => readSeededSlot(slotId),
+        'native:access': (input: unknown): ReturnType<typeof setE2EAccess> => setE2EAccess(input),
+        'native:fire': (slotId: unknown): ReturnType<typeof fireSlotWakeup> => fireSlotWakeup(slotId),
         logE2EPasswordGrant(attempt: unknown): null {
           if (typeof attempt !== 'number' || !Number.isInteger(attempt) || attempt < 1) {
             throw new Error('logE2EPasswordGrant expected a positive attempt number');

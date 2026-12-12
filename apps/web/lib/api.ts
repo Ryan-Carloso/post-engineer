@@ -13,6 +13,7 @@ import type { FirstCommentOutcomeWarning } from '@/lib/first-comment/outcome-war
 import type { PublishProviderFailure, PublishUserNotice } from '@/lib/publish-user-notice';
 import {
   narrowDailyMetrics,
+  narrowLiveCounts,
   narrowPostMetrics,
   narrowPostPrompt,
   narrowPostScript,
@@ -25,6 +26,9 @@ import {
 } from './slot-detail';
 import { parseJsonBody, throwForBadResponse } from './api-response';
 import type { PersonaRecord } from './persona-record';
+import type { LiveCountView } from '@/lib/contracts/metrics';
+import { PersonaPhotoUploadError, withUploadedPhoto } from './persona-photo-client';
+import { narrowNativeAccounts, type NativeAccountSummary } from './native/accounts';
 
 export type { PersonaRecord };
 
@@ -40,8 +44,19 @@ export {
 } from './social-accounts-queries';
 export type { ProviderAccountsResponse } from './social-accounts-queries';
 
+async function sendablePersonaForm(formData: FormData): Promise<FormData | { success: false; error: string }> {
+  try {
+    return await withUploadedPhoto(formData);
+  } catch (error) {
+    if (error instanceof PersonaPhotoUploadError) return { success: false, error: error.message };
+    throw error;
+  }
+}
+
 async function createPersona(formData: FormData): Promise<CreatePersonaResult> {
-  const response = await fetch('/api/persona', { method: 'POST', body: formData });
+  const body = await sendablePersonaForm(formData);
+  if (!(body instanceof FormData)) return body;
+  const response = await fetch('/api/persona', { method: 'POST', body });
   notifyIfSessionExpired(response);
   return (await parseJsonBody<CreatePersonaResult>(response)) ?? { success: false };
 }
@@ -144,9 +159,11 @@ export async function updatePersona(
   personaId: string,
   formData: FormData,
 ): Promise<UpdatePersonaResult> {
+  const body = await sendablePersonaForm(formData);
+  if (!(body instanceof FormData)) return body;
   const response = await fetch(
     `/api/persona?personaId=${encodeURIComponent(personaId)}`,
-    { method: 'PATCH', body: formData },
+    { method: 'PATCH', body },
   );
   if (!response.ok) {
     notifyIfSessionExpired(response);
@@ -347,6 +364,7 @@ export interface SlotDetailPayload {
     media: SlotMedia | null;
     customThumbnailUrl: string | null;
     retry: 'available' | 'media_expired' | null;
+    dispatch?: { scheduled: boolean };
   };
   schedule: {
     id: string;
@@ -372,6 +390,8 @@ export interface SlotDetailPayload {
   script: PostScriptFacts | null;
   metrics: PostMetricsWindow[];
   dailyMetrics: PostDailyMetric[];
+  live: LiveCountView[];
+  nativeAccounts: NativeAccountSummary[];
 }
 
 export type PostDetail = SlotDetailPayload;
@@ -395,6 +415,8 @@ export async function fetchPostDetail(id: string): Promise<PostDetail | null> {
     script: narrowPostScript((data as Record<string, unknown>).script),
     metrics: narrowPostMetrics((data as Record<string, unknown>).metrics),
     dailyMetrics: narrowDailyMetrics((data as Record<string, unknown>).dailyMetrics),
+    live: narrowLiveCounts((data as Record<string, unknown>).live),
+    nativeAccounts: narrowNativeAccounts((data as Record<string, unknown>).nativeAccounts),
   };
 }
 

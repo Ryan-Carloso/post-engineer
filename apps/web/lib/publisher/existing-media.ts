@@ -5,7 +5,7 @@ import { scrubErrorText, errorMessageOf } from '@/lib/publisher/scrub-error';
 import { StorageNotFoundError, type ExpiredSlot, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
 import type { MediaCleanup, PublishSlot } from '@/lib/publisher/types';
 import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
-import type { MediaFile } from '@/lib/storage/spooled-media';
+import type { MediaFile } from '@/lib/storage/media-file';
 import { ownerScopedStoredRef } from '@/lib/upload/stored-media-path';
 import { VideoUploadError, checkStoredUpload, readUploadFacts } from '@/lib/videos/signed-upload';
 
