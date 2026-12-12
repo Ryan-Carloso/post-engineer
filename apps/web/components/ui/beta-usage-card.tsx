@@ -8,8 +8,7 @@ import { CommunityLinks } from '@/components/ui/community-links';
 
 export type BetaUsageState =
   | { kind: 'admitted'; published: number; limit: number | null; resetsAt: Date }
-  | { kind: 'waiting' }
-  | { kind: 'community' };
+  | { kind: 'waiting' };
 
 export interface BetaUsageCardProps {
   state: BetaUsageState;
@@ -89,7 +88,7 @@ export function BetaUsageCard({ state, whatsappUrl, discordUrl, githubUrl }: Bet
         whatsappUrl={whatsappUrl}
         discordUrl={discordUrl}
         githubUrl={githubUrl}
-        className={state.kind === 'community' ? undefined : 'mt-3 border-t border-hairline pt-3'}
+        className="mt-3 border-t border-hairline pt-3"
       />
     </section>
   );

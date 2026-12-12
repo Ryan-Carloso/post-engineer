@@ -235,7 +235,7 @@ export async function ensureDevUser(deps) {
   const profile = await deps.fetch(`${base}/rest/v1/user_profiles`, {
     method: 'POST',
     headers: { ...headers, Prefer: 'resolution=merge-duplicates,return=minimal' },
-    body: JSON.stringify({ id: userId, access_until: ACCESS_UNTIL, subscription_status: 'beta' }),
+    body: JSON.stringify({ id: userId, access_until: ACCESS_UNTIL }),
     redirect: 'error',
   });
   if (!profile.ok) throw new Error(`Could not save the local dev profile (${profile.status}).`);

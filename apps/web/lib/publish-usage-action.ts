@@ -9,7 +9,6 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 interface PublishUsage {
   accessUntil: string;
-  subscriptionStatus: string | null;
   publishedThisMonth: number;
   monthlyLimit: number | null;
 }

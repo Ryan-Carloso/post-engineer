@@ -11,19 +11,17 @@ begin
       '22222222-2222-2222-2222-222222222222',
       '33333333-3333-3333-3333-333333333333'
     )
-    and subscription_status = 'beta'
     and access_until = timestamptz '2099-01-01T00:00:00Z';
   if v_count <> 3 then
     raise exception 'existing profiles were not entitled: %', v_count;
   end if;
 
-  insert into public.user_profiles (id, subscription_status, access_until)
-  values ('44444444-4444-4444-4444-444444444444', 'paused', now());
+  insert into public.user_profiles (id)
+  values ('44444444-4444-4444-4444-444444444444');
 
   select count(*) into v_count
   from public.user_profiles
   where id = '44444444-4444-4444-4444-444444444444'
-    and subscription_status = 'beta'
     and access_until = timestamptz '2099-01-01T00:00:00Z';
   if v_count <> 1 then
     raise exception 'a new profile was not entitled';

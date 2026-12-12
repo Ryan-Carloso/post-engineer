@@ -46,28 +46,28 @@ select pg_temp.expect_value(
 insert into public.user_profiles (id, created_at)
 values ('30303030-3030-3030-3030-303030303030', now());
 select pg_temp.expect_value(
-  $$select (subscription_status = 'beta' and access_until > now() + interval '50 years')::text from public.user_profiles where id = '30303030-3030-3030-3030-303030303030'$$,
+  $$select (access_until > now() + interval '50 years')::text from public.user_profiles where id = '30303030-3030-3030-3030-303030303030'$$,
   'true', 'the 30th account takes the last beta seat');
 
 insert into public.user_profiles (id)
 values ('31313131-3131-3131-3131-313131313131');
 select pg_temp.expect_value(
-  $$select (subscription_status is null and access_until <= now())::text from public.user_profiles where id = '31313131-3131-3131-3131-313131313131'$$,
+  $$select (access_until <= now())::text from public.user_profiles where id = '31313131-3131-3131-3131-313131313131'$$,
   'true', 'the 31st account waits for a free seat');
-
-insert into public.user_profiles (id, subscription_status, access_until)
-values ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', 'active', now() + interval '30 days');
-select pg_temp.expect_value(
-  $$select subscription_status from public.user_profiles where id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'$$,
-  'active', 'a paid account is never turned into a beta seat');
 
 update public.user_profiles set access_until = now()
 where id = '30303030-3030-3030-3030-303030303030';
 insert into public.user_profiles (id)
 values ('32323232-3232-3232-3232-323232323232');
 select pg_temp.expect_value(
-  $$select subscription_status from public.user_profiles where id = '32323232-3232-3232-3232-323232323232'$$,
-  'beta', 'a revoked seat frees room for the next new account');
+  $$select (access_until > now() + interval '50 years')::text from public.user_profiles where id = '32323232-3232-3232-3232-323232323232'$$,
+  'true', 'a revoked seat frees room for the next new account');
+
+insert into public.user_profiles (id, access_until)
+values ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', now() + interval '30 days');
+select pg_temp.expect_value(
+  $$select (access_until between now() + interval '29 days' and now() + interval '30 days')::text from public.user_profiles where id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'$$,
+  'true', 'an explicit future grant is respected while the beta is full');
 
 insert into public.publish_ledger (key, provider, account_id, user_id, status, created_at)
 values
@@ -83,7 +83,7 @@ select pg_temp.expect_value(
 set local role service_role;
 insert into public.user_profiles (id) values ('33333333-3333-3333-3333-333333333333');
 select pg_temp.expect_value(
-  $$select (subscription_status is null)::text from public.user_profiles where id = '33333333-3333-3333-3333-333333333333'$$,
+  $$select (access_until <= now())::text from public.user_profiles where id = '33333333-3333-3333-3333-333333333333'$$,
   'true', 'the service role inserting a profile while every seat is taken leaves it waiting');
 select pg_temp.expect_value(
   $$select public.monthly_published_posts('32323232-3232-3232-3232-323232323232')::text$$,

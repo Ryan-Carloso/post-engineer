@@ -8,9 +8,8 @@ Self-hosted installs apply [`self-hosted.sql`](self-hosted.sql) after this
 chain. It is not a migration and it is not in `supabase/migrations/`, so the
 hosted production database never runs it. It redefines
 `public.admit_beta_seat()` so every current and future profile is entitled
-(`subscription_status = 'beta'`, `access_until` of `2099-01-01`), including
-rows that were revoked or carried a Stripe status. The self-host migrate
-container applies it after `supabase db push`. See
+(`access_until` of `2099-01-01`), including rows that were revoked. The
+self-host migrate container applies it after `supabase db push`. See
 [docs/SELF_HOSTING.md](../docs/SELF_HOSTING.md).
 
 | #   | File                                        | What it does                                        |
@@ -141,6 +140,7 @@ container applies it after `supabase db push`. See
 | 129 | `migrations/129_publish-ledger-orphan.sql` | Never post twice after a killed invocation. `claim_publish_ledger` takes the claim the caller already held (`p_previous_token`) and resumes it instead of answering `in_progress`, so a hop that parked work keeps the same row; a row that expired `in_progress` without that token answers `'orphaned'` unless the caller proves the network was never asked to publish (`p_reclaim`), and an orphaned row is never claimed again — it answers `publish_unknown` and the owner checks the provider. The JS side stores the claim token in the account outcome and renews it with `touch_publish_ledger` for the next check plus `PUBLISH_LEDGER_LEASE_SECONDS`. Behaviour pinned by `scripts/db/check-publish-ledger-orphan.sql`. Idempotent. |
 | 130 | `migrations/130_metrics-missed-marks.sql` | Metrics marks without a cutoff (`find_user_post_metrics_due` and `plan_metrics_alarm` replaced). A mark whose 72 h grace passed is no longer dropped: every `3d`, `7d` and `28d` window of a published post with no `post_metrics_done` marker stays due, and the user's alarm keeps pointing at the oldest one, so a fire lost to a Worker incident, a budget overrun or a cold alarm is collected at the next one. Behaviour pinned by `scripts/db/check-metrics-alarm.sql`. Idempotent. |
 | 131 | `migrations/131_dispatch-lease-watchdog.sql` | The wake-up never fires before the claim lease (`scheduled_posts_set_dispatch` replaced). `dispatch_at` still takes the publish floor (`greatest(slot_at, publish_not_before)`) while any account still has to publish through the alarm and the earliest pending account event otherwise, but it is now raised to `publish_not_before` whenever that lease is in the future: a claim that is still working is no longer re-claimed on the past event it is processing, so the access check and the confirm cannot run twice, and a killed invocation still resumes at lease expiry. Behaviour pinned by `scripts/db/check-native-lease-watchdog.sql` and `scripts/db/check-native-mixed-dispatch.sql`. Idempotent. |
+| 132 | `migrations/132_remove-stripe-subscriptions.sql` | Removes the Stripe subscription model (owner decision, 2026-12-12): drops `user_billing_links`, `apply_subscription_access`, `link_stripe_customer` and `user_profiles.subscription_status`. Access is the free closed beta window (`user_profiles.access_until`): `beta_seats_taken()` counts every profile with an open window, `admit_beta_seat()` admits the first 30 and respects an explicit future grant, and `revoke_access()` only moves `access_until` to `now()`. Behaviour pinned by `scripts/db/check-access-entitlement.sql`. Idempotent. |
 
 ## Schema snapshot
 

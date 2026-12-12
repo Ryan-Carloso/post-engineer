@@ -22,7 +22,7 @@ user_body="$(jq -n --arg email "$E2E_TEST_EMAIL" --arg password "$E2E_TEST_PASSW
 user_json="$(curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/auth/v1/admin/users" "${auth_headers[@]}" -d "$user_body")"
 user_id="$(jq -er '.id' <<<"$user_json")"
 
-profile_body="$(jq -n --arg id "$user_id" --arg until "$E2E_ACCESS_UNTIL" '{id: $id, access_until: $until, subscription_status: "beta"}')"
+profile_body="$(jq -n --arg id "$user_id" --arg until "$E2E_ACCESS_UNTIL" '{id: $id, access_until: $until}')"
 curl -fsS -X POST "$NEXT_PUBLIC_SUPABASE_URL/rest/v1/user_profiles" "${auth_headers[@]}" \
   -H "Prefer: resolution=merge-duplicates,return=minimal" -d "$profile_body"
 

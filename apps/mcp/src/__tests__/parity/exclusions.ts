@@ -16,7 +16,7 @@ export const ExclusionSchema = z.discriminatedUnion('kind', [
   z
     .object({
       kind: z.literal('secret-auth'),
-      mechanism: z.enum(['cron-secret', 'engine-secret', 'stripe-signature']),
+      mechanism: z.enum(['cron-secret', 'engine-secret']),
     })
     .strict(),
   z.object({ kind: z.literal('oauth-redirect') }).strict(),
@@ -138,12 +138,9 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       need(importedSecretRisk.length === 0, `secret-auth handler must not reach imported bearer handling (found ${importedSecretRisk.join(', ')})`);
       if (exclusion.mechanism === 'cron-secret') {
         need(returnsCronRejection(h), 'cron-secret handler must `const r = rejectUnauthorizedCron(request, …)` and `if (r !== null) return r;`');
-      } else if (exclusion.mechanism === 'engine-secret') {
+      } else {
         need(h.headersRead.includes('x-engine-secret'), 'engine-secret handler must read the x-engine-secret header');
         need(h.calls.has('secretsMatch'), 'engine-secret handler must compare the secret with secretsMatch()');
-      } else {
-        need(h.headersRead.includes('stripe-signature'), 'stripe-signature handler must read the stripe-signature header');
-        need(h.calls.has('constructEvent'), 'stripe-signature handler must verify with webhooks.constructEvent()');
       }
       break;
     }

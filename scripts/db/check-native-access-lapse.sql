@@ -14,9 +14,9 @@ begin
 end;
 $$;
 
-insert into public.user_profiles (id, access_until, subscription_status) values
-  ('f0000000-0000-4000-8000-0000000000ee', '2031-01-01T00:00:00Z', 'canceled'),
-  ('f0000000-0000-4000-8000-0000000000ff', '2099-01-01T00:00:00Z', 'active');
+insert into public.user_profiles (id, access_until) values
+  ('f0000000-0000-4000-8000-0000000000ee', '2031-01-01T00:00:00Z'),
+  ('f0000000-0000-4000-8000-0000000000ff', '2099-01-01T00:00:00Z');
 
 insert into public.schedules (id, user_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, times)
 values

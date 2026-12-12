@@ -11,11 +11,6 @@
       "type": "local",
       "command": ["npx", "-y", "post-engineer-mcp"],
       "enabled": true
-    },
-    "stripe": {
-      "type": "remote",
-      "url": "https://mcp.stripe.com",
-      "enabled": true
     }
   }
 }

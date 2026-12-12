@@ -15,10 +15,7 @@ export async function fetchAccessStatus(now: () => Date = () => new Date()): Pro
   const result = await readPublishUsage();
   if (!result.success) throw new Error(`access lookup failed: ${result.error}`);
   if (result.usage === null) return null;
-  const status = computeAccessStatus(
-    { accessUntil: result.usage.accessUntil, subscriptionStatus: result.usage.subscriptionStatus },
-    now(),
-  );
+  const status = computeAccessStatus({ accessUntil: result.usage.accessUntil }, now());
   return { ...status, publishedThisMonth: result.usage.publishedThisMonth, monthlyLimit: result.usage.monthlyLimit };
 }
 

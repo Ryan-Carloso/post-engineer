@@ -19,7 +19,7 @@ insert into public.user_profiles (id, access_until) values
   ('b0000000-0000-4000-8000-0000000000bb', '2020-01-01T00:00:00Z');
 
 update public.user_profiles
-set access_until = '2020-01-01T00:00:00Z', subscription_status = null
+set access_until = '2020-01-01T00:00:00Z'
 where id = 'b0000000-0000-4000-8000-0000000000bb';
 
 insert into public.schedules (id, user_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, times)

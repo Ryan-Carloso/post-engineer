@@ -23,7 +23,7 @@
     "graph": "pnpm exec nx graph",
     "typecheck:global": "pnpm exec nx run-many -t typecheck",
     "security:audit": "node .github/scripts/audit/verify-accepted.mjs",
-    "access": "node apps/web/scripts/stripe-access.mjs"
+    "access": "node apps/web/scripts/access.mjs"
   },
   "devDependencies": {
     "aws4fetch": "1.0.20",

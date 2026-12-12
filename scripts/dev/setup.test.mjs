@@ -70,7 +70,6 @@ const EXAMPLE_KEYS = [
   'GOOGLE_REDIRECT_URI', 'GOOGLE_REDIRECT_URI_LOCAL',
   'INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET', 'INSTAGRAM_REDIRECT_URI', 'INSTAGRAM_REDIRECT_URI_LOCAL',
   'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
-  'STRIPE_SECRET_KEY',
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_ENDPOINT',
   'TOKEN_ENCRYPTION_KEY', 'NEXT_PUBLIC_APP_URL', 'MCP_RESOURCE', 'REQUIRED_MCP_VERSION',
   'SELF_HOSTED', 'NEXT_PUBLIC_PASSWORD_LOGIN', 'NEXT_PUBLIC_AUTH_RELAY_URL',
@@ -520,7 +519,6 @@ describe('dev user', () => {
     assert.equal(calls[0].options.redirect, 'error');
     const profile = JSON.parse(calls[1].options.body);
     assert.equal(profile.id, 'user-1');
-    assert.equal(profile.subscription_status, 'beta');
     assert.equal(calls[1].options.headers.Prefer, 'resolution=merge-duplicates,return=minimal');
   });
 

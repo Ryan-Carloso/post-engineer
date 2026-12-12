@@ -18,7 +18,6 @@ Compose reads `KEY= # note` as the value `# note`.
 | `NEXT_PUBLIC_SUPABASE_URL` | Required. Supabase API URL. pnpm dev:setup writes http://127.0.0.1:54321. |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Required. Supabase anon key. It is public in the browser. Local setup writes the local stack key. |
 | `SUPABASE_SERVICE_ROLE_KEY` | Required. Supabase service role key. Server only. Never expose it to the browser. |
-| `STRIPE_SECRET_KEY` | Optional. Stripe secret key for billing. Local login does not need it. |
 | `R2_ACCOUNT_ID` | Required for uploads to Cloudflare R2. The host is https://`<account>`.r2.cloudflarestorage.com unless R2_ENDPOINT is set. pnpm dev:setup writes local. |
 | `R2_ACCESS_KEY_ID` | Required for media uploads. R2 or local S3 access key. Local setup writes the dev storage user. |
 | `R2_SECRET_ACCESS_KEY` | Required for media uploads. R2 or local S3 secret key. Local setup writes the dev storage password. |
