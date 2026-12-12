@@ -26,7 +26,7 @@ describe('get_post_metrics contract sync with GET /api/metrics', () => {
     expect(contract).toContain(`export const METRICS_NONE = '${METRICS_NONE}';`);
   });
 
-  it('accepts the same windows', () => {
+  it('reads the same window list, and only the route widens to the readable set', () => {
     const list = METRICS_WINDOWS.map((w) => `'${w}'`).join(', ');
     expect(contract).toContain(`export const METRICS_WINDOWS = [${list}] as const`);
     expect(metricsQuery).toContain("from '@/lib/contracts/metrics'");
