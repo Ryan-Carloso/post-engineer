@@ -215,6 +215,7 @@ jobs:
       E2E_TEST_EMAIL: e2e@post-engineer.test
       E2E_TEST_PASSWORD: local-e2e-password
       NEXT_PUBLIC_APP_URL: http://localhost:3434
+      MCP_RESOURCE: http://localhost:3434/mcp
       TOKEN_ENCRYPTION_KEY: AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
       NEXT_PUBLIC_POSTHOG_HOST: https://example.posthog.com
       NEXT_PUBLIC_POSTHOG_KEY: dummy-posthog-key
@@ -238,6 +239,17 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - uses: ./.github/actions/local-supabase
+
+      - name: Generate the throwaway OAuth signing key for the consent flow
+        shell: bash
+        run: |
+          set -euo pipefail
+          key="$(openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:P-256)"
+          {
+            echo "MCP_OAUTH_PRIVATE_KEY_PEM<<__E2E_OAUTH_KEY__"
+            echo "$key"
+            echo "__E2E_OAUTH_KEY__"
+          } >> "$GITHUB_ENV"
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
         with:

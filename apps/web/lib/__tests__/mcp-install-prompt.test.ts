@@ -106,12 +106,23 @@ describe('buildInstallPrompt', () => {
   });
 
   it.each([
-    ['en', 'The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection.'],
-    ['pt', 'O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas.'],
-  ] as const)('warns in the remote section that OAuth reaches every persona (%s)', (locale, notice) => {
-    const lines = buildInstallPrompt(locale).split('\n');
-    const remote = lines.find((line) => line.includes('https://post-engineer.com/mcp'));
+    [
+      'en',
+      'If your agent supports remote MCP servers',
+      'The OAuth sign-in reaches every persona of my account, including the ones I create later: it has no persona selection.',
+    ],
+    [
+      'pt',
+      'Se o seu agente suporta servidores MCP remotos',
+      'O login OAuth acessa todas as personas da minha conta, inclusive as que eu criar depois: ele não tem seleção de personas.',
+    ],
+  ] as const)('warns in the remote section that OAuth reaches every persona (%s)', (locale, anchor, notice) => {
+    const remote = buildInstallPrompt(locale)
+      .split('\n')
+      .find((line) => line.startsWith(anchor));
+    expect(remote, `${locale} remote section`).toBeDefined();
     expect(remote).toContain(notice);
+    expect(remote?.match(/https?:\/\/\S+/g) ?? []).toEqual(['https://post-engineer.com/mcp']);
   });
 
   it('points at the prompts hub, never the removed /api-keys page', () => {
