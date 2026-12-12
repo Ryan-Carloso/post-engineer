@@ -46,15 +46,14 @@ function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before'
 
 function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
   const external = data.nodeType === 'review';
+  const externalAttr = external ? 'true' : undefined;
+  const borderClass = external ? 'border-dashed border-muted-text' : 'border-line';
+  const showExternalChip = external && data.externalLabel !== undefined;
   return (
     <div
       data-testid={`pipeline-node-${id}`}
-      data-external={external ? 'true' : undefined}
-      className={cn(
-        'relative w-52 rounded-xl border bg-card text-left shadow-sm',
-        external ? 'border-dashed border-muted-text' : 'border-line',
-        selected === true && 'ring-2 ring-accent',
-      )}
+      data-external={externalAttr}
+      className={cn('relative w-52 rounded-xl border bg-card text-left shadow-sm', borderClass, selected === true && 'ring-2 ring-accent')}
     >
       <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
       {data.onRemove ? (
@@ -79,7 +78,7 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
           <p className="text-xs text-muted-text">{data.botRole}</p>
         </div>
         <div className="flex flex-wrap gap-1.5 text-[11px]">
-          {external && data.externalLabel !== undefined ? (
+          {showExternalChip ? (
             <span
               data-testid={`pipeline-node-external-${id}`}
               className="rounded-full border border-dashed border-muted-text px-2 py-0.5 text-muted-text"

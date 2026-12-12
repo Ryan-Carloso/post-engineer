@@ -42,6 +42,11 @@ const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
   unreachable: 'personaPipeline.issueUnreachable',
 };
 
+function externalLabelFor(type: PipelineNodeType, label: string): string | undefined {
+  const externalLabel = type === 'review' ? label : undefined;
+  return externalLabel;
+}
+
 export function PersonaPipelineEditor({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
   const query = usePersonaPipelineQuery(personaId);
@@ -127,7 +132,7 @@ function PipelineForm({
       readyLabel: t('personaPipeline.ready', { count: String(counts[node.id]?.ready ?? 0) }),
       claimedLabel: t('personaPipeline.claimed', { count: String(counts[node.id]?.claimed ?? 0) }),
       claimed: counts[node.id]?.claimed ?? 0,
-      externalLabel: node.type === 'review' ? t('personaPipeline.external') : undefined,
+      externalLabel: externalLabelFor(node.type, t('personaPipeline.external')),
     },
   }));
   const flowEdges: Edge[] = graph.edges.map((edge) => ({
