@@ -48,11 +48,25 @@ export function describeDrift(missing) {
     .join(', ');
 }
 
-export function psqlColumns(dbUrl) {
-  const output = execFileSync('psql', [dbUrl, '-v', 'ON_ERROR_STOP=1', '-t', '-A', '-c', COLUMNS_SQL], {
-    encoding: 'utf8',
-    maxBuffer: 16 * 1024 * 1024,
-  });
+export function psqlFailureMessage(error) {
+  const stderr = String(error.stderr ?? '')
+    .trim()
+    .split('\n')[0]
+    .trim();
+  return stderr === '' ? `[schema-drift] psql failed: ${String(error.code ?? 'unknown')}` : `[schema-drift] psql failed: ${stderr}`;
+}
+
+export function psqlColumns({ host, password }) {
+  let output;
+  try {
+    output = execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-t', '-A', '-c', COLUMNS_SQL], {
+      encoding: 'utf8',
+      maxBuffer: 16 * 1024 * 1024,
+      env: { ...process.env, PGHOST: host, PGPORT: '5432', PGUSER: 'postgres', PGDATABASE: 'postgres', PGPASSWORD: password },
+    });
+  } catch (error) {
+    throw new Error(psqlFailureMessage(error));
+  }
   return output
     .split('\n')
     .map((line) => line.trim())
@@ -65,15 +79,24 @@ export function checkSchema({ expectationsText, columns }) {
 }
 
 function main() {
-  const dbUrl = process.env.SUPABASE_DB_URL;
-  if (dbUrl === undefined || dbUrl === '') {
-    console.error('SUPABASE_DB_URL is required to check the production schema');
+  const host = process.env.SUPABASE_DB_HOST;
+  const password = process.env.SUPABASE_DB_PASSWORD;
+  if (host === undefined || host === '' || password === undefined || password === '') {
+    console.error('SUPABASE_DB_HOST and SUPABASE_DB_PASSWORD are required to check the production schema');
+    process.exitCode = 1;
+    return;
+  }
+  let columns;
+  try {
+    columns = psqlColumns({ host, password });
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
     return;
   }
   const missing = checkSchema({
     expectationsText: readFileSync(join(root, EXPECTATIONS_PATH), 'utf8'),
-    columns: psqlColumns(dbUrl),
+    columns,
   });
   const tables = Object.keys(missing);
   if (tables.length === 0) {

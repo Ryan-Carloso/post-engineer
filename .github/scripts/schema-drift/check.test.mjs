@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { EXPECTATIONS_PATH, MISSING_MESSAGE, checkSchema, describeDrift, missingColumns, parseExpectations } from './check.mjs';
+import { EXPECTATIONS_PATH, MISSING_MESSAGE, checkSchema, describeDrift, missingColumns, parseExpectations, psqlFailureMessage } from './check.mjs';
 
 const root = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim();
 const expectationsText = readFileSync(join(root, EXPECTATIONS_PATH), 'utf8');
@@ -18,6 +18,25 @@ describe('parseExpectations', () => {
 
   it('refuses a file it cannot read, instead of checking nothing', () => {
     assert.throws(() => parseExpectations('export const REQUIRED_COLUMNS = {};\n'), /no REQUIRED_COLUMNS/);
+  });
+});
+
+describe('psqlFailureMessage', () => {
+  it('reports the first line of psql stderr', () => {
+    const message = psqlFailureMessage({ stderr: 'psql: error: could not translate host name "db.x"\nDETAIL: second line', code: 'ERR' });
+    assert.equal(message, '[schema-drift] psql failed: psql: error: could not translate host name "db.x"');
+  });
+
+  it('never repeats the connection details execFileSync put in the error message', () => {
+    const error = {
+      stderr: '',
+      code: 'ETIMEDOUT',
+      message: 'Command failed: psql postgresql://postgres:hunter2@db.x:5432/postgres -v ON_ERROR_STOP=1',
+    };
+    const message = psqlFailureMessage(error);
+    assert.ok(!message.includes('hunter2'));
+    assert.ok(!message.includes('postgresql://'));
+    assert.equal(message, '[schema-drift] psql failed: ETIMEDOUT');
   });
 });
 
