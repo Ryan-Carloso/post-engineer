@@ -18,10 +18,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const REPLY = {
   success: true,
-  mode: 'asap',
-  mediaKind: 'upload',
-  publishes: [{ provider: 'youtube', success: true, results: [{ accountId: 'UC1', success: true }] }],
-  logId: 'log-1',
+  mode: 'scheduled',
+  replayed: false,
+  schedule: { id: 'sched-1' },
+  slots: [{ id: 'slot-1', slot_at: '2026-12-01T20:00:00.000Z', title: 'T', status: 'ready' }],
 };
 
 function harness(): { client: PostEngineerClient; bodies: () => Array<Record<string, unknown>> } {
@@ -53,7 +53,9 @@ function args(overrides: Partial<PublishExistingArgs> = {}): PublishExistingArgs
     title: 'T',
     firstComment: 'First!',
     description: 'D',
-    mode: 'asap',
+    mode: 'scheduled',
+    publishAt: '2026-12-01T20:00:00',
+    timezone: 'UTC',
     noPrompt: true,
     ...overrides,
   };
