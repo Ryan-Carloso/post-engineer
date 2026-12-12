@@ -62,13 +62,26 @@ def test_migrate_job_checks_the_schema_against_the_code_after_pushing(workflow):
     assert push < check, "the drift check must run after the migrations are applied"
 
 
-def test_schema_drift_check_runs_the_committed_script_with_the_database_url(workflow):
+def test_schema_drift_check_runs_the_committed_script_with_the_database_host(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
     assert "node .github/scripts/schema-drift/check.mjs" in check["run"]
-    assert "SUPABASE_DB_URL" in check["run"]
+    assert 'export SUPABASE_DB_HOST="db.${SUPABASE_PROJECT_ID}.supabase.co"' in check["run"]
     assert "SUPABASE_DB_PASSWORD" in check["env"]
     assert "SUPABASE_PROJECT_ID" in check["env"]
+
+
+def test_schema_drift_check_never_puts_the_password_in_the_command_line(workflow):
+    steps = workflow["jobs"]["migrate"]["steps"]
+    check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
+    assert "postgresql://" not in check["run"], (
+        "the drift step must not build a DSN: psql repeats its argv in the error it prints, "
+        "and this repository's run logs are public. Pass PGPASSWORD instead."
+    )
+    assert "SUPABASE_DB_URL" not in check["run"]
+    assert "SUPABASE_DB_PASSWORD" not in check["run"], (
+        "the password reaches check.mjs through env only; naming it in the shell invites an echo"
+    )
 
 
 def test_schema_drift_check_installs_the_psql_client_it_shells_out_to(workflow):
