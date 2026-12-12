@@ -55,4 +55,21 @@ describe('BetaUsage', () => {
     expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
+  it('shows the waiting notice when the access window is not active', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(['access-status'], {
+      endsAt: '2020-01-01T00:00:00.000Z',
+      active: false,
+      publishedThisMonth: 0,
+      monthlyLimit: null,
+    } satisfies AccessSnapshot);
+    render(
+      <QueryClientProvider client={client}>
+        <BetaUsage />
+      </QueryClientProvider>,
+    );
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent(dictionaries.en.access.betaFullBadge);
+    expect(screen.queryByTestId('beta-usage-count')).not.toBeInTheDocument();
+  });
+
 });
