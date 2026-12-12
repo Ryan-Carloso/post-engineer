@@ -82,11 +82,12 @@ describe('PersonaPipelineEditor', () => {
     );
   });
 
-  it('shows the six node types, the minimap and a valid default graph', async () => {
+  it('shows the seven node types, the minimap and a valid default graph', async () => {
     renderEditor();
     fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
     expect(screen.getByTestId('pipeline-add-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
-    expect(screen.getAllByRole('menuitem')).toHaveLength(6);
+    expect(screen.getByTestId('pipeline-add-review')).toHaveTextContent(enDictionary.personaPipeline.nodeReview);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-zoom')).toBeInTheDocument();

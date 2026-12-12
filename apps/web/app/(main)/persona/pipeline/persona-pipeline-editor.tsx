@@ -25,6 +25,7 @@ const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
   script: 'personaPipeline.roleScript',
   human_approval: 'personaPipeline.roleHuman',
   generate: 'personaPipeline.roleGenerator',
+  review: 'personaPipeline.roleReviewer',
   edit: 'personaPipeline.roleEditor',
   schedule: 'personaPipeline.rolePublisher',
 };
@@ -126,6 +127,7 @@ function PipelineForm({
       readyLabel: t('personaPipeline.ready', { count: String(counts[node.id]?.ready ?? 0) }),
       claimedLabel: t('personaPipeline.claimed', { count: String(counts[node.id]?.claimed ?? 0) }),
       claimed: counts[node.id]?.claimed ?? 0,
+      externalLabel: node.type === 'review' ? t('personaPipeline.external') : undefined,
     },
   }));
   const flowEdges: Edge[] = graph.edges.map((edge) => ({

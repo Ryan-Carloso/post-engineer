@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 
-export const PIPELINE_NODE_TYPES = ['ideas', 'script', 'generate', 'edit', 'human_approval', 'schedule'] as const;
+export const PIPELINE_NODE_TYPES = ['ideas', 'script', 'generate', 'review', 'edit', 'human_approval', 'schedule'] as const;
 const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
 export const PIPELINE_DEFAULT_MAX_LOOPS = 3;

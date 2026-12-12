@@ -86,8 +86,24 @@ describe('PipelineFlowCard', () => {
       script: 'bg-event-blue',
       human_approval: 'bg-event-yellow',
       generate: 'bg-event-red',
+      review: 'bg-event-gray',
       edit: 'bg-event-orange',
       schedule: 'bg-event-green',
     });
+  });
+
+  it('marks the review step as an external hand-off', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    render(<Card {...cardProps({ nodeType: 'review', title: 'Drive review', externalLabel: 'external' })} />);
+    expect(screen.getByTestId('pipeline-node-review')).toHaveAttribute('data-external', 'true');
+    expect(screen.getByTestId('pipeline-node-review').className).toContain('border-dashed');
+    expect(screen.getByTestId('pipeline-node-external-review')).toHaveTextContent('external');
+  });
+
+  it('keeps every other step on the solid border', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    render(<Card {...cardProps({ nodeType: 'generate' })} />);
+    expect(screen.getByTestId('pipeline-node-generate')).not.toHaveAttribute('data-external');
+    expect(screen.getByTestId('pipeline-node-generate').className).not.toContain('border-dashed');
   });
 });
