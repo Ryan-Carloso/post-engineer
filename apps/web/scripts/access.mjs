@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const USAGE = `usage:
   node apps/web/scripts/access.mjs grant --email <email> --until <ISO date>
@@ -109,7 +109,7 @@ export async function main(argv = process.argv.slice(2), deps = {}) {
   log(`accounts updated: ${result.updated}`);
 }
 
-if (process.argv[1] !== undefined && import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main().catch((error) => {
     console.error(error instanceof Error ? error.message : error);
     process.exit(1);

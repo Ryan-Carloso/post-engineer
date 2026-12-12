@@ -66,7 +66,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PERSONA_NO_BOUND_ACCOUNTS: 'This persona has no accounts bound. Bind at least one account before scheduling.',
   SCHEDULE_OUT_OF_RANGE: 'Publishing must be scheduled between {minHours} hours and {maxDays} days from now.',
   VALIDATION_FAILED: 'Request validation failed.',
-  BETA_ACCESS_REQUIRED: `Every free beta seat is taken, so this account cannot publish yet. Join the Discord for the next free seat: ${DISCORD_INVITE_URL}`,
+  BETA_ACCESS_REQUIRED: `This account has no active access window, so it cannot publish yet. Request access on the Discord: ${DISCORD_INVITE_URL}`,
   MONTHLY_POST_LIMIT_REACHED: 'This account published its {limit} beta posts for this month. Publishing reopens on the first day of next month (UTC).',
   SLOT_EXPIRED: 'The scheduled time for this post has passed. Move it to a new time, then approve it.',
   SLOT_NOT_AWAITING_APPROVAL: 'Only an awaiting-approval slot can be approved or rejected.',

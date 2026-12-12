@@ -63,7 +63,7 @@ const BETA_ACCESS_REQUIRED_CODE = 'BETA_ACCESS_REQUIRED';
 
 const ACCESS_BLOCKED_MESSAGES: Record<string, { base: string; callToAction: string }> = {
   BETA_ACCESS_REQUIRED: {
-    base: 'This account has not joined the closed beta yet: scheduling and publishing are blocked, reading your data still works.',
+    base: 'This account has no active access window: scheduling and publishing are blocked, reading your data still works.',
     callToAction: 'Request access on the Post Engineer Discord',
   },
 };

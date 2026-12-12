@@ -55,7 +55,7 @@ update public.user_profiles set access_until = now() where id = '<uuid>';
 ```
 
 The second statement revokes and frees the seat for the next new account. A
-blocked account gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite. An
+account without an active access window gets `402 BETA_ACCESS_REQUIRED`, naming the Discord invite. An
 admitted account shows its posts this UTC month in the sidebar as
 `{count}/200`. The monthly limit is 200 (`betaMonthlyPostLimit()` in
 `lib/beta-limits.ts`): `monthly_published_posts` counts `publish_ledger` rows

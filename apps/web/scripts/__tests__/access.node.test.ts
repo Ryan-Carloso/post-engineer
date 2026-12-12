@@ -1,4 +1,5 @@
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -177,6 +178,22 @@ describe('access CLI', () => {
     });
     expect(createClient).toHaveBeenCalledWith('https://x', 'k', { auth: { persistSession: false } });
     expect(log).toHaveBeenCalledWith('accounts updated: 1');
+  });
+
+  it('runs the entrypoint when the checkout path contains a space', () => {
+    const dir = mkdtempSync(join(process.cwd(), 'scripts/__tests__/cli space-'));
+    try {
+      const script = join(dir, 'access.mjs');
+      copyFileSync(join(process.cwd(), 'scripts/access.mjs'), script);
+      const result = spawnSync(process.execPath, [script], {
+        env: { ...process.env, NEXT_PUBLIC_SUPABASE_URL: 'https://x', SUPABASE_SERVICE_ROLE_KEY: 'k' },
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain('usage:');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('main falls back to process.env and console.log', async () => {

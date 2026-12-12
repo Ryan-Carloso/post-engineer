@@ -80,7 +80,7 @@ describe('BETA_ACCESS_REQUIRED responses', () => {
     expect(error.code).toBe('BETA_ACCESS_REQUIRED');
     expect(error.status).toBe(402);
     expect(error.message).toBe(
-      'Failed to publish existing media: 402 This account has not joined the closed beta yet: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
+      'Failed to publish existing media: 402 This account has no active access window: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
     );
   });
 

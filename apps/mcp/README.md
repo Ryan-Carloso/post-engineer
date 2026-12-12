@@ -205,7 +205,7 @@ Actions that read a file from the disk (`publish_video` `from_file`, a local `im
 
 ### Closed beta access
 
-An account admitted to the closed beta can use every action. Until it is admitted, the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
+An account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
 
 ### Names instead of ids
 
