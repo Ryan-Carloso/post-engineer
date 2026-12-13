@@ -23,7 +23,6 @@ import {
   generateTokenKey,
   parseEnvFile,
   quoteEnv,
-  readMcpVersion,
   renderLocalEnv,
   runSetup,
   writePrivateFile,
@@ -71,7 +70,7 @@ const EXAMPLE_KEYS = [
   'INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET', 'INSTAGRAM_REDIRECT_URI', 'INSTAGRAM_REDIRECT_URI_LOCAL',
   'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_ENDPOINT',
-  'TOKEN_ENCRYPTION_KEY', 'NEXT_PUBLIC_APP_URL', 'MCP_RESOURCE', 'REQUIRED_MCP_VERSION',
+  'TOKEN_ENCRYPTION_KEY', 'NEXT_PUBLIC_APP_URL', 'MCP_RESOURCE',
   'SELF_HOSTED', 'NEXT_PUBLIC_PASSWORD_LOGIN', 'NEXT_PUBLIC_AUTH_RELAY_URL',
   'SCHEDULER_ENABLED',
   'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI', 'LINKEDIN_REDIRECT_URI_LOCAL',
@@ -341,12 +340,10 @@ describe('env file', () => {
       serviceRoleKey: 'service-key',
       tokenKey,
       pem,
-      mcpVersion: '1.52.0',
     });
     const values = parseEnvFile(rendered);
     assert.equal(values.NEXT_PUBLIC_APP_URL, 'http://localhost:3434');
     assert.equal(values.MCP_RESOURCE, 'http://localhost:3434/mcp');
-    assert.equal(values.REQUIRED_MCP_VERSION, '1.52.0');
     assert.equal(values.SELF_HOSTED, 'true');
     assert.equal(values.NEXT_PUBLIC_PASSWORD_LOGIN, 'true');
     assert.equal(values.R2_ENDPOINT, 'http://127.0.0.1:9000');
@@ -379,12 +376,6 @@ describe('env file', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
-
-  it('reads the MCP package version', () => {
-    const version = readMcpVersion(readFileSync(path.join(root, 'apps/mcp/package.json'), 'utf8'));
-    assert.match(version, /^\d+\.\d+\.\d+$/);
-    assert.throws(() => readMcpVersion('{"version":"latest"}'), /MAJOR.MINOR.PATCH/);
   });
 });
 
@@ -570,7 +561,6 @@ describe('runSetup', () => {
       cypressDir: '/repo/apps/web/cypress',
       envPath,
       sqlPath: '/repo/supabase/local-entitlement.sql',
-      mcpPackagePath: '/repo/apps/mcp/package.json',
       exists: (file) => {
         if (file === envPath) return envText !== null || statExists(envPath);
         return file.endsWith('local-entitlement.sql') && sql !== null;
@@ -620,7 +610,6 @@ describe('runSetup', () => {
       assert.equal(values.NEXT_PUBLIC_SUPABASE_URL, 'http://127.0.0.1:54321');
       assert.equal(values.SUPABASE_SERVICE_ROLE_KEY, 'service-key');
       assert.equal(values.SELF_HOSTED, 'true');
-      assert.equal(values.REQUIRED_MCP_VERSION, '1.52.0');
       assert.equal(fetches[0], 'http://127.0.0.1:54321/auth/v1/admin/users');
       assert.equal(runner.calls.some((call) => commandKind(call.args) === 'push'), true);
       const before = readFileSync(base.envPath);

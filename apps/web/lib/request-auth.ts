@@ -8,7 +8,6 @@ import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyAccessToken } from '@/lib/oauth/tokens';
 import { getMcpResource } from '@/lib/oauth/config';
 import { noteMcpToolCaller } from '@/lib/mcp-tool-telemetry';
-import { checkMcpVersion } from '@/lib/mcp-version-gate';
 import { onUserActivity } from '@/lib/dispatch/user-activity';
 
 interface SupabaseSessionAuth {
@@ -48,9 +47,6 @@ export async function requireSupabaseSession(request?: Request): Promise<Supabas
 
 async function resolveSupabaseSession(request?: Request): Promise<SupabaseSessionAuthResult> {
   if (request) {
-    const versionMismatch = checkMcpVersion(request);
-    if (versionMismatch !== null) return { auth: null, error: versionMismatch };
-
     const authHeader = request.headers.get('authorization');
     const xApiKey = request.headers.get('x-api-key');
     let candidateKey: string | null = null;

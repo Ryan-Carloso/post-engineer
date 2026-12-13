@@ -256,23 +256,23 @@ describe('apiErrorResponse', () => {
   it('skips every log when suppressLog is set but still returns the full error body', async () => {
     const consoleWarn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     try {
-      const res = apiErrorResponse(426, 'Upgrade the MCP.', {
-        route: 'mcp-version-gate',
-        code: 'MCP_VERSION_MISMATCH',
-        extra: { requiredVersion: '1.2.3' },
+      const res = apiErrorResponse(400, 'Invalid request.', {
+        route: 'POST /api/schedule',
+        code: 'VALIDATION_FAILED',
+        extra: { field: 'window' },
         suppressLog: true,
       });
 
-      expect(res.status).toBe(426);
+      expect(res.status).toBe(400);
       expect(logger.warn).not.toHaveBeenCalled();
       expect(logger.error).not.toHaveBeenCalled();
       expect(consoleWarn).not.toHaveBeenCalled();
       const body = await res.json();
       expect(body).toMatchObject({
         success: false,
-        error: 'Upgrade the MCP.',
-        code: 'MCP_VERSION_MISMATCH',
-        requiredVersion: '1.2.3',
+        error: 'Invalid request.',
+        code: 'VALIDATION_FAILED',
+        field: 'window',
       });
       expect(typeof body.errorId).toBe('string');
     } finally {
