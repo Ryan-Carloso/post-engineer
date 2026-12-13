@@ -84,7 +84,7 @@ export const PublishExistingShape = {
   noPrompt: z
     .boolean()
     .optional()
-    .describe('Pass true instead of promptVersionId when this post was written without a prompt. Mode scheduled requires exactly one of promptVersionId or noPrompt: true; mode asap requires noPrompt: true.'),
+    .describe('Optional: pass true to record that this post was written without a prompt. promptVersionId is what experiments (action: results) compares; a scheduled post that names neither is recorded as noPrompt, and mode asap never takes a promptVersionId.'),
   idempotencyKey: z
     .string()
     .min(1)

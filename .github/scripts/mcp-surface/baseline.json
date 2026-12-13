@@ -1,7 +1,7 @@
 {
   "purpose": "Bytes each tool costs in tools/list. Only ever goes down: raising an entry is a deliberate change reviewed with the reason in the pull request.",
   "toolCount": 23,
-  "totalBytes": 64931,
+  "totalBytes": 65267,
   "verbNamedWriteTools": [
     "publish_video"
   ],
@@ -22,8 +22,8 @@
     "posts": 2036,
     "prompts": 3034,
     "prompts_write": 2580,
-    "publish_video": 9743,
-    "schedules": 1251,
+    "publish_video": 9973,
+    "schedules": 1260,
     "schedules_write": 3171,
     "scripts": 1293,
     "scripts_write": 5505,

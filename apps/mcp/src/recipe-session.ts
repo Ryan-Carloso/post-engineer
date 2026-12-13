@@ -88,10 +88,6 @@ export class RecipeSession {
   }
 }
 
-function withExtraText(response: McpToolResponse, text: string): McpToolResponse {
-  return { ...response, content: [...response.content, { type: 'text', text }] };
-}
-
 export function withRecipeNudge<TArgs>(
   session: RecipeSession,
   surface: RecipeNudgeSurface,
@@ -99,10 +95,10 @@ export function withRecipeNudge<TArgs>(
 ): (args: TArgs) => Promise<McpToolResponse> {
   return async (args: TArgs): Promise<McpToolResponse> => {
     const response = await session.run(undefined, () => handler(args));
-    if (response.isError === true || session.knowsRecipes() || session.nudgeAlreadyShown()) {
-      return response;
+    if (response.isError !== true && !session.knowsRecipes() && !session.nudgeAlreadyShown()) {
+      // The guidance lives in the session instructions; a data answer never carries prose the caller did not ask for.
+      session.recordNudgeShown(surface);
     }
-    session.recordNudgeShown(surface);
-    return withExtraText(response, RECIPE_NUDGE_TEXT);
+    return response;
   };
 }

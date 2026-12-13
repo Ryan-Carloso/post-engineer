@@ -85,7 +85,8 @@ describe('action tools advertise one flat schema', () => {
   it.each(Object.entries(ACTIONS))('%s offers its actions on the stdio server and requires only `action` when there is a choice', async (name, actions) => {
     const tool = (await listTools('stdio')).get(name);
     expect(actionsOf(tool)).toEqual(actions);
-    expect(tool?.inputSchema.required ?? []).toEqual(actions.length === 1 ? [] : ['action']);
+    const readerDefault = actions.includes('list') || actions.includes('get');
+    expect(tool?.inputSchema.required ?? []).toEqual(actions.length === 1 || readerDefault ? [] : ['action']);
     expect(Object.keys(tool?.inputSchema.properties ?? {}).length).toBeGreaterThanOrEqual(1);
   });
 

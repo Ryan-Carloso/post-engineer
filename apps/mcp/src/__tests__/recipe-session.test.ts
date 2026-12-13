@@ -100,10 +100,10 @@ describe('RecipeSession.telemetryHeaders', () => {
 });
 
 describe('withRecipeNudge', () => {
-  it('appends the nudge as a second block and keeps the payload block first', async () => {
+  it('leaves the payload alone and records that the nudge was offered', async () => {
     const session = new RecipeSession('stdio');
     const wrapped = withRecipeNudge(session, 'personas_list', async () => ok('[{"id":"p1"}]'));
-    expect(texts(await wrapped({}))).toEqual(['[{"id":"p1"}]', RECIPE_NUDGE_TEXT]);
+    expect(texts(await wrapped({}))).toEqual(['[{"id":"p1"}]']);
     expect(session.telemetryHeaders(undefined)[MCP_NUDGED_BY_HEADER]).toBe('personas_list');
   });
 
@@ -132,10 +132,10 @@ describe('RECIPE_NUDGE_TEXT on every nudge surface', () => {
     expect(RECIPE_NUDGE_TEXT).not.toContain('daily-news');
   });
 
-  it.each(['personas_create', 'personas_list', 'accounts_list'] as const)('appends the nudge on %s', async (surface) => {
+  it.each(['personas_create', 'personas_list', 'accounts_list'] as const)('records the nudge surface %s without touching the payload', async (surface) => {
     const session = new RecipeSession('stdio');
     const wrapped = withRecipeNudge(session, surface, async () => ok('payload'));
-    expect(texts(await wrapped({}))).toEqual(['payload', RECIPE_NUDGE_TEXT]);
+    expect(texts(await wrapped({}))).toEqual(['payload']);
     expect(session.telemetryHeaders(undefined)[MCP_NUDGED_BY_HEADER]).toBe(surface);
   });
 });
@@ -155,10 +155,10 @@ describe('recipe adoption through the registered server', () => {
     }
   }
 
-  it('nudges on personas list, attributes prompts list to it, then stops nudging', async () => {
+  it('records the nudge on personas list, attributes prompts list to it, then stops nudging', async () => {
     await withServer('stdio', async (mcp) => {
       const first = await mcp.callTool({ name: 'personas', arguments: { action: 'list' } });
-      expect(texts(first)).toContain(RECIPE_NUDGE_TEXT);
+      expect(texts(first)).not.toContain(RECIPE_NUDGE_TEXT);
       expect(requestHeaders('/api/persona/list')[0]).toMatchObject({
         [MCP_TOOL_HEADER]: 'personas',
         [MCP_NUDGED_BY_HEADER]: 'none',

@@ -140,11 +140,15 @@ export function actionShape(specs: ActionSpecs, routing: ActionRouting = {}): Ac
   if (names.length === 0) throw new Error('an action tool needs at least one action');
   const moved = movedTargets(routing.movedActions);
   const onError = (issue: { input: unknown }): string => unknownActionMessage(routing.tool, issue.input, names, moved);
+  const readerDefault = names.includes('list') ? 'list' : names.includes('get') ? 'get' : undefined;
+  const choices = z.enum(names as [string, ...string[]], { error: onError });
   const action = names.length === 1
     ? z.enum(names as [string], { error: onError }).default(names[0])
-    : z
-        .enum(names as [string, ...string[]], { error: onError })
-        .describe('What to do. The description lists every action with the fields it takes.');
+    : readerDefault === undefined
+      ? choices.describe('What to do. The description lists every action with the fields it takes.')
+      : choices
+          .optional()
+          .describe(`What to do. The description lists every action with the fields it takes. Defaults to ${readerDefault} when omitted.`);
   const shape: ActionShape = { [ACTION_FIELD]: action };
   const firstOf = new Map<string, z.ZodType>();
   const notes = new Map<string, string[]>();
@@ -271,6 +275,11 @@ export function byAction<TSpecs extends ActionSpecs>(
   );
   const moved = movedTargets(options.movedActions);
   const sole = declared.length === 1 ? declared[0] : undefined;
+  /**
+   * A caller that opens a read tool should not spend its first turn learning that `action` is a
+   * required field: when it is omitted, list wins, then get, then the only action there is.
+   */
+  const fallbackAction = declared.includes('list') ? 'list' : declared.includes('get') ? 'get' : sole;
   const ownersOf = new Map<string, string[]>();
   for (const [action, spec] of Object.entries(specs)) {
     for (const field of Object.keys(spec)) ownersOf.set(field, [...(ownersOf.get(field) ?? []), action]);
@@ -278,7 +287,7 @@ export function byAction<TSpecs extends ActionSpecs>(
 
   return async (args: Record<string, unknown>): Promise<McpToolResponse> => {
     const { [ACTION_FIELD]: requested, ...rest } = args;
-    const action = requested === undefined ? sole : requested;
+    const action = requested === undefined ? fallbackAction : requested;
     const schema = typeof action === 'string' ? schemas.get(action) : undefined;
     const handler = typeof action === 'string' ? handlerOf.get(action) : undefined;
     if (typeof action !== 'string' || schema === undefined || handler === undefined) {

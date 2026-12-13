@@ -30,11 +30,12 @@ function handlers(seen: Array<{ action: string; args: unknown; tool: string | nu
 describe('actionShape', () => {
   const shape = actionShape(SPECS);
 
-  it('is one flat object: a required action enum plus every field of every action, optional', () => {
+  it('is one flat object: an action enum plus every field of every action, optional', () => {
     expect(Object.keys(shape).sort()).toEqual(['action', 'id', 'limit', 'name']);
     expect(shape.action.safeParse('list').success).toBe(true);
     expect(shape.action.safeParse('nope').success).toBe(false);
-    expect(shape.action.safeParse(undefined).success).toBe(false);
+    // This shape has a list action, so omitting action opens the listing instead of failing.
+    expect(shape.action.safeParse(undefined).success).toBe(true);
     for (const field of ['id', 'limit', 'name']) expect(shape[field].safeParse(undefined).success).toBe(true);
   });
 
@@ -53,7 +54,9 @@ describe('actionShape', () => {
     await client.connect(b);
     const { tools } = await client.listTools();
     expect(Object.keys((tools[0].inputSchema.properties ?? {}) as object).sort()).toEqual(['action', 'id', 'limit', 'name']);
-    expect(tools[0].inputSchema.required).toEqual(['action']);
+    // The tool has a list action, so action is optional and list is the default.
+    expect(tools[0].inputSchema.required ?? []).toEqual([]);
+    expect(String((tools[0].inputSchema.properties as Record<string, { description?: string }>).action?.description)).toContain('Defaults to list');
   });
 });
 

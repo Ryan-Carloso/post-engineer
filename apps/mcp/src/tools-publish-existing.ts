@@ -99,7 +99,7 @@ async function resolveMedia(client: PostEngineerClient, args: PublishExistingArg
 function summary(result: PublishExistingResult, mediaKind: string, resolvedNote: string, idempotencyKey: string): string {
   const resolved = resolvedNote === '' ? '' : `Resolved: ${resolvedNote}.\n`;
   if (result.mode === 'scheduled') {
-    const slots = result.slots.map((slot) => `- slot ${slot.id} at ${slot.slot_at} (${slot.status})`).join('\n');
+    const slots = result.slots.map((slot) => `- slotId ${slot.id} at ${slot.slot_at} (${slot.status})`).join('\n');
     return (
       `${resolved}Scheduled existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already scheduled)' : ''}.\n` +
       `Schedule ${result.scheduleId}.\n${slots}\n` +
@@ -110,7 +110,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         idempotencyKey,
         replayed: result.replayed,
         scheduleId: result.scheduleId,
-        slots: result.slots,
+        slots: result.slots.map((slot) => ({ slotId: slot.id, slotAt: slot.slot_at, title: slot.title, status: slot.status })),
         ...warningsJson(result),
       })
     );

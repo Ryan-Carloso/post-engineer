@@ -241,7 +241,8 @@ describe('prompt tools over MCP', () => {
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
         'account', 'action', 'before', 'limit', 'persona', 'query', 'slug', 'source', 'topic', 'version',
       ]);
-      expect(prompts?.inputSchema.required).toEqual(['action']);
+      // prompts has a list action, so action is optional and defaults to list.
+      expect(prompts?.inputSchema.required ?? []).toEqual([]);
       expect(prompts?.description).toContain('get (slug)');
       expect(prompts?.description).not.toContain('restore (');
       const write = tools.find((tool) => tool.name === 'prompts_write');
