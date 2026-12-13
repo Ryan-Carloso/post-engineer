@@ -37,7 +37,6 @@ export const ERROR_CODES = {
   VIDEO_UPLOAD_CONSUMED: 'VIDEO_UPLOAD_CONSUMED',
   IDEMPOTENCY_KEY_CONSUMED: 'IDEMPOTENCY_KEY_CONSUMED',
   VIDEO_UPLOAD_SCHEDULED: 'VIDEO_UPLOAD_SCHEDULED',
-  MCP_VERSION_MISMATCH: 'MCP_VERSION_MISMATCH',
   PROMPT_NOT_FOUND: 'PROMPT_NOT_FOUND',
   PROMPT_SLUG_TAKEN: 'PROMPT_SLUG_TAKEN',
   PROMPT_VERSION_NOT_FOUND: 'PROMPT_VERSION_NOT_FOUND',
@@ -100,7 +99,6 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
     'This idempotency key belongs to a schedule that was deleted. Send the request again with a new idempotency key.',
   VIDEO_UPLOAD_SCHEDULED:
     'This video upload is already scheduled. An upload publishes once: schedule it to every network in one call, or upload it again.',
-  MCP_VERSION_MISMATCH: 'This post-engineer-mcp version does not match the server. Restart the MCP with the version the server requires.',
   PROMPT_NOT_FOUND: 'Unknown prompt slug.',
   PROMPT_SLUG_TAKEN: 'Another public prompt already uses this prompt address.',
   PROMPT_VERSION_NOT_FOUND: 'Unknown prompt version.',
