@@ -26,7 +26,7 @@ export interface AccountOutcome {
   nextEventAt?: string;
   ledgerClaim?: LedgerClaim;
   pendingFirstComment?: string;
-  firstCommentState?: 'pending' | 'posted' | 'failed';
+  firstCommentState?: 'pending' | 'posting' | 'posted' | 'failed';
 }
 
 export interface PublishSchedule {
@@ -99,7 +99,12 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   if (typeof item.pendingFirstComment === 'string' && item.pendingFirstComment !== '') {
     outcome.pendingFirstComment = item.pendingFirstComment;
   }
-  if (item.firstCommentState === 'pending' || item.firstCommentState === 'posted' || item.firstCommentState === 'failed') {
+  if (
+    item.firstCommentState === 'pending' ||
+    item.firstCommentState === 'posting' ||
+    item.firstCommentState === 'posted' ||
+    item.firstCommentState === 'failed'
+  ) {
     outcome.firstCommentState = item.firstCommentState;
   }
 }

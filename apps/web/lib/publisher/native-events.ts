@@ -187,7 +187,13 @@ function owesDeferredComment(outcome: AccountOutcome): outcome is ScheduledOutco
   if (outcome.native === undefined || outcome.native.network !== 'youtube') return false;
   const text = outcome.pendingFirstComment;
   if (text === undefined || text === '') return false;
-  return outcome.firstCommentState !== 'posted' && outcome.firstCommentState !== 'failed';
+  return outcome.firstCommentState !== 'posting' && outcome.firstCommentState !== 'posted' && outcome.firstCommentState !== 'failed';
+}
+
+function commentInterrupted(outcome: AccountOutcome, now: Date): outcome is ScheduledOutcome {
+  if (outcome.native === undefined || outcome.native.network !== 'youtube') return false;
+  if (outcome.native.status !== 'confirmed' || outcome.firstCommentState !== 'posting') return false;
+  return ownEventDue(outcome, now);
 }
 
 function commentResumeDue(outcome: AccountOutcome, now: Date): outcome is ScheduledOutcome {
@@ -196,7 +202,7 @@ function commentResumeDue(outcome: AccountOutcome, now: Date): outcome is Schedu
 
 async function holdCommentUntilPosted(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
   if (!owesDeferredComment(outcome)) return;
-  outcome.firstCommentState = 'pending';
+  outcome.firstCommentState = 'posting';
   outcome.nextEventAt = input.now.toISOString();
   await input.persist({ publish_outcomes: input.slot.outcomes });
 }
@@ -308,12 +314,20 @@ async function resumePendingComments(input: NativeEventsInput): Promise<void> {
   }
 }
 
+async function settleInterruptedComments(input: NativeEventsInput): Promise<void> {
+  for (const outcome of input.slot.outcomes) {
+    if (!commentInterrupted(outcome, input.now)) continue;
+    await failDeferredComment(outcome, input, 'FIRST_COMMENT_FAILED');
+  }
+}
+
 export async function runNativeEvents(input: NativeEventsInput): Promise<NativeEventsResult> {
   const due = input.slot.outcomes.filter(
     (outcome): outcome is ScheduledOutcome => isScheduledNative(outcome) && ownEventDue(outcome, input.now),
   );
   const commentDue = input.slot.outcomes.some((outcome) => commentResumeDue(outcome, input.now));
-  if (due.length === 0 && !commentDue) return 'waiting';
+  const interrupted = input.slot.outcomes.some((outcome) => commentInterrupted(outcome, input.now));
+  if (due.length === 0 && !commentDue && !interrupted) return 'waiting';
   const stepOf = (outcome: ScheduledOutcome): NativeStep | null => nativeStep(outcome.native, input.now);
   if (due.some((outcome) => stepOf(outcome) === 'access_check') && (await accessLapsed(input))) {
     return removeScheduledForLapsedAccess(input);
@@ -323,6 +337,7 @@ export async function runNativeEvents(input: NativeEventsInput): Promise<NativeE
     else settleAccessCheck(outcome);
   }
   await resumePendingComments(input);
+  await settleInterruptedComments(input);
   await input.persist({ publish_outcomes: input.slot.outcomes });
   return 'waiting';
 }

@@ -272,7 +272,7 @@ describe('the confirm check after a native publish', () => {
     const postComment = vi.fn(async () => {
       expect(lastOutcomes(store)[0]).toMatchObject({
         status: 'published',
-        firstCommentState: 'pending',
+        firstCommentState: 'posting',
         nextEventAt: CONFIRM_FIRE.toISOString(),
         native: { status: 'confirmed' },
       });
@@ -337,6 +337,35 @@ describe('the confirm check after a native publish', () => {
     await publishSlot(deps, slot);
 
     expect(postComment).not.toHaveBeenCalled();
+  });
+
+  it('does not post again when a comment attempt was already sent to YouTube', async () => {
+    const postComment = vi.fn(async () => undefined);
+    const held = scheduled({
+      status: 'published',
+      pendingFirstComment: 'Link in bio',
+      firstCommentState: 'posting',
+      native: { network: 'youtube', remoteId: 'vid-1', publishAt: SLOT_AT, syncedVersion: 1, status: 'confirmed' },
+    });
+    delete held.nextEventAt;
+    const events: string[] = [];
+    const { deps, store, slot } = build({
+      now: CONFIRM_FIRE,
+      outcomes: [held],
+      adapter: adapter({ postComment }),
+    });
+    deps.track = (event) => {
+      events.push(event);
+    };
+
+    await publishSlot(deps, slot);
+
+    expect(postComment).not.toHaveBeenCalled();
+    expect(lastOutcomes(store)[0]).toMatchObject({
+      firstCommentState: 'failed',
+      warnings: ['FIRST_COMMENT_FAILED'],
+    });
+    expect(events).toContain('video_native_comment_failed');
   });
 
   it('does not post the deferred comment again when confirm runs on an already posted comment', async () => {
