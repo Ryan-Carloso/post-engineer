@@ -55,7 +55,7 @@ O grafo é a única máquina de estados: o tipo do passo, a fila e se publicar e
 8. **Superfície e docs** — MCP `pipeline_posts` e `personas get_pipeline`/`set_pipeline` acompanham; OpenAPI, `llms-full`, schema expectations e a documentação de API regerados.
 
 9. **Inbox do gate** — `/posts/review` lista os itens `ready` parados num nó `human_approval` da versão do próprio grafo (`GET /api/pipeline/items?gate=1`, só sessão), com o payload, os links, a mídia e o rótulo do nó; aprovar/rejeitar usam `POST /api/pipeline/decide` e a rejeição aceita comentário. Item `ready` há mais de 24 h aparece como vencido — o scheduler é do agente, o Post Engineer só mostra. O selo de Posts na navegação conta esses itens.
-10. **O post legado vira item** — a `136` copia cada `scheduled_posts` com `pipeline_status` para `persona_pipeline_items` (nó pelo estágio, `created_at` do post) e a `137` apaga `pipeline_status`, `pipeline_error`, o CHECK e o índice. As rotas `/api/pipeline/posts`, a ação MCP `create`/`list`/`update_status` de `pipeline_posts` e o kanban antigo saem; a fila (`enqueue`/`claim`/`submit`/`reject`/`queue`) e o grafo são a única superfície.
+10. **O post legado vira item** — a `136` copia cada `scheduled_posts` com `pipeline_status` para `persona_pipeline_items` (nó pelo estágio, `created_at` do post) e a `137` apaga `pipeline_status`, `pipeline_error`, o CHECK e o índice. As rotas `/api/pipeline/posts`, a ação MCP `create`/`list`/`update_status` de `pipeline_posts` e o kanban antigo saem; a fila (`enqueue`/`claim`/`submit`/`queue`, com `claimToken` no submit; rejeitar é só do dono na sessão web, no gate) e o grafo são a única superfície.
 
 ### Em aterrissagem
 
