@@ -33,7 +33,12 @@ function forwardTargets(graph: PersonaPipelineGraph): Map<string, string[]> {
   const targets = new Map<string, string[]>();
   for (const edge of graph.edges) {
     if (edge.kind !== 'forward') continue;
-    targets.set(edge.source, [...(targets.get(edge.source) ?? []), edge.target]);
+    const current = targets.get(edge.source);
+    if (current === undefined) {
+      targets.set(edge.source, [edge.target]);
+      continue;
+    }
+    current.push(edge.target);
   }
   return targets;
 }
@@ -58,7 +63,9 @@ interface NodeLookups {
 function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: NodeLookups): PipelineFlowNode['data'] {
   const { counts, t } = context;
   const gate = node.type === 'human_approval';
-  const scheduled = (lookups.targets.get(node.id) ?? []).some((target) => lookups.nodeById.get(target)?.type === 'schedule');
+  const outgoing = lookups.targets.get(node.id);
+  const scheduled = outgoing !== undefined
+    && outgoing.some((target) => lookups.nodeById.get(target)?.type === 'schedule');
   const rejectTarget = node.config.rejectTargetId;
   const rejectNode = rejectTarget === undefined ? undefined : lookups.nodeById.get(rejectTarget);
   const instructions = node.config.instructions?.trim();
