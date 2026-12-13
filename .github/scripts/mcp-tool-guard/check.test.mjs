@@ -19,7 +19,6 @@ import { readOnlyHintOf, scanSource, selectSources } from './scan.mjs';
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
-/** A registration that satisfies every rule, so each test can break exactly one thing. */
 function goodFinding(overrides = {}) {
   return {
     file: 'apps/mcp/src/intent-personas.ts',

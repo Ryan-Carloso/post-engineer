@@ -348,7 +348,7 @@ describe('registered posts and insights tools', () => {
     try {
       const result = await mcp.callTool({ name: 'insights', arguments: { action: 'post_metrics', window: '7d', persona: 'nope' } });
       expect(result.isError).toBe(true);
-      expect((result.content[0] as { text: string }).text).toContain('No persona named "nope"');
+      expect(((result.content as Array<{ text: string }>)[0]!).text).toContain('No persona named "nope"');
     } finally {
       await mcp.close();
     }

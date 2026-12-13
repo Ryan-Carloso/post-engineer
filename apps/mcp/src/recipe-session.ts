@@ -58,7 +58,6 @@ export class RecipeSession {
     this.nudgeShown = true;
   }
 
-  /** True once the nudge has been shown: a long session pays for it one time, not on every call. */
   nudgeAlreadyShown(): boolean {
     return this.nudgeShown;
   }
@@ -96,7 +95,6 @@ export function withRecipeNudge<TArgs>(
   return async (args: TArgs): Promise<McpToolResponse> => {
     const response = await session.run(undefined, () => handler(args));
     if (response.isError !== true && !session.knowsRecipes() && !session.nudgeAlreadyShown()) {
-      // The guidance lives in the session instructions; a data answer never carries prose the caller did not ask for.
       session.recordNudgeShown(surface);
     }
     return response;

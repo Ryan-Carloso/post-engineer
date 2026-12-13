@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Every MCP tool in the repository, wherever it ships, must tell an agent the truth before the call:
- * what it can change, and that a key it does not take is refused instead of dropped.
- *
- * The mcp-surface lint proves that against a running server, for apps/mcp. This one is the source
- * level half and covers any app: it finds every `registerTool` / `registerActionTool` in the tree,
- * so a second MCP server cannot ship without the same contract.
- */
-
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,14 +12,8 @@ export const VERB_NAMED_WRITE_TOOLS = ['publish_video'];
 export const MIN_TOOL_NAME_LENGTH = 3;
 export const MIN_REASON_LENGTH = 20;
 
-/**
- * Schemas that refuse a key they do not declare, on their own. `looseObject` is not one of them: it
- * lets every unknown key through, which is the bug this gate exists for. The action tools pass keys
- * through on purpose and answer them in the handler, so they are held to the stricter rule below.
- */
 export const STRICT_SCHEMA = /strictObject|\.strict\(\)/;
 
-/** The one module allowed to build a tool schema that passes keys through, and prove it rejects them. */
 export const STRICT_PLUMBING = 'apps/mcp/src/action-tool.ts';
 export const STRICT_PLUMBING_MARKER = 'z.object(specs[action]).strict()';
 
@@ -62,7 +47,6 @@ function toolNameViolations(finding) {
   return violations;
 }
 
-/** Every way a registration breaks the contract. Pure over what the scan found. */
 export function inspect(findings, allowlist, options = {}) {
   const verbNamed = options.verbNamedWriteTools ?? VERB_NAMED_WRITE_TOOLS;
   const allowed = new Set((allowlist.entries ?? []).map((entry) => entry.tool));

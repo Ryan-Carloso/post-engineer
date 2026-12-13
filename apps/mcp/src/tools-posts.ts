@@ -30,14 +30,12 @@ export const GetPostSchema = z.object(GetPostShape);
 
 const metricsFilter = z.string().min(1).max(METRICS_FILTER_MAX_LENGTH);
 
-/** What the API takes: a persona id, or the sentinel for posts with no persona. */
 const queryPersona = metricsFilter
   .refine((value) => value === METRICS_NONE || UUID.test(value), {
     message: `persona must be a uuid or ${METRICS_NONE}`,
   })
   .optional();
 
-/** What the caller sends: a persona name or id (resolved to its id before the API is called), or the sentinel. */
 const personaRef = metricsFilter
   .optional()
   .describe(`Optional persona filter: a persona name or id, or ${METRICS_NONE} for posts with no persona.`);
@@ -105,7 +103,7 @@ export const GetYouTubeRetentionCurveSchema = z
     path: ['postId'],
   });
 
-type PersonaQuery = { persona?: string | undefined; account?: string | undefined; provider?: string | undefined };
+type PersonaQuery = { persona?: string; account?: string; provider?: string };
 
 type ShapeArgs<TShape extends Record<string, z.ZodType>> = z.infer<z.ZodObject<TShape>>;
 export type GetPostMetricsArgs = ShapeArgs<typeof GetPostMetricsShape>;
@@ -113,7 +111,6 @@ export type GetLast24hMetricsArgs = ShapeArgs<typeof GetLast24hMetricsShape>;
 
 type ResolvedQuery<TSchema extends z.ZodType> = { kind: 'ok'; value: z.infer<TSchema> } | { kind: 'response'; response: McpToolResponse };
 
-/** Turns the caller's persona filter into the id the API takes; a name that matches nothing is an error that names the fix. */
 async function resolveMetricsQuery<TSchema extends z.ZodType>(client: PostEngineerClient, schema: TSchema, args: PersonaQuery, verb: string): Promise<ResolvedQuery<TSchema>> {
   let persona: string | undefined = args.persona;
   if (persona !== undefined && persona !== METRICS_NONE && !UUID.test(persona)) {
@@ -135,10 +132,6 @@ interface PostMetricsView {
   coverage: Array<{ postId: string }>;
 }
 
-/**
- * Keeps a metrics answer small enough to read: one post when a postId is given,
- * and no more rows and coverage items than the caller asked for.
- */
 export function presentPostMetrics<TResponse extends PostMetricsView>(
   response: TResponse,
   postId: string | undefined,
@@ -204,7 +197,6 @@ export async function handleGetYouTubeRetentionCurve(
 
 type PostRow = Record<string, unknown>;
 
-/** Who owns each schedule, so a post row can name its persona instead of only its scheduleId. */
 async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, { personaId?: string; persona?: string }>> {
   const owners = new Map<string, { personaId?: string; persona?: string }>();
   try {
@@ -216,7 +208,6 @@ async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, {
       owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : names.get(personaId) });
     }
   } catch {
-    // A listing that cannot read the schedules still answers: the rows keep their scheduleId.
   }
   return owners;
 }
@@ -228,6 +219,35 @@ function rowsOf(listing: Record<string, unknown>): PostRow[] {
     if (Array.isArray(value)) rows.push(...(value as PostRow[]));
   }
   return rows;
+}
+function keepOnlyPersona(
+  listing: Record<string, unknown>,
+  wanted: string,
+  owners: ReadonlyMap<string, { personaId?: string; persona?: string }>,
+): Record<string, unknown> {
+  const personas = new Map<string, string>();
+  for (const owner of owners.values()) {
+    if (owner.personaId !== undefined && owner.persona !== undefined) personas.set(owner.personaId, owner.persona);
+  }
+  const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
+  if (match === undefined) {
+    throw new Error(
+      `unknown persona "${wanted}". personas (action: list) shows them: ${[...personas].map(([, name]) => name).join(', ') || 'none yet'}.`,
+    );
+  }
+  const [personaId, persona] = match;
+  let kept = 0;
+  for (const key of ['upcoming', 'recent', 'posts'] as const) {
+    const value = listing[key];
+    if (!Array.isArray(value)) continue;
+    const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);
+    kept += filtered.length;
+    listing[key] = filtered;
+  }
+  listing.persona = persona;
+  listing.personaId = personaId;
+  listing.rowsTotal = kept;
+  return listing;
 }
 
 export async function handleListPosts(client: PostEngineerClient, args: unknown): Promise<McpToolResponse> {
@@ -255,29 +275,7 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
       if (owner.persona !== undefined) row.persona = owner.persona;
     }
     if (wanted === undefined) return listing;
-    const personas = new Map<string, string>();
-    for (const owner of owners.values()) {
-      if (owner.personaId !== undefined && owner.persona !== undefined) personas.set(owner.personaId, owner.persona);
-    }
-    const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
-    if (match === undefined) {
-      throw new Error(
-        `unknown persona "${wanted}". personas (action: list) shows them: ${[...personas].map(([, name]) => name).join(', ') || 'none yet'}.`,
-      );
-    }
-    const [personaId] = match;
-    let kept = 0;
-    for (const key of ['upcoming', 'recent', 'posts'] as const) {
-      const value = listing[key];
-      if (!Array.isArray(value)) continue;
-      const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);
-      kept += filtered.length;
-      listing[key] = filtered;
-    }
-    listing.persona = match[1];
-    listing.personaId = personaId;
-    listing.rowsTotal = kept;
-    return listing;
+    return keepOnlyPersona(listing, wanted, owners);
   }, 'listing posts');
 }
 

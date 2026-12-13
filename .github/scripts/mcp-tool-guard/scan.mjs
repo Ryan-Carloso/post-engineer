@@ -1,12 +1,3 @@
-/**
- * Finds every MCP tool registration in the repository, wherever it lives.
- *
- * The rules are the ones a running server cannot check on its own: whether a tool ships annotations
- * at all, whether its name says what it does, and whether its input schema can silently drop a key
- * the caller sent. Discovery is the whole monorepo, so a second MCP server is covered the day it
- * lands.
- */
-
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -18,11 +9,6 @@ export const SCAN_ROOTS = ['apps', 'shared'];
 export const SOURCE_FILE = /\.(ts|tsx|mts|cts)$/;
 export const NOT_PRODUCTION = /(^|\/)(__tests__|node_modules|dist|coverage)\/|\.test\.(ts|tsx)$|\.spec\.(ts|tsx)$|(^|\/)database\.gen\.ts$/;
 
-/**
- * The calls that add a tool to an MCP server, with the index of each argument that matters.
- * `registerTool(name, { description, inputSchema, annotations }, handler)` takes an options object;
- * `registerActionTool(server, name, description, specs, annotations, handlers, options)` is positional.
- */
 export const REGISTRATIONS = {
   registerTool: { name: 0, options: 1 },
   tool: { name: 0, options: 1 },
@@ -41,23 +27,12 @@ export function selectSources(paths) {
   );
 }
 
-/**
- * The name a registration passes, when it is spelled out. A helper that forwards its own parameter
- * (`registerTool(tool, ...)` in the shared plumbing) has no name of its own, and is reported as
- * plumbing rather than as a tool called after the parameter.
- */
 function literalName(node) {
   if (node === undefined) return undefined;
   if (ts.isStringLiteral(node) || ts.isNoSubstitutionTemplateLiteral(node)) return node.text;
   return undefined;
 }
 
-/**
- * Whether the annotations expression says read-only, destructive, or cannot be told apart. The
- * surface lint guards the real values; here a source-level read is enough to catch a tool that
- * ships no annotations at all or names itself against its own hints.
- */
-/** The source text of a node, or an empty string when it is not a node this file owns. */
 function textOf(node, source) {
   if (node === undefined || typeof node.getText !== 'function') return '';
   return node.getText(source);
@@ -65,7 +40,6 @@ function textOf(node, source) {
 
 export function readOnlyHintOf(node, source) {
   const text = textOf(node, source);
-  // { ...READ_ONLY, readOnlyHint: false } hides the real value from any reader of the source
   if (text.includes('...') && /\breadOnlyHint\b/.test(text)) {
     return { readOnly: undefined, decided: false, reason: 'spread-and-override' };
   }
@@ -86,7 +60,6 @@ function propertyValue(objectLiteral, name) {
 
 const TOOL_METHODS = new Set(['tool', 'registerTool', 'registerActionTool']);
 
-/** The name of the call, however it is written: `server.registerTool`, `server['registerTool']`, `server.tool`. */
 function calleeName(callee) {
   if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
   if (ts.isIdentifier(callee)) return callee.text;
@@ -96,7 +69,6 @@ function calleeName(callee) {
   return undefined;
 }
 
-/** Whether the file takes `registerActionTool` from the module that validates each action as strict. */
 function importsActionTool(sourceFile) {
   for (const statement of sourceFile.statements) {
     if (!ts.isImportDeclaration(statement)) continue;
@@ -111,7 +83,6 @@ function importsActionTool(sourceFile) {
   return false;
 }
 
-/** Reads one source file and returns the tool registrations it makes. */
 export function scanSource(file, source) {
   const text = readFileSync(file, 'utf8');
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);

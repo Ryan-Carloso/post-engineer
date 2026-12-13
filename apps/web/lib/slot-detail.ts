@@ -49,7 +49,6 @@ export interface SlotMedia {
   kind: SlotMediaKind;
   url: string | null;
   contentType: string | null;
-  /** The completed upload an upload media came from; null for an image. */
   uploadId?: string | null;
 }
 

@@ -22,7 +22,6 @@ import {
 
 const ROOT = fileURLToPath(new URL('../../..', import.meta.url));
 
-/** A tool that satisfies every rule, so each test can break exactly one thing. */
 function goodTool(overrides = {}) {
   return {
     name: 'personas',

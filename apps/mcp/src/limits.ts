@@ -8,9 +8,7 @@ export const MAX_PUBLISH_IMAGE_MB = MAX_PUBLISH_IMAGE_BYTES / (1024 * 1024);
 
 export { MAX_VIDEO_UPLOAD_BYTES as MAX_UPLOAD_VIDEO_BYTES, MAX_VIDEO_UPLOAD_MB as MAX_UPLOAD_VIDEO_MB };
 
-/** Rows and coverage items that insights post_metrics returns when the caller sets no limit. */
 export const METRICS_ROWS_DEFAULT = 50;
-/** The most rows the metrics API returns; the limit above it asks for less, never for more. */
 export const METRICS_ROWS_MAX = 500;
 export const METRICS_COVERAGE_DEFAULT = 50;
 

@@ -56,8 +56,7 @@ export const CancelScheduleResponseSchema = z.object({
   cancelledSlotIds: z.array(z.string()),
 });
 
-/** What a cancel would remove, before it happens: the counts that decide the token and the posts themselves. */
-export const CancelSchedulePreviewResponseSchema = z.object({
+const CancelSchedulePreviewResponseSchema = z.object({
   success: z.literal(true),
   schedule: z.object({
     id: z.string(),
@@ -73,7 +72,6 @@ export const CancelSchedulePreviewResponseSchema = z.object({
     expired: z.number(),
     total: z.number(),
   }),
-  /** Up to PREVIEW_POSTS_LIMIT of the posts a cancel would remove, oldest first. */
   posts: z.array(
     z.object({
       id: z.string(),

@@ -194,7 +194,6 @@ export async function withOptionalPersona<TArgs extends { persona?: string | und
   return run({ ...rest, personaId: outcome.value.id });
 }
 
-/** Turns the account names a caller sent into the ids the API takes; an id passes through, an unknown name is an error. */
 export async function withAccountIds<TArgs extends { accounts: string[] }, TResult extends McpToolResponse>(
   client: PostEngineerClient,
   args: TArgs,

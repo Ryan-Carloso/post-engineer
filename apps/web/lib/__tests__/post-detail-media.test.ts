@@ -87,7 +87,6 @@ describe('resolveSlotMedia', () => {
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
       media_kind: 'upload', media_ref: 'upload-1', media_content_type: 'image/jpeg', status: 'ready',
     });
-    // An image uploaded as an upload keeps its uploadId: it is still publishable as mediaKind upload.
     expect(media).toEqual({ kind: 'image', url: 'https://signed.test/pic.jpg', contentType: 'image/jpeg', uploadId: 'upload-1' });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });

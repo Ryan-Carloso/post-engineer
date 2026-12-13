@@ -91,6 +91,44 @@ interface FetchedPrompt {
   publicPrompt: boolean;
 }
 
+interface RunContext {
+  kind: 'ok';
+  lines: string[];
+}
+
+type RunContextOutcome = RunContext | { kind: 'response'; response: McpToolResponse };
+
+async function personaLine(client: PostEngineerClient, ref: string): Promise<RunContextOutcome> {
+  const outcome = await createRefResolvers(client).persona(ref);
+  if (outcome.kind === 'response') return { kind: 'response', response: outcome.response };
+  const name = outcome.value.name === null ? outcome.value.id : outcome.value.name;
+  const niche = outcome.value.niche === null ? '' : ` — niche: ${outcome.value.niche}`;
+  return { kind: 'ok', lines: [`- Persona: ${name} (${outcome.value.id})${niche}`] };
+}
+
+async function accountLine(client: PostEngineerClient, ref: string): Promise<RunContextOutcome> {
+  const outcome = await createRefResolvers(client).account(ref);
+  if (outcome.kind === 'response') return { kind: 'response', response: outcome.response };
+  return { kind: 'ok', lines: [`- Account: ${outcome.value.label} (${outcome.value.provider}, ${outcome.value.id})`] };
+}
+
+async function runContext(
+  client: PostEngineerClient,
+  args: { persona?: string; account?: string },
+): Promise<RunContextOutcome> {
+  const lines: string[] = [];
+  for (const resolve of [
+    args.persona === undefined ? null : () => personaLine(client, args.persona as string),
+    args.account === undefined ? null : () => accountLine(client, args.account as string),
+  ]) {
+    if (resolve === null) continue;
+    const outcome = await resolve();
+    if (outcome.kind === 'response') return outcome;
+    lines.push(...outcome.lines);
+  }
+  return { kind: 'ok', lines };
+}
+
 async function fetchPromptResponse(client: PostEngineerClient, args: unknown): Promise<FetchedPrompt> {
   const parsed = GetPromptSchema.safeParse(args);
   if (!parsed.success) {
@@ -101,21 +139,9 @@ async function fetchPromptResponse(client: PostEngineerClient, args: unknown): P
         : 'slug is required. Call prompts (action: list) for the valid slugs.';
     return { response: errorResponse('getting prompt', message), publicPrompt: false };
   }
-  const contextLines: string[] = [];
-  if (parsed.data.persona !== undefined || parsed.data.account !== undefined) {
-    const resolvers = createRefResolvers(client);
-    if (parsed.data.persona !== undefined) {
-      const outcome = await resolvers.persona(parsed.data.persona);
-      if (outcome.kind === 'response') return { response: outcome.response, publicPrompt: false };
-      const name = outcome.value.name === null ? outcome.value.id : outcome.value.name;
-      contextLines.push(`- Persona: ${name} (${outcome.value.id})${outcome.value.niche === null ? '' : ` — niche: ${outcome.value.niche}`}`);
-    }
-    if (parsed.data.account !== undefined) {
-      const outcome = await resolvers.account(parsed.data.account);
-      if (outcome.kind === 'response') return { response: outcome.response, publicPrompt: false };
-      contextLines.push(`- Account: ${outcome.value.label} (${outcome.value.provider}, ${outcome.value.id})`);
-    }
-  }
+  const context = await runContext(client, parsed.data);
+  if (context.kind === 'response') return { response: context.response, publicPrompt: false };
+  const contextLines = context.lines;
   if (parsed.data.topic !== undefined) contextLines.push(`- Topic: ${parsed.data.topic}`);
   try {
     const prompt = await getPrompt(client, parsed.data.slug);

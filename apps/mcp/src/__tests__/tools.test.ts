@@ -25,7 +25,7 @@ import {
 import type { ResponseOf } from '../contracts/endpoint.js';
 import { cancelToken } from '../schedule-cancel.js';
 
-const CANCEL_PREVIEW: ResponseOf<typeof import('../contracts/schedule.js').getCancelSchedulePreviewContract> = {
+const CANCEL_PREVIEW: ResponseOf<typeof import('../contracts/schedule.js').getCancelSchedulePreview> = {
   success: true,
   schedule: { id: 'sched-1', persona: { id: 'per-1', name: 'Maya' }, providers: ['youtube'], publishMode: 'scheduled' },
   counts: { cancellable: 1, publishing: 0, published: 1, failed: 0, expired: 0, total: 2 },

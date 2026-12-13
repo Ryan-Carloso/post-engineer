@@ -1,7 +1,6 @@
 import type { ResponseOf } from './contracts/endpoint.js';
 import type { getSlot as getSlotContract } from './contracts/schedule.js';
 
-/** One post in full, under the names the tools take back: postId, publishAt, scheduleId. */
 export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
   const { slot, schedule, persona } = detail;
   return {

@@ -8,7 +8,6 @@ const FIRST_COMMENT_DESCRIPTION = `Required on comment networks: a comment the p
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** What the publish handlers validate once the caller's names are resolved: ids only. */
 export const PublishPersonaIdSchema = z
   .string()
   .trim()
@@ -22,7 +21,6 @@ const ACCOUNTS = z
   .min(1, 'Provide at least one account')
   .describe('Target accounts, each a name or id from accounts (action: list). from_file and publish_upload publish on provider only, so every account here must be on it. publish_existing reaches every network of the accounts, so one call there can span networks.');
 
-/** What the caller sends: the persona and its accounts by name or id, like every other tool. */
 export const PublishVideoDirectShape = {
   persona: PERSONA_REF.describe('The persona this post goes out under, by name or id. Target accounts must be bound to this persona.'),
   provider: z

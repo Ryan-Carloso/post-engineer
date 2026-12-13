@@ -4,7 +4,6 @@ import { getErrorMessage } from './errors.js';
 
 export type McpToolResponse = CallToolResult;
 
-/** Tool answers are compact JSON: indentation only costs the reader tokens. */
 export function jsonText(value: unknown): string {
   return JSON.stringify(value);
 }

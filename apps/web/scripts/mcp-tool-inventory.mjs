@@ -4,23 +4,32 @@ import { join } from 'node:path';
 export const NO_ACTION_TOOLS = [];
 
 export const SPECS_TO_TOOL = {
-  'intent-pipeline.ts:PIPELINE_SPECS': 'pipeline_posts',
-  'intent-accounts.ts:ACCOUNTS_SPECS': 'accounts',
+  'intent-pipeline.ts:PIPELINE_READ_SPECS': 'pipeline_posts',
+  'intent-pipeline.ts:PIPELINE_WRITE_SPECS': 'pipeline_posts_write',
+  'intent-accounts.ts:ACCOUNTS_READ_SPECS': 'accounts',
+  'intent-accounts.ts:ACCOUNTS_WRITE_SPECS': 'accounts_write',
   'intent-content.ts:EXPERIMENTS_SPECS': 'experiments',
   'intent-content.ts:PUBLISH_SPECS': 'publish_video',
-  'intent-library.ts:SCHEDULES_SPECS': 'schedules',
+  'intent-library.ts:SCHEDULE_READ_SPECS': 'schedules',
+  'intent-library.ts:SCHEDULE_WRITE_SPECS': 'schedules_write',
   'intent-library.ts:POSTS_SPECS': 'posts',
   'intent-library.ts:INSIGHTS_SPECS': 'insights',
-  'intent-personas.ts:PERSONAS_SPECS': 'personas',
+  'intent-personas.ts:PERSONAS_READ_SPECS': 'personas',
+  'intent-personas.ts:PERSONAS_WRITE_SPECS': 'personas_write',
   'intent-personas.ts:MEDIA_SPECS': 'persona_media',
-  'intent-persona-bible.ts:BIBLE_SPECS': 'persona_bible',
-  'intent-persona-memory.ts:MEMORY_SPECS': 'persona_memory',
-  'intent-scripts.ts:SCRIPTS_SPECS': 'scripts',
-  'intent-tool-config.ts:TOOL_CONFIG_SPECS': 'tool_config',
-  'tools-prompts.ts:PROMPTS_SPECS': 'prompts',
+  'intent-persona-bible.ts:BIBLE_READ_SPECS': 'persona_bible',
+  'intent-persona-bible.ts:BIBLE_WRITE_SPECS': 'persona_bible_write',
+  'intent-persona-memory.ts:MEMORY_READ_SPECS': 'persona_memory',
+  'intent-persona-memory.ts:MEMORY_WRITE_SPECS': 'persona_memory_write',
+  'intent-scripts.ts:SCRIPTS_READ_SPECS': 'scripts',
+  'intent-scripts.ts:SCRIPTS_WRITE_SPECS': 'scripts_write',
+  'intent-tool-config.ts:TOOL_CONFIG_READ_SPECS': 'tool_config',
+  'intent-tool-config.ts:TOOL_CONFIG_WRITE_SPECS': 'tool_config_write',
+  'tools-prompts.ts:PROMPTS_READ_SPECS': 'prompts',
+  'tools-prompts.ts:PROMPTS_WRITE_SPECS': 'prompts_write',
 };
 
-const TOOL_REGISTRATION = /server\.tool\(\s*(['"])([a-z_]+)\1/g;
+const TOOL_REGISTRATION = /(?:server\.tool\(\s*|registerActionTool\(\s*server\s*,\s*)(['"])([a-z_]+)\1/g;
 const ASSIGNMENT_OPEN_BRACE = /\s*=\s*\{/y;
 const SPECS_SPREAD = /\.\.\.([A-Z_]+_SPECS)\b/g;
 const SPEC_KEY = /(?:^|[{,])\s*([a-z][a-z_]*)\s*:/gm;

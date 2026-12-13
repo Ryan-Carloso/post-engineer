@@ -6,7 +6,6 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createPostEngineerMcpServer, isMainModule } from '../index.js';
 import { cancelToken } from '../schedule-cancel.js';
 import type { PostEngineerClient } from '../client.js';
-import { cancelToken } from '../schedule-cancel.js';
 
 const CANCEL_PREVIEW = {
   success: true as const,

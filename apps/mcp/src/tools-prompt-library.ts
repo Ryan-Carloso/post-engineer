@@ -20,7 +20,6 @@ import {
 import { createRefResolvers } from './refs.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
-/** The one slug shape: a slug the server would never mint is refused at entry, not at the lookup. */
 export const SlugField = z
   .string()
   .max(USER_PROMPT_LIMITS.slug)

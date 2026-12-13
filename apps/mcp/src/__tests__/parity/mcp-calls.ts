@@ -96,18 +96,31 @@ function unitOf(node: ts.Node): Unit {
   return unit;
 }
 
-/** The handler map of a tool: the first argument of a byAction(…) call, or the object literal itself. */
+function propertyName(prop: ts.ObjectLiteralElementLike): string | null {
+  if (prop.name === undefined) return null;
+  if (ts.isIdentifier(prop.name)) return prop.name.text;
+  if (ts.isStringLiteral(prop.name)) return prop.name.text;
+  return null;
+}
+
+function handlerNode(prop: ts.ObjectLiteralElementLike): ts.Node | null {
+  if (ts.isPropertyAssignment(prop)) return prop.initializer;
+  if (ts.isShorthandPropertyAssignment(prop)) return prop.name;
+  if (ts.isMethodDeclaration(prop) && prop.body !== undefined) return prop.body;
+  return null;
+}
+
 function actionHandlers(handlers: ts.Expression): Array<{ action: string; node: ts.Node }> | null {
-  let map: ts.Expression | undefined = handlers;
-  if (ts.isCallExpression(handlers) && ts.isIdentifier(handlers.expression) && handlers.expression.text === 'byAction') map = handlers.arguments[0];
+  const map = ts.isCallExpression(handlers) && ts.isIdentifier(handlers.expression) && handlers.expression.text === 'byAction'
+    ? handlers.arguments[0]
+    : handlers;
   if (map === undefined || !ts.isObjectLiteralExpression(map)) return null;
   const actions: Array<{ action: string; node: ts.Node }> = [];
   for (const prop of map.properties) {
-    const name = prop.name === undefined ? null : ts.isIdentifier(prop.name) ? prop.name.text : ts.isStringLiteral(prop.name) ? prop.name.text : null;
-    if (name === null) continue;
-    if (ts.isPropertyAssignment(prop)) actions.push({ action: name, node: prop.initializer });
-    else if (ts.isShorthandPropertyAssignment(prop)) actions.push({ action: name, node: prop.name });
-    else if (ts.isMethodDeclaration(prop) && prop.body !== undefined) actions.push({ action: name, node: prop.body });
+    const action = propertyName(prop);
+    const node = handlerNode(prop);
+    if (action === null || node === null) continue;
+    actions.push({ action, node });
   }
   return actions;
 }
@@ -117,7 +130,6 @@ interface ToolRegistration {
   handlers: ts.Expression;
 }
 
-/** server.tool(name, …, handlers) or registerActionTool(server, name, description, specs, annotations, handlers, …). */
 function toolRegistrationOf(node: ts.Node): ToolRegistration | null {
   if (!ts.isCallExpression(node)) return null;
   if (

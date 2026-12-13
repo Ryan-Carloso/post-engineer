@@ -44,7 +44,6 @@ export const SlotMediaSchema = z.object({
   kind: z.enum(['upload', 'image']),
   url: z.string().nullable(),
   contentType: z.string().nullable(),
-  /** The completed upload behind an upload media (the id publish_existing takes); null for an image. */
   uploadId: z.string().nullable().optional(),
 });
 

@@ -7,7 +7,6 @@ import { getCancelSchedulePreview as getCancelSchedulePreviewContract } from './
 
 type CancelPreview = ResponseOf<typeof getCancelSchedulePreviewContract>;
 
-/** The token binds the confirmation to the schedule as the preview saw it: any move changes it. */
 export function cancelToken(scheduleId: string, preview: CancelPreview): string {
   const stable = { scheduleId, counts: preview.counts };
   return createHash('sha256').update(JSON.stringify(stable)).digest('hex').slice(0, 16);
@@ -27,6 +26,13 @@ function keptSentence(preview: CancelPreview): string {
   ].filter((part) => part !== '');
   return kept.length === 0 ? '' : ` It keeps ${kept.join(', ')}: a post already publishing or published is not recalled.`;
 }
+function listedText(preview: CancelPreview): string {
+  if (preview.posts.length === 0) return '';
+  const lines = preview.posts.map((post) => postLine(post));
+  const hidden = preview.postsTotal - preview.posts.length;
+  if (hidden > 0) lines.push(`- and ${hidden} more`);
+  return `\n${lines.join('\n')}`;
+}
 
 export function previewText(preview: CancelPreview, confirmToken: string, note: string): string {
   const { schedule, counts } = preview;
@@ -35,9 +41,7 @@ export function previewText(preview: CancelPreview, confirmToken: string, note: 
   const summary = nothing
     ? `Cancelling schedule ${schedule.id} (${owner}) would remove no post: it has nothing left to cancel.`
     : `Cancelling schedule ${schedule.id} (${owner}) would remove ${counts.cancellable} unpublished post(s) of ${counts.total}.${keptSentence(preview)}`;
-  const listed = preview.posts.length === 0
-    ? ''
-    : `\n${preview.posts.map((post) => postLine(post)).join('\n')}${preview.postsTotal > preview.posts.length ? `\n- and ${preview.postsTotal - preview.posts.length} more` : ''}`;
+  const listed = listedText(preview);
   const next = nothing
     ? 'Nothing was removed. Deleting the schedule alone is not an action of this server: cancel is only used to drop what is queued.'
     : `Nothing was removed. To cancel, call schedules_write with action "cancel", scheduleId "${schedule.id}" and confirmToken "${confirmToken}".`;
@@ -54,13 +58,9 @@ async function failure(error: unknown): Promise<McpToolResponse> {
   }, 'previewing the schedule cancel');
 }
 
-/**
- * Cancels a whole schedule in two steps: the call without confirmToken only previews
- * what it would remove and returns the token, so a cancel is never a surprise.
- */
 export async function handleCancelSchedule(
   client: PostEngineerClient,
-  args: { scheduleId: string; confirmToken?: string | undefined },
+  args: { scheduleId: string; confirmToken?: string },
 ): Promise<McpToolResponse> {
   let preview: CancelPreview;
   try {

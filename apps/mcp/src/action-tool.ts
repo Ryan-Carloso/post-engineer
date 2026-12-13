@@ -15,17 +15,12 @@ export type ActionHandlers<TSpecs extends ActionSpecs> = {
 
 const ACTION_FIELD = 'action';
 
-/** Actions this tool no longer offers, each with the tool that offers it now. Naming one is answered with where to call. */
 export type MovedActions = Readonly<Record<string, string>>;
 
 export interface ActionOptions<TSpecs extends ActionSpecs> {
   unavailable?: readonly (keyof TSpecs)[];
   variants?: Partial<Record<keyof TSpecs, ActionShape>>;
   movedActions?: MovedActions;
-  /**
-   * Field names that mean the same thing on this tool, on top of FIELD_SYNONYMS. A tool whose ids
-   * have a name of their own declares it here, so the global list stays the pairs every tool shares.
-   */
   synonyms?: readonly (readonly string[])[];
 }
 
@@ -34,16 +29,8 @@ export interface ActionRouting {
   movedActions?: MovedActions;
 }
 
-/**
- * Fields that mean the same thing under another name. An action that takes one of them
- * accepts every other name of the group, so an id read from a listing works everywhere.
- */
 export const FIELD_SYNONYMS: readonly (readonly string[])[] = [['persona', 'personaId'], ['accounts', 'accountIds']];
 
-/**
- * The one id a published or scheduled post goes by: `postId`. `slotId` and `id` are the older
- * names a caller may still hold from a saved prompt or an older listing, and stay accepted.
- */
 export const SLOT_ID_SYNONYMS: readonly (readonly string[])[] = [['postId', 'slotId', 'id']];
 
 export interface SurfaceAction {
@@ -60,7 +47,6 @@ export interface SurfaceTool {
 
 const surface: SurfaceTool[] = [];
 
-/** Every action tool registered on any server of this process, in registration order. */
 export function surfaceManifest(): readonly SurfaceTool[] {
   return surface;
 }
@@ -69,7 +55,6 @@ export function resetSurfaceManifest(): void {
   surface.length = 0;
 }
 
-/** Where each action of a set lives now: the answer for a tool that no longer offers them. */
 export function movedTo(tool: string, actions: Record<string, unknown>): MovedActions {
   return Object.fromEntries(Object.keys(actions).map((action) => [action, tool]));
 }
@@ -102,7 +87,6 @@ function sortValue(value: unknown): unknown {
   );
 }
 
-/** The JSON Schema of a field without its prose: two fields with the same constraints accept the same values. */
 function constraintsOf(schema: z.ZodType): string {
   const cached = constraintCache.get(schema);
   if (cached !== undefined) return cached;
@@ -134,47 +118,73 @@ function unknownActionMessage(tool: string | undefined, action: unknown, declare
   return `Unknown action ${shown}. It moved: call ${target} with action ${action}.`;
 }
 
+function readerFallback(names: readonly string[]): string | undefined {
+  if (names.includes('list')) return 'list';
+  if (names.includes('get')) return 'get';
+  return undefined;
+}
+
+function actionField(
+  names: readonly string[],
+  choices: z.ZodType,
+  readerDefault: string | undefined,
+  onError: (issue: { input: unknown }) => string,
+): z.ZodType {
+  if (names.length === 1) return z.enum(names as [string], { error: onError }).default(names[0]);
+  const described = 'What to do. The description lists every action with the fields it takes.';
+  if (readerDefault === undefined) return choices.describe(described);
+  return choices.optional().describe(`${described} Defaults to ${readerDefault} when omitted.`);
+}
+
 export function actionShape(specs: ActionSpecs, routing: ActionRouting = {}): ActionShape {
   const names = Object.keys(specs);
   if (names.length === 0) throw new Error('an action tool needs at least one action');
   const moved = movedTargets(routing.movedActions);
   const onError = (issue: { input: unknown }): string => unknownActionMessage(routing.tool, issue.input, names, moved);
-  const readerDefault = names.includes('list') ? 'list' : names.includes('get') ? 'get' : undefined;
+  const readerDefault = readerFallback(names);
   const choices = z.enum(names as [string, ...string[]], { error: onError });
-  const action = names.length === 1
-    ? z.enum(names as [string], { error: onError }).default(names[0])
-    : readerDefault === undefined
-      ? choices.describe('What to do. The description lists every action with the fields it takes.')
-      : choices
-          .optional()
-          .describe(`What to do. The description lists every action with the fields it takes. Defaults to ${readerDefault} when omitted.`);
-  const shape: ActionShape = { [ACTION_FIELD]: action };
+  const shape: ActionShape = { [ACTION_FIELD]: actionField(names, choices, readerDefault, onError) };
+  mergeFieldSchemas(specs, shape);
+  return shape;
+}
+
+function noteOf(first: z.ZodType, other: z.ZodType): string {
+  if (other.description !== undefined && other.description !== first.description) return other.description;
+  return constraintNote(first, other);
+}
+
+function collectNote(
+  firstOf: Map<string, z.ZodType>,
+  notes: Map<string, string[]>,
+  name: string,
+  field: string,
+  schema: z.ZodType,
+): void {
+  const first = firstOf.get(field);
+  if (first === undefined) {
+    firstOf.set(field, schema);
+    return;
+  }
+  if (constraintsOf(first) === constraintsOf(schema)) return;
+  const note = noteOf(first, schema);
+  if (note === '') return;
+  notes.set(field, [...(notes.get(field) ?? []), `[${name}: ${note}]`]);
+}
+
+function mergeFieldSchemas(specs: ActionSpecs, shape: ActionShape): void {
   const firstOf = new Map<string, z.ZodType>();
   const notes = new Map<string, string[]>();
   for (const [name, spec] of Object.entries(specs)) {
     for (const [field, schema] of Object.entries(spec)) {
       if (field === ACTION_FIELD) throw new Error('an action cannot declare a field named "action"');
-      const first = firstOf.get(field);
-      if (first === undefined) {
-        firstOf.set(field, schema);
-        shape[field] = advertised(schema);
-        continue;
-      }
-      if (constraintsOf(first) === constraintsOf(schema)) continue;
-      const note = schema.description !== undefined && schema.description !== first.description
-        ? schema.description
-        : constraintNote(first, schema);
-      if (note === undefined || note === '') continue;
-      const existing = notes.get(field) ?? [];
-      existing.push(`[${name}: ${note}]`);
-      notes.set(field, existing);
+      collectNote(firstOf, notes, name, field, schema);
+      if (!(field in shape)) shape[field] = advertised(schema);
     }
   }
   for (const [field, fieldNotes] of notes) {
     const description = [firstOf.get(field)?.description ?? '', ...fieldNotes].filter((part) => part !== '').join(' ');
     shape[field] = (shape[field] as z.ZodType).describe(description);
   }
-  return shape;
 }
 
 function requiredFields(spec: ActionShape): string[] {
@@ -192,11 +202,6 @@ function fieldsLine(action: string, spec: ActionShape): string {
   return `Fields of ${action}: ${clauses.length === 0 ? 'none' : clauses.join('; ')}.`;
 }
 
-/**
- * The line that tells a reader what each action needs. A field can be optional on its own and still
- * be required by a rule no single field can express ("a title or a first comment"); `requirements`
- * states that case, so the line says what the call really needs instead of what the schema alone knows.
- */
 export function actionDescription(base: string, specs: ActionSpecs, requirements: Readonly<Record<string, string>> = {}): string {
   const lines = Object.entries(specs).map(([action, spec]) => {
     const stated = requirements[action];
@@ -211,7 +216,6 @@ function errorResponse(message: string): McpToolResponse {
   return { content: [{ type: 'text', text: message }], isError: true };
 }
 
-/** The field an action takes under another name, or undefined when the key is not a synonym of one of its fields. */
 function synonymOf(key: string, spec: ActionShape, groups: readonly (readonly string[])[]): string | undefined {
   for (const group of groups) {
     if (!group.includes(key)) continue;
@@ -270,11 +274,7 @@ export function byAction<TSpecs extends ActionSpecs>(
   );
   const moved = movedTargets(options.movedActions);
   const sole = declared.length === 1 ? declared[0] : undefined;
-  /**
-   * A caller that opens a read tool should not spend its first turn learning that `action` is a
-   * required field: when it is omitted, list wins, then get, then the only action there is.
-   */
-  const fallbackAction = declared.includes('list') ? 'list' : declared.includes('get') ? 'get' : sole;
+  const fallbackAction = readerFallback(declared) ?? sole;
   const ownersOf = new Map<string, string[]>();
   for (const [action, spec] of Object.entries(specs)) {
     for (const field of Object.keys(spec)) ownersOf.set(field, [...(ownersOf.get(field) ?? []), action]);
@@ -303,10 +303,6 @@ export function byAction<TSpecs extends ActionSpecs>(
   };
 }
 
-/**
- * Registers one action tool: a flat, advertised shape that keeps every key the caller sent,
- * and a handler that accepts only the fields of the chosen action.
- */
 export function registerActionTool<TSpecs extends ActionSpecs>(
   server: McpServer,
   tool: string,

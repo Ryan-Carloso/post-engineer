@@ -24,10 +24,6 @@ const { default: pkg } = await import('../package.json', { with: { type: 'json' 
 export { PostEngineerClient };
 export { handleMcpWebRequest } from './http-web.js';
 
-/**
- * Builds the server without any network call: a client that cannot reach the API
- * still gets `initialize` and `tools/list` at once.
- */
 export function createPostEngineerMcpServer(
   client?: PostEngineerClient,
   transport: McpTransportKind = 'stdio',

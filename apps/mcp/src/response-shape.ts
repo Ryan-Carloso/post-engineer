@@ -1,24 +1,15 @@
-/**
- * The API speaks snake_case and the tools speak camelCase. A listing is where the
- * two meet, so every listing goes through here: the agent reads the same key it
- * will send back, instead of translating `slot_at` into `publishAt` by hand.
- */
-
-/** Deep-copies a payload, turning every `snake_case` key into `camelCase`. */
 export function camelizeKeys<T>(value: T): T {
   if (Array.isArray(value)) return value.map((entry) => camelizeKeys(entry)) as unknown as T;
   if (value === null || typeof value !== 'object' || value instanceof Date) return value;
   const source = value as Record<string, unknown>;
   const out: Record<string, unknown> = {};
   for (const [key, entry] of Object.entries(source)) {
-    // A payload from JSON can carry an own "__proto__"; assigning it would replace the prototype.
     if (key === '__proto__') continue;
     out[key.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())] = camelizeKeys(entry);
   }
   return out as T;
 }
 
-/** Renames `id` to the name the tools use for it, keeping the rest of the object. */
 function withIdNamed<TRest extends Record<string, unknown>>(
   entry: TRest & { id?: unknown },
   name: string,
@@ -27,10 +18,8 @@ function withIdNamed<TRest extends Record<string, unknown>>(
   return id === undefined ? { ...rest } : { ...rest, [name]: id };
 }
 
-/** One post row, as the posts tool names it: postId, publishAt, scheduleId. */
 export function presentPostRow<TEntry extends { id?: unknown }>(entry: TEntry): Record<string, unknown> {
   const row = withIdNamed(camelizeKeys(entry) as Record<string, unknown> & { id?: unknown }, 'postId');
-  // The API column is slot_at; the tool names the time it will publish.
   if ('slotAt' in row) {
     const { slotAt, ...rest } = row;
     return { ...rest, publishAt: slotAt };
@@ -38,7 +27,6 @@ export function presentPostRow<TEntry extends { id?: unknown }>(entry: TEntry): 
   return row;
 }
 
-/** The whole posts listing, with the same field names the actions take. */
 export function presentPostList<TPayload extends { upcoming?: unknown; recent?: unknown }>(payload: TPayload): TPayload {
   const listing = camelizeKeys(payload) as Record<string, unknown>;
   const row = (entry: unknown) =>
@@ -50,7 +38,6 @@ export function presentPostList<TPayload extends { upcoming?: unknown; recent?: 
   return listing as TPayload;
 }
 
-/** The account ids of a schedule arrive as one array per network; this lists them as one shape. */
 const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])[] = [
   ['youtube', 'youtubeAccountIds'],
   ['instagram', 'instagramAccountIds'],
@@ -65,7 +52,6 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['telegram', 'telegramAccountIds'],
 ];
 
-/** One schedule, with its slots named scheduleId and postId, and one accounts list instead of eleven arrays. */
 export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
   schedule: TSchedule,
 ): Record<string, unknown> {
@@ -86,7 +72,6 @@ export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknow
   return entry;
 }
 
-/** The schedules listing, keyed the way the schedule actions are. */
 export function presentScheduleList<TPayload extends { schedules?: unknown }>(payload: TPayload): TPayload {
   const listing = camelizeKeys(payload) as Record<string, unknown>;
   if (Array.isArray(listing.schedules)) {
@@ -99,7 +84,6 @@ export function presentScheduleList<TPayload extends { schedules?: unknown }>(pa
   return listing as TPayload;
 }
 
-/** A window of posts: the range listing calls its rows slots, and lists them as posts with postId. */
 export function presentPostRange<TPayload extends { slots?: unknown }>(payload: TPayload): TPayload {
   const listing = camelizeKeys(payload) as Record<string, unknown>;
   if (Array.isArray(listing.slots)) {

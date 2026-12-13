@@ -1,13 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * Prints the surface a running server advertises, as JSON: every tool from `tools/list`, and how
- * each tool answers a key it does not take.
- *
- * Lives here, not in `.github/`, so it resolves the same client the server uses. The mcp-surface
- * lint spawns it and applies the rules; a person can run it to see the surface.
- */
-
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';

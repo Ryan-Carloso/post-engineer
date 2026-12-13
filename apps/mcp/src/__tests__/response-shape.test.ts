@@ -106,6 +106,6 @@ describe('presentScheduleList', () => {
   });
 
   it('passes a payload without schedules through untouched', () => {
-    expect(presentScheduleList({ success: true })).toEqual({ success: true });
+    expect(presentScheduleList({ success: true } as { schedules?: unknown })).toEqual({ success: true });
   });
 });

@@ -19,11 +19,6 @@ interface PropertySchema {
   format?: string;
 }
 
-/**
- * Whether the advertised schema takes the plain word this test probes with. A field narrowed by an
- * enum, a pattern or a format is skipped: the SDK refuses it before the handler answers, and this
- * test is about the answer.
- */
 function acceptsText(property: PropertySchema | undefined): boolean {
   return (
     property !== undefined &&
@@ -47,8 +42,8 @@ async function withSurface(run: (call: (name: string, args: Record<string, unkno
   await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
   const call = async (name: string, args: Record<string, unknown>): Promise<Answer> => {
     const result = await mcp.callTool({ name, arguments: args });
-    const block = result.content[0];
-    return { isError: result.isError === true, text: block !== undefined && block.type === 'text' ? block.text : '' };
+    const block = (result.content as Array<{ type: string; text?: string }>)[0];
+    return { isError: result.isError === true, text: block !== undefined && block.type === 'text' ? (block.text ?? '') : '' };
   };
   try {
     await run(call, (await mcp.listTools()).tools);

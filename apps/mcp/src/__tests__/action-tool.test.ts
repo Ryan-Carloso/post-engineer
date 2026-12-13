@@ -34,7 +34,6 @@ describe('actionShape', () => {
     expect(Object.keys(shape).sort()).toEqual(['action', 'id', 'limit', 'name']);
     expect(shape.action.safeParse('list').success).toBe(true);
     expect(shape.action.safeParse('nope').success).toBe(false);
-    // This shape has a list action, so omitting action opens the listing instead of failing.
     expect(shape.action.safeParse(undefined).success).toBe(true);
     for (const field of ['id', 'limit', 'name']) expect(shape[field].safeParse(undefined).success).toBe(true);
   });
@@ -54,7 +53,6 @@ describe('actionShape', () => {
     await client.connect(b);
     const { tools } = await client.listTools();
     expect(Object.keys((tools[0].inputSchema.properties ?? {}) as object).sort()).toEqual(['action', 'id', 'limit', 'name']);
-    // The tool has a list action, so action is optional and list is the default.
     expect(tools[0].inputSchema.required ?? []).toEqual([]);
     expect(String((tools[0].inputSchema.properties as Record<string, { description?: string }>).action?.description)).toContain('Defaults to list');
   });
@@ -228,7 +226,8 @@ describe('registerActionTool', () => {
 
   const answer = async (client: Client, args: Record<string, unknown>): Promise<{ isError: boolean; text: string }> => {
     const result = await client.callTool({ name: 'under_test', arguments: args });
-    return { isError: result.isError === true, text: (result.content[0] as { text: string }).text };
+    const blocks = result.content as Array<{ text: string }>;
+    return { isError: result.isError === true, text: blocks[0]!.text };
   };
 
   it('refuses a key that no action knows instead of dropping it, and says what the action takes', async () => {

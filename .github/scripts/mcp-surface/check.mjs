@@ -1,14 +1,5 @@
 #!/usr/bin/env node
 
-/**
- * The MCP tool surface contract, checked against the `tools/list` the server really returns.
- *
- * The published tools are the product's whole interface for an agent: a wrong annotation, a key
- * that is silently dropped, or a description that names an action the tool no longer has all end
- * up as a user whose agent does the wrong thing without any error. This gate reads the surface a
- * running server advertises and refuses those shapes, plus a byte budget that only goes down.
- */
-
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,22 +10,17 @@ export const SERVER_ENTRY = 'apps/mcp/dist/index.js';
 export const PROBE_SCRIPT = 'scripts/surface-probe.mjs';
 export const README_PATH = 'apps/mcp/README.md';
 
-/** Fields that mean the same thing under another name: a tool advertises at most one of each group. */
 export const SYNONYM_GROUPS = [
   ['persona', 'personaId'],
   ['accounts', 'accountIds'],
 ];
 
-/** Write tools whose name is the verb itself, so they carry no `_write` suffix. */
 export const VERB_NAMED_WRITE_TOOLS = ['publish_video'];
 
-/** A tool description shorter than this teaches nothing about when to call the tool. */
 export const MIN_DESCRIPTION_LENGTH = 60;
 
-/** The line every multi-action tool description ends with, listing the fields of each action. */
 export const REQUIRED_FIELDS_HEADING = 'Actions and their required fields:';
 
-/** Every hint a tool must state, so nothing about the call is left to be discovered by trying. */
 export const HINTS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
 
 export function writesByName(name, verbNamed = VERB_NAMED_WRITE_TOOLS) {
@@ -65,10 +51,6 @@ export function parseBaseline(data) {
   return { problems, baseline: data };
 }
 
-/**
- * Every way the advertised surface breaks the contract. Pure: it reads the tools a server listed
- * and the baseline, nothing else, so the rules are testable without starting a server.
- */
 export function inspect(tools, baseline, options = {}) {
   const verbNamed = options.verbNamedWriteTools ?? baseline.verbNamedWriteTools ?? VERB_NAMED_WRITE_TOOLS;
   const minDescription = options.minDescriptionLength ?? MIN_DESCRIPTION_LENGTH;
@@ -155,10 +137,6 @@ export function inspect(tools, baseline, options = {}) {
   return violations;
 }
 
-/**
- * The README table is the human-facing copy of the surface: a tool it does not list, or an action it
- * lists that the tool does not take, sends a reader to a call that fails. Read from the real surface.
- */
 export function docsViolations(tools, readme) {
   const violations = [];
   const lines = readme.split('\n');
@@ -193,7 +171,6 @@ export function docsViolations(tools, readme) {
   return violations;
 }
 
-/** The action names a pointer lists: "a", "a or b", "a, b or c". */
 function actionsIn(listText) {
   return listText
     .split(/,|\bor\b|\band\b/g)
@@ -201,11 +178,6 @@ function actionsIn(listText) {
     .filter((part) => /^[a-z][a-z0-9_]*$/.test(part));
 }
 
-/**
- * Every pointer in a description must land somewhere real, and must be written so it can be checked.
- * A bare `<tool> <action>` reads the same but hides which action belongs to which tool: "scripts list,
- * create or next" sent readers to actions scripts no longer had, and nothing caught it.
- */
 export function pointerViolations(text, field, known) {
   const violations = [];
   for (const match of text.matchAll(/([a-z][a-z0-9_]*) \(action: ([^)]*)\)/g)) {
@@ -232,10 +204,6 @@ export function pointerViolations(text, field, known) {
   return violations;
 }
 
-/**
- * The required-fields line is what a reader plans the call with. Compare it with the manifest the
- * server builds its validation from, so a field the handler refuses can never be missing from it.
- */
 export function requiredLineViolations(tools, manifest) {
   const violations = [];
   const byTool = new Map((manifest ?? []).map((tool) => [tool.name, tool]));
@@ -290,7 +258,6 @@ export function formatViolations(violations) {
     .join('\n');
 }
 
-/** Reads the surface a running server advertises, through the probe that lives next to the server. */
 export function readSurface(root) {
   const stdout = execFileSync(process.execPath, [PROBE_SCRIPT], {
     cwd: join(root, 'apps', 'mcp'),

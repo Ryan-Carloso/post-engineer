@@ -17,7 +17,6 @@ import {
   handleReviewScript,
 } from './tools-video-scripts.js';
 
-/** scripts (action: get) takes the id; publish_video calls the same thing scriptId. */
 const SCRIPT_ID_SYNONYMS = ['id', 'scriptId'] as const;
 
 const SCRIPTS_READ_SPECS = {
