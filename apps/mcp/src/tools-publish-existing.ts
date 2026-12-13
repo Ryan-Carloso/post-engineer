@@ -127,7 +127,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         replayed: result.replayed,
         held: true,
         approvalRequired: true,
-        slot: result.slot,
+        slotId: result.slot.id,
+        slotAt: result.slot.slotAt,
         ...warningsJson(result),
       })
     );
@@ -135,7 +136,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
   if (result.mode === 'asap' && 'queued' in result) {
     return (
       `${resolved}Queued existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already queued)' : ''}: ` +
-      `post ${result.slot.id} is due now (status ${result.slot.status}). ` +
+      `slotId ${result.slot.id} is due now (status ${result.slot.status}). ` +
       `It publishes in the background, so nothing is live yet: poll posts (action: get, slotId: ${result.slot.id}) until its status is published or failed, and read the per-account results and links there.\n` +
       warningSentences(result) +
       JSON.stringify({
@@ -144,7 +145,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         idempotencyKey,
         status: 'queued',
         replayed: result.replayed,
-        slot: result.slot,
+        slotId: result.slot.id,
+        slotAt: result.slot.slotAt,
         ...warningsJson(result),
       })
     );
@@ -152,7 +154,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
   if (result.mode === 'asap' && 'approvalRequired' in result && result.approvalRequired === false) {
     return (
       `${resolved}This hold was already ${result.slot.status}; nothing new was posted.\n` +
-      `Slot ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
+      `slotId ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
       warningSentences(result) +
       JSON.stringify({
         success: true,
@@ -161,7 +163,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         replayed: result.replayed,
         held: false,
         approvalRequired: false,
-        slot: result.slot,
+        slotId: result.slot.id,
+        slotAt: result.slot.slotAt,
         ...warningsJson(result),
       })
     );
