@@ -5,12 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
-import { z } from 'zod';
-import {
-  PIPELINE_LABEL_MAX,
-  PipelineNodeSchema,
-  PipelineSlugSchema,
-} from '@/lib/contracts/persona-pipeline';
+import { PipelineNameSchema, PipelineNodeSchema, PipelineSlugSchema } from '@/lib/contracts/persona-pipeline';
 
 export interface PipelineCaller {
   userId: string;
@@ -83,8 +78,6 @@ export function unknownField(fields: Record<string, unknown>, allowed: readonly 
   return apiErrorResponse(400, 'body: unknown field', { route, code: ERROR_CODES.VALIDATION_FAILED, field: extra });
 }
 
-const PipelineNameSchema = z.string().trim().min(1).max(PIPELINE_LABEL_MAX);
-
 export interface PipelineTarget {
   slug: string | null;
   name: string | null;
@@ -111,7 +104,7 @@ export function parsePipelineTarget(
   if (fields.name !== undefined) {
     const parsed = PipelineNameSchema.safeParse(fields.name);
     if (!parsed.success) {
-      return apiErrorResponse(400, 'name must be 1-60 characters.', {
+      return apiErrorResponse(400, 'name must be 1-60 characters of plain text.', {
         route,
         code: ERROR_CODES.VALIDATION_FAILED,
         field: 'name',

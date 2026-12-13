@@ -147,7 +147,21 @@ insert into public.personas (id, user_id, name)
 values
   ('dddddddd-dddd-dddd-dddd-dddddddddd21', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya'),
   ('dddddddd-dddd-dddd-dddd-dddddddddd22', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd23', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nia');
+  ('dddddddd-dddd-dddd-dddd-dddddddddd23', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nia'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd24', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nina');
+
+select pg_temp.expect_value(
+  $$select version::text || ':' || slug || ':' || name || ':' || is_default::text
+    from public.save_persona_pipeline(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd24',
+      null,
+      null,
+      null,
+      pg_temp.morning_v1()->'nodes',
+      pg_temp.morning_v1()->'edges')$$,
+  '1:default:Pipeline:true',
+  'the first save of a persona without a slug creates the default pipeline the canvas reads');
 
 select pg_temp.expect_value(
   $$select version::text || ':' || slug || ':' || name || ':' || is_default::text
@@ -975,6 +989,23 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.persona_pipeline_items
     where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd22'$$,
   '0', 'deleting a pipeline row drops the items that point at it');
+
+create temp table orphan_children as
+select item.id
+from public.persona_pipeline_items as item
+where item.parent_item_id = pg_temp.parent_id();
+
+delete from public.persona_pipeline_items where id = pg_temp.parent_id();
+
+select pg_temp.expect_value(
+  $$select count(*)::text from public.persona_pipeline_items
+    where id in (select id from orphan_children)$$,
+  '3', 'deleting a parent item keeps the children it fanned out');
+
+select pg_temp.expect_value(
+  $$select count(*)::text from public.persona_pipeline_items
+    where id in (select id from orphan_children) and parent_item_id is null$$,
+  '3', 'an orphaned child loses the parent trail, never the row');
 
 delete from public.personas where id = 'dddddddd-dddd-dddd-dddd-dddddddddd21';
 

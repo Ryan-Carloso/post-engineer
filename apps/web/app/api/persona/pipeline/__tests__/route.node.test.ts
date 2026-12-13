@@ -288,6 +288,30 @@ describe('persona pipeline routes', () => {
     await expect(response.json()).resolves.toMatchObject({ code: 'PERSONA_NOT_FOUND' });
   });
 
+  it('answers with the parent item when a submit fans out', async () => {
+    const child = { ...ITEM_ROW, id: '55555555-5555-4555-8555-555555555555', parent_item_id: ITEM_ID, node_id: 'edit' };
+    setup({
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: () => ({ data: [child, { ...ITEM_ROW, status: 'done' }], error: null }),
+    });
+    const response = await submit(
+      jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, items: [{ text: 'one' }, { text: 'two' }] }),
+    );
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ item: { id: ITEM_ID, status: 'done', parentItemId: null } });
+  });
+
+  it('rejects a save whose name carries a control character', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const { rpc } = setup();
+    const response = await PUT(
+      jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, name: 'Morning\u0001 run', ...graph }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'name' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('rejects a forward cycle before saving', async () => {
     const { rpc } = setup();
     const graph = defaultPersonaPipelineGraph();

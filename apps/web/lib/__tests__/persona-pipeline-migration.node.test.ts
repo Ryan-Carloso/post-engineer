@@ -70,6 +70,7 @@ describe('supabase/migrations/113_persona-pipeline.sql', () => {
       PIPELINE_ITEM_STATUSES.map((status) => `'${status}'::text`).join(', '),
     );
     expect(items.constraints.persona_pipeline_items_pipeline_id_fkey).toContain('ON DELETE CASCADE');
+    expect(items.constraints.persona_pipeline_items_parent_item_id_fkey).toContain('ON DELETE SET NULL');
     const graphs = snapshot.tables.persona_pipelines;
     expect(graphs.rls).toBe(true);
     expect(graphs.constraints.persona_pipelines_persona_slug_version_key).toBe('UNIQUE (persona_id, slug, version)');

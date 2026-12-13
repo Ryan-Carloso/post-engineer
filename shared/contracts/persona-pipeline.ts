@@ -20,7 +20,7 @@ const PIPELINE_MAX_NODES = 24;
 const PIPELINE_MAX_EDGES = 48;
 const PIPELINE_BOT_ROLE_MAX = 40;
 const PIPELINE_TOOL_MAX = 40;
-export const PIPELINE_LABEL_MAX = 60;
+const PIPELINE_LABEL_MAX = 60;
 const PIPELINE_INSTRUCTIONS_MAX = 2000;
 const PIPELINE_ROUTINE_COUNT_MAX = 100;
 const ROUTINE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
@@ -139,6 +139,8 @@ export const PipelinePayloadListSchema = z.array(PipelinePayloadSchema).min(1).m
 export type PipelinePayload = z.infer<typeof PipelinePayloadSchema>;
 
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
+
+export const PipelineNameSchema = plainText(1, PIPELINE_LABEL_MAX);
 
 type PipelineNodeConfig = z.infer<typeof PipelineNodeConfigSchema>;
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
@@ -426,7 +428,7 @@ export const savePersonaPipeline = defineEndpoint({
   body: z.strictObject({
     personaId: z.string().uuid(),
     pipeline: PipelineSlugSchema.optional(),
-    name: plainText(1, PIPELINE_LABEL_MAX).optional(),
+    name: PipelineNameSchema.optional(),
     isDefault: z.boolean().optional(),
     nodes: z.array(PipelineNodeSchema),
     edges: z.array(PipelineEdgeSchema),

@@ -12,7 +12,7 @@ import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
 import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
-import { PIPELINE_LABEL_MAX, PipelineEdgeSchema, PipelineNodeSchema, PipelineSlugSchema } from './contracts/persona-pipeline.js';
+import { PipelineEdgeSchema, PipelineNameSchema, PipelineNodeSchema, PipelineSlugSchema } from './contracts/persona-pipeline.js';
 import { readPersonaPipeline, writePersonaPipeline } from './client-persona-pipeline.js';
 import { CreatePersonaSchema, CreatePersonaShape, handleCreatePersona, handleLibraryCall, handleListPersonas } from './tools.js';
 import type { McpToolResponse } from './tools-call.js';
@@ -39,7 +39,7 @@ const PERSONAS_SPECS = {
   set_pipeline: {
     persona: PERSONA_REF,
     pipeline: PIPELINE_FIELD,
-    name: z.string().trim().min(1).max(PIPELINE_LABEL_MAX).optional().describe('Name shown for this pipeline.'),
+    name: PipelineNameSchema.optional().describe('Name shown for this pipeline.'),
     isDefault: z.boolean().optional().describe('Make this the pipeline used when no slug is given.'),
     nodes: z
       .array(PipelineNodeSchema)

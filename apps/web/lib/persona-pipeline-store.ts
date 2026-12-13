@@ -328,6 +328,12 @@ export async function claimItem(
   return oneItem(route, result.data, result.error, 'null');
 }
 
+function submittedRow(data: unknown, itemId: string): unknown {
+  if (!Array.isArray(data)) return data;
+  const parent = data.find((row) => isRecord(row) && row.id === itemId);
+  return parent === undefined ? data : [parent];
+}
+
 export async function submitItems(
   caller: PipelineCaller,
   itemId: string,
@@ -343,7 +349,7 @@ export async function submitItems(
     p_items: items,
     p_now: now,
   });
-  return oneItem(route, result.data, result.error, 'missing');
+  return oneItem(route, submittedRow(result.data, itemId), result.error, 'missing');
 }
 
 export async function rejectItem(caller: PipelineCaller, itemId: string, comment: string, now: string, route: string): Promise<NextResponse> {
