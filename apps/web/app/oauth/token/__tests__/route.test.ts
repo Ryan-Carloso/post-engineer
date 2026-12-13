@@ -135,6 +135,14 @@ describe('POST /oauth/token', () => {
     }
   });
 
+  it('logs the rejection reason for a malformed exchange', async () => {
+    const response = await POST(form({ grant_type: 'authorization_code' }));
+    expect(response.status).toBe(400);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith('[oauth/token] rejected', {
+      reason: expect.stringContaining('required'),
+    });
+  });
+
   it('exchanges a code+PKCE for access and refresh tokens', async () => {
     const response = await POST(
       form({
