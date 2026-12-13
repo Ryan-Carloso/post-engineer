@@ -27,7 +27,7 @@ vi.mock('@/lib/api-slot-dispatch', () => ({
   useSlotDispatchRetryMutation: vi.fn(() => retryState),
 }));
 
-import { DispatchNotice, NativeYouTubeScheduleNotice } from '../dispatch-notice';
+import { DispatchNotice, NativeYouTubeScheduleNotice, SlotDispatchNotice, detailStatusView } from '../dispatch-notice';
 import { useSlotDispatchRetryMutation } from '@/lib/api-slot-dispatch';
 
 describe('DispatchNotice', () => {
@@ -74,10 +74,52 @@ describe('DispatchNotice', () => {
   });
 });
 
-describe('NativeYouTubeScheduleNotice', () => {
-  it('says the video is scheduled on YouTube for the local time', () => {
-    render(<NativeYouTubeScheduleNotice publishAt="2026-12-15T15:00:00.000Z" timezone="America/Sao_Paulo" locale="pt" />);
-    expect(screen.getByTestId('native-youtube-schedule')).toHaveTextContent('posts.nativeScheduled');
+describe('the YouTube schedule notice and the missing-alarm banner', () => {
+  beforeEach(() => {
+    mockT.mockImplementation((key: string, vars?: Record<string, string>) => {
+      if (vars === undefined) return key;
+      return `${key}|${vars.network}|${vars.time}`;
+    });
+  });
+
+  it('says the video is scheduled on YouTube for the local time and hides the missing-alarm banner', () => {
+    render(
+      <SlotDispatchNotice
+        slotId="slot-1"
+        dispatch={{ scheduled: true, nativeYouTubeAt: '2026-12-15T15:00:00.000Z' }}
+        timezone="America/Sao_Paulo"
+        locale="pt"
+      />,
+    );
+    expect(screen.getByTestId('native-youtube-schedule')).toHaveTextContent('posts.nativeScheduled|YouTube|15 de dez. de 2026, 12:00');
     expect(screen.queryByTestId('dispatch-notice')).not.toBeInTheDocument();
+  });
+
+  it('shows the missing-alarm banner only when nothing is scheduled', () => {
+    const { rerender } = render(
+      <SlotDispatchNotice slotId="slot-1" dispatch={{ scheduled: false, nativeYouTubeAt: null }} timezone="UTC" locale="en" />,
+    );
+    expect(screen.getByTestId('dispatch-notice')).toBeInTheDocument();
+    expect(screen.queryByTestId('native-youtube-schedule')).not.toBeInTheDocument();
+
+    rerender(<SlotDispatchNotice slotId="slot-1" dispatch={{ scheduled: true, nativeYouTubeAt: null }} timezone="UTC" locale="en" />);
+    expect(screen.queryByTestId('dispatch-notice')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('native-youtube-schedule')).not.toBeInTheDocument();
+  });
+
+  it('uses the YouTube sentence as the status when a native time is known', () => {
+    const scheduled = detailStatusView('publishing', '2026-12-15T15:00:00.000Z', 'America/Sao_Paulo', true, 'pt', mockT);
+    expect(scheduled.label).toBe('posts.nativeScheduled|YouTube|15 de dez. de 2026, 12:00');
+    expect(scheduled.style).toContain('bg-warning-soft');
+    const publishing = detailStatusView('publishing', null, 'America/Sao_Paulo', true, 'pt', mockT);
+    expect(publishing.label).toBe('posts.statusPublishing');
+  });
+});
+
+describe('NativeYouTubeScheduleNotice', () => {
+  it('renders the scheduled sentence on its own', () => {
+    mockT.mockImplementation((key: string) => key);
+    render(<NativeYouTubeScheduleNotice publishAt="2026-12-15T15:00:00.000Z" timezone="UTC" locale="en" />);
+    expect(screen.getByTestId('native-youtube-schedule')).toHaveTextContent('posts.nativeScheduled');
   });
 });

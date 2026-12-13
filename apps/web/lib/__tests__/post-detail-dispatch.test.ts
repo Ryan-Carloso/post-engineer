@@ -4,9 +4,13 @@ import { nativeYouTubePublishAt, slotDispatchState } from '../post-detail-dispat
 const NONE = { scheduled: false, nativeYouTubeAt: null };
 
 describe('slotDispatchState', () => {
-  it('shows a ready slot with no next event as not scheduled', () => {
+  it('shows a ready slot whose alarm was never confirmed as not scheduled', () => {
     expect(slotDispatchState({ status: 'ready', dispatchSetAt: null }, true)).toEqual(NONE);
-    expect(slotDispatchState({ status: 'ready', dispatchSetAt: undefined, dispatchAt: null }, true)).toEqual(NONE);
+    expect(slotDispatchState({
+      status: 'ready',
+      dispatchSetAt: null,
+      dispatchAt: '2026-12-15T15:00:00.000Z',
+    }, true)).toEqual(NONE);
   });
 
   it('shows a ready slot whose alarm was confirmed as scheduled', () => {

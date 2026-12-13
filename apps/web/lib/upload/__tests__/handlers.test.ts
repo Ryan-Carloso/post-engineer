@@ -967,7 +967,7 @@ describe('first comment on YouTube and Instagram', () => {
     expect(response.success && response.results[0].warnings).toBeUndefined();
   });
 
-  it('YouTube: still comments immediately when a private video is uploaded at its slot time', async () => {
+  it('YouTube: still comments immediately when the chosen privacy is private', async () => {
     vi.mocked(postYouTubeFirstComment).mockClear().mockResolvedValue('thread-1');
     await withAccessToken('ya29.tok');
     const publishAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();

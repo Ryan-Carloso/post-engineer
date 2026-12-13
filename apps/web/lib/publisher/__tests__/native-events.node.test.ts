@@ -318,4 +318,24 @@ describe('the confirm check after a native publish', () => {
     expect(events.map(([name]) => name)).toEqual(['video_native_confirmed', 'video_native_comment_failed', 'video_published']);
     expect(events[1]?.[1]).toMatchObject({ code: 'FIRST_COMMENT_FAILED', videoId: 'vid-1' });
   });
+
+  it('records the comment failure when the network has no way to post it', async () => {
+    const events: string[] = [];
+    const { deps, store, slot } = build({
+      now: CONFIRM_FIRE,
+      outcomes: [scheduled({ nextEventAt: CONFIRM_AT, pendingFirstComment: 'Link in bio', firstCommentState: 'pending' })],
+    });
+    deps.track = (event) => {
+      events.push(event);
+    };
+
+    await publishSlot(deps, slot);
+
+    expect(lastOutcomes(store)[0]).toMatchObject({
+      status: 'published',
+      firstCommentState: 'failed',
+      warnings: ['FIRST_COMMENT_FAILED'],
+    });
+    expect(events).toEqual(['video_native_confirmed', 'video_native_comment_failed', 'video_published']);
+  });
 });

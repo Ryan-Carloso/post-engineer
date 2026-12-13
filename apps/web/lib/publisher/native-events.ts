@@ -172,6 +172,15 @@ function addWarning(outcome: AccountOutcome, code: string): void {
   if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
+function failDeferredComment(outcome: ScheduledOutcome, input: NativeEventsInput, code: FirstCommentWarningCode): void {
+  outcome.firstCommentState = 'failed';
+  addWarning(outcome, code);
+  input.track?.('video_native_comment_failed', {
+    ...nativeHandoffProperties(input.slot, outcome, outcome.native.remoteUrl ?? null),
+    code,
+  });
+}
+
 async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
   if (outcome.native.network !== 'youtube') return;
   const text = outcome.pendingFirstComment;
@@ -180,8 +189,7 @@ async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: Nativ
   const target = targetOf(outcome, input.slot);
   const postComment = input.deps.adapter(outcome.native.network).postComment;
   if (target === null || postComment === undefined) {
-    outcome.firstCommentState = 'failed';
-    addWarning(outcome, 'FIRST_COMMENT_FAILED');
+    failDeferredComment(outcome, input, 'FIRST_COMMENT_FAILED');
     return;
   }
   const comment = await attemptFirstComment({ provider: 'youtube', accountId: outcome.accountId, text }, async (body) => {
@@ -190,12 +198,7 @@ async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: Nativ
   });
   const warning = comment.warnings?.[0];
   if (warning !== undefined) {
-    outcome.firstCommentState = 'failed';
-    addWarning(outcome, warning);
-    input.track?.('video_native_comment_failed', {
-      ...nativeHandoffProperties(input.slot, outcome, outcome.native.remoteUrl ?? null),
-      code: warning satisfies FirstCommentWarningCode,
-    });
+    failDeferredComment(outcome, input, warning);
     return;
   }
   outcome.firstCommentState = 'posted';

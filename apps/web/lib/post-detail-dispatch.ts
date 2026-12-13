@@ -34,10 +34,10 @@ export function slotDispatchState(
 ): SlotDispatch | undefined {
   if (!wakeup || !ALARMED_STATUSES.includes(row.status)) return undefined;
   const nativeYouTubeAt = typeof row.nativeYouTubeAt === 'string' && row.nativeYouTubeAt !== '' ? row.nativeYouTubeAt : null;
-  const hasNextEvent = typeof row.dispatchAt === 'string' && row.dispatchAt !== '';
+  const midClaim = row.status === 'publishing' && typeof row.dispatchAt === 'string' && row.dispatchAt !== '';
   const alarmConfirmed = typeof row.dispatchSetAt === 'string';
   return {
-    scheduled: nativeYouTubeAt !== null || hasNextEvent || alarmConfirmed,
+    scheduled: nativeYouTubeAt !== null || midClaim || alarmConfirmed,
     nativeYouTubeAt,
   };
 }
