@@ -7,6 +7,7 @@ import {
   GetYouTubeRetentionCurveSchema,
   handleGetPost,
   handleGetPostMetrics,
+  handleListPosts,
   handleGetYouTubeRetentionCurve,
 } from '../tools-posts.js';
 import { createPostEngineerMcpServer } from '../index.js';
@@ -377,5 +378,76 @@ describe('registered posts and insights tools', () => {
     const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));
     expect(limited.rows).toHaveLength(2);
     expect(limited.rowsTotal).toBe(3);
+  });
+});
+
+describe('posts (action: list) names the persona and filters by it', () => {
+  const row = (id: string, scheduleId: string) => ({
+    id,
+    slot_at: '2026-12-20T10:00:00.000Z',
+    schedule_id: scheduleId,
+    status: 'pending',
+    pipeline_status: null,
+    title: 't',
+    description: null,
+    error: null,
+    published_at: null,
+    postUrl: null,
+    media: null,
+    userNotices: [],
+    providerFailures: [],
+  });
+
+  function listClient(): PostEngineerClient {
+    return {
+      listPosts: vi.fn().mockResolvedValue({
+        success: true,
+        upcoming: [row('slot-1', 'sch-1')],
+        recent: [row('slot-2', 'sch-2')],
+        hasAnyPost: true,
+        awaitingCount: 1,
+      }),
+      listSchedules: vi.fn().mockResolvedValue({
+        success: true,
+        schedules: [
+          { id: 'sch-1', persona_id: 'per-1' },
+          { id: 'sch-2', persona_id: 'per-2' },
+        ],
+      }),
+      listPersonas: vi.fn().mockResolvedValue({
+        authenticated: true,
+        personas: [
+          { id: 'per-1', name: 'Ana' },
+          { id: 'per-2', name: 'Bia' },
+        ],
+      }),
+      getHeaders: vi.fn().mockReturnValue(HEADERS),
+    } as unknown as PostEngineerClient;
+  }
+
+  it('puts the persona on every row, so the answer explains itself', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list' })));
+    expect(listed.upcoming[0]).toMatchObject({ slotId: 'slot-1', scheduleId: 'sch-1', persona: 'Ana', personaId: 'per-1' });
+    expect(listed.recent[0]).toMatchObject({ slotId: 'slot-2', persona: 'Bia', personaId: 'per-2' });
+  });
+
+  it('keeps only that persona when the filter is given by name, ignoring case', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'ana' })));
+    expect(listed.upcoming).toHaveLength(1);
+    expect(listed.recent).toHaveLength(0);
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1 });
+  });
+
+  it('accepts the persona id too', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'per-2' })));
+    expect(listed.upcoming).toHaveLength(0);
+    expect(listed.recent).toHaveLength(1);
+  });
+
+  it('fails with the names it knows when the persona does not exist', async () => {
+    const result = await handleListPosts(listClient(), { action: 'list', persona: 'Zoe' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('unknown persona "Zoe"');
+    expect(textOf(result)).toContain('Ana, Bia');
   });
 });

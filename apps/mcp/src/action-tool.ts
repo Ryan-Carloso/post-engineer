@@ -125,6 +125,9 @@ function movedTargets(movedActions: MovedActions | undefined): Map<string, strin
 }
 
 function unknownActionMessage(tool: string | undefined, action: unknown, declared: readonly string[], moved: ReadonlyMap<string, string>): string {
+  if (action === undefined || action === null) {
+    return `action is required. Actions of ${tool ?? 'this tool'}: ${declared.join(', ')}. Start with ${declared[0]}.`;
+  }
   const shown = typeof action === 'string' ? `"${action}"` : JSON.stringify(action) ?? 'none';
   const target = typeof action === 'string' ? moved.get(action) : undefined;
   if (target === undefined) return `Unknown action ${shown}. Actions of ${tool ?? 'this tool'}: ${declared.join(', ')}.`;

@@ -45,6 +45,7 @@ export class RecipeSession {
   private recipesListed = false;
   private lastRecipeFetched: string | null = null;
   private lastNudge: RecipeNudgeSurface | null = null;
+  private nudgeShown = false;
 
   constructor(readonly transport: McpTransportKind) {}
 
@@ -54,6 +55,12 @@ export class RecipeSession {
 
   recordNudgeShown(surface: RecipeNudgeSurface): void {
     this.lastNudge = surface;
+    this.nudgeShown = true;
+  }
+
+  /** True once the nudge has been shown: a long session pays for it one time, not on every call. */
+  nudgeAlreadyShown(): boolean {
+    return this.nudgeShown;
   }
 
   recordRecipesListed(): void {
@@ -92,7 +99,7 @@ export function withRecipeNudge<TArgs>(
 ): (args: TArgs) => Promise<McpToolResponse> {
   return async (args: TArgs): Promise<McpToolResponse> => {
     const response = await session.run(undefined, () => handler(args));
-    if (response.isError === true || session.knowsRecipes()) {
+    if (response.isError === true || session.knowsRecipes() || session.nudgeAlreadyShown()) {
       return response;
     }
     session.recordNudgeShown(surface);

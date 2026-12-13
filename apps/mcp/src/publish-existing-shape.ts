@@ -26,15 +26,15 @@ export const PublishExistingShape = {
     .optional()
     .describe("Accounts to publish to, each an account name or id from accounts (action: list); the network is read from the account, so one call can reach several networks. Omit to use the persona's bound publishing accounts."),
   title: z
-    .string()
+    .string({ error: 'title is required: the post title every network shows' })
     .min(1, 'title is required')
     .max(100, 'title must be at most 100 characters')
     .describe('The title (YouTube, Rumble, Fanvue, Pinterest show it; required for every post).'),
   description: z
-    .string()
+    .string({ error: 'description is required: the post text. It is also the caption; caption only overrides the caption networks' })
     .min(1, 'description is required')
     .max(5000, 'description must be at most 5000 characters')
-    .describe('The post text: the video description, and the caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak.'),
+    .describe('The post text: the video description, and the caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak. Required; caption only overrides the caption networks.'),
   caption: z
     .string()
     .min(1)

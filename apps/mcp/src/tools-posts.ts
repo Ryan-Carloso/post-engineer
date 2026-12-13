@@ -179,17 +179,78 @@ export async function handleGetYouTubeRetentionCurve(
   return handleLibraryCall(() => getYouTubeRetentionCurve(client, args), 'getting YouTube retention curve');
 }
 
+type PostRow = Record<string, unknown>;
+
+/** Who owns each schedule, so a post row can name its persona instead of only its scheduleId. */
+async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, { personaId?: string; persona?: string }>> {
+  const owners = new Map<string, { personaId?: string; persona?: string }>();
+  try {
+    const [schedules, personas] = await Promise.all([client.listSchedules(), client.listPersonas()]);
+    const names = new Map(personas.personas.map((persona) => [persona.id, persona.name]));
+    for (const schedule of schedules.schedules) {
+      const personaId = schedule.persona_id ?? undefined;
+      owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : names.get(personaId) });
+    }
+  } catch {
+    // A listing that cannot read the schedules still answers: the rows keep their scheduleId.
+  }
+  return owners;
+}
+
+function rowsOf(listing: Record<string, unknown>): PostRow[] {
+  const rows: PostRow[] = [];
+  for (const key of ['upcoming', 'recent', 'slots'] as const) {
+    const value = listing[key];
+    if (Array.isArray(value)) rows.push(...(value as PostRow[]));
+  }
+  return rows;
+}
+
 export async function handleListPosts(client: PostEngineerClient, args: unknown): Promise<McpToolResponse> {
   const parsed = ListPostsSchema.safeParse(args);
   if (!parsed.success) {
     const message = parsed.error.issues.map((issue) => issue.message).join('; ');
     return { content: [{ type: 'text', text: `Error listing posts: ${message}` }], isError: true };
   }
-  const { from, to, limit } = parsed.data;
-  if (from !== undefined && to !== undefined) {
-    return handleLibraryCall(() => listPostsInRange(client, { from, to }).then(presentPostRange), 'listing posts');
-  }
-  return handleLibraryCall(() => client.listPosts(limit).then(presentPostList), 'listing posts');
+  const { from, to, limit, persona: wanted } = parsed.data;
+  return handleLibraryCall(async () => {
+    const raw = from !== undefined && to !== undefined
+      ? await listPostsInRange(client, { from, to }).then(presentPostRange)
+      : await client.listPosts(limit).then(presentPostList);
+    const listing = raw as unknown as Record<string, unknown>;
+    const owners = await scheduleOwners(client);
+    const rows = rowsOf(listing);
+    for (const row of rows) {
+      const owner = owners.get(String(row.scheduleId));
+      if (owner === undefined) continue;
+      if (owner.personaId !== undefined) row.personaId = owner.personaId;
+      if (owner.persona !== undefined) row.persona = owner.persona;
+    }
+    if (wanted === undefined) return listing;
+    const personas = new Map<string, string>();
+    for (const owner of owners.values()) {
+      if (owner.personaId !== undefined && owner.persona !== undefined) personas.set(owner.personaId, owner.persona);
+    }
+    const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
+    if (match === undefined) {
+      throw new Error(
+        `unknown persona "${wanted}". personas (action: list) shows them: ${[...personas].map(([, name]) => name).join(', ') || 'none yet'}.`,
+      );
+    }
+    const [personaId] = match;
+    let kept = 0;
+    for (const key of ['upcoming', 'recent', 'slots'] as const) {
+      const value = listing[key];
+      if (!Array.isArray(value)) continue;
+      const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);
+      kept += filtered.length;
+      listing[key] = filtered;
+    }
+    listing.persona = match[1];
+    listing.personaId = personaId;
+    listing.rowsTotal = kept;
+    return listing;
+  }, 'listing posts');
 }
 
 export async function handleGetLast24hMetrics(

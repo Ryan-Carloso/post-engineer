@@ -17,6 +17,9 @@ import {
   handleReviewScript,
 } from './tools-video-scripts.js';
 
+/** scripts (action: get) takes the id; publish_video calls the same thing scriptId. */
+const SCRIPT_ID_SYNONYMS = ['id', 'scriptId'] as const;
+
 const SCRIPTS_READ_SPECS = {
   list: ListScriptsShape,
   get: GetScriptShape,
@@ -43,7 +46,7 @@ export function registerScriptTools(server: McpServer, client: PostEngineerClien
       list: (args) => handleListScripts(client, args),
       get: (args) => handleGetScript(client, args),
     },
-    { movedActions: movedTo('scripts_write', SCRIPTS_WRITE_SPECS) },
+    { movedActions: movedTo('scripts_write', SCRIPTS_WRITE_SPECS), synonyms: [SCRIPT_ID_SYNONYMS] },
   );
 
   registerActionTool(

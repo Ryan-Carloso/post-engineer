@@ -9,6 +9,11 @@ const isoInstant = (what: string) =>
   z.string().regex(ISO_INSTANT, `${what} must be an ISO-8601 timestamp with a UTC offset, e.g. 2026-11-01T00:00:00-03:00.`);
 
 export const ListPostsShape = {
+  persona: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Only the posts of this persona, by name or id (personas (action: list) shows both). Every row also names its own persona, so the answer explains itself without this filter.'),
   limit: z.number().int().min(1).max(500).default(20).describe('Max number of upcoming and past posts to return (each list). Default 20, max 500. Ignored when from/to are given.'),
   from: isoInstant('from').optional().describe('Range mode (with to): start of the window, inclusive. Returns every post of any status with slot_at in [from, to) as a single slots list, plus truncated=true when the cap was hit. At most 62 days.'),
   to: isoInstant('to').optional().describe('Range mode (with from): end of the window, exclusive.'),
