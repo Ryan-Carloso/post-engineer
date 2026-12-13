@@ -135,24 +135,30 @@ interface StoredPipeline {
   is_default: unknown;
 }
 
+const PIPELINE_COLUMNS = 'version, nodes, edges, slug, name, is_default';
+
+function pipelineQuery(caller: PipelineCaller, personaId: string) {
+  return createSupabaseServiceClient()
+    .from('persona_pipelines')
+    .select(PIPELINE_COLUMNS)
+    .eq('persona_id', personaId)
+    .eq('user_id', caller.userId);
+}
+
 async function loadStoredPipeline(
   caller: PipelineCaller,
   personaId: string,
   slug: string | null,
   route: string,
 ): Promise<StoredPipeline | null | NextResponse> {
-  const base = createSupabaseServiceClient()
-    .from('persona_pipelines')
-    .select('version, nodes, edges, slug, name, is_default')
-    .eq('persona_id', personaId)
-    .eq('user_id', caller.userId);
-  const scoped = slug === null ? base.eq('is_default', true) : base.eq('slug', slug);
+  const scoped =
+    slug === null ? pipelineQuery(caller, personaId).eq('is_default', true) : pipelineQuery(caller, personaId).eq('slug', slug);
   const { data, error } = await scoped.order('version', { ascending: false }).limit(1).maybeSingle();
   if (error) {
     return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: error });
   }
   if (data !== null || slug !== null) return (data as StoredPipeline | null) ?? null;
-  const fallback = await base
+  const fallback = await pipelineQuery(caller, personaId)
     .eq('slug', PIPELINE_DEFAULT_SLUG)
     .order('version', { ascending: false })
     .limit(1)

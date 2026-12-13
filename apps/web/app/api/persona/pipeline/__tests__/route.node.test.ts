@@ -60,6 +60,13 @@ interface RpcResult {
   error: { code?: string; message?: string } | null;
 }
 
+function matchingRow(data: unknown, filters: Array<[string, unknown]>): unknown {
+  if (typeof data !== 'object' || data === null) return data ?? null;
+  const row = data as Record<string, unknown>;
+  const rejected = filters.some(([column, value]) => column in row && row[column] !== value);
+  return rejected ? null : row;
+}
+
 function setup(options: {
   auth?: { isApiKey?: boolean; personaIds?: string[] | null };
   persona?: { data: unknown; error: unknown };
@@ -75,17 +82,20 @@ function setup(options: {
     if (table === 'personas') result = options.persona;
     if (table === 'persona_pipelines') result = options.pipeline;
     const resolved = result ?? { data: table === 'personas' ? { id: PERSONA_ID } : null, error: null };
+    const filters: Array<[string, unknown]> = [];
     const builder = {
       select: () => builder,
-      eq: () => builder,
+      eq: (column: string, value: unknown) => {
+        filters.push([column, value]);
+        return builder;
+      },
       order: () => builder,
       limit: () => builder,
       maybeSingle: async () => {
-        pipelineReads += table === 'persona_pipelines' ? 1 : 0;
-        if (table === 'persona_pipelines' && pipelineReads > 1 && options.pipelineFallback !== undefined) {
-          return options.pipelineFallback;
-        }
-        return resolved;
+        if (table !== 'persona_pipelines') return resolved;
+        pipelineReads += 1;
+        const candidate = pipelineReads > 1 && options.pipelineFallback !== undefined ? options.pipelineFallback : resolved;
+        return { ...candidate, data: matchingRow(candidate.data, filters) };
       },
     };
     return builder;

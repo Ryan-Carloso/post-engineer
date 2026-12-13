@@ -69,7 +69,7 @@ Nada muda no comportamento de publicar. Nada remove coluna.
 ## Ordem, deploy e rollback
 
 - Merge 1 → 2 → 3. O PR 2 só entra depois do 1 em produção; o 3 só depois do 2.
-- Cada PR é um deploy próprio: `132` é aditivo, `133` reescreve grafos (idempotente, mas irreversível sem backup), `134` apaga coluna.
+- Cada PR é um deploy próprio: `133` é aditivo, `134` reescreve grafos (idempotente, mas irreversível sem backup), `135` apaga coluna.
 - Rollback do 1 é seguro; do 2 é reler `approval_mode` (coluna ainda existe); do 3 exige restaurar a coluna e os posts.
 
 ## Regras do repo que cada PR cumpre
