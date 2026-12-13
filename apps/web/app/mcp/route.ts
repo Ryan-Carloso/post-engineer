@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createPostEngineerMcpServer, PostEngineerClient, handleMcpWebRequest } from 'post-engineer-mcp';
+import { createPostEngineerMcpServerWithCatalog, PostEngineerClient, handleMcpWebRequest } from 'post-engineer-mcp';
 import { getIssuer, getMcpResource } from '@/lib/oauth/config';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyAccessToken, type AccessTokenClaims, type OAuthKeyMaterial } from '@/lib/oauth/tokens';
@@ -100,9 +100,10 @@ async function handleMcpRequest(request: Request): Promise<Response> {
     if (subjectLimited !== null) return subjectLimited;
 
     return await handleMcpWebRequest(request, () =>
-      createPostEngineerMcpServer(
+      createPostEngineerMcpServerWithCatalog(
         new PostEngineerClient({ apiKey: token, suppressVersionHeader: true }),
         'http',
+        claims.sub,
       ),
     );
   } catch (error) {

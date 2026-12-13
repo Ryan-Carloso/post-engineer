@@ -160,6 +160,33 @@ export async function handleGetPrompt(client: PostEngineerClient, args: unknown)
   return (await fetchPromptResponse(client, args)).response;
 }
 
+export const PROMPT_CATALOG_MAX_ENTRIES = 20;
+const PROMPT_CATALOG_MAX_CHARS = 2000;
+
+export function formatPromptCatalog(
+  prompts: Array<{ slug: string; title: string; source: string; verified: boolean }>,
+): string {
+  const trusted = prompts.filter((prompt) => prompt.source === 'own' || prompt.verified === true);
+  const entries = trusted.slice(0, PROMPT_CATALOG_MAX_ENTRIES);
+  const truncationNotice = 'Catalog truncated: call prompts (action: list) for the full catalog.';
+  let text = '';
+  let truncated = trusted.length > entries.length;
+  for (const [index, prompt] of entries.entries()) {
+    const line = `${prompt.slug}: ${prompt.title}`;
+    const nextText = text.length === 0 ? line : `${text}\n${line}`;
+    const moreEntries = index < entries.length - 1 || truncated;
+    const noticeLength = moreEntries ? truncationNotice.length + 1 : 0;
+    if (nextText.length + noticeLength > PROMPT_CATALOG_MAX_CHARS) {
+      truncated = true;
+      break;
+    }
+    text = nextText;
+  }
+  if (!truncated) return text;
+  if (text.length === 0) return truncationNotice;
+  return `${text}\n${truncationNotice}`;
+}
+
 function errorResponse(action: string, message: string): McpToolResponse {
   return { content: [{ type: 'text', text: `Error ${action}: ${message}` }], isError: true };
 }
@@ -193,12 +220,18 @@ const PROMPTS_WRITE_DESCRIPTION =
   'link_personas: replaces the set of personas that use a prompt with persona names or ids; an empty list unlinks every persona. Only the prompt owner can change the list. ' +
   'To read prompts, use prompts (action: list, get, versions or personas).';
 
-export function registerPromptTools(server: McpServer, client: PostEngineerClient, transport: McpTransportKind): RecipeSession {
+export function registerPromptTools(
+  server: McpServer,
+  client: PostEngineerClient,
+  transport: McpTransportKind,
+  catalogText?: string,
+): RecipeSession {
   const session = new RecipeSession(transport);
+  const catalog = catalogText === undefined || catalogText === '' ? '' : `\nAvailable prompts:\n${catalogText}`;
   registerActionTool(
     server,
     'prompts',
-    actionDescription(PROMPTS_READ_DESCRIPTION, PROMPTS_READ_SPECS),
+    actionDescription(`${PROMPTS_READ_DESCRIPTION}${catalog}`, PROMPTS_READ_SPECS),
     PROMPTS_READ_SPECS,
     titled(READ_ONLY_LOCAL, 'Read prompts'),
     {
