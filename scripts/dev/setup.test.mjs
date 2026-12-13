@@ -300,19 +300,19 @@ describe('prerequisites', () => {
   it('names every missing tool', () => {
     assert.throws(
       () => assertPrerequisites({ nodeVersion: '18.19.0', pnpmVersion: '9.0.0', dockerOk: false, dockerError: 'Cannot connect' }),
-      (error) => error.message.includes('Node.js 20') && error.message.includes('18.19.0')
+      (error) => error.message.includes('Node.js 22') && error.message.includes('18.19.0')
         && error.message.includes('pnpm 10') && error.message.includes('9.0.0')
         && error.message.includes('Docker is required') && error.message.includes('Cannot connect'),
     );
   });
 
-  it('accepts a v-prefixed Node 20 and pnpm 10 when Docker answers', () => {
-    assert.doesNotThrow(() => assertPrerequisites({ nodeVersion: 'v20.10.0', pnpmVersion: '10.22.0', dockerOk: true }));
+  it('accepts a v-prefixed Node 22 and pnpm 10 when Docker answers', () => {
+    assert.doesNotThrow(() => assertPrerequisites({ nodeVersion: 'v22.10.0', pnpmVersion: '10.22.0', dockerOk: true }));
   });
 
   it('reports a missing pnpm binary', () => {
     assert.throws(
-      () => assertPrerequisites({ nodeVersion: '20.10.0', pnpmVersion: null, dockerOk: true }),
+      () => assertPrerequisites({ nodeVersion: '22.10.0', pnpmVersion: null, dockerOk: true }),
       /pnpm was not found/,
     );
   });
@@ -573,7 +573,7 @@ describe('runSetup', () => {
         throw new Error(file);
       },
       writePrivateFile,
-      loadPrereqs: async () => ({ nodeVersion: '20.10.0', pnpmVersion: '10.22.0', dockerOk: true }),
+      loadPrereqs: async () => ({ nodeVersion: '22.10.0', pnpmVersion: '10.22.0', dockerOk: true }),
       containerState: async () => 'missing',
       sleep: async () => {},
       s3Fetch: async () => ({ ok: true, status: 200 }),
@@ -659,7 +659,7 @@ describe('runSetup', () => {
           loadPrereqs: async () => ({ nodeVersion: '18.0.0', pnpmVersion: '10.22.0', dockerOk: true }),
           run: async () => { throw new Error('should not run'); },
         }),
-        /Node.js 20/,
+        /Node.js 22/
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

@@ -1,5 +1,5 @@
 function authCookieName(): string {
-  const supabaseUrl = Cypress.env('supabaseUrl') as string | undefined;
+  const supabaseUrl = Cypress.expose('supabaseUrl') as string | undefined;
   if (typeof supabaseUrl !== 'string' || supabaseUrl.length === 0) {
     throw new Error('CYPRESS_SUPABASE_URL is not defined');
   }

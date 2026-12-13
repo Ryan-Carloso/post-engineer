@@ -16,20 +16,6 @@
       "reason": "zod 3 has no fix (the patch lands in 4.6.6); web's own zod is 4.6.7 and this copy arrives through @atproto/api, which requires ^3.23.8. The DoS needs a caller-controlled oversized constrained collection, and the values validated here come from AT Protocol responses we fetch, not from request input. Unblocks when @atproto ships zod 4."
     },
     {
-      "ghsa": "GHSA-jmr9-qjv8-65gv",
-      "package": "extract-zip",
-      "severity": "high",
-      "scope": "dev",
-      "reason": "No fixed release exists: the package is unmaintained. Only Cypress' binary downloader uses it, on a developer machine, and it never unpacks user input. The fix path is Cypress 16, which drops the dependency; that upgrade is tracked separately because e2e is not exercised in CI."
-    },
-    {
-      "ghsa": "GHSA-7pqw-9j4j-h8q3",
-      "package": "extract-zip",
-      "severity": "high",
-      "scope": "dev",
-      "reason": "Same unmaintained package and same Cypress-only, developer-machine path as GHSA-jmr9-qjv8-65gv; no fixed release exists. Unblocks with Cypress 16, which no longer depends on extract-zip."
-    },
-    {
       "ghsa": "GHSA-g3hv-75wg-m249",
       "package": "minimatch",
       "severity": "moderate",
