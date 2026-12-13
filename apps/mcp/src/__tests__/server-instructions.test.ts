@@ -123,6 +123,7 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
   it('says that generation is gone and that beta seats gate publishing', () => {
     expect(SERVER_INSTRUCTIONS).toContain('It does not generate video');
     expect(SERVER_INSTRUCTIONS).toContain('BETA_ACCESS_REQUIRED');
+    expect(SERVER_INSTRUCTIONS).toContain('the first 30 accounts are admitted at signup');
   });
 
   describe('prompt test flow', () => {
