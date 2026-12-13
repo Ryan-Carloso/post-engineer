@@ -70,6 +70,13 @@ export const RESUMABLE_UPLOAD_PROVIDERS = ['youtube', 'linkedin', '3speak'] as c
 export const COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const satisfies readonly SocialProvider[];
 export type CommentProvider = (typeof COMMENT_PROVIDERS)[number];
 
+/** Networks where the bot can actually post a first comment: a Telegram channel cannot, so it is excluded. */
+export const FIRST_COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook'] as const;
+
+export function postsFirstComment(provider: string): boolean {
+  return (FIRST_COMMENT_PROVIDERS as readonly string[]).includes(provider);
+}
+
 export function isCommentProvider(value: unknown): value is CommentProvider {
   return typeof value === 'string' && (COMMENT_PROVIDERS as readonly string[]).includes(value);
 }

@@ -250,6 +250,10 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
       ? await listPostsInRange(client, { from, to }).then(presentPostRange)
       : await client.listPosts(limit).then(presentPostList);
     const listing = raw as unknown as Record<string, unknown>;
+    for (const key of ['upcoming', 'recent'] as const) {
+      const value = listing[key];
+      if (Array.isArray(value)) listing[`${key}Total`] = value.length;
+    }
     const owners = await scheduleOwners(client);
     const rows = rowsOf(listing);
     for (const row of rows) {

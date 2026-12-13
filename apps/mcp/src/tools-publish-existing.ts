@@ -5,7 +5,7 @@ import type { PublishExistingInput, PublishExistingResult, PublishExistingWarnin
 import { publishExisting } from './client-publish-existing.js';
 import { readLocalImage } from './local-image.js';
 import { ApiError, getErrorMessage } from './errors.js';
-import { COMMENT_PROVIDERS, IMAGE_PROVIDERS, isImageProvider, type SocialProvider as Provider } from './contracts/providers.js';
+import { IMAGE_PROVIDERS, isImageProvider, postsFirstComment, type SocialProvider as Provider } from './contracts/providers.js';
 import { boundAccounts } from './bound-accounts.js';
 import { PublishExistingSchema, type PublishExistingArgs } from './publish-existing-shape.js';
 import { createRefResolvers } from './refs.js';
@@ -221,7 +221,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
     const providers = [...targets.value.accounts.keys()];
     if (
       (input.firstComment === undefined || input.firstComment.trim() === '') &&
-      providers.some((provider) => (COMMENT_PROVIDERS as readonly string[]).includes(provider))
+      providers.some((provider) => postsFirstComment(provider))
     ) {
       return failure('firstComment is required: the target networks post a first comment.');
     }

@@ -112,12 +112,13 @@ export async function handleListSchedules(
       typeof client.listPersonas === 'function' ? Promise.resolve(client.listPersonas()).catch(() => null) : null;
     const [raw, personaListing] = await Promise.all([client.listSchedules(), personas]);
     const names = new Map((personaListing?.personas ?? []).map((persona) => [persona.id, persona.name]));
-    const listing = presentScheduleList(raw) as unknown as { schedules?: Record<string, unknown>[] };
+    const listing = presentScheduleList(raw) as unknown as Record<string, unknown> & { schedules?: Record<string, unknown>[] };
     for (const schedule of listing.schedules ?? []) {
       const personaId = schedule.personaId;
       const name = typeof personaId === 'string' ? names.get(personaId) : undefined;
       if (name !== undefined) schedule.persona = name;
     }
+    listing.schedulesTotal = (listing.schedules ?? []).length;
     if (wanted === undefined) return listing;
     const match = [...names].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
     if (match === undefined) {
