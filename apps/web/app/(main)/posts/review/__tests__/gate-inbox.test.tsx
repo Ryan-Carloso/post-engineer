@@ -111,6 +111,17 @@ describe('GateInbox', () => {
     });
   });
 
+  it('keeps confirm disabled while the reject comment is blank', async () => {
+    renderInbox([gateItem()]);
+    fireEvent.click(await screen.findByTestId('gate-reject'));
+
+    expect(screen.getByTestId('gate-confirm-reject')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('gate-comment'), { target: { value: '   ' } });
+    expect(screen.getByTestId('gate-confirm-reject')).toBeDisabled();
+    fireEvent.change(screen.getByTestId('gate-comment'), { target: { value: 'fix the hook' } });
+    expect(screen.getByTestId('gate-confirm-reject')).toBeEnabled();
+  });
+
   it('lets the owner back out of a rejection', async () => {
     renderInbox([gateItem()]);
     fireEvent.click(await screen.findByTestId('gate-reject'));

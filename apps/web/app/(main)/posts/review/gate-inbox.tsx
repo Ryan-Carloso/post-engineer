@@ -100,9 +100,9 @@ function GateDecision({
             type="button"
             size="sm"
             data-testid="gate-confirm-reject"
-            disabled={busy}
+            disabled={busy || comment.trim().length === 0}
             className="bg-destructive text-white hover:bg-destructive/90"
-            onClick={() => onDecide({ itemId: item.id, nodeId: item.nodeId, decision: 'reject', comment })}
+            onClick={() => onDecide({ itemId: item.id, nodeId: item.nodeId, decision: 'reject', comment: comment.trim() })}
           >
             <X className="size-4" aria-hidden />
             {t('posts.gateConfirmReject')}

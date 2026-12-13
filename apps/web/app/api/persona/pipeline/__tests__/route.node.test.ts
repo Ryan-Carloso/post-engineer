@@ -609,7 +609,7 @@ describe('the gate belongs to the owner', () => {
     const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY', field: 'nodeId' });
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_machine: true }));
+    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve', p_machine: true }));
   });
 
   it('lets the owner claim at the gate', async () => {
@@ -622,16 +622,16 @@ describe('the gate belongs to the owner', () => {
     expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve' }));
   });
 
-  it('refuses a machine claim when the item graph parks it at a gate', async () => {
+  it('maps a gate PT403 from the claim RPC to PIPELINE_GATE_OWNER_ONLY for a machine claim', async () => {
     const { rpc } = setup({
       auth: { isApiKey: true, personaIds: [PERSONA_ID] },
-      pipeline: { data: { nodes: [{ id: 'approve', type: 'edit' }] }, error: null },
+      pipeline: { data: { nodes: [{ id: 'approve', type: 'human_approval' }] }, error: null },
       rpc: () => ({ data: null, error: { code: 'PT403', message: 'gate owner only' } }),
     });
     const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
     expect(response.status).toBe(403);
     await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY' });
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_machine: true }));
+    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve', p_machine: true }));
   });
 
 
