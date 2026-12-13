@@ -230,7 +230,7 @@ describe('the step config the issue asked for', () => {
     expect(issueOf(value)).toBe('custom_label');
   });
 
-  it('accepts a review step and a labelled custom step on the path', () => {
+  it('accepts a labelled custom step wired into the path', () => {
     const value = graph();
     value.nodes.push({
       id: 'extra',
@@ -238,8 +238,12 @@ describe('the step config the issue asked for', () => {
       position: { x: 0, y: 400 },
       config: { botRole: 'Agente', tool: '', claimLeaseMinutes: 15, captions: false, label: 'Pesquisa' },
     });
-    expect(issueOf(value)).not.toBe('custom_label');
-    expect(PIPELINE_NODE_TYPES).toContain('review');
+    value.edges = value.edges.filter((edge) => !(edge.source === 'generate' && edge.target === 'edit'));
+    value.edges.push(
+      { id: 'generate-extra', source: 'generate', target: 'extra', kind: 'forward' },
+      { id: 'extra-edit', source: 'extra', target: 'edit', kind: 'forward' },
+    );
+    expect(parseBoth(value).ok).toBe(true);
   });
 });
 

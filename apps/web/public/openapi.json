@@ -10582,7 +10582,7 @@
                     },
                     "pipeline": {
                       "type": "string",
-                      "description": "Pipeline slug. Defaults to default."
+                      "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
                     },
                     "name": {
                       "type": "string"
@@ -10730,7 +10730,7 @@
                     },
                     "pipeline": {
                       "type": "string",
-                      "description": "Pipeline slug. Defaults to default."
+                      "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
                     },
                     "name": {
                       "type": "string"
@@ -10828,7 +10828,7 @@
                   },
                   "pipeline": {
                     "type": "string",
-                    "description": "Pipeline slug. Defaults to default."
+                    "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
                   },
                   "name": {
                     "type": "string"
@@ -10967,7 +10967,7 @@
                   },
                   "pipeline": {
                     "type": "string",
-                    "description": "Pipeline slug. Defaults to default."
+                    "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
                   },
                   "item": {
                     "type": "object",
@@ -11009,6 +11009,10 @@
                         }
                       }
                     }
+                  },
+                  "text": {
+                    "type": "string",
+                    "deprecated": true
                   }
                 },
                 "required": [
@@ -11018,7 +11022,7 @@
             }
           }
         },
-        "description": "Put an item on the start node of the latest version of one pipeline."
+        "description": "Put an item on the start node of the latest version of one pipeline. The deprecated text field still queues one payload of the same name."
       }
     },
     "/api/pipeline/claim": {
@@ -11137,7 +11141,7 @@
                   },
                   "pipeline": {
                     "type": "string",
-                    "description": "Pipeline slug. Defaults to default."
+                    "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
                   }
                 },
                 "required": [
@@ -11306,17 +11310,20 @@
                         }
                       }
                     }
+                  },
+                  "text": {
+                    "type": "string",
+                    "deprecated": true
                   }
                 },
                 "required": [
-                  "itemId",
-                  "items"
+                  "itemId"
                 ]
               }
             }
           }
         },
-        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node."
+        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items."
       }
     },
     "/api/pipeline/reject": {
@@ -11484,7 +11491,7 @@
             }
           },
           "400": {
-            "description": "Invalid input.",
+            "description": "The item is not parked at a gate, or it has no next node.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11524,7 +11531,7 @@
             }
           },
           "409": {
-            "description": "The item is not parked at a gate.",
+            "description": "The item is no longer claimed.",
             "content": {
               "application/json": {
                 "schema": {

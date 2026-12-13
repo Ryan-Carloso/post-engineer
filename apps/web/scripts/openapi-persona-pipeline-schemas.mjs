@@ -8,7 +8,10 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
   };
   const item = { type: 'object', additionalProperties: true, description: 'A pipeline item at one node. output carries text, links and media references.' };
   const counts = { type: 'object', additionalProperties: object({ ready: int, claimed: int }) };
-  const slug = { type: 'string', description: 'Pipeline slug. Defaults to default.' };
+  const slug = {
+    type: 'string',
+    description: "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set.",
+  };
   const payload = {
     type: 'object',
     additionalProperties: false,
@@ -37,8 +40,8 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona.', 404: 'Persona not found.' },
     },
     'POST /api/pipeline/items': {
-      description: 'Put an item on the start node of the latest version of one pipeline.',
-      request: object({ personaId: str, pipeline: slug, item: payload }, ['personaId']),
+      description: 'Put an item on the start node of the latest version of one pipeline. The deprecated text field still queues one payload of the same name.',
+      request: object({ personaId: str, pipeline: slug, item: payload, text: { type: 'string', deprecated: true } }, ['personaId']),
       response: success({ item }),
       extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
@@ -49,10 +52,14 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The claim lost a race.' },
     },
     'POST /api/pipeline/submit': {
-      description: 'Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node.',
+      description: 'Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items.',
       request: object(
-        { itemId: str, items: { type: 'array', minItems: 1, maxItems: 10, items: payload } },
-        ['itemId', 'items'],
+        {
+          itemId: str,
+          items: { type: 'array', minItems: 1, maxItems: 10, items: payload },
+          text: { type: 'string', deprecated: true },
+        },
+        ['itemId'],
       ),
       response: success({ item }),
       extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed.' },
@@ -67,7 +74,11 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       description: 'Answer the human_approval node an item is parked at. approve moves the item to the next node; reject sends it back through the reject edge and keeps the comment, or fails the item when the node has no reject edge.',
       request: object({ itemId: str, decision: { type: 'string', enum: ['approve', 'reject'] }, comment: str }, ['itemId', 'decision']),
       response: success({ item }),
-      extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The item is not parked at a gate.' },
+      extraResponses: {
+        400: 'The item is not parked at a gate, or it has no next node.',
+        403: 'This API key cannot access this persona.',
+        409: 'The item is no longer claimed.',
+      },
     },
   };
 }

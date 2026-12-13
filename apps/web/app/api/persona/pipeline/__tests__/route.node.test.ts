@@ -64,10 +64,12 @@ function setup(options: {
   auth?: { isApiKey?: boolean; personaIds?: string[] | null };
   persona?: { data: unknown; error: unknown };
   pipeline?: { data: unknown; error: unknown };
+  pipelineFallback?: { data: unknown; error: unknown };
   item?: { data: unknown; error: unknown };
   rpc?: (name: string, args: Record<string, unknown>) => RpcResult;
 } = {}) {
   const rpc = vi.fn(async (name: string, args: Record<string, unknown>) => options.rpc?.(name, args) ?? { data: [], error: null });
+  let pipelineReads = 0;
   const from = vi.fn((table: string) => {
     let result = options.item;
     if (table === 'personas') result = options.persona;
@@ -78,7 +80,13 @@ function setup(options: {
       eq: () => builder,
       order: () => builder,
       limit: () => builder,
-      maybeSingle: async () => resolved,
+      maybeSingle: async () => {
+        pipelineReads += table === 'persona_pipelines' ? 1 : 0;
+        if (table === 'persona_pipelines' && pipelineReads > 1 && options.pipelineFallback !== undefined) {
+          return options.pipelineFallback;
+        }
+        return resolved;
+      },
     };
     return builder;
   });
@@ -113,6 +121,21 @@ describe('persona pipeline routes', () => {
       CALLER_RATE_LIMITS.personaPipeline.browser,
       USER_ID,
     );
+  });
+
+  it('reads the default row when the persona saved a pipeline without marking one default', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    setup({
+      pipeline: { data: null, error: null },
+      pipelineFallback: {
+        data: { version: 3, nodes: graph.nodes, edges: graph.edges, slug: 'default', name: 'Pipeline', is_default: false },
+        error: null,
+      },
+      rpc: () => ({ data: [], error: null }),
+    });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ success: true, version: 3, pipeline: 'default' });
   });
 
   it('refuses a persona outside a scoped API key before reading the graph', async () => {
@@ -208,6 +231,45 @@ describe('persona pipeline routes', () => {
     const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'a morning idea' } }));
     expect(queued.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' }, p_slug: null }));
+  });
+
+  it('queues a payload sent as the deprecated text field', async () => {
+    const { rpc } = setup({ rpc: () => ({ data: [ITEM_ROW], error: null }) });
+    const response = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, text: 'a morning idea' }));
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      'enqueue_pipeline_item',
+      expect.objectContaining({ p_output: { text: 'a morning idea' }, p_slug: null }),
+    );
+  });
+
+  it('refuses an enqueue that sends item and text together', async () => {
+    const { rpc } = setup({ rpc: () => ({ data: [ITEM_ROW], error: null }) });
+    const response = await enqueue(
+      jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'a' }, text: 'b' }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'text' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('submits a payload sent as the deprecated text field', async () => {
+    const { rpc } = setup({
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'edit' }], error: null }),
+    });
+    const response = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, text: 'the cut' }));
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('submit_pipeline_item', expect.objectContaining({ p_items: [{ text: 'the cut' }] }));
+  });
+
+  it('refuses a submit that sends items and text together', async () => {
+    const { rpc } = setup({ item: { data: { persona_id: PERSONA_ID }, error: null } });
+    const response = await submit(
+      jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, items: [{ text: 'a' }], text: 'b' }),
+    );
+    expect(response.status).toBe(400);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it('returns the caller, rate limit and body errors before touching the database', async () => {

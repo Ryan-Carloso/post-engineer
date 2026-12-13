@@ -437,11 +437,14 @@ export const savePersonaPipeline = defineEndpoint({
 export const enqueuePipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/items',
-  body: z.strictObject({
-    personaId: z.string().uuid(),
-    pipeline: PipelineSlugSchema.optional(),
-    item: PipelinePayloadSchema.optional(),
-  }),
+  body: z
+    .strictObject({
+      personaId: z.string().uuid(),
+      pipeline: PipelineSlugSchema.optional(),
+      item: PipelinePayloadSchema.optional(),
+      text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
+    })
+    .refine((value) => value.item === undefined || value.text === undefined, { message: 'send item or text, not both' }),
   response: PipelineItemResponseSchema,
 });
 
@@ -455,7 +458,13 @@ export const claimPipelineItem = defineEndpoint({
 export const submitPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/submit',
-  body: z.strictObject({ itemId: z.string().uuid(), items: PipelinePayloadListSchema }),
+  body: z
+    .strictObject({
+      itemId: z.string().uuid(),
+      items: PipelinePayloadListSchema.optional(),
+      text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
+    })
+    .refine((value) => (value.items === undefined) !== (value.text === undefined), { message: 'send items or text, not both' }),
   response: PipelineItemResponseSchema,
 });
 

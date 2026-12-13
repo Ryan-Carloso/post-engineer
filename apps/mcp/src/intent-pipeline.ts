@@ -57,7 +57,7 @@ const ListPipelinePostsShape = {
 };
 
 const PIPELINE_FIELD = PipelineSlugSchema.optional().describe(
-  `Slug of the persona pipeline. Omit for the persona's default pipeline ("${PIPELINE_DEFAULT_SLUG}").`,
+  `Slug of the persona pipeline. Omit for the persona's default pipeline (is_default); ${PIPELINE_DEFAULT_SLUG} is only the fallback when none is set.`,
 );
 
 const EnqueuePipelineItemShape = {

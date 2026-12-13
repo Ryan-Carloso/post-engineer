@@ -151,7 +151,20 @@ async function loadStoredPipeline(
   if (error) {
     return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: error });
   }
-  return (data as StoredPipeline | null) ?? null;
+  if (data !== null || slug !== null) return (data as StoredPipeline | null) ?? null;
+  const fallback = await base
+    .eq('slug', PIPELINE_DEFAULT_SLUG)
+    .order('version', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (fallback.error) {
+    return apiErrorResponse(500, 'Failed to load the pipeline.', {
+      route,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      cause: fallback.error,
+    });
+  }
+  return (fallback.data as StoredPipeline | null) ?? null;
 }
 
 function storedGraph(row: StoredPipeline, route: string): { version: number; graph: PersonaPipelineGraph } | NextResponse {
