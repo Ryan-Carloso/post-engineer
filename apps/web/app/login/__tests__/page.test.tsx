@@ -405,10 +405,19 @@ describe('app/login/page — password login', () => {
     expect(document.querySelector('details')).toBeNull();
   });
 
-  it('offers no way to create an account from the page', () => {
+  it('submits a sign-in and never a sign-up', async () => {
     render(<Login />, { wrapper: createWrapper() });
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 's3cret-pass' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.passwordButton' }));
+    await waitFor(() =>
+      expect(mockSignInWithPassword).toHaveBeenCalledWith({
+        email: 'ada@example.com',
+        password: 's3cret-pass',
+      }),
+    );
     expect(mockSignUp).not.toHaveBeenCalled();
-    expect(screen.queryByRole('button', { name: /sign up|create account|criar conta/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /login\.(signUp|signup|register)/i })).not.toBeInTheDocument();
   });
 
   it('signs in with the password and follows a safe next path', async () => {
