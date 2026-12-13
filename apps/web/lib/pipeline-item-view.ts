@@ -8,7 +8,7 @@ export interface RpcError {
   message?: string;
 }
 
-export interface PipelineItemView {
+interface PipelineItemView {
   id: string;
   personaId: string;
   pipelineId: string;
@@ -31,7 +31,7 @@ function isStatus(value: string): value is PipelineItemStatus {
   return (PIPELINE_ITEM_STATUSES as readonly string[]).includes(value);
 }
 
-export function presentPipelineItem(value: unknown): PipelineItemView | null {
+function presentPipelineItem(value: unknown): PipelineItemView | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== 'string' || typeof value.persona_id !== 'string' || typeof value.node_id !== 'string') return null;
   if (typeof value.pipeline_id !== 'string') return null;

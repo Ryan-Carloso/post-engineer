@@ -73,15 +73,5 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       response: success({ item }),
       extraResponses: { 400: 'This node has no reject target.', 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed.' },
     },
-    'POST /api/pipeline/decide': {
-      description: 'Answer the human_approval node an item is parked at. approve moves the item to the next node; reject sends it back through the reject edge and keeps the comment, or fails the item when the node has no reject edge.',
-      request: object({ itemId: str, decision: { type: 'string', enum: ['approve', 'reject'] }, comment: str }, ['itemId', 'decision']),
-      response: success({ item }),
-      extraResponses: {
-        400: 'The item is not parked at a gate, or it has no next node.',
-        401: 'Sign in on the site: the owner decides a gate, an API key cannot.',
-        409: 'The item is no longer claimed.',
-      },
-    },
   };
 }
