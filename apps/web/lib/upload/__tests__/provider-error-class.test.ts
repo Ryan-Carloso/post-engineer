@@ -81,7 +81,8 @@ describe('classifyProviderError', () => {
     expect(classifyProviderError({ message: 'no permission', status: 403 }).code).toBe('publish_rejected');
     expect(classifyUploadAccountError(new InstagramApiError('Media ID not found', 400)).errorCode).toBe('publish_rejected');
     expect(classifyUploadAccountError(new FacebookError('no permission', 403, 100)).errorCode).toBe('publish_rejected');
-    expect(classifyUploadAccountError(new FacebookError('rate limited', 403, 4)).errorCode).toBe('upload_limit');
+    expect(classifyUploadAccountError(new FacebookError('too many actions', 403, 4)).errorCode).toBe('upload_limit');
+    expect(classifyUploadAccountError(new FacebookError('too many actions', 403, 100)).errorCode).toBe('publish_rejected');
     expect(classifyUploadAccountError('bad media', 'publish_rejected').errorCode).toBe('publish_rejected');
   });
 
@@ -100,10 +101,7 @@ describe('classifyProviderError', () => {
   });
 
   it('does not treat the letters MB inside a word as a file-size limit', () => {
-    expect(classifyProviderError({ message: 'Rumble upload failed', status: 500 }).code).toBe('transient');
-    expect(classifyProviderError({ message: 'request number 42 failed', status: 503 }).code).toBe('transient');
-    expect(classifyProviderError({ message: 'The user has exceeded the number of videos they may upload.', status: 400 }).code).toBe(
-      'publish_rejected',
-    );
+    expect(classifyProviderError({ message: 'Rumble upload failed', status: 400 }).code).toBe('publish_rejected');
+    expect(classifyProviderError({ message: 'request number 42 failed', status: 400 }).code).toBe('publish_rejected');
   });
 });

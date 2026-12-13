@@ -131,10 +131,16 @@ describe('publishContent', () => {
     expect(stopHeartbeat).toHaveBeenCalledTimes(1);
   });
 
-  it('maps an auth failure to 401 disconnected', async () => {
+  it('keeps a thrown auth failure as a user-action code', async () => {
     handler.mockRejectedValue(new AuthError('nope', 'invalid_token'));
     const result = await publishContent(input(null));
-    expect(result).toMatchObject({ ok: false, status: 401, errorCode: 'disconnected' });
+    expect(result).toMatchObject({ ok: false, status: 401, errorCode: 'token_expired' });
+  });
+
+  it('keeps a thrown Meta dead token as token_expired instead of a generic rejection', async () => {
+    handler.mockRejectedValue(new InstagramApiError('Error validating access token', 400, undefined, 190));
+    const result = await publishContent(input(null));
+    expect(result).toMatchObject({ ok: false, status: 400, errorCode: 'token_expired' });
   });
 
   it('keeps the Instagram status code and classifies a 503 as transient', async () => {
