@@ -30,6 +30,14 @@ import { expireSlotMedia, sweepExpiredSlotMedia } from '@/lib/publisher/slot-med
 
 const SLOT_MEDIA_SWEEP_LIMIT = 50;
 
+const CLEARED = {
+  media_expires_at: null,
+  media_kind: null,
+  media_ref: null,
+  media_content_type: null,
+  thumbnail_upload_id: null,
+};
+
 const USER = 'user-1';
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const UPLOAD_PATH = `${USER}/direct-uploads/up-1.mp4`;
@@ -169,7 +177,7 @@ describe('sweepExpiredSlotMedia', () => {
         ['update.lte', ['media_expires_at', NOW.toISOString()]],
       ]),
     );
-    expect(updates).toEqual([{ media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('removes the stored video and the thumbnail of a finished post', async () => {
@@ -178,7 +186,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
 
     expect(uploadStorageCalls).toEqual([[UPLOAD_PATH], [THUMBNAIL_PATH]]);
-    expect(updates).toEqual([{ media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('leaves an upload owned by somebody else untouched but still closes the window', async () => {
@@ -188,7 +196,7 @@ describe('sweepExpiredSlotMedia', () => {
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
     expect(uploadStorageCalls).toEqual([]);
-    expect(updates).toEqual([{ media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('leaves an upload untouched when the post has no owner to compare against', async () => {
@@ -197,7 +205,7 @@ describe('sweepExpiredSlotMedia', () => {
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
     expect(uploadStorageCalls).toEqual([]);
-    expect(updates).toEqual([{ media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('purges the media of a slot whose access lapsed, not only published or cancelled ones', async () => {
@@ -206,7 +214,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(2);
     expect(imageRemove).toHaveBeenCalledWith('uploads', [`scheduled-media/${USER}/s1.jpg`]);
     expect(uploadStorageCalls).toEqual([[UPLOAD_PATH]]);
-    expect(updates).toEqual([{ media_expires_at: null }, { media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED, CLEARED]);
   });
 
   it('keeps the post for the next tick when an upload lookup fails', async () => {
@@ -243,12 +251,41 @@ describe('sweepExpiredSlotMedia', () => {
     );
   });
 
+  it('keeps the post for the next tick when a stored upload cannot be removed', async () => {
+    uploadStorageRemove.mockResolvedValue({ error: { message: 'bucket busy' } });
+    const { client, updates } = fakeClient([uploadRow('s1', 'th-1')]);
+
+    expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(0);
+    expect(updates).toEqual([]);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[scheduler/slot-media-sweep] stored upload could not be removed',
+      { message: 'bucket busy' },
+      { uploadId: 'up-1' },
+    );
+  });
+
+  it('keeps the post when only the thumbnail cannot be removed', async () => {
+    uploadStorageRemove.mockImplementation(async (paths: string[]) =>
+      paths[0] === THUMBNAIL_PATH ? { error: { message: 'bucket busy' } } : { error: null },
+    );
+    const { client, updates } = fakeClient([uploadRow('s1', 'th-1')]);
+
+    expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(0);
+    expect(uploadStorageCalls).toEqual([[UPLOAD_PATH], [THUMBNAIL_PATH]]);
+    expect(updates).toEqual([]);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[scheduler/slot-media-sweep] stored upload could not be removed',
+      { message: 'bucket busy' },
+      { uploadId: 'th-1' },
+    );
+  });
+
   it('never deletes a path outside the owner scheduled-media folder, but still closes the window', async () => {
     const { client, updates } = fakeClient([row('s1', 'scheduled-media/someone-else/x.jpg')]);
 
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
     expect(imageRemove).not.toHaveBeenCalled();
-    expect(updates).toEqual([{ media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('logs when the window cannot be closed', async () => {
@@ -294,7 +331,7 @@ describe('expireSlotMedia', () => {
       ]),
     );
     expect(uploadStorageCalls).toEqual([[UPLOAD_PATH], [THUMBNAIL_PATH]]);
-    expect(updates).toEqual([{ media_expires_at: null }]);
+    expect(updates).toEqual([CLEARED]);
   });
 
   it('does nothing for a post that is not finished, not expired or gone', async () => {

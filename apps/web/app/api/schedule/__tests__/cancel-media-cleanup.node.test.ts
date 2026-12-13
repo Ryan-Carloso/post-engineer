@@ -198,6 +198,28 @@ describe('removeCancelledMedia', () => {
     expect(requeued[0]?.options).toEqual({ onConflict: 'id' });
   });
 
+  it('writes the tombstone when the stored video cannot be removed', async () => {
+    uploadStorageRemove.mockImplementation(async () => ({ error: { message: 'bucket busy' } }));
+    const { client, requeued } = fakeServiceClient();
+
+    await removeCancelledMedia(
+      client,
+      [slot({ id: 's1', mediaKind: 'upload', mediaRef: 'upload-id-1', thumbnailUploadId: 'thumb-id-1' })],
+      USER,
+    );
+
+    expect(requeued).toHaveLength(1);
+    expect(requeued[0]?.patch).toMatchObject({
+      id: 's1',
+      status: 'cancelled',
+      media_kind: 'upload',
+      media_ref: 'upload-id-1',
+      thumbnail_upload_id: 'thumb-id-1',
+    });
+    expect(typeof requeued[0]?.patch.media_expires_at).toBe('string');
+    expect(syncSlotMediaExpiry).toHaveBeenCalledWith('s1');
+  });
+
   it('leaves the row alone when the purge went through', async () => {
     const { client, requeued } = fakeServiceClient();
 

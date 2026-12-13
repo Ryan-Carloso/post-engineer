@@ -104,7 +104,13 @@ async function expireListedSlot(
   if (!(await purgeSlotMedia(supabase, refsOf(row)))) return 'failed';
   const { error } = await supabase
     .from('scheduled_posts')
-    .update({ media_expires_at: null })
+    .update({
+      media_expires_at: null,
+      media_kind: null,
+      media_ref: null,
+      media_content_type: null,
+      thumbnail_upload_id: null,
+    })
     .eq('id', row.id)
     .lte('media_expires_at', nowIso);
   if (error) {
