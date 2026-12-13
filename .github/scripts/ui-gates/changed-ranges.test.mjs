@@ -45,6 +45,7 @@ describe('isI18nStringTablePath', () => {
   });
 
   it('matches nothing outside the i18n directory', () => {
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider/provider-i18n.ts'), false);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider/provider.ts'), false);
     assert.equal(isI18nStringTablePath('apps/web/lib/password-login.ts'), false);
     assert.equal(isI18nStringTablePath('apps/mcp/src/i18n/en.ts'), false);
@@ -60,7 +61,7 @@ index 1111111..2222222 100644
 @@ -10,0 +11,${lines} @@
 ${'+const line = 1;\n'.repeat(lines)}`;
 
-  it('drops the copy tables and keeps the code modules of the same directory', () => {
+  it('keeps every path: the parser stays faithful to the diff', () => {
     const diff = [
       hunk('apps/web/lib/i18n/en.ts', 1),
       hunk('apps/web/lib/i18n/metrics-i18n.ts', 1),
@@ -69,7 +70,26 @@ ${'+const line = 1;\n'.repeat(lines)}`;
       hunk('apps/web/app/login/page.tsx', 1),
     ].join('');
     const paths = parseChangedRanges(diff).map((entry) => entry.path);
-    assert.deepEqual(paths, ['apps/web/lib/i18n/provider.tsx', 'apps/web/lib/i18n/publishing-accounts.ts', 'apps/web/app/login/page.tsx']);
+    assert.deepEqual(paths, [
+      'apps/web/lib/i18n/en.ts',
+      'apps/web/lib/i18n/metrics-i18n.ts',
+      'apps/web/lib/i18n/provider.tsx',
+      'apps/web/lib/i18n/publishing-accounts.ts',
+      'apps/web/app/login/page.tsx',
+    ]);
+  });
+
+  it('the mutate list drops the copy tables and keeps the code modules', () => {
+    const runGit = () => [
+      hunk('apps/web/lib/i18n/en.ts', 1),
+      hunk('apps/web/lib/i18n/provider.tsx', 1),
+      hunk('apps/web/app/login/page.tsx', 1),
+    ].join('');
+    const result = changedMutateArgument('origin/main', 'HEAD', runGit, {
+      appFilter: (path) => path.startsWith('apps/web/'),
+      stripPrefix: 'apps/web/',
+    });
+    assert.deepEqual(result.split(' '), ['lib/i18n/provider.tsx:11-11', 'app/login/page.tsx:11-11']);
   });
 });
 

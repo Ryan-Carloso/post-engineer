@@ -16,6 +16,7 @@ function arg(name) {
 export function isI18nStringTablePath(repoPath) {
   if (!repoPath.startsWith('apps/web/lib/i18n/')) return false;
   const name = repoPath.slice('apps/web/lib/i18n/'.length);
+  if (name.includes('/')) return false;
   return name === 'en.ts' || name === 'pt.ts' || /-i18n(-[a-z]{2})?\.ts$/.test(name);
 }
 
@@ -109,7 +110,7 @@ export function parseChangedRanges(
   flushFile();
 
   return [...files.values()].filter(
-    (entry) => (!filterTestish || !isTestishPath(entry.path)) && !isI18nStringTablePath(entry.path) && !isVendoredCalendarCN(entry.path) && !isVendoredUiDiff(entry.path),
+    (entry) => (!filterTestish || !isTestishPath(entry.path)) && !isVendoredCalendarCN(entry.path) && !isVendoredUiDiff(entry.path),
   );
 }
 
@@ -174,7 +175,7 @@ export function changedMutateArgument(baseRef, headRef, runGit = defaultRunGit, 
   const entries = parseChangedRanges(diff, options).filter((entry) =>
     filter ? filter(entry.path) : true,
   );
-  return mutateArgument(entries, { stripPrefix: options.stripPrefix ?? null });
+  return mutateArgument(entries.filter((entry) => !isI18nStringTablePath(entry.path)), { stripPrefix: options.stripPrefix ?? null });
 }
 
 function runGitFromRepoRoot(args) {
@@ -235,16 +236,17 @@ async function runForScope({ base, head, filter, stripPrefix, mergeGap, maxRange
   const entries = parseChangedRanges(diff, { mergeGap, maxRanges }).filter((entry) =>
     filter ? filter(entry.path) : true,
   );
+  const withoutCopyTables = entries.filter((entry) => !isI18nStringTablePath(entry.path));
   const codeChanged = new Set(
     await filterCodeChanged(
-      entries.map((entry) => entry.path),
+      withoutCopyTables.map((entry) => entry.path),
       base,
       head,
       { runGit: runGitFromRepoRoot },
     ),
   );
   return mutateArgument(
-    entries.filter((entry) => codeChanged.has(entry.path)),
+    withoutCopyTables.filter((entry) => codeChanged.has(entry.path)),
     { stripPrefix },
   );
 }
