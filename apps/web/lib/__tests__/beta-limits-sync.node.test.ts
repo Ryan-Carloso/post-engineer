@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
-import { BETA_SEATS, nextUtcMonthStart } from '@/lib/beta-limits';
+import { BETA_SEATS, betaMonthlyPostLimitLabel, nextUtcMonthStart } from '@/lib/beta-limits';
 
 const migration = readFileSync(
   join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '097_beta-auto-admit-monthly-limit.sql'),
@@ -25,6 +25,33 @@ describe('beta limits shared between SQL and TypeScript', () => {
 
   it('caps the live admission trigger at BETA_SEATS', () => {
     expect(liveMigration).toContain(`if public.beta_seats_taken() < ${BETA_SEATS} then`);
+  });
+});
+
+describe('beta copy that cannot interpolate the constants', () => {
+  const seats = String(BETA_SEATS);
+  const posts = betaMonthlyPostLimitLabel();
+  const expectations: ReadonlyArray<readonly [string, string]> = [
+    ['README.md', `the first ${seats} accounts get in automatically`],
+    ['README.pt-BR.md', `as ${seats} primeiras contas entram automaticamente no`],
+    ['apps/mcp/README.md', `the first ${seats} accounts are admitted automatically`],
+    ['apps/mcp/src/server-instructions.ts', `the first ${seats} accounts are admitted at signup`],
+    ['apps/mcp/src/intent-content.ts', `the first ${seats} accounts are admitted at signup`],
+    ['apps/web/lib/mcp-install-prompt.ts', `the first ${seats} accounts are admitted at signup`],
+    ['apps/web/lib/mcp-install-prompt.ts', `as ${seats} primeiras contas entram no cadastro`],
+    ['apps/web/scripts/openapi-schemas.mjs', `allows ${posts} posts per month`],
+    ['apps/web/scripts/openapi-videos-schemas.mjs', `allows ${posts} posts per month`],
+  ];
+
+  it.each(expectations)('%s states the shared beta limits', (file, fragment) => {
+    const text = readFileSync(join(findRepoRoot(import.meta.url), file), 'utf8');
+    expect(text).toContain(fragment);
+  });
+
+  it('the help page interpolates the shared constants instead of literals', () => {
+    const text = readFileSync(join(findRepoRoot(import.meta.url), 'apps', 'web', 'lib', 'docs', 'content', 'help-index.ts'), 'utf8');
+    expect(text).toContain('BETA_SEATS');
+    expect(text).toContain('betaMonthlyPostLimitLabel()');
   });
 });
 
