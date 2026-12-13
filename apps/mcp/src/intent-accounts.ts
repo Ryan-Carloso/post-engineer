@@ -5,7 +5,7 @@ import type { PostEngineerClient } from './client.js';
 import { ConnectAccountShape, handleConnectAccount } from './connect-account.js';
 import { personaRefShape, resolveAccountRef, withPersona } from './refs.js';
 import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import { DisconnectAccountShape, handleDisconnectAccount, handleListSocialAccounts } from './tools.js';
 import type { McpToolResponse } from './tools-call.js';
 import { GetPersonaPublishingAccountsShape, SetPersonaPublishingAccountsShape, handleGetPersonaPublishingAccounts, handleSetPersonaPublishingAccounts } from './tools-publishing-accounts.js';
@@ -50,7 +50,7 @@ export function registerAccountTools(server: McpServer, client: PostEngineerClie
     'accounts',
     AccountsDescription,
     actionShape(ACCOUNTS_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'List and manage social accounts'),
     byAction(
       {
         list: withRecipeNudge(session, 'accounts_list', async (args) => filterByProvider(await handleListSocialAccounts(client), args.provider)),

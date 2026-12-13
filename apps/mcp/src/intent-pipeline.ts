@@ -7,7 +7,7 @@ import { PIPELINE_OUTPUT_MAX, PIPELINE_REJECT_COMMENT_MAX, PipelineNodeSchema } 
 import { claimPersonaPipelineItem, enqueuePersonaPipelineItem, rejectPersonaPipelineItem, submitPersonaPipelineItem } from './client-persona-pipeline.js';
 import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PERSONA_REF, withOptionalPersona, withPersona } from './refs.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import { handleLibraryCall } from './tools-call.js';
 
 const CreatePipelinePostShape = {
@@ -86,7 +86,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
       PIPELINE_SPECS,
     ),
     actionShape(PIPELINE_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'Run the persona pipeline'),
     byAction(
       {
         create: async (args) =>

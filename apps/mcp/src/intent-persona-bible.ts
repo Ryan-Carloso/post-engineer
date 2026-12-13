@@ -12,7 +12,7 @@ import {
   PersonaBibleSchema,
 } from './contracts/persona-bible.js';
 import { personaRefShape, withPersona } from './refs.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const TEXT = `one text of at most ${PERSONA_BIBLE_TEXT_MAX_LENGTH} characters (line breaks allowed)`;
@@ -64,7 +64,7 @@ export function registerPersonaBibleTools(server: McpServer, client: PostEnginee
       BIBLE_SPECS,
     ),
     actionShape(BIBLE_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'Read and edit the persona bible'),
     byAction(
       {
         get: (args) => withPersona(client, args, (resolved) => handleGetBible(client, resolved)),

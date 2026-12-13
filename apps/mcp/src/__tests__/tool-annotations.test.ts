@@ -47,6 +47,8 @@ describe('tool annotations over HTTP tools/list', () => {
         for (const tool of tools) {
           expect(typeof tool.annotations?.openWorldHint, `tool ${tool.name} openWorldHint`).toBe('boolean');
           expect(typeof tool.annotations?.readOnlyHint, `tool ${tool.name} readOnlyHint`).toBe('boolean');
+          expect(tool.annotations?.title, `tool ${tool.name} title`).toEqual(expect.any(String));
+          expect((tool.annotations?.title ?? '').length, `tool ${tool.name} title length`).toBeGreaterThan(0);
         }
       } finally {
         await client.close();

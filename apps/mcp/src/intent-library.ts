@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
-import { DESTRUCTIVE, READ_ONLY } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { POINTER_POSTS_SCHEDULES } from './server-instructions.js';
 import { RETENTION_CURVE_DESCRIPTION } from './retention-curve-description.js';
 import {
@@ -65,7 +65,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       SCHEDULES_SPECS,
     ),
     actionShape(SCHEDULES_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'List and manage schedules'),
     byAction(
       {
         list: async () => handleListSchedules(client),
@@ -87,7 +87,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     'posts',
     actionDescription(`Your published and scheduled posts. list: the recent posts with their status and links. get: one post by slot id, with its publish results. ${POINTER_POSTS_SCHEDULES}`, POSTS_SPECS),
     actionShape(POSTS_SPECS),
-    READ_ONLY,
+    titled(READ_ONLY, 'List and manage posts'),
     byAction(
       {
         list: async (args) => handleListPosts(client, args),
@@ -102,7 +102,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     'insights',
     actionDescription('How your posts performed. post_metrics: per-network snapshots of published posts at 3, 7 and 28 days (views, likes, comments, average view duration, published date, ageHours: the real age at the reading), filterable by persona, network, account and window, plus live: the current count of up to 50 recent posts with fetchedAt and viewsPerDay. last_day: YouTube only, the views and engagement of the latest full day YouTube Analytics reports for each video, with totals, filterable by persona, account and provider (any other network answers empty); a video published that day counts everything since publishing, and a video with no reported day yet lands in skipped.noBaseline. ' + RETENTION_CURVE_DESCRIPTION, INSIGHTS_SPECS),
     actionShape(INSIGHTS_SPECS),
-    READ_ONLY,
+    titled(READ_ONLY, 'Read post insights'),
     byAction(
       {
         post_metrics: async (args) => handleGetPostMetrics(client, args),

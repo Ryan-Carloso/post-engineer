@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
+  "mcpServers": {
+    "post-engineer": {
+      "type": "streamable-http",
+      "url": "https://post-engineer.com/mcp",
+      "extensions": {
+        "com.openai": {
+          "auth": {
+            "type": "oauth",
+            "authorizationUrl": "https://post-engineer.com/oauth/authorize",
+            "tokenUrl": "https://post-engineer.com/oauth/token",
+            "registrationUrl": "https://post-engineer.com/oauth/register",
+            "client": {
+              "mode": "dcr"
+            },
+            "baseScopes": [
+              "mcp:tools",
+              "offline_access"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

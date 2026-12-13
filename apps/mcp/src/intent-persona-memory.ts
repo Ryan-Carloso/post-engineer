@@ -22,7 +22,7 @@ import {
   type PersonaMemoryKind,
 } from './contracts/persona-memory.js';
 import { personaRefShape, withPersona } from './refs.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const MEMORY_ID = z.string().min(1, 'id is required').describe('The memory id (from persona_memory list, add or context).');
@@ -59,7 +59,7 @@ export function registerPersonaMemoryTools(server: McpServer, client: PostEngine
     'persona_memory',
     actionDescription(DESCRIPTION, MEMORY_SPECS),
     actionShape(MEMORY_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'Read and manage persona memory'),
     byAction(
       {
         context: (args) =>
