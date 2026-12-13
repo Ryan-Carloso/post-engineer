@@ -99,6 +99,15 @@ describe('parseAuthorizeRequest', () => {
     );
   });
 
+  it('accepts a request without a resource and stores the configured one', async () => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    const url = authorizeUrl();
+    url.searchParams.delete('resource');
+    const result = await parseAuthorizeRequest(url, {} as never);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.params.resource).toBe(getMcpResource());
+  });
+
   it('accepts the MCP endpoint URL as the resource', async () => {
     vi.mocked(resolveClient).mockResolvedValue(CLIENT);
     const result = await parseAuthorizeRequest(authorizeUrl({ resource: `${getMcpResource()}/mcp` }), {} as never);
