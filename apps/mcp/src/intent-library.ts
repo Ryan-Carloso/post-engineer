@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { SLOT_ID_SYNONYMS, actionDescription, movedTo, registerActionTool } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
-import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { RETENTION_CURVE_DESCRIPTION } from './retention-curve-description.js';
 import {
   CancelScheduleShape,
@@ -61,11 +61,11 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules',
     actionDescription(
-      `Your scheduled posts (future slots), read-only. list: the schedules (when they publish and to which accounts). get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
+      `Your schedules and their slots: upcoming, held or failed, read-only. list: the schedules (when they publish and to which accounts). get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
       SCHEDULE_READ_SPECS,
     ),
     SCHEDULE_READ_SPECS,
-    titled(READ_ONLY, 'Read schedules'),
+    titled(READ_ONLY_LOCAL, 'Read schedules'),
     {
       list: async () => handleListSchedules(client),
       get_slot: async (args) => handleGetSlot(client, args),
@@ -77,7 +77,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules_write',
     actionDescription(
-      `Change your scheduled posts (future slots). update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). retry_dispatch: sets the wake-up of a post the detail page shows as not scheduled, so it publishes at its time. replace_media: gives a failed or expired post a new upload and queues it again when its media is gone. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time — use it when the network refused the edit and the account shows out of sync. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. To read a slot, use schedules (action: get_slot); to read a post, use posts.`,
+      `Change a scheduled slot: upcoming, held or failed. update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). retry_dispatch: sets the wake-up of a post the detail page shows as not scheduled, so it publishes at its time. replace_media: gives a failed or expired post a new upload and queues it again when its media is gone. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time — use it when the network refused the edit and the account shows out of sync. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. To read a slot, use schedules (action: get_slot); to read a post, use posts.`,
       SCHEDULE_WRITE_SPECS,
       { update_slot_title: 'slotId, and a title or a firstComment' },
     ),
@@ -103,7 +103,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       POSTS_SPECS,
     ),
     POSTS_SPECS,
-    titled(READ_ONLY, 'Read posts'),
+    titled(READ_ONLY_LOCAL, 'Read posts'),
     {
       list: async (args) => handleListPosts(client, args),
       get: async (args) => handleGetPost(client, args),
@@ -120,7 +120,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       INSIGHTS_SPECS,
     ),
     INSIGHTS_SPECS,
-    titled(READ_ONLY, 'Read post insights'),
+    titled(READ_ONLY_LOCAL, 'Read post insights'),
     {
       post_metrics: async (args) => handleGetPostMetrics(client, args),
       last_day: async (args) => handleGetLast24hMetrics(client, args),

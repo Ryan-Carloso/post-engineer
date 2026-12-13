@@ -6,7 +6,7 @@ import { CompleteVideoUploadShape, CreateVideoUploadShape, PublishUploadedVideoS
 import { PublishExistingRemoteShape, PublishExistingShape } from './publish-existing-shape.js';
 import { IMAGE_PROVIDERS } from './contracts/providers.js';
 import { handlePublishExisting } from './tools-publish-existing.js';
-import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { PublishVideoDirectShape, handlePublishVideoDirect } from './tools.js';
 import { PromptComparisonShape, handlePromptComparison } from './tools-experiments.js';
 import { handleCompleteVideoUpload, handleCreateVideoUpload, handlePublishUploadedVideo } from './tools-publish-uploaded.js';
@@ -47,7 +47,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
       EXPERIMENTS_SPECS,
     ),
     EXPERIMENTS_SPECS,
-    titled(READ_ONLY, 'Compare prompts'),
+    titled(READ_ONLY_LOCAL, 'Compare prompts'),
     {
       results: (args) => withOptionalPersona(client, args, (resolved) => handlePromptComparison(client, resolved)),
     },
@@ -59,7 +59,10 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
   registerActionTool(
     server,
     'publish_video',
-    actionDescription(publishDescription(remote), offeredSpecs(PUBLISH_SPECS, publishOptions)),
+    actionDescription(publishDescription(remote), offeredSpecs(PUBLISH_SPECS, publishOptions), {
+      publish_existing:
+        'persona, mediaKind, title, description, mode, uploadId (mediaKind upload) or imagePath (mediaKind image), noPrompt true with mode asap, exactly one of promptVersionId and noPrompt with mode scheduled, and firstComment when a target network takes comments',
+    }),
     PUBLISH_SPECS,
     titled(DESTRUCTIVE, 'Publish a video'),
     {

@@ -7,7 +7,7 @@ import { PIPELINE_OUTPUT_MAX, PIPELINE_REJECT_COMMENT_MAX, PipelineNodeSchema } 
 import { claimPersonaPipelineItem, enqueuePersonaPipelineItem, rejectPersonaPipelineItem, submitPersonaPipelineItem } from './client-persona-pipeline.js';
 import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PERSONA_REF, withOptionalPersona, withPersona } from './refs.js';
-import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { handleLibraryCall } from './tools-call.js';
 
 const CreatePipelinePostShape = {
@@ -90,7 +90,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
       PIPELINE_READ_SPECS,
     ),
     PIPELINE_READ_SPECS,
-    titled(READ_ONLY, 'Read pipeline posts'),
+    titled(READ_ONLY_LOCAL, 'Read pipeline posts'),
     {
       list: async (args) =>
         withOptionalPersona(client, args, (resolved) =>
@@ -104,7 +104,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
     server,
     'pipeline_posts_write',
     actionDescription(
-      'Start pipeline posts and work the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put an item on the start node of the persona pipeline graph. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: move the claimed item to the next node. reject: send it to the human-approval reject target with a comment, or fail it past the loop cap. A key scoped to another persona returns 403 and nothing moves. To read posts, use pipeline_posts (action: list). This server never generates media.',
+      'Start pipeline posts and work the per-persona pipeline queue. Two models: a post you create and move with create and update_status (its postId), and an item you take off the persona pipeline with enqueue, claim, submit and reject (its itemId). postId is a pipeline post, never a slotId. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put an item on the start node of the persona pipeline graph. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: move the claimed item to the next node. reject: send it to the human-approval reject target with a comment, or fail it past the loop cap. A key scoped to another persona returns 403 and nothing moves. To read posts, use pipeline_posts (action: list). This server never generates media.',
       PIPELINE_WRITE_SPECS,
     ),
     PIPELINE_WRITE_SPECS,

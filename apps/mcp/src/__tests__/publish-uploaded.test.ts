@@ -249,8 +249,8 @@ describe('publish_uploaded_video tool handler', () => {
     const block = response.content[0];
     expect(block?.type).toBe('text');
     if (block?.type !== 'text') return;
-    expect(block.text).toContain(`Queued for instagram: post ${SLOT_ID} is due now (status ready).`);
-    expect(block.text).toContain(`poll posts (action: get, id: ${SLOT_ID})`);
+    expect(block.text).toContain(`Queued for instagram: slotId ${SLOT_ID} is due now (status ready).`);
+    expect(block.text).toContain(`poll posts (action: get, slotId: ${SLOT_ID})`);
     expect(block.text).toContain('nothing is live yet');
     expect(block.text).not.toContain('published (');
     expect(JSON.parse(block.text.slice(block.text.indexOf('{')))).toEqual(queued('instagram'));

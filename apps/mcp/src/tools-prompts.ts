@@ -8,7 +8,7 @@ import { movedTo, registerActionTool, actionDescription } from './action-tool.js
 import { createRefResolvers } from './refs.js';
 import { jsonText, type McpToolResponse } from './tools-call.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import {
   CreatePromptShape,
   DeletePromptShape,
@@ -174,7 +174,7 @@ export function registerPromptTools(server: McpServer, client: PostEngineerClien
     'prompts',
     actionDescription(PROMPTS_READ_DESCRIPTION, PROMPTS_READ_SPECS),
     PROMPTS_READ_SPECS,
-    titled(READ_ONLY, 'Read prompts'),
+    titled(READ_ONLY_LOCAL, 'Read prompts'),
     {
       list: async (args) => {
         const listed = await session.run(undefined, () => fetchPromptList(client, args));

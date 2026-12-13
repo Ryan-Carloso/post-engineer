@@ -1285,8 +1285,8 @@ describe('publish video direct tool', () => {
     });
     expect(response.isError).toBeUndefined();
     const text = textOf(response);
-    expect(text).toContain('Queued for youtube: post slot-1 is due now (status ready).');
-    expect(text).toContain('poll posts (action: get, id: slot-1)');
+    expect(text).toContain('Queued for youtube: slotId slot-1 is due now (status ready).');
+    expect(text).toContain('poll posts (action: get, slotId: slot-1)');
     expect(text).toContain('"status":"queued"');
   });
 
