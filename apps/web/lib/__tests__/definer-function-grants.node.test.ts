@@ -125,7 +125,6 @@ describe('definer-function-grants', () => {
     const { definers, triggers } = finalSchema();
     expect([...definers].sort()).toEqual(
       [
-        'apply_subscription_access',
         'claim_activity_hook',
         'claim_next_pipeline_item',
         'claim_next_publish_slot',
@@ -143,7 +142,6 @@ describe('definer-function-grants', () => {
         'find_user_post_metrics_due',
         'grant_created_persona_to_api_key',
         'hit_rate_limit',
-        'link_stripe_customer',
         'mark_publish_unknown',
         'monthly_published_posts',
         'pipeline_item_counts',

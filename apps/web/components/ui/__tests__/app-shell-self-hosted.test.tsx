@@ -28,10 +28,6 @@ vi.mock('@/components/ui/version-badge', () => ({
   default: () => <span data-testid="version-badge">BETA</span>,
 }));
 
-vi.mock('@/components/access-notice', () => ({
-  AccessNotice: () => <section data-testid="access-inactive-card" />,
-}));
-
 vi.mock('@/components/beta-usage', () => ({
   BetaUsage: () => <section data-testid="beta-usage-card" />,
 }));
@@ -47,16 +43,14 @@ function shell(selfHosted: boolean): ReactNode {
 }
 
 describe('AppShell self-hosted access chrome', () => {
-  it('shows the beta usage card and the access banner for the hosted product', () => {
+  it('shows the beta usage card for the hosted product', () => {
     render(shell(false));
     expect(screen.getAllByTestId('beta-usage-card').length).toBeGreaterThan(0);
-    expect(screen.getByTestId('access-inactive-card')).toBeInTheDocument();
   });
 
-  it('hides the beta usage card and the access banner when self-hosted', () => {
+  it('hides the beta usage card when self-hosted', () => {
     render(shell(true));
     expect(screen.queryByTestId('beta-usage-card')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('access-inactive-card')).not.toBeInTheDocument();
     expect(screen.getByText('dashboard')).toBeInTheDocument();
   });
 });

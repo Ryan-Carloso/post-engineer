@@ -26,7 +26,6 @@ function warmClient(): QueryClient {
   const snapshot: AccessSnapshot = {
     endsAt: '2027-01-01T00:00:00.000Z',
     active: true,
-    reason: 'beta',
     publishedThisMonth: 37,
     monthlyLimit: null,
   };
@@ -56,23 +55,21 @@ describe('BetaUsage', () => {
     expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
-  it('keeps Discord, WhatsApp and GitHub when a paid subscription is active', () => {
-    const client = warmClient();
+  it('shows the waiting notice when the access window is not active', () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     client.setQueryData(['access-status'], {
-      endsAt: '2027-06-01T00:00:00.000Z',
-      active: true,
-      reason: 'subscription',
-      publishedThisMonth: 40,
+      endsAt: '2020-01-01T00:00:00.000Z',
+      active: false,
+      publishedThisMonth: 0,
       monthlyLimit: null,
-    });
+    } satisfies AccessSnapshot);
     render(
       <QueryClientProvider client={client}>
         <BetaUsage />
       </QueryClientProvider>,
     );
+    expect(screen.getByTestId('beta-usage-card')).toHaveTextContent(dictionaries.en.access.betaFullBadge);
     expect(screen.queryByTestId('beta-usage-count')).not.toBeInTheDocument();
-    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
-    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
-    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
+
 });

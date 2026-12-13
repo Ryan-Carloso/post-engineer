@@ -72,7 +72,7 @@ describe('apiErrorFromResponse', () => {
 
 describe('BETA_ACCESS_REQUIRED responses', () => {
   function betaResponse(body: Record<string, unknown>): Response {
-    return new Response(JSON.stringify({ success: false, error: 'Your account has not joined the closed beta yet.', code: 'BETA_ACCESS_REQUIRED', ...body }), { status: 402 });
+    return new Response(JSON.stringify({ success: false, error: 'Your account has no active access window.', code: 'BETA_ACCESS_REQUIRED', ...body }), { status: 402 });
   }
 
   it('names the contact link the API returns', async () => {
@@ -80,7 +80,7 @@ describe('BETA_ACCESS_REQUIRED responses', () => {
     expect(error.code).toBe('BETA_ACCESS_REQUIRED');
     expect(error.status).toBe(402);
     expect(error.message).toBe(
-      'Failed to publish existing media: 402 This account has not joined the closed beta yet: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
+      'Failed to publish existing media: 402 This account has no active access window: scheduling and publishing are blocked, reading your data still works. Request access on the Post Engineer Discord: https://discord.gg/test',
     );
   });
 
@@ -94,34 +94,5 @@ describe('BETA_ACCESS_REQUIRED responses', () => {
     const response = new Response(JSON.stringify({ success: false, error: 'Bad input', code: 'VALIDATION_ERROR', contactUrl: 'https://wa.me/0000000000' }), { status: 400 });
     const error = await apiErrorFromResponse(response, 'publish existing media');
     expect(error.message).toBe('Failed to publish existing media: 400 Bad input');
-  });
-});
-
-describe('SUBSCRIPTION_INACTIVE responses', () => {
-  function inactiveResponse(body: Record<string, unknown>): Response {
-    return new Response(
-      JSON.stringify({ success: false, error: 'Your subscription is not active.', code: 'SUBSCRIPTION_INACTIVE', ...body }),
-      { status: 402 },
-    );
-  }
-
-  it('says the subscription is inactive, never that the account has not joined the beta', async () => {
-    const error = await apiErrorFromResponse(
-      inactiveResponse({ contactUrl: 'https://wa.me/0000000000' }),
-      'publish existing media',
-    );
-    expect(error.code).toBe('SUBSCRIPTION_INACTIVE');
-    expect(error.message).toContain('The subscription covering this account is not active');
-    expect(error.message).not.toContain('closed beta');
-    expect(error.message).toContain('https://wa.me/0000000000');
-  });
-
-  it('drops a contact link that is not https', async () => {
-    const error = await apiErrorFromResponse(
-      inactiveResponse({ contactUrl: 'javascript:alert(1)' }),
-      'publish existing media',
-    );
-    expect(error.message).toContain('Contact the Post Engineer team to continue.');
-    expect(error.message).not.toContain('javascript');
   });
 });

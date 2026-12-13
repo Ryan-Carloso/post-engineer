@@ -175,10 +175,6 @@
   "apps/web/app/sitemap.ts": {
     "sonarjs/no-nested-conditional": 1
   },
-  "apps/web/lib/__tests__/access-status.node.test.ts": {
-    "sonarjs/no-regex-spaces": 1,
-    "sonarjs/super-linear-regex": 1
-  },
   "apps/web/lib/__tests__/api-polling-route-silence.test.ts": {
     "sonarjs/no-nested-conditional": 1
   },

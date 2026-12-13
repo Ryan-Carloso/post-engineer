@@ -7,7 +7,6 @@ import { AccountPanel, MobileProfileLink } from '@/components/ui/account-panel';
 import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
-import { AccessNotice } from '@/components/access-notice';
 import { BetaUsage } from '@/components/beta-usage';
 import { PIPELINE_LIST_LIMIT } from '@/lib/pipeline-contract';
 import { usePipelinePostsQuery } from '@/lib/pipeline-client';
@@ -43,7 +42,6 @@ export function AppShell({ children, selfHosted = false }: { children: React.Rea
       <main className="min-w-0 flex-1 overflow-y-auto bg-surface">
         <MobileHeader />
         <div className="w-full px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10">
-          {selfHosted ? null : <AccessNotice />}
           {children}
         </div>
       </main>

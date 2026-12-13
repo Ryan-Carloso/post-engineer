@@ -92,14 +92,6 @@ describe('BetaUsageCard', () => {
     expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
   });
 
-  it('shows only the community links to a paid account', () => {
-    renderCard({ kind: 'community' });
-    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument();
-    expect(screen.getByTestId('beta-usage-card')).not.toHaveTextContent('Beta full');
-    expect(screen.getByTestId('community-discord')).toBeInTheDocument();
-    expect(screen.getByTestId('community-whatsapp')).toBeInTheDocument();
-    expect(screen.getByTestId('community-github-star')).toBeInTheDocument();
-  });
 
   it('sends questions to WhatsApp or Discord and asks for a GitHub star, each in a new tab', () => {
     renderCard({ kind: 'admitted', published: 0, limit: 200, resetsAt: RESET }, 'pt');

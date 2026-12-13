@@ -11,7 +11,7 @@ export const REQUIRED_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   schedules: ['facebook_account_ids', 'fanvue_account_ids', 'pinterest_account_ids', 'pinterest_board_id', 'publish_mode', 'rumble_account_ids', 'telegram_account_ids', 'threads_account_ids', 'threespeak_account_ids'],
   social_accounts: ['needs_reconnect'],
   user_api_keys: ['approval_mode'],
-  user_profiles: ['access_until', 'activity_hook_at', 'metrics_alarm_at', 'metrics_alarm_fired_at', 'metrics_alarm_set_at', 'metrics_alarm_version', 'subscription_status'],
+  user_profiles: ['access_until', 'activity_hook_at', 'metrics_alarm_at', 'metrics_alarm_fired_at', 'metrics_alarm_set_at', 'metrics_alarm_version'],
   user_prompts: ['verified'],
   video_scripts: ['sources', 'sources_verified_at'],
 };

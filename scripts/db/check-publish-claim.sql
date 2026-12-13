@@ -22,8 +22,8 @@ as $$
   values (p_id, p_schedule, p_user, p_slot_at, p_status, p_not_before, 'title', 'description', 'upload', p_id::text);
 $$;
 
-insert into public.user_profiles (id, subscription_status, access_until)
-select gen_random_uuid(), 'beta', '2099-01-01T00:00:00Z' from generate_series(1, 30);
+insert into public.user_profiles (id, access_until)
+select gen_random_uuid(), '2099-01-01T00:00:00Z' from generate_series(1, 30);
 
 insert into public.user_profiles (id, access_until) values
   ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now() + interval '30 days'),

@@ -8,7 +8,6 @@ import { useI18n } from '@/lib/i18n/provider';
 import { useMounted } from '@/hooks/use-mounted';
 
 function usageState(snapshot: AccessSnapshot, now: Date): BetaUsageState {
-  if (snapshot.reason !== 'beta') return { kind: 'community' };
   if (!snapshot.active) return { kind: 'waiting' };
   return {
     kind: 'admitted',

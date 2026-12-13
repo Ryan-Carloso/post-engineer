@@ -3,12 +3,12 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { NextResponse } from 'next/server';
 import { apiErrorResponse } from '@/lib/api-error';
-import { DISCORD_INVITE_URL, whatsappUrl } from '@/lib/public-links';
-import { ERROR_CODES, errorMessage, formatErrorMessage, type ErrorCode } from '@/lib/error-codes';
+import { DISCORD_INVITE_URL } from '@/lib/public-links';
+import { ERROR_CODES, errorMessage, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import type { Database } from '@/lib/supabase/database.gen';
-import { accessReasonOf, computeAccessStatus, type AccessReason } from '@/lib/access-status';
+import { computeAccessStatus } from '@/lib/access-status';
 import { betaMonthlyPostLimit, nextUtcMonthStart } from '@/lib/beta-limits';
 import { isSelfHosted } from '@/lib/self-hosted';
 
@@ -20,7 +20,6 @@ export interface AccessGateOptions {
 
 interface AccessWindow {
   accessUntil: string;
-  subscriptionStatus: string | null;
 }
 
 export async function readAccessWindow(supabase: SupabaseClient<Database>, userId: string): Promise<AccessWindow> {
@@ -30,11 +29,11 @@ export async function readAccessWindow(supabase: SupabaseClient<Database>, userI
   if (ensureError) throw new Error(`access profile upsert failed: ${ensureError.message}`);
   const { data, error } = await supabase
     .from('user_profiles')
-    .select('access_until,subscription_status')
+    .select('access_until')
     .eq('id', userId)
     .single();
   if (error) throw new Error(`access lookup failed: ${error.message}`);
-  return { accessUntil: data.access_until, subscriptionStatus: data.subscription_status };
+  return { accessUntil: data.access_until };
 }
 
 export async function readMonthlyPublishedPosts(supabase: SupabaseClient<Database>, userId: string): Promise<number> {
@@ -42,10 +41,6 @@ export async function readMonthlyPublishedPosts(supabase: SupabaseClient<Databas
   if (error) throw new Error(`monthly post count failed: ${error.message}`);
   if (typeof data !== 'number') throw new Error('monthly post count returned no number');
   return data;
-}
-
-function blockedCode(reason: AccessReason): ErrorCode {
-  return reason === 'beta' ? ERROR_CODES.BETA_ACCESS_REQUIRED : ERROR_CODES.SUBSCRIPTION_INACTIVE;
 }
 
 export async function assertMonthlyPostLimit(
@@ -96,13 +91,11 @@ export async function assertAccessActive(
   const current = now();
   const status = computeAccessStatus(window, current);
   if (status.active) {
-    if (status.reason !== 'beta') return null;
     return assertMonthlyPostLimit(supabase, userId, options.route, betaMonthlyPostLimit(), current);
   }
-  const code = blockedCode(accessReasonOf(window.subscriptionStatus));
-  return apiErrorResponse(402, errorMessage(code), {
+  return apiErrorResponse(402, errorMessage(ERROR_CODES.BETA_ACCESS_REQUIRED), {
     route: options.route,
-    code,
-    extra: { contactUrl: code === ERROR_CODES.BETA_ACCESS_REQUIRED ? DISCORD_INVITE_URL : whatsappUrl(), accessEndedAt: window.accessUntil, reason: status.reason },
+    code: ERROR_CODES.BETA_ACCESS_REQUIRED,
+    extra: { contactUrl: DISCORD_INVITE_URL, accessEndedAt: window.accessUntil },
   });
 }

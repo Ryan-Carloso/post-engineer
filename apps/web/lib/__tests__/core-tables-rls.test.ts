@@ -72,7 +72,7 @@ describe('066_core-tables-rls.sql least privilege', () => {
     }
   });
 
-  it('lets authenticated read user_profiles and never write balances or stripe columns', () => {
+  it('lets authenticated read user_profiles and never write it', () => {
     expect(flat).toContain('revoke all on table public.user_profiles from anon, authenticated');
     expect(flat).toContain('grant select on table public.user_profiles to authenticated');
     expect(flat).not.toMatch(

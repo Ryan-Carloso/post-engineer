@@ -13,7 +13,6 @@ function usage(overrides: Record<string, unknown> = {}) {
     success: true,
     usage: {
       accessUntil: '2099-01-01T00:00:00+00:00',
-      subscriptionStatus: 'beta',
       publishedThisMonth: 37,
       monthlyLimit: null,
       ...overrides,
@@ -31,20 +30,17 @@ describe('fetchAccessStatus', () => {
     await expect(fetchAccessStatus(() => NOW)).resolves.toEqual({
       endsAt: '2099-01-01T00:00:00+00:00',
       active: true,
-      reason: 'beta',
       publishedThisMonth: 37,
       monthlyLimit: null,
     });
   });
 
-  it('names a cancelled subscription as the reason', async () => {
-    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2026-11-20T11:00:00.000Z', subscriptionStatus: 'canceled' }));
-    await expect(fetchAccessStatus(() => NOW)).resolves.toMatchObject({ active: false, reason: 'none' });
-  });
-
   it('shows an account waiting for a beta seat as inactive', async () => {
-    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2026-11-20T12:00:00.000Z', subscriptionStatus: null, publishedThisMonth: 0 }));
-    await expect(fetchAccessStatus(() => NOW)).resolves.toMatchObject({ active: false, reason: 'beta', publishedThisMonth: 0 });
+    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2026-11-20T12:00:00.000Z', publishedThisMonth: 0 }));
+    await expect(fetchAccessStatus(() => NOW)).resolves.toMatchObject({
+      active: false,
+      publishedThisMonth: 0,
+    });
   });
 
   it('returns null without a session', async () => {
@@ -58,18 +54,11 @@ describe('fetchAccessStatus', () => {
     await expect(fetchAccessStatus(() => NOW)).rejects.toThrow('access lookup failed: publish usage unavailable');
   });
 
-  it('passes through a high beta count while the monthly cap is unset', async () => {
+  it('passes through a high count while the monthly cap is unset', async () => {
     readPublishUsage.mockResolvedValue(usage({ publishedThisMonth: 200 }));
     const snapshot = await fetchAccessStatus(() => NOW);
     expect(snapshot?.active).toBe(true);
     expect(snapshot?.publishedThisMonth).toBe(200);
     expect(snapshot?.monthlyLimit).toBeNull();
-  });
-
-  it('keeps an active paid subscription active with the subscription reason', async () => {
-    readPublishUsage.mockResolvedValue(usage({ accessUntil: '2027-01-01T00:00:00.000Z', subscriptionStatus: 'active' }));
-    const snapshot = await fetchAccessStatus(() => NOW);
-    expect(snapshot?.active).toBe(true);
-    expect(snapshot?.reason).toBe('subscription');
   });
 });

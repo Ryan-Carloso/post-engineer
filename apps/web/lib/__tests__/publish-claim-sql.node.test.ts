@@ -19,8 +19,8 @@ describe('094 publish claim SQL', () => {
     expect(functionBody('claim_next_publish_slot')).toContain('up.access_until > p_now');
     const at = '2026-11-27T12:00:00.000Z';
     const now = new Date(at);
-    expect(computeAccessStatus({ accessUntil: at, subscriptionStatus: null }, now).active).toBe(false);
-    expect(computeAccessStatus({ accessUntil: '2026-11-27T12:00:00.001Z', subscriptionStatus: null }, now).active).toBe(true);
+    expect(computeAccessStatus({ accessUntil: at }, now).active).toBe(false);
+    expect(computeAccessStatus({ accessUntil: '2026-11-27T12:00:00.001Z' }, now).active).toBe(true);
   });
 
   it('expires only owners whose access_until is at or before now', () => {

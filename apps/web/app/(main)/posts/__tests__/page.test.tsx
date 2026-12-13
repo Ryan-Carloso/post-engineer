@@ -1426,8 +1426,8 @@ describe('PostsPage calendar date hints', () => {
 });
 
 describe('PostsPage access pause', () => {
-  const access = (active: boolean, reason: 'beta' | 'subscription' | 'none' = 'beta') => ({
-    data: { active, endsAt: '2030-01-01T00:00:00.000Z', reason },
+  const access = (active: boolean) => ({
+    data: { active, endsAt: '2030-01-01T00:00:00.000Z' },
     isPending: false,
     isError: false,
     refetch: vi.fn(),
@@ -1472,7 +1472,7 @@ describe('PostsPage access pause', () => {
   });
 
   it('paints the calendar event gray once access is gone', () => {
-    vi.mocked(useAccessQuery).mockReturnValue(access(false, 'none') as never);
+    vi.mocked(useAccessQuery).mockReturnValue(access(false) as never);
     renderPage();
     const card = calendarCard();
     expect(card.querySelector('[class*="event-gray"]')).not.toBeNull();

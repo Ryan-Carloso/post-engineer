@@ -21,7 +21,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('SELF_HOSTED', '');
   getUser.mockResolvedValue({ data: { user: { id: 'user-1' } }, error: null });
-  readAccessWindow.mockResolvedValue({ accessUntil: '2099-01-01T00:00:00+00:00', subscriptionStatus: 'beta' });
+  readAccessWindow.mockResolvedValue({ accessUntil: '2099-01-01T00:00:00+00:00' });
   readMonthlyPublishedPosts.mockResolvedValue(37);
 });
 
@@ -33,7 +33,7 @@ describe('readPublishUsage', () => {
   it('returns the access window, the month count and the beta limit of the signed-in user', async () => {
     await expect(readPublishUsage()).resolves.toEqual({
       success: true,
-      usage: { accessUntil: '2099-01-01T00:00:00+00:00', subscriptionStatus: 'beta', publishedThisMonth: 37, monthlyLimit: 200 },
+      usage: { accessUntil: '2099-01-01T00:00:00+00:00', publishedThisMonth: 37, monthlyLimit: 200 },
     });
     expect(readAccessWindow).toHaveBeenCalledWith(serviceClient, 'user-1');
     expect(readMonthlyPublishedPosts).toHaveBeenCalledWith(serviceClient, 'user-1');

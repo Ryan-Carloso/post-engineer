@@ -28,8 +28,7 @@ fact of its own: export it here, `satisfies readonly SocialProvider[]`.
 per web API exchange (`method`, `path`, optional `body`/`query`, `response`
 schemas) plus the `BodyOf`/`QueryOf`/`ResponseOf`/`ParamsOf` types derived
 from it. The prompt comparison (`GET /api/experiments`), the prompts catalog
-(`GET /api/prompts`, `GET /api/prompts/[slug]`), the billing wallet
-(`GET /api/billing/tokens`, `GET /api/billing/transactions`), the post
+(`GET /api/prompts`, `GET /api/prompts/[slug]`), the post
 detail (`GET /api/posts/[id]`) and the metrics reads
 (`GET /api/metrics`, `GET /api/metrics/retention-curve`, including their
 strict query parsing) and the media calls (`POST /api/media/upload`,
