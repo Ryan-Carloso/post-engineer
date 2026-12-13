@@ -138,8 +138,7 @@ export function encodeAuthorizationCode(jwt: string): string {
 
 export function decodeAuthorizationCode(code: string): string {
   if (code.includes('.')) return code;
-  const repaired = code.replace(/ /g, '+').replace(/-/g, '+').replace(/_/g, '/');
-  const decoded = Buffer.from(repaired, 'base64').toString('utf8');
+  const decoded = Buffer.from(code, 'base64').toString('utf8');
   if (!decoded.includes('.')) {
     throw new Error('authorization code is not base64 of a JWT');
   }
