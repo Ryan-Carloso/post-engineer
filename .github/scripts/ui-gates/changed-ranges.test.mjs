@@ -52,6 +52,27 @@ describe('isI18nStringTablePath', () => {
   });
 });
 
+describe('parseChangedRanges — i18n copy tables', () => {
+  const hunk = (path, lines) => `diff --git a/${path} b/${path}
+index 1111111..2222222 100644
+--- a/${path}
++++ b/${path}
+@@ -10,0 +11,${lines} @@
+${'+const line = 1;\n'.repeat(lines)}`;
+
+  it('drops the copy tables and keeps the code modules of the same directory', () => {
+    const diff = [
+      hunk('apps/web/lib/i18n/en.ts', 1),
+      hunk('apps/web/lib/i18n/metrics-i18n.ts', 1),
+      hunk('apps/web/lib/i18n/provider.tsx', 1),
+      hunk('apps/web/lib/i18n/publishing-accounts.ts', 1),
+      hunk('apps/web/app/login/page.tsx', 1),
+    ].join('');
+    const paths = parseChangedRanges(diff).map((entry) => entry.path);
+    assert.deepEqual(paths, ['apps/web/lib/i18n/provider.tsx', 'apps/web/lib/i18n/publishing-accounts.ts', 'apps/web/app/login/page.tsx']);
+  });
+});
+
 describe('parseChangedRanges', () => {
   it('extracts ranges for additions-only hunks', () => {
     const entries = parseChangedRanges(ADDITIONS_ONLY);
