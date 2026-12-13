@@ -32,18 +32,16 @@ import { PROVIDER_LABELS, scheduleAccountIds } from '@/lib/account-options';
 import { useI18n } from '@/lib/i18n/provider';
 import { useCopyText } from '@/lib/use-copy-text';
 import { Button } from '@/components/ui/button';
-import { STATUS_KEY, STATUS_STYLE, slotDisplayStatus } from '../status';
 import { useAccessQuery } from '@/lib/access-query';
 import { PostFailureNotice } from './post-failure-notice';
 import { FirstCommentSection } from './first-comment-section';
 import { ApprovalSection } from './approval-section';
 import { BoneyardSkeleton } from '@/components/ui/boneyard-skeleton';
 import { DescriptionSection } from './description-section';
-import { formatDateTime } from '@/lib/format-datetime';
 import { resolvePublishEmbed, youtubeThumbnailUrl } from '@/lib/publish-embed';
 import { DetailSkeleton } from './detail-skeleton';
 import { NativeAccountsSection } from './native-accounts-section';
-import { DispatchNotice, NativeYouTubeScheduleNotice } from './dispatch-notice';
+import { SlotDispatchNotice, detailStatusView } from './dispatch-notice';
 
 export default function PostDetailPage() {
   const { t, locale } = useI18n();
@@ -92,15 +90,7 @@ export default function PostDetailPage() {
   }
   if (!post) return <DetailNotFound />;
 
-  const nativeAt = slot?.dispatch?.nativeYouTubeAt ?? null;
-  const scheduleZone = slotDetail?.schedule.timezone;
-  const statusKey = STATUS_KEY[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? 'posts.statusScheduled';
-  const statusLabel = nativeAt !== null && scheduleZone !== undefined
-    ? t('posts.nativeScheduled', { network: PROVIDER_LABELS.youtube, time: formatDateTime(nativeAt, locale, scheduleZone) })
-    : t(statusKey);
-  const statusStyle = nativeAt !== null
-    ? STATUS_STYLE.ready
-    : (STATUS_STYLE[slotDisplayStatus(slot?.status ?? 'ready', hasAccess)] ?? STATUS_STYLE.ready);
+  const statusView = detailStatusView(slot?.status, slot?.dispatch?.nativeYouTubeAt, slotDetail?.schedule.timezone, hasAccess, locale, t);
 
   return (
     <BoneyardSkeleton name="post-detail" loading={false} fallback={<DetailSkeleton />}>
@@ -108,8 +98,8 @@ export default function PostDetailPage() {
         <DetailHeader
           title={personaName}
           canEdit={slot?.status === 'ready' || slot?.status === 'failed' || slot?.status === 'expired'}
-          statusLabel={statusLabel}
-          statusStyle={statusStyle}
+          statusLabel={statusView.label}
+          statusStyle={statusView.style}
           celebrating={celebrating}
           statusDetail={slot?.publishedAt ? `${t('posts.publishedAtLabel')} ${new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(slot.publishedAt))}` : null}
         />
@@ -132,7 +122,7 @@ export default function PostDetailPage() {
             providers={slotDetail.schedule.providers}
             nativeAccounts={slotDetail.nativeAccounts}
             personaName={personaName}
-            statusLabel={statusLabel}
+            statusLabel={statusView.label}
           />
         )}
       </div>
@@ -361,12 +351,9 @@ export const SlotDetail = ({
   };
 
   const mediaNode = slotMediaNode(slot, publishLinks);
-  const nativeYouTubeAt = slot.dispatch?.nativeYouTubeAt ?? null;
-  const dispatchNode = nativeYouTubeAt !== null ? (
-    <NativeYouTubeScheduleNotice publishAt={nativeYouTubeAt} timezone={timezone} locale={locale} />
-  ) : slot.dispatch?.scheduled === false ? (
-    <DispatchNotice slotId={slot.id} />
-  ) : null;
+  const dispatchNode = (
+    <SlotDispatchNotice slotId={slot.id} dispatch={slot.dispatch} timezone={timezone} locale={locale} />
+  );
   const failureNode = (
     <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
   );

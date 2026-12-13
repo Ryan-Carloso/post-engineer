@@ -24,6 +24,7 @@ import { TokenDecryptError } from '@/lib/token-crypto';
 import { classifyUploadAccountError } from '@/lib/upload/account-error';
 import { uploadErrorStatus } from '@/lib/upload/upload-error-status';
 import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
+import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { postInstagramFirstComment } from '@/lib/first-comment/instagram';
 import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
 import { attemptThumbnail } from '@/lib/upload/youtube-thumbnail';
@@ -91,13 +92,13 @@ export async function getAuthenticatedClient(
 
 async function youtubeCommentOutcome(input: {
   publishAt: string | undefined;
-  privacy: string;
+  privacy: string | undefined;
   accountId: string;
   text: string | null;
   videoId: string;
   oauth2Client: OAuth2Client;
   signal?: AbortSignal;
-}): Promise<{ warnings?: string[] }> {
+}): Promise<{ warnings?: FirstCommentWarningCode[] }> {
   if (input.publishAt !== undefined && input.privacy === 'public') return {};
   return attemptFirstComment({ provider: 'youtube', accountId: input.accountId, text: input.text }, async (text) => {
     const { token } = await input.oauth2Client.getAccessToken();

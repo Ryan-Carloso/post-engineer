@@ -168,7 +168,7 @@ function publishConfirmed(outcome: ScheduledOutcome, url: string | null): void {
 }
 
 function addWarning(outcome: AccountOutcome, code: string): void {
-  const warnings = outcome.warnings ?? [];
+  const warnings = outcome.warnings === undefined ? [] : outcome.warnings;
   if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
