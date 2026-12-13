@@ -148,6 +148,25 @@ interface FakeConfig {
   ledgerClaimError?: unknown;
 }
 
+function insertedSlotRows(
+  config: FakeConfig,
+  selectedColumns: string[] | null,
+): { data: unknown; error: unknown } {
+  const inserted = config.slotInsertRows ?? [{ id: 'slot-1', slot_at: '2026-11-20T18:00:00Z', title: 'Ready video' }];
+  if (selectedColumns === null) return { data: inserted, error: config.slotInsertError ?? null };
+  const data = inserted.map((row) =>
+    Object.fromEntries(selectedColumns.filter((column) => column in row).map((column) => [column, row[column]])),
+  );
+  return { data, error: config.slotInsertError ?? null };
+}
+
+function scalarRead(table: string, config: FakeConfig, scheduleInsertAttempts: number): { data: unknown; error: unknown } | null {
+  if (table === 'persona_pipelines') return { data: graphHoldsPublish ? GATE_GRAPH : null, error: null };
+  if (table !== 'schedules') return null;
+  const visible = !config.raceWinner || scheduleInsertAttempts > 0;
+  return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
+}
+
 function fakeSupabase(config: FakeConfig = {}) {
   const insertedSchedules: Record<string, unknown>[] = [];
   const insertedSlots: Record<string, unknown>[] = [];
@@ -239,14 +258,7 @@ function fakeSupabase(config: FakeConfig = {}) {
         if (next !== undefined) return next;
         return { data: config.personaRow === undefined ? { id: PERSONA_ID } : config.personaRow, error: null };
       }
-      if (this.table === 'schedules') {
-        const visible = !config.raceWinner || scheduleInsertAttempts > 0;
-        return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
-      }
-      if (this.table === 'persona_pipelines') {
-        return { data: graphHoldsPublish ? GATE_GRAPH : null, error: null };
-      }
-      return { data: null, error: null };
+      return scalarRead(this.table, config, scheduleInsertAttempts) ?? { data: null, error: null };
     }
 
     async single(): Promise<{ data: unknown; error: unknown }> {
@@ -259,19 +271,7 @@ function fakeSupabase(config: FakeConfig = {}) {
     ): Promise<TResult1 | TResult2> {
       let result: { data: unknown; error: unknown };
       if (this.op === 'insert' && this.table === 'scheduled_posts') {
-        const inserted = config.slotInsertRows ?? [{ id: 'slot-1', slot_at: '2026-11-20T18:00:00Z', title: 'Ready video' }];
-        const selected = this.selectedColumns;
-        result = {
-          data:
-            selected === null
-              ? inserted
-              : inserted.map((row) =>
-                Object.fromEntries(
-                  selected.filter((column) => column in row).map((column) => [column, row[column]]),
-                ),
-              ),
-          error: config.slotInsertError ?? null,
-        };
+        result = insertedSlotRows(config, this.selectedColumns);
       } else if (this.op === 'insert') {
         result = { data: null, error: config.scheduleInsertError ?? null };
       } else if (this.table === 'scheduled_posts' && this.thumbnailRead) {

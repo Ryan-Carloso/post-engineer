@@ -44,7 +44,7 @@ export async function authenticateScriptCaller(
       userId: auth.userId,
       personaIds: scoped ? auth.personaIds.filter((id) => UUID.test(id)) : null,
       scoped,
-      canApprove: browserSession || auth.isApiKey === true,
+      canApprove: browserSession,
       keyAuth: { isApiKey: auth.isApiKey, keyId: auth.keyId, personaIds: auth.personaIds },
     },
   };

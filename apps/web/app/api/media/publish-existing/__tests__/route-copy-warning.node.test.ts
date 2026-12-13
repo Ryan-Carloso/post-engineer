@@ -74,6 +74,11 @@ const GATE_GRAPH = {
 
 let graphHoldsPublish = false;
 
+function maybeSingleData(table: string): unknown {
+  if (table !== 'persona_pipelines') return { ai_label: false };
+  return graphHoldsPublish ? GATE_GRAPH : null;
+}
+
 function fakeSupabase(events: string[]) {
   const insert = (table: string) =>
     vi.fn(() => {
@@ -93,10 +98,7 @@ function fakeSupabase(events: string[]) {
     builder.in = vi.fn(() => builder);
     builder.order = vi.fn(() => builder);
     builder.limit = vi.fn(() => builder);
-    builder.maybeSingle = vi.fn(async () => ({
-      data: table === 'persona_pipelines' ? (graphHoldsPublish ? GATE_GRAPH : null) : { ai_label: false },
-      error: null,
-    }));
+    builder.maybeSingle = vi.fn(async () => ({ data: maybeSingleData(table), error: null }));
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
       persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],
