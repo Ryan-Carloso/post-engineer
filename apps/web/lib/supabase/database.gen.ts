@@ -217,6 +217,8 @@ export interface Database {
         updated_at: string;
         pipeline_id: string;
         parent_item_id: string | null;
+        claim_token: string | null;
+        legacy_post_id: string | null;
         };
         Insert: {
         id?: string;
@@ -233,6 +235,8 @@ export interface Database {
         updated_at?: string;
         pipeline_id: string;
         parent_item_id?: string | null;
+        claim_token?: string | null;
+        legacy_post_id?: string | null;
         };
         Update: {
         id?: string;
@@ -249,6 +253,8 @@ export interface Database {
         updated_at?: string;
         pipeline_id?: string;
         parent_item_id?: string | null;
+        claim_token?: string | null;
+        legacy_post_id?: string | null;
         };
         Relationships: [];
       };

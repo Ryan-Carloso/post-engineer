@@ -2093,6 +2093,18 @@
                     "type": "uuid",
                     "default": null,
                     "notNull": false
+                },
+                {
+                    "name": "claim_token",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "legacy_post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -2109,9 +2121,9 @@
                 "persona_pipeline_items_version_check": "CHECK ((pipeline_version >= 1))",
                 "persona_pipeline_items_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_pipeline_items_loop_count_check": "CHECK ((loop_count >= 0))",
-                "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id) REFERENCES persona_pipelines(id) ON DELETE CASCADE",
+                "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id, persona_id, user_id) REFERENCES persona_pipelines(id, persona_id, user_id) ON DELETE CASCADE",
                 "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
-                "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id) REFERENCES persona_pipeline_items(id) ON DELETE SET NULL",
+                "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)",
                 "persona_pipeline_items_comments_array_check": "CHECK ((jsonb_typeof(reject_comments) = 'array'::text))"
             }
         },

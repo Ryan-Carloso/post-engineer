@@ -69,14 +69,17 @@ describe('supabase/migrations/113_persona-pipeline.sql', () => {
       'updated_at',
       'pipeline_id',
       'parent_item_id',
+      'claim_token',
+      'legacy_post_id',
     ]);
     expect(items.columns.find((column) => column.name === 'status')?.default).toBe("'ready'::text");
     expect(items.columns.find((column) => column.name === 'reject_comments')?.default).toBe("'[]'::jsonb");
     expect(items.constraints.persona_pipeline_items_status_check).toContain(
       PIPELINE_ITEM_STATUSES.map((status) => `'${status}'::text`).join(', '),
     );
+    expect(items.constraints.persona_pipeline_items_pipeline_id_fkey).toContain('(pipeline_id, persona_id, user_id)');
     expect(items.constraints.persona_pipeline_items_pipeline_id_fkey).toContain('ON DELETE CASCADE');
-    expect(items.constraints.persona_pipeline_items_parent_item_id_fkey).toContain('ON DELETE SET NULL');
+    expect(items.constraints.persona_pipeline_items_parent_item_id_fkey).toContain('ON DELETE SET NULL (parent_item_id)');
     const graphs = snapshot.tables.persona_pipelines;
     expect(graphs.rls).toBe(true);
     expect(graphs.constraints.persona_pipelines_persona_slug_version_key).toBe('UNIQUE (persona_id, slug, version)');
