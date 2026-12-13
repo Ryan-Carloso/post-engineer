@@ -47,10 +47,19 @@ export function uploadLimitNotice(provider: string, exhausted: boolean): string 
   return `${base} Automatic retries are finished; schedule the post again later.`;
 }
 
+export function publishedLateNotice(provider: string): string {
+  const label = providerLabel(provider);
+  return (
+    `${label} published this video after the scheduled time. ` +
+    'The original time had already passed, so it went out as soon as the upload succeeded.'
+  );
+}
+
 export function providerFailureNotice(provider: string, code: string): string {
   const label = providerLabel(provider);
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
   if (code === 'upload_limit') return uploadLimitNotice(provider, false);
+  if (code === 'published_late') return publishedLateNotice(provider);
   if (code === 'content_rejected') {
     return (
       `${label} rejected this post. The content or the media needs a change before it can be published. ` +
@@ -70,6 +79,20 @@ function presentedRequiresUser(code: string, stored: unknown): boolean {
   return stored === true && isUserActionCode(code);
 }
 
+function publishedLateFailure(row: Record<string, unknown>): PublishProviderFailure | null {
+  const warnings = Array.isArray(row.warnings) ? row.warnings : [];
+  if (row.status !== 'published' || !warnings.includes('published_late')) return null;
+  const provider = textOf(row.provider);
+  const accountId = textOf(row.accountId);
+  return {
+    provider,
+    accountId,
+    code: 'published_late',
+    requiresUser: false,
+    notice: redactUploadSessionUrls(failureNotice(provider, 'published_late', textOf(row.notice))),
+  };
+}
+
 export function noticesFromOutcomes(raw: unknown): {
   userNotices: PublishUserNotice[];
   providerFailures: PublishProviderFailure[];
@@ -81,6 +104,11 @@ export function noticesFromOutcomes(raw: unknown): {
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const row: Record<string, unknown> = { ...item };
+    const late = publishedLateFailure(row);
+    if (late !== null) {
+      providerFailures.push(late);
+      continue;
+    }
     if (row.status !== 'failed') continue;
     const provider = textOf(row.provider);
     const accountId = textOf(row.accountId);

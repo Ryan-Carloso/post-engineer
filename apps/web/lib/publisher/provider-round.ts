@@ -34,6 +34,7 @@ import {
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
+import { publishedLateNotice } from '@/lib/publish-user-notice';
 import { diagnosticOf, errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
@@ -87,6 +88,7 @@ interface TargetContext {
   native: NativeUploadTarget | undefined;
   now: Date;
   deadlineCut: boolean;
+  publishedLate: boolean;
 }
 
 function completeTarget(
@@ -96,6 +98,10 @@ function completeTarget(
 ): void {
   if (context.native === undefined) publishOutcome(outcome, target.source);
   else applyNativeUpload(outcome, { ...context.native, now: context.now, source: target.source });
+  if (context.publishedLate && outcome.status === 'published') {
+    addOutcomeWarning(outcome, 'published_late');
+    outcome.notice = publishedLateNotice(outcome.provider);
+  }
   if (context.provider === 'youtube' && context.thumbnailUnavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
 }
 
@@ -149,11 +155,12 @@ function settleResponse(
   now: Date,
   native: NativeUploadTarget | undefined,
   deadlineCut: boolean,
+  publishedLate: boolean,
 ): void {
   const targets = targetsFromResults(startedIds, response.results);
   const parked = new Map<string, PendingUpload>();
   if (response.pending !== undefined) for (const item of response.pending) parked.set(item.accountId, item);
-  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked, deadlineCut };
+  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked, deadlineCut, publishedLate };
   for (const outcome of started) settleOutcome(outcome, targets.get(outcome.accountId), context);
 }
 
@@ -225,6 +232,9 @@ function pendingAccounts(query: PendingQuery): string[] {
     if (isTerminal(prior)) return false;
     if (prior !== undefined && isScheduledNative(prior)) return false;
     if (query.nativePlan !== null) return isDue(prior, query.now);
+    if (query.provider === 'youtube' && prior !== undefined && prior.status === 'retrying' && isDue(prior, query.now)) {
+      return true;
+    }
     if (!alarmDue(query.slot, query.now)) return false;
     return isDue(prior, query.now);
   });
@@ -237,6 +247,28 @@ function nativeTargetFor(slot: PublishSlot, nativePlan: NativePlan | null): Nati
     network: nativePlan.network,
     publishAt: nativePlan.publishAt,
     slotAt: slotAt === null ? null : slotAt.toISOString(),
+  };
+}
+
+function youtubeVideo(slot: PublishSlot): boolean {
+  return slot.mediaKind === 'upload' || slot.mediaKind === 'video';
+}
+
+function youtubeRetrySchedule(
+  slot: PublishSlot,
+  started: AccountOutcome[],
+  now: Date,
+  nativePlan: NativePlan | null,
+): { target: NativeUploadTarget | undefined; publishedLate: boolean } {
+  const retry = started.some((item) => attemptsOf(item) > 1);
+  const slotAt = slotAtOf(slot);
+  if (!retry || slotAt === null || !youtubeVideo(slot)) {
+    return { target: nativeTargetFor(slot, nativePlan), publishedLate: false };
+  }
+  if (slotAt.getTime() <= now.getTime()) return { target: undefined, publishedLate: true };
+  return {
+    target: { network: 'youtube', publishAt: slotAt, slotAt: slotAt.toISOString() },
+    publishedLate: false,
   };
 }
 
@@ -381,7 +413,10 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   if (plan === null) return;
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
-  const nativeTarget = nativeTargetFor(slot, nativePlan);
+  const schedule = provider === 'youtube'
+    ? youtubeRetrySchedule(slot, started, clock(), nativePlan)
+    : { target: nativeTargetFor(slot, nativePlan), publishedLate: false };
+  const nativeTarget = schedule.target;
   if (nativeTarget !== undefined) form.append('publishAt', nativeTarget.publishAt.toISOString());
   let publishResult: PublishContentResult | CallDeadlineExpired;
   try {
@@ -421,6 +456,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       clock(),
       nativeTarget,
       round.wait !== undefined && round.wait.signal.aborted,
+      schedule.publishedLate,
     );
     noteSettledFailures(round, provider, started);
     rememberLedgerClaims(started, publishResult.ledgerClaims);

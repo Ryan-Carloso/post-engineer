@@ -110,11 +110,12 @@ function failureHeadline(
 }
 
 function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted', vars?: Record<string, string | number>) => string,
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.publishedLate', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
   status: string,
 ): string {
   const provider = providerLabel(failure.provider);
+  if (failure.code === 'published_late') return t('posts.publishedLate', { provider });
   if (failure.code === 'upload_limit') {
     const finished = status === 'failed' || status === 'expired' || status === 'published';
     return t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider });
@@ -134,7 +135,9 @@ function visibleFailures(
     for (const notice of notices) seen.add(`${notice.provider}:${notice.accountId}:${notice.code}`);
   }
   if (failures === undefined) return [];
-  return failures.filter((failure) => !seen.has(`${failure.provider}:${failure.accountId}:${failure.code}`));
+  return failures.filter(
+    (failure) => failure.code !== 'published_late' && !seen.has(`${failure.provider}:${failure.accountId}:${failure.code}`),
+  );
 }
 
 export function PostFailureNotice({
@@ -160,6 +163,7 @@ export function PostFailureNotice({
   const canEdit = failed || expired;
   const headline = failureHeadline(status);
   const failures = visibleFailures(providerFailures, userNotices);
+  const late = providerFailures === undefined ? [] : providerFailures.filter((failure) => failure.code === 'published_late');
   const detailLines = failures.flatMap((failure) => (failure.detail === undefined || failure.detail === '' ? [] : [failure.detail]));
   const detailText = [typeof error === 'string' && error.length > 0 ? error : '', ...detailLines]
     .filter((line) => line !== '')
@@ -168,6 +172,16 @@ export function PostFailureNotice({
 
   return (
     <>
+      {late.map((failure) => (
+        <p
+          key={`${failure.provider}:${failure.accountId}:published_late`}
+          className="mt-4 text-sm text-ink-soft"
+          role="status"
+          data-testid="published-late"
+        >
+          {failureCopy(t, failure, status)}
+        </p>
+      ))}
       {(failed || expired || partial) && (
         <div
           data-post-failure

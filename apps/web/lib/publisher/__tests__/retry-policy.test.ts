@@ -29,8 +29,9 @@ describe('decidePublishRetry', () => {
       requiresUser: false,
       exhausted: false,
     });
-    expect(decidePublishRetry('upload_limit', 2).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[1]);
-    expect(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]).toBeGreaterThanOrEqual(6 * 60 * 60);
+    expect(decidePublishRetry('upload_limit', 2).delaySeconds).toBe(19 * 60 * 60);
+    expect(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]).toBe(6 * 60 * 60);
+    expect(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0] + UPLOAD_LIMIT_RETRY_DELAY_SECONDS[1]).toBe(25 * 60 * 60);
     expect(decidePublishRetry('upload_limit', MAX_PUBLISH_ATTEMPTS)).toEqual({
       action: 'fail',
       delaySeconds: null,
