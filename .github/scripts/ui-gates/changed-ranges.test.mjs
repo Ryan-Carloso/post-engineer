@@ -2,6 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   changedMutateArgument,
+  runForScope,
   escapeBrackets,
   isI18nStringTablePath,
   isTestishPath,
@@ -27,6 +28,15 @@ index 1111111..2222222 100644
 -const x = 1;
 +const x = 2;
 `;
+
+const hunk = (path, lines) => `diff --git a/${path} b/${path}
+index 1111111..2222222 100644
+--- a/${path}
++++ b/${path}
+@@ -10,0 +11,${lines} @@
+${'+const line = 1;\n'.repeat(lines)}`;
+
+const I18N_DIFF = [hunk('apps/web/lib/i18n/en.ts', 1), hunk('apps/web/lib/i18n/pt.ts', 1)].join('');
 
 describe('isI18nStringTablePath', () => {
   it('matches the copy tables: the two root dictionaries and the -i18n files', () => {
@@ -54,13 +64,6 @@ describe('isI18nStringTablePath', () => {
 });
 
 describe('parseChangedRanges — i18n copy tables', () => {
-  const hunk = (path, lines) => `diff --git a/${path} b/${path}
-index 1111111..2222222 100644
---- a/${path}
-+++ b/${path}
-@@ -10,0 +11,${lines} @@
-${'+const line = 1;\n'.repeat(lines)}`;
-
   it('keeps every path: the parser stays faithful to the diff', () => {
     const diff = [
       hunk('apps/web/lib/i18n/en.ts', 1),
@@ -297,6 +300,48 @@ describe('changedMutateArgument', () => {
       stripPrefix: 'apps/web/',
     });
     assert.equal(result, 'lib/voices.ts:11-13');
+  });
+
+  it('returns an empty argument when every changed file is a copy table', () => {
+    const runGit = () => I18N_DIFF;
+    const result = changedMutateArgument('origin/main', 'HEAD', runGit, {
+      appFilter: (path) => path.startsWith('apps/web/'),
+      stripPrefix: 'apps/web/',
+    });
+    assert.equal(result, '');
+  });
+
+});
+
+describe('runForScope — the scope the mutation job calls', () => {
+  const gitFake = (diff) => (args) => {
+    if (args.includes('-U0')) return diff;
+    if (args[0] === 'merge-base') return 'base-hash';
+    if (args[0] === 'show') return args[1].startsWith('base-hash') ? 'const before = 1;\n' : 'const after = 2;\n';
+    throw new Error('unexpected git call: ' + args.join(' '));
+  };
+
+  it('drops the copy tables and keeps the code modules', async () => {
+    const diff = [hunk('apps/web/lib/i18n/en.ts', 1), hunk('apps/web/app/login/page.tsx', 1)].join('');
+    const result = await runForScope({
+      base: 'origin/main',
+      head: 'HEAD',
+      filter: (path) => path.startsWith('apps/web/'),
+      stripPrefix: 'apps/web/',
+      runGit: gitFake(diff),
+    });
+    assert.deepEqual(result.split(' ').filter(Boolean), ['app/login/page.tsx:11-11']);
+  });
+
+  it('answers an empty argument when only copy tables changed', async () => {
+    const result = await runForScope({
+      base: 'origin/main',
+      head: 'HEAD',
+      filter: (path) => path.startsWith('apps/web/'),
+      stripPrefix: 'apps/web/',
+      runGit: gitFake(I18N_DIFF),
+    });
+    assert.equal(result, '');
   });
 });
 

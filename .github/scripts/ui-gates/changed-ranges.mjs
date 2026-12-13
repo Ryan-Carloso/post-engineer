@@ -218,8 +218,8 @@ if (process.argv[1] && process.argv[1].endsWith('changed-ranges.mjs')) {
   );
 }
 
-async function runForScope({ base, head, filter, stripPrefix, mergeGap, maxRanges }) {
-  const diff = runGitFromRepoRoot([
+export async function runForScope({ base, head, filter, stripPrefix, mergeGap, maxRanges, runGit = runGitFromRepoRoot }) {
+  const diff = runGit([
     '-c',
     'core.quotePath=false',
     'diff',
@@ -242,7 +242,7 @@ async function runForScope({ base, head, filter, stripPrefix, mergeGap, maxRange
       withoutCopyTables.map((entry) => entry.path),
       base,
       head,
-      { runGit: runGitFromRepoRoot },
+      { runGit },
     ),
   );
   return mutateArgument(
