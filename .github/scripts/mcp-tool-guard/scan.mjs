@@ -9,7 +9,6 @@
 
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
-import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
@@ -41,10 +40,6 @@ export function selectSources(paths) {
   );
 }
 
-export function relativeTo(root, file) {
-  return relative(root, file).split(sep).join('/');
-}
-
 /**
  * The name a registration passes, when it is spelled out. A helper that forwards its own parameter
  * (`registerTool(tool, ...)` in the shared plumbing) has no name of its own, and is reported as
@@ -73,14 +68,6 @@ export function readOnlyHintOf(node, source) {
   if (found.length === 1) return { readOnly: found[0][1], decided: true };
   if (found.length > 1) return { readOnly: undefined, decided: false };
   return { readOnly: undefined, decided: false };
-}
-
-function hasProperty(objectLiteral, name) {
-  return objectLiteral.properties.some((property) => {
-    if (!ts.isPropertyAssignment(property) && !ts.isShorthandPropertyAssignment(property)) return false;
-    const key = property.name;
-    return key !== undefined && (ts.isIdentifier(key) || ts.isStringLiteral(key)) && key.text === name;
-  });
 }
 
 function propertyValue(objectLiteral, name) {
