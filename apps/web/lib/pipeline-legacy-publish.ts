@@ -147,16 +147,15 @@ interface GraphRow {
 }
 
 function hasGateBeforeSchedule(row: GraphRow): boolean {
-  if (!Array.isArray(row.nodes) || !Array.isArray(row.edges)) return false;
-  const isSchedule = (id: unknown): boolean =>
-    row.nodes.some((node) => typeof node === 'object' && node !== null && (node as { id?: unknown }).id === id && (node as { type?: unknown }).type === 'schedule');
-  return row.edges.some((edge) => {
+  const { nodes, edges } = row;
+  if (!Array.isArray(nodes) || !Array.isArray(edges)) return false;
+  const isType = (id: unknown, type: string): boolean =>
+    nodes.some((node) => typeof node === 'object' && node !== null && (node as { id?: unknown }).id === id && (node as { type?: unknown }).type === type);
+  return edges.some((edge) => {
     if (typeof edge !== 'object' || edge === null) return false;
     const { source, target, kind } = edge as { source?: unknown; target?: unknown; kind?: unknown };
-    if (kind !== 'forward' || !isSchedule(target)) return false;
-    return row.nodes.some(
-      (node) => typeof node === 'object' && node !== null && (node as { id?: unknown }).id === source && (node as { type?: unknown }).type === 'human_approval',
-    );
+    if (kind !== 'forward' || !isType(target, 'schedule')) return false;
+    return isType(source, 'human_approval');
   });
 }
 

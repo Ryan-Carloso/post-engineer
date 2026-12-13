@@ -36,24 +36,23 @@ vi.mock('@/lib/videos/signed-upload', () => {
     createSupabaseVideoUploadStore: vi.fn(() => ({})),
   };
 });
-vi.mock('@/lib/supabase/service', () => ({
-  createSupabaseServiceClient: vi.fn(() => ({
-    from: (table: string) =>
-      table === 'personas'
-        ? { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: '33333333-3333-4333-8333-333333333333' }, error: null }) }) }) }) }
-        : table === 'persona_pipelines'
-          ? {
-              select: () => ({
-                eq: () => ({
-                  eq: () => ({
-                    order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
-                  }),
-                }),
-              }),
-            }
-          : { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) },
-  })),
-}));
+vi.mock('@/lib/supabase/service', () => {
+  const personaRow = {
+    select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: '33333333-3333-4333-8333-333333333333' }, error: null }) }) }) }),
+  };
+  const pipelines = {
+    select: () => ({
+      eq: () => ({
+        eq: () => ({
+          order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+        }),
+      }),
+    }),
+  };
+  const accounts = { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) };
+  const tables: Record<string, unknown> = { personas: personaRow, persona_pipelines: pipelines };
+  return { createSupabaseServiceClient: vi.fn(() => ({ from: (table: string) => tables[table] ?? accounts })) };
+});
 vi.mock('@/lib/videos/upload-slot-reference', () => ({ assertUploadNotScheduled: vi.fn(async () => undefined) }));
 vi.mock('@/lib/videos/publish-uploaded', async () => {
   const { ValidationError } = await import('@/lib/errors');
