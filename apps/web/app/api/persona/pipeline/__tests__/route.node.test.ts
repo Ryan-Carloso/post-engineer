@@ -523,6 +523,11 @@ describe('decide', () => {
       item: { data: { persona_id: PERSONA_ID }, error: null },
       rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'schedule' }], error: null }),
     });
+    vi.mocked(requireSupabaseSession).mockImplementation(async (request?: Request) =>
+      request === undefined
+        ? ({ auth: { userId: USER_ID, accessToken: 'token' }, error: null } as never)
+        : ({ auth: null, error: new Response(JSON.stringify({ error: 'Auth required' }), { status: 401 }) } as never),
+    );
     const response = await decide(
       new Request('http://localhost/api/pipeline/decide', {
         method: 'POST',
@@ -571,7 +576,7 @@ describe('decide', () => {
     expect(response.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith(
       'decide_pipeline_item',
-      expect.objectContaining({ p_decision: 'approve', p_comment: null, p_item_id: ITEM_ID }),
+      expect.objectContaining({ p_decision: 'approve', p_comment: null, p_item_id: ITEM_ID, p_expected_node_id: 'approve' }),
     );
   });
 });
@@ -656,7 +661,7 @@ describe('the gate belongs to the owner', () => {
     expect(response.status).toBe(200);
     expect(rpc).toHaveBeenCalledWith(
       'decide_pipeline_item',
-      expect.objectContaining({ p_decision: 'reject', p_comment: 'cut the intro', p_item_id: ITEM_ID }),
+      expect.objectContaining({ p_decision: 'reject', p_comment: 'cut the intro', p_item_id: ITEM_ID, p_expected_node_id: 'approve' }),
     );
   });
 });
