@@ -110,11 +110,15 @@ function failureHeadline(
 }
 
 function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted', vars?: Record<string, string | number>) => string,
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
+  status: string,
 ): string {
   const provider = providerLabel(failure.provider);
-  if (failure.code === 'upload_limit') return t('posts.failureUploadLimit', { provider });
+  if (failure.code === 'upload_limit') {
+    const finished = status === 'failed' || status === 'expired' || status === 'published';
+    return t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider });
+  }
   if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
   if (failure.code === 'retries_exhausted') return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
   if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
@@ -153,10 +157,14 @@ export function PostFailureNotice({
   const failed = status === 'failed';
   const expired = status === 'expired';
   const partial = status === 'published' && retry !== null;
-  const hasError = typeof error === 'string' && error.length > 0;
   const canEdit = failed || expired;
   const headline = failureHeadline(status);
   const failures = visibleFailures(providerFailures, userNotices);
+  const detailLines = failures.flatMap((failure) => (failure.detail === undefined || failure.detail === '' ? [] : [failure.detail]));
+  const detailText = [typeof error === 'string' && error.length > 0 ? error : '', ...detailLines]
+    .filter((line) => line !== '')
+    .join('\n\n');
+  const hasError = detailText !== '';
 
   return (
     <>
@@ -177,7 +185,7 @@ export function PostFailureNotice({
               role="alert"
               data-testid="provider-failure"
             >
-              {failureCopy(t, failure)}
+              {failureCopy(t, failure, status)}
             </p>
           ))}
           {hasError && (
@@ -186,7 +194,7 @@ export function PostFailureNotice({
                 {t('posts.cardDetails')}
               </summary>
               <p className="mt-2 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">
-                {error}
+                {detailText}
               </p>
             </details>
           )}

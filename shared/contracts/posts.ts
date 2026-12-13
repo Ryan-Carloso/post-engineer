@@ -38,6 +38,7 @@ export const PublishProviderFailureSchema = z.object({
   code: z.string(),
   requiresUser: z.boolean(),
   notice: z.string(),
+  detail: z.string().optional(),
 });
 
 export const SlotMediaSchema = z.object({

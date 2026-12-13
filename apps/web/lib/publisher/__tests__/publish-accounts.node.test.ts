@@ -296,7 +296,7 @@ describe('publishSlotAccounts', () => {
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: false, attempts: 3 });
     expect(result.anyRetrying).toBe(false);
     expect(result.newUserNotices).toEqual([]);
-    expect(result.failureReason).toBe('all providers failed: youtube: busy');
+    expect(result.failureReason).toBe('all providers failed: youtube');
   });
 
   it('an in-progress result waits without spending an attempt, then replays the success', async () => {
@@ -513,7 +513,7 @@ describe('publishSlotAccounts', () => {
       ]),
     );
     const result = await setup(twoYoutubeAccounts(), publish).run();
-    expect(result.failureReason).toBe('some accounts still retrying: youtube: busy');
+    expect(result.failureReason).toBe('some accounts still retrying: youtube');
   });
 
   it('sends the first comment for a comment network only, and keeps the warning on the outcome', async () => {
@@ -573,6 +573,7 @@ describe('publishSlotAccounts', () => {
       code: 'upload_limit',
       retryAt: '2026-11-27T18:00:00.000Z',
     });
+    expect(result.failureReason).not.toContain('uploadLimitExceeded');
 
     const again = vi.fn<PublishFn>(async () =>
       completed([{ accountId: 'yt-2', success: false, error: limit, errorCode: 'upload_limit' }]),

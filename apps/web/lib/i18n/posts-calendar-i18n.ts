@@ -60,6 +60,8 @@ export const postsCalendarStrings = {
       cardExpired: 'Esta publicação expirou.',
       cardDetails: 'Ver detalhes',
       failureUploadLimit:
+        '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho.',
+      failureUploadLimitDone:
         '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho. As tentativas automáticas já acabaram; você pode remarcar mais tarde.',
       failureContentRejected:
         '{provider} recusou esta publicação. O conteúdo ou a mídia precisa de um ajuste. Só você pode corrigir.',
@@ -153,6 +155,8 @@ export const postsCalendarStrings = {
       cardExpired: 'This post expired.',
       cardDetails: 'See details',
       failureUploadLimit:
+        '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own.',
+      failureUploadLimitDone:
         '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
       failureContentRejected:
         '{provider} rejected this post. The content or the media needs a change before it can be published. Only you can fix it.',

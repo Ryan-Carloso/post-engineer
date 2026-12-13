@@ -28,6 +28,7 @@ export interface PublishProviderFailure {
   code: string;
   requiresUser: boolean;
   notice: string;
+  detail?: string;
 }
 
 export function providerLabel(provider: string): string {
@@ -39,15 +40,17 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+export function uploadLimitNotice(provider: string, exhausted: boolean): string {
+  const label = providerLabel(provider);
+  const base = `${label} did not publish because the account hit an upload or rate limit. This usually clears on its own.`;
+  if (!exhausted) return base;
+  return `${base} Automatic retries are finished; schedule the post again later.`;
+}
+
 export function providerFailureNotice(provider: string, code: string): string {
   const label = providerLabel(provider);
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
-  if (code === 'upload_limit') {
-    return (
-      `${label} did not publish because the account hit an upload or rate limit. ` +
-      'This usually clears on its own. Automatic retries are finished; schedule the post again later.'
-    );
-  }
+  if (code === 'upload_limit') return uploadLimitNotice(provider, false);
   if (code === 'content_rejected') {
     return (
       `${label} rejected this post. The content or the media needs a change before it can be published. ` +
@@ -90,7 +93,10 @@ export function noticesFromOutcomes(raw: unknown): {
     if (requiresUser && isUserActionCode(code)) {
       userNotices.push({ provider, accountId, code, requiresUser: true, notice });
     }
-    providerFailures.push({ provider, accountId, code, requiresUser, notice });
+    const detail = redactUploadSessionUrls(textOf(row.error));
+    const failure: PublishProviderFailure = { provider, accountId, code, requiresUser, notice };
+    if (detail !== '') failure.detail = detail;
+    providerFailures.push(failure);
   }
   return { userNotices, providerFailures };
 }

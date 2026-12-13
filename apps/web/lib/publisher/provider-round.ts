@@ -432,16 +432,9 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
 function noteSettledFailures(round: ProviderRound, provider: string, started: AccountOutcome[]): void {
   for (const outcome of started) {
     if (outcome.status === 'published' || outcome.code === 'publish_in_progress') continue;
-    const message = outcome.error;
-    if (message === null || message === '') continue;
-    round.noteError(message);
     const code = outcome.code;
-    round.result.providerFailures.push({
-      provider,
-      status: null,
-      message,
-      ...(code === null || code === '' ? {} : { code }),
-    });
+    if (code === null || code === '') continue;
+    round.result.providerFailures.push({ provider, status: null, message: '', code });
   }
 }
 

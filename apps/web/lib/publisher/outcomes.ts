@@ -8,7 +8,7 @@ import {
 } from '@/lib/publisher/constants';
 import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
 import type { ResumableUploadState } from '@/lib/upload/resumable/hop';
-import { providerFailureNotice } from '@/lib/publish-user-notice';
+import { providerFailureNotice, uploadLimitNotice } from '@/lib/publish-user-notice';
 import { decidePublishRetry, failureDisposition, nextDelaySeconds } from '@/lib/publisher/retry-policy';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
@@ -58,9 +58,10 @@ export function userNotice(provider: string, code: string): string | null {
   return null;
 }
 
-function actionSentence(provider: string, code: string): string {
+function actionSentence(provider: string, code: string, exhausted = false): string {
   const notice = userNotice(provider, code);
   if (notice !== null) return notice;
+  if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
   return providerFailureNotice(provider, code);
 }
 
@@ -112,7 +113,7 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.status = 'failed';
   outcome.code = code;
   outcome.requiresUser = false;
-  outcome.notice = actionSentence(outcome.provider, code);
+  outcome.notice = actionSentence(outcome.provider, code, code === 'upload_limit');
   outcome.retryAt = null;
   delete outcome.pendingRemote;
 }
@@ -206,7 +207,7 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     delete outcome.pendingRemote;
     outcome.status = 'failed';
     outcome.code = decision.code;
-    outcome.notice = actionSentence(outcome.provider, decision.code);
+    outcome.notice = actionSentence(outcome.provider, decision.code, decision.exhausted);
     outcome.retryAt = null;
     return;
   }

@@ -92,7 +92,7 @@ describe('PostFailureNotice', () => {
     );
 
     expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
-    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimit:{"provider":"YouTube"}');
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimitDone:{"provider":"YouTube"}');
     const details = document.querySelector('[data-post-failure] details');
     expect(details).toHaveTextContent('uploadLimitExceeded');
     expect(screen.getByText('posts.cardDetails')).toBeInTheDocument();

@@ -126,6 +126,8 @@ describe('failOutcome', () => {
     failOutcome(spent, 'uploadLimitExceeded', 'upload_limit', NOW);
     expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: false, retryAt: null });
     expect(spent.notice).toContain('upload or rate limit');
+    expect(spent.notice).toContain('Automatic retries are finished');
+    expect(waiting.notice).toBeNull();
     expect(spent.error).toBe('uploadLimitExceeded');
   });
 

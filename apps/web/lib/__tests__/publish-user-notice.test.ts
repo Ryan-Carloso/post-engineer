@@ -77,7 +77,15 @@ describe('noticesFromOutcomes', () => {
 
   it('keeps an upload limit and a content rejection as their own codes', () => {
     const upload = noticesFromOutcomes([
-      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'upload_limit', requiresUser: false, notice: '' },
+      {
+        provider: 'youtube',
+        accountId: 'c1',
+        status: 'failed',
+        code: 'upload_limit',
+        requiresUser: false,
+        notice: '',
+        error: 'YouTube upload session failed (HTTP 400: uploadLimitExceeded)',
+      },
     ]);
     expect(upload.userNotices).toEqual([]);
     expect(upload.providerFailures[0]).toMatchObject({
@@ -85,6 +93,8 @@ describe('noticesFromOutcomes', () => {
       requiresUser: false,
     });
     expect(upload.providerFailures[0]?.notice).toContain('upload or rate limit');
+    expect(upload.providerFailures[0]?.notice).not.toContain('finished');
+    expect(upload.providerFailures[0]?.detail).toContain('uploadLimitExceeded');
 
     const content = noticesFromOutcomes([
       { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'content_rejected', requiresUser: false, notice: '' },
