@@ -67,6 +67,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
         extra: gateFailureExtra(gate.failure),
       });
     }
+    if (gate.approvalMode === 'approval') {
+      return apiErrorResponse(403, 'Approval-mode API keys cannot publish directly.', { route: ROUTE });
+    }
     if (await pipelineHoldsPublish(supabase, auth.userId, input.personaId)) {
       return apiErrorResponse(403, 'This persona holds publishing at a gate: approve the item on the site.', {
         route: ROUTE,

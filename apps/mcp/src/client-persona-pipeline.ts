@@ -9,7 +9,6 @@ import {
   savePersonaPipeline,
   submitPipelineItem,
   type PersonaPipelineGraph,
-  type PipelineDecision,
   type PipelinePayload,
 } from './contracts/persona-pipeline.js';
 

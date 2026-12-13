@@ -4,12 +4,9 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import {
   PIPELINE_DEFAULT_SLUG,
-  PIPELINE_ITEM_STATUSES,
   defaultPersonaPipelineGraph,
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
-  type PipelineDecision,
-  type PipelineItemStatus,
   type PipelinePayload,
 } from '@/lib/contracts/persona-pipeline';
 import type { PipelineCaller, PipelineTarget } from '@/lib/persona-pipeline-request';

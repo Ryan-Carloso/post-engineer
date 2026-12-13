@@ -4,7 +4,6 @@ import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import { PipelineStatusSchema } from './contracts/pipeline.js';
 import {
-  PIPELINE_DECISIONS,
   PIPELINE_DEFAULT_SLUG,
   PIPELINE_REJECT_COMMENT_MAX,
   PipelineNodeSchema,
