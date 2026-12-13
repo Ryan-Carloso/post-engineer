@@ -24,6 +24,8 @@ descriptions live here, not in `.env.example`.
 | `TOKEN_ENCRYPTION_KEY` | Required. AES-256 key, 32 bytes encoded as base64. pnpm dev:setup generates one. |
 | `NEXT_PUBLIC_APP_URL` | Required. Public origin of this app. Local setup writes http://localhost:3434. |
 | `MCP_RESOURCE` | Required. OAuth resource identifier for the MCP server. Local setup writes http://localhost:3434/mcp. |
+| `MUSE_CHALLENGE_TOKEN` | Optional. Token the Muse Connector Platform fetches from /.well-known/muse-challenge/<token>. Unset answers 404, which is correct for every deployment that is not being verified. |
+| `OPENAI_APPS_CHALLENGE` | Optional. Token the OpenAI app directory fetches from /.well-known/openai-apps-challenge. Unset answers 404. |
 | `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. |
 | `NEXT_PUBLIC_PASSWORD_LOGIN` | Optional. true shows email and password login. pnpm dev:setup sets true. Leave unset on the hosted product. |
 | `NEXT_PUBLIC_AUTH_RELAY_URL` | Optional. localhost now returns to itself after Google or GitHub sign-in. If your Supabase project does not allow the localhost callback, set `https://post-engineer.com/auth/callback` to relay through the hosted site, as before. |
