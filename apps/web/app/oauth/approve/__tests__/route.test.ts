@@ -39,6 +39,7 @@ function sessionWith(user: { id: string } | null) {
 async function consentToken(
   sub = 'user-1',
   redirectUri = 'https://chatgpt.com/connector/callback',
+  state = 'xyz',
 ): Promise<string> {
   const keys = await getOAuthKeys();
   return mintConsentRequest(keys, {
@@ -47,7 +48,7 @@ async function consentToken(
     redirectUri,
     scope: 'mcp:tools',
     resource: getMcpResource(),
-    state: 'xyz',
+    state,
     codeChallenge: 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM',
   });
 }
@@ -72,14 +73,30 @@ describe('POST /oauth/approve', () => {
     expect(approved.headers.get('cache-control')).toBe('no-store');
     expect(approved.headers.get('location')).toBeNull();
     const approvedBody = await approved.text();
-    expect(approvedBody).toContain('https://chatgpt.com/connector/callback?');
-    expect(approvedBody).toContain('code=');
-    expect(approvedBody).toContain('state=xyz');
+    expect(approvedBody).toContain(
+      '<meta http-equiv="refresh" content="0;url=https://chatgpt.com/connector/callback?code=',
+    );
+    expect(approvedBody).toContain('&amp;state=xyz');
+    expect(approvedBody).not.toContain('&state=xyz');
 
     const denied = await POST(approveForm(await consentToken(), 'deny'));
     expect(denied.status).toBe(200);
     expect(denied.headers.get('location')).toBeNull();
-    expect(await denied.text()).toContain('error=access_denied');
+    expect(await denied.text()).toContain(
+      '<meta http-equiv="refresh" content="0;url=https://chatgpt.com/connector/callback?error=access_denied',
+    );
+  });
+
+  it('escapes the callback URL it renders', async () => {
+    sessionWith({ id: 'user-1' });
+    const response = await POST(
+      approveForm(await consentToken('user-1', undefined, '"><img src=x>&next=1'), 'approve'),
+    );
+    const body = await response.text();
+    expect(body).not.toContain('<img');
+    expect(body).toContain('%22%3E%3Cimg+src%3Dx%3E');
+    expect(body).toContain('&amp;state=');
+    expect(body).not.toContain('&state=');
   });
 
   it('rejects mismatched sessions and invalid requests', async () => {
