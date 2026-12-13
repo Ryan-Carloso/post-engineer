@@ -49,7 +49,10 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       description: 'Claim the next ready item at a node, or a claimed item whose lease has ended. item is null when the node has nothing waiting.',
       request: object({ personaId: str, nodeId: str, pipeline: slug }, ['personaId', 'nodeId']),
       response: success({ item: { ...item, nullable: true } }),
-      extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The claim lost a race.' },
+      extraResponses: {
+        403: 'This API key cannot access this persona, or the node is a human approval gate that only the owner decides.',
+        409: 'The claim lost a race.',
+      },
     },
     'POST /api/pipeline/submit': {
       description: 'Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items.',
@@ -76,7 +79,7 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       response: success({ item }),
       extraResponses: {
         400: 'The item is not parked at a gate, or it has no next node.',
-        403: 'This API key cannot access this persona.',
+        401: 'Sign in on the site: the owner decides a gate, an API key cannot.',
         409: 'The item is no longer claimed.',
       },
     },

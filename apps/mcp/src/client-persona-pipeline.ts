@@ -3,7 +3,6 @@ import { parseContractResponse } from './contract-response.js';
 import type { ResponseOf } from './contracts/endpoint.js';
 import {
   claimPipelineItem,
-  decidePipelineItem,
   enqueuePipelineItem,
   getPersonaPipeline,
   rejectPipelineItem,
@@ -132,20 +131,3 @@ export async function rejectPersonaPipelineItem(
   return parseContractResponse(rejectPipelineItem, raw);
 }
 
-export async function decidePersonaPipelineItem(
-  client: PostEngineerClient,
-  itemId: string,
-  decision: PipelineDecision,
-  comment?: string,
-): Promise<ResponseOf<typeof decidePipelineItem>> {
-  const raw = await client.request(
-    '/api/pipeline/decide',
-    {
-      method: 'POST',
-      headers: client.getHeaders(),
-      body: JSON.stringify({ itemId, decision, ...(comment === undefined ? {} : { comment }) }),
-    },
-    'decide pipeline item',
-  );
-  return parseContractResponse(decidePipelineItem, raw);
-}

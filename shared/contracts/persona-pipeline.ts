@@ -476,14 +476,3 @@ export const rejectPipelineItem = defineEndpoint({
   body: z.strictObject({ itemId: z.string().uuid(), comment: PipelineRejectCommentSchema }),
   response: PipelineItemResponseSchema,
 });
-
-export const decidePipelineItem = defineEndpoint({
-  method: 'POST',
-  path: '/api/pipeline/decide',
-  body: z.strictObject({
-    itemId: z.string().uuid(),
-    decision: z.enum(PIPELINE_DECISIONS),
-    comment: PipelineRejectCommentSchema.optional(),
-  }),
-  response: PipelineItemResponseSchema,
-});

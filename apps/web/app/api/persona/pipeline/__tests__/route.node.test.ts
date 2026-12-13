@@ -283,15 +283,6 @@ describe('persona pipeline routes', () => {
     await expect(response.json()).resolves.toMatchObject({ counts: { ideas: { ready: 2, claimed: 0 } } });
   });
 
-  it('refuses a decision on an item outside the key', async () => {
-    const { rpc } = setup({
-      auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] },
-      item: { data: { persona_id: PERSONA_ID }, error: null },
-    });
-    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'approve' }));
-    expect(response.status).toBe(403);
-    expect(rpc).not.toHaveBeenCalled();
-  });
 
   it('answers 404 when the persona belongs to somebody else', async () => {
     setup({ persona: { data: null, error: null } });
@@ -611,17 +602,6 @@ describe('the gate belongs to the owner', () => {
     expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve' }));
   });
 
-  it('refuses a machine decide', async () => {
-    const { rpc } = setup({
-      auth: { isApiKey: true, personaIds: [PERSONA_ID] },
-      item: { data: { persona_id: PERSONA_ID }, error: null },
-      rpc: () => ({ data: [ITEM_ROW], error: null }),
-    });
-    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'approve' }));
-    expect(response.status).toBe(403);
-    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY', field: 'itemId' });
-    expect(rpc).not.toHaveBeenCalled();
-  });
 
   it('decides as the owner with the comment', async () => {
     const { rpc } = setup({

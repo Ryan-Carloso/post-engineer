@@ -415,12 +415,6 @@
       "action": "reject"
     }
   ],
-  "POST /api/pipeline/decide": [
-    {
-      "tool": "pipeline_posts",
-      "action": "decide"
-    }
-  ],
   "POST /api/schedule/slots/[slotId]/replace-media": [
     {
       "tool": "schedules",

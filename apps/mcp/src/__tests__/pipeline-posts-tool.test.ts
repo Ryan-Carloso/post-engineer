@@ -46,11 +46,10 @@ describe('pipeline_posts surface', () => {
       const { tools } = await mcp.listTools();
       const tool = tools.find((entry) => entry.name === 'pipeline_posts');
       expect(actionEnum(tool)).toEqual(
-        expect.arrayContaining(['create', 'list', 'update_status', 'enqueue', 'claim', 'submit', 'reject', 'decide']),
+        expect.arrayContaining(['create', 'list', 'update_status', 'enqueue', 'claim', 'submit', 'reject']),
       );
       expect(advertisedField(tool, 'items')).toBeDefined();
       expect(advertisedField(tool, 'item')).toBeDefined();
-      expect(advertisedField(tool, 'decision')).toBeDefined();
       expect(advertisedField(tool, 'pipeline')).toBeDefined();
       expect(advertisedField(tool, 'text')).toBeDefined();
     } finally {

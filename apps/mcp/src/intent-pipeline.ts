@@ -12,7 +12,7 @@ import {
   PipelinePayloadSchema,
   PipelineSlugSchema,
 } from './contracts/persona-pipeline.js';
-import { claimPersonaPipelineItem, decidePersonaPipelineItem, enqueuePersonaPipelineItem, rejectPersonaPipelineItem, submitPersonaPipelineItem } from './client-persona-pipeline.js';
+import { claimPersonaPipelineItem, enqueuePersonaPipelineItem, rejectPersonaPipelineItem, submitPersonaPipelineItem } from './client-persona-pipeline.js';
 import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PERSONA_REF, withOptionalPersona, withPersona } from './refs.js';
 import { DESTRUCTIVE, titled } from './tool-annotations.js';
@@ -86,18 +86,6 @@ const RejectPipelineItemShape = {
   comment: z.string().trim().min(1).max(PIPELINE_REJECT_COMMENT_MAX).describe('Why it was rejected. The item returns to that node\'s reject target, or fails once the loop cap is passed.'),
 };
 
-const DecidePipelineItemShape = {
-  itemId: z.string().uuid().describe('Pipeline item id parked at a human_approval node.'),
-  decision: z.enum(PIPELINE_DECISIONS).describe('approve moves the item on to the next step. reject sends it back to the gate\'s reject target, or fails it when the graph has none.'),
-  comment: z
-    .string()
-    .trim()
-    .min(1)
-    .max(PIPELINE_REJECT_COMMENT_MAX)
-    .optional()
-    .describe('Why. Stored on the item and kept with it.'),
-};
-
 const PIPELINE_SPECS = {
   create: CreatePipelinePostShape,
   list: ListPipelinePostsShape,
@@ -106,14 +94,13 @@ const PIPELINE_SPECS = {
   claim: ClaimPipelineItemShape,
   submit: SubmitPipelineItemShape,
   reject: RejectPipelineItemShape,
-  decide: DecidePipelineItemShape,
 };
 
 export function registerPipelineTools(server: McpServer, client: PostEngineerClient): void {
   server.tool(
     'pipeline_posts',
     actionDescription(
-      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put a payload on the start node of a pipeline. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: hand in the finished work as items; one item moves the claimed item itself and N items fan out into N children on the next step. reject: send the item to the node\'s reject target with a comment, or fail it past the loop cap. decide: answer a human_approval gate; approve moves the item on, reject sends it back or fails it and keeps the comment. enqueue and claim take a pipeline slug and fall back to the default pipeline. A key scoped to another persona returns 403 and nothing moves. This server never generates media.',
+      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put a payload on the start node of a pipeline. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: hand in the finished work as items; one item moves the claimed item itself and N items fan out into N children on the next step. reject: send the item to the node\'s reject target with a comment, or fail it past the loop cap. enqueue and claim take a pipeline slug and fall back to the default pipeline. A key scoped to another persona returns 403 and nothing moves. This server never generates media.',
       PIPELINE_SPECS,
     ),
     actionShape(PIPELINE_SPECS),
@@ -172,8 +159,6 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
           return handleLibraryCall(() => submitPersonaPipelineItem(client, args.itemId, items), 'submitting pipeline item');
         },
         reject: async (args) => handleLibraryCall(() => rejectPersonaPipelineItem(client, args.itemId, args.comment), 'rejecting pipeline item'),
-        decide: async (args) =>
-          handleLibraryCall(() => decidePersonaPipelineItem(client, args.itemId, args.decision, args.comment), 'deciding pipeline item'),
       },
       PIPELINE_SPECS,
       'pipeline_posts',

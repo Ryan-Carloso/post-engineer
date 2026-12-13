@@ -10,14 +10,20 @@
     "GET /api/api-keys": {
       "kind": "bearer-rejected"
     },
-    "PATCH /api/api-keys/[id]": {
-      "kind": "bearer-rejected"
-    },
-    "POST /api/api-keys": {
-      "kind": "bearer-rejected"
-    },
     "GET /api/coverage": {
       "kind": "ops-public"
+    },
+    "GET /api/facebook-auth/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/facebook-auth/start": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/fanvue-auth/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/fanvue-auth/start": {
+      "kind": "oauth-redirect"
     },
     "GET /api/google-oauth/callback": {
       "kind": "oauth-redirect"
@@ -40,31 +46,31 @@
     "GET /api/linkedin-auth/start": {
       "kind": "oauth-redirect"
     },
-    "GET /api/threads-auth/callback": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/threads-auth/start": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/facebook-auth/callback": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/facebook-auth/start": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/fanvue-auth/callback": {
-      "kind": "oauth-redirect"
-    },
-    "GET /api/fanvue-auth/start": {
-      "kind": "oauth-redirect"
-    },
     "GET /api/pinterest-auth/callback": {
       "kind": "oauth-redirect"
     },
     "GET /api/pinterest-auth/start": {
       "kind": "oauth-redirect"
     },
+    "GET /api/threads-auth/callback": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/threads-auth/start": {
+      "kind": "oauth-redirect"
+    },
+    "GET /api/version": {
+      "kind": "ops-public"
+    },
+    "PATCH /api/api-keys/[id]": {
+      "kind": "bearer-rejected"
+    },
+    "POST /api/api-keys": {
+      "kind": "bearer-rejected"
+    },
     "POST /api/logout": {
+      "kind": "session-only"
+    },
+    "POST /api/pipeline/decide": {
       "kind": "session-only"
     },
     "POST /api/schedule/slots/[slotId]/approve": {
@@ -72,9 +78,6 @@
     },
     "POST /api/schedule/slots/[slotId]/reject": {
       "kind": "bearer-rejected"
-    },
-    "GET /api/version": {
-      "kind": "ops-public"
     }
   }
 }

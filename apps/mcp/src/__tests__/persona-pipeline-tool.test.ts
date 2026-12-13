@@ -173,26 +173,8 @@ describe('persona pipeline MCP actions', () => {
     expect(seen).toEqual([]);
   });
 
-  it('decides a gate item with the comment kept', async () => {
-    const { call, seen } = setup({ 'POST /api/pipeline/decide': ITEM_BODY });
-    const result = await call('pipeline_posts', { action: 'decide', itemId: ITEM, decision: 'reject', comment: 'Cut the intro' });
-    expect(result.isError).toBe(false);
-    expect(seen.find((entry) => entry.path === '/api/pipeline/decide')?.body).toEqual({ itemId: ITEM, decision: 'reject', comment: 'Cut the intro' });
-  });
 
-  it('sends an approve decision without a comment', async () => {
-    const { call, seen } = setup({ 'POST /api/pipeline/decide': ITEM_BODY });
-    const result = await call('pipeline_posts', { action: 'decide', itemId: ITEM, decision: 'approve' });
-    expect(result.isError).toBe(false);
-    expect(seen.find((entry) => entry.path === '/api/pipeline/decide')?.body).toEqual({ itemId: ITEM, decision: 'approve' });
-  });
 
-  it('rejects a decision that is not approve or reject before calling the API', async () => {
-    const { call, seen } = setup({});
-    const result = await call('pipeline_posts', { action: 'decide', itemId: ITEM, decision: 'maybe' });
-    expect(result.isError).toBe(true);
-    expect(seen).toEqual([]);
-  });
 
   it('reads one pipeline of a persona by slug', async () => {
     const { call, seen } = setup({ 'GET /api/persona/pipeline': PIPELINE_READ_BODY, ...PERSONA_LIST });
