@@ -129,6 +129,7 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
       slot: {
         id: 'slot-1',
         schedule_id: 's1',
+        slot_at: '2026-12-11T10:07:30.000Z',
         status: 'awaiting_approval',
         title: 'T',
         media_kind: 'image',
@@ -159,6 +160,8 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
         {
           id: 'slot-1',
           status: 'awaiting_approval',
+          scheduleId: 's1',
+          slotAt: '2026-12-11T10:07:30.000Z',
           mediaKind: 'image',
           mediaRef: 'scheduled-media/user-1/abc.png',
           thumbnailUploadId: null,
@@ -209,6 +212,7 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
       slot: {
         id: 'slot-1',
         schedule_id: 's1',
+        slot_at: '2026-12-11T10:07:30.000Z',
         status: 'awaiting_approval',
         title: 'T',
         media_kind: 'upload',
@@ -227,6 +231,8 @@ describe('POST /api/schedule/slots/[slotId]/reject', () => {
         {
           id: 'slot-1',
           status: 'awaiting_approval',
+          scheduleId: 's1',
+          slotAt: '2026-12-11T10:07:30.000Z',
           mediaKind: 'upload',
           mediaRef: 'upload-1',
           thumbnailUploadId: null,

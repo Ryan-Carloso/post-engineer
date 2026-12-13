@@ -52,6 +52,8 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
       {
         id: slot.id,
         status: slot.status,
+        scheduleId: slot.schedule_id,
+        slotAt: slot.slot_at,
         mediaKind: slot.media_kind,
         mediaRef: slot.media_ref,
         thumbnailUploadId: slot.thumbnail_upload_id ?? null,

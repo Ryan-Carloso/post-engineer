@@ -12,6 +12,12 @@ vi.mock('@/lib/dispatch/media-expiry', () => ({
   syncSlotMediaExpiry: (slotId: string) => syncSlotMediaExpiry(slotId),
 }));
 
+const syncSlotDispatch = vi.hoisted(() => vi.fn(async (_slotId: string) => 'cancelled'));
+
+vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: (slotId: string) => syncSlotDispatch(slotId),
+}));
+
 const uploadStorageRemove = vi.hoisted(() =>
   vi.fn(async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })),
 );
@@ -39,10 +45,15 @@ import type { ScheduleCancelSlot } from '../cancel-slots';
 
 const USER = 'user-1';
 
+const SCHEDULE_ID = '11111111-1111-4111-8111-111111111111';
+const SLOT_AT = '2026-12-11T10:07:30.000Z';
+
 function slot(overrides: Partial<ScheduleCancelSlot>): ScheduleCancelSlot {
   return {
     id: 'slot-1',
     status: 'ready',
+    scheduleId: SCHEDULE_ID,
+    slotAt: SLOT_AT,
     mediaKind: null,
     mediaRef: null,
     thumbnailUploadId: null,
@@ -58,21 +69,13 @@ const UPLOADS = [
 function fakeServiceClient(
   uploads: Array<{ id: string; user_id: string; storage_path: string }> = UPLOADS,
 ) {
-  const requeued: Array<{ patch: Record<string, unknown>; filters: Array<[string, unknown]> }> = [];
+  const requeued: Array<{ patch: Record<string, unknown>; options: Record<string, unknown> }> = [];
   const from = vi.fn((table: string) => {
     if (table === 'scheduled_posts') {
       return {
-        update: (patch: Record<string, unknown>) => {
-          const entry = { patch, filters: [] as Array<[string, unknown]> };
-          requeued.push(entry);
-          const chain = {
-            eq: (column: string, value: unknown) => {
-              entry.filters.push([column, value]);
-              return chain;
-            },
-            error: null,
-          };
-          return chain;
+        upsert: async (patch: Record<string, unknown>, options: Record<string, unknown>) => {
+          requeued.push({ patch, options });
+          return { error: null };
         },
       } as never;
     }
@@ -96,6 +99,7 @@ describe('removeCancelledMedia', () => {
     uploadStorageRemove.mockImplementation(async () => ({ error: null }));
     uploadStorageCalls.length = 0;
     syncSlotMediaExpiry.mockClear();
+    syncSlotDispatch.mockClear();
   });
 
   it('removes the image, the stored video and the thumbnail of cancelled posts right away', async () => {
@@ -147,7 +151,7 @@ describe('removeCancelledMedia', () => {
     expect(requeued).toEqual([]);
   });
 
-  it('requeues a post the storage refused to purge, so the sweep retries it later', async () => {
+  it('writes a tombstone the sweep can find when the storage refused to purge', async () => {
     imageRemove.mockImplementation(async () => ({ error: { message: 'bucket gone' } }));
     const { client, requeued } = fakeServiceClient();
 
@@ -163,17 +167,35 @@ describe('removeCancelledMedia', () => {
       slotId: 's1',
     });
     expect(requeued).toHaveLength(1);
-    expect(requeued[0]?.filters).toEqual([
-      ['id', 's1'],
-      ['user_id', USER],
-    ]);
+    expect(requeued[0]?.options).toEqual({ onConflict: 'id' });
     expect(requeued[0]?.patch).toMatchObject({
+      id: 's1',
+      schedule_id: SCHEDULE_ID,
+      user_id: USER,
+      slot_at: SLOT_AT,
+      status: 'cancelled',
       media_kind: 'image',
       media_ref: `scheduled-media/${USER}/a.jpg`,
       thumbnail_upload_id: null,
     });
     expect(typeof requeued[0]?.patch.media_expires_at).toBe('string');
+    expect(syncSlotDispatch).toHaveBeenCalledWith('s1');
     expect(syncSlotMediaExpiry).toHaveBeenCalledWith('s1');
+  });
+
+  it('re-creates the row the cancel already deleted, so the retry does not depend on it surviving', async () => {
+    imageRemove.mockImplementation(async () => ({ error: { message: 'bucket gone' } }));
+    const { client, requeued } = fakeServiceClient();
+
+    await removeCancelledMedia(
+      client,
+      [slot({ id: 'gone-slot', mediaKind: 'image', mediaRef: `scheduled-media/${USER}/gone.jpg` })],
+      USER,
+    );
+
+    expect(requeued).toHaveLength(1);
+    expect(requeued[0]?.patch).toMatchObject({ id: 'gone-slot', status: 'cancelled' });
+    expect(requeued[0]?.options).toEqual({ onConflict: 'id' });
   });
 
   it('leaves the row alone when the purge went through', async () => {
@@ -187,6 +209,7 @@ describe('removeCancelledMedia', () => {
 
     expect(imageRemove).toHaveBeenCalledTimes(1);
     expect(requeued).toEqual([]);
+    expect(syncSlotDispatch).not.toHaveBeenCalled();
     expect(syncSlotMediaExpiry).not.toHaveBeenCalled();
   });
 });

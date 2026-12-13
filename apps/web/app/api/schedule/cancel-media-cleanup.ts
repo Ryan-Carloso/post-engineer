@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { logger } from '@/lib/logger';
 import { purgeSlotMedia, type SlotMediaRefs } from '@/lib/publisher/slot-media-sweep';
@@ -22,18 +23,25 @@ async function requeueUnpurgedMedia(
 ): Promise<void> {
   const { error } = await serviceClient
     .from('scheduled_posts')
-    .update({
-      media_kind: slot.mediaKind,
-      media_ref: slot.mediaRef,
-      thumbnail_upload_id: slot.thumbnailUploadId,
-      media_expires_at: new Date().toISOString(),
-    })
-    .eq('id', slot.id)
-    .eq('user_id', userId);
+    .upsert(
+      {
+        id: slot.id,
+        schedule_id: slot.scheduleId,
+        user_id: userId,
+        slot_at: slot.slotAt,
+        status: 'cancelled',
+        media_kind: slot.mediaKind,
+        media_ref: slot.mediaRef,
+        thumbnail_upload_id: slot.thumbnailUploadId,
+        media_expires_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' },
+    );
   if (error) {
     logger.error('[api/schedule] cancel could not requeue stored media', error, { slotId: slot.id });
     return;
   }
+  await syncSlotDispatch(slot.id);
   await syncSlotMediaExpiry(slot.id);
 }
 
