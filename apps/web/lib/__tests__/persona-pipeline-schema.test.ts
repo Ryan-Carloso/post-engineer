@@ -53,7 +53,8 @@ describe('parsePersonaPipelineGraph', () => {
       'human_approval',
       'schedule',
     ]);
-    expect(PIPELINE_NODE_TYPES).toHaveLength(6);
+    expect(PIPELINE_NODE_TYPES).toHaveLength(7);
+    expect(PIPELINE_NODE_TYPES).toContain('review');
     const reject = parsed.value.edges.find((edge) => edge.kind === 'reject');
     expect(reject).toEqual({ id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' });
     const approval = parsed.value.nodes.find((node) => node.id === 'approve-cut');

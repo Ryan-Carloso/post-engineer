@@ -222,6 +222,28 @@ describe('path-based job gating in ci.yml', () => {
     assert.ok(block.includes('UI files changed but the cypress job was skipped'));
   });
 
+  it('does not fail ui-coverage-gates when the PR comment cannot be posted', () => {
+    const gates = jobBlock(ci, 'ui-coverage-gates');
+    const comment = steps(gates).find((step) => step.includes('Post/update PR comment'));
+    assert.notEqual(comment, undefined);
+    assert.match(comment, /continue-on-error: true/);
+    const fail = steps(gates).find((step) => step.includes('Fail on gate violations'));
+    assert.notEqual(fail, undefined);
+    assert.ok(!fail.includes('continue-on-error'), 'the gate verdict step must still fail the job');
+    assert.ok(fail.includes('STEPS_EVALUATE_OUTPUTS_GATES_EXIT'));
+  });
+
+  it('falls back to the job summary when the review comment cannot be posted', () => {
+    const review = workflows.find((workflow) => workflow.file === 'opencode-review.yml').text;
+    const job = jobBlock(review, 'review');
+    const post = steps(job).find((step) => step.includes('Post review as a new PR comment'));
+    assert.notEqual(post, undefined);
+    assert.ok(post.includes('GITHUB_STEP_SUMMARY'), 'fork PR tokens cannot post comments, so the verdict needs a summary fallback');
+    const fail = steps(job).find((step) => step.includes('Fail job on mechanical check failure'));
+    assert.notEqual(fail, undefined);
+    assert.ok(!fail.includes('continue-on-error'), 'the mechanical verdict step must still fail the job');
+  });
+
   it('starts Stryker at minute zero and keeps ui-coverage-gates as the aggregator', () => {
     const mutation = jobBlock(ci, 'ui-mutation');
     assert.ok(!mutation.includes('needs:'), 'ui-mutation must not wait for web or cypress');

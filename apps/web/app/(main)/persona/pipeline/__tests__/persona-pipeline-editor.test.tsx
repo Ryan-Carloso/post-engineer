@@ -13,10 +13,12 @@ vi.mock('@xyflow/react', () => ({
   ReactFlow: ({
     nodes,
     onNodeClick,
+    onNodesChange,
     children,
   }: {
     nodes?: Array<{ id: string }>;
     onNodeClick?: (event: unknown, node: { id: string }) => void;
+    onNodesChange?: (changes: Array<{ type: string; id: string; position: { x: number; y: number } }>) => void;
     children?: ReactNode;
   }) => (
     <div data-testid="pipeline-flow">
@@ -25,6 +27,13 @@ vi.mock('@xyflow/react', () => ({
           {node.id}
         </button>
       ))}
+      <button
+        type="button"
+        data-testid="pipeline-mock-move-ideas"
+        onClick={() => onNodesChange?.([{ type: 'position', id: 'ideas', position: { x: 120, y: 80 } }])}
+      >
+        move ideas
+      </button>
       {children}
     </div>
   ),
@@ -82,11 +91,12 @@ describe('PersonaPipelineEditor', () => {
     );
   });
 
-  it('shows the six node types, the minimap and a valid default graph', async () => {
+  it('shows the seven node types, the minimap and a valid default graph', async () => {
     renderEditor();
     fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
     expect(screen.getByTestId('pipeline-add-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
-    expect(screen.getAllByRole('menuitem')).toHaveLength(6);
+    expect(screen.getByTestId('pipeline-add-review')).toHaveTextContent(enDictionary.personaPipeline.nodeReview);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-zoom')).toBeInTheDocument();
@@ -213,5 +223,56 @@ describe('PersonaPipelineEditor', () => {
       expect.objectContaining({ source: 'approve-cut', target: 'script' }),
       expect.objectContaining({ source: 'script', target: 'schedule' }),
     ]));
+  });
+
+  it('adds a review step with the reviewer role and saves it in the flow', async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const stored = defaultPersonaPipelineGraph();
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body));
+        bodies.push(body);
+        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+      }
+      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
+    }));
+    renderEditor();
+    await screen.findByTestId('pipeline-add-step');
+    pickStep('pipeline-add-step', 'review');
+    expect(await screen.findByRole('button', { name: 'review' })).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+    fireEvent.click(screen.getByTestId('pipeline-save'));
+    await screen.findByTestId('pipeline-saved');
+    const saved = bodies.at(-1) as {
+      nodes: Array<{ id: string; type: string; config: { botRole: string } }>;
+      edges: Array<{ source: string; target: string }>;
+    };
+    expect(saved.nodes.find((node) => node.id === 'review')).toMatchObject({
+      type: 'review',
+      config: { botRole: enDictionary.personaPipeline.roleReviewer },
+    });
+    expect(saved.edges).toEqual(expect.arrayContaining([
+      expect.objectContaining({ source: 'approve-cut', target: 'review' }),
+      expect.objectContaining({ source: 'review', target: 'schedule' }),
+    ]));
+  });
+
+  it('saves the position a node was dragged to', async () => {
+    const bodies: unknown[] = [];
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
+      const stored = defaultPersonaPipelineGraph();
+      if (init?.method === 'PUT') {
+        const body = JSON.parse(String(init.body));
+        bodies.push(body);
+        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+      }
+      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
+    }));
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('pipeline-mock-move-ideas'));
+    fireEvent.click(screen.getByTestId('pipeline-save'));
+    await screen.findByTestId('pipeline-saved');
+    const saved = bodies.at(-1) as { nodes: Array<{ id: string; position: { x: number; y: number } }> };
+    expect(saved.nodes.find((node) => node.id === 'ideas')?.position).toEqual({ x: 120, y: 80 });
   });
 });

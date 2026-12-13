@@ -6,6 +6,7 @@ export const PIPELINE_NODE_LABEL: Record<PipelineNodeType, TranslationKey> = {
   script: 'personaPipeline.nodeScript',
   human_approval: 'personaPipeline.nodeHumanApproval',
   generate: 'personaPipeline.nodeGenerate',
+  review: 'personaPipeline.nodeReview',
   edit: 'personaPipeline.nodeEdit',
   schedule: 'personaPipeline.nodeSchedule',
 };
@@ -15,6 +16,7 @@ export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
   script: 'bg-event-blue',
   human_approval: 'bg-event-yellow',
   generate: 'bg-event-red',
+  review: 'bg-event-gray',
   edit: 'bg-event-orange',
   schedule: 'bg-event-green',
 };

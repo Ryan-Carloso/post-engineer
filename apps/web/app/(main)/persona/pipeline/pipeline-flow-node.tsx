@@ -14,6 +14,7 @@ interface PipelineFlowData extends Record<string, unknown> {
   readyLabel: string;
   claimedLabel: string;
   claimed: number;
+  externalLabel?: string;
   removeLabel?: string;
   onRemove?: () => void;
   addBeforeLabel?: string;
@@ -44,8 +45,16 @@ function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before'
 }
 
 function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
+  const external = data.nodeType === 'review';
+  const externalAttr = external ? 'true' : undefined;
+  const borderClass = external ? 'border-dashed border-muted-text' : 'border-line';
+  const showExternalChip = external && data.externalLabel !== undefined;
   return (
-    <div data-testid={`pipeline-node-${id}`} className={cn('relative w-52 rounded-xl border border-line bg-card text-left shadow-sm', selected === true && 'ring-2 ring-accent')}>
+    <div
+      data-testid={`pipeline-node-${id}`}
+      data-external={externalAttr}
+      className={cn('relative w-52 rounded-xl border bg-card text-left shadow-sm', borderClass, selected === true && 'ring-2 ring-accent')}
+    >
       <div className={cn('h-1.5 rounded-t-xl', PIPELINE_NODE_STRIPE[data.nodeType])} />
       {data.onRemove ? (
         <button
@@ -69,6 +78,14 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
           <p className="text-xs text-muted-text">{data.botRole}</p>
         </div>
         <div className="flex flex-wrap gap-1.5 text-[11px]">
+          {showExternalChip ? (
+            <span
+              data-testid={`pipeline-node-external-${id}`}
+              className="rounded-full border border-dashed border-muted-text px-2 py-0.5 text-muted-text"
+            >
+              {data.externalLabel}
+            </span>
+          ) : null}
           <span className="rounded-full bg-muted px-2 py-0.5 text-muted-text">{data.readyLabel}</span>
           {data.claimed > 0 ? (
             <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
