@@ -383,6 +383,10 @@
     {
       "tool": "personas",
       "action": "get_pipeline"
+    },
+    {
+      "tool": "pipeline_posts",
+      "action": "queue"
     }
   ],
   "PUT /api/persona/pipeline": [

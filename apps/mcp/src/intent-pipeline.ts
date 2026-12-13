@@ -11,7 +11,7 @@ import {
   PipelinePayloadSchema,
   PipelineSlugSchema,
 } from './contracts/persona-pipeline.js';
-import { claimPersonaPipelineItem, enqueuePersonaPipelineItem, rejectPersonaPipelineItem, submitPersonaPipelineItem } from './client-persona-pipeline.js';
+import { claimPersonaPipelineItem, enqueuePersonaPipelineItem, readPersonaPipeline, rejectPersonaPipelineItem, submitPersonaPipelineItem } from './client-persona-pipeline.js';
 import { YOUTUBE_THUMBNAIL_MAX_MB } from './contracts/thumbnail.js';
 import { PERSONA_REF, withOptionalPersona, withPersona } from './refs.js';
 import { DESTRUCTIVE, titled } from './tool-annotations.js';
@@ -80,6 +80,11 @@ const SubmitPipelineItemShape = {
   text: PipelinePayloadSchema.shape.text.describe('Deprecated alias for items with a single text. Send items or text, not both.'),
 };
 
+const QueuePipelineShape = {
+  persona: PERSONA_REF,
+  pipeline: PIPELINE_FIELD,
+};
+
 const RejectPipelineItemShape = {
   itemId: z.string().uuid().describe('Pipeline item id from claim.'),
   comment: z.string().trim().min(1).max(PIPELINE_REJECT_COMMENT_MAX).describe('Why it was rejected. The item returns to that node\'s reject target, or fails once the loop cap is passed.'),
@@ -93,13 +98,14 @@ const PIPELINE_SPECS = {
   claim: ClaimPipelineItemShape,
   submit: SubmitPipelineItemShape,
   reject: RejectPipelineItemShape,
+  queue: QueuePipelineShape,
 };
 
 export function registerPipelineTools(server: McpServer, client: PostEngineerClient): void {
   server.tool(
     'pipeline_posts',
     actionDescription(
-      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put a payload on the start node of a pipeline. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: hand in the finished work as items; one item moves the claimed item itself and N items fan out into N children on the next step. reject: send the item to the node\'s reject target with a comment, or fail it past the loop cap. enqueue and claim take a pipeline slug and fall back to the default pipeline. A key scoped to another persona returns 403 and nothing moves. This server never generates media.',
+      'Pipeline posts and the per-persona pipeline queue. create: start a post for a persona (title and description; pinterestBoardId when the persona publishes to Pinterest). list: the posts of one persona, or every persona the key can see. update_status: move a post to a new status; script carries the approved script text, uploadId the finished video upload, thumbnailUploadId an optional YouTube thumbnail upload, publishAt the scheduled time. enqueue: put a payload on the start node of a pipeline. claim: take the next ready item at a node (a claimed item stays locked until its lease ends). submit: hand in the finished work as items; one item moves the claimed item itself and N items fan out into N children on the next step. reject: send the item to the node\'s reject target with a comment, or fail it past the loop cap. queue: what waits on the pipeline right now (ready and claimed totals plus the oldest ready timestamp) without claiming it. enqueue and claim take a pipeline slug and fall back to the default pipeline. A key scoped to another persona returns 403 and nothing moves. This server never generates media.',
       PIPELINE_SPECS,
     ),
     actionShape(PIPELINE_SPECS),
@@ -158,6 +164,16 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
           return handleLibraryCall(() => submitPersonaPipelineItem(client, args.itemId, items), 'submitting pipeline item');
         },
         reject: async (args) => handleLibraryCall(() => rejectPersonaPipelineItem(client, args.itemId, args.comment), 'rejecting pipeline item'),
+        queue: async (args) =>
+          withPersona(client, args, (resolved) =>
+            handleLibraryCall(
+              async () => {
+                const read = await readPersonaPipeline(client, resolved.personaId, { pipeline: resolved.pipeline });
+                return { pipeline: read.pipeline, queue: read.queue, counts: read.counts };
+              },
+              'reading the pipeline queue',
+            ),
+          ),
       },
       PIPELINE_SPECS,
       'pipeline_posts',

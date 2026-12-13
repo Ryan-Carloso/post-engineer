@@ -186,6 +186,16 @@ describe('persona pipeline MCP actions', () => {
     expect(path).toContain('pipeline=promo');
   });
 
+  it('answers the queue of a pipeline without claiming anything', async () => {
+    const { call, seen } = setup({ 'GET /api/persona/pipeline': PIPELINE_READ_BODY, ...PERSONA_LIST });
+    const result = await call('pipeline_posts', { action: 'queue', persona: PERSONA, pipeline: 'promo' });
+    expect(result.isError).toBe(false);
+    expect(result.text).toContain('oldestReadyAt');
+    expect(result.text).toContain('counts');
+    const moved = seen.filter((entry) => entry.path.startsWith('/api/pipeline/'));
+    expect(moved).toHaveLength(0);
+  });
+
   it('saves a pipeline with its slug, name and isDefault', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/pipeline': PIPELINE_BODY, ...PERSONA_LIST });
     const result = await call('personas', {
