@@ -566,7 +566,38 @@
     {
       "args": {
         "action": "cancel",
-        "scheduleId": "s1"
+        "scheduleId": "s1",
+        "confirmToken": "e3308a224093dba7"
+      },
+      "responses": {
+        "GET /api/schedule/cancel-preview": {
+          "success": true,
+          "schedule": {
+            "id": "s1",
+            "persona": null,
+            "providers": [
+              "youtube"
+            ],
+            "publishMode": "scheduled"
+          },
+          "counts": {
+            "cancellable": 1,
+            "publishing": 0,
+            "published": 1,
+            "failed": 0,
+            "expired": 0,
+            "total": 2
+          },
+          "posts": [
+            {
+              "id": "p1",
+              "slotAt": "2026-12-11T10:00:00.000Z",
+              "status": "ready",
+              "title": "Launch day"
+            }
+          ],
+          "postsTotal": 1
+        }
       }
     }
   ],
@@ -574,7 +605,7 @@
     {
       "args": {
         "action": "delete_slot",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
@@ -582,7 +613,7 @@
     {
       "args": {
         "action": "get_slot",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
@@ -597,7 +628,7 @@
     {
       "args": {
         "action": "retry_dispatch",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
@@ -605,7 +636,7 @@
     {
       "args": {
         "action": "retry_slot",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
@@ -613,7 +644,7 @@
     {
       "args": {
         "action": "update_slot_title",
-        "slotId": "sl1",
+        "postId": "sl1",
         "title": "New"
       }
     }
@@ -949,7 +980,7 @@
     {
       "args": {
         "action": "replace_media",
-        "slotId": "sl1",
+        "postId": "sl1",
         "uploadId": "22222222-2222-4222-8222-222222222222"
       }
     }
@@ -958,7 +989,7 @@
     {
       "args": {
         "action": "resync_native",
-        "slotId": "sl1",
+        "postId": "sl1",
         "provider": "youtube",
         "accountId": "acct-yt"
       }

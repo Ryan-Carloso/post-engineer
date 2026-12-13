@@ -20,12 +20,10 @@ import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const GetPostShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is required')
-    .describe(
-      'The slot id of the post: slotId from posts (action: list), or one from publish_video (action: publish_existing). Also accepted as id; postId is a pipeline post, not a slot.',
-    ),
+    .min(1, 'postId is required')
+    .describe('The post id (postId from posts (action: list) or publish_video (action: publish_existing)); slotId and id are accepted as aliases.'),
 };
 
 export const GetPostSchema = z.object(GetPostShape);
@@ -50,7 +48,7 @@ export const GetPostMetricsShape = {
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  slotId: metricsFilter.optional().describe('Only this post (slotId from posts (action: list), or from posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same slotId.'),
+  postId: metricsFilter.optional().describe('Only this post (postId from posts (action: list) or posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same postId.'),
   persona: personaRef,
   account: metricsFilter
     .optional()
@@ -85,26 +83,26 @@ export const GetLast24hMetricsSchema = z.object({
 });
 
 export const GetYouTubeRetentionCurveShape = {
-  slotId: z
+  postId: z
     .string()
     .min(1)
     .optional()
     .describe('The post whose curve you want: the server reads its account and video from the metrics row, so no second call is needed. Pass this, or both account and video.'),
   account: metricsFilter
     .optional()
-    .describe('The YouTube account id (channel id) the video was published on: accountId from insights (action: post_metrics) rows. Required unless slotId is given.'),
+    .describe('The YouTube account id (channel id) the video was published on: accountId from insights (action: post_metrics) rows. Required unless postId is given.'),
   video: z
     .string()
     .regex(YOUTUBE_VIDEO_ID, 'video must be a YouTube video id')
     .optional()
-    .describe('The YouTube video id: externalId from a youtube insights (action: post_metrics) row. Required unless slotId is given.'),
+    .describe('The YouTube video id: externalId from a youtube insights (action: post_metrics) row. Required unless postId is given.'),
 };
 
 export const GetYouTubeRetentionCurveSchema = z
   .object(GetYouTubeRetentionCurveShape)
-  .refine((value) => value.slotId !== undefined || (value.account !== undefined && value.video !== undefined), {
-    message: 'pass slotId, or both account and video: posts (action: list) gives the slotId',
-    path: ['slotId'],
+  .refine((value) => value.postId !== undefined || (value.account !== undefined && value.video !== undefined), {
+    message: 'pass postId, or both account and video: posts (action: list) gives the postId',
+    path: ['postId'],
   });
 
 type PersonaQuery = { persona?: string | undefined; account?: string | undefined; provider?: string | undefined };
@@ -137,24 +135,18 @@ interface PostMetricsView {
   coverage: Array<{ postId: string }>;
 }
 
-/** The answer speaks the same name the caller sends: the API row's `postId` is the `slotId`. */
-function asSlotId<TEntry extends { postId: string }>(entry: TEntry): Omit<TEntry, 'postId'> & { slotId: string } {
-  const { postId, ...rest } = entry;
-  return { ...rest, slotId: postId };
-}
-
 /**
- * Keeps a metrics answer small enough to read: one post when a slotId is given,
+ * Keeps a metrics answer small enough to read: one post when a postId is given,
  * and no more rows and coverage items than the caller asked for.
  */
 export function presentPostMetrics<TResponse extends PostMetricsView>(
   response: TResponse,
-  slotId: string | undefined,
+  postId: string | undefined,
   limit: number | undefined,
   coverageLimit: number = METRICS_COVERAGE_DEFAULT,
 ) {
   const only = <TEntry extends { postId: string }>(entries: readonly TEntry[]) =>
-    (slotId === undefined ? [...entries] : entries.filter((entry) => entry.postId === slotId)).map(asSlotId);
+    postId === undefined ? [...entries] : entries.filter((entry) => entry.postId === postId);
   const rows = only(response.rows);
   const coverage = only(response.coverage);
   return {
@@ -171,7 +163,7 @@ export async function handleGetPost(
   client: PostEngineerClient,
   args: z.infer<typeof GetPostSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPost(client, args.slotId).then(presentSlotDetail), 'getting post');
+  return handleLibraryCall(() => getPost(client, args.postId).then(presentSlotDetail), 'getting post');
 }
 
 export async function handleGetPostMetrics(
@@ -181,7 +173,7 @@ export async function handleGetPostMetrics(
   const query = await resolveMetricsQuery(client, GetPostMetricsSchema, args, 'getting post metrics');
   if (query.kind === 'response') return query.response;
   return handleLibraryCall(
-    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.slotId, args.limit),
+    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId, args.limit),
     'getting post metrics',
   );
 }
@@ -192,19 +184,19 @@ export async function handleGetYouTubeRetentionCurve(
 ): Promise<McpToolResponse> {
   return handleLibraryCall(async () => {
     let { account, video } = args;
-    if (args.slotId !== undefined && (account === undefined || video === undefined)) {
+    if (args.postId !== undefined && (account === undefined || video === undefined)) {
       const metrics = await getPostMetrics(client, { window: '28d' });
-      const row = metrics.rows.find((entry) => entry.postId === args.slotId && entry.provider === 'youtube');
+      const row = metrics.rows.find((entry) => entry.postId === args.postId && entry.provider === 'youtube');
       if (row === undefined) {
         throw new Error(
-          `no YouTube metrics row for slotId "${args.slotId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
+          `no YouTube metrics row for postId "${args.postId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
         );
       }
       account = account ?? row.accountId;
       video = video ?? row.externalId;
     }
     if (account === undefined || video === undefined) {
-      throw new Error('pass slotId, or both account and video: posts (action: list) gives the slotId');
+      throw new Error('pass postId, or both account and video: posts (action: list) gives the postId');
     }
     return getYouTubeRetentionCurve(client, { account, video });
   }, 'getting YouTube retention curve');
@@ -231,7 +223,7 @@ async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, {
 
 function rowsOf(listing: Record<string, unknown>): PostRow[] {
   const rows: PostRow[] = [];
-  for (const key of ['upcoming', 'recent', 'slots'] as const) {
+  for (const key of ['upcoming', 'recent', 'posts'] as const) {
     const value = listing[key];
     if (Array.isArray(value)) rows.push(...(value as PostRow[]));
   }
@@ -275,7 +267,7 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
     }
     const [personaId] = match;
     let kept = 0;
-    for (const key of ['upcoming', 'recent', 'slots'] as const) {
+    for (const key of ['upcoming', 'recent', 'posts'] as const) {
       const value = listing[key];
       if (!Array.isArray(value)) continue;
       const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);

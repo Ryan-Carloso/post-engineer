@@ -99,10 +99,10 @@ async function resolveMedia(client: PostEngineerClient, args: PublishExistingArg
 function summary(result: PublishExistingResult, mediaKind: string, resolvedNote: string, idempotencyKey: string): string {
   const resolved = resolvedNote === '' ? '' : `Resolved: ${resolvedNote}.\n`;
   if (result.mode === 'scheduled') {
-    const slots = result.slots.map((slot) => `- slotId ${slot.id} at ${slot.slot_at} (${slot.status})`).join('\n');
+    const posts = result.slots.map((slot) => `- postId ${slot.id} at ${slot.slot_at} (${slot.status})`).join('\n');
     return (
       `${resolved}Scheduled existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already scheduled)' : ''}.\n` +
-      `Schedule ${result.scheduleId}.\n${slots}\n` +
+      `Schedule ${result.scheduleId}.\n${posts}\n` +
       warningSentences(result) +
       JSON.stringify({
         success: true,
@@ -110,7 +110,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         idempotencyKey,
         replayed: result.replayed,
         scheduleId: result.scheduleId,
-        slots: result.slots.map((slot) => ({ slotId: slot.id, slotAt: slot.slot_at, title: slot.title, status: slot.status })),
+        posts: result.slots.map((slot) => ({ postId: slot.id, publishAt: slot.slot_at, title: slot.title, status: slot.status })),
         ...warningsJson(result),
       })
     );
@@ -118,7 +118,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
   if (result.mode === 'asap' && result.held) {
     return (
       `${resolved}Held existing ${mediaKind} for approval${result.replayed ? ' (replayed: the same request was already held)' : ''}.\n` +
-      `Slot ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}) — approve it in Posts before it publishes.\n` +
+      `Post ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}) — approve it in Posts before it publishes.\n` +
       warningSentences(result) +
       JSON.stringify({
         success: true,
@@ -127,8 +127,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         replayed: result.replayed,
         held: true,
         approvalRequired: true,
-        slotId: result.slot.id,
-        slotAt: result.slot.slotAt,
+        postId: result.slot.id,
+        publishAt: result.slot.slotAt,
         ...warningsJson(result),
       })
     );
@@ -136,8 +136,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
   if (result.mode === 'asap' && 'queued' in result) {
     return (
       `${resolved}Queued existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already queued)' : ''}: ` +
-      `slotId ${result.slot.id} is due now (status ${result.slot.status}). ` +
-      `It publishes in the background, so nothing is live yet: poll posts (action: get, slotId: ${result.slot.id}) until its status is published or failed, and read the per-account results and links there.\n` +
+      `postId ${result.slot.id} is due now (status ${result.slot.status}). ` +
+      `It publishes in the background, so nothing is live yet: poll posts (action: get, postId: ${result.slot.id}) until its status is published or failed, and read the per-account results and links there.\n` +
       warningSentences(result) +
       JSON.stringify({
         success: true,
@@ -145,8 +145,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         idempotencyKey,
         status: 'queued',
         replayed: result.replayed,
-        slotId: result.slot.id,
-        slotAt: result.slot.slotAt,
+        postId: result.slot.id,
+        publishAt: result.slot.slotAt,
         ...warningsJson(result),
       })
     );
@@ -154,7 +154,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
   if (result.mode === 'asap' && 'approvalRequired' in result && result.approvalRequired === false) {
     return (
       `${resolved}This hold was already ${result.slot.status}; nothing new was posted.\n` +
-      `slotId ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
+      `postId ${result.slot.id} at ${result.slot.slotAt} (${result.slot.status}).\n` +
       warningSentences(result) +
       JSON.stringify({
         success: true,
@@ -163,8 +163,8 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
         replayed: result.replayed,
         held: false,
         approvalRequired: false,
-        slotId: result.slot.id,
-        slotAt: result.slot.slotAt,
+        postId: result.slot.id,
+        publishAt: result.slot.slotAt,
         ...warningsJson(result),
       })
     );

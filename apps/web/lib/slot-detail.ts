@@ -49,6 +49,8 @@ export interface SlotMedia {
   kind: SlotMediaKind;
   url: string | null;
   contentType: string | null;
+  /** The completed upload an upload media came from; null for an image. */
+  uploadId?: string | null;
 }
 
 export function narrowSlotMedia(value: unknown): SlotMedia | null {
@@ -59,6 +61,7 @@ export function narrowSlotMedia(value: unknown): SlotMedia | null {
     kind: record.kind,
     url: typeof record.url === 'string' && record.url.length > 0 ? record.url : null,
     contentType: typeof record.contentType === 'string' ? record.contentType : null,
+    uploadId: typeof record.uploadId === 'string' && record.uploadId.length > 0 ? record.uploadId : null,
   };
 }
 

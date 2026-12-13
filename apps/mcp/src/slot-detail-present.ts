@@ -1,13 +1,14 @@
 import type { ResponseOf } from './contracts/endpoint.js';
 import type { getSlot as getSlotContract } from './contracts/schedule.js';
 
+/** One post in full, under the names the tools take back: postId, publishAt, scheduleId. */
 export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
   const { slot, schedule, persona } = detail;
   return {
-    slot: {
-      slotId: slot.id,
+    post: {
+      postId: slot.id,
       scheduleId: slot.scheduleId,
-      slotAt: slot.slotAt,
+      publishAt: slot.slotAt,
       status: slot.status,
       title: slot.title,
       error: slot.error,
@@ -39,5 +40,10 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       publishMode: schedule.publishMode,
     },
     persona: persona === null ? null : { id: persona.id, name: persona.name },
+    script: detail.script,
+    metrics: detail.metrics,
+    dailyMetrics: detail.dailyMetrics ?? [],
+    live: detail.live ?? [],
+    nativeAccounts: detail.nativeAccounts ?? [],
   };
 }

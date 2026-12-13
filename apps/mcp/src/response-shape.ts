@@ -1,7 +1,7 @@
 /**
  * The API speaks snake_case and the tools speak camelCase. A listing is where the
  * two meet, so every listing goes through here: the agent reads the same key it
- * will send back, instead of translating `slot_at` into `slotAt` by hand.
+ * will send back, instead of translating `slot_at` into `publishAt` by hand.
  */
 
 /** Deep-copies a payload, turning every `snake_case` key into `camelCase`. */
@@ -27,9 +27,15 @@ function withIdNamed<TRest extends Record<string, unknown>>(
   return id === undefined ? { ...rest } : { ...rest, [name]: id };
 }
 
-/** One post row, as the posts tool names it: slotId, slotAt, scheduleId. */
+/** One post row, as the posts tool names it: postId, publishAt, scheduleId. */
 export function presentPostRow<TEntry extends { id?: unknown }>(entry: TEntry): Record<string, unknown> {
-  return withIdNamed(camelizeKeys(entry) as Record<string, unknown> & { id?: unknown }, 'slotId');
+  const row = withIdNamed(camelizeKeys(entry) as Record<string, unknown> & { id?: unknown }, 'postId');
+  // The API column is slot_at; the tool names the time it will publish.
+  if ('slotAt' in row) {
+    const { slotAt, ...rest } = row;
+    return { ...rest, publishAt: slotAt };
+  }
+  return row;
 }
 
 /** The whole posts listing, with the same field names the actions take. */
@@ -59,7 +65,7 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['telegram', 'telegramAccountIds'],
 ];
 
-/** One schedule, with its slots named scheduleId and slotId, and one accounts list instead of eleven arrays. */
+/** One schedule, with its slots named scheduleId and postId, and one accounts list instead of eleven arrays. */
 export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
   schedule: TSchedule,
 ): Record<string, unknown> {
@@ -72,9 +78,10 @@ export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknow
   }
   entry.accounts = accounts;
   if (Array.isArray(entry.slots)) {
-    entry.slots = entry.slots.map((slot) =>
-      slot && typeof slot === 'object' ? withIdNamed(slot as Record<string, unknown> & { id?: unknown }, 'slotId') : slot,
+    entry.posts = entry.slots.map((slot) =>
+      slot && typeof slot === 'object' ? presentPostRow(slot as { id?: unknown }) : slot,
     );
+    delete entry.slots;
   }
   return entry;
 }
@@ -92,13 +99,14 @@ export function presentScheduleList<TPayload extends { schedules?: unknown }>(pa
   return listing as TPayload;
 }
 
-/** A window of posts: the range listing calls its rows slots, and names them slotId. */
+/** A window of posts: the range listing calls its rows slots, and lists them as posts with postId. */
 export function presentPostRange<TPayload extends { slots?: unknown }>(payload: TPayload): TPayload {
   const listing = camelizeKeys(payload) as Record<string, unknown>;
   if (Array.isArray(listing.slots)) {
-    listing.slots = listing.slots.map((slot) =>
+    listing.posts = listing.slots.map((slot) =>
       slot && typeof slot === 'object' ? presentPostRow(slot as { id?: unknown }) : slot,
     );
+    delete listing.slots;
   }
   return listing as TPayload;
 }

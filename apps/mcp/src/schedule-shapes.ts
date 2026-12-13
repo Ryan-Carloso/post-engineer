@@ -23,7 +23,7 @@ export const ListPostsShape = {
     .optional()
     .describe('Only the posts of this persona, by name or id. Every row also names its own persona, so the answer explains itself without this filter.'),
   limit: z.number().int().min(1).max(500).default(20).describe('Max number of upcoming and past posts to return (each list). Default 20, max 500. Ignored when from/to are given.'),
-  from: isoInstant('from').optional().describe('Range mode (with to): start of the window, inclusive. Returns every post of any status with slot_at in [from, to) as a single slots list, plus truncated=true when the cap was hit. At most 62 days.'),
+  from: isoInstant('from').optional().describe('Range mode (with to): start of the window, inclusive. Returns every post of any status whose publishAt is in [from, to) as one list of posts, plus truncated=true when the cap was hit. At most 62 days.'),
   to: isoInstant('to').optional().describe('Range mode (with from): end of the window, exclusive.'),
 };
 
@@ -36,38 +36,43 @@ export const CancelScheduleShape = {
     .string()
     .min(1, 'scheduleId is empty: pass the id from schedules (action: list)')
     .describe(
-      'The scheduleId to cancel, from schedules (action: list) or from the answer of publish_video (action: publish_existing, mode scheduled). Unpublished slots (ready) are removed. A post already publishing or published is not recalled.',
+      'The scheduleId to cancel, from schedules (action: list) or from the answer of publish_video (action: publish_existing, mode scheduled). Unpublished posts (ready) are removed. A post already publishing or published is not recalled.',
     ),
+  confirmToken: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('Omit it first: the call only previews what would be removed and returns the token. Send that token to cancel.'),
 };
 
 export const CancelScheduleSchema = z.object(CancelScheduleShape);
 
 export const GetSlotShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
-    .describe('The slot ID (the slotId field from posts (action: list) or publish_video (action: publish_existing)).'),
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
+    .describe('The post id (postId from posts (action: list) or publish_video (action: publish_existing)); slotId and id are accepted as aliases.'),
 };
 
 export const GetSlotSchema = z.object(GetSlotShape);
 
 export const UpdateSlotTitleShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
-    .describe('The slot ID (the slotId field from posts (action: list) or publish_video (action: publish_existing)).'),
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
+    .describe('The post id (postId from posts (action: list) or publish_video (action: publish_existing)); slotId and id are accepted as aliases.'),
   title: z
     .string()
     .min(1, 'title must not be empty')
     .optional()
-    .describe('The new title text for the slot. Only a slot that is still ready (not yet publishing) can be edited; published or mid-flight slots are rejected.'),
+    .describe('The new title text of the post. Only a post that is still ready (not yet publishing) can be edited; a published or mid-flight post is rejected.'),
   firstComment: z
     .string()
     .trim()
     .min(1, 'firstComment cannot be cleared through this tool: pass a non-empty replacement.')
     .max(FIRST_COMMENT_MAX_LENGTH, `firstComment must be at most ${FIRST_COMMENT_MAX_LENGTH} characters`)
     .optional()
-    .describe('The new first comment of a ready slot, posted on the post right after it publishes. It cannot be cleared: pass a non-empty replacement. Pass title, firstComment or both.'),
+    .describe('The new first comment of a ready post, posted right after it publishes. It cannot be cleared: pass a non-empty replacement. Pass title, firstComment or both.'),
 };
 
 export const UpdateSlotTitleSchema = z.object(UpdateSlotTitleShape).refine(
@@ -76,22 +81,22 @@ export const UpdateSlotTitleSchema = z.object(UpdateSlotTitleShape).refine(
 );
 
 export const DeleteSlotShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
     .describe(
-      'The slot ID to delete. Only ready or failed slots can be deleted; published or mid-flight slots are rejected. The schedule\'s last slot cannot be deleted — delete the whole schedule with schedules_write (action: cancel) instead.',
+      'The post id to delete. Only a ready or failed post can be deleted; the schedule\'s last post cannot be: cancel the whole schedule with schedules_write (action: cancel).',
     ),
 };
 
 export const DeleteSlotSchema = z.object(DeleteSlotShape);
 
 export const ResyncNativeSlotShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
     .describe(
-      'The slot ID whose post is scheduled on a network (YouTube, Facebook or Fanvue). The scheduled item is removed there and uploaded again with the current title, text and time.',
+      'The post id whose post is scheduled on a network (YouTube, Facebook or Fanvue). The scheduled item is removed there and uploaded again with the current title, text and time.',
     ),
   provider: z
     .enum(NATIVE_PROVIDERS)
@@ -105,39 +110,39 @@ export const ResyncNativeSlotShape = {
 export const ResyncNativeSlotSchema = z.object(ResyncNativeSlotShape);
 
 export const RetrySlotShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
     .describe(
-      'The slot ID to retry. Only a failed post, or a published one where some accounts failed, can be retried, and only while its media is kept (7 days after the failure). Accounts that already published are never posted again. Expired media fails with MEDIA_EXPIRED: schedule the post again.',
+      'The post id to retry. Only a failed post, or a published one where some accounts failed, can be retried, and only while its media is kept (7 days after the failure). Accounts that already published are never posted again. Expired media fails with MEDIA_EXPIRED: schedule the post again.',
     ),
 };
 
 export const RetrySlotSchema = z.object(RetrySlotShape);
 
 export const RetrySlotDispatchShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
     .describe(
-      'The ready or publishing slot whose wake-up is missing: posts (action: get) reports "not scheduled" when such a post lost its alarm. Setting it again succeeds when the wake-up service answers; a slot whose status has no wake-up is refused.',
+      'The ready or publishing post whose wake-up is missing: posts (action: get) reports "not scheduled" when a post lost its alarm. A post whose status has no wake-up is refused.',
     ),
 };
 
 export const RetrySlotDispatchSchema = z.object(RetrySlotDispatchShape);
 
 export const ReplaceSlotMediaShape = {
-  slotId: z
+  postId: z
     .string()
-    .min(1, 'slotId is empty: pass the id from posts (action: list)')
+    .min(1, 'postId is empty: pass the id from posts (action: list)')
     .describe(
-      'The failed or expired slot whose media is gone or rejected. Only a failed or expired post can have its media replaced; the new media queues the slot again as ready.',
+      'The failed or expired post whose media is gone: the new media queues it again as ready.',
     ),
   uploadId: z
     .string()
     .min(1, 'uploadId is required')
     .describe(
-      'The finished upload ID of the new video, returned by publish_video (create_upload then complete_upload). A 409 means the upload was already used by another slot.',
+      'The finished upload ID of the new video, returned by publish_video (create_upload then complete_upload). A 409 means the upload was already used by another post.',
     ),
 };
 

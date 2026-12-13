@@ -49,12 +49,12 @@ describe('camelizeKeys', () => {
 });
 
 describe('presentPostList', () => {
-  it('names every row slotId and camelCases its fields', () => {
+  it('names every row postId and camelCases its fields', () => {
     const listed = presentPostList({ success: true, upcoming: [API_ROW], recent: [], hasAnyPost: true });
     expect(listed.upcoming).toEqual([
       {
-        slotId: 'slot-1',
-        slotAt: '2026-12-20T10:00:00.000Z',
+        postId: 'slot-1',
+        publishAt: '2026-12-20T10:00:00.000Z',
         scheduleId: 'sch-1',
         pipelineStatus: null,
         publishedAt: null,
@@ -67,20 +67,22 @@ describe('presentPostList', () => {
 
   it('keeps a row that has no id, so a malformed entry never disappears', () => {
     const listed = presentPostList({ upcoming: [{ slot_at: 'x', status: 'pending' }] });
-    expect(listed.upcoming).toEqual([{ slotAt: 'x', status: 'pending' }]);
+    expect(listed.upcoming).toEqual([{ publishAt: 'x', status: 'pending' }]);
   });
 });
 
 describe('presentPostRange', () => {
-  it('names the rows of a window slotId too', () => {
+  it('names the rows of a window postId too', () => {
     const range = presentPostRange({ success: true, slots: [API_ROW], truncated: false });
     expect(range).toMatchObject({ success: true, truncated: false });
-    expect(range.slots[0]).toMatchObject({ slotId: 'slot-1', slotAt: '2026-12-20T10:00:00.000Z' });
+    const posts = (range as unknown as { posts: Array<Record<string, unknown>> }).posts;
+    expect(posts[0]).toMatchObject({ postId: 'slot-1', publishAt: '2026-12-20T10:00:00.000Z' });
+    expect((range as unknown as Record<string, unknown>).slots).toBeUndefined();
   });
 });
 
 describe('presentScheduleList', () => {
-  it('names a schedule scheduleId, its slots slotId, and one accounts list', () => {
+  it('names a schedule scheduleId, its posts postId, and one accounts list', () => {
     const listed = presentScheduleList({
       success: true,
       schedules: [
@@ -99,7 +101,7 @@ describe('presentScheduleList', () => {
       personaId: 'per-1',
       pinterestBoardId: 'b-1',
       accounts: [{ provider: 'youtube', accountIds: ['acc-1'] }],
-      slots: [{ slotId: 'slot-1', slotAt: '2026-12-20T10:00:00.000Z', status: 'pending' }],
+      posts: [{ postId: 'slot-1', publishAt: '2026-12-20T10:00:00.000Z', status: 'pending' }],
     });
   });
 

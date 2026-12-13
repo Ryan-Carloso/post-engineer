@@ -41,11 +41,10 @@ export interface ActionRouting {
 export const FIELD_SYNONYMS: readonly (readonly string[])[] = [['persona', 'personaId'], ['accounts', 'accountIds']];
 
 /**
- * The one id a published or scheduled post goes by. `slotId` is the name the surface advertises;
- * `id` and `postId` are the names a caller may still hold from a listing or an older prompt.
+ * The one id a published or scheduled post goes by: `postId`. `slotId` and `id` are the older
+ * names a caller may still hold from a saved prompt or an older listing, and stay accepted.
  */
-/** `postId` is not here on purpose: in this product a postId is a pipeline post, never a slot. */
-export const SLOT_ID_SYNONYMS: readonly (readonly string[])[] = [['slotId', 'id']];
+export const SLOT_ID_SYNONYMS: readonly (readonly string[])[] = [['postId', 'slotId', 'id']];
 
 export interface SurfaceAction {
   name: string;
@@ -228,10 +227,6 @@ function describeIssues(issues: readonly z.core.$ZodIssue[], action: string, spe
     if (issue.code === 'unrecognized_keys') {
       for (const key of issue.keys) {
         const owners = ownersOf.get(key);
-        if (owners === undefined && key === 'postId') {
-          parts.push('"postId" is a pipeline post, not a slot: use slotId (posts (action: list) shows it)');
-          continue;
-        }
         parts.push(
           owners === undefined
             ? `"${key}" is not a field of this tool`

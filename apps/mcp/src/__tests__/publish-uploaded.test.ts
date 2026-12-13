@@ -30,10 +30,10 @@ vi.mock('../analytics.js', () => ({
 }));
 
 const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
-const SLOT_ID = '44444444-4444-4444-8444-444444444444';
+const POST_ID = '44444444-4444-4444-8444-444444444444';
 
 function queued(provider: string) {
-  return { success: true, status: 'queued', provider, slot: { id: SLOT_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' }, logId: 'log-1' };
+  return { success: true, status: 'queued', provider, slot: { id: POST_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' }, logId: 'log-1' };
 }
 
 function fakeClient(request: ReturnType<typeof vi.fn>): PostEngineerClient {
@@ -173,7 +173,7 @@ describe('signed-upload client calls', () => {
   it('publishUploadedVideo rejects the old per-account answer and a slot that is not ready', async () => {
     const request = vi.fn()
       .mockResolvedValueOnce({ success: true, provider: 'instagram', results: [{ accountId: 'ig-1', success: true }], successCount: 1, logId: 'log-1' })
-      .mockResolvedValueOnce({ ...queued('instagram'), slot: { id: SLOT_ID, slotAt: 'x', status: 'published' } });
+      .mockResolvedValueOnce({ ...queued('instagram'), slot: { id: POST_ID, slotAt: 'x', status: 'published' } });
     const input = { provider: 'instagram' as const, personaId: PERSONA_ID, firstComment: 'First!', uploadId: '11111111-1111-4111-8111-111111111111', accountIds: ['ig-1'], caption: 'hi' };
     await expect(publishUploadedVideo(fakeClient(request), input)).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
     await expect(publishUploadedVideo(fakeClient(request), input)).rejects.toThrow(/Malformed response from POST \/api\/videos\/publish-by-id/);
@@ -249,8 +249,8 @@ describe('publish_uploaded_video tool handler', () => {
     const block = response.content[0];
     expect(block?.type).toBe('text');
     if (block?.type !== 'text') return;
-    expect(block.text).toContain(`Queued for instagram: slotId ${SLOT_ID} is due now (status ready).`);
-    expect(block.text).toContain(`poll posts (action: get, slotId: ${SLOT_ID})`);
+    expect(block.text).toContain(`Queued for instagram: postId ${POST_ID} is due now (status ready).`);
+    expect(block.text).toContain(`poll posts (action: get, postId: ${POST_ID})`);
     expect(block.text).toContain('nothing is live yet');
     expect(block.text).not.toContain('published (');
     expect(JSON.parse(block.text.slice(block.text.indexOf('{')))).toEqual(queued('instagram'));

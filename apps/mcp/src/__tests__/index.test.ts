@@ -4,7 +4,18 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createPostEngineerMcpServer, isMainModule } from '../index.js';
+import { cancelToken } from '../schedule-cancel.js';
 import type { PostEngineerClient } from '../client.js';
+import { cancelToken } from '../schedule-cancel.js';
+
+const CANCEL_PREVIEW = {
+  success: true as const,
+  schedule: { id: 's1', persona: null, providers: ['youtube'], publishMode: 'scheduled' as const },
+  counts: { cancellable: 1, publishing: 0, published: 0, failed: 0, expired: 0, total: 1 },
+  posts: [{ id: 'post-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'T' }],
+  postsTotal: 1,
+};
+const CANCEL_TOKEN = cancelToken('s1', CANCEL_PREVIEW);
 
 vi.mock('../analytics.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../analytics.js')>();
@@ -176,6 +187,7 @@ describe('every action runs its handler against the client', () => {
     listSocialAccounts: vi.fn(),
     listSchedules: vi.fn(),
     cancelSchedule: vi.fn(),
+    getCancelSchedulePreview: vi.fn(),
     getSlot: vi.fn(),
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
@@ -184,6 +196,7 @@ describe('every action runs its handler against the client', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(mockClient.getCancelSchedulePreview).mockResolvedValue(CANCEL_PREVIEW);
   });
 
   async function call(name: string, args: Record<string, unknown>) {
@@ -203,8 +216,8 @@ describe('every action runs its handler against the client', () => {
     ['accounts', { action: 'list' }, 'listSocialAccounts', { accounts: [] }],
     ['accounts_write', { action: 'disconnect', account: 'did:plc:x', provider: 'bluesky' }, 'disconnectAccount', { success: true }],
     ['schedules', { action: 'list' }, 'listSchedules', { success: true, schedules: [] }],
-    ['schedules_write', { action: 'cancel', scheduleId: 's1' }, 'cancelSchedule', { success: true, cancelledSlotIds: [] }],
-    ['schedules', { action: 'get_slot', slotId: 's1' }, 'getSlot', {
+    ['schedules_write', { action: 'cancel', scheduleId: 's1', confirmToken: CANCEL_TOKEN }, 'cancelSchedule', { success: true, cancelledSlotIds: [] }],
+    ['schedules', { action: 'get_slot', postId: 's1' }, 'getSlot', {
       success: true,
       slot: {
         id: 's1', scheduleId: 'sched-1', slotAt: '2026-10-10T20:00:00Z', status: 'ready',
@@ -220,8 +233,8 @@ describe('every action runs its handler against the client', () => {
       },
       persona: null,
     }],
-    ['schedules_write', { action: 'update_slot_title', slotId: 's1', title: 'T' }, 'updateSlotTitle', { success: true, title: 'T' }],
-    ['schedules_write', { action: 'delete_slot', slotId: 's1' }, 'deleteSlot', { success: true }],
+    ['schedules_write', { action: 'update_slot_title', postId: 's1', title: 'T' }, 'updateSlotTitle', { success: true, title: 'T' }],
+    ['schedules_write', { action: 'delete_slot', postId: 's1' }, 'deleteSlot', { success: true }],
   ];
 
   it.each(CASES)('%s %j calls %s', async (name, args, method, payload) => {

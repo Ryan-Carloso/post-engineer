@@ -412,5 +412,11 @@
       "tool": "schedules_write",
       "action": "resync_native"
     }
+  ],
+  "GET /api/schedule/cancel-preview": [
+    {
+      "tool": "schedules_write",
+      "action": "cancel"
+    }
   ]
 }

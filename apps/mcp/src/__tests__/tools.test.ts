@@ -23,6 +23,16 @@ import {
   UpdatePersonaSchema,
 } from '../tools.js';
 import type { ResponseOf } from '../contracts/endpoint.js';
+import { cancelToken } from '../schedule-cancel.js';
+
+const CANCEL_PREVIEW: ResponseOf<typeof import('../contracts/schedule.js').getCancelSchedulePreviewContract> = {
+  success: true,
+  schedule: { id: 'sched-1', persona: { id: 'per-1', name: 'Maya' }, providers: ['youtube'], publishMode: 'scheduled' },
+  counts: { cancellable: 1, publishing: 0, published: 1, failed: 0, expired: 0, total: 2 },
+  posts: [{ id: 'post-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'Launch day' }],
+  postsTotal: 1,
+};
+const CANCEL_TOKEN = cancelToken('sched-1', CANCEL_PREVIEW);
 import {
   cancelSchedule as cancelScheduleContract,
   getSlot as getSlotContract,
@@ -141,6 +151,7 @@ describe('MCP Tool Handlers', () => {
     listPosts: vi.fn(),
 
     cancelSchedule: vi.fn(),
+    getCancelSchedulePreview: vi.fn(),
     getTokenBalance: vi.fn(),
     getVideoStatus: vi.fn(),
     getOAuthConnectUrl: vi.fn(),
@@ -336,6 +347,7 @@ describe('MCP Tool Handlers', () => {
   });
 
   it('handleCancelSchedule carries the refusal of a network that still holds an item', async () => {
+    vi.mocked(mockClient.getCancelSchedulePreview).mockResolvedValue(CANCEL_PREVIEW);
     vi.mocked(mockClient.cancelSchedule).mockRejectedValue(
       new Error(
         'YouTube will not let this app remove the scheduled post. Open it on YouTube to remove it there. ' +
@@ -343,7 +355,7 @@ describe('MCP Tool Handlers', () => {
       ),
     );
 
-    const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1' });
+    const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1', confirmToken: CANCEL_TOKEN });
 
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('Open it on YouTube to remove it there.');
@@ -351,9 +363,10 @@ describe('MCP Tool Handlers', () => {
   });
 
   it('handleCancelSchedule cancels by id', async () => {
+    vi.mocked(mockClient.getCancelSchedulePreview).mockResolvedValue(CANCEL_PREVIEW);
     vi.mocked(mockClient.cancelSchedule).mockResolvedValue(FULL_CANCEL_RESULT);
 
-    const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1' });
+    const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1', confirmToken: CANCEL_TOKEN });
 
     expect(mockClient.cancelSchedule).toHaveBeenCalledWith('sched-1');
     expect(textOf(response)).toContain('Schedule cancelled');
@@ -711,6 +724,7 @@ describe('handleLibraryCall message contracts', () => {
   const mockClient = {
     createPersona: vi.fn(),
     cancelSchedule: vi.fn(),
+    getCancelSchedulePreview: vi.fn(),
   } as unknown as PostEngineerClient;
 
   beforeEach(() => {
@@ -732,8 +746,9 @@ describe('handleLibraryCall message contracts', () => {
   });
 
   it('handleCancelSchedule prefixes failures with "Error cancelling schedule:"', async () => {
+    vi.mocked(mockClient.getCancelSchedulePreview).mockResolvedValue({ ...CANCEL_PREVIEW, schedule: { ...CANCEL_PREVIEW.schedule, id: 's-1' } });
     vi.mocked(mockClient.cancelSchedule).mockRejectedValue(new Error('gone'));
-    const response = await handleCancelSchedule(mockClient, { scheduleId: 's-1' });
+    const response = await handleCancelSchedule(mockClient, { scheduleId: 's-1', confirmToken: cancelToken('s-1', { ...CANCEL_PREVIEW, schedule: { ...CANCEL_PREVIEW.schedule, id: 's-1' } }) });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('Error cancelling schedule: gone');
   });
@@ -755,22 +770,22 @@ describe('slot tools', () => {
     vi.clearAllMocks();
   });
 
-  it('GetSlotSchema requires a non-empty slotId', async () => {
+  it('GetSlotSchema requires a non-empty postId', async () => {
     const { GetSlotSchema } = await import('../tools.js');
-    expect(GetSlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
-    expect(GetSlotSchema.safeParse({ slotId: '' }).success).toBe(false);
+    expect(GetSlotSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(GetSlotSchema.safeParse({ postId: '' }).success).toBe(false);
     expect(GetSlotSchema.safeParse({}).success).toBe(false);
   });
 
-  it('UpdateSlotTitleSchema requires slotId and a non-empty title', async () => {
+  it('UpdateSlotTitleSchema requires postId and a non-empty title', async () => {
     const { UpdateSlotTitleSchema } = await import('../tools.js');
     expect(
-      UpdateSlotTitleSchema.safeParse({ slotId: 'slot-1', title: 'New' }).success
+      UpdateSlotTitleSchema.safeParse({ postId: 'slot-1', title: 'New' }).success
     ).toBe(true);
     expect(
-      UpdateSlotTitleSchema.safeParse({ slotId: 'slot-1', title: '' }).success
+      UpdateSlotTitleSchema.safeParse({ postId: 'slot-1', title: '' }).success
     ).toBe(false);
-    expect(UpdateSlotTitleSchema.safeParse({ slotId: 'slot-1' }).success).toBe(false);
+    expect(UpdateSlotTitleSchema.safeParse({ postId: 'slot-1' }).success).toBe(false);
   });
 
   it('handleGetSlot narrows the detail envelope and summarizes', async () => {
@@ -780,7 +795,7 @@ describe('slot tools', () => {
       extraUnpinnedField: 'rides through unparsed',
     } as never);
 
-    const response = await handleGetSlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(mockClient.getSlot).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
     const text = textOf(response);
@@ -806,7 +821,7 @@ describe('slot tools', () => {
       },
     });
 
-    const text = textOf(await handleGetSlot(mockClient, { slotId: 'slot-1' }));
+    const text = textOf(await handleGetSlot(mockClient, { postId: 'slot-1' }));
     expect(text).toContain(notice);
     expect(text).toContain('Do not retry');
     expect(text).toContain('Only the user can fix this account');
@@ -816,14 +831,14 @@ describe('slot tools', () => {
     const { handleGetSlot } = await import('../tools.js');
     const { ApiError } = await import('../errors.js');
     vi.mocked(mockClient.getSlot).mockRejectedValue(
-      new ApiError('Failed to get slot: 404 Slot not found.', 'SLOT_NOT_FOUND', 'slotId')
+      new ApiError('Failed to get slot: 404 Slot not found.', 'SLOT_NOT_FOUND', 'postId')
     );
 
-    const response = await handleGetSlot(mockClient, { slotId: 'nope' });
+    const response = await handleGetSlot(mockClient, { postId: 'nope' });
     expect(response.isError).toBe(true);
     const text = textOf(response);
     expect(text).toContain('"code":"SLOT_NOT_FOUND"');
-    expect(text).toContain('"field":"slotId"');
+    expect(text).toContain('"field":"postId"');
   });
 
   it('handleUpdateSlotTitle passes the trimmed title and summarizes', async () => {
@@ -834,7 +849,7 @@ describe('slot tools', () => {
     });
 
     const response = await handleUpdateSlotTitle(mockClient, {
-      slotId: 'slot-1',
+      postId: 'slot-1',
       title: 'New title',
     });
     expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', 'New title', undefined);
@@ -845,7 +860,7 @@ describe('slot tools', () => {
   it('handleUpdateSlotTitle sets a first comment alone and says so', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, title: 'Existing', firstComment: 'Link in bio' });
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: 'Link in bio' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', firstComment: 'Link in bio' });
     expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', undefined, 'Link in bio');
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('first comment set to "Link in bio"');
@@ -855,7 +870,7 @@ describe('slot tools', () => {
   it('handleUpdateSlotTitle rejects clearing the first comment with an empty string', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     vi.mocked(mockClient.updateSlotTitle).mockClear();
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', firstComment: '' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', firstComment: '' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('firstComment');
     expect(mockClient.updateSlotTitle).not.toHaveBeenCalled();
@@ -864,7 +879,7 @@ describe('slot tools', () => {
   it('handleUpdateSlotTitle updates the title and the first comment in one call', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true, title: 'T', firstComment: 'Hi' });
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', title: 'T', firstComment: 'Hi' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', title: 'T', firstComment: 'Hi' });
     expect(mockClient.updateSlotTitle).toHaveBeenCalledWith('slot-1', 'T', 'Hi');
     expect(textOf(response)).toContain('title updated to "T", first comment set to "Hi"');
   });
@@ -872,7 +887,7 @@ describe('slot tools', () => {
   it('handleUpdateSlotTitle refuses a call with neither field, before any request', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     vi.mocked(mockClient.updateSlotTitle).mockClear();
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('Provide title, firstComment or both');
     expect(mockClient.updateSlotTitle).not.toHaveBeenCalled();
@@ -882,7 +897,7 @@ describe('slot tools', () => {
     const { handleDeleteSlot } = await import('../tools.js');
     vi.mocked(mockClient.deleteSlot).mockResolvedValue({ success: true });
 
-    const response = await handleDeleteSlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleDeleteSlot(mockClient, { postId: 'slot-1' });
     expect(mockClient.deleteSlot).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
     expect(textOf(response)).toContain('slot-1');
@@ -893,7 +908,7 @@ describe('slot tools', () => {
     vi.mocked(mockClient.resyncNativeSlot).mockResolvedValue({ success: true });
 
     const response = await handleResyncNativeSlot(mockClient, {
-      slotId: 'slot-1',
+      postId: 'slot-1',
       provider: 'youtube',
       accountId: 'acct-yt',
     });
@@ -910,7 +925,7 @@ describe('slot tools', () => {
     );
 
     const response = await handleResyncNativeSlot(mockClient, {
-      slotId: 'slot-1',
+      postId: 'slot-1',
       provider: 'youtube',
       accountId: 'acct-yt',
     });
@@ -928,7 +943,7 @@ describe('slot tools', () => {
       ),
     );
 
-    const response = await handleDeleteSlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleDeleteSlot(mockClient, { postId: 'slot-1' });
 
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('still live on YouTube');
@@ -939,17 +954,17 @@ describe('slot tools', () => {
     const { handleRetrySlot } = await import('../tools.js');
     vi.mocked(mockClient.retrySlot).mockResolvedValue({ success: true, status: 'ready' });
 
-    const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleRetrySlot(mockClient, { postId: 'slot-1' });
     expect(mockClient.retrySlot).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
-    expect(textOf(response)).toContain('Slot slot-1 queued for a retry');
+    expect(textOf(response)).toContain('Post slot-1 queued for a retry');
   });
 
   it('handleRetrySlot surfaces an expired-media refusal as a tool error', async () => {
     const { handleRetrySlot } = await import('../tools.js');
     vi.mocked(mockClient.retrySlot).mockRejectedValue(new Error('The media of this post expired. Schedule the post again.'));
 
-    const response = await handleRetrySlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleRetrySlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('media of this post expired');
   });
@@ -958,17 +973,17 @@ describe('slot tools', () => {
     const { handleRetrySlotDispatch } = await import('../tools.js');
     vi.mocked(mockClient.retrySlotDispatch).mockResolvedValue({ success: true, scheduled: true });
 
-    const response = await handleRetrySlotDispatch(mockClient, { slotId: 'slot-1' });
+    const response = await handleRetrySlotDispatch(mockClient, { postId: 'slot-1' });
     expect(mockClient.retrySlotDispatch).toHaveBeenCalledWith('slot-1');
     expect(response.isError).toBeUndefined();
-    expect(textOf(response)).toContain('Slot slot-1 is scheduled again');
+    expect(textOf(response)).toContain('Post slot-1 is scheduled again');
   });
 
   it('handleRetrySlotDispatch surfaces a wake-up service failure as a tool error', async () => {
     const { handleRetrySlotDispatch } = await import('../tools.js');
     vi.mocked(mockClient.retrySlotDispatch).mockRejectedValue(new Error('Could not set the wake-up.'));
 
-    const response = await handleRetrySlotDispatch(mockClient, { slotId: 'slot-1' });
+    const response = await handleRetrySlotDispatch(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('Could not set the wake-up.');
   });
@@ -977,45 +992,45 @@ describe('slot tools', () => {
     const { handleReplaceSlotMedia } = await import('../tools.js');
     vi.mocked(mockClient.replaceSlotMedia).mockResolvedValue({ success: true, status: 'ready' });
 
-    const response = await handleReplaceSlotMedia(mockClient, { slotId: 'slot-1', uploadId: 'upload-1' });
+    const response = await handleReplaceSlotMedia(mockClient, { postId: 'slot-1', uploadId: 'upload-1' });
     expect(mockClient.replaceSlotMedia).toHaveBeenCalledWith('slot-1', 'upload-1');
     expect(response.isError).toBeUndefined();
-    expect(textOf(response)).toContain('Slot slot-1 now uses the new upload');
+    expect(textOf(response)).toContain('Post slot-1 now uses the new upload');
   });
 
   it('handleReplaceSlotMedia surfaces a consumed upload as a tool error', async () => {
     const { handleReplaceSlotMedia } = await import('../tools.js');
     vi.mocked(mockClient.replaceSlotMedia).mockRejectedValue(new Error('This upload was already used by another post.'));
 
-    const response = await handleReplaceSlotMedia(mockClient, { slotId: 'slot-1', uploadId: 'upload-1' });
+    const response = await handleReplaceSlotMedia(mockClient, { postId: 'slot-1', uploadId: 'upload-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('already used');
   });
 
-  it('RetrySlotSchema requires a non-empty slotId', async () => {
+  it('RetrySlotSchema requires a non-empty postId', async () => {
     const { RetrySlotSchema } = await import('../tools.js');
-    expect(RetrySlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
-    expect(RetrySlotSchema.safeParse({ slotId: '' }).success).toBe(false);
+    expect(RetrySlotSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(RetrySlotSchema.safeParse({ postId: '' }).success).toBe(false);
   });
 
-  it('RetrySlotDispatchSchema requires a non-empty slotId', async () => {
+  it('RetrySlotDispatchSchema requires a non-empty postId', async () => {
     const { RetrySlotDispatchSchema } = await import('../tools.js');
-    expect(RetrySlotDispatchSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
-    expect(RetrySlotDispatchSchema.safeParse({ slotId: '' }).success).toBe(false);
+    expect(RetrySlotDispatchSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(RetrySlotDispatchSchema.safeParse({ postId: '' }).success).toBe(false);
     expect(RetrySlotDispatchSchema.safeParse({}).success).toBe(false);
   });
 
-  it('ReplaceSlotMediaSchema requires a slotId and an uploadId', async () => {
+  it('ReplaceSlotMediaSchema requires a postId and an uploadId', async () => {
     const { ReplaceSlotMediaSchema } = await import('../tools.js');
-    expect(ReplaceSlotMediaSchema.safeParse({ slotId: 'slot-1', uploadId: 'upload-1' }).success).toBe(true);
-    expect(ReplaceSlotMediaSchema.safeParse({ slotId: 'slot-1' }).success).toBe(false);
-    expect(ReplaceSlotMediaSchema.safeParse({ slotId: '', uploadId: 'upload-1' }).success).toBe(false);
+    expect(ReplaceSlotMediaSchema.safeParse({ postId: 'slot-1', uploadId: 'upload-1' }).success).toBe(true);
+    expect(ReplaceSlotMediaSchema.safeParse({ postId: 'slot-1' }).success).toBe(false);
+    expect(ReplaceSlotMediaSchema.safeParse({ postId: '', uploadId: 'upload-1' }).success).toBe(false);
   });
 
-  it('DeleteSlotSchema requires a non-empty slotId', async () => {
+  it('DeleteSlotSchema requires a non-empty postId', async () => {
     const { DeleteSlotSchema } = await import('../tools.js');
-    expect(DeleteSlotSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
-    expect(DeleteSlotSchema.safeParse({ slotId: '' }).success).toBe(false);
+    expect(DeleteSlotSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(DeleteSlotSchema.safeParse({ postId: '' }).success).toBe(false);
   });
 });
 
@@ -1133,9 +1148,9 @@ describe('new tool error paths and narrowing fallbacks', () => {
     const { handleGetSlot } = await import('../tools.js');
     vi.mocked(mockClient.getSlot).mockRejectedValue(new Error('network down'));
 
-    const response = await handleGetSlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error getting slot: network down');
+    expect(textOf(response)).toBe('Error getting post: network down');
   });
 
   it('handleGetSlot surfaces a malformed detail as an error instead of falling back to arg values', async () => {
@@ -1145,9 +1160,9 @@ describe('new tool error paths and narrowing fallbacks', () => {
       new MalformedContractResponseError('Malformed response from GET /api/schedule/slots/:slotId.'),
     );
 
-    const response = await handleGetSlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error getting slot: Malformed response from GET /api/schedule/slots/:slotId.');
+    expect(textOf(response)).toBe('Error getting post: Malformed response from GET /api/schedule/slots/:slotId.');
   });
 
   it('handleGetSlot surfaces wrong-typed detail fields as a malformed error instead of coercing them', async () => {
@@ -1159,10 +1174,10 @@ describe('new tool error paths and narrowing fallbacks', () => {
       ),
     );
 
-    const response = await handleGetSlot(mockClient, { slotId: 'slot-1' });
+    const response = await handleGetSlot(mockClient, { postId: 'slot-1' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toBe(
-      'Error getting slot: Malformed response from GET /api/schedule/slots/:slotId at slot.progress.',
+      'Error getting post: Malformed response from GET /api/schedule/slots/:slotId at slot.progress.',
     );
   });
 
@@ -1170,10 +1185,10 @@ describe('new tool error paths and narrowing fallbacks', () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     const { ApiError } = await import('../errors.js');
     vi.mocked(mockClient.updateSlotTitle).mockRejectedValue(
-      new ApiError('Failed to update slot title: 409 Slot already generating.', 'SLOT_LOCKED', 'slotId')
+      new ApiError('Failed to update slot title: 409 Slot already generating.', 'SLOT_LOCKED', 'postId')
     );
 
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', title: 'New' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', title: 'New' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('"code":"SLOT_LOCKED"');
   });
@@ -1182,18 +1197,18 @@ describe('new tool error paths and narrowing fallbacks', () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     vi.mocked(mockClient.updateSlotTitle).mockRejectedValue(new Error('network down'));
 
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', title: 'New' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', title: 'New' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toBe('Error updating slot title: network down');
+    expect(textOf(response)).toBe('Error updating post: network down');
   });
 
   it('handleUpdateSlotTitle falls back to the requested title when the response has none', async () => {
     const { handleUpdateSlotTitle } = await import('../tools.js');
     vi.mocked(mockClient.updateSlotTitle).mockResolvedValue({ success: true });
 
-    const response = await handleUpdateSlotTitle(mockClient, { slotId: 'slot-1', title: 'New' });
+    const response = await handleUpdateSlotTitle(mockClient, { postId: 'slot-1', title: 'New' });
     expect(response.isError).toBeUndefined();
-    expect(textOf(response)).toContain('Slot slot-1 title updated to "New".');
+    expect(textOf(response)).toContain('Post slot-1 title updated to "New".');
   });
 
   it('handleDeletePersona surfaces a plain failure without the structured contract', async () => {
@@ -1285,8 +1300,8 @@ describe('publish video direct tool', () => {
     });
     expect(response.isError).toBeUndefined();
     const text = textOf(response);
-    expect(text).toContain('Queued for youtube: slotId slot-1 is due now (status ready).');
-    expect(text).toContain('poll posts (action: get, slotId: slot-1)');
+    expect(text).toContain('Queued for youtube: postId slot-1 is due now (status ready).');
+    expect(text).toContain('poll posts (action: get, postId: slot-1)');
     expect(text).toContain('"status":"queued"');
   });
 

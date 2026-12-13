@@ -205,17 +205,17 @@ describe('GetPostMetricsSchema', () => {
 describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPost returns the unified detail', async () => {
     const request = vi.fn().mockResolvedValue(SLOT_DETAIL);
-    const result = await handleGetPost(fakeClient(request), { slotId: 'g-1' });
+    const result = await handleGetPost(fakeClient(request), { postId: 'g-1' });
     expect(result.isError).toBeFalsy();
     const detail = JSON.parse(textOf(result));
-    expect(detail.slot.slotId).toBe(SLOT_DETAIL.slot.id);
-    expect(detail.slot).not.toHaveProperty('id');
+    expect(detail.post.postId).toBe(SLOT_DETAIL.slot.id);
+    expect(detail.post).not.toHaveProperty('id');
     expect(detail.schedule.scheduleId).toBe(SLOT_DETAIL.schedule.id);
   });
 
   it('handleGetPost maps failures to an error response', async () => {
     const request = vi.fn().mockRejectedValue(new Error('Post not found.'));
-    const result = await handleGetPost(fakeClient(request), { slotId: 'missing' });
+    const result = await handleGetPost(fakeClient(request), { postId: 'missing' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe('Error getting post: Post not found.');
   });
@@ -223,11 +223,10 @@ describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPostMetrics returns rows and truncated', async () => {
     const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
     const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
-    const renamed = <T extends { postId: string }>({ postId, ...row }: T) => ({ ...row, slotId: postId });
     expect(JSON.parse(textOf(result))).toEqual({
       ...METRICS_RESPONSE,
-      rows: METRICS_RESPONSE.rows.map(renamed),
-      live: METRICS_RESPONSE.live.map(renamed),
+      rows: METRICS_RESPONSE.rows,
+      live: METRICS_RESPONSE.live,
       rowsTotal: METRICS_RESPONSE.rows.length,
       coverageTotal: METRICS_RESPONSE.coverage.length,
     });
@@ -373,9 +372,8 @@ describe('registered posts and insights tools', () => {
     const other = { ...METRICS_ROW, postId: 'p-2' };
     const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
     const request = vi.fn().mockResolvedValue(response);
-    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', slotId: 'p-2' })));
-    expect(one.rows.map((row: { slotId: string }) => row.slotId)).toEqual(['p-2']);
-    expect(one.rows[0]).not.toHaveProperty('postId');
+    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: 'p-2' })));
+    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
     expect(one.rowsTotal).toBe(1);
     expect(one.coverageTotal).toBe(0);
     const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));
@@ -430,8 +428,8 @@ describe('posts (action: list) names the persona and filters by it', () => {
 
   it('puts the persona on every row, so the answer explains itself', async () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list' })));
-    expect(listed.upcoming[0]).toMatchObject({ slotId: 'slot-1', scheduleId: 'sch-1', persona: 'Ana', personaId: 'per-1' });
-    expect(listed.recent[0]).toMatchObject({ slotId: 'slot-2', persona: 'Bia', personaId: 'per-2' });
+    expect(listed.upcoming[0]).toMatchObject({ postId: 'slot-1', scheduleId: 'sch-1', persona: 'Ana', personaId: 'per-1' });
+    expect(listed.recent[0]).toMatchObject({ postId: 'slot-2', persona: 'Bia', personaId: 'per-2' });
   });
 
   it('keeps only that persona when the filter is given by name, ignoring case', async () => {
@@ -455,7 +453,7 @@ describe('posts (action: list) names the persona and filters by it', () => {
   });
 });
 
-describe('insights (action: retention_curve) resolves the post from its slotId', () => {
+describe('insights (action: retention_curve) resolves the post from its postId', () => {
   const YOUTUBE_ROW = { ...METRICS_ROW, postId: 'slot-1' };
 
   const metricsWith = (rows: unknown[]) => ({ ...METRICS_RESPONSE, rows, live: [] });
@@ -471,7 +469,7 @@ describe('insights (action: retention_curve) resolves the post from its slotId',
     const request = vi.fn(async (path: string) =>
       String(path).startsWith('/api/metrics/retention-curve') ? RETENTION_RESPONSE : metricsWith([YOUTUBE_ROW]),
     );
-    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { slotId: 'slot-1' });
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { postId: 'slot-1' });
     expect(result.isError).toBeFalsy();
     const curve = request.mock.calls.map(([path]) => String(path)).find((path) => path.startsWith('/api/metrics/retention-curve'));
     expect(curve).toContain('account=UC-1');
@@ -479,16 +477,16 @@ describe('insights (action: retention_curve) resolves the post from its slotId',
   });
 
   it('names the fix when the post has no YouTube metrics row', async () => {
-    const result = await handleGetYouTubeRetentionCurve(clientFor([]), { slotId: 'slot-1' });
+    const result = await handleGetYouTubeRetentionCurve(clientFor([]), { postId: 'slot-1' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('no YouTube metrics row for slotId "slot-1"');
+    expect(textOf(result)).toContain('no YouTube metrics row for postId "slot-1"');
     expect(textOf(result)).toContain('pass account and video instead');
     expect(textOf(result)).toContain('externalId of that youtube row');
   });
 
-  it('takes slotId, or account and video, and refuses a half pair', () => {
+  it('takes postId, or account and video, and refuses a half pair', () => {
     expect(GetYouTubeRetentionCurveSchema.safeParse({}).success).toBe(false);
-    expect(GetYouTubeRetentionCurveSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
     expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1', video: 'abc-_9' }).success).toBe(true);
     expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1' }).success).toBe(false);
   });

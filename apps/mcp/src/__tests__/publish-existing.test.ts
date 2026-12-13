@@ -371,7 +371,7 @@ describe('publish_existing tool handler', () => {
   it('summarizes a schedule, and notes a replay', async () => {
     const { client } = fakeClient(async () => SCHEDULED_REPLY);
     const text = textOf(await handlePublishExisting(client, args()));
-    expect(text).toContain('Scheduled existing upload.\nSchedule sched-1.\n- slotId slot-1 at 2026-12-01T20:00:00.000Z (ready)');
+    expect(text).toContain('Scheduled existing upload.\nSchedule sched-1.\n- postId slot-1 at 2026-12-01T20:00:00.000Z (ready)');
     expect(text).toContain('"scheduleId":"sched-1"');
     const replay = fakeClient(async () => ({ ...SCHEDULED_REPLY, replayed: true }));
     expect(textOf(await handlePublishExisting(replay.client, args()))).toContain('(replayed: the same request was already scheduled)');
@@ -386,7 +386,7 @@ describe('publish_existing tool handler', () => {
     }));
     const text = textOf(await handlePublishExisting(client, args({ mode: 'asap', publishAt: undefined })));
     expect(text).toContain(
-      'Held existing upload for approval.\nSlot slot-9 at 2026-12-01T20:00:00.000Z (awaiting_approval)',
+      'Held existing upload for approval.\nPost slot-9 at 2026-12-01T20:00:00.000Z (awaiting_approval)',
     );
     expect(text).toContain('"held":true');
     expect(text).not.toContain('Published existing');

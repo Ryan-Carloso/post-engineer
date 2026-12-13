@@ -23,7 +23,7 @@ const DeleteFields = {
 };
 
 const PIPELINE_FIELD = PipelineSlugSchema.optional().describe(
-  'Slug of the persona pipeline. Omit for the persona\'s default pipeline.',
+  'Pipeline slug; omitted means the default.',
 );
 
 const PERSONAS_READ_SPECS = {
@@ -47,7 +47,7 @@ const PERSONAS_WRITE_SPECS = {
     nodes: z
       .array(PipelineNodeSchema)
       .min(1)
-      .describe('Graph nodes. A custom node needs config.label; every config also takes instructions and routine.'),
+      .describe('Graph nodes. A custom node needs config.label.'),
     edges: z.array(PipelineEdgeSchema).describe('Graph edges between node ids.'),
   },
 };
@@ -77,7 +77,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     server,
     'personas',
     actionDescription(
-      `Your personas (a named group of publishing accounts with an optional photo and identity card), read-only. list: names and ids. get: one persona with its bound publishing accounts. get_pipeline: one pipeline of the persona (pipeline picks it by slug, omitted means the default) plus how many items are ready or claimed at each node, and a queue summary (total ready, total claimed, oldest ready timestamp). To create, change or delete a persona, or to replace its pipeline graph, use personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
+      `Your personas, read-only. list: names and ids. get: one persona with its bound publishing accounts. get_pipeline: one pipeline with ready and claimed items per node and a queue summary. To create, change or delete a persona, or to replace its pipeline graph, use personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
       PERSONAS_READ_SPECS,
     ),
     PERSONAS_READ_SPECS,
@@ -97,7 +97,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     server,
     'personas_write',
     actionDescription(
-      `Create and change your personas. create: at least one publishing account is REQUIRED; ${remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)'}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media (action: get_card and render_prompt)). delete: preview first, then confirm with the token. set_pipeline: replace that pipeline's graph; pipeline, name and isDefault create or rename it. Node types are ideas, script, generate, review, edit, custom, human_approval and schedule; a custom node needs config.label, and a config also takes label, instructions and routine ({kind:'queue'} or {kind:'daily', at:'HH:MM', count}). A new version is stored and items already in flight keep the version they started on. To read personas, use personas (action: list, get or get_pipeline). ${POINTER_PERSONA_ACCOUNTS}`,
+      `Create and change personas. create needs at least one publishing account; ${remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)'}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media (action: get_card and render_prompt)). delete: preview first, then confirm with the token. set_pipeline: replace that pipeline's graph; pipeline, name and isDefault create or rename it. A custom node needs config.label; a config also takes instructions and routine ({kind:'queue'} or {kind:'daily', at:'HH:MM', count}). A new version is stored; items in flight keep theirs. ${POINTER_PERSONA_ACCOUNTS}`,
       offeredSpecs(PERSONAS_WRITE_SPECS, options),
     ),
     PERSONAS_WRITE_SPECS,

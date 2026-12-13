@@ -206,7 +206,7 @@ describe('registerActionTool', () => {
     queue: { personaId: z.string().uuid(), accountIds: z.array(z.string().min(1)).min(1), title: z.string().optional().describe('A title, when the network shows one.') },
     cancel: { scheduleId: z.string().min(1) },
   };
-  const SLOT = { get_slot: { slotId: z.string().min(1) }, cancel: { scheduleId: z.string().min(1) } };
+  const SLOT = { get_slot: { postId: z.string().min(1) }, cancel: { scheduleId: z.string().min(1) } };
 
   async function withClient<TSpecs extends Record<string, Record<string, z.ZodType>>>(
     specs: TSpecs,
@@ -248,9 +248,9 @@ describe('registerActionTool', () => {
     const seen: unknown[] = [];
     const client = await withClient(SLOT, seen);
     try {
-      const result = await answer(client, { action: 'cancel', scheduleId: 's1', slotId: 'slot-1' });
+      const result = await answer(client, { action: 'cancel', scheduleId: 's1', postId: 'slot-1' });
       expect(result.isError).toBe(true);
-      expect(result.text).toBe('Error in under_test · cancel: "slotId" is not a field of cancel; it belongs to get_slot. Fields of cancel: scheduleId (required).');
+      expect(result.text).toBe('Error in under_test · cancel: "postId" is not a field of cancel; it belongs to get_slot. Fields of cancel: scheduleId (required).');
       expect(seen).toEqual([]);
     } finally {
       await client.close();
@@ -333,7 +333,7 @@ describe('registerActionTool', () => {
           name: 'under_test',
           readOnly: true,
           actions: [
-            { name: 'get_slot', fields: ['slotId'], required: ['slotId'] },
+            { name: 'get_slot', fields: ['postId'], required: ['postId'] },
             { name: 'cancel', fields: ['scheduleId'], required: ['scheduleId'] },
           ],
         },

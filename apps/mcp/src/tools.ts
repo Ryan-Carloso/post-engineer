@@ -131,28 +131,16 @@ export async function handleListSchedules(
   }, 'listing schedules');
 }
 
-export async function handleCancelSchedule(
-  client: PostEngineerClient,
-  args: z.infer<typeof CancelScheduleSchema>
-): Promise<McpToolResponse> {
-  return handleLibraryCall(
-    () => client.cancelSchedule(args.scheduleId),
-    'cancelling schedule',
-    (result) =>
-      result.cancelledSlotIds.length === 0
-        ? 'Schedule cancelled, but it had no unpublished slot left: a post already publishing or published is not recalled'
-        : `Schedule cancelled: ${result.cancelledSlotIds.length} unpublished slot(s) removed`,
-  );
-}
+export { handleCancelSchedule } from './schedule-cancel.js';
 
 export async function handleGetSlot(
   client: PostEngineerClient,
   args: z.infer<typeof GetSlotSchema>
 ): Promise<McpToolResponse> {
   try {
-    const presented = presentSlotDetail(await client.getSlot(args.slotId));
-    const slot = presented.slot;
-    const humanSummary = `Slot ${slot.slotId}: "${slot.title ?? '(untitled)'}" — ${slot.status}, scheduled for ${slot.slotAt}.${noticeSummary(slot.userNotices)}`;
+    const presented = presentSlotDetail(await client.getSlot(args.postId));
+    const post = presented.post;
+    const humanSummary = `Post ${post.postId}: "${post.title ?? '(untitled)'}" — ${post.status}, publishing at ${post.publishAt}.${noticeSummary(post.userNotices)}`;
     return {
       content: [
         {
@@ -167,7 +155,7 @@ export async function handleGetSlot(
         content: [
           {
             type: 'text',
-            text: `Error getting slot: ${JSON.stringify({
+            text: `Error getting post: ${JSON.stringify({
               code: error.code,
               message: sanitizeEngineError(getErrorMessage(error)),
               field: error.field,
@@ -181,7 +169,7 @@ export async function handleGetSlot(
       content: [
         {
           type: 'text',
-          text: `Error getting slot: ${getErrorMessage(error)}`,
+          text: `Error getting post: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -196,12 +184,12 @@ export async function handleUpdateSlotTitle(
   const parsed = UpdateSlotTitleSchema.safeParse(args);
   if (!parsed.success) {
     return {
-      content: [{ type: 'text', text: `Error updating slot title: ${parsed.error.issues.map((issue) => issue.message).join('; ')}` }],
+      content: [{ type: 'text', text: `Error updating post: ${parsed.error.issues.map((issue) => issue.message).join('; ')}` }],
       isError: true,
     };
   }
   try {
-    const result = await client.updateSlotTitle(args.slotId, args.title, args.firstComment);
+    const result = await client.updateSlotTitle(args.postId, args.title, args.firstComment);
     const title = result.title ?? args.title;
     const firstComment = result.firstComment ?? args.firstComment;
     const changed = [
@@ -212,7 +200,7 @@ export async function handleUpdateSlotTitle(
       content: [
         {
           type: 'text',
-          text: `Slot ${args.slotId} ${changed}.\n${JSON.stringify(
+          text: `Post ${args.postId} ${changed}.\n${JSON.stringify(
             {
               success: true,
               ...(args.title === undefined ? {} : { title }),
@@ -230,7 +218,7 @@ export async function handleUpdateSlotTitle(
         content: [
           {
             type: 'text',
-            text: `Error updating slot title: ${JSON.stringify({
+            text: `Error updating post: ${JSON.stringify({
               code: error.code,
               message: sanitizeEngineError(getErrorMessage(error)),
               field: error.field,
@@ -244,7 +232,7 @@ export async function handleUpdateSlotTitle(
       content: [
         {
           type: 'text',
-          text: `Error updating slot title: ${getErrorMessage(error)}`,
+          text: `Error updating post: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -257,9 +245,9 @@ export async function handleDeleteSlot(
   args: z.infer<typeof DeleteSlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.deleteSlot(args.slotId),
-    'deleting slot',
-    `Slot ${args.slotId} deleted`
+    () => client.deleteSlot(args.postId),
+    'deleting post',
+    `Post ${args.postId} deleted`
   );
 }
 
@@ -268,9 +256,9 @@ export async function handleRetrySlot(
   args: z.infer<typeof RetrySlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.retrySlot(args.slotId),
-    'retrying slot',
-    `Slot ${args.slotId} queued for a retry: the accounts that failed publish again shortly`
+    () => client.retrySlot(args.postId),
+    'retrying post',
+    `Post ${args.postId} queued for a retry: the accounts that failed publish again shortly`
   );
 }
 
@@ -279,9 +267,9 @@ export async function handleRetrySlotDispatch(
   args: z.infer<typeof RetrySlotDispatchSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.retrySlotDispatch(args.slotId),
+    () => client.retrySlotDispatch(args.postId),
     'setting the wake-up',
-    `Slot ${args.slotId} is scheduled again: its wake-up is set`
+    `Post ${args.postId} is scheduled again: its wake-up is set`
   );
 }
 
@@ -290,9 +278,9 @@ export async function handleReplaceSlotMedia(
   args: z.infer<typeof ReplaceSlotMediaSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.replaceSlotMedia(args.slotId, args.uploadId),
-    'replacing slot media',
-    `Slot ${args.slotId} now uses the new upload and is queued again as ready`
+    () => client.replaceSlotMedia(args.postId, args.uploadId),
+    'replacing post media',
+    `Post ${args.postId} now uses the new upload and is queued again as ready`
   );
 }
 
@@ -301,9 +289,9 @@ export async function handleResyncNativeSlot(
   args: z.infer<typeof ResyncNativeSlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.resyncNativeSlot(args.slotId, args.provider, args.accountId),
+    () => client.resyncNativeSlot(args.postId, args.provider, args.accountId),
     'rescheduling the post on the network',
-    `Slot ${args.slotId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
+    `Post ${args.postId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
   );
 }
 

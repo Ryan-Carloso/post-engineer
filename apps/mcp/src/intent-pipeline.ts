@@ -15,7 +15,7 @@ import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { handleLibraryCall } from './tools-call.js';
 
 const PIPELINE_FIELD = PipelineSlugSchema.optional().describe(
-  `Slug of the persona pipeline. Omit for the persona's default pipeline (is_default); ${PIPELINE_DEFAULT_SLUG} is only the fallback when none is set.`,
+  `Pipeline slug; omitted means the persona's default (${PIPELINE_DEFAULT_SLUG} only when none is set).`,
 );
 
 const EnqueuePipelineItemShape = {
@@ -60,7 +60,7 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
     server,
     'pipeline_posts',
     actionDescription(
-      'The per-persona pipeline queue, read-only. queue: what waits on the pipeline right now (ready and claimed totals plus the oldest ready timestamp) without claiming it; a persona can hold several named pipelines, so pass `pipeline` when it has more than one. To put work on it or move it, use pipeline_posts_write. This server never generates media.',
+      'The per-persona pipeline queue, read-only. queue: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it; pass `pipeline` when the persona holds several.',
       PIPELINE_READ_SPECS,
     ),
     PIPELINE_READ_SPECS,

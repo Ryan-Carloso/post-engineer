@@ -183,9 +183,9 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
 
   it('routes posts, schedules and their writes at each other without naming itself', async () => {
     const { tools } = await connect(transport);
-    expect(tools.get('posts')?.description).toContain('use schedules');
+    expect(tools.get('posts')?.description).toContain('schedules_write');
     expect(tools.get('schedules')?.description).toContain('schedules_write');
-    expect(tools.get('schedules_write')?.description).toContain('schedules (action: get_slot)');
+    expect(tools.get('schedules_write')?.description).toContain('posts (action: get)');
     for (const name of ['posts', 'schedules', 'schedules_write']) {
       expect(tools.get(name)?.description, `${name} repeats the routing sentence about itself`).not.toContain(POINTER_POSTS_SCHEDULES);
     }

@@ -131,7 +131,12 @@ function prepareSlotMedia(
   }
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return { slotId, row, media: null, uploadId: null, imageRef: null };
-  const media: SlotMedia = { kind, url: null, contentType: row.media_content_type ?? null };
+  const media: SlotMedia = {
+    kind,
+    url: null,
+    contentType: row.media_content_type ?? null,
+    uploadId: storageKind === 'upload' ? row.media_ref : null,
+  };
   if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) {
     return { slotId, row, media, uploadId: null, imageRef: null };
   }
@@ -159,7 +164,12 @@ export async function resolveSlotMedia(
   if (storageKind === null || typeof row.media_ref !== 'string' || row.media_ref.length === 0) return null;
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return null;
-  const media: SlotMedia = { kind, url: null, contentType: row.media_content_type ?? null };
+  const media: SlotMedia = {
+    kind,
+    url: null,
+    contentType: row.media_content_type ?? null,
+    uploadId: storageKind === 'upload' ? row.media_ref : null,
+  };
   if (!previewStatuses.has(row.status) || !failedMediaRetained(row)) return media;
   try {
     if (storageKind === 'image') {
