@@ -39,8 +39,8 @@ function majorVersion(version) {
 export function assertPrerequisites({ nodeVersion, pnpmVersion, dockerOk, dockerError = '' }) {
   const problems = [];
   const nodeMajor = majorVersion(nodeVersion);
-  if (nodeMajor === null || nodeMajor < 20) {
-    problems.push(`Node.js 20 or newer is required (found ${nodeVersion}).`);
+  if (nodeMajor === null || nodeMajor < 22) {
+    problems.push(`Node.js 22 or newer is required (found ${nodeVersion}).`);
   }
   if (pnpmVersion === null || pnpmVersion === '') {
     problems.push('pnpm 10 or newer is required but pnpm was not found on PATH.');
@@ -96,7 +96,6 @@ export function renderLocalEnv(fields) {
     ['NEXT_PUBLIC_APP_URL', 'http://localhost:3434'],
     ['MCP_RESOURCE', 'http://localhost:3434/mcp'],
     ['SELF_HOSTED', 'true'],
-    ['NEXT_PUBLIC_PASSWORD_LOGIN', 'true'],
     ['R2_ENDPOINT', S3_ENDPOINT],
     ['R2_ACCOUNT_ID', 'local'],
     ['R2_ACCESS_KEY_ID', S3_ACCESS_KEY],

@@ -20,29 +20,32 @@ declare global {
 }
 
 Cypress.Commands.add('loginE2EUser', () => {
-  const supabaseUrl = requiredCypressEnv('supabaseUrl', 'CYPRESS_SUPABASE_URL');
-  const anonKey = requiredCypressEnv('supabaseAnonKey', 'CYPRESS_SUPABASE_ANON_KEY');
-  const email = requiredCypressEnv('e2eTestEmail', 'CYPRESS_E2E_TEST_EMAIL');
-  const password = requiredCypressEnv('e2eTestPassword', 'CYPRESS_E2E_TEST_PASSWORD');
+  const supabaseUrl = requiredExposed('supabaseUrl', 'CYPRESS_SUPABASE_URL');
+  const anonKey = requiredExposed('supabaseAnonKey', 'CYPRESS_SUPABASE_ANON_KEY');
   const cookieName = supabaseAuthCookieName(supabaseUrl);
 
-  return cy.session(
-    ['e2e', email],
-    () => {
-      obtainPasswordGrant({ supabaseUrl, anonKey, email, password }).then((session) => {
-        const encoded = encodeSupabaseSessionCookie(session);
-        cy.visit('/landing');
-        cy.setCookie(cookieName, encoded, { log: false });
-        cy.getCookie(cookieName, { log: false }).should('exist');
-      });
-    },
-    {
-      cacheAcrossSpecs: true,
-      validate() {
-        validateCachedE2ESession(cookieName);
+  return cy.env(['e2eTestEmail', 'e2eTestPassword']).then(({ e2eTestEmail, e2eTestPassword }) => {
+    const email = requiredString(e2eTestEmail, 'CYPRESS_E2E_TEST_EMAIL');
+    const password = requiredString(e2eTestPassword, 'CYPRESS_E2E_TEST_PASSWORD');
+
+    return cy.session(
+      ['e2e', email],
+      () => {
+        obtainPasswordGrant({ supabaseUrl, anonKey, email, password }).then((session) => {
+          const encoded = encodeSupabaseSessionCookie(session);
+          cy.visit('/landing');
+          cy.setCookie(cookieName, encoded, { log: false });
+          cy.getCookie(cookieName, { log: false }).should('exist');
+        });
       },
-    },
-  );
+      {
+        cacheAcrossSpecs: true,
+        validate() {
+          validateCachedE2ESession(cookieName);
+        },
+      },
+    );
+  });
 });
 
 function obtainPasswordGrant(input: {
@@ -110,16 +113,19 @@ function sleepMs(delayMs: number): Promise<void> {
 }
 
 Cypress.Commands.add('screenshotForUiCoverage', (name: string) => {
-  if (Cypress.env('captureUiScreenshots') !== true) return;
+  if (Cypress.expose('captureUiScreenshots') !== true) return;
   cy.screenshot(name, { capture: 'viewport', overwrite: true });
 });
 
-function requiredCypressEnv(key: string, name: string): string {
-  const value: unknown = Cypress.env(key);
+function requiredString(value: unknown, name: string): string {
   if (typeof value !== 'string' || value.length === 0) {
     throw new Error(`${name} is not defined`);
   }
   return value;
+}
+
+function requiredExposed(key: string, name: string): string {
+  return requiredString(Cypress.expose(key), name);
 }
 
 export {};

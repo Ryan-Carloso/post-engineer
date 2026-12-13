@@ -135,6 +135,14 @@ describe('POST /oauth/token', () => {
     }
   });
 
+  it('logs the rejection reason for a malformed exchange', async () => {
+    const response = await POST(form({ grant_type: 'authorization_code' }));
+    expect(response.status).toBe(400);
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith('[oauth/token] rejected', {
+      reason: expect.stringContaining('required'),
+    });
+  });
+
   it('exchanges a code+PKCE for access and refresh tokens', async () => {
     const response = await POST(
       form({
@@ -151,6 +159,20 @@ describe('POST /oauth/token', () => {
     expect(typeof body.access_token).toBe('string');
     expect(typeof body.refresh_token).toBe('string');
     expect(body.scope).toBe('mcp:tools offline_access');
+  });
+
+  it('exchanges a base64-wrapped authorization code', async () => {
+    const wrapped = Buffer.from(await freshCode(), 'utf8').toString('base64');
+    const response = await POST(
+      form({
+        grant_type: 'authorization_code',
+        code: wrapped,
+        redirect_uri: 'https://chatgpt.com/connector/callback',
+        client_id: 'mcp_client_abc',
+        code_verifier: VERIFIER,
+      }),
+    );
+    expect(response.status).toBe(200);
   });
 
   it('rotates refresh tokens', async () => {

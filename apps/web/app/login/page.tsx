@@ -2,7 +2,6 @@
 
 import { Suspense } from 'react';
 import { useI18n } from '@/lib/i18n/provider';
-import { isPasswordLoginEnabled } from '@/lib/password-login';
 import {
   LoginAgreeNote,
   LoginAuthNotice,
@@ -39,16 +38,14 @@ export default function Login() {
             <Suspense fallback={null}>
               <OAuthLogin />
             </Suspense>
-            {isPasswordLoginEnabled() ? (
-              <details className="mt-4">
-                <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
-                  {t('login.passwordToggle')}
-                </summary>
-                <Suspense fallback={null}>
-                  <PasswordLogin />
-                </Suspense>
-              </details>
-            ) : null}
+            <details className="mt-4">
+              <summary className="cursor-pointer text-sm font-medium text-ink-soft hover:text-ink">
+                {t('login.otherMethodsToggle')}
+              </summary>
+              <Suspense fallback={null}>
+                <PasswordLogin />
+              </Suspense>
+            </details>
             <LoginAgreeNote />
           </LoginCard>
         </div>

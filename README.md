@@ -74,7 +74,7 @@ cd post-engineer
 pnpm install && pnpm dev:setup && pnpm dev:web
 ```
 
-That is the whole local setup: Node 20+, pnpm 10, and Docker. `pnpm dev:setup`
+That is the whole local setup: Node 22+, pnpm 10, and Docker. `pnpm dev:setup`
 starts a local Supabase and S3 storage (SeaweedFS), writes `apps/web/.env`, and creates a test
 user. The dashboard is at http://localhost:3434.
 
