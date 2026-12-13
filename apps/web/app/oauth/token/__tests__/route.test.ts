@@ -153,6 +153,20 @@ describe('POST /oauth/token', () => {
     expect(body.scope).toBe('mcp:tools offline_access');
   });
 
+  it('exchanges a base64-wrapped authorization code', async () => {
+    const wrapped = Buffer.from(await freshCode(), 'utf8').toString('base64');
+    const response = await POST(
+      form({
+        grant_type: 'authorization_code',
+        code: wrapped,
+        redirect_uri: 'https://chatgpt.com/connector/callback',
+        client_id: 'mcp_client_abc',
+        code_verifier: VERIFIER,
+      }),
+    );
+    expect(response.status).toBe(200);
+  });
+
   it('rotates refresh tokens', async () => {
     const first = (await (
       await POST(

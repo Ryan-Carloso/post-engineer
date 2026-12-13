@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import {
+  decodeAuthorizationCode,
   verifyAuthorizationCode,
   verifyRefreshToken,
   mintAccessToken,
   mintRefreshToken,
+  type AuthorizationCodeClaims,
+  type OAuthKeyMaterial,
   type RefreshTokenClaims,
 } from '@/lib/oauth/tokens';
 import { verifyPkceChallenge } from '@/lib/oauth/pkce';
@@ -67,6 +70,17 @@ async function rotateRefreshToken(
     throw new Error('refresh token store unavailable');
   }
   return data === true;
+}
+
+async function claimsFromAuthorizationCode(
+  keys: OAuthKeyMaterial,
+  code: string,
+): Promise<AuthorizationCodeClaims | null> {
+  try {
+    return await verifyAuthorizationCode(keys, decodeAuthorizationCode(code));
+  } catch {
+    return null;
+  }
 }
 
 function invalidGrant(description: string): NextResponse {
@@ -135,7 +149,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return invalidGrant('code, redirect_uri, client_id and code_verifier are required.');
     }
 
-    const claims = await verifyAuthorizationCode(keys, code).catch(() => null);
+    const claims = await claimsFromAuthorizationCode(keys, code);
     if (!claims || claims.clientId !== clientId || claims.redirectUri !== redirectUri) {
       return invalidGrant('Authorization code is invalid or does not match.');
     }
