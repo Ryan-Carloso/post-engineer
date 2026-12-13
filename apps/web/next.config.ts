@@ -151,7 +151,7 @@ const nextConfig: NextConfig = {
       `frame-src 'self' ${EMBED_FRAME_ORIGINS.join(' ')}`,
       "object-src 'none'",
       "base-uri 'self'",
-      "form-action 'self' https: http://localhost:* http://127.0.0.1:*",
+      "form-action 'self'",
       "frame-ancestors 'none'",
     ].join('; ');
 

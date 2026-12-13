@@ -48,14 +48,11 @@ describe('next.config headers', () => {
     expect(frameSrc).toEqual(["'self'", ...EMBED_FRAME_ORIGINS]);
   });
 
-  it('lets the OAuth consent form redirect to the client callback', async () => {
+  it('keeps form-action on this origin only', async () => {
     const headers = await headersFor({ NODE_ENV: 'production', CYPRESS_COVERAGE: undefined });
     const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
     const formAction = /form-action ([^;]+);/.exec(csp)?.[1]?.split(' ') ?? [];
-    expect(formAction).toContain("'self'");
-    expect(formAction).toContain('https:');
-    expect(formAction).toContain('http://localhost:*');
-    expect(formAction).toContain('http://127.0.0.1:*');
+    expect(formAction).toEqual(["'self'"]);
   });
 
   it('builds frame-src from the shared embed origins instead of a second list', () => {

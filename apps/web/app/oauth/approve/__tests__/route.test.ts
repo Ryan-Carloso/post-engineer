@@ -67,14 +67,19 @@ describe('POST /oauth/approve', () => {
     sessionWith({ id: 'user-1' });
 
     const approved = await POST(approveForm(await consentToken(), 'approve'));
-    expect(approved.status).toBe(307);
-    const location = approved.headers.get('location') ?? '';
-    expect(location).toContain('code=');
-    expect(location).toContain('state=xyz');
+    expect(approved.status).toBe(200);
+    expect(approved.headers.get('content-type')).toContain('text/html');
+    expect(approved.headers.get('cache-control')).toBe('no-store');
+    expect(approved.headers.get('location')).toBeNull();
+    const approvedBody = await approved.text();
+    expect(approvedBody).toContain('https://chatgpt.com/connector/callback?');
+    expect(approvedBody).toContain('code=');
+    expect(approvedBody).toContain('state=xyz');
 
     const denied = await POST(approveForm(await consentToken(), 'deny'));
-    expect(denied.status).toBe(307);
-    expect(denied.headers.get('location') ?? '').toContain('error=access_denied');
+    expect(denied.status).toBe(200);
+    expect(denied.headers.get('location')).toBeNull();
+    expect(await denied.text()).toContain('error=access_denied');
   });
 
   it('rejects mismatched sessions and invalid requests', async () => {
