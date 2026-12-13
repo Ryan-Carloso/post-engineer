@@ -34,6 +34,7 @@ describe('isI18nStringTablePath', () => {
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/pt.ts'), true);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/accounts-i18n-pt.ts'), true);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/access-i18n.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/mcp-tools-i18n-pt.ts'), true);
   });
 
   it('leaves the code modules of the same directory in scope', () => {
