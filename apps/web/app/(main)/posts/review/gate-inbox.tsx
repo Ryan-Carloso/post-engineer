@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { AlertCircle, Check, Clock, Inbox, Link2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import {
@@ -217,24 +218,31 @@ function GateFailure({ onRetry }: { onRetry: () => void }) {
   );
 }
 
+function GateSkeleton() {
+  return (
+    <div aria-busy="true" data-testid="gate-loading" className="space-y-2">
+      <div className="skeleton-shimmer h-20 w-full rounded-2xl" />
+      <div className="skeleton-shimmer h-20 w-full rounded-2xl" />
+    </div>
+  );
+}
+
 function GateBody({
   gate,
-  itemsProps,
+  personaNameById,
+  personaFallback,
+  onDecide,
+  busy,
 }: {
   gate: UseQueryResult<PipelineGateItem[], Error>;
-  itemsProps: Parameters<typeof GateItems>[0];
+  personaNameById: Map<string, string>;
+  personaFallback: string;
+  onDecide: (input: GateDecisionInput) => void;
+  busy: boolean;
 }) {
-  if (gate.isLoading) {
-    return (
-      <div aria-busy="true" data-testid="gate-loading" className="space-y-2">
-        <div className="skeleton-shimmer h-20 w-full rounded-2xl" />
-        <div className="skeleton-shimmer h-20 w-full rounded-2xl" />
-      </div>
-    );
-  }
   if (gate.isError) return <GateFailure onRetry={() => void gate.refetch()} />;
-  const items = gate.data === undefined ? itemsProps.items : gate.data;
-  return <GateItems {...itemsProps} items={items} />;
+  if (gate.data === undefined) return <GateSkeleton />;
+  return <GateItems items={gate.data} personaNameById={personaNameById} personaFallback={personaFallback} onDecide={onDecide} busy={busy} />;
 }
 
 export function GateInbox({
@@ -245,6 +253,7 @@ export function GateInbox({
   personaFallback: string;
 }) {
   const { t } = useI18n();
+  const mounted = useMounted();
   const gate = usePipelineGateQuery();
   const decision = usePipelineGateDecision();
   const busy = decision.isPending;
@@ -263,10 +272,17 @@ export function GateInbox({
           {t('posts.gateError')}
         </p>
       )}
-      <GateBody
-        gate={gate}
-        itemsProps={{ items: [], personaNameById, personaFallback, onDecide, busy }}
-      />
+      {mounted ? (
+        <GateBody
+          gate={gate}
+          personaNameById={personaNameById}
+          personaFallback={personaFallback}
+          onDecide={onDecide}
+          busy={busy}
+        />
+      ) : (
+        <GateSkeleton />
+      )}
     </section>
   );
 }
