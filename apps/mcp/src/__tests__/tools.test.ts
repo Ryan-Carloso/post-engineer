@@ -812,6 +812,17 @@ describe('slot tools', () => {
     expect(text).toContain('Only the user can fix this account');
   });
 
+  it('handleGetSlot names an untitled slot when the title is missing', async () => {
+    const { handleGetSlot } = await import('../tools.js');
+    vi.mocked(mockClient.getSlot).mockResolvedValue({
+      ...FULL_SLOT_DETAIL,
+      slot: { ...FULL_SLOT_DETAIL.slot, title: null },
+    });
+
+    const text = textOf(await handleGetSlot(mockClient, { slotId: 'slot-1' }));
+    expect(text).toContain('(untitled)');
+  });
+
   it('handleGetSlot quotes a provider failure that is not an account reconnect', async () => {
     const { handleGetSlot } = await import('../tools.js');
     const notice = 'YouTube did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.';

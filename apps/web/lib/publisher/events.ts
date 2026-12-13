@@ -1,6 +1,6 @@
 import { trackApiEvent, trackApiEventAs } from '@/lib/analytics';
 import type { ProviderFailure } from '@/lib/publisher/publish-accounts';
-import { nonEmptyErrorReason } from '@/lib/publisher/scrub-error';
+import { nonEmptyErrorReason, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublishSlot } from '@/lib/publisher/types';
 
 export function trackPublishEvent(event: string, properties: Record<string, unknown>): void {
@@ -39,10 +39,10 @@ export function classifiedFailureFields(
   const first = withError ?? relevant[0];
   if (first === undefined) return {};
   const fields: Record<string, unknown> = {
-    error_code: first.code === null || first.code === '' ? 'publish_rejected' : first.code,
+    error_code: first.code === null || first.code === '' ? 'transient' : first.code,
     failed_provider: first.provider === '' ? 'unknown' : first.provider,
   };
-  if (first.error !== null && first.error !== '') fields.provider_error = first.error;
+  if (first.error !== null && first.error !== '') fields.provider_error = scrubErrorText(first.error, 200);
   return fields;
 }
 

@@ -9,6 +9,7 @@ vi.mock('@/lib/analytics', () => ({
 }));
 
 import {
+  classifiedFailureFields,
   partialFailureProperties,
   providerFailedProperties,
   publishFailedProperties,
@@ -55,6 +56,22 @@ describe('publish event properties', () => {
     expect(properties).toMatchObject({ provider: 'youtube', status_code: 401, reason: 'denied token=[redacted]' });
     const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '' });
     expect(empty).toMatchObject({ provider: 'unknown', status_code: null, reason: 'Error' });
+  });
+
+  it('scrubs the provider error it sends with a classified failure and treats a missing code as transient', () => {
+    expect(
+      classifiedFailureFields([
+        { status: 'retrying', code: 'upload_limit', error: 'upload failed token=SECRET', provider: 'youtube' },
+      ]),
+    ).toEqual({
+      error_code: 'upload_limit',
+      failed_provider: 'youtube',
+      provider_error: 'upload failed token=[redacted]',
+    });
+    expect(classifiedFailureFields([{ status: 'failed', code: null, error: null, provider: '' }])).toEqual({
+      error_code: 'transient',
+      failed_provider: 'unknown',
+    });
   });
 
   it('a publish failure keeps its extra fields and falls back to Error', () => {

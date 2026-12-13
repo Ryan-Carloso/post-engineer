@@ -136,9 +136,34 @@ const CONTENT_PHRASES: readonly RegExp[] = [
   /is required/i,
 ];
 
+function isDigit(char: string): boolean {
+  return char >= '0' && char <= '9';
+}
+
+function isLetter(char: string): boolean {
+  return (char >= 'A' && char <= 'Z') || (char >= 'a' && char <= 'z');
+}
+
+function sizedUnit(upper: string, unit: string): boolean {
+  let start = 0;
+  while (start < upper.length) {
+    const at = upper.indexOf(unit, start);
+    if (at < 0) return false;
+    const before = at > 0 ? upper.charAt(at - 1) : '';
+    const earlier = at > 1 ? upper.charAt(at - 2) : '';
+    const after = upper.charAt(at + unit.length);
+    const digitThenUnit = isDigit(before);
+    const digitSpaceUnit = before === ' ' && isDigit(earlier);
+    const endsToken = after === '' || !isLetter(after);
+    if ((digitThenUnit || digitSpaceUnit) && endsToken) return true;
+    start = at + unit.length;
+  }
+  return false;
+}
+
 function hasByteLimit(message: string): boolean {
   const upper = message.toUpperCase();
-  return upper.includes('MB') || upper.includes('GB');
+  return sizedUnit(upper, 'MB') || sizedUnit(upper, 'GB');
 }
 
 function tokens(pick: (catalog: ProviderErrorCatalog) => readonly string[]): readonly string[] {

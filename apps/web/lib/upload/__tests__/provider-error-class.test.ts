@@ -64,6 +64,7 @@ describe('classifyProviderError', () => {
       requiresUser: true,
     });
     expect(classifyProviderError({ message: 'File exceeds the Telegram 50MB limit' }).code).toBe('content_rejected');
+    expect(classifyProviderError({ message: 'LinkedIn video exceeds the 5 GB limit' }).code).toBe('content_rejected');
     expect(classifyProviderError({ message: 'A caption is required' }).code).toBe('content_rejected');
     expect(classifyProviderError({ message: 'File must be a video, a JPEG/PNG image or an audio file' }).code).toBe('content_rejected');
     expect(classifyProviderError({ message: 'blocked', providerCode: 368 }).errorClass).toBe('content_rejected');
@@ -78,8 +79,17 @@ describe('classifyProviderError', () => {
     });
     expect(classifyProviderError({ message: 'Forbidden', status: 403 }).code).toBe('publish_rejected');
     expect(classifyProviderError({ message: 'no permission', status: 403 }).code).toBe('publish_rejected');
-    expect(new InstagramApiError('Media ID not found', 400).message).toBe('Media ID not found');
+    expect(classifyUploadAccountError(new InstagramApiError('Media ID not found', 400)).errorCode).toBe('publish_rejected');
     expect(classifyUploadAccountError(new FacebookError('no permission', 403, 100)).errorCode).toBe('publish_rejected');
+    expect(classifyUploadAccountError(new FacebookError('rate limited', 403, 4)).errorCode).toBe('upload_limit');
     expect(classifyUploadAccountError('bad media', 'publish_rejected').errorCode).toBe('publish_rejected');
+  });
+
+  it('does not treat the letters MB inside a word as a file-size limit', () => {
+    expect(classifyProviderError({ message: 'Rumble upload failed', status: 500 }).code).toBe('transient');
+    expect(classifyProviderError({ message: 'request number 42 failed', status: 503 }).code).toBe('transient');
+    expect(classifyProviderError({ message: 'The user has exceeded the number of videos they may upload.', status: 400 }).code).toBe(
+      'publish_rejected',
+    );
   });
 });
