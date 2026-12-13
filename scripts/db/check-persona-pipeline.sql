@@ -247,10 +247,10 @@ select pg_temp.expect_value(
   $$select has_function_privilege('service_role', 'public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz)', 'execute')::text$$,
   'true', 'the service role can claim a pipeline item');
 select pg_temp.expect_value(
-  $$select has_function_privilege('service_role', 'public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz)', 'execute')::text$$,
+  $$select has_function_privilege('service_role', 'public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz, boolean, uuid)', 'execute')::text$$,
   'true', 'the service role can submit a pipeline item');
 select pg_temp.expect_value(
-  $$select has_function_privilege('service_role', 'public.reject_pipeline_item(uuid, uuid, text, timestamptz)', 'execute')::text$$,
+  $$select has_function_privilege('service_role', 'public.reject_pipeline_item(uuid, uuid, text, timestamptz, boolean, uuid)', 'execute')::text$$,
   'true', 'the service role can reject a pipeline item');
 select pg_temp.expect_value(
   $$select relrowsecurity::text from pg_class where oid = 'public.persona_pipelines'::regclass$$,

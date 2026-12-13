@@ -70,12 +70,25 @@ begin
   ) then
     alter table public.persona_pipeline_items add column parent_item_id uuid;
   end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'persona_pipeline_items' and column_name = 'claim_token'
+  ) then
+    alter table public.persona_pipeline_items add column claim_token uuid;
+  end if;
+  if not exists (
+    select 1 from information_schema.columns
+    where table_schema = 'public' and table_name = 'persona_pipeline_items' and column_name = 'legacy_post_id'
+  ) then
+    alter table public.persona_pipeline_items add column legacy_post_id uuid;
+  end if;
 end $$;
 
 update public.persona_pipeline_items as item
 set pipeline_id = pipeline.id
 from public.persona_pipelines as pipeline
 where pipeline.persona_id = item.persona_id
+  and pipeline.user_id = item.user_id
   and pipeline.version = item.pipeline_version
   and item.pipeline_id is null;
 
@@ -116,27 +129,66 @@ begin
   end if;
 end $$;
 
+create unique index if not exists persona_pipelines_id_persona_user_idx
+  on public.persona_pipelines (id, persona_id, user_id);
+
+create unique index if not exists persona_pipeline_items_id_persona_user_idx
+  on public.persona_pipeline_items (id, persona_id, user_id);
+
+create unique index if not exists persona_pipeline_items_legacy_post_idx
+  on public.persona_pipeline_items (legacy_post_id)
+  where legacy_post_id is not null;
+
 do $$
 begin
-  if not exists (
+  if exists (
     select 1 from pg_constraint
     where conrelid = 'public.persona_pipeline_items'::regclass
       and conname = 'persona_pipeline_items_pipeline_id_fkey'
   ) then
-    alter table public.persona_pipeline_items
-      add constraint persona_pipeline_items_pipeline_id_fkey
-      foreign key (pipeline_id) references public.persona_pipelines (id) on delete cascade;
+    alter table public.persona_pipeline_items drop constraint persona_pipeline_items_pipeline_id_fkey;
   end if;
-  if not exists (
+  alter table public.persona_pipeline_items
+    add constraint persona_pipeline_items_pipeline_id_fkey
+    foreign key (pipeline_id, persona_id, user_id)
+    references public.persona_pipelines (id, persona_id, user_id) on delete cascade;
+  if exists (
     select 1 from pg_constraint
     where conrelid = 'public.persona_pipeline_items'::regclass
       and conname = 'persona_pipeline_items_parent_item_id_fkey'
   ) then
-    alter table public.persona_pipeline_items
-      add constraint persona_pipeline_items_parent_item_id_fkey
-      foreign key (parent_item_id) references public.persona_pipeline_items (id) on delete set null;
+    alter table public.persona_pipeline_items drop constraint persona_pipeline_items_parent_item_id_fkey;
   end if;
+  alter table public.persona_pipeline_items
+    add constraint persona_pipeline_items_parent_item_id_fkey
+    foreign key (parent_item_id, persona_id, user_id)
+    references public.persona_pipeline_items (id, persona_id, user_id)
+    on delete set null (parent_item_id);
 end $$;
+
+create or replace function public.pipeline_graph_has_gate(p_nodes jsonb, p_edges jsonb)
+returns boolean
+language sql
+immutable
+set search_path = public
+as $$
+  with recursive walk(node_id) as (
+    select node->>'id'
+    from jsonb_array_elements(p_nodes) as node
+    where node->>'type' = 'human_approval'
+    union
+    select edge->>'target'
+    from walk
+    join jsonb_array_elements(p_edges) as edge
+      on edge->>'source' = walk.node_id and edge->>'kind' = 'forward'
+  )
+  select exists (
+    select 1
+    from walk
+    join jsonb_array_elements(p_nodes) as node on node->>'id' = walk.node_id
+    where node->>'type' = 'schedule'
+  );
+$$;
 
 create index if not exists persona_pipeline_items_pipeline_idx
   on public.persona_pipeline_items (pipeline_id);
@@ -146,6 +198,8 @@ create index if not exists persona_pipeline_items_parent_idx
   where parent_item_id is not null;
 
 drop function if exists public.save_persona_pipeline(uuid, uuid, jsonb, jsonb);
+drop function if exists public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb);
+drop function if exists public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb, boolean);
 
 create or replace function public.save_persona_pipeline(
   p_user_id uuid,
@@ -154,7 +208,8 @@ create or replace function public.save_persona_pipeline(
   p_name text,
   p_is_default boolean,
   p_nodes jsonb,
-  p_edges jsonb
+  p_edges jsonb,
+  p_machine boolean default false
 )
 returns table (
   pipeline_id uuid,
@@ -173,6 +228,10 @@ declare
   v_slug text;
   v_name text;
   v_default boolean;
+  v_existing_slug text;
+  v_existing_default boolean;
+  v_existing_nodes jsonb;
+  v_existing_edges jsonb;
   v_id uuid;
   v_version integer;
   v_created timestamptz;
@@ -237,12 +296,34 @@ begin
   else
     v_default := p_is_default;
   end if;
+  select pipeline.slug, pipeline.is_default, pipeline.nodes, pipeline.edges
+    into v_existing_slug, v_existing_default, v_existing_nodes, v_existing_edges
+  from public.persona_pipelines as pipeline
+  where pipeline.persona_id = p_persona_id
+    and pipeline.user_id = p_user_id
+    and (pipeline.is_default or pipeline.slug = 'default')
+  order by pipeline.is_default desc, pipeline.version desc
+  limit 1;
+  if coalesce(p_machine, false)
+    and v_existing_slug is not null
+    and public.pipeline_graph_has_gate(v_existing_nodes, v_existing_edges)
+    and (
+      (v_slug = v_existing_slug and not public.pipeline_graph_has_gate(p_nodes, p_edges))
+      or (v_slug <> v_existing_slug and p_is_default is true
+        and not public.pipeline_graph_has_gate(p_nodes, p_edges))
+      or (v_slug = v_existing_slug and p_is_default is false
+        and v_existing_default and v_existing_slug <> 'default')
+    ) then
+    raise exception 'gate owner only' using errcode = 'PT403';
+  end if;
   if not v_default then
     v_default := not exists (
       select 1
       from public.persona_pipelines as pipeline
       where pipeline.persona_id = p_persona_id
         and pipeline.user_id = p_user_id
+        and pipeline.is_default
+        and pipeline.slug <> v_slug
     );
   end if;
   if v_default then
@@ -414,6 +495,14 @@ begin
       item.status = 'ready'
         or (item.status = 'claimed' and (item.claim_expires_at is null or item.claim_expires_at <= p_now))
     )
+    and not (
+      coalesce(p_machine, false)
+      and exists (
+        select 1
+        from jsonb_array_elements(pipeline.nodes) as node
+        where node->>'id' = item.node_id and node->>'type' = 'human_approval'
+      )
+    )
   order by item.created_at asc, item.id asc
   limit 1
   for update of item skip locked;
@@ -446,6 +535,7 @@ begin
 
   update public.persona_pipeline_items as item
   set status = 'claimed',
+      claim_token = gen_random_uuid(),
       claim_expires_at = p_now + make_interval(mins => v_lease),
       updated_at = p_now
   where item.id = v_id
@@ -463,12 +553,15 @@ end;
 $$;
 
 drop function if exists public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz);
+drop function if exists public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz, boolean, uuid);
 
 create or replace function public.submit_pipeline_item(
   p_user_id uuid,
   p_item_id uuid,
   p_items jsonb,
-  p_now timestamptz
+  p_now timestamptz,
+  p_machine boolean default false,
+  p_claim_token uuid default null
 )
 returns setof public.persona_pipeline_items
 language plpgsql
@@ -481,6 +574,9 @@ declare
   v_pipeline uuid;
   v_version integer;
   v_node text;
+  v_loop integer;
+  v_comments jsonb;
+  v_token uuid;
   v_next text;
   v_type text;
   v_count integer;
@@ -500,13 +596,26 @@ begin
   ) then
     raise exception 'items must hold objects' using errcode = 'PT400';
   end if;
-  select item.persona_id, item.pipeline_id, item.pipeline_version, item.node_id
-    into v_persona, v_pipeline, v_version, v_node
+  select item.persona_id, item.pipeline_id, item.pipeline_version, item.node_id,
+         item.loop_count, item.reject_comments, item.claim_token
+    into v_persona, v_pipeline, v_version, v_node, v_loop, v_comments, v_token
   from public.persona_pipeline_items as item
   where item.id = p_item_id and item.user_id = p_user_id
   for update;
   if not found then
     raise exception 'pipeline item not found' using errcode = 'PT404';
+  end if;
+  if p_claim_token is not null and p_claim_token is distinct from v_token then
+    raise exception 'pipeline item claim conflict' using errcode = 'PT409';
+  end if;
+  select node->>'type' into v_type
+  from public.persona_pipelines as pipeline
+  cross join lateral jsonb_array_elements(pipeline.nodes) as node
+  where pipeline.id = v_pipeline
+    and node->>'id' = v_node
+  limit 1;
+  if coalesce(p_machine, false) and v_type = 'human_approval' then
+    raise exception 'gate owner only' using errcode = 'PT403';
   end if;
   select edge->>'target' into v_next
   from public.persona_pipelines as pipeline
@@ -532,6 +641,7 @@ begin
     update public.persona_pipeline_items as item
     set status = 'done',
         claim_expires_at = null,
+        claim_token = null,
         output = p_items->0,
         updated_at = p_now
     where item.id = p_item_id
@@ -551,6 +661,7 @@ begin
     set node_id = v_next,
         status = 'ready',
         claim_expires_at = null,
+        claim_token = null,
         output = p_items->0,
         updated_at = p_now
     where item.id = p_item_id
@@ -579,9 +690,11 @@ begin
     raise exception 'pipeline item claim conflict' using errcode = 'PT409';
   end if;
   insert into public.persona_pipeline_items (
-    user_id, persona_id, pipeline_id, pipeline_version, node_id, parent_item_id, status, output
+    user_id, persona_id, pipeline_id, pipeline_version, node_id, parent_item_id, status, output,
+    loop_count, reject_comments
   )
-  select p_user_id, v_persona, v_pipeline, v_version, v_next, p_item_id, 'ready', element.payload
+  select p_user_id, v_persona, v_pipeline, v_version, v_next, p_item_id, 'ready', element.payload,
+         v_loop, coalesce(v_comments, '[]'::jsonb)
   from jsonb_array_elements(p_items) as element(payload);
   return query
     select *
@@ -592,12 +705,15 @@ end;
 $$;
 
 drop function if exists public.reject_pipeline_item(uuid, uuid, text, timestamptz);
+drop function if exists public.reject_pipeline_item(uuid, uuid, text, timestamptz, boolean, uuid);
 
 create or replace function public.reject_pipeline_item(
   p_user_id uuid,
   p_item_id uuid,
   p_comment text,
-  p_now timestamptz
+  p_now timestamptz,
+  p_machine boolean default false,
+  p_claim_token uuid default null
 )
 returns setof public.persona_pipeline_items
 language plpgsql
@@ -615,18 +731,32 @@ declare
   v_next_loop integer;
   v_updated integer;
   v_comment text;
+  v_type text;
+  v_token uuid;
 begin
   v_comment := btrim(coalesce(p_comment, ''));
   if char_length(v_comment) < 1 or char_length(v_comment) > 1000 then
     raise exception 'reject comment length' using errcode = 'PT400';
   end if;
-  select item.pipeline_id, item.node_id, item.loop_count, item.reject_comments
-    into v_pipeline, v_node, v_loop, v_comments
+  select item.pipeline_id, item.node_id, item.loop_count, item.reject_comments, item.claim_token
+    into v_pipeline, v_node, v_loop, v_comments, v_token
   from public.persona_pipeline_items as item
   where item.id = p_item_id and item.user_id = p_user_id
   for update;
   if not found then
     raise exception 'pipeline item not found' using errcode = 'PT404';
+  end if;
+  if p_claim_token is not null and p_claim_token is distinct from v_token then
+    raise exception 'pipeline item claim conflict' using errcode = 'PT409';
+  end if;
+  select node->>'type' into v_type
+  from public.persona_pipelines as pipeline
+  cross join lateral jsonb_array_elements(pipeline.nodes) as node
+  where pipeline.id = v_pipeline
+    and node->>'id' = v_node
+  limit 1;
+  if coalesce(p_machine, false) and v_type = 'human_approval' then
+    raise exception 'gate owner only' using errcode = 'PT403';
   end if;
   select edge->>'target' into v_target
   from public.persona_pipelines as pipeline
@@ -659,6 +789,7 @@ begin
     update public.persona_pipeline_items as item
     set status = 'failed',
         claim_expires_at = null,
+        claim_token = null,
         loop_count = v_next_loop,
         reject_comments = v_comments,
         updated_at = p_now
@@ -671,6 +802,7 @@ begin
     set node_id = v_target,
         status = 'ready',
         claim_expires_at = null,
+        claim_token = null,
         loop_count = v_next_loop,
         reject_comments = v_comments,
         updated_at = p_now
@@ -688,13 +820,15 @@ end;
 $$;
 
 drop function if exists public.decide_pipeline_item(uuid, uuid, text, text, timestamptz);
+drop function if exists public.decide_pipeline_item(uuid, uuid, text, text, timestamptz, text);
 
 create or replace function public.decide_pipeline_item(
   p_user_id uuid,
   p_item_id uuid,
   p_decision text,
   p_comment text,
-  p_now timestamptz
+  p_now timestamptz,
+  p_expected_node_id text default null
 )
 returns setof public.persona_pipeline_items
 language plpgsql
@@ -733,6 +867,9 @@ begin
   if not found then
     raise exception 'pipeline item not found' using errcode = 'PT404';
   end if;
+  if p_expected_node_id is not null and p_expected_node_id is distinct from v_node then
+    raise exception 'pipeline item claim conflict' using errcode = 'PT409';
+  end if;
   select node->>'type' into v_type
   from public.persona_pipelines as pipeline
   cross join lateral jsonb_array_elements(pipeline.nodes) as node
@@ -761,6 +898,7 @@ begin
     set node_id = v_next,
         status = 'ready',
         claim_expires_at = null,
+        claim_token = null,
         updated_at = p_now
     where item.id = p_item_id
       and item.user_id = p_user_id
@@ -793,6 +931,7 @@ begin
     update public.persona_pipeline_items as item
     set status = 'failed',
         claim_expires_at = null,
+        claim_token = null,
         reject_comments = v_comments,
         updated_at = p_now
     where item.id = p_item_id
@@ -829,6 +968,7 @@ begin
     update public.persona_pipeline_items as item
     set status = 'failed',
         claim_expires_at = null,
+        claim_token = null,
         loop_count = v_next_loop,
         reject_comments = v_comments,
         updated_at = p_now
@@ -840,6 +980,7 @@ begin
     set node_id = v_target,
         status = 'ready',
         claim_expires_at = null,
+        claim_token = null,
         loop_count = v_next_loop,
         reject_comments = v_comments,
         updated_at = p_now
@@ -853,6 +994,52 @@ begin
   end if;
   return query select * from public.persona_pipeline_items as item where item.id = p_item_id;
 end;
+$$;
+
+drop function if exists public.list_gate_items(uuid, integer);
+
+create or replace function public.list_gate_items(
+  p_user_id uuid,
+  p_limit integer
+)
+returns table (
+  id uuid,
+  user_id uuid,
+  persona_id uuid,
+  pipeline_id uuid,
+  parent_item_id uuid,
+  pipeline_version integer,
+  node_id text,
+  status text,
+  claim_expires_at timestamptz,
+  claim_token uuid,
+  legacy_post_id uuid,
+  loop_count integer,
+  reject_comments jsonb,
+  output jsonb,
+  created_at timestamptz,
+  updated_at timestamptz,
+  node_label text
+)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select item.id, item.user_id, item.persona_id, item.pipeline_id, item.parent_item_id,
+         item.pipeline_version, item.node_id, item.status, item.claim_expires_at,
+         item.claim_token, item.legacy_post_id, item.loop_count, item.reject_comments,
+         item.output, item.created_at, item.updated_at,
+         node->'config'->>'label' as node_label
+  from public.persona_pipeline_items as item
+  join public.persona_pipelines as pipeline on pipeline.id = item.pipeline_id
+  cross join lateral jsonb_array_elements(pipeline.nodes) as node
+  where item.user_id = p_user_id
+    and item.status = 'ready'
+    and node->>'id' = item.node_id
+    and node->>'type' = 'human_approval'
+  order by item.created_at asc, item.id asc
+  limit greatest(1, least(coalesce(p_limit, 50), 100));
 $$;
 
 drop function if exists public.pipeline_item_counts(uuid, uuid);
@@ -894,10 +1081,10 @@ as $$
   order by item.node_id, item.status;
 $$;
 
-revoke execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb) from public;
-revoke execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb) from anon;
-revoke execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb) from authenticated;
-grant execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb) to service_role;
+revoke execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb, boolean) from public;
+revoke execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb, boolean) from anon;
+revoke execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb, boolean) from authenticated;
+grant execute on function public.save_persona_pipeline(uuid, uuid, text, text, boolean, jsonb, jsonb, boolean) to service_role;
 
 revoke execute on function public.enqueue_pipeline_item(uuid, uuid, text, jsonb) from public;
 revoke execute on function public.enqueue_pipeline_item(uuid, uuid, text, jsonb) from anon;
@@ -909,20 +1096,30 @@ revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, tex
 revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz) from authenticated;
 grant execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz) to service_role;
 
-revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz) from public;
-revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz) from anon;
-revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz) from authenticated;
-grant execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz) to service_role;
+revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz, boolean, uuid) from public;
+revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz, boolean, uuid) from anon;
+revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz, boolean, uuid) from authenticated;
+grant execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz, boolean, uuid) to service_role;
 
-revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) from public;
-revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) from anon;
-revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) from authenticated;
-grant execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz) to service_role;
+revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz, boolean, uuid) from public;
+revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz, boolean, uuid) from anon;
+revoke execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz, boolean, uuid) from authenticated;
+grant execute on function public.reject_pipeline_item(uuid, uuid, text, timestamptz, boolean, uuid) to service_role;
 
-revoke execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz) from public;
-revoke execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz) from anon;
-revoke execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz) from authenticated;
-grant execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz) to service_role;
+revoke execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz, text) from public;
+revoke execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz, text) from anon;
+revoke execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz, text) from authenticated;
+grant execute on function public.decide_pipeline_item(uuid, uuid, text, text, timestamptz, text) to service_role;
+
+revoke execute on function public.pipeline_graph_has_gate(jsonb, jsonb) from public;
+revoke execute on function public.pipeline_graph_has_gate(jsonb, jsonb) from anon;
+revoke execute on function public.pipeline_graph_has_gate(jsonb, jsonb) from authenticated;
+grant execute on function public.pipeline_graph_has_gate(jsonb, jsonb) to service_role;
+
+revoke execute on function public.list_gate_items(uuid, integer) from public;
+revoke execute on function public.list_gate_items(uuid, integer) from anon;
+revoke execute on function public.list_gate_items(uuid, integer) from authenticated;
+grant execute on function public.list_gate_items(uuid, integer) to service_role;
 
 revoke execute on function public.pipeline_item_counts(uuid, uuid, text) from public;
 revoke execute on function public.pipeline_item_counts(uuid, uuid, text) from anon;
