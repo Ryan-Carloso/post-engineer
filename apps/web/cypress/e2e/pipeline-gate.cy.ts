@@ -40,7 +40,6 @@ function interceptJoins() {
   }).as('personas');
   cy.intercept('GET', '/api/account', { authenticated: true, accounts: [] }).as('accounts');
   cy.intercept('GET', '/api/schedule', { success: true, schedules: [] }).as('schedules');
-  cy.intercept('GET', '/api/pipeline/posts', { success: true, truncated: false, posts: [] }).as('pipeline');
   cy.intercept('GET', '/api/schedule/status*', { success: true, upcoming: [], recent: [], hasAnyPost: false }).as('status');
 }
 

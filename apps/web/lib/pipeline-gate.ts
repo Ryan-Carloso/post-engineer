@@ -3,6 +3,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 
+export const GATE_LIST_LIMIT = 100;
+
 export interface GatePayloadView {
   text: string | null;
   links: string[];

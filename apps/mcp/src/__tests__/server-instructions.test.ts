@@ -93,11 +93,9 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(POINTER_POSTS_SCHEDULES).toContain('use schedules');
   });
 
-  it('answers where pipeline posts live', () => {
+  it('answers where the persona pipeline lives', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_PIPELINE);
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: create)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: update_status)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: list)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: enqueue)');
     expect(POINTER_PIPELINE).toContain('personas (action: get_pipeline and set_pipeline)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts (action: claim)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts (action: submit)');

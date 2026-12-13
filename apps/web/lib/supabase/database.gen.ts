@@ -685,8 +685,6 @@ export interface Database {
         youtube_tags: string[] | null;
         youtube_privacy: 'public' | 'private' | 'unlisted' | null;
         media_expires_at: string | null;
-        pipeline_status: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
-        pipeline_error: string | null;
         script: string | null;
         rejected_reason: string | null;
         created_by_api_key_id: string | null;
@@ -722,8 +720,6 @@ export interface Database {
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
-        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
-        pipeline_error?: string | null;
         script?: string | null;
         rejected_reason?: string | null;
         created_by_api_key_id?: string | null;
@@ -759,8 +755,6 @@ export interface Database {
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
-        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
-        pipeline_error?: string | null;
         script?: string | null;
         rejected_reason?: string | null;
         created_by_api_key_id?: string | null;

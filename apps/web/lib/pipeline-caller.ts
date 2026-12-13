@@ -1,5 +1,13 @@
 import { storedPersonaIds } from '@/lib/api-keys';
-import type { PipelineCaller, PipelineResult } from '@/lib/pipeline-posts';
+
+export interface PipelineCaller {
+  userId: string;
+  isApiKey: boolean;
+  keyId: string | null;
+  personaIds: string[] | null;
+}
+
+type PipelineResult<T> = { ok: true; value: T } | { ok: false; failure: { status: number; error: string } };
 
 export interface PipelineAuth {
   userId: string;

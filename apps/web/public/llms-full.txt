@@ -181,9 +181,6 @@ GET    /api/scripts/{id}                                      read a video scrip
 POST   /api/scripts/{id}/review                               approve or reject a video script
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next approved video script
-GET    /api/pipeline/posts                                    list pipeline posts
-POST   /api/pipeline/posts                                    create a pipeline post
-PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
 POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
@@ -254,7 +251,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
 - `prompts` — The prompt library: list and read prompts, and create, update, delete and restore your own, with version history. The owner links a prompt to personas that use it; a public prompt never shows who uses it. Actions: `list`, `get`, `create`, `update`, `delete`, `versions`, `restore`, `personas`, `link_personas`.
 - `tool_config` — Read and save the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`, `save`.
-- `pipeline_posts` — Pipeline posts and the persona queue: the site stores one post per persona, and an agent enqueues, claims, submits or rejects items on that persona's pipeline graph. A missing persona permission returns 403 and the post stays where it is. Actions: `create`, `list`, `update_status`, `enqueue`, `claim`, `submit`, `reject`, `queue`.
+- `pipeline_posts` — The persona pipeline queue: an agent enqueues, claims, submits or rejects items on that persona's pipeline graph. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`, `reject`, `queue`.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs` (GitHub PRs become posts), `/full-setup` (full setup becomes posts).
 
 ## More

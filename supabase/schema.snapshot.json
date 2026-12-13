@@ -1217,18 +1217,6 @@
                     "notNull": false
                 },
                 {
-                    "name": "pipeline_status",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "pipeline_error",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
                     "name": "script",
                     "type": "text",
                     "default": null,
@@ -1303,14 +1291,12 @@
                 "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL)))",
                 "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text]))))",
                 "scheduled_posts_script_length_check": "CHECK (((script IS NULL) OR ((char_length(script) >= 1) AND (char_length(script) <= 20000))))",
-                "scheduled_posts_pipeline_status_check": "CHECK (((pipeline_status IS NULL) OR (pipeline_status = ANY (ARRAY['prompt'::text, 'prompt_failed'::text, 'script_awaiting_approval'::text, 'video_generating'::text, 'video_awaiting_approval'::text, 'scheduled'::text, 'rejected'::text]))))",
                 "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",
                 "scheduled_posts_ready_description_check": "CHECK (((status <> ALL (ARRAY['ready'::text, 'awaiting_approval'::text, 'publishing'::text])) OR (char_length(btrim(COALESCE(description, ''::text))) > 0)))",
                 "scheduled_posts_created_by_api_key_id_fkey": "FOREIGN KEY (created_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
                 "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))",
                 "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
-                "scheduled_posts_pipeline_error_length_check": "CHECK (((pipeline_error IS NULL) OR ((char_length(pipeline_error) >= 1) AND (char_length(pipeline_error) <= 1000))))",
                 "scheduled_posts_rejected_reason_length_check": "CHECK (((rejected_reason IS NULL) OR ((char_length(rejected_reason) >= 1) AND (char_length(rejected_reason) <= 1000))))"
             }
         },

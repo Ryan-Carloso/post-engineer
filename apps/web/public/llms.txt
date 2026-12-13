@@ -71,8 +71,9 @@
   approved one.
 - Tool configuration: `tool_config` (`get`, `save`) — the saved search tool and licensed stock
   sources; keys are stored encrypted and only presence + last 4 are ever returned.
-- Pipeline: `pipeline_posts` (`create`, `list`, `update_status`): the site stores a post per
-  persona and the agent moves it through prompt, script approval, video approval and scheduling.
-  A missing persona permission returns 403 and the post stays where it is.
+- Pipeline: `pipeline_posts` (`enqueue`, `claim`, `submit`, `reject`): the agent puts a payload on
+  the persona pipeline, takes the next item at a node and hands the finished work back. The graph
+  (steps, gates and the queue) is the persona's own pipeline. A missing persona permission returns
+  403 and nothing moves.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs`
   (GitHub PRs become posts), `/full-setup` (full setup becomes posts).

@@ -13,9 +13,6 @@ vi.mock('../analytics.js', () => ({
     handler(args),
 }));
 
-const POST_ID = '11111111-1111-4111-8111-111111111111';
-const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
-const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
 const ITEM_ID = '44444444-4444-4444-8444-444444444444';
 
 async function connect(client: PostEngineerClient): Promise<Client> {
@@ -40,14 +37,12 @@ function actionEnum(tool: { inputSchema: { properties?: Record<string, unknown> 
 }
 
 describe('pipeline_posts surface', () => {
-  it('keeps the legacy actions next to the pipeline queue actions', async () => {
+  it('offers only the pipeline queue actions', async () => {
     const mcp = await connect({} as unknown as PostEngineerClient);
     try {
       const { tools } = await mcp.listTools();
       const tool = tools.find((entry) => entry.name === 'pipeline_posts');
-      expect(actionEnum(tool)).toEqual(
-        expect.arrayContaining(['create', 'list', 'update_status', 'enqueue', 'claim', 'submit', 'reject']),
-      );
+      expect(actionEnum(tool)).toEqual(['enqueue', 'claim', 'submit', 'reject', 'queue']);
       expect(advertisedField(tool, 'items')).toBeDefined();
       expect(advertisedField(tool, 'item')).toBeDefined();
       expect(advertisedField(tool, 'pipeline')).toBeDefined();
@@ -85,41 +80,6 @@ describe('pipeline_posts submit text alias', () => {
       const called = await mcp.callTool({ name: 'pipeline_posts', arguments: { action: 'submit', itemId: ITEM_ID } });
       expect(called.isError).toBe(true);
       expect(request).not.toHaveBeenCalled();
-    } finally {
-      await mcp.close();
-    }
-  });
-});
-
-describe('pipeline_posts update_status thumbnail', () => {
-  it('sends the thumbnail upload id with the finished video', async () => {
-    const updatePipelineStatus = vi.fn(async () => ({ success: true, post: { id: POST_ID } }));
-    const mcp = await connect({ updatePipelineStatus } as unknown as PostEngineerClient);
-    try {
-      const called = await mcp.callTool({
-        name: 'pipeline_posts',
-        arguments: { action: 'update_status', postId: POST_ID, status: 'video_awaiting_approval', uploadId: UPLOAD_ID, thumbnailUploadId: THUMBNAIL_ID },
-      });
-      expect(called.isError).toBeFalsy();
-      expect(updatePipelineStatus).toHaveBeenCalledWith(
-        POST_ID,
-        expect.objectContaining({ status: 'video_awaiting_approval', uploadId: UPLOAD_ID, thumbnailUploadId: THUMBNAIL_ID }),
-      );
-    } finally {
-      await mcp.close();
-    }
-  });
-
-  it('rejects a thumbnail upload id that is not a UUID before calling the API', async () => {
-    const updatePipelineStatus = vi.fn(async () => ({ success: true }));
-    const mcp = await connect({ updatePipelineStatus } as unknown as PostEngineerClient);
-    try {
-      const called = await mcp.callTool({
-        name: 'pipeline_posts',
-        arguments: { action: 'update_status', postId: POST_ID, status: 'video_awaiting_approval', uploadId: UPLOAD_ID, thumbnailUploadId: 'cover.png' },
-      });
-      expect(called.isError).toBe(true);
-      expect(updatePipelineStatus).not.toHaveBeenCalled();
     } finally {
       await mcp.close();
     }

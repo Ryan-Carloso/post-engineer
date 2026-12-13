@@ -54,16 +54,18 @@ O grafo é a única máquina de estados: o tipo do passo, a fila e se publicar e
 7. **A chave perde o modo** — `user_api_keys.approval_mode` sai com a `135`: a chave é só um escopo de persona, o formulário não tem mais a chave de yolo/aprovação, a espera vem do grafo em todas as rotas (inclusive nos posts legados e no publish-now) e `AGENTS.md` passa a descrever um modelo só. A guarda que recusava chave em `approval` sai junto, então nenhum caminho publica sem passar pelo gate do grafo.
 8. **Superfície e docs** — MCP `pipeline_posts` e `personas get_pipeline`/`set_pipeline` acompanham; OpenAPI, `llms-full`, schema expectations e a documentação de API regerados.
 
+9. **Inbox do gate** — `/posts/review` lista os itens `ready` parados num nó `human_approval` da versão do próprio grafo (`GET /api/pipeline/items?gate=1`, só sessão), com o payload, os links, a mídia e o rótulo do nó; aprovar/rejeitar usam `POST /api/pipeline/decide` e a rejeição aceita comentário. Item `ready` há mais de 24 h aparece como vencido — o scheduler é do agente, o Post Engineer só mostra. O selo de Posts na navegação conta esses itens.
+10. **O post legado vira item** — a `136` copia cada `scheduled_posts` com `pipeline_status` para `persona_pipeline_items` (nó pelo estágio, `created_at` do post) e a `137` apaga `pipeline_status`, `pipeline_error`, o CHECK e o índice. As rotas `/api/pipeline/posts`, a ação MCP `create`/`list`/`update_status` de `pipeline_posts` e o kanban antigo saem; a fila (`enqueue`/`claim`/`submit`/`reject`/`queue`) e o grafo são a única superfície.
+
 ### Em aterrissagem
 
-1. Inbox do gate em `/posts/review`: os itens parados num gate, com payload, link e aprovar/rejeitar.
-2. `get_pipeline` responde `routine`, `instructions` e a fila; `pipeline_posts` ganha `queue`. Vencido na v1 = item `ready` há mais de 24 h (o scheduler é do agente; o Post Engineer só mostra).
-3. Post legado de `pipeline_posts` converge para item de pipeline, e a superfície antiga sai das rotas e do MCP.
+1. `get_pipeline` responde `routine`, `instructions` e a fila; `pipeline_posts` ganha `queue`. Vencido na v1 = item `ready` há mais de 24 h (o scheduler é do agente; o Post Engineer só mostra).
+2. Notificação por e-mail do gate.
 
 ## Ordem, deploy e rollback
 
-- Um deploy só: `133` é aditiva, `134` reescreve grafos (idempotente, mas irreversível sem backup), `135` apaga coluna. As três rodam na ordem do nome do arquivo.
-- Rollback: `133` e `134` saem com os dados no lugar; `135` exige restaurar a coluna e os posts legados.
+- Um deploy só: `133` é aditiva, `134` reescreve grafos e `136` copia os posts legados (idempotentes, mas irreversíveis sem backup), `135` e `137` apagam colunas. As cinco rodam na ordem do nome do arquivo.
+- Rollback: `133`, `134` e `136` saem com os dados no lugar; `135` e `137` exigem restaurar as colunas e os posts legados.
 
 ## Regras do repo que o PR cumpre
 
@@ -75,5 +77,5 @@ O grafo é a única máquina de estados: o tipo do passo, a fila e se publicar e
 
 - Ramo paralelo e aresta condicional.
 - Executor que sobe o arquivo no Drive: o agente faz, o Post Engineer só recebe o link no payload.
-- Notificação por e-mail; a inbox é o único canal da v1.
+- Notificação por e-mail no v1: a inbox é o único canal.
 - Timezone por rotina: `at` é a hora local de quem lê a rotina.
