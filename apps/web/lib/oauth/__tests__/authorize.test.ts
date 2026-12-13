@@ -103,6 +103,7 @@ describe('parseAuthorizeRequest', () => {
     vi.mocked(resolveClient).mockResolvedValue(CLIENT);
     const result = await parseAuthorizeRequest(authorizeUrl({ resource: `${getMcpResource()}/mcp` }), {} as never);
     expect(result.ok).toBe(true);
+    if (result.ok) expect(result.params.resource).toBe(getMcpResource());
   });
 
   it('rejects a resource that only starts with the MCP endpoint URL', async () => {
