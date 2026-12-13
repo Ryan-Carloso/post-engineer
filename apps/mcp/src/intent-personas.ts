@@ -10,7 +10,7 @@ import { UpdatePersonaShape, handleUpdatePersona } from './persona-update.js';
 import { PERSONA_REF, personaRefShape, withPersona } from './refs.js';
 import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
-import { DESTRUCTIVE, READ_ONLY, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
 import { PipelineEdgeSchema, PipelineNodeSchema } from './contracts/persona-pipeline.js';
 import { readPersonaPipeline, writePersonaPipeline } from './client-persona-pipeline.js';
@@ -113,7 +113,7 @@ export function registerPersonaMediaTools(server: McpServer, client: PostEnginee
       MEDIA_SPECS,
     ),
     MEDIA_SPECS,
-    titled(READ_ONLY, "Read a persona's identity card"),
+    titled(READ_ONLY_LOCAL, "Read a persona's identity card"),
     {
       get_card: (args) => withPersona(client, args, (resolved) => handleGetPersonaCard(client, resolved)),
       render_prompt: (args) => withPersona(client, args, (resolved) => handleRenderPersonaPrompt(client, resolved)),

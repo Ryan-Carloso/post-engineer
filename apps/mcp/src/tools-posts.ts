@@ -48,7 +48,7 @@ export const GetPostMetricsShape = {
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  slotId: metricsFilter.optional().describe('Only this post (slotId from posts (action: list), or from posts (action: get)): its rows, live count and coverage items. Omit for every post.'),
+  slotId: metricsFilter.optional().describe('Only this post (slotId from posts (action: list), or from posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same slotId.'),
   persona: personaRef,
   account: metricsFilter
     .optional()
@@ -122,18 +122,24 @@ interface PostMetricsView {
   coverage: Array<{ postId: string }>;
 }
 
+/** The answer speaks the same name the caller sends: the API row's `postId` is the `slotId`. */
+function asSlotId<TEntry extends { postId: string }>(entry: TEntry): Omit<TEntry, 'postId'> & { slotId: string } {
+  const { postId, ...rest } = entry;
+  return { ...rest, slotId: postId };
+}
+
 /**
- * Keeps a metrics answer small enough to read: one post when a post id is given,
+ * Keeps a metrics answer small enough to read: one post when a slotId is given,
  * and no more rows and coverage items than the caller asked for.
  */
 export function presentPostMetrics<TResponse extends PostMetricsView>(
   response: TResponse,
-  postId: string | undefined,
+  slotId: string | undefined,
   limit: number | undefined,
   coverageLimit: number = METRICS_COVERAGE_DEFAULT,
-): TResponse & { rowsTotal: number; coverageTotal: number } {
-  const only = <TEntry extends { postId: string }>(entries: readonly TEntry[]): TEntry[] =>
-    postId === undefined ? [...entries] : entries.filter((entry) => entry.postId === postId);
+) {
+  const only = <TEntry extends { postId: string }>(entries: readonly TEntry[]) =>
+    (slotId === undefined ? [...entries] : entries.filter((entry) => entry.postId === slotId)).map(asSlotId);
   const rows = only(response.rows);
   const coverage = only(response.coverage);
   return {

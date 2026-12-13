@@ -204,14 +204,14 @@ describe('GetPostMetricsSchema', () => {
 describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPost returns the unified detail', async () => {
     const request = vi.fn().mockResolvedValue(SLOT_DETAIL);
-    const result = await handleGetPost(fakeClient(request), { id: 'g-1' });
+    const result = await handleGetPost(fakeClient(request), { slotId: 'g-1' });
     expect(result.isError).toBeFalsy();
     expect(JSON.parse(textOf(result))).toEqual(SLOT_DETAIL);
   });
 
   it('handleGetPost maps failures to an error response', async () => {
     const request = vi.fn().mockRejectedValue(new Error('Post not found.'));
-    const result = await handleGetPost(fakeClient(request), { id: 'missing' });
+    const result = await handleGetPost(fakeClient(request), { slotId: 'missing' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe('Error getting post: Post not found.');
   });
@@ -219,7 +219,14 @@ describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPostMetrics returns rows and truncated', async () => {
     const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
     const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
-    expect(JSON.parse(textOf(result))).toEqual({ ...METRICS_RESPONSE, rowsTotal: METRICS_RESPONSE.rows.length, coverageTotal: METRICS_RESPONSE.coverage.length });
+    const renamed = <T extends { postId: string }>({ postId, ...row }: T) => ({ ...row, slotId: postId });
+    expect(JSON.parse(textOf(result))).toEqual({
+      ...METRICS_RESPONSE,
+      rows: METRICS_RESPONSE.rows.map(renamed),
+      live: METRICS_RESPONSE.live.map(renamed),
+      rowsTotal: METRICS_RESPONSE.rows.length,
+      coverageTotal: METRICS_RESPONSE.coverage.length,
+    });
   });
 
   it('handleGetPostMetrics maps failures to an error response', async () => {
@@ -363,7 +370,8 @@ describe('registered posts and insights tools', () => {
     const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
     const request = vi.fn().mockResolvedValue(response);
     const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', slotId: 'p-2' })));
-    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
+    expect(one.rows.map((row: { slotId: string }) => row.slotId)).toEqual(['p-2']);
+    expect(one.rows[0]).not.toHaveProperty('postId');
     expect(one.rowsTotal).toBe(1);
     expect(one.coverageTotal).toBe(0);
     const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));

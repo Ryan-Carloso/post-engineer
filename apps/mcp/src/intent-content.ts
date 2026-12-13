@@ -24,7 +24,7 @@ const PUBLISH_SPECS = {
 function publishDescription(remote: boolean): string {
   const nowOrScheduled = remote ? 'publish_upload' : 'from_file and publish_upload';
   return (
-    `Publish media you made elsewhere. Every publish action takes persona (a name or id) and accounts (names or ids from accounts (action: list)), and each account must be bound to that persona. A firstComment is required on comment networks (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram). ` +
+    `Publish media you made elsewhere. Every publish action takes persona (a name or id). accounts (names or ids from accounts (action: list)) is required when the video comes from a local file or a direct upload, and optional on publish_existing, which falls back to the persona's bound accounts; every account must be bound to the persona. A firstComment is required on comment networks (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram). ` +
     (remote ? '' : 'from_file: a local video (.mp4 or .mov) is uploaded straight to storage and queued to publish now. ') +
     `create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage, never via this server; expires in 15 min), queued to publish now; publishing consumes it. ` +
     `${nowOrScheduled} answer at once with a post id due now: nothing is live yet, so poll posts (action: get) with that id until it is published or failed, and read the per-account results and links there. ` +
