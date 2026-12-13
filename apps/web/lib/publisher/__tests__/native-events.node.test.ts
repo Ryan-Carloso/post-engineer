@@ -273,6 +273,7 @@ describe('the confirm check after a native publish', () => {
       expect(lastOutcomes(store)[0]).toMatchObject({
         status: 'published',
         firstCommentState: 'pending',
+        nextEventAt: CONFIRM_FIRE.toISOString(),
         native: { status: 'confirmed' },
       });
     });
@@ -290,9 +291,10 @@ describe('the confirm check after a native publish', () => {
     expect(events).toEqual(['video_publish_started', 'video_native_confirmed', 'video_published']);
     const outcome = lastOutcomes(store)[0];
     expect(outcome).toMatchObject({ status: 'published', firstCommentState: 'posted', pendingFirstComment: 'Link in bio' });
+    expect(outcome?.nextEventAt).toBeUndefined();
   });
 
-  it('does not post the comment again when the saved outcome is already confirmed and the comment is still pending', async () => {
+  it('posts the deferred comment when a confirmed video still owes it', async () => {
     const postComment = vi.fn(async () => undefined);
     const held = scheduled({
       status: 'published',
@@ -300,7 +302,8 @@ describe('the confirm check after a native publish', () => {
       firstCommentState: 'pending',
       native: { network: 'youtube', remoteId: 'vid-1', publishAt: SLOT_AT, syncedVersion: 1, status: 'confirmed' },
     });
-    const { deps, slot } = build({
+    delete held.nextEventAt;
+    const { deps, store, slot } = build({
       now: CONFIRM_FIRE,
       outcomes: [held],
       adapter: adapter({ postComment }),
@@ -308,7 +311,9 @@ describe('the confirm check after a native publish', () => {
 
     await publishSlot(deps, slot);
 
-    expect(postComment).not.toHaveBeenCalled();
+    expect(postComment).toHaveBeenCalledTimes(1);
+    expect(lastOutcomes(store)[0]).toMatchObject({ status: 'published', firstCommentState: 'posted' });
+    expect(lastOutcomes(store)[0]?.nextEventAt).toBeUndefined();
   });
 
   it('does not post the deferred comment again when confirm runs on an already posted comment', async () => {
