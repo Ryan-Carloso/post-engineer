@@ -29,6 +29,7 @@ table['GET /api/fanvue-auth/callback'] = 'fanvue_oauth_completed';
 table['GET /api/fanvue-auth/start'] = 'fanvue_oauth_started';
 table['GET /api/pinterest/boards'] = 'pinterest_boards_listed';
 table['GET /api/persona/bible'] = 'persona_bible_fetched';
+table['GET /api/pipeline/items'] = 'pipeline_items_listed';
 table['GET /api/persona/pipeline'] = 'persona_pipeline_fetched';
 table['GET /api/persona/delete-preview'] = 'persona_delete_preview_fetched';
 table['GET /api/persona/identity-card'] = 'persona_identity_card_fetched';
