@@ -580,3 +580,61 @@ describe('the pipeline routes guard their input', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 });
+
+const GATE_GRAPH = {
+  nodes: [
+    { id: 'ideas', type: 'ideas' },
+    { id: 'approve', type: 'human_approval' },
+    { id: 'schedule', type: 'schedule' },
+  ],
+};
+
+describe('the gate belongs to the owner', () => {
+  it('refuses a machine claim on a human approval node', async () => {
+    const { rpc } = setup({
+      auth: { isApiKey: true, personaIds: [PERSONA_ID] },
+      pipeline: { data: GATE_GRAPH, error: null },
+    });
+    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY', field: 'nodeId' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('lets the owner claim at the gate', async () => {
+    const { rpc } = setup({
+      pipeline: { data: GATE_GRAPH, error: null },
+      rpc: () => ({ data: [ITEM_ROW], error: null }),
+    });
+    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'approve' }));
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'approve' }));
+  });
+
+  it('refuses a machine decide', async () => {
+    const { rpc } = setup({
+      auth: { isApiKey: true, personaIds: [PERSONA_ID] },
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: () => ({ data: [ITEM_ROW], error: null }),
+    });
+    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'approve' }));
+    expect(response.status).toBe(403);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_GATE_OWNER_ONLY', field: 'itemId' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('decides as the owner with the comment', async () => {
+    const { rpc } = setup({
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'ideas', loop_count: 1 }], error: null }),
+    });
+    const response = await decide(
+      jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'reject', comment: 'cut the intro' }),
+    );
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      'decide_pipeline_item',
+      expect.objectContaining({ p_decision: 'reject', p_comment: 'cut the intro', p_item_id: ITEM_ID }),
+    );
+  });
+});

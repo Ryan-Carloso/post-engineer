@@ -52,6 +52,7 @@ export const ERROR_CODES = {
   PIPELINE_ITEM_NOT_FOUND: 'PIPELINE_ITEM_NOT_FOUND',
   PIPELINE_ITEM_CONFLICT: 'PIPELINE_ITEM_CONFLICT',
   PIPELINE_NOT_FOUND: 'PIPELINE_NOT_FOUND',
+  PIPELINE_GATE_OWNER_ONLY: 'PIPELINE_GATE_OWNER_ONLY',
 } as const;
 
 export type ErrorCode = (typeof ERROR_CODES)[keyof typeof ERROR_CODES];
@@ -117,6 +118,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',
   PIPELINE_ITEM_CONFLICT: 'The pipeline item is no longer claimed.',
   PIPELINE_NOT_FOUND: 'Unknown pipeline.',
+  PIPELINE_GATE_OWNER_ONLY: 'Only the owner decides a gate: approve it on the site.',
 };
 
 export function errorMessage(code: ErrorCode): string {

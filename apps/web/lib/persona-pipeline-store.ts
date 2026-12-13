@@ -327,6 +327,19 @@ export async function enqueueItem(
   return oneItem(route, result.data, result.error, 'missing');
 }
 
+async function gateNode(
+  caller: PipelineCaller,
+  personaId: string,
+  slug: string | null,
+  nodeId: string,
+  route: string,
+): Promise<boolean | NextResponse> {
+  const stored = await loadStoredPipeline(caller, personaId, slug, route);
+  if (stored instanceof NextResponse) return stored;
+  if (stored === null || !Array.isArray(stored.nodes)) return false;
+  return stored.nodes.some((node) => isRecord(node) && node.id === nodeId && node.type === 'human_approval');
+}
+
 export async function claimItem(
   caller: PipelineCaller,
   personaId: string,
@@ -335,6 +348,15 @@ export async function claimItem(
   now: string,
   route: string,
 ): Promise<NextResponse> {
+  const gate = await gateNode(caller, personaId, slug, nodeId, route);
+  if (gate instanceof NextResponse) return gate;
+  if (gate && caller.machine) {
+    return apiErrorResponse(403, 'Only the owner decides a gate: approve it on the site.', {
+      route,
+      code: ERROR_CODES.PIPELINE_GATE_OWNER_ONLY,
+      field: 'nodeId',
+    });
+  }
   const result = await createSupabaseServiceClient().rpc('claim_next_pipeline_item', {
     p_user_id: caller.userId,
     p_persona_id: personaId,
@@ -393,6 +415,13 @@ export async function decideItem(
 ): Promise<NextResponse> {
   const denied = await assertItemPersona(caller, itemId, route);
   if (denied !== null) return denied;
+  if (caller.machine) {
+    return apiErrorResponse(403, 'Only the owner decides a gate: approve it on the site.', {
+      route,
+      code: ERROR_CODES.PIPELINE_GATE_OWNER_ONLY,
+      field: 'itemId',
+    });
+  }
   const result = await createSupabaseServiceClient().rpc('decide_pipeline_item', {
     p_user_id: caller.userId,
     p_item_id: itemId,
