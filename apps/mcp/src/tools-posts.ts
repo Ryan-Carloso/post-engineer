@@ -13,6 +13,7 @@ import {
   YOUTUBE_VIDEO_ID,
 } from './limits.js';
 import { resolvePersonaRef } from './refs.js';
+import { presentPostList, presentPostRange } from './response-shape.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -186,9 +187,9 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
   }
   const { from, to, limit } = parsed.data;
   if (from !== undefined && to !== undefined) {
-    return handleLibraryCall(() => listPostsInRange(client, { from, to }), 'listing posts');
+    return handleLibraryCall(() => listPostsInRange(client, { from, to }).then(presentPostRange), 'listing posts');
   }
-  return handleLibraryCall(() => client.listPosts(limit), 'listing posts');
+  return handleLibraryCall(() => client.listPosts(limit).then(presentPostList), 'listing posts');
 }
 
 export async function handleGetLast24hMetrics(

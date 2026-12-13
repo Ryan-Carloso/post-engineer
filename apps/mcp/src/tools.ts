@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { presentScheduleList } from './response-shape.js';
 import { noticeSummary } from './publish-notices.js';
 import { queuedPublishText } from './queued-publish.js';
 import {
@@ -92,7 +93,7 @@ export async function handleListSocialAccounts(
 export async function handleListSchedules(
   client: PostEngineerClient
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.listSchedules(), 'listing schedules');
+  return handleLibraryCall(() => client.listSchedules().then(presentScheduleList), 'listing schedules');
 }
 
 export async function handleCancelSchedule(

@@ -1,0 +1,82 @@
+/**
+ * The API speaks snake_case and the tools speak camelCase. A listing is where the
+ * two meet, so every listing goes through here: the agent reads the same key it
+ * will send back, instead of translating `slot_at` into `slotAt` by hand.
+ */
+
+/** Deep-copies a payload, turning every `snake_case` key into `camelCase`. */
+export function camelizeKeys<T>(value: T): T {
+  if (Array.isArray(value)) return value.map((entry) => camelizeKeys(entry)) as unknown as T;
+  if (value === null || typeof value !== 'object' || value instanceof Date) return value;
+  const source = value as Record<string, unknown>;
+  const out: Record<string, unknown> = {};
+  for (const [key, entry] of Object.entries(source)) {
+    // A payload from JSON can carry an own "__proto__"; assigning it would replace the prototype.
+    if (key === '__proto__') continue;
+    out[key.replace(/_([a-z0-9])/g, (_, letter: string) => letter.toUpperCase())] = camelizeKeys(entry);
+  }
+  return out as T;
+}
+
+/** Renames `id` to the name the tools use for it, keeping the rest of the object. */
+function withIdNamed<TRest extends Record<string, unknown>>(
+  entry: TRest & { id?: unknown },
+  name: string,
+): Record<string, unknown> {
+  const { id, ...rest } = entry;
+  return id === undefined ? { ...rest } : { ...rest, [name]: id };
+}
+
+/** One post row, as the posts tool names it: slotId, slotAt, scheduleId. */
+export function presentPostRow<TEntry extends { id?: unknown }>(entry: TEntry): Record<string, unknown> {
+  return withIdNamed(camelizeKeys(entry) as Record<string, unknown> & { id?: unknown }, 'slotId');
+}
+
+/** The whole posts listing, with the same field names the actions take. */
+export function presentPostList<TPayload extends { upcoming?: unknown; recent?: unknown }>(payload: TPayload): TPayload {
+  const listing = camelizeKeys(payload) as Record<string, unknown>;
+  const row = (entry: unknown) =>
+    entry && typeof entry === 'object' ? presentPostRow(entry as { id?: unknown }) : entry;
+  for (const key of ['upcoming', 'recent'] as const) {
+    const rows = listing[key];
+    if (Array.isArray(rows)) listing[key] = rows.map(row);
+  }
+  return listing as TPayload;
+}
+
+/** One schedule, with its slots named scheduleId and slotId. */
+export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
+  schedule: TSchedule,
+): Record<string, unknown> {
+  const entry = withIdNamed(camelizeKeys(schedule) as Record<string, unknown> & { id?: unknown }, 'scheduleId');
+  if (Array.isArray(entry.slots)) {
+    entry.slots = entry.slots.map((slot) =>
+      slot && typeof slot === 'object' ? withIdNamed(slot as Record<string, unknown> & { id?: unknown }, 'slotId') : slot,
+    );
+  }
+  return entry;
+}
+
+/** The schedules listing, keyed the way the schedule actions are. */
+export function presentScheduleList<TPayload extends { schedules?: unknown }>(payload: TPayload): TPayload {
+  const listing = camelizeKeys(payload) as Record<string, unknown>;
+  if (Array.isArray(listing.schedules)) {
+    listing.schedules = listing.schedules.map((schedule) =>
+      schedule && typeof schedule === 'object'
+        ? presentSchedule(schedule as { id?: unknown; slots?: unknown })
+        : schedule,
+    );
+  }
+  return listing as TPayload;
+}
+
+/** A window of posts: the range listing calls its rows slots, and names them slotId. */
+export function presentPostRange<TPayload extends { slots?: unknown }>(payload: TPayload): TPayload {
+  const listing = camelizeKeys(payload) as Record<string, unknown>;
+  if (Array.isArray(listing.slots)) {
+    listing.slots = listing.slots.map((slot) =>
+      slot && typeof slot === 'object' ? presentPostRow(slot as { id?: unknown }) : slot,
+    );
+  }
+  return listing as TPayload;
+}

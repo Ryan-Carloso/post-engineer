@@ -61,7 +61,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules',
     actionDescription(
-      `Your schedules and their slots: upcoming, held or failed, read-only. list: the schedules (when they publish and to which accounts). get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
+      `Your schedules and their slots: upcoming, held or failed, read-only. list: the schedules (when they publish and to which accounts), each with scheduleId and its slots' slotId. get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
       SCHEDULE_READ_SPECS,
     ),
     SCHEDULE_READ_SPECS,
@@ -99,7 +99,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'posts',
     actionDescription(
-      `Your published and scheduled posts, read-only. list: the recent posts with their status and links. get: one post by slot id, with its publish results, its metrics per network (views, likes, comments) and its live view count. To list or read a slot, use schedules; to change one, use schedules_write.`,
+      `Your published and scheduled posts, read-only. list: the recent posts with their status and links, each with slotId and slotAt. get: one post by slotId, with its publish results, its metrics per network (views, likes, comments) and its live view count. To list or read a slot, use schedules; to change one, use schedules_write.`,
       POSTS_SPECS,
     ),
     POSTS_SPECS,
