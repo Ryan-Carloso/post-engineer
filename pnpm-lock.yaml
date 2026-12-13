@@ -239,8 +239,8 @@ importers:
         version: 5.1.0(@types/react@19.3.3)(react@19.3.1)
     devDependencies:
       '@cypress/code-coverage':
-        specifier: ^3.14.7
-        version: 3.14.7(@babel/core@8.0.10)(@babel/preset-env@7.29.7(@babel/core@8.0.10))(babel-loader@10.1.1(@babel/core@8.0.10)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32)))(cypress@13.17.0)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32))
+        specifier: ^4.1.3
+        version: 4.1.3(@babel/core@8.0.10)(@babel/preset-env@7.29.7(@babel/core@8.0.10))(babel-loader@10.1.1(@babel/core@8.0.10)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32)))(cypress@13.17.0)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32))
       '@next/env':
         specifier: ^16.5.1
         version: 16.5.1
@@ -1191,13 +1191,14 @@ packages:
     resolution: {integrity: sha512-OoKoR0f76dCY666JlcbhmVTs2drYj1GUXZTYTcbUgJjh9Nv41aFfZ21bPQTERm5+L5cBDo466NltB2lplS5GBw==}
     engines: {node: '>=20.19.0'}
 
-  '@cypress/code-coverage@3.14.7':
-    resolution: {integrity: sha512-0qk2aNKmrB0AwJtYSyK2+MWl/3NqDgZQ1OBSEh6oFnJwl/H2u3NTatV+FTCap22HTm+uxUS6SarU8gP9gFZ6Tw==}
+  '@cypress/code-coverage@4.1.3':
+    resolution: {integrity: sha512-uilG7KpQHsGzp3BL54001GZMfaZXSottYfXyET8JMTS71HmJFqMZz1XyV/loznVZf3QGXc5qKqD3St2uFBMcgA==}
+    engines: {node: '>=20'}
     peerDependencies:
       '@babel/core': ^7.0.1
       '@babel/preset-env': ^7.0.0
       babel-loader: ^8.3 || ^9 || ^10
-      cypress: '*'
+      cypress: '>=15.10.0'
       webpack: ^4 || ^5
 
   '@cypress/request@3.0.10':
@@ -4506,23 +4507,14 @@ packages:
   date-fns@4.4.0:
     resolution: {integrity: sha512-+1UMbeh68lH1SegH83CGWwpb6OHHbpSgr3+s5Eww5M4CAgswBpoWS0AjTOfEJ33HiYKz1hdj/KTFprzXHmq/6w==}
 
-  dayjs@1.11.13:
-    resolution: {integrity: sha512-oaMBel6gjolK862uaPQOVTA7q3TZhuSvuMQAAglQDOWYO9A91IrAOUJEyKVlqJlHE0vq5p5UXxzdPfMH/x6xNg==}
+  dayjs@1.11.20:
+    resolution: {integrity: sha512-YbwwqR/uYpeoP4pu043q+LTDLFBLApUP6VxRihdfNTqu4ubqMlGDLd6ErXhEgsyvY0K6nCs7nggYumAN+9uEuQ==}
 
   dayjs@1.11.23:
     resolution: {integrity: sha512-QDTCU0M0MxR3hQfnlDJfwekQiaanm1ubOD231u73WBckQ/fsamwRLiE2GBz6D3a/xF1NgfiDLJjXBa1hYOYTtQ==}
 
   debug@3.2.7:
     resolution: {integrity: sha512-CFjzYYAi4ThfiQvizrFQevTTXHtnCqWfe7x1AhgEscTz6ZbLbfoLRLPugTQyBth6f8ZERVUSyWHFD/7Wu4t1XQ==}
-    peerDependencies:
-      supports-color: '*'
-    peerDependenciesMeta:
-      supports-color:
-        optional: true
-
-  debug@4.4.0:
-    resolution: {integrity: sha512-6WTZ/IxCY/T6BALoZHaE4ctp9xm+Z5kY/pzYaCHRFeyVhojxlrm+46y68HA6hr0TcwEssoxNiDEUJQjfPZ/RYA==}
-    engines: {node: '>=6.0'}
     peerDependencies:
       supports-color: '*'
     peerDependenciesMeta:
@@ -5227,6 +5219,10 @@ packages:
     resolution: {integrity: sha512-ob8P0VbyEjcLG2ycNYmzYhZj65kkcN5b7tt5moGhTq3rkXtuU8MB+i0GIzPtLnSHVF2DkK4M+nQRojDvsOGVJw==}
     engines: {node: 18 || 20 || >=22}
 
+  glob@14.0.9:
+    resolution: {integrity: sha512-b/6Wnp44YaDWEjgsUduPeOq2X/1/ZvhRpSOwKI5+QpCtLKGpCydMXuQDcmiqFOVosTOoI+g7vXwZrmpz9bU9Lw==}
+    engines: {node: 18 || 20 || >=22}
+
   global-dirs@3.0.1:
     resolution: {integrity: sha512-NBcGGFbBA9s1VzD41QXDG+3++t9Mn5t1FpLdhESY6oKY4gYTFpX4wO3sqGUa0Srjtbfj3szX0RnemmrVRUdULA==}
     engines: {node: '>=10'}
@@ -5664,12 +5660,16 @@ packages:
   js-tokens@4.0.0:
     resolution: {integrity: sha512-RdJUflcE3cUzKiMqQgsCu06FPu9UdIJO0beYbPhHN4k6apgJtifcoCtT9bcxOpYBtpD2kCM6Sbzg4CausW/PKQ==}
 
-  js-yaml@3.15.2:
-    resolution: {integrity: sha512-6EuL879VkRA+1Cz578mKMiKvjPNEuk6+r1JaFzoSWejZmtf7xWbIyw1e3KkxlkzTIt9Taw6JBhEppG7utc1P+w==}
+  js-yaml@3.15.3:
+    resolution: {integrity: sha512-QsPdBRWuIiRWy9ig+QjZEKaDTc89F1q8fvfiT2ZKPEm0iZbIxsL3zeivFQY0qyGNIartbFz2UEm8RGgMU5mVBQ==}
     hasBin: true
 
   js-yaml@4.3.2:
     resolution: {integrity: sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==}
+    hasBin: true
+
+  js-yaml@4.3.3:
+    resolution: {integrity: sha512-Ba8qCsNXxvfnGJyExbqwstn5IFwq8XC2HkzWmJasttDy0B+wDPhZ6CfwcSpSUcgjChic8VBPQG0yumFhofT0rQ==}
     hasBin: true
 
   jsbi@3.2.5:
@@ -5963,6 +5963,10 @@ packages:
 
   lru-cache@11.5.3:
     resolution: {integrity: sha512-U4N8FgzmWxc8k1VH8Kr6lQg18U7Fjvby6wXHVRX/ZZ7IwWbRMgrRbP0Wrb5q5NVinryp4SQampHKdvtecItxUg==}
+    engines: {node: 20 || >=22}
+
+  lru-cache@11.6.0:
+    resolution: {integrity: sha512-YkzBl7mf6lJnQyG73hQg/cP4ScPVne3glI5MWlBRdHawpugolNHSQE6hQQ98JhSLldiMpC0JC38DUgZsKqXrDQ==}
     engines: {node: 20 || >=22}
 
   lru-cache@5.1.1:
@@ -6359,8 +6363,8 @@ packages:
     resolution: {integrity: sha512-R4nPAVTAU0B9D35/Gk3uJf/7XYbQcyohSKdvAxIRSNghFl4e71hVoGnBNQz9cWaXxO2I10KTC+3jMdvvoKw6dQ==}
     engines: {node: '>=6'}
 
-  package-hash@4.0.0:
-    resolution: {integrity: sha512-whdkPIooSu/bASggZ96BWVvZTRMOFxnyUG5PnTSGKoJE2gd5mbVNmR2Nj20QFzxYYgAXpoqC+AiXzl+UMRh7zQ==}
+  package-hash@4.0.1:
+    resolution: {integrity: sha512-jibnBC0XPvKJkuZUfhEphDeWvSSzPpaMCNS7FoESzo0Nw1q0xkdPJJNyg6RnPsWhnGFhQ/bN3vbQYtZUyFEZig==}
     engines: {node: '>=8'}
 
   package-json-from-dist@1.0.1:
@@ -8856,7 +8860,7 @@ snapshots:
 
   '@csstools/css-tokenizer@4.0.2': {}
 
-  '@cypress/code-coverage@3.14.7(@babel/core@8.0.10)(@babel/preset-env@7.29.7(@babel/core@8.0.10))(babel-loader@10.1.1(@babel/core@8.0.10)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32)))(cypress@13.17.0)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32))':
+  '@cypress/code-coverage@4.1.3(@babel/core@8.0.10)(@babel/preset-env@7.29.7(@babel/core@8.0.10))(babel-loader@10.1.1(@babel/core@8.0.10)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32)))(cypress@13.17.0)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32))':
     dependencies:
       '@babel/core': 8.0.10
       '@babel/preset-env': 7.29.7(@babel/core@8.0.10)
@@ -8864,11 +8868,11 @@ snapshots:
       babel-loader: 10.1.1(@babel/core@8.0.10)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32))
       chalk: 4.1.2
       cypress: 13.17.0
-      dayjs: 1.11.13
-      debug: 4.4.0
+      dayjs: 1.11.20
+      debug: 4.4.3(supports-color@8.1.1)
       execa: 4.1.0
       istanbul-lib-coverage: 3.2.2
-      js-yaml: 4.3.2
+      js-yaml: 4.3.3
       nyc: 18.0.0
       tinyglobby: 0.2.17
       webpack: 5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32)
@@ -8902,7 +8906,7 @@ snapshots:
       '@babel/preset-env': 7.29.7(@babel/core@8.0.10)
       babel-loader: 10.1.1(@babel/core@8.0.10)(webpack@5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32))
       bluebird: 3.7.1
-      debug: 4.4.0
+      debug: 4.4.3(supports-color@8.1.1)
       lodash: 4.18.1
       semver: 7.8.6
       webpack: 5.111.1(@swc/core@1.16.22(@swc/helpers@0.5.23))(lightningcss@1.33.0)(postcss@8.5.32)
@@ -9397,7 +9401,7 @@ snapshots:
       camelcase: 5.3.1
       find-up: 4.1.0
       get-package-type: 0.1.0
-      js-yaml: 3.15.2
+      js-yaml: 3.15.3
       resolve-from: 5.0.0
 
   '@istanbuljs/schema@0.1.6': {}
@@ -11449,7 +11453,7 @@ snapshots:
     dependencies:
       hasha: 5.2.2
       make-dir: 3.1.0
-      package-hash: 4.0.0
+      package-hash: 4.0.1
       write-file-atomic: 3.0.3
 
   call-bind-apply-helpers@1.0.2:
@@ -11799,7 +11803,7 @@ snapshots:
 
   date-fns@4.4.0: {}
 
-  dayjs@1.11.13: {}
+  dayjs@1.11.20: {}
 
   dayjs@1.11.23: {}
 
@@ -11808,10 +11812,6 @@ snapshots:
       ms: 2.1.3
     optionalDependencies:
       supports-color: 8.1.1
-
-  debug@4.4.0:
-    dependencies:
-      ms: 2.1.3
 
   debug@4.4.3(supports-color@8.1.1):
     dependencies:
@@ -12770,6 +12770,12 @@ snapshots:
       minipass: 7.1.3
       path-scurry: 3.0.3
 
+  glob@14.0.9:
+    dependencies:
+      minimatch: 9.0.9
+      minipass: 7.1.3
+      path-scurry: 3.0.3
+
   global-dirs@3.0.1:
     dependencies:
       ini: 2.0.0
@@ -13217,12 +13223,16 @@ snapshots:
 
   js-tokens@4.0.0: {}
 
-  js-yaml@3.15.2:
+  js-yaml@3.15.3:
     dependencies:
       argparse: 1.0.10
       esprima: 4.0.1
 
   js-yaml@4.3.2:
+    dependencies:
+      argparse: 2.0.1
+
+  js-yaml@4.3.3:
     dependencies:
       argparse: 2.0.1
 
@@ -13495,6 +13505,8 @@ snapshots:
       js-tokens: 4.0.0
 
   lru-cache@11.5.3: {}
+
+  lru-cache@11.6.0: {}
 
   lru-cache@5.1.1:
     dependencies:
@@ -13814,7 +13826,7 @@ snapshots:
       find-up: 4.1.0
       foreground-child: 3.3.1
       get-package-type: 0.1.0
-      glob: 14.0.7
+      glob: 14.0.9
       istanbul-lib-coverage: 3.2.2
       istanbul-lib-hook: 3.0.0
       istanbul-lib-instrument: 6.0.3
@@ -13995,7 +14007,7 @@ snapshots:
 
   p-try@2.2.0: {}
 
-  package-hash@4.0.0:
+  package-hash@4.0.1:
     dependencies:
       graceful-fs: 4.2.12
       hasha: 5.2.2
@@ -14028,7 +14040,7 @@ snapshots:
 
   path-scurry@3.0.3:
     dependencies:
-      lru-cache: 11.5.3
+      lru-cache: 11.6.0
       minipass: 7.1.3
 
   path-to-regexp@8.4.2: {}
@@ -14411,7 +14423,7 @@ snapshots:
 
   rimraf@6.1.4:
     dependencies:
-      glob: 14.0.7
+      glob: 14.0.9
       package-json-from-dist: 1.0.1
 
   ripemd160@2.0.3:
@@ -14892,7 +14904,7 @@ snapshots:
   test-exclude@8.0.0:
     dependencies:
       '@istanbuljs/schema': 0.1.6
-      glob: 14.0.7
+      glob: 14.0.9
       minimatch: 9.0.9
 
   throttleit@1.0.1: {}
