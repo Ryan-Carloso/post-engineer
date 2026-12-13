@@ -177,8 +177,8 @@ function hostileCalls(tool: string, action: string | null): ToolCall[] {
 }
 
 const LOCAL_READ_ACTIONS = [
-  'personas.create',
-  'personas.update',
+  'personas_write.create',
+  'personas_write.update',
   'publish_video.from_file',
   'publish_video.publish_existing',
 ];

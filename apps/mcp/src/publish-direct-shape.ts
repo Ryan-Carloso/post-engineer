@@ -2,17 +2,29 @@ import { z } from 'zod';
 import { MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { FIRST_COMMENT_MAX_LENGTH } from './contracts/first-comment.js';
 import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS } from './contracts/providers.js';
+import { PERSONA_REF } from './refs.js';
 
 const FIRST_COMMENT_DESCRIPTION = `Required on comment networks: a comment the publisher posts on the new post right after it goes live, up to ${FIRST_COMMENT_MAX_LENGTH} characters. Posted on ${COMMENT_PROVIDERS.join(', ')}; the other networks skip it. A failed comment never fails the post: the account result carries a warnings code (FIRST_COMMENT_FAILED, FIRST_COMMENT_RECONNECT_REQUIRED when the account was connected before the comment permission existed and must be reconnected, FIRST_COMMENT_UNSUPPORTED_CHAT for a Telegram channel, where a bot cannot comment; groups get a reply, FIRST_COMMENT_TOO_LONG over the network limit). It cannot be pinned.`;
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** What the publish handlers validate once the caller's names are resolved: ids only. */
+export const PublishPersonaIdSchema = z
+  .string()
+  .trim()
+  .regex(UUID_PATTERN, 'personaId is required: publish under a persona.');
+export const PublishAccountIdsSchema = z
+  .array(z.string().min(1))
+  .refine((ids) => ids.length > 0, 'At least one account ID is required');
+
+const ACCOUNTS = z
+  .array(z.string().min(1))
+  .min(1, 'Provide at least one account')
+  .describe('Target accounts, each a name or id from accounts (action: list). The network is read from each account, so one call can reach several networks.');
+
+/** What the caller sends: the persona and its accounts by name or id, like every other tool. */
 export const PublishVideoDirectShape = {
-  personaId: z
-    .string()
-    .trim()
-    .regex(UUID_PATTERN, 'personaId is required: publish under a persona.')
-    .describe('Required: the persona id this post goes out under. Target accounts must be bound to this persona.'),
+  persona: PERSONA_REF.describe('The persona this post goes out under, by name or id (personas (action: list) shows both). Target accounts must be bound to this persona.'),
   provider: z
     .enum(SOCIAL_PROVIDERS)
     .describe('The social platform to publish the video to.'),
@@ -22,12 +34,7 @@ export const PublishVideoDirectShape = {
     .describe(
       `Local path to the video file (.mp4 or .mov, max ${MAX_UPLOAD_VIDEO_MB} MB). It is uploaded straight to storage and queued to publish now as-is: no generation.`,
     ),
-  accountIds: z
-    .array(z.string().min(1))
-    .min(1, 'At least one account ID is required')
-    .describe(
-      'Target accounts: the IDs from accounts (action: list) (channel IDs for YouTube, IG user IDs for Instagram, DIDs for Bluesky, member IDs or org URNs for LinkedIn, user IDs for Threads, Page IDs for Facebook, user IDs for Pinterest, Fanvue account IDs, Hive usernames for 3Speak, Channel IDs for Rumble).',
-    ),
+  accounts: ACCOUNTS,
   title: z
     .string()
     .optional()
@@ -60,6 +67,20 @@ export const PublishVideoDirectShape = {
     .describe(FIRST_COMMENT_DESCRIPTION),
 };
 
+const PublishVideoDirectFields = {
+  personaId: PublishPersonaIdSchema,
+  provider: PublishVideoDirectShape.provider,
+  videoPath: PublishVideoDirectShape.videoPath,
+  accountIds: PublishAccountIdsSchema,
+  title: PublishVideoDirectShape.title,
+  description: PublishVideoDirectShape.description,
+  tags: PublishVideoDirectShape.tags,
+  privacyStatus: PublishVideoDirectShape.privacyStatus,
+  caption: PublishVideoDirectShape.caption,
+  boardId: PublishVideoDirectShape.boardId,
+  firstComment: PublishVideoDirectShape.firstComment,
+};
+
 export function requireFirstCommentForProvider(
   value: { provider: string; firstComment?: string },
   ctx: z.RefinementCtx,
@@ -76,4 +97,4 @@ export function requireFirstCommentForProvider(
   }
 }
 
-export const PublishVideoDirectSchema = z.object(PublishVideoDirectShape).superRefine(requireFirstCommentForProvider);
+export const PublishVideoDirectSchema = z.object(PublishVideoDirectFields).strict().superRefine(requireFirstCommentForProvider);

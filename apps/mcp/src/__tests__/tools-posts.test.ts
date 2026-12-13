@@ -219,7 +219,7 @@ describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPostMetrics returns rows and truncated', async () => {
     const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
     const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
-    expect(JSON.parse(textOf(result))).toEqual(METRICS_RESPONSE);
+    expect(JSON.parse(textOf(result))).toEqual({ ...METRICS_RESPONSE, rowsTotal: METRICS_RESPONSE.rows.length, coverageTotal: METRICS_RESPONSE.coverage.length });
   });
 
   it('handleGetPostMetrics maps failures to an error response', async () => {
@@ -268,9 +268,9 @@ describe('get_youtube_retention_curve', () => {
   it('handleGetYouTubeRetentionCurve returns the points and maps failures to an error response', async () => {
     const ok = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockResolvedValue(RETENTION_RESPONSE)), { account: 'UC1', video: 'v1' });
     expect(ok.isError).toBeFalsy();
-    expect(textOf(ok)).toContain('"ratio": 0.01');
-    expect(textOf(ok)).toContain('"atSeconds": 21');
-    expect(textOf(ok)).toContain('"phase": "middle"');
+    expect(textOf(ok)).toContain('"ratio":0.01');
+    expect(textOf(ok)).toContain('"atSeconds":21');
+    expect(textOf(ok)).toContain('"phase":"middle"');
     const failed = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockRejectedValue(new Error('403 YOUTUBE_ANALYTICS_SCOPE_MISSING'))), { account: 'UC1', video: 'v1' });
     expect(failed.isError).toBe(true);
     expect(textOf(failed)).toContain('getting YouTube retention curve');
@@ -328,11 +328,46 @@ describe('registered posts and insights tools', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('get_post_metrics rejects a bad persona before any request', async () => {
+  it('get_post_metrics rejects a persona that matches nothing before the metrics request', async () => {
     const request = vi.fn();
-    const result = await callTool('insights', { action: 'post_metrics', window: '7d', persona: 'nope' }, request);
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('persona must be a uuid or ^@none');
-    expect(request).not.toHaveBeenCalled();
+    const client = { ...fakeClient(request), listPersonas: vi.fn().mockResolvedValue({ personas: [{ id: PERSONA, name: 'Maria' }] }) } as unknown as PostEngineerClient;
+    const server = createPostEngineerMcpServer(client);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const mcp = new Client({ name: 'test-client', version: '0.0.0' });
+    await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
+    try {
+      const result = await mcp.callTool({ name: 'insights', arguments: { action: 'post_metrics', window: '7d', persona: 'nope' } });
+      expect(result.isError).toBe(true);
+      expect((result.content[0] as { text: string }).text).toContain('No persona named "nope"');
+    } finally {
+      await mcp.close();
+    }
+    expect(request.mock.calls.map((call) => String(call[0])).some((url) => url.startsWith('/api/metrics'))).toBe(false);
+  });
+
+  it('get_post_metrics resolves a persona name to its id and keeps the none sentinel and a uuid as they are', async () => {
+    const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
+    const client = { ...fakeClient(request), listPersonas: vi.fn().mockResolvedValue({ personas: [{ id: PERSONA, name: 'Maria' }] }) } as unknown as PostEngineerClient;
+    const byName = await handleGetPostMetrics(client, { window: '7d', persona: 'Maria' });
+    expect(byName.isError).toBeFalsy();
+    const calls = request.mock.calls.map((call) => call[0]);
+    expect(calls.some((url: string) => url === `/api/metrics?window=7d&persona=${PERSONA}`)).toBe(true);
+    const sentinel = await handleGetPostMetrics(fakeClient(request), { window: '7d', persona: '^@none' });
+    expect(sentinel.isError).toBeFalsy();
+    const uuid = await handleGetPostMetrics(fakeClient(request), { window: '7d', persona: PERSONA });
+    expect(uuid.isError).toBeFalsy();
+  });
+
+  it('get_post_metrics keeps one post and no more rows than asked for, and says how many matched', async () => {
+    const other = { ...METRICS_ROW, postId: 'p-2' };
+    const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
+    const request = vi.fn().mockResolvedValue(response);
+    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: 'p-2' })));
+    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
+    expect(one.rowsTotal).toBe(1);
+    expect(one.coverageTotal).toBe(0);
+    const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));
+    expect(limited.rows).toHaveLength(2);
+    expect(limited.rowsTotal).toBe(3);
   });
 });

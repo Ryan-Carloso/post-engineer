@@ -3,6 +3,7 @@ import type { PostEngineerClient } from './client.js';
 import { isSocialProvider, type SocialProvider } from './contracts/providers.js';
 import { getErrorMessage } from './errors.js';
 import type { McpToolResponse } from './tools-call.js';
+import { jsonText } from './tools-call.js';
 
 export type RefOutcome<T> = { kind: 'ok'; value: T } | { kind: 'response'; response: McpToolResponse };
 
@@ -31,7 +32,7 @@ function candidates(kind: string, ref: string, entries: Array<{ id: string; name
     message: `More than one ${kind} matches "${ref}". Nothing was done. Call again with the id of the one you mean.`,
     candidates: entries.map((entry) => ({ id: entry.id, name: entry.name, summary: entry.summary })),
   };
-  return { kind: 'response', response: { content: [{ type: 'text', text: JSON.stringify(body, null, 2) }] } };
+  return { kind: 'response', response: { content: [{ type: 'text', text: jsonText(body) }] } };
 }
 
 function normalize(value: string): string {
@@ -191,4 +192,21 @@ export async function withOptionalPersona<TArgs extends { persona?: string | und
   const outcome = await resolvePersonaRef(client, persona);
   if (outcome.kind === 'response') return outcome.response;
   return run({ ...rest, personaId: outcome.value.id });
+}
+
+/** Turns the account names a caller sent into the ids the API takes; an id passes through, an unknown name is an error. */
+export async function withAccountIds<TArgs extends { accounts: string[] }, TResult extends McpToolResponse>(
+  client: PostEngineerClient,
+  args: TArgs,
+  run: (args: Omit<TArgs, 'accounts'> & { accountIds: string[] }) => Promise<TResult>,
+): Promise<McpToolResponse> {
+  const resolvers = createRefResolvers(client);
+  const accountIds: string[] = [];
+  for (const ref of args.accounts) {
+    const outcome = await resolvers.account(ref);
+    if (outcome.kind === 'response') return outcome.response;
+    if (!accountIds.includes(outcome.value.id)) accountIds.push(outcome.value.id);
+  }
+  const { accounts: _refs, ...rest } = args;
+  return run({ ...rest, accountIds });
 }

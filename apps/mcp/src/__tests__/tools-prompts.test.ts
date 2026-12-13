@@ -217,7 +217,7 @@ describe('SERVER_INSTRUCTIONS', () => {
 
   it('describes the bot flow from prompts get to the write with promptVersionId', () => {
     expect(SERVER_INSTRUCTIONS).toContain('prompts (action: get) with persona, account and topic');
-    expect(SERVER_INSTRUCTIONS).toContain('scripts (action: create)');
+    expect(SERVER_INSTRUCTIONS).toContain('scripts_write (action: create)');
     expect(SERVER_INSTRUCTIONS).toContain('publish_existing, mode scheduled');
     expect(SERVER_INSTRUCTIONS).toContain('noPrompt: true');
   });
@@ -234,15 +234,22 @@ describe('SERVER_INSTRUCTIONS', () => {
 });
 
 describe('prompt tools over MCP', () => {
-  it('registers one prompts tool with the read and write actions and the union of their fields', async () => {
+  it('registers a read-only prompts tool and a prompts_write tool, each with only the fields of its actions', async () => {
     await withMcpClient(async (mcp) => {
       const { tools } = await mcp.listTools();
       const prompts = tools.find((tool) => tool.name === 'prompts');
       expect(Object.keys(prompts?.inputSchema.properties ?? {}).sort()).toEqual([
-        'account', 'action', 'before', 'expectedCurrentVersion', 'limit', 'persona', 'personas', 'prompt', 'query', 'slug', 'source', 'title', 'topic', 'version', 'visibility',
+        'account', 'action', 'before', 'limit', 'persona', 'query', 'slug', 'source', 'topic', 'version',
       ]);
       expect(prompts?.inputSchema.required).toEqual(['action']);
       expect(prompts?.description).toContain('get (slug)');
+      expect(prompts?.description).not.toContain('restore (');
+      const write = tools.find((tool) => tool.name === 'prompts_write');
+      expect(Object.keys(write?.inputSchema.properties ?? {}).sort()).toEqual([
+        'action', 'expectedCurrentVersion', 'personas', 'prompt', 'slug', 'title', 'version', 'visibility',
+      ]);
+      expect(write?.inputSchema.required).toEqual(['action']);
+      expect(write?.description).toContain('restore (slug, version, expectedCurrentVersion)');
       expect(tools.some((tool) => tool.name === 'list_prompts' || tool.name === 'get_prompt')).toBe(false);
     });
   });
@@ -383,7 +390,7 @@ describe('prompts from users', () => {
     fetchMock.mockResolvedValueOnce(userPrompt('own'));
     const result = await handleGetPrompt(client(), { slug: 'their-prompt' });
     expect(textOf(result)).toBe(
-      `Follow these steps.\n\nWhen you schedule a post written from this prompt with scripts (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${VERSION_ID}", so experiments (action: results) can compare this prompt.`,
+      `Follow these steps.\n\nWhen you schedule a post written from this prompt with scripts_write (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${VERSION_ID}", so experiments (action: results) can compare this prompt.`,
     );
   });
 

@@ -38,8 +38,10 @@ function warningsJson(result: PublishExistingResult): { warnings?: PublishExisti
 
 type Resolved<T> = { kind: 'ok'; value: T } | { kind: 'response'; response: McpToolResponse };
 
-function failure(message: string): McpToolResponse {
-  return { content: [{ type: 'text', text: `Error publishing existing media: ${message}` }], isError: true };
+function failure(message: string, idempotencyKey?: string): McpToolResponse {
+  const retry = idempotencyKey === undefined ? '' : ` Retry with idempotencyKey "${idempotencyKey}" to get the original result instead of publishing again.`;
+  const end = message.endsWith('.') ? '' : '.';
+  return { content: [{ type: 'text', text: `Error publishing existing media: ${message}${end}${retry}` }], isError: true };
 }
 
 async function resolveTargets(
@@ -70,7 +72,7 @@ async function resolveTargets(
     return { kind: 'response', response: failure(`could not read the persona's publishing accounts: ${getErrorMessage(error)}`) };
   }
   if (bound.size === 0) {
-    return { kind: 'response', response: failure('the persona has no bound publishing accounts. Pass accounts, or bind accounts with accounts (action: set_persona_publishing).') };
+    return { kind: 'response', response: failure('the persona has no bound publishing accounts. Pass accounts, or bind accounts with accounts_write (action: set_persona_publishing).') };
   }
   const note = `the persona's bound accounts: ${[...bound].map(([provider, ids]) => `${provider} (${ids.join(', ')})`).join('; ')}`;
   return { kind: 'ok', value: { accounts: bound, note } };
@@ -94,7 +96,7 @@ async function resolveMedia(client: PostEngineerClient, args: PublishExistingArg
   return { kind: 'response', response: failure(`mediaKind ${args.mediaKind} needs its media reference.`) };
 }
 
-function summary(result: PublishExistingResult, mediaKind: string, resolvedNote: string): string {
+function summary(result: PublishExistingResult, mediaKind: string, resolvedNote: string, idempotencyKey: string): string {
   const resolved = resolvedNote === '' ? '' : `Resolved: ${resolvedNote}.\n`;
   if (result.mode === 'scheduled') {
     const slots = result.slots.map((slot) => `- slot ${slot.id} at ${slot.slot_at} (${slot.status})`).join('\n');
@@ -105,6 +107,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       JSON.stringify({
         success: true,
         mode: 'scheduled',
+        idempotencyKey,
         replayed: result.replayed,
         scheduleId: result.scheduleId,
         slots: result.slots,
@@ -120,6 +123,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       JSON.stringify({
         success: true,
         mode: 'asap',
+        idempotencyKey,
         replayed: result.replayed,
         held: true,
         approvalRequired: true,
@@ -137,6 +141,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       JSON.stringify({
         success: true,
         mode: 'asap',
+        idempotencyKey,
         status: 'queued',
         replayed: result.replayed,
         slot: result.slot,
@@ -152,6 +157,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       JSON.stringify({
         success: true,
         mode: 'asap',
+        idempotencyKey,
         replayed: result.replayed,
         held: false,
         approvalRequired: false,
@@ -160,10 +166,10 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
       })
     );
   }
-  return publishedSummary(result, mediaKind, resolved);
+  return publishedSummary(result, mediaKind, resolved, idempotencyKey);
 }
 
-function publishedSummary(result: Extract<PublishExistingResult, { publishes: unknown }>, mediaKind: string, resolved: string): string {
+function publishedSummary(result: Extract<PublishExistingResult, { publishes: unknown }>, mediaKind: string, resolved: string, idempotencyKey: string): string {
   const lines = result.publishes.map((publish) => {
     const accounts = publish.results
       .map((account) => {
@@ -187,6 +193,7 @@ function publishedSummary(result: Extract<PublishExistingResult, { publishes: un
     JSON.stringify({
       success: result.success,
       mode: 'asap',
+      idempotencyKey,
       replayed: result.replayed,
       mediaKind: result.mediaKind,
       publishes: result.publishes,
@@ -202,6 +209,7 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
     return failure(parsed.error.issues.map((issue) => `${issue.path.join('.') || '(input)'}: ${issue.message}`).join('; '));
   }
   const input = parsed.data;
+  const idempotencyKey = input.idempotencyKey ?? randomUUID();
   const decisionFailure = await promptDecisionFailure(client, input);
   if (decisionFailure !== null) return failure(decisionFailure);
   try {
@@ -237,9 +245,9 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
       promptVersionId: input.promptVersionId,
       thumbnailUploadId: input.thumbnailUploadId,
       scriptId: input.scriptId,
-      idempotencyKey: input.idempotencyKey ?? randomUUID(),
+      idempotencyKey,
     });
-    return { content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note) }] };
+    return { content: [{ type: 'text', text: summary(result, input.mediaKind, targets.value.note, idempotencyKey) }] };
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {
       return {
@@ -250,12 +258,13 @@ export async function handlePublishExisting(client: PostEngineerClient, args: Pu
               code: error.code,
               message: sanitizeEngineError(getErrorMessage(error)),
               field: error.field,
+              idempotencyKey,
             })}`,
           },
         ],
         isError: true,
       };
     }
-    return failure(getErrorMessage(error));
+    return failure(getErrorMessage(error), idempotencyKey);
   }
 }

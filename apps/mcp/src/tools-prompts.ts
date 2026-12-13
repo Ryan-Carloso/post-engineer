@@ -3,14 +3,19 @@ import type { PostEngineerClient } from './client.js';
 import { UnknownPromptSlugError, getPrompt, listPrompts } from './client-prompts.js';
 import { getErrorMessage } from './errors.js';
 import { PROMPT_RUN_TOPIC_MAX_LENGTH, PROMPT_SEARCH_MAX_LENGTH, PROMPT_SOURCES } from './contracts/prompts.js';
+import { movedTo, registerActionTool, actionDescription } from './action-tool.js';
 import { createRefResolvers } from './refs.js';
-import type { McpToolResponse } from './tools-call.js';
+import { jsonText, type McpToolResponse } from './tools-call.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { actionDescription, actionShape, byAction } from './action-tool.js';
-import { DESTRUCTIVE, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import {
-  PROMPT_WRITE_SPECS,
-  PromptWriteDescription,
+  CreatePromptShape,
+  DeletePromptShape,
+  LinkPromptPersonasShape,
+  PromptPersonasShape,
+  RestorePromptShape,
+  UpdatePromptShape,
+  VersionsPromptShape,
   handleCreatePrompt,
   handleDeletePrompt,
   handleLinkPromptPersonas,
@@ -51,7 +56,7 @@ async function fetchPromptList(client: PostEngineerClient, args: unknown): Promi
   try {
     const prompts = await listPrompts(client, parsed.data);
     return {
-      response: { content: [{ type: 'text', text: JSON.stringify(prompts, null, 2) }] },
+      response: { content: [{ type: 'text', text: jsonText(prompts) }] },
       listedAny: prompts.length > 0,
     };
   } catch (error) {
@@ -64,34 +69,7 @@ export async function handleListPrompts(client: PostEngineerClient, args: unknow
 }
 
 const GetPromptDescription =
-  'Return the full prompt for one slug from prompts (action: list): one of yours or a public community prompt. Load only the prompt the agent will follow, and pass its versionId as promptVersionId on scripts (action: create) or publish_video (action: publish_existing, mode scheduled). Optional persona, account and topic add a Context for this run block. Unknown slugs fail with the list of valid slugs — call prompts (action: list) first when unsure.';
-
-export const PROMPT_CATALOG_MAX_ENTRIES = 20;
-const PROMPT_CATALOG_MAX_CHARS = 2000;
-
-export function formatPromptCatalog(
-  prompts: Array<{ slug: string; title: string; source: string; verified: boolean }>,
-): string {
-  const trusted = prompts.filter((prompt) => prompt.source === 'own' || prompt.verified === true);
-  const entries = trusted.slice(0, PROMPT_CATALOG_MAX_ENTRIES);
-  const truncationNotice = 'Catalog truncated: call prompts (action: list) for the full catalog.';
-  let text = '';
-  let truncated = trusted.length > entries.length;
-  for (const [index, prompt] of entries.entries()) {
-    const line = `${prompt.slug}: ${prompt.title}`;
-    const nextText = text.length === 0 ? line : `${text}\n${line}`;
-    const moreEntries = index < entries.length - 1 || truncated;
-    const noticeLength = moreEntries ? truncationNotice.length + 1 : 0;
-    if (nextText.length + noticeLength > PROMPT_CATALOG_MAX_CHARS) {
-      truncated = true;
-      break;
-    }
-    text = nextText;
-  }
-  if (!truncated) return text;
-  if (text.length === 0) return truncationNotice;
-  return `${text}\n${truncationNotice}`;
-}
+  'Return the full prompt for one slug from prompts (action: list): one of yours or a public community prompt. Load only the prompt the agent will follow, and pass its versionId as promptVersionId on scripts_write (action: create) or publish_video (action: publish_existing, mode scheduled). Optional persona, account and topic add a Context for this run block. Unknown slugs fail with the list of valid slugs — call prompts (action: list) first when unsure.';
 
 export const GetPromptShape = {
   slug: z.string().min(1, 'slug is required').describe('Prompt slug: lowercase letters, digits, hyphens.'),
@@ -128,7 +106,7 @@ async function fetchPromptResponse(client: PostEngineerClient, args: unknown): P
     if (parsed.data.persona !== undefined) {
       const outcome = await resolvers.persona(parsed.data.persona);
       if (outcome.kind === 'response') return { response: outcome.response, publicPrompt: false };
-      const name = outcome.value.name ?? outcome.value.id;
+      const name = outcome.value.name === null ? outcome.value.id : outcome.value.name;
       contextLines.push(`- Persona: ${name} (${outcome.value.id})${outcome.value.niche === null ? '' : ` — niche: ${outcome.value.niche}`}`);
     }
     if (parsed.data.account !== undefined) {
@@ -159,41 +137,75 @@ function errorResponse(action: string, message: string): McpToolResponse {
   return { content: [{ type: 'text', text: `Error ${action}: ${message}` }], isError: true };
 }
 
-const PROMPTS_SPECS = { list: ListPromptsShape, get: GetPromptShape, ...PROMPT_WRITE_SPECS };
+const PROMPTS_READ_SPECS = {
+  list: ListPromptsShape,
+  get: GetPromptShape,
+  versions: VersionsPromptShape,
+  personas: PromptPersonasShape,
+};
 
-export function registerPromptTools(server: McpServer, client: PostEngineerClient, transport: McpTransportKind, catalogText?: string): RecipeSession {
+const PROMPTS_WRITE_SPECS = {
+  create: CreatePromptShape,
+  update: UpdatePromptShape,
+  delete: DeletePromptShape,
+  restore: RestorePromptShape,
+  link_personas: LinkPromptPersonasShape,
+};
+
+const PROMPTS_READ_DESCRIPTION =
+  `${ListPromptsDescription}\n${GetPromptDescription}\n` +
+  'versions: the saved texts of your own prompt, newest first, with a short preview and the currentVersion (pass version to read one in full). ' +
+  'personas: which of your personas use a prompt and which do not; only the prompt owner can read it, and a public prompt never shows who uses it. ' +
+  'Unverified community prompts carry a notice, verified ones do not. To create, change, delete or restore your own prompts, or to link personas to a prompt, use prompts_write.';
+
+const PROMPTS_WRITE_DESCRIPTION =
+  'Create and change your own prompts. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. ' +
+  'Set visibility public so anyone can read a prompt, private to keep it to this account. ' +
+  'create, update and delete: your own prompts. ' +
+  'restore: makes an old version the current text by writing it as a new version; pass the currentVersion from prompts (action: versions) as expectedCurrentVersion, and the restore is refused if the prompt changed since. Experiment results count the new version separately from the old one, even with the same text. ' +
+  'link_personas: replaces the set of personas that use a prompt with persona names or ids; an empty list unlinks every persona. Only the prompt owner can change the list. ' +
+  'To read prompts, use prompts (action: list, get, versions or personas).';
+
+export function registerPromptTools(server: McpServer, client: PostEngineerClient, transport: McpTransportKind): RecipeSession {
   const session = new RecipeSession(transport);
-  const catalog = catalogText === undefined || catalogText === '' ? '' : `\nAvailable prompts:\n${catalogText}`;
-  server.tool(
+  registerActionTool(
+    server,
     'prompts',
-    actionDescription(`${ListPromptsDescription}\n${GetPromptDescription}\n${PromptWriteDescription}${catalog}`, PROMPTS_SPECS),
-    actionShape(PROMPTS_SPECS),
-    titled(DESTRUCTIVE, 'List and manage prompts'),
-    byAction(
-      {
-        create: async (args) => handleCreatePrompt(client, args),
-        update: async (args) => handleUpdatePrompt(client, args),
-        delete: async (args) => handleDeletePrompt(client, args),
-        versions: async (args) => handleListPromptVersions(client, args),
-        restore: async (args) => handleRestorePrompt(client, args),
-        personas: async (args) => handlePromptPersonas(client, args),
-        link_personas: async (args) => handleLinkPromptPersonas(client, args),
-        list: async (args) => {
-          const listed = await session.run(undefined, () => fetchPromptList(client, args));
-          if (listed.response.isError !== true && listed.listedAny) session.recordRecipesListed();
-          return listed.response;
-        },
-        get: async (args) => {
-          const fetched = await session.run(args.slug, () => fetchPromptResponse(client, args));
-          if (fetched.publicPrompt && isRecipeSlug(args.slug)) {
-            session.recordRecipeFetched(args.slug);
-          }
-          return fetched.response;
-        },
+    actionDescription(PROMPTS_READ_DESCRIPTION, PROMPTS_READ_SPECS),
+    PROMPTS_READ_SPECS,
+    titled(READ_ONLY, 'Read prompts'),
+    {
+      list: async (args) => {
+        const listed = await session.run(undefined, () => fetchPromptList(client, args));
+        if (listed.response.isError !== true && listed.listedAny) session.recordRecipesListed();
+        return listed.response;
       },
-      PROMPTS_SPECS,
-      'prompts',
-    ),
+      get: async (args) => {
+        const fetched = await session.run(args.slug, () => fetchPromptResponse(client, args));
+        if (fetched.publicPrompt && isRecipeSlug(args.slug)) {
+          session.recordRecipeFetched(args.slug);
+        }
+        return fetched.response;
+      },
+      versions: async (args) => handleListPromptVersions(client, args),
+      personas: async (args) => handlePromptPersonas(client, args),
+    },
+    { movedActions: movedTo('prompts_write', PROMPTS_WRITE_SPECS) },
+  );
+  registerActionTool(
+    server,
+    'prompts_write',
+    actionDescription(PROMPTS_WRITE_DESCRIPTION, PROMPTS_WRITE_SPECS),
+    PROMPTS_WRITE_SPECS,
+    titled(DESTRUCTIVE, 'Write prompts'),
+    {
+      create: async (args) => handleCreatePrompt(client, args),
+      update: async (args) => handleUpdatePrompt(client, args),
+      delete: async (args) => handleDeletePrompt(client, args),
+      restore: async (args) => handleRestorePrompt(client, args),
+      link_personas: async (args) => handleLinkPromptPersonas(client, args),
+    },
+    { movedActions: movedTo('prompts', PROMPTS_READ_SPECS) },
   );
   return session;
 }

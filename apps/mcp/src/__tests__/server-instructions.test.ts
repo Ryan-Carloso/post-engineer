@@ -21,9 +21,7 @@ import {
 
 type Transport = 'stdio' | 'http';
 
-const POINTER_DESCRIPTION_TOOLS = ['personas', 'persona_media', 'posts', 'schedules'];
-
-const LIFECYCLE_TOOLS = ['publish_video', 'schedules', 'posts', 'insights', 'experiments'];
+const LIFECYCLE_TOOLS = ['publish_video', 'schedules', 'schedules_write', 'posts', 'insights', 'experiments'];
 
 const ACTION_REFERENCE = /([a-z_]+) \(action: ([a-z_]+)\)/g;
 
@@ -91,28 +89,30 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_POSTS_SCHEDULES);
     expect(POINTER_POSTS_SCHEDULES).toContain('use posts');
     expect(POINTER_POSTS_SCHEDULES).toContain('use schedules');
+    expect(POINTER_POSTS_SCHEDULES).toContain('use schedules_write');
   });
 
   it('answers where pipeline posts live', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_PIPELINE);
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: create)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: update_status)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: create)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: update_status)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts (action: list)');
-    expect(POINTER_PIPELINE).toContain('personas (action: get_pipeline and set_pipeline)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: claim)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: submit)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: reject)');
+    expect(POINTER_PIPELINE).toContain('personas (action: get_pipeline)');
+    expect(POINTER_PIPELINE).toContain('personas_write (action: set_pipeline)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: claim)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: submit)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: reject)');
   });
 
   it('answers where to rebind persona accounts', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_PERSONA_ACCOUNTS);
-    expect(POINTER_PERSONA_ACCOUNTS).toContain('accounts (action: set_persona_publishing)');
+    expect(POINTER_PERSONA_ACCOUNTS).toContain('accounts_write (action: set_persona_publishing)');
   });
 
   it('answers where the persona photo and identity card live', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_IMAGES);
     expect(POINTER_IMAGES).toContain('persona_media');
-    expect(POINTER_IMAGES).toContain('personas (action: create or update)');
+    expect(POINTER_IMAGES).toContain('personas_write (action: create or update)');
   });
 
   it('answers where post status lives', () => {
@@ -166,13 +166,13 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
 
   it('answers the follow-up questions after a test', () => {
     expect(SERVER_INSTRUCTIONS).toContain(TESTING_FOLLOW_UPS);
-    expect(TESTING_FOLLOW_UPS).toContain('prompts (action: restore)');
+    expect(TESTING_FOLLOW_UPS).toContain('prompts_write (action: restore)');
   });
 
   it('points the persona tool at accounts for rebinding publishing accounts', async () => {
     const { tools } = await connect(transport);
     expect(tools.get('personas')?.description).toContain(POINTER_PERSONA_ACCOUNTS);
-    expect(tools.get('personas')?.description).toContain('accounts (action: set_persona_publishing)');
+    expect(tools.get('personas')?.description).toContain('accounts_write (action: set_persona_publishing)');
   });
 
   it('points persona_media at the photo pointer', async () => {
@@ -184,17 +184,19 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     const { tools } = await connect(transport);
     expect(tools.get('posts')?.description).toContain(POINTER_POSTS_SCHEDULES);
     expect(tools.get('schedules')?.description).toContain(POINTER_POSTS_SCHEDULES);
+    expect(tools.get('schedules_write')?.description).toContain(POINTER_POSTS_SCHEDULES);
   });
 
-  it('only references tool actions that exist in the pointer-bearing tool descriptions', async () => {
+  it('only references tool actions that exist, in every tool description and every field description', async () => {
     const { tools } = await connect(transport);
     let checked = 0;
-    for (const name of POINTER_DESCRIPTION_TOOLS) {
-      for (const { tool, action } of actionReferences(tools.get(name)?.description ?? '')) {
-        expect(actionsOf(tools.get(tool)), `${name}: ${tool} (action: ${action})`).toContain(action);
+    for (const [name, tool] of tools) {
+      for (const { tool: referenced, action } of actionReferences(`${tool.description ?? ''} ${JSON.stringify(tool.inputSchema)}`)) {
+        expect(tools.has(referenced), `${name} names a tool that is not registered: ${referenced}`).toBe(true);
+        expect(actionsOf(tools.get(referenced)), `${name}: ${referenced} (action: ${action})`).toContain(action);
         checked += 1;
       }
     }
-    expect(checked).toBeGreaterThan(0);
+    expect(checked).toBeGreaterThan(20);
   });
 });

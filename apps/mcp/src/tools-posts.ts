@@ -3,12 +3,16 @@ import type { PostEngineerClient } from './client.js';
 import { getLast24hMetrics, getPost, getPostMetrics, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
 import { ListPostsSchema } from './schedule-shapes.js';
 import {
+  METRICS_COVERAGE_DEFAULT,
   METRICS_FILTER_MAX_LENGTH,
   METRICS_NONE,
   METRICS_PROVIDERS,
+  METRICS_ROWS_DEFAULT,
+  METRICS_ROWS_MAX,
   METRICS_WINDOWS,
   YOUTUBE_VIDEO_ID,
 } from './limits.js';
+import { resolvePersonaRef } from './refs.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,33 +30,57 @@ export const GetPostSchema = z.object(GetPostShape);
 
 const metricsFilter = z.string().min(1).max(METRICS_FILTER_MAX_LENGTH);
 
+/** What the API takes: a persona id, or the sentinel for posts with no persona. */
+const queryPersona = metricsFilter
+  .refine((value) => value === METRICS_NONE || UUID.test(value), {
+    message: `persona must be a uuid or ${METRICS_NONE}`,
+  })
+  .optional();
+
+/** What the caller sends: a persona name or id (resolved to its id before the API is called), or the sentinel. */
+const personaRef = metricsFilter
+  .optional()
+  .describe(`Optional persona filter: a persona name or id (personas (action: list) shows both), or ${METRICS_NONE} for posts with no persona.`);
+
 export const GetPostMetricsShape = {
   window: z
     .enum(METRICS_WINDOWS)
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  persona: metricsFilter
-    .refine((value) => value === METRICS_NONE || UUID.test(value), {
-      message: `persona must be a uuid or ${METRICS_NONE}`,
-    })
-    .optional()
-    .describe(`Optional persona id filter (uuid from personas (action: list)), or ${METRICS_NONE} for posts with no persona.`),
+  postId: metricsFilter.optional().describe('Only this post (a slot id from posts list or get): its rows, live count and coverage items. Omit for every post.'),
+  persona: personaRef,
   account: metricsFilter
     .optional()
     .describe('Optional publishing account id filter (the account ids from accounts (action: list)).'),
   provider: z.enum(METRICS_PROVIDERS).optional().describe('Optional network filter.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(METRICS_ROWS_MAX)
+    .optional()
+    .describe(`How many rows to return, most recent first (default ${METRICS_ROWS_DEFAULT}, max ${METRICS_ROWS_MAX}). rowsTotal says how many matched.`),
 };
 
-export const GetPostMetricsSchema = z.object(GetPostMetricsShape);
+export const GetPostMetricsSchema = z.object({
+  window: GetPostMetricsShape.window,
+  persona: queryPersona,
+  account: GetPostMetricsShape.account,
+  provider: GetPostMetricsShape.provider,
+});
 
 export const GetLast24hMetricsShape = {
-  persona: GetPostMetricsShape.persona,
+  persona: personaRef,
   account: GetPostMetricsShape.account,
   provider: GetPostMetricsShape.provider,
 };
 
-export const GetLast24hMetricsSchema = z.object(GetLast24hMetricsShape);
+export const GetLast24hMetricsSchema = z.object({
+  persona: queryPersona,
+  account: GetPostMetricsShape.account,
+  provider: GetPostMetricsShape.provider,
+});
 
 export const GetYouTubeRetentionCurveShape = {
   account: metricsFilter.describe('The YouTube account id (channel id) the video was published on: accountId from insights (action: post_metrics) rows.'),
@@ -64,6 +92,60 @@ export const GetYouTubeRetentionCurveShape = {
 
 export const GetYouTubeRetentionCurveSchema = z.object(GetYouTubeRetentionCurveShape);
 
+type PersonaQuery = { persona?: string | undefined; account?: string | undefined; provider?: string | undefined };
+
+type ShapeArgs<TShape extends Record<string, z.ZodType>> = z.infer<z.ZodObject<TShape>>;
+export type GetPostMetricsArgs = ShapeArgs<typeof GetPostMetricsShape>;
+export type GetLast24hMetricsArgs = ShapeArgs<typeof GetLast24hMetricsShape>;
+
+type ResolvedQuery<TSchema extends z.ZodType> = { kind: 'ok'; value: z.infer<TSchema> } | { kind: 'response'; response: McpToolResponse };
+
+/** Turns the caller's persona filter into the id the API takes; a name that matches nothing is an error that names the fix. */
+async function resolveMetricsQuery<TSchema extends z.ZodType>(client: PostEngineerClient, schema: TSchema, args: PersonaQuery, verb: string): Promise<ResolvedQuery<TSchema>> {
+  let persona: string | undefined = args.persona;
+  if (persona !== undefined && persona !== METRICS_NONE && !UUID.test(persona)) {
+    const outcome = await resolvePersonaRef(client, persona);
+    if (outcome.kind === 'response') return outcome;
+    persona = outcome.value.id;
+  }
+  const parsed = schema.safeParse({ ...args, persona });
+  if (!parsed.success) {
+    const problems = parsed.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(input)'}: ${issue.message}`).join('; ');
+    return { kind: 'response', response: { content: [{ type: 'text', text: `Error ${verb}: ${problems}` }], isError: true } };
+  }
+  return { kind: 'ok', value: parsed.data };
+}
+
+interface PostMetricsView {
+  rows: Array<{ postId: string }>;
+  live: Array<{ postId: string }>;
+  coverage: Array<{ postId: string }>;
+}
+
+/**
+ * Keeps a metrics answer small enough to read: one post when a post id is given,
+ * and no more rows and coverage items than the caller asked for.
+ */
+export function presentPostMetrics<TResponse extends PostMetricsView>(
+  response: TResponse,
+  postId: string | undefined,
+  limit: number | undefined,
+  coverageLimit: number = METRICS_COVERAGE_DEFAULT,
+): TResponse & { rowsTotal: number; coverageTotal: number } {
+  const only = <TEntry extends { postId: string }>(entries: readonly TEntry[]): TEntry[] =>
+    postId === undefined ? [...entries] : entries.filter((entry) => entry.postId === postId);
+  const rows = only(response.rows);
+  const coverage = only(response.coverage);
+  return {
+    ...response,
+    rows: rows.slice(0, limit ?? METRICS_ROWS_DEFAULT),
+    rowsTotal: rows.length,
+    live: only(response.live),
+    coverage: coverage.slice(0, coverageLimit),
+    coverageTotal: coverage.length,
+  };
+}
+
 export async function handleGetPost(
   client: PostEngineerClient,
   args: z.infer<typeof GetPostSchema>,
@@ -73,9 +155,14 @@ export async function handleGetPost(
 
 export async function handleGetPostMetrics(
   client: PostEngineerClient,
-  args: z.infer<typeof GetPostMetricsSchema>,
+  args: GetPostMetricsArgs,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPostMetrics(client, args), 'getting post metrics');
+  const query = await resolveMetricsQuery(client, GetPostMetricsSchema, args, 'getting post metrics');
+  if (query.kind === 'response') return query.response;
+  return handleLibraryCall(
+    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId, args.limit),
+    'getting post metrics',
+  );
 }
 
 export async function handleGetYouTubeRetentionCurve(
@@ -100,7 +187,9 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
 
 export async function handleGetLast24hMetrics(
   client: PostEngineerClient,
-  args: z.infer<typeof GetLast24hMetricsSchema>,
+  args: GetLast24hMetricsArgs,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getLast24hMetrics(client, args), 'getting the last YouTube day metrics');
+  const query = await resolveMetricsQuery(client, GetLast24hMetricsSchema, args, 'getting the last YouTube day metrics');
+  if (query.kind === 'response') return query.response;
+  return handleLibraryCall(() => getLast24hMetrics(client, query.value), 'getting the last YouTube day metrics');
 }

@@ -54,6 +54,7 @@ import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 import { getErrorMessage, ApiError } from './errors.js';
 import { CreatePersonaSchema } from './persona-create.js';
 import { presentSlotDetail } from './slot-detail-present.js';
+import { jsonText } from './tools-call.js';
 export { CreatePersonaShape, CreatePersonaSchema } from './persona-create.js';
 
 export type { McpToolResponse } from './tools-call.js';
@@ -113,7 +114,7 @@ export async function handleGetSlot(
       content: [
         {
           type: 'text',
-          text: `${humanSummary}\n${JSON.stringify(presented, null, 2)}`,
+          text: `${humanSummary}\n${jsonText(presented)}`,
         },
       ],
     };

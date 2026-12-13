@@ -371,7 +371,11 @@ describe('signed-upload tools on both transports', () => {
         maxBytes: 8,
       };
     });
-    const server = createPostEngineerMcpServer(fakeClient(request), 'http');
+    const api = {
+      ...fakeClient(request),
+      listSocialAccounts: async () => ({ authenticated: true, refreshPending: false, accounts: [{ provider: 'instagram', recordId: 'rec-1', igUserId: 'ig-1', username: 'maria', connectedAt: 1700000000000, lastUsed: 1700000000000 }] }),
+    } as unknown as PostEngineerClient;
+    const server = createPostEngineerMcpServer(api, 'http');
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: 'test-client', version: '0.0.0' });
     await Promise.all([server.connect(serverTransport), client.connect(clientTransport)]);
@@ -380,7 +384,7 @@ describe('signed-upload tools on both transports', () => {
       const completed = await client.callTool({ name: 'publish_video', arguments: { action: 'complete_upload', uploadId: 'up-1' } });
       const published = await client.callTool({
         name: 'publish_video',
-        arguments: { action: 'publish_upload', provider: 'instagram', personaId: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accountIds: ['ig-1'], caption: 'hi' },
+        arguments: { action: 'publish_upload', provider: 'instagram', persona: PERSONA_ID, firstComment: 'First!', uploadId: 'up-1', accounts: ['ig-1'], caption: 'hi' },
       });
       expect(created.isError).toBeFalsy();
       expect(completed.isError).toBeFalsy();

@@ -67,7 +67,7 @@ export const DeleteSlotShape = {
     .string()
     .min(1, 'slotId is required')
     .describe(
-      'The slot ID to delete. Only ready or failed slots can be deleted; published or mid-flight slots are rejected. The schedule\'s last slot cannot be deleted — delete the whole schedule with schedules (action: cancel) instead.',
+      'The slot ID to delete. Only ready or failed slots can be deleted; published or mid-flight slots are rejected. The schedule\'s last slot cannot be deleted — delete the whole schedule with schedules_write (action: cancel) instead.',
     ),
 };
 

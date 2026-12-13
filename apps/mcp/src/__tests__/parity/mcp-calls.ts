@@ -96,9 +96,10 @@ function unitOf(node: ts.Node): Unit {
   return unit;
 }
 
-function actionHandlers(callback: ts.Expression): Array<{ action: string; node: ts.Node }> | null {
-  if (!ts.isCallExpression(callback) || !ts.isIdentifier(callback.expression) || callback.expression.text !== 'byAction') return null;
-  const map = callback.arguments[0];
+/** The handler map of a tool: the first argument of a byAction(…) call, or the object literal itself. */
+function actionHandlers(handlers: ts.Expression): Array<{ action: string; node: ts.Node }> | null {
+  let map: ts.Expression | undefined = handlers;
+  if (ts.isCallExpression(handlers) && ts.isIdentifier(handlers.expression) && handlers.expression.text === 'byAction') map = handlers.arguments[0];
   if (map === undefined || !ts.isObjectLiteralExpression(map)) return null;
   const actions: Array<{ action: string; node: ts.Node }> = [];
   for (const prop of map.properties) {
@@ -109,6 +110,37 @@ function actionHandlers(callback: ts.Expression): Array<{ action: string; node: 
     else if (ts.isMethodDeclaration(prop) && prop.body !== undefined) actions.push({ action: name, node: prop.body });
   }
   return actions;
+}
+
+interface ToolRegistration {
+  tool: string;
+  handlers: ts.Expression;
+}
+
+/** server.tool(name, …, handlers) or registerActionTool(server, name, description, specs, annotations, handlers, …). */
+function toolRegistrationOf(node: ts.Node): ToolRegistration | null {
+  if (!ts.isCallExpression(node)) return null;
+  if (
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'tool' &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === 'server' &&
+    node.arguments.length > 0
+  ) {
+    const tool = staticText(node.arguments[0]);
+    return tool === null ? null : { tool, handlers: node.arguments[node.arguments.length - 1] };
+  }
+  if (
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'registerActionTool' &&
+    node.arguments.length >= 6 &&
+    ts.isIdentifier(node.arguments[0]) &&
+    node.arguments[0].text === 'server'
+  ) {
+    const tool = staticText(node.arguments[1]);
+    return tool === null ? null : { tool, handlers: node.arguments[5] };
+  }
+  return null;
 }
 
 export function buildMcpCallGraph(files: ReadonlyArray<{ file: string; text: string }>): McpCallGraph {
@@ -135,21 +167,11 @@ export function buildMcpCallGraph(files: ReadonlyArray<{ file: string; text: str
       } else if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name) && node.body !== undefined) {
         add(methods, node.name.text, node.body);
       }
-      if (
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'tool' &&
-        ts.isIdentifier(node.expression.expression) &&
-        node.expression.expression.text === 'server' &&
-        node.arguments.length > 0
-      ) {
-        const tool = staticText(node.arguments[0]);
-        if (tool === null) return;
-        const callback = node.arguments[node.arguments.length - 1];
-        const actions = actionHandlers(callback);
-        if (actions === null) registrations.push({ tool, node: callback });
-        else actionRegistrations.push({ tool, actions });
-      }
+      const registration = toolRegistrationOf(node);
+      if (registration === null) return;
+      const actions = actionHandlers(registration.handlers);
+      if (actions === null) registrations.push({ tool: registration.tool, node: registration.handlers });
+      else actionRegistrations.push({ tool: registration.tool, actions });
     });
   }
 

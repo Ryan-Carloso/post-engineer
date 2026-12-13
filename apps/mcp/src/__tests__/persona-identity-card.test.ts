@@ -113,7 +113,7 @@ describe('persona_media get_card and render_prompt registration', () => {
 
   it('offers identityCard on personas create and update', async () => {
     const { tools } = setup({});
-    const personas = (await tools()).find((tool) => tool.name === 'personas');
+    const personas = (await tools()).find((tool) => tool.name === 'personas_write');
     expect(JSON.stringify(personas?.inputSchema)).toContain('identityCard');
   });
 
@@ -121,7 +121,7 @@ describe('persona_media get_card and render_prompt registration', () => {
     const { tools } = setup({}, 'http');
     const all = await tools();
     expect(JSON.stringify(all.find((tool) => tool.name === 'persona_media')?.inputSchema)).toContain('render_prompt');
-    expect(JSON.stringify(all.find((tool) => tool.name === 'personas')?.inputSchema)).toContain('identityCard');
+    expect(JSON.stringify(all.find((tool) => tool.name === 'personas_write')?.inputSchema)).toContain('identityCard');
   });
 });
 
@@ -279,7 +279,7 @@ describe('the identity-card client calls', () => {
 describe('identityCard on personas create and update', () => {
   it('sends the card as a JSON string in the multipart update', async () => {
     const { call, seen } = setup({ 'PATCH /api/persona': { success: true } });
-    const result = await call('personas', { action: 'update', persona: MARIA, identityCard: CARD });
+    const result = await call('personas_write', { action: 'update', persona: MARIA, identityCard: CARD });
     expect(result.isError).toBe(false);
     expect(seen[0].method).toBe('PATCH');
     expect(seen[0].path).toBe(`/api/persona?personaId=${MARIA}`);
@@ -288,35 +288,35 @@ describe('identityCard on personas create and update', () => {
 
   it('sends a v2 card with a style as a JSON string in the multipart update', async () => {
     const { call, seen } = setup({ 'PATCH /api/persona': { success: true } });
-    const result = await call('personas', { action: 'update', persona: MARIA, identityCard: CARD_V2 });
+    const result = await call('personas_write', { action: 'update', persona: MARIA, identityCard: CARD_V2 });
     expect(result.isError).toBe(false);
     expect(JSON.parse(seen[0].form?.identityCard ?? 'null')).toEqual(CARD_V2);
   });
 
   it('sends a v3 description card as a JSON string in the multipart update', async () => {
     const { call, seen } = setup({ 'PATCH /api/persona': { success: true } });
-    const result = await call('personas', { action: 'update', persona: MARIA, identityCard: CARD_V3 });
+    const result = await call('personas_write', { action: 'update', persona: MARIA, identityCard: CARD_V3 });
     expect(result.isError).toBe(false);
     expect(JSON.parse(seen[0].form?.identityCard ?? 'null')).toEqual(CARD_V3);
   });
 
   it('refuses a v2 card without a style or an outfit before any request', async () => {
     const { call, seen } = setup({ 'PATCH /api/persona': { success: true } });
-    const result = await call('personas', { action: 'update', persona: MARIA, identityCard: { ...CARD_V2, defaults: {} } });
+    const result = await call('personas_write', { action: 'update', persona: MARIA, identityCard: { ...CARD_V2, defaults: {} } });
     expect(result.isError).toBe(true);
     expect(seen).toHaveLength(0);
   });
 
   it('sends the JSON literal null to remove the card', async () => {
     const { call, seen } = setup({ 'PATCH /api/persona': { success: true } });
-    const result = await call('personas', { action: 'update', persona: MARIA, identityCard: null });
+    const result = await call('personas_write', { action: 'update', persona: MARIA, identityCard: null });
     expect(result.isError).toBe(false);
     expect(seen[0].form?.identityCard).toBe('null');
   });
 
   it('sends no card field when the update leaves it out', async () => {
     const { call, seen } = setup({ 'PATCH /api/persona': { success: true } });
-    await call('personas', { action: 'update', persona: MARIA, niche: 'travel' });
+    await call('personas_write', { action: 'update', persona: MARIA, name: 'Maria Renamed' });
     expect(seen[0].form).toBeDefined();
     expect(seen[0].form).not.toHaveProperty('identityCard');
   });

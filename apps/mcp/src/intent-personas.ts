@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { actionDescription, actionShape, byAction, offeredSpecs, type ActionOptions } from './action-tool.js';
+import { actionDescription, movedTo, offeredSpecs, registerActionTool, type ActionOptions } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import { getPersonaPublishingAccounts } from './client-publishing-accounts.js';
 import { MalformedContractResponseError } from './contract-response.js';
@@ -22,30 +22,25 @@ const DeleteFields = {
   confirmToken: z.string().min(1).optional().describe('Omit it first: the call only previews what would be removed and returns a token. Send that token to delete.'),
 };
 
-const PERSONAS_SPECS = {
+const PERSONAS_READ_SPECS = {
   list: {},
   get: { persona: PERSONA_REF },
+  get_pipeline: { persona: PERSONA_REF },
+};
+
+const PERSONAS_WRITE_SPECS = {
   create: CreatePersonaShape,
   update: personaRefShape(UpdatePersonaShape),
   delete: DeleteFields,
-  get_pipeline: { persona: PERSONA_REF },
   set_pipeline: {
     persona: PERSONA_REF,
-    nodes: z.array(PipelineNodeSchema).min(1),
-    edges: z.array(PipelineEdgeSchema),
+    nodes: z.array(PipelineNodeSchema).min(1).describe('The pipeline nodes; the first is the start node.'),
+    edges: z.array(PipelineEdgeSchema).describe('How the nodes connect, as from/to pairs.'),
   },
 };
 
-function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_SPECS> {
+function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_WRITE_SPECS> {
   return remote ? { variants: { create: CreatePersonaRemoteShape, update: personaRefShape(UpdatePersonaRemoteShape) } } : {};
-}
-
-function personasDescription(remote: boolean): string {
-  const photo = remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)';
-  return actionDescription(
-    `Manage your personas (a named group of publishing accounts with an optional photo and identity card). list: names and ids. get: one persona with its bound publishing accounts. create: at least one publishing account (accounts) is REQUIRED; ${photo}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media get_card and render_prompt). delete: preview first, then confirm with the token. get_pipeline: the persona's pipeline graph (the default template when none is saved) and how many items are ready or claimed at each node. set_pipeline: replace the graph; a new version is stored and items already in flight keep the version they started on. ${POINTER_PERSONA_ACCOUNTS}`,
-    offeredSpecs(PERSONAS_SPECS, personasOptions(remote)),
-  );
 }
 
 async function getPersona(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
@@ -65,28 +60,42 @@ async function getPersona(client: PostEngineerClient, args: { personaId: string 
 
 export function registerPersonaTools(server: McpServer, client: PostEngineerClient, session: RecipeSession, remote: boolean): void {
   const options = personasOptions(remote);
-  server.tool(
+  registerActionTool(
+    server,
     'personas',
-    personasDescription(remote),
-    actionShape(offeredSpecs(PERSONAS_SPECS, options)),
-    titled(DESTRUCTIVE, 'List and manage personas'),
-    byAction(
-      {
-        list: withRecipeNudge(session, 'personas_list', async () => handleListPersonas(client)),
-        get: (args) => withPersona(client, args, (resolved) => getPersona(client, resolved)),
-        create: withRecipeNudge(session, 'personas_create', async (args) => handleCreatePersona(client, remote ? CreatePersonaRemoteSchema.parse(args) : CreatePersonaSchema.parse(args))),
-        update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
-        delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
-        get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(() => readPersonaPipeline(client, resolved.personaId), 'reading persona pipeline')),
-        set_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
-          () => writePersonaPipeline(client, resolved.personaId, { nodes: resolved.nodes, edges: resolved.edges }),
-          'saving persona pipeline',
-        )),
-      },
-      PERSONAS_SPECS,
-      'personas',
-      options,
+    actionDescription(
+      `Your personas (a named group of publishing accounts with an optional photo and identity card), read-only. list: names and ids. get: one persona with its bound publishing accounts. get_pipeline: the persona's pipeline graph (the default template when none is saved) and how many items are ready or claimed at each node. To create, change or delete a persona, or to replace its pipeline graph, use personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
+      PERSONAS_READ_SPECS,
     ),
+    PERSONAS_READ_SPECS,
+    titled(READ_ONLY, 'Read personas'),
+    {
+      list: withRecipeNudge(session, 'personas_list', async () => handleListPersonas(client)),
+      get: (args) => withPersona(client, args, (resolved) => getPersona(client, resolved)),
+      get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(() => readPersonaPipeline(client, resolved.personaId), 'reading persona pipeline')),
+    },
+    { movedActions: movedTo('personas_write', PERSONAS_WRITE_SPECS) },
+  );
+
+  registerActionTool(
+    server,
+    'personas_write',
+    actionDescription(
+      `Create and change your personas. create: at least one publishing account is REQUIRED; ${remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)'}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media (action: get_card and render_prompt)). delete: preview first, then confirm with the token. set_pipeline: replace the graph; a new version is stored and items already in flight keep the version they started on. To read personas, use personas (action: list or get). ${POINTER_PERSONA_ACCOUNTS}`,
+      offeredSpecs(PERSONAS_WRITE_SPECS, options),
+    ),
+    PERSONAS_WRITE_SPECS,
+    titled(DESTRUCTIVE, 'Create and manage personas'),
+    {
+      create: withRecipeNudge(session, 'personas_create', async (args) => handleCreatePersona(client, remote ? CreatePersonaRemoteSchema.parse(args) : CreatePersonaSchema.parse(args))),
+      update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
+      delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
+      set_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
+        () => writePersonaPipeline(client, resolved.personaId, { nodes: resolved.nodes, edges: resolved.edges }),
+        'saving persona pipeline',
+      )),
+    },
+    { ...options, movedActions: movedTo('personas', PERSONAS_READ_SPECS) },
   );
 }
 
@@ -96,21 +105,18 @@ const MEDIA_SPECS = {
 };
 
 export function registerPersonaMediaTools(server: McpServer, client: PostEngineerClient): void {
-  server.tool(
+  registerActionTool(
+    server,
     'persona_media',
     actionDescription(
-      `A persona's identity card. get_card: the persona's identity card (set with personas update identityCard), or null. render_prompt: renders a deterministic image-edit prompt from the card plus a scene (style, outfit, pose, setting, lighting, framing) and returns { prompt, suggestedDescription }; it is advice for YOUR image tool, nothing is generated or stored. The card describes a real person's physical traits: nude or sexualised clothing is rejected, and the server cannot police what your image tool makes. ${POINTER_IMAGES}`,
+      `A persona's identity card, read-only. get_card: the persona's identity card (set with personas_write (action: update) identityCard), or null. render_prompt: renders a deterministic image-edit prompt from the card plus a scene (style, outfit, pose, setting, lighting, framing) and returns { prompt, suggestedDescription }; it is advice for YOUR image tool, nothing is generated or stored. The card describes a real person's physical traits: nude or sexualised clothing is rejected, and the server cannot police what your image tool makes. ${POINTER_IMAGES}`,
       MEDIA_SPECS,
     ),
-    actionShape(MEDIA_SPECS),
+    MEDIA_SPECS,
     titled(READ_ONLY, 'List and manage persona media'),
-    byAction(
-      {
-        get_card: (args) => withPersona(client, args, (resolved) => handleGetPersonaCard(client, resolved)),
-        render_prompt: (args) => withPersona(client, args, (resolved) => handleRenderPersonaPrompt(client, resolved)),
-      },
-      MEDIA_SPECS,
-      'persona_media',
-    ),
+    {
+      get_card: (args) => withPersona(client, args, (resolved) => handleGetPersonaCard(client, resolved)),
+      render_prompt: (args) => withPersona(client, args, (resolved) => handleRenderPersonaPrompt(client, resolved)),
+    },
   );
 }

@@ -453,7 +453,7 @@ describe('publish_existing tool handler', () => {
       throw new Error('boom');
     });
     const plainText = textOf(await handlePublishExisting(plain.client, args()));
-    expect(plainText).toBe('Error publishing existing media: boom');
+    expect(plainText).toMatch(/^Error publishing existing media: boom\. Retry with idempotencyKey "[0-9a-f-]{36}" to get the original result instead of publishing again\.$/);
   });
 
   it('reports schema problems by field without calling the API', async () => {

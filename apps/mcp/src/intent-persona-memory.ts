@@ -1,6 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
-import { actionDescription, actionShape, byAction } from './action-tool.js';
+import { actionDescription, movedTo, registerActionTool } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import {
   addPersonaMemory,
@@ -22,10 +22,10 @@ import {
   type PersonaMemoryKind,
 } from './contracts/persona-memory.js';
 import { personaRefShape, withPersona } from './refs.js';
-import { DESTRUCTIVE, titled } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
-const MEMORY_ID = z.string().min(1, 'id is required').describe('The memory id (from persona_memory list, add or context).');
+const MEMORY_ID = z.string().min(1, 'id is required').describe('The memory id (from persona_memory (action: list), persona_memory_write (action: add) or persona_memory (action: context)).');
 const KIND = PersonaMemoryKindSchema.describe(
   'learning: something the results taught (what worked or failed). decision: a choice the user made that every agent must follow. note: anything else worth remembering.',
 );
@@ -34,12 +34,15 @@ const CONTENT = PersonaMemoryContentSchema.describe(
 );
 const PINNED = z.boolean().describe('Pinned memories always come first in context and list.');
 
-const MEMORY_SPECS = {
+const MEMORY_READ_SPECS = {
   context: personaRefShape({}),
   list: personaRefShape({
     kind: KIND.optional(),
     limit: z.number().int().min(1).max(PERSONA_MEMORY_LIST_MAX_LIMIT).optional().describe('How many memories to return (default 50).'),
   }),
+};
+
+const MEMORY_WRITE_SPECS = {
   add: personaRefShape({
     kind: KIND,
     content: CONTENT,
@@ -52,53 +55,70 @@ const MEMORY_SPECS = {
   delete: { id: MEMORY_ID },
 };
 
-const DESCRIPTION = `Shared memory of a persona, the same for every agent and for the person in the web app. Call context first, before you write a script, caption or prompt for the persona: it returns the persona bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with their views, likes and comments, so you do not repeat a topic and you follow what worked. After a run, add one memory per new thing learned or decided (check list first so you do not add a duplicate; update the old memory instead). Keep each memory to one fact. A persona keeps at most ${PERSONA_MEMORY_MAX_PER_PERSONA} memories: delete or merge stale ones. The voice itself (tone, values, what to avoid) belongs in persona_bible, not here.`;
+const MEMORY_GUIDE =
+  `The voice itself (tone, values, what to avoid) belongs in persona_bible, not here. ` +
+  `A persona keeps at most ${PERSONA_MEMORY_MAX_PER_PERSONA} memories: delete or merge stale ones with persona_memory_write (action: delete or update).`;
 
 export function registerPersonaMemoryTools(server: McpServer, client: PostEngineerClient): void {
-  server.tool(
+  registerActionTool(
+    server,
     'persona_memory',
-    actionDescription(DESCRIPTION, MEMORY_SPECS),
-    actionShape(MEMORY_SPECS),
-    titled(DESTRUCTIVE, 'Read and manage persona memory'),
-    byAction(
-      {
-        context: (args) =>
-          withPersona(client, args, (resolved) =>
-            handleLibraryCall(() => getPersonaContext(client, resolved.personaId), 'getting persona context'),
-          ),
-        list: (args) =>
-          withPersona(client, args, (resolved: { personaId: string; kind?: PersonaMemoryKind; limit?: number }) =>
-            handleLibraryCall(
-              () => listPersonaMemories(client, resolved.personaId, { kind: resolved.kind, limit: resolved.limit }),
-              'listing persona memories',
-            ),
-          ),
-        add: (args) =>
-          withPersona(
-            client,
-            args,
-            (resolved: { personaId: string; kind: PersonaMemoryKind; content: string; source?: string; pinned?: boolean }) =>
-              handleLibraryCall(
-                () =>
-                  addPersonaMemory(client, {
-                    personaId: resolved.personaId,
-                    kind: resolved.kind,
-                    content: resolved.content,
-                    source: resolved.source ?? 'agent',
-                    ...(resolved.pinned === undefined ? {} : { pinned: resolved.pinned }),
-                  }),
-                'adding persona memory',
-              ),
-          ),
-        update: (args: { id: string; kind?: PersonaMemoryKind; content?: string; pinned?: boolean }): Promise<McpToolResponse> => {
-          const { id, ...changes } = args;
-          return handleLibraryCall(() => updatePersonaMemory(client, id, changes), 'updating persona memory');
-        },
-        delete: (args: { id: string }): Promise<McpToolResponse> =>
-          handleLibraryCall(() => deletePersonaMemory(client, args.id), 'deleting persona memory'),
-      },
-      MEMORY_SPECS,
-      'persona_memory',
+    actionDescription(
+      `Shared memory of a persona, read-only: the same memories for every agent and for the person in the web app. Call context first, before you write a script, caption or prompt for the persona: it returns the persona bible, the ${PERSONA_CONTEXT_MEMORY_LIMIT} newest memories (pinned first) and the ${PERSONA_CONTEXT_POST_LIMIT} most recent posts with their views, likes and comments, so you do not repeat a topic and you follow what worked. list: the memories, optionally of one kind. To add a memory, use persona_memory_write; check list first so you do not add a duplicate. ${MEMORY_GUIDE}`,
+      MEMORY_READ_SPECS,
     ),
+    MEMORY_READ_SPECS,
+    titled(READ_ONLY, 'Read persona memory'),
+    {
+      context: (args) =>
+        withPersona(client, args, (resolved) =>
+          handleLibraryCall(() => getPersonaContext(client, resolved.personaId), 'getting persona context'),
+        ),
+      list: (args) =>
+        withPersona(client, args, (resolved: { personaId: string; kind?: PersonaMemoryKind; limit?: number }) =>
+          handleLibraryCall(
+            () => listPersonaMemories(client, resolved.personaId, { kind: resolved.kind, limit: resolved.limit }),
+            'listing persona memories',
+          ),
+        ),
+    },
+    { movedActions: movedTo('persona_memory_write', MEMORY_WRITE_SPECS) },
+  );
+
+  registerActionTool(
+    server,
+    'persona_memory_write',
+    actionDescription(
+      `Add, change and delete the shared memory of a persona. After a run, add one memory per new thing learned or decided, and keep each memory to one fact. To change an old memory, update it instead of adding a copy. To read the memory, use persona_memory (action: context or list). ${MEMORY_GUIDE}`,
+      MEMORY_WRITE_SPECS,
+    ),
+    MEMORY_WRITE_SPECS,
+    titled(DESTRUCTIVE, 'Manage persona memory'),
+    {
+      add: (args) =>
+        withPersona(
+          client,
+          args,
+          (resolved: { personaId: string; kind: PersonaMemoryKind; content: string; source?: string; pinned?: boolean }) =>
+            handleLibraryCall(
+              () =>
+                addPersonaMemory(client, {
+                  personaId: resolved.personaId,
+                  kind: resolved.kind,
+                  content: resolved.content,
+                  source: resolved.source ?? 'agent',
+                  ...(resolved.pinned === undefined ? {} : { pinned: resolved.pinned }),
+                }),
+              'adding persona memory',
+            ),
+        ),
+      update: (args: { id: string; kind?: PersonaMemoryKind; content?: string; pinned?: boolean }): Promise<McpToolResponse> => {
+        const { id, ...changes } = args;
+        return handleLibraryCall(() => updatePersonaMemory(client, id, changes), 'updating persona memory');
+      },
+      delete: (args: { id: string }): Promise<McpToolResponse> =>
+        handleLibraryCall(() => deletePersonaMemory(client, args.id), 'deleting persona memory'),
+    },
+    { movedActions: movedTo('persona_memory', MEMORY_READ_SPECS) },
   );
 }

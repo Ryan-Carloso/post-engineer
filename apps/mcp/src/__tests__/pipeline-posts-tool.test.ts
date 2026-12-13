@@ -31,7 +31,7 @@ describe('pipeline_posts update_status thumbnail', () => {
     const mcp = await connect({ updatePipelineStatus } as unknown as PostEngineerClient);
     try {
       const called = await mcp.callTool({
-        name: 'pipeline_posts',
+        name: 'pipeline_posts_write',
         arguments: { action: 'update_status', postId: POST_ID, status: 'video_awaiting_approval', uploadId: UPLOAD_ID, thumbnailUploadId: THUMBNAIL_ID },
       });
       expect(called.isError).toBeFalsy();
@@ -49,7 +49,7 @@ describe('pipeline_posts update_status thumbnail', () => {
     const mcp = await connect({ updatePipelineStatus } as unknown as PostEngineerClient);
     try {
       const called = await mcp.callTool({
-        name: 'pipeline_posts',
+        name: 'pipeline_posts_write',
         arguments: { action: 'update_status', postId: POST_ID, status: 'video_awaiting_approval', uploadId: UPLOAD_ID, thumbnailUploadId: 'cover.png' },
       });
       expect(called.isError).toBe(true);

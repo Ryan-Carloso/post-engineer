@@ -15,9 +15,34 @@ vi.mock('../analytics.js', () => ({
   },
 }));
 
-const READ_ONLY_TOOLS = ['posts', 'experiments', 'persona_media', 'insights'];
+const READ_ONLY_TOOLS = [
+  'posts',
+  'insights',
+  'experiments',
+  'persona_media',
+  'personas',
+  'persona_bible',
+  'persona_memory',
+  'accounts',
+  'tool_config',
+  'schedules',
+  'scripts',
+  'pipeline_posts',
+  'prompts',
+];
 
-const DESTRUCTIVE_TOOLS = ['personas', 'persona_bible', 'persona_memory', 'accounts', 'schedules', 'publish_video', 'tool_config', 'prompts', 'scripts', 'pipeline_posts'];
+const DESTRUCTIVE_TOOLS = [
+  'personas_write',
+  'persona_bible_write',
+  'persona_memory_write',
+  'accounts_write',
+  'schedules_write',
+  'tool_config_write',
+  'scripts_write',
+  'pipeline_posts_write',
+  'prompts_write',
+  'publish_video',
+];
 
 describe('tool annotations over HTTP tools/list', () => {
   it('carries readOnly/destructive/openWorld hints for every tool', async () => {
@@ -67,7 +92,8 @@ describe('tool annotations over HTTP tools/list', () => {
       const { tools } = await client.listTools();
       const byName = new Map(tools.map((t) => [t.name, t.annotations]));
       expect(byName.get('publish_video')).toMatchObject({ readOnlyHint: false, destructiveHint: true });
-      expect(byName.get('personas')).toMatchObject({ readOnlyHint: false, destructiveHint: true });
+      expect(byName.get('personas')).toMatchObject({ readOnlyHint: true, destructiveHint: false });
+      expect(byName.get('personas_write')).toMatchObject({ readOnlyHint: false, destructiveHint: true });
       expect(byName.get('persona_media')).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     } finally {
       await client.close();

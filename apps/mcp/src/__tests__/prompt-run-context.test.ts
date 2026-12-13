@@ -64,7 +64,7 @@ describe('prompts get run context', () => {
       })),
     });
     const result = await handleGetPrompt(client, { slug: 'daily-news', persona: 'Maria' });
-    expect(textOf(result)).toContain('"ambiguous": true');
+    expect(textOf(result)).toContain('"ambiguous":true');
     expect(textOf(result)).toContain('More than one persona matches');
     expect(textOf(result)).toContain('cooking');
     expect(textOf(result)).toContain('travel');

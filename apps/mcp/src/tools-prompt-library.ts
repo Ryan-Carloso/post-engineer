@@ -93,7 +93,7 @@ export const LinkPromptPersonasShape = {
 };
 
 function invalid(action: string, message: string): McpToolResponse {
-  return { content: [{ type: 'text', text: `Error in prompts · ${action}: ${message}` }], isError: true };
+  return { content: [{ type: 'text', text: `Error in prompts_write · ${action}: ${message}` }], isError: true };
 }
 
 export async function handleCreatePrompt(
@@ -142,19 +142,6 @@ export async function handleRestorePrompt(
     (result) => (result.restored ? `Prompt restored as version ${result.prompt.version}` : 'Already the current text; nothing changed'),
   );
 }
-
-export const PROMPT_WRITE_SPECS = {
-  create: CreatePromptShape,
-  update: UpdatePromptShape,
-  delete: DeletePromptShape,
-  versions: VersionsPromptShape,
-  restore: RestorePromptShape,
-  personas: PromptPersonasShape,
-  link_personas: LinkPromptPersonasShape,
-};
-
-export const PromptWriteDescription =
-  'list and get read prompts; create, update, delete and restore write your own; versions only reads your own history. A prompt slug cannot change after creation. Prompts are private by default and only the owner can change one. Set visibility public so anyone can read a prompt, private to keep it to this account. Unverified community prompts carry a notice, verified ones do not. versions lists the saved texts of your own prompt, newest first, with a short preview and the currentVersion (pass version to read one in full). restore makes an old version the current text by writing it as a new version: pass the currentVersion from versions as expectedCurrentVersion, and the restore is refused if the prompt changed since. Experiment results count the new version separately from the old one, even with the same text. personas lists which of your personas use a prompt and which do not; link_personas replaces that set with persona names or ids, and an empty list unlinks every persona. Only the prompt owner can read or change the list, and a public prompt never shows who uses it.';
 
 export async function handlePromptPersonas(
   client: PostEngineerClient,

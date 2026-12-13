@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_MB } from './limits.js';
-import { PublishVideoDirectShape, requireFirstCommentForProvider } from './publish-direct-shape.js';
+import { PublishAccountIdsSchema, PublishPersonaIdSchema, PublishVideoDirectShape, requireFirstCommentForProvider } from './publish-direct-shape.js';
 import { MAX_IMAGE_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from './contracts/videos.js';
 
 export const CreateVideoUploadShape = {
@@ -27,13 +27,13 @@ export const CompleteVideoUploadShape = {
 export const CompleteVideoUploadSchema = z.object(CompleteVideoUploadShape).strict();
 
 export const PublishUploadedVideoShape = {
-  personaId: PublishVideoDirectShape.personaId,
+  persona: PublishVideoDirectShape.persona,
   provider: PublishVideoDirectShape.provider,
   uploadId: z
     .string()
     .min(1, 'uploadId is required')
     .describe('The uploadId of a completed signed upload (publish_video (action: create_upload) + publish_video (action: complete_upload)). Single-use: one publish consumes it.'),
-  accountIds: PublishVideoDirectShape.accountIds,
+  accounts: PublishVideoDirectShape.accounts,
   title: PublishVideoDirectShape.title,
   description: PublishVideoDirectShape.description,
   tags: PublishVideoDirectShape.tags,
@@ -43,4 +43,18 @@ export const PublishUploadedVideoShape = {
   firstComment: PublishVideoDirectShape.firstComment,
 };
 
-export const PublishUploadedVideoSchema = z.object(PublishUploadedVideoShape).strict().superRefine(requireFirstCommentForProvider);
+const PublishUploadedVideoFields = {
+  personaId: PublishPersonaIdSchema,
+  provider: PublishUploadedVideoShape.provider,
+  uploadId: PublishUploadedVideoShape.uploadId,
+  accountIds: PublishAccountIdsSchema,
+  title: PublishUploadedVideoShape.title,
+  description: PublishUploadedVideoShape.description,
+  tags: PublishUploadedVideoShape.tags,
+  privacyStatus: PublishUploadedVideoShape.privacyStatus,
+  caption: PublishUploadedVideoShape.caption,
+  boardId: PublishUploadedVideoShape.boardId,
+  firstComment: PublishUploadedVideoShape.firstComment,
+};
+
+export const PublishUploadedVideoSchema = z.object(PublishUploadedVideoFields).strict().superRefine(requireFirstCommentForProvider);

@@ -55,7 +55,8 @@ function setup(routes: Record<string, unknown>): {
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
       try {
-        const result = await client.callTool({ name: 'prompts', arguments: args });
+        const write = typeof args.action === 'string' && ['create', 'update', 'delete', 'restore', 'link_personas'].includes(args.action);
+        const result = await client.callTool({ name: write ? 'prompts_write' : 'prompts', arguments: args });
         const content = result.content as Array<{ type: string; text?: string }>;
         return { isError: result.isError === true, text: content.map((part) => part.text ?? '').join('\n') };
       } finally {
@@ -134,7 +135,7 @@ describe('prompts write actions', () => {
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);
     try {
-      const result = await client.callTool({ name: 'prompts', arguments: { action: 'update', slug: 'my-prompt', visibility: 'public' } });
+      const result = await client.callTool({ name: 'prompts_write', arguments: { action: 'update', slug: 'my-prompt', visibility: 'public' } });
       expect(result.isError).toBe(true);
       expect(JSON.stringify(result.content)).toContain('Another public prompt already uses this prompt address.');
     } finally {
@@ -163,8 +164,8 @@ describe('prompts write actions', () => {
       const result = await call({ action: 'versions', slug: 'my-prompt' });
       expect(result.isError).toBe(false);
       expect(seen).toEqual([{ method: 'GET', path: '/api/prompts/my-prompt/versions', body: undefined }]);
-      expect(result.text).toContain('"currentVersion": 3');
-      expect(result.text).toContain('"nextCursor": 2');
+      expect(result.text).toContain('"currentVersion":3');
+      expect(result.text).toContain('"nextCursor":2');
     });
 
     it('sends limit and before as query parameters', async () => {
@@ -275,7 +276,7 @@ describe('prompts write actions', () => {
       await Promise.all([server.connect(b), client.connect(a)]);
       try {
         const result = await client.callTool({
-          name: 'prompts',
+          name: 'prompts_write',
           arguments: { action: 'restore', slug: 'my-prompt', version: 1, expectedCurrentVersion: 2 },
         });
         expect(result.isError).toBe(true);
@@ -290,7 +291,7 @@ describe('prompts write actions', () => {
   });
 
   describe('merged tool surface', () => {
-    async function listPromptsTool(): Promise<{ description: string; properties: Record<string, { description?: string; pattern?: string; maxLength?: number }> }> {
+    async function listPromptsTool(name = 'prompts'): Promise<{ description: string; properties: Record<string, { description?: string; pattern?: string; maxLength?: number }> }> {
       const api = new PostEngineerClient({ apiKey: 'pe_test', baseUrl: BASE });
       const server = createPostEngineerMcpServer(api, 'stdio');
       const [a, b] = InMemoryTransport.createLinkedPair();
@@ -298,8 +299,8 @@ describe('prompts write actions', () => {
       await Promise.all([server.connect(b), client.connect(a)]);
       try {
         const { tools } = await client.listTools();
-        const tool = tools.find((candidate) => candidate.name === 'prompts');
-        if (tool === undefined) throw new Error('prompts tool is not registered');
+        const tool = tools.find((candidate) => candidate.name === name);
+        if (tool === undefined) throw new Error(`${name} tool is not registered`);
         const properties = tool.inputSchema.properties as Record<string, { description?: string; pattern?: string; maxLength?: number }>;
         return { description: tool.description ?? '', properties };
       } finally {
@@ -308,22 +309,31 @@ describe('prompts write actions', () => {
     }
 
     it('advertises the loose get slug schema shared by every action', async () => {
-      const { properties } = await listPromptsTool();
-      expect(properties.slug?.pattern).toBeUndefined();
-      expect(properties.slug?.maxLength).toBeUndefined();
+      const read = await listPromptsTool('prompts');
+      expect(read.properties.slug?.pattern).toBeUndefined();
+      expect(read.properties.slug?.maxLength).toBeUndefined();
+      const write = await listPromptsTool('prompts_write');
+      expect(write.properties.slug?.pattern).toBeDefined();
+      expect(write.properties.slug?.maxLength).toBe(64);
     });
 
     it('advertises a slug description that fits reads as well as writes', async () => {
-      const { description, properties } = await listPromptsTool();
-      expect(properties.slug?.description).toBe('Prompt slug: lowercase letters, digits, hyphens.');
-      expect(description).toContain('A prompt slug cannot change after creation.');
+      const read = await listPromptsTool('prompts');
+      const write = await listPromptsTool('prompts_write');
+      const sentence = 'Prompt slug: lowercase letters, digits, hyphens.';
+      for (const description of [read.properties.slug?.description, write.properties.slug?.description]) {
+        expect(description).toContain(sentence);
+        expect(description?.match(/Prompt slug/g) ?? [], 'the sentence is stated once, not re-stated as a note').toHaveLength(1);
+      }
+      expect(write.description).toContain('A prompt slug cannot change after creation.');
     });
 
-    it('advertises a version description that fits versions and restore', async () => {
-      const { properties } = await listPromptsTool();
-      expect(properties.version?.description).toContain('versions reads this version in full');
-      expect(properties.version?.description).toContain('restore makes it the current text');
-      expect(properties.version?.description).toContain('Leave it out to list the versions');
+    it('advertises a version description for the action that takes it', async () => {
+      const read = await listPromptsTool('prompts');
+      const write = await listPromptsTool('prompts_write');
+      expect(read.properties.version?.description).toContain('versions reads this version in full');
+      expect(read.properties.version?.description).toContain('Leave it out to list the versions');
+      expect(write.properties.version?.description).toBe('The version whose text becomes the current text.');
     });
 
     it('reaches the handler on a malformed get slug and fails with the valid-slug list, not the SDK pattern error', async () => {
@@ -358,8 +368,7 @@ describe('prompts write actions', () => {
     });
 
     it('describes the write actions and no longer names prompt_library', async () => {
-      const { description } = await listPromptsTool();
-      expect(description).toContain('list and get read prompts; create, update, delete and restore write your own; versions only reads your own history');
+      const { description } = await listPromptsTool('prompts_write');
       expect(description).toContain('create (title, prompt)');
       expect(description).toContain('restore (slug, version, expectedCurrentVersion)');
       expect(description).not.toContain('prompt_library');
@@ -376,11 +385,11 @@ describe('prompts write actions', () => {
       expect(listHeaders?.[MCP_SESSION_ID_HEADER]).toBeDefined();
     });
 
-    it('prefixes a rejected write with the prompts tool name', async () => {
+    it('prefixes a rejected write with the prompts_write tool name', async () => {
       const { call, seen } = setup({});
       const result = await call({ action: 'update', slug: 'my-prompt' });
       expect(result.isError).toBe(true);
-      expect(result.text.startsWith('Error in prompts · update:')).toBe(true);
+      expect(result.text.startsWith('Error in prompts_write · update:')).toBe(true);
       expect(seen).toEqual([]);
     });
   });
@@ -418,8 +427,8 @@ describe('prompts write actions', () => {
       const result = await call({ action: 'personas', slug: 'my-prompt' });
       expect(result.isError).toBe(false);
       expect(seen).toEqual([{ method: 'GET', path: '/api/prompts/my-prompt/personas', body: undefined }]);
-      expect(result.text).toContain('"name": "Ana"');
-      expect(result.text).toContain('"linked": true');
+      expect(result.text).toContain('"name":"Ana"');
+      expect(result.text).toContain('"linked":true');
     });
 
     it('replaces the set with the ids it was given', async () => {

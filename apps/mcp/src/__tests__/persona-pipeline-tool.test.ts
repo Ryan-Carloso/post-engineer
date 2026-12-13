@@ -70,14 +70,14 @@ describe('persona pipeline MCP actions', () => {
 
   it('claims the next item at a node through pipeline_posts', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/claim': ITEM_BODY, 'GET /api/persona/list': { success: true, personas: [{ id: PERSONA, name: 'Maya' }] } });
-    const result = await call('pipeline_posts', { action: 'claim', persona: PERSONA, nodeId: 'ideas' });
+    const result = await call('pipeline_posts_write', { action: 'claim', persona: PERSONA, nodeId: 'ideas' });
     expect(result.isError).toBe(false);
     expect(seen.some((entry) => entry.method === 'POST' && entry.path === '/api/pipeline/claim' && (entry.body as { nodeId?: string }).nodeId === 'ideas')).toBe(true);
   });
 
   it('rejects a submit that omits the output text before calling the API', async () => {
     const { call, seen } = setup({});
-    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM });
+    const result = await call('pipeline_posts_write', { action: 'submit', itemId: ITEM });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('text');
     expect(seen).toEqual([]);

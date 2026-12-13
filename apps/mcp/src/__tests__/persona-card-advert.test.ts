@@ -34,7 +34,7 @@ async function personasInputSchema(kind: 'stdio' | 'http'): Promise<{ properties
   const client = new Client({ name: 't', version: '0.0.0' });
   await Promise.all([server.connect(b), client.connect(a)]);
   try {
-    const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'personas');
+    const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'personas_write');
     return z.object({ properties: z.record(z.string(), z.record(z.string(), z.unknown())) }).parse(tool?.inputSchema);
   } finally {
     await client.close();

@@ -211,7 +211,7 @@ describe('scripts create source shape', () => {
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);
     try {
-      const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'scripts');
+      const tool = (await client.listTools()).tools.find((candidate) => candidate.name === 'scripts_write');
       const schema = z
         .object({
           properties: z.object({

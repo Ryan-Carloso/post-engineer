@@ -39,8 +39,12 @@ export async function handlePublishUploadedVideo(
   args: z.infer<typeof PublishUploadedVideoSchema>,
 ): Promise<McpToolResponse> {
   try {
-    const input = PublishUploadedVideoSchema.parse(args);
-    const result = await publishUploadedVideo(client, input);
+    const checked = PublishUploadedVideoSchema.safeParse(args);
+    if (!checked.success) {
+      const problems = checked.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(input)'}: ${issue.message}`).join('; ');
+      return { content: [{ type: 'text', text: `Error publishing uploaded video: ${problems}` }], isError: true };
+    }
+    const result = await publishUploadedVideo(client, checked.data);
     return { content: [{ type: 'text', text: queuedPublishText(result) }] };
   } catch (error) {
     if (error instanceof ApiError && error.code !== null) {

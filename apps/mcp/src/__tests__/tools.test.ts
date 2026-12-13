@@ -787,10 +787,10 @@ describe('slot tools', () => {
     expect(text).toContain('slot-1');
     expect(text).toContain('Launch day');
     expect(text).toContain('ready');
-    expect(text).toContain('"title": "Launch day"');
-    expect(text).toContain('"postUrl": "https://post-engineer.com/posts/slot-1"');
+    expect(text).toContain('"title":"Launch day"');
+    expect(text).toContain('"postUrl":"https://post-engineer.com/posts/slot-1"');
     expect(text).not.toContain('extraUnpinnedField');
-    expect(text).toContain('"userNotices": []');
+    expect(text).toContain('"userNotices":[]');
   });
 
   it('handleGetSlot relays a user notice and tells the agent not to retry', async () => {

@@ -4,6 +4,11 @@ import { getErrorMessage } from './errors.js';
 
 export type McpToolResponse = CallToolResult;
 
+/** Tool answers are compact JSON: indentation only costs the reader tokens. */
+export function jsonText(value: unknown): string {
+  return JSON.stringify(value);
+}
+
 export async function handleLibraryCall<Result>(
   clientCall: () => Promise<Result>,
   errorVerb: string,
@@ -12,9 +17,7 @@ export async function handleLibraryCall<Result>(
   try {
     const result = await clientCall();
     const prefix = typeof successPrefix === 'function' ? successPrefix(result) : successPrefix;
-    const text = prefix
-      ? `${prefix}: ${JSON.stringify(result, null, 2)}`
-      : JSON.stringify(result, null, 2);
+    const text = prefix ? `${prefix}: ${jsonText(result)}` : jsonText(result);
     return {
       content: [{ type: 'text', text }],
     };

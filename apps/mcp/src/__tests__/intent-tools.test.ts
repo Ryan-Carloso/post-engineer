@@ -73,12 +73,12 @@ describe('personas get', () => {
 describe('personas delete over the server', () => {
   it('previews first, deletes only with that preview’s token', async () => {
     const { call, seen } = setup({ 'GET /api/persona/delete-preview': { success: true, persona: { id: MARIA, name: 'Maria' }, counts: { schedules: 1, upcomingSlots: 0, publishedSlots: 0, failedSlots: 0 } }, 'DELETE /api/persona': { success: true } });
-    const preview = await call('personas', { action: 'delete', persona: MARIA });
+    const preview = await call('personas_write', { action: 'delete', persona: MARIA });
     expect(preview.isError).toBe(false);
     expect(seen.some((request) => request.method === 'DELETE')).toBe(false);
     const token = /confirmToken "([0-9a-f]+)"/.exec(preview.text)?.[1];
     expect(token).toBeDefined();
-    const deleted = await call('personas', { action: 'delete', persona: MARIA, confirmToken: token });
+    const deleted = await call('personas_write', { action: 'delete', persona: MARIA, confirmToken: token });
     expect(deleted.isError).toBe(false);
     expect(seen.filter((request) => request.method === 'DELETE')).toHaveLength(1);
   });
@@ -98,7 +98,7 @@ const ACCOUNTS = {
 describe('accounts', () => {
   it('disconnects an account given by name, with the network read from the account', async () => {
     const { call, seen } = setup({ 'GET /api/account': ACCOUNTS });
-    const result = await call('accounts', { action: 'disconnect', account: 'Maria Pins' });
+    const result = await call('accounts_write', { action: 'disconnect', account: 'Maria Pins' });
     expect(result.isError).toBe(false);
     const request = seen.find((entry) => entry.method === 'DELETE');
     expect(request?.path).toBe('/api/account?provider=pinterest&providerAccountId=PIN1');
@@ -106,7 +106,7 @@ describe('accounts', () => {
 
   it('answers an ambiguous name with candidates and disconnects nothing', async () => {
     const { call, seen } = setup({ 'GET /api/account': ACCOUNTS });
-    const result = await call('accounts', { action: 'disconnect', account: 'maria' });
+    const result = await call('accounts_write', { action: 'disconnect', account: 'maria' });
     expect(result.isError).toBe(false);
     expect(JSON.parse(result.text)).toMatchObject({ ambiguous: true, actionTaken: false });
     expect(seen.some((request) => request.method === 'DELETE')).toBe(false);
@@ -114,7 +114,7 @@ describe('accounts', () => {
 
   it('narrows an ambiguous name with the provider', async () => {
     const { call, seen } = setup({ 'GET /api/account': ACCOUNTS });
-    await call('accounts', { action: 'disconnect', account: 'maria', provider: 'instagram' });
+    await call('accounts_write', { action: 'disconnect', account: 'maria', provider: 'instagram' });
     expect(seen.find((entry) => entry.method === 'DELETE')?.path).toBe('/api/account?provider=instagram&providerAccountId=9');
   });
 
@@ -140,14 +140,14 @@ describe('accounts', () => {
     const client = new Client({ name: 't', version: '0.0.0' });
     await Promise.all([server.connect(b), client.connect(a)]);
     try {
-      expect((await client.callTool({ name: 'accounts', arguments: { action: 'disconnect', account: 'Maria' } })).isError).not.toBe(true);
+      expect((await client.callTool({ name: 'accounts_write', arguments: { action: 'disconnect', account: 'Maria' } })).isError).not.toBe(true);
       accounts = {
         authenticated: true,
         refreshPending: false,
         accounts: [{ provider: 'instagram', recordId: 'rec-2', igUserId: '9', username: 'new.account', connectedAt: 1700000000000, lastUsed: 1700000000000 }],
         message: 'Accounts retrieved from Supabase',
       };
-      expect((await client.callTool({ name: 'accounts', arguments: { action: 'disconnect', account: 'new.account' } })).isError).not.toBe(true);
+      expect((await client.callTool({ name: 'accounts_write', arguments: { action: 'disconnect', account: 'new.account' } })).isError).not.toBe(true);
     } finally {
       await client.close();
     }
@@ -264,7 +264,7 @@ describe('tool_config', () => {
     const result = await call('tool_config', { action: 'get' });
     expect(result.isError).toBe(false);
     expect(seen.map((request) => `${request.method} ${request.path}`)).toEqual(['GET /api/tool-config']);
-    expect(result.text).toContain('"tavily": true');
+    expect(result.text).toContain('"tavily":true');
     expect(result.text).not.toContain('tvly-fake-key-1234');
   });
 
@@ -275,7 +275,7 @@ describe('tool_config', () => {
       stockSources: ['pexels'],
       keys: { tavily: 'tvly-fake-key-1234', pexels: 'pxls-fake-key-5678' },
     };
-    const result = await call('tool_config', { action: 'save', ...config });
+    const result = await call('tool_config_write', { action: 'save', ...config });
     expect(result.isError).toBe(false);
     expect(seen).toHaveLength(1);
     expect(seen[0]?.method).toBe('PUT');
@@ -287,7 +287,7 @@ describe('tool_config', () => {
 
   it('save fails fast in the tool when a required field is missing, sending nothing', async () => {
     const { call, seen } = setup({ 'PUT /api/tool-config': PRESENCE });
-    const result = await call('tool_config', { action: 'save', searchTool: 'tavily' });
+    const result = await call('tool_config_write', { action: 'save', searchTool: 'tavily' });
     expect(result.isError).toBe(true);
     expect(seen).toHaveLength(0);
   });
