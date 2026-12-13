@@ -1,5 +1,3 @@
--- Forward-only: user_billing_links is dropped, not migrated. Export it before deploy:
---   pg_dump --data-only --table=public.user_billing_links > user_billing_links.sql
 drop function if exists public.apply_subscription_access(text, text, text, timestamptz);
 drop function if exists public.link_stripe_customer(uuid, text);
 drop table if exists public.user_billing_links;
