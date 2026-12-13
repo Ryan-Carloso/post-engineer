@@ -120,7 +120,7 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(SERVER_INSTRUCTIONS).toContain('posts (action: list)');
   });
 
-  it('says that generation is gone and that the closed beta gates publishing', () => {
+  it('says that generation is gone and that beta seats gate publishing', () => {
     expect(SERVER_INSTRUCTIONS).toContain('It does not generate video');
     expect(SERVER_INSTRUCTIONS).toContain('BETA_ACCESS_REQUIRED');
   });

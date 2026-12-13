@@ -17,7 +17,7 @@ hosted platform.
 - Connect YouTube / Instagram / LinkedIn / Threads / Facebook Pages / Bluesky / 3Speak / Rumble / Fanvue / Pinterest / Telegram accounts.
 - Upload finished videos and images, publish them now or schedule them.
 - Measure the posts and compare prompts.
-- Publishing is free during the closed beta: until your account is admitted (request access on Discord), scheduling and publishing are blocked (reading stays).
+- Publishing is free in the beta: the first 30 accounts are admitted automatically when they sign up, up to 200 posts per month. Once the 30 seats are taken, scheduling and publishing are blocked (reading stays); join the Discord for the next seat.
 - Generate and manage API keys at [https://post-engineer.com/recipes](https://post-engineer.com/recipes).
 
 ## Requirements
@@ -203,9 +203,9 @@ The server offers **14 intent tools**, not one tool per API endpoint. A tool is 
 
 Actions that read a file from the disk (`publish_video` `from_file`, a local `imagePath` and a persona `avatarPath`) exist only on the stdio server: a path served over HTTP would resolve on the server's host. Over HTTP a video or an image goes through the signed upload of `publish_video`.
 
-### Closed beta access
+### Beta access
 
-An account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
+The first 30 accounts are admitted automatically when they sign up, so an account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
 
 ### Names instead of ids
 

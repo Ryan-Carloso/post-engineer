@@ -9,6 +9,11 @@ const migration = readFileSync(
   'utf8',
 );
 
+const liveMigration = readFileSync(
+  join(findRepoRoot(import.meta.url), 'supabase', 'migrations', '132_remove-stripe-subscriptions.sql'),
+  'utf8',
+);
+
 describe('beta limits shared between SQL and TypeScript', () => {
   it('admits new profiles while fewer than BETA_SEATS seats are taken', () => {
     expect(migration).toContain(`if public.beta_seats_taken() < ${BETA_SEATS} then`);
@@ -16,6 +21,10 @@ describe('beta limits shared between SQL and TypeScript', () => {
 
   it('backfills only the free BETA_SEATS seats', () => {
     expect(migration).toContain(`v_free := ${BETA_SEATS} - public.beta_seats_taken();`);
+  });
+
+  it('caps the live admission trigger at BETA_SEATS', () => {
+    expect(liveMigration).toContain(`if public.beta_seats_taken() < ${BETA_SEATS} then`);
   });
 });
 

@@ -15,7 +15,8 @@ tenta de novo uma conta que falhou e mede o desempenho de cada post. Personas
 agrupam as contas de publicação de uma marca ou personagem. Gerencie tudo pelo
 painel web, controle programaticamente via API, ou deixe seu agente de IA operar
 pelo servidor MCP — tudo neste único monorepo. O Post Engineer não gera mídia.
-O beta fechado é grátis, com acesso liberado pelo Discord.
+O beta é grátis: as 30 primeiras contas entram automaticamente no cadastro, com
+até 200 posts por mês. Esgotadas as vagas, peça uma no Discord.
 
 > Prefere a versão hospedada? A mesma plataforma roda em
 > [post-engineer.com](https://post-engineer.com) — você pode pular a

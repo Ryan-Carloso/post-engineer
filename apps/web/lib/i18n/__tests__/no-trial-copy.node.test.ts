@@ -13,7 +13,7 @@ function collectStrings(node: unknown, path: string, found: Array<{ path: string
   for (const [key, value] of Object.entries(node)) collectStrings(value, `${path}.${key}`, found);
 }
 
-describe('user-facing copy of the closed beta', () => {
+describe('user-facing copy of the beta', () => {
   it('never mentions a trial in any English or Portuguese dictionary string', () => {
     const found: Array<{ path: string; text: string }> = [];
     collectStrings(dictionaries.en, 'en', found);
