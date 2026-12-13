@@ -3,6 +3,10 @@ import { decodeJwt, generateKeyPair, exportPKCS8 } from 'jose';
 import { GET } from '../route';
 import { clearOAuthKeysCache } from '@/lib/oauth/keys';
 
+vi.mock('@/lib/logger', () => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+
 vi.mock('@/lib/oauth/resolve-client', () => ({
   resolveClient: vi.fn(),
 }));
@@ -18,6 +22,7 @@ vi.mock('@/lib/supabase/service', () => ({
 import { resolveClient } from '@/lib/oauth/resolve-client';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getMcpResource } from '@/lib/oauth/config';
+import { logger } from '@/lib/logger';
 
 const ENV_KEYS = ['MCP_OAUTH_PRIVATE_KEY_PEM', 'NEXT_PUBLIC_APP_URL'] as const;
 const previousEnv: Record<string, string | undefined> = {};
@@ -116,6 +121,18 @@ describe('GET /oauth/authorize', () => {
       const token = decodeURIComponent((location.match(/request=([^&]+)/) as string[])[1]);
       expect(decodeJwt(token).resource).toBe(getMcpResource());
     }
+  });
+
+  it('logs the rejection reason so a client failure is diagnosable', async () => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    sessionWith({ id: 'user-1' });
+    const url = new URL(authorizeUrl('http://localhost:3434'));
+    url.searchParams.set('resource', 'https://evil.example');
+    await GET(new Request(url));
+    expect(vi.mocked(logger.warn)).toHaveBeenCalledWith(
+      '[oauth/authorize] rejected',
+      expect.objectContaining({ error: 'invalid_target' }),
+    );
   });
 
   it.each([
