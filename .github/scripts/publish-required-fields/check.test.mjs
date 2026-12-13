@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { ALLOWLIST_PATH, findViolations, parseAllowlist, run, selectSources } from './check.mjs';
 import { scanSource } from './scan.mjs';
 
-const PIPELINE_FILE = 'apps/web/lib/example-pipeline-store.ts';
+const EXAMPLE_FILE = 'apps/web/lib/example-pipeline-store.ts';
 
 const PIPELINE_HOLE = `
   export async function createPipelinePost(supabase, input) {
@@ -21,7 +21,7 @@ const PIPELINE_HOLE = `
 `;
 
 test('a pipeline-style insert and ready move without validation are violations', () => {
-  const scans = [scanSource(PIPELINE_FILE, PIPELINE_HOLE)];
+  const scans = [scanSource(EXAMPLE_FILE, PIPELINE_HOLE)];
   const violations = findViolations(scans, []);
   assert.deepEqual(
     violations.map((violation) => violation.message.split(' ')[0]),
@@ -37,7 +37,7 @@ test('validation in the same file makes the sink clean', () => {
       await supabase.from('scheduled_posts').insert({ status: 'pending' });
     }
   `;
-  assert.deepEqual(findViolations([scanSource(PIPELINE_FILE, text)], []), []);
+  assert.deepEqual(findViolations([scanSource(EXAMPLE_FILE, text)], []), []);
 });
 
 test('validation reached through the local import closure makes the sink clean', () => {
@@ -160,5 +160,8 @@ test('the repository passes with every exemption justified', () => {
   const { sinks, violations } = run(root);
   assert.deepEqual(violations, []);
   assert.ok(sinks.length >= 10);
-  assert.ok(sinks.some((sink) => sink.kind === 'scheduled-posts-insert'));
+  const insertFiles = sinks.filter((sink) => sink.kind === 'scheduled-posts-insert').map((sink) => sink.file);
+  assert.ok(insertFiles.includes('apps/web/app/api/media/publish-existing/route.ts'));
+  assert.ok(insertFiles.includes('apps/web/app/api/media/publish-existing/asap-hold.ts'));
+  assert.ok(insertFiles.includes('apps/web/app/api/videos/publish-by-id/direct-slot.ts'));
 });
