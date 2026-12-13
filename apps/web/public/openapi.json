@@ -10391,7 +10391,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona.",
+            "description": "This API key cannot access this persona, or the save would remove the owner gate.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10467,7 +10467,7 @@
             }
           }
         },
-        "description": "Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on."
+        "description": "Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on. An API key cannot remove or demote a gated default pipeline; only the owner session can."
       }
     },
     "/api/pipeline/items": {
@@ -10820,7 +10820,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona.",
+            "description": "This API key cannot access this persona, or the item waits at a gate only the owner decides.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10840,7 +10840,7 @@
             }
           },
           "409": {
-            "description": "The item is no longer claimed.",
+            "description": "The item is no longer claimed by this token.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10868,6 +10868,9 @@
                 "type": "object",
                 "properties": {
                   "itemId": {
+                    "type": "string"
+                  },
+                  "claimToken": {
                     "type": "string"
                   },
                   "items": {
@@ -10922,138 +10925,14 @@
                   }
                 },
                 "required": [
-                  "itemId"
-                ]
-              }
-            }
-          }
-        },
-        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items."
-      }
-    },
-    "/api/pipeline/reject": {
-      "post": {
-        "operationId": "post_pipeline_posts_reject",
-        "summary": "pipeline posts reject",
-        "tags": [
-          "pipeline"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "item": {
-                      "type": "object",
-                      "additionalProperties": true,
-                      "description": "A pipeline item at one node. output carries text, links and media references on a work item, and { items: payloads } on a parent that fanned out."
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "This node has no reject target.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "This API key cannot access this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The item is no longer claimed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "comment": {
-                    "type": "string"
-                  }
-                },
-                "required": [
                   "itemId",
-                  "comment"
+                  "claimToken"
                 ]
               }
             }
           }
         },
-        "description": "Send a claimed item to the reject target of its human-approval node and keep the comment. Past the loop cap the item fails."
+        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node. claimToken is the fencing token returned by claim; a stale token is refused. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items."
       }
     },
     "/api/schedule/slots/{slotId}/replace-media": {

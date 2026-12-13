@@ -35,10 +35,10 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
     'PUT /api/persona/pipeline': {
-      description: 'Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on.',
+      description: 'Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on. An API key cannot remove or demote a gated default pipeline; only the owner session can.',
       request: object({ personaId: str, ...pipelineMeta, ...graph }, ['personaId', 'nodes', 'edges']),
       response: success({ ...pipelineMeta, version: int, ...graph }),
-      extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona.', 404: 'Persona not found.' },
+      extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona, or the save would remove the owner gate.', 404: 'Persona not found.' },
     },
     'POST /api/pipeline/items': {
       description: 'Put an item on the start node of the latest version of one pipeline. The deprecated text field still queues one payload of the same name.',
@@ -56,23 +56,18 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
       },
     },
     'POST /api/pipeline/submit': {
-      description: 'Move a claimed item along its forward edge, or mark it done on a schedule node. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items.',
+      description: 'Move a claimed item along its forward edge, or mark it done on a schedule node. claimToken is the fencing token returned by claim; a stale token is refused. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items.',
       request: object(
         {
           itemId: str,
+          claimToken: str,
           items: { type: 'array', minItems: 1, maxItems: 10, items: payload },
           text: { type: 'string', deprecated: true },
         },
-        ['itemId'],
+        ['itemId', 'claimToken'],
       ),
       response: success({ item }),
-      extraResponses: { 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed.' },
-    },
-    'POST /api/pipeline/reject': {
-      description: 'Send a claimed item to the reject target of its human-approval node and keep the comment. Past the loop cap the item fails.',
-      request: object({ itemId: str, comment: str }, ['itemId', 'comment']),
-      response: success({ item }),
-      extraResponses: { 400: 'This node has no reject target.', 403: 'This API key cannot access this persona.', 409: 'The item is no longer claimed.' },
+      extraResponses: { 403: 'This API key cannot access this persona, or the item waits at a gate only the owner decides.', 409: 'The item is no longer claimed by this token.' },
     },
   };
 }
