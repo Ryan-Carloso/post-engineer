@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ApprovalMode } from '@/lib/api-keys';
+import { PIPELINE_DEFAULT_SLUG } from '@/lib/contracts/persona-pipeline';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { PipelineAuth } from '@/lib/pipeline-caller';
@@ -153,7 +154,9 @@ function reachesSchedule(gate: string, targets: Set<string>, bySource: Map<strin
     const current = queue.shift() as string;
     if (seen.has(current)) continue;
     seen.add(current);
-    for (const next of bySource.get(current) ?? []) {
+    const nextSteps = bySource.get(current);
+    if (nextSteps === undefined) continue;
+    for (const next of nextSteps) {
       if (targets.has(next)) return true;
       queue.push(next);
     }
@@ -177,7 +180,8 @@ function hasGateBeforeSchedule(row: GraphRow): boolean {
     if (typeof edge !== 'object' || edge === null) continue;
     const { source, target, kind } = edge as { source?: unknown; target?: unknown; kind?: unknown };
     if (kind !== 'forward' || typeof source !== 'string' || typeof target !== 'string') continue;
-    bySource.set(source, [...(bySource.get(source) ?? []), target]);
+    const previous = bySource.get(source);
+    bySource.set(source, previous === undefined ? [target] : [...previous, target]);
   }
   return gates.some((gate) => reachesSchedule(gate, schedules, bySource));
 }
@@ -192,8 +196,19 @@ export async function pipelineHoldsPublish(supabase: SupabaseClient, userId: str
     .order('version', { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (error || data === null) return false;
-  return hasGateBeforeSchedule(data as GraphRow);
+  if (error) throw error;
+  if (data !== null) return hasGateBeforeSchedule(data as GraphRow);
+  const fallback = await supabase
+    .from('persona_pipelines')
+    .select('nodes, edges')
+    .eq('user_id', userId)
+    .eq('persona_id', personaId)
+    .eq('slug', PIPELINE_DEFAULT_SLUG)
+    .order('version', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (fallback.error) throw fallback.error;
+  return fallback.data === null ? false : hasGateBeforeSchedule(fallback.data as GraphRow);
 }
 
 export async function resolvePublishApprovalMode(

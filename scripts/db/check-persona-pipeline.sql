@@ -91,6 +91,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
       'default',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   'true', 'the claim lease comes from the version the item started on');
 
@@ -100,6 +101,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
       'default',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:01:00+00')$$,
   '0', 'a second claim during the lease takes nothing');
 
@@ -109,6 +111,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
       'default',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:05:00+00')$$,
   'ideas', 'the same item can be claimed again once the lease has ended');
 
@@ -134,6 +137,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
       'default',
       'approval',
+      false,
       timestamptz '2026-06-01 12:08:00+00')$$,
   'approval', 'the next node can claim the item');
 
@@ -188,6 +192,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd11',
       'default',
       'approval',
+      false,
       timestamptz '2026-06-01 12:23:00+00')$$,
   '0', 'a failed item is not claimed again');
 
@@ -236,10 +241,10 @@ select pg_temp.expect_value(
   $$select has_table_privilege('anon', 'public.persona_pipelines', 'select')::text$$,
   'false', 'an anonymous caller cannot read the pipeline');
 select pg_temp.expect_value(
-  $$select has_function_privilege('authenticated', 'public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz)', 'execute')::text$$,
+  $$select has_function_privilege('authenticated', 'public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz)', 'execute')::text$$,
   'false', 'a session cannot claim a pipeline item');
 select pg_temp.expect_value(
-  $$select has_function_privilege('service_role', 'public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz)', 'execute')::text$$,
+  $$select has_function_privilege('service_role', 'public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz)', 'execute')::text$$,
   'true', 'the service role can claim a pipeline item');
 select pg_temp.expect_value(
   $$select has_function_privilege('service_role', 'public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz)', 'execute')::text$$,

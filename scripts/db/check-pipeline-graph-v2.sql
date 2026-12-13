@@ -274,6 +274,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'pick',
+      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   '0', 'a claim on one pipeline never takes another pipeline item');
 
@@ -283,6 +284,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'evening',
       'pick',
+      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   'pick', 'the evening pipeline claims its own item');
 
@@ -307,6 +309,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:00:00+00')$$,
   'ideas:claimed:true', 'the claim lease comes from the version the item started on');
 
@@ -316,6 +319,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:01:00+00')$$,
   '0', 'a second claim during the lease takes nothing');
 
@@ -325,6 +329,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:05:00+00')$$,
   'ideas', 'the same item is claimed again once the lease has ended');
 
@@ -345,6 +350,21 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.persona_pipeline_items
     where parent_item_id = pg_temp.parent_id() and node_id = 'gate' and status = 'ready'$$,
   '3', 'the children wait on the next node of the graph');
+
+select pg_temp.expect_state(
+  $$select public.claim_next_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd21',
+      'morning',
+      'gate',
+      true,
+      timestamptz '2026-06-01 12:06:30+00')$$,
+  'PT403', 'a machine claim at a gate reads the node type of its own graph');
+
+select pg_temp.expect_value(
+  $$select count(*)::text from public.persona_pipeline_items
+    where parent_item_id = pg_temp.parent_id() and node_id = 'gate' and status = 'ready'$$,
+  '3', 'the refused machine claim leaves every item at the gate untouched');
 
 select pg_temp.expect_value(
   $$select string_agg(output->>'text', ',' order by output->>'text') from public.persona_pipeline_items
@@ -469,6 +489,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'cut',
+      false,
       timestamptz '2026-06-01 12:12:00+00')$$,
   'cut:claimed', 'the custom node is claimed by a worker');
 
@@ -520,6 +541,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'schedule',
+      false,
       timestamptz '2026-06-01 12:16:00+00')$$,
   'schedule:claimed', 'the schedule node is claimed by the publisher');
 
@@ -598,6 +620,7 @@ select pg_temp.expect_state(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'never-saved',
       'ideas',
+      false,
       timestamptz '2026-06-01 12:17:00+00')$$,
   'PT404', 'a claim on a slug that was never saved is not found');
 
@@ -625,6 +648,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'morning',
       'gate',
+      false,
       timestamptz '2026-06-01 12:17:00+00')$$,
   '0', 'a node whose queue was decided takes nothing');
 
@@ -658,6 +682,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'evening',
       'plan',
+      false,
       timestamptz '2026-06-01 12:05:00+00')$$,
   'plan:claimed', 'the next node of the same pipeline claims the item it was handed');
 
@@ -718,6 +743,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd21',
       'evening',
       'plan',
+      false,
       timestamptz '2026-06-01 12:19:00+00')$$,
   '0', 'a failed item is not claimed again');
 
@@ -875,6 +901,7 @@ select pg_temp.expect_value(
       'dddddddd-dddd-dddd-dddd-dddddddddd23',
       null,
       'ideas',
+      false,
       timestamptz '2026-06-01 12:30:00+00')$$,
   'ideas:claimed', 'a claim without a slug takes the default pipeline item');
 
