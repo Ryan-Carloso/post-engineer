@@ -1,7 +1,7 @@
 import { BETA_SEATS, betaMonthlyPostLimitLabel } from '@/lib/beta-limits';
 export const legalI18nPt = {
   privacyTitle: 'Política de Privacidade',
-  privacyUpdated: 'Última atualização: 30 de novembro de 2026',
+  privacyUpdated: 'Última atualização: 13 de dezembro de 2026',
   privacyBody:
       'O Post Engineer é uma plataforma que agenda e publica os vídeos e imagens que você faz nas suas redes sociais. Esta política explica quais dados coletamos e como os usamos.\n\nDados da conta: quando você entra com o GitHub, coletamos seu nome, e-mail e avatar via Supabase Auth, usados apenas para identificar sua conta.\n\nContas sociais: se você conecta uma conta social (por exemplo YouTube ou Instagram), guardamos os tokens OAuth ou as credenciais necessárias para publicar conteúdo em seu nome. Você pode revogar o acesso a qualquer momento nas configurações dessa rede ou falando com a gente.\n\nConteúdo: personas, prompts e a mídia que você envia ficam guardados para operar o serviço e suas publicações agendadas.\n\nNão vendemos seus dados. Só compartilhamos o necessário com os provedores que operam o serviço (Supabase, Cloudflare R2 e as redes sociais que você conecta).\n\nVocê pode pedir a exclusão da sua conta e de todos os dados associados a qualquer momento pelo madebyryandev@gmail.com.\n\nContato: madebyryandev@gmail.com',
   termsTitle: 'Termos de Serviço',
