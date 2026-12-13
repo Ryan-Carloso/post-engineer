@@ -12,5 +12,5 @@ export const mcpToolDescEn = {
   toolDescExperiments: 'Compare your prompts in each account',
   toolDescPrompts: 'Read, write and version prompts: list, get, create, make public or private, delete, restore an old version',
   toolDescPublishVideo: 'Upload a finished video or image and publish it now or schedule it',
-  toolDescPipelinePosts: 'The persona pipeline queue: enqueue, claim, submit, reject and read the queue',
+  toolDescPipelinePosts: 'The persona pipeline queue: enqueue, claim, submit and read the queue',
 } as const;

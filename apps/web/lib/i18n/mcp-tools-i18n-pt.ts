@@ -12,5 +12,5 @@ export const mcpToolDescPt = {
   toolDescExperiments: 'Compara seus prompts em cada conta',
   toolDescPrompts: 'Leia, escreva e versione prompts: listar, ler, criar, tornar público ou privado, excluir, restaurar uma versão antiga',
   toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende',
-  toolDescPipelinePosts: 'A fila do pipeline da persona: enfileirar, reivindicar, entregar, rejeitar e ler a fila',
+  toolDescPipelinePosts: 'A fila do pipeline da persona: enfileirar, reivindicar, entregar e ler a fila',
 } as const;

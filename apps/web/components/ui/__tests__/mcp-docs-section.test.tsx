@@ -103,7 +103,7 @@ describe('McpDocsSection', () => {
       scripts: 'create · list · get · review · next · release',
       experiments: 'results',
       prompts: 'list · get · create · update · delete · versions · restore',
-      pipeline_posts: 'enqueue · claim · submit · reject · queue',
+      pipeline_posts: 'enqueue · claim · submit · queue',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {
       const card = [...grid.querySelectorAll('p.font-bold')].find((p) => p.textContent === tool)?.parentElement;
