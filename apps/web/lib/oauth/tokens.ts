@@ -132,6 +132,16 @@ export async function mintAuthorizationCode(
     .sign(keys.privateKey);
 }
 
+export function encodeAuthorizationCode(jwt: string): string {
+  return Buffer.from(jwt, 'utf8').toString('base64');
+}
+
+export function decodeAuthorizationCode(code: string): string {
+  if (code.includes('.')) return code;
+  const decoded = Buffer.from(code, 'base64').toString('utf8');
+  return decoded.includes('.') ? decoded : code;
+}
+
 export async function verifyAuthorizationCode(
   keys: OAuthKeyMaterial,
   code: string,

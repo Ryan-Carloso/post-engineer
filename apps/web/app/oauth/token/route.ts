@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import {
+  decodeAuthorizationCode,
   verifyAuthorizationCode,
   verifyRefreshToken,
   mintAccessToken,
@@ -135,7 +136,7 @@ export async function POST(request: Request): Promise<NextResponse> {
       return invalidGrant('code, redirect_uri, client_id and code_verifier are required.');
     }
 
-    const claims = await verifyAuthorizationCode(keys, code).catch(() => null);
+    const claims = await verifyAuthorizationCode(keys, decodeAuthorizationCode(code)).catch(() => null);
     if (!claims || claims.clientId !== clientId || claims.redirectUri !== redirectUri) {
       return invalidGrant('Authorization code is invalid or does not match.');
     }
