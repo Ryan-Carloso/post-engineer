@@ -6,7 +6,7 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
     nodes: { type: 'array', items: node },
     edges: { type: 'array', items: edge },
   };
-  const item = { type: 'object', additionalProperties: true, description: 'A pipeline item at one node. output carries text, links and media references.' };
+  const item = { type: 'object', additionalProperties: true, description: 'A pipeline item at one node. output carries text, links and media references on a work item, and { items: payloads } on a parent that fanned out.' };
   const counts = { type: 'object', additionalProperties: object({ ready: int, claimed: int }) };
   const slug = {
     type: 'string',

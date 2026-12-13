@@ -16,6 +16,7 @@ vi.mock('../analytics.js', () => ({
 const POST_ID = '11111111-1111-4111-8111-111111111111';
 const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
 const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
+const ITEM_ID = '44444444-4444-4444-8444-444444444444';
 
 async function connect(client: PostEngineerClient): Promise<Client> {
   const server = createPostEngineerMcpServer(client, 'http');
@@ -51,7 +52,40 @@ describe('pipeline_posts surface', () => {
       expect(advertisedField(tool, 'item')).toBeDefined();
       expect(advertisedField(tool, 'decision')).toBeDefined();
       expect(advertisedField(tool, 'pipeline')).toBeDefined();
-      expect(advertisedField(tool, 'text')).toBeUndefined();
+      expect(advertisedField(tool, 'text')).toBeDefined();
+    } finally {
+      await mcp.close();
+    }
+  });
+});
+
+describe('pipeline_posts submit text alias', () => {
+  it('submits the deprecated text field as one payload', async () => {
+    const request = vi.fn(async () => ({ success: true, item: null }));
+    const mcp = await connect({ request, getHeaders: () => ({}) } as unknown as PostEngineerClient);
+    try {
+      const called = await mcp.callTool({
+        name: 'pipeline_posts',
+        arguments: { action: 'submit', itemId: ITEM_ID, text: 'the cut' },
+      });
+      expect(called.isError).toBeFalsy();
+      expect(request).toHaveBeenCalledWith(
+        '/api/pipeline/submit',
+        expect.objectContaining({ body: JSON.stringify({ itemId: ITEM_ID, items: [{ text: 'the cut' }] }) }),
+        'submit pipeline item',
+      );
+    } finally {
+      await mcp.close();
+    }
+  });
+
+  it('refuses a submit that sends neither items nor text', async () => {
+    const request = vi.fn();
+    const mcp = await connect({ request, getHeaders: () => ({}) } as unknown as PostEngineerClient);
+    try {
+      const called = await mcp.callTool({ name: 'pipeline_posts', arguments: { action: 'submit', itemId: ITEM_ID } });
+      expect(called.isError).toBe(true);
+      expect(request).not.toHaveBeenCalled();
     } finally {
       await mcp.close();
     }

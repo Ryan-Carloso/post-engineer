@@ -46,7 +46,7 @@ Nada muda no comportamento de publicar. Nada remove coluna.
 2. Migração `133_pipeline-graph-v2.sql`: colunas acima, backfill (`slug='default'`, `is_default=true`, `pipeline_id` do item = versão mais recente da persona), FK e índices, RPCs reescritas (`save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item`, `reject_pipeline_item`, `pipeline_item_counts`) tomando `p_slug text` (nulo resolve o default da persona), com `p_name` e `p_is_default` nulos preservando o que já estava salvo, e `decide_pipeline_item` já criada aqui (usada no PR 2).
 3. Store e rotas: `apps/web/lib/persona-pipeline-store.ts`, `app/api/persona/pipeline/route.ts`, `app/api/pipeline/{items,claim,submit,reject}/route.ts`.
 4. MCP: `apps/mcp/src/intent-pipeline.ts` (`pipeline` em toda ação, `items[]` no submit, ação `decide`), `client-persona-pipeline.ts`, `personas set_pipeline/get_pipeline` com `pipeline`/`isDefault`, `apps/mcp/src/__tests__/parity-*.json`.
-5. Canvas lê e escreve o novo dado: `pipeline-node-meta.ts` (`review`, `custom`), painel de config (label/instruções/rotina), paleta. O `review` já vem da #1004 e o template inicial não o usa: o usuário o coloca pela paleta.
+5. Canvas lê o novo dado: `pipeline-node-meta.ts` (`review`, `custom`), a paleta e o rótulo do passo `custom`. O painel de config (label/instruções/rotina) entra no PR 2, junto com o picker; o `review` já vem da #1004 e o template inicial não o usa.
 6. Testes: `persona-pipeline-schema` (validador), `persona-pipeline-migration.node` (SQL + snapshot), `pipeline-contract`, rotas, MCP (`pipeline-posts-tool`, `parity`), canvas RTL.
 
 ## PR 2 — `feat/pipeline-gate-decides`: o stop muda de lugar

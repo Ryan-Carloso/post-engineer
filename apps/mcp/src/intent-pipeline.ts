@@ -64,6 +64,7 @@ const EnqueuePipelineItemShape = {
   persona: PERSONA_REF,
   pipeline: PIPELINE_FIELD,
   item: PipelinePayloadSchema.optional().describe('Payload of the new item: text, links or media (at least one). Omit for an empty item.'),
+  text: PipelinePayloadSchema.shape.text.describe('Deprecated alias for item with a single text. Send item or text, not both.'),
 };
 
 const ClaimPipelineItemShape = {
@@ -74,9 +75,10 @@ const ClaimPipelineItemShape = {
 
 const SubmitPipelineItemShape = {
   itemId: z.string().uuid().describe('Pipeline item id from claim or enqueue.'),
-  items: PipelinePayloadListSchema.describe(
+  items: PipelinePayloadListSchema.optional().describe(
     'The finished work: 1-10 payloads of text, links or media. One payload moves the claimed item itself; N payloads fan out into N child items on the next step.',
   ),
+  text: PipelinePayloadSchema.shape.text.describe('Deprecated alias for items with a single text. Send items or text, not both.'),
 };
 
 const RejectPipelineItemShape = {
@@ -147,7 +149,11 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
         enqueue: async (args) =>
           withPersona(client, args, (resolved) =>
             handleLibraryCall(
-              () => enqueuePersonaPipelineItem(client, resolved.personaId, { pipeline: resolved.pipeline, item: resolved.item }),
+              () =>
+                enqueuePersonaPipelineItem(client, resolved.personaId, {
+                  pipeline: resolved.pipeline,
+                  item: resolved.item ?? (args.text === undefined ? undefined : { text: args.text }),
+                }),
               'enqueueing pipeline item',
             ),
           ),
@@ -155,7 +161,16 @@ export function registerPipelineTools(server: McpServer, client: PostEngineerCli
           withPersona(client, args, (resolved) =>
             handleLibraryCall(() => claimPersonaPipelineItem(client, resolved.personaId, resolved.nodeId, resolved.pipeline), 'claiming pipeline item'),
           ),
-        submit: async (args) => handleLibraryCall(() => submitPersonaPipelineItem(client, args.itemId, args.items), 'submitting pipeline item'),
+        submit: async (args) => {
+          const items = args.items ?? (args.text === undefined ? undefined : [{ text: args.text }]);
+          if (items === undefined) {
+            return {
+              content: [{ type: 'text', text: 'submit needs items: 1-10 payloads of text, links or media.' }],
+              isError: true,
+            } as const;
+          }
+          return handleLibraryCall(() => submitPersonaPipelineItem(client, args.itemId, items), 'submitting pipeline item');
+        },
         reject: async (args) => handleLibraryCall(() => rejectPersonaPipelineItem(client, args.itemId, args.comment), 'rejecting pipeline item'),
         decide: async (args) =>
           handleLibraryCall(() => decidePersonaPipelineItem(client, args.itemId, args.decision, args.comment), 'deciding pipeline item'),

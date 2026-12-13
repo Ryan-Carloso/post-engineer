@@ -310,15 +310,18 @@ describe('persona pipeline routes', () => {
 
   it('answers with the parent item when a submit fans out', async () => {
     const child = { ...ITEM_ROW, id: '55555555-5555-4555-8555-555555555555', parent_item_id: ITEM_ID, node_id: 'edit' };
+    const parent = { ...ITEM_ROW, status: 'done', output: { items: [{ text: 'one' }, { text: 'two' }] } };
     setup({
       item: { data: { persona_id: PERSONA_ID }, error: null },
-      rpc: () => ({ data: [child, { ...ITEM_ROW, status: 'done' }], error: null }),
+      rpc: () => ({ data: [child, parent], error: null }),
     });
     const response = await submit(
       jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, items: [{ text: 'one' }, { text: 'two' }] }),
     );
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ item: { id: ITEM_ID, status: 'done', parentItemId: null } });
+    await expect(response.json()).resolves.toMatchObject({
+      item: { id: ITEM_ID, status: 'done', parentItemId: null, output: { items: [{ text: 'one' }, { text: 'two' }] } },
+    });
   });
 
   it('rejects a save whose name carries a control character', async () => {
