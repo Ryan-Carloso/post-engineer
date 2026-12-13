@@ -60,9 +60,7 @@ describe('Pipeline gate inbox', () => {
     cy.get('[data-testid=gate-payload-text]').should('contain', 'Fio pronto para o gate');
     cy.get('[data-testid=gate-payload-link]').should('have.attr', 'href', 'https://example.com/brief');
     cy.get('[data-testid=gate-inbox]').scrollIntoView();
-    if (Cypress.env('captureUiScreenshots')) {
-      cy.screenshot('pipeline-gate--inbox', { capture: 'viewport', overwrite: true });
-    }
+    cy.screenshotForUiCoverage('pipeline-gate--inbox');
     cy.get('[data-testid=gate-approve]').click();
     cy.wait('@decide', { timeout: 10000 }).its('request.body').should('deep.equal', { itemId: ITEM_ID, decision: 'approve' });
   });

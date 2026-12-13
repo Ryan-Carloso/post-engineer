@@ -14,6 +14,7 @@ declare global {
   namespace Cypress {
     interface Chainable {
       loginE2EUser(): Chainable;
+      screenshotForUiCoverage(name: string): Chainable;
     }
   }
 }
@@ -107,6 +108,11 @@ function sleepMs(delayMs: number): Promise<void> {
     setTimeout(resolve, delayMs);
   });
 }
+
+Cypress.Commands.add('screenshotForUiCoverage', (name: string) => {
+  if (Cypress.env('captureUiScreenshots') !== true) return;
+  cy.screenshot(name, { capture: 'viewport', overwrite: true });
+});
 
 function requiredCypressEnv(key: string, name: string): string {
   const value: unknown = Cypress.env(key);
