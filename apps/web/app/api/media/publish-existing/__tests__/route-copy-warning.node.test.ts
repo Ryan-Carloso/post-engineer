@@ -60,6 +60,20 @@ const COPY_WARNING = {
   similarPost: { id: 'slot-old', title: 'Porto walk', similarity: 0.82 },
 };
 
+const GATE_GRAPH = {
+  nodes: [
+    { id: 'ideas', type: 'ideas' },
+    { id: 'gate', type: 'human_approval' },
+    { id: 'schedule', type: 'schedule' },
+  ],
+  edges: [
+    { source: 'ideas', target: 'gate', kind: 'forward' },
+    { source: 'gate', target: 'schedule', kind: 'forward' },
+  ],
+};
+
+let graphHoldsPublish = false;
+
 function fakeSupabase(events: string[]) {
   const insert = (table: string) =>
     vi.fn(() => {
@@ -79,7 +93,10 @@ function fakeSupabase(events: string[]) {
     builder.in = vi.fn(() => builder);
     builder.order = vi.fn(() => builder);
     builder.limit = vi.fn(() => builder);
-    builder.maybeSingle = vi.fn(async () => ({ data: { ai_label: false }, error: null }));
+    builder.maybeSingle = vi.fn(async () => ({
+      data: table === 'persona_pipelines' ? (graphHoldsPublish ? GATE_GRAPH : null) : { ai_label: false },
+      error: null,
+    }));
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
       persona_default_accounts: [{ persona_id: PERSONA_ID, provider: 'youtube', provider_account_id: 'UC1' }],
@@ -133,6 +150,7 @@ let events: string[];
 beforeEach(() => {
   vi.clearAllMocks();
   events = [];
+  graphHoldsPublish = false;
   authAs({});
   vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
   vi.mocked(nearDuplicateCopyWarning).mockImplementation(async () => {
@@ -194,8 +212,9 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
     expect(publishExistingMediaAsap).toHaveBeenCalledWith(expect.objectContaining({ copyWarning: COPY_WARNING }), null);
   });
 
-  it('passes the warning to the approval hold path', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'approval' });
+  it('passes the warning to the gate hold path', async () => {
+    graphHoldsPublish = true;
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));
@@ -216,8 +235,9 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
     );
   });
 
-  it('passes the warning to the approval-hold replay so a retry keeps it', async () => {
-    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null, approvalMode: 'approval' });
+  it('passes the warning to the gate-hold replay so a retry keeps it', async () => {
+    graphHoldsPublish = true;
+    authAs({ isApiKey: true, keyId: 'key-1', personaIds: null });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(fakeSupabase(events) as never);
 
     await post(body('asap'));

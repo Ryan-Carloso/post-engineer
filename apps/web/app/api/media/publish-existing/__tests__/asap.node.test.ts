@@ -86,7 +86,7 @@ function imageCtx(): PublishExistingContext {
   } satisfies Record<Provider, string[]>;
   return {
     aiLabel: false,
-    approvalMode: 'approval',
+    holdsAtGate: false,
     route: 'POST /api/media/publish-existing',
     supabase: {} as never,
     userId: 'user-1',

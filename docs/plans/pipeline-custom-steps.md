@@ -51,15 +51,14 @@ O grafo é a única máquina de estados: o tipo do passo, a fila e se publicar e
 4. **Fan-out** — `submit` aceita 1–10 payloads: um move a mesma linha, N fecham o pai e criam N filhos com `parent_item_id` (`on delete set null`, fixado em teste). A rota responde o pai, mesmo quando os filhos chegam primeiro.
 5. **O gate é do dono** — `POST /api/pipeline/decide` só decide item `ready` parado num nó `human_approval` da sua própria versão do grafo; chave não claima nem decide no gate (`PIPELINE_GATE_OWNER_ONLY`). A RPC `claim_next_pipeline_item` lê o tipo do nó na linha de pipeline do próprio item (`p_machine`), então uma versão nova que moveu o gate não libera item antigo para chave.
 6. **Publicar espera pelo grafo** — `publish-by-id` e `media/publish-existing` perguntam `pipelineHoldsPublish`: a linha `is_default` cujo `schedule` é alcançado por algum `human_approval` segura a publicação, e o dono decide no site. Persona sem grafo salvo continua publicando livre.
-7. **Superfície e docs** — MCP `pipeline_posts` e `personas get_pipeline`/`set_pipeline` acompanham; OpenAPI, `llms-full`, schema expectations e a documentação de API regerados.
+7. **A chave perde o modo** — `user_api_keys.approval_mode` sai com a `135`: a chave é só um escopo de persona, o formulário não tem mais a chave de yolo/aprovação, a espera vem do grafo em todas as rotas (inclusive nos posts legados e no publish-now) e `AGENTS.md` passa a descrever um modelo só. A guarda que recusava chave em `approval` sai junto, então nenhum caminho publica sem passar pelo gate do grafo.
+8. **Superfície e docs** — MCP `pipeline_posts` e `personas get_pipeline`/`set_pipeline` acompanham; OpenAPI, `llms-full`, schema expectations e a documentação de API regerados.
 
 ### Em aterrissagem
 
-1. Tirar `approval_mode`: a chave vira um escopo de persona, o modo sai de `PipelineAuth`/`PipelineCaller`, do formulário da chave, do i18n e dos testes; a `135` dropa a coluna.
-2. Inbox do gate em `/posts/review`: os itens parados num gate, com payload, link e aprovar/rejeitar.
-3. `get_pipeline` responde `routine`, `instructions` e a fila; `pipeline_posts` ganha `queue`. Vencido na v1 = item `ready` há mais de 24 h (o scheduler é do agente; o Post Engineer só mostra).
-4. Post legado de `pipeline_posts` converge para item de pipeline, e a superfície antiga sai das rotas e do MCP.
-5. `AGENTS.md` (seção "An API key is a persona scope plus one mode") e este plano reescritos para o modelo único.
+1. Inbox do gate em `/posts/review`: os itens parados num gate, com payload, link e aprovar/rejeitar.
+2. `get_pipeline` responde `routine`, `instructions` e a fila; `pipeline_posts` ganha `queue`. Vencido na v1 = item `ready` há mais de 24 h (o scheduler é do agente; o Post Engineer só mostra).
+3. Post legado de `pipeline_posts` converge para item de pipeline, e a superfície antiga sai das rotas e do MCP.
 
 ## Ordem, deploy e rollback
 

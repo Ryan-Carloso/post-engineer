@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { isApprovalMode, storedPersonaIds, type ApprovalMode } from '@/lib/api-keys';
+import { storedPersonaIds } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 
 export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -9,11 +9,6 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 export function isUuid(value: string): boolean {
   return UUID_PATTERN.test(value);
-}
-
-export function parseApprovalMode(value: unknown): ParseResult<ApprovalMode> {
-  if (isApprovalMode(value)) return { ok: true, value };
-  return { ok: false, error: 'approvalMode must be "yolo" or "approval".' };
 }
 
 export function parsePersonaScope(value: unknown): ParseResult<string[] | null> {
@@ -61,7 +56,6 @@ export interface ApiKeyRow {
   name: string;
   key_prefix: string;
   persona_ids: unknown;
-  approval_mode: unknown;
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
@@ -73,7 +67,6 @@ export function serializeKey(row: ApiKeyRow): Record<string, unknown> {
     name: row.name,
     keyPrefix: row.key_prefix,
     personaIds: storedPersonaIds(row.persona_ids),
-    approvalMode: isApprovalMode(row.approval_mode) ? row.approval_mode : 'approval',
     createdAt: row.created_at,
     lastUsedAt: row.last_used_at,
     revokedAt: row.revoked_at,

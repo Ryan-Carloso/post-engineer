@@ -243,6 +243,9 @@ function fakeSupabase(config: FakeConfig = {}) {
         const visible = !config.raceWinner || scheduleInsertAttempts > 0;
         return { data: visible ? (config.existingSchedule ?? null) : null, error: null };
       }
+      if (this.table === 'persona_pipelines') {
+        return { data: graphHoldsPublish ? GATE_GRAPH : null, error: null };
+      }
       return { data: null, error: null };
     }
 
@@ -279,6 +282,8 @@ function fakeSupabase(config: FakeConfig = {}) {
         result = { data: config.existingSlots ?? [], error: null };
       } else if (this.table === 'social_accounts') {
         result = { data: config.socialRows ?? [], error: null };
+      } else if (this.table === 'persona_pipelines') {
+        result = { data: graphHoldsPublish ? [GATE_GRAPH] : [], error: null };
       } else if (this.table === 'personas') {
         result = { data: config.personaRows ?? [], error: null };
       } else if (this.table === 'persona_default_accounts') {
@@ -304,9 +309,24 @@ function fakeSupabase(config: FakeConfig = {}) {
   return client;
 }
 
-function authAs(personaIds?: string[] | null, isApiKey = false, approvalMode?: 'yolo' | 'approval'): void {
+const GATE_GRAPH = {
+  nodes: [
+    { id: 'ideas', type: 'ideas' },
+    { id: 'gate', type: 'human_approval' },
+    { id: 'schedule', type: 'schedule' },
+  ],
+  edges: [
+    { source: 'ideas', target: 'gate', kind: 'forward' },
+    { source: 'gate', target: 'schedule', kind: 'forward' },
+  ],
+};
+
+let graphHoldsPublish = false;
+
+function authAs(personaIds?: string[] | null, isApiKey = false, holdsAtGate = false): void {
+  graphHoldsPublish = holdsAtGate;
   vi.mocked(requireSupabaseSession).mockResolvedValue({
-    auth: { userId: USER_ID, accessToken: 'token', personaIds, isApiKey, keyId: 'key-1', approvalMode },
+    auth: { userId: USER_ID, accessToken: 'token', personaIds, isApiKey, keyId: 'key-1' },
     error: null,
   } as never);
 }
@@ -942,7 +962,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(['99999999-9999-4999-8999-999999999999'], true, 'yolo');
+    authAs(['99999999-9999-4999-8999-999999999999'], true, false);
 
     const response = await POST(
       jsonRequest({
@@ -978,7 +998,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(['99999999-9999-4999-8999-999999999999'], true, 'yolo');
+    authAs(['99999999-9999-4999-8999-999999999999'], true, false);
 
     const response = await POST(
       jsonRequest({
@@ -1011,7 +1031,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs([PERSONA_ID], true, 'yolo');
+    authAs([PERSONA_ID], true, false);
 
     const response = await POST(
       jsonRequest({
@@ -1044,7 +1064,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs([], true, 'approval');
+    authAs([], true, true);
 
     const response = await POST(
       jsonRequest({
@@ -1076,7 +1096,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
 
     const response = await POST(
       jsonRequest({
@@ -1108,7 +1128,7 @@ describe('POST /api/media/publish-existing', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const { store } = mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
 
     const response = await POST(
       jsonRequest({
@@ -1221,7 +1241,7 @@ describe('POST /api/media/publish-existing', () => {
     const client = fakeSupabase({ socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }] });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     mockUploadStore({ uploadRow: uploadRow() });
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
 
     const response = await POST(
       jsonRequest({
@@ -1307,7 +1327,7 @@ describe('POST /api/media/publish-existing', () => {
       ],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
 
     const response = await POST(
       jsonRequest({
@@ -1355,7 +1375,7 @@ describe('POST /api/media/publish-existing', () => {
       ],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
 
     const response = await POST(
       jsonRequest({
@@ -1389,7 +1409,7 @@ describe('POST /api/media/publish-existing', () => {
       socialRows: [{ provider: 'instagram', provider_account_id: 'ig-1' }],
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
     mockUploadStore({ uploadRow: uploadRow({ declared_content_type: 'image/jpeg', detected_content_type: 'image/jpeg' }) });
 
     const response = await POST(
@@ -2327,7 +2347,7 @@ describe('POST /api/media/publish-existing thumbnail', () => {
     });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
     const { storage } = mockUploads(thumbnailRow());
-    authAs(null, true, 'approval');
+    authAs(null, true, true);
 
     const response = await POST(jsonRequest(asapBody({ idempotencyKey: 'hold-thumbnail' })));
 

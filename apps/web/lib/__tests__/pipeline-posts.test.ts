@@ -176,28 +176,24 @@ const SESSION_CALLER: PipelineCaller = {
   isApiKey: false,
   keyId: null,
   personaIds: null,
-  approvalMode: 'yolo',
 };
 const KEY_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
   personaIds: ['persona-1'],
-  approvalMode: 'approval',
 };
 const YOLO_KEY_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
   personaIds: ['persona-1'],
-  approvalMode: 'yolo',
 };
 const OTHER_PERSONA_CALLER: PipelineCaller = {
   userId: 'user-1',
   isApiKey: true,
   keyId: 'key-2',
   personaIds: ['persona-2'],
-  approvalMode: 'approval',
 };
 
 const THUMBNAIL_ID = '33333333-3333-4333-8333-333333333333';
@@ -227,6 +223,25 @@ function postRow(overrides: Row = {}): Row {
     thumbnail_upload_id: null,
     ...overrides,
   };
+}
+
+const HOLD_GRAPH = {
+  user_id: 'user-1',
+  persona_id: 'persona-1',
+  is_default: true,
+  nodes: [
+    { id: 'ideas', type: 'ideas' },
+    { id: 'gate', type: 'human_approval' },
+    { id: 'schedule', type: 'schedule' },
+  ],
+  edges: [
+    { source: 'ideas', target: 'gate', kind: 'forward' },
+    { source: 'gate', target: 'schedule', kind: 'forward' },
+  ],
+};
+
+function holdTables(posts: Row[] = [postRow()]): Record<string, Row[]> {
+  return { ...tables(posts), persona_pipelines: [HOLD_GRAPH] };
 }
 
 function tables(posts: Row[] = [postRow()]): Record<string, Row[]> {
@@ -431,7 +446,7 @@ describe('pipeline post thumbnail', () => {
 
 describe('updatePipelinePost mover', () => {
   it('records the moving key and returns its name with the preview', async () => {
-    const store = tables();
+    const store = holdTables();
     const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
       status: 'scheduled',
       publishAt: new Date(Date.now() + 72 * 60 * 60 * 1000).toISOString(),
@@ -842,8 +857,8 @@ describe('updatePipelinePost transitions', () => {
     expect(store.scheduled_posts[0]?.status).toBe('pending');
   });
 
-  it('holds publish-now for approval when the key needs approval', async () => {
-    const store = tables();
+  it('holds publish-now while the graph carries a gate before schedule', async () => {
+    const store = holdTables();
     const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
       status: 'scheduled',
       publishNow: true,
@@ -854,7 +869,7 @@ describe('updatePipelinePost transitions', () => {
     expect(store.scheduled_posts[0]?.status).toBe('awaiting_approval');
   });
 
-  it('publishes now without approval when the key is yolo', async () => {
+  it('publishes now when the graph has no gate', async () => {
     const store = tables();
     syncSlotDispatch.mockClear();
     const result = await updatePipelinePost(makeSupabase(store), YOLO_KEY_CALLER, 'post-1', {
@@ -883,8 +898,8 @@ describe('updatePipelinePost transitions', () => {
     );
   });
 
-  it('seeds nothing while the post waits for approval', async () => {
-    const store = tables();
+  it('seeds nothing while the post waits at the gate', async () => {
+    const store = holdTables();
     seedNativeSlot.mockClear();
     const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
       status: 'scheduled',
@@ -896,7 +911,7 @@ describe('updatePipelinePost transitions', () => {
   });
 
   it('keeps a future slot time when scheduling without a publish time', async () => {
-    const store = tables();
+    const store = holdTables();
     const result = await updatePipelinePost(makeSupabase(store), KEY_CALLER, 'post-1', {
       status: 'scheduled',
     });
@@ -1128,7 +1143,6 @@ describe('pipeline error branches', () => {
       isApiKey: true,
       keyId: null,
       personaIds: ['persona-1'],
-      approvalMode: 'yolo',
     };
     const result = await updatePipelinePost(makeSupabase(tables()), caller, 'post-1', { status: 'scheduled' });
     expect(result.ok).toBe(true);
@@ -1140,7 +1154,7 @@ describe('pipeline error branches', () => {
 describe('pipeline persona scope edges', () => {
   const EMPTY_SCOPE_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: [] };
   const UNRESTRICTED_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null };
-  const UNRESTRICTED_YOLO_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null, approvalMode: 'yolo' };
+  const UNRESTRICTED_YOLO_CALLER: PipelineCaller = { ...KEY_CALLER, personaIds: null};
 
   it('answers 403 when a key with an empty persona list creates a post', async () => {
     const result = await createPipelinePost(makeSupabase(tables()), EMPTY_SCOPE_CALLER, {
@@ -1202,8 +1216,8 @@ describe('pipeline persona scope edges', () => {
     expect(result.value.posts.map((post) => post.id)).toEqual(['post-1', 'post-2']);
   });
 
-  it('holds publish-now for an unrestricted approval key', async () => {
-    const store = tables();
+  it('holds publish-now for a key whose persona graph carries a gate', async () => {
+    const store = holdTables();
     const result = await updatePipelinePost(makeSupabase(store), UNRESTRICTED_CALLER, 'post-1', {
       status: 'scheduled',
       publishNow: true,

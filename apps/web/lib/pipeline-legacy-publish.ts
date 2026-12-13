@@ -1,5 +1,4 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ApprovalMode } from '@/lib/api-keys';
 import { PIPELINE_DEFAULT_SLUG } from '@/lib/contracts/persona-pipeline';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
@@ -8,11 +7,11 @@ import { pipelineCaller } from '@/lib/pipeline-caller';
 import type { SocialProvider } from '@/lib/providers/registry';
 
 export type LegacyPublishGate =
-  | { ok: true; approvalMode: ApprovalMode }
+  | { ok: true }
   | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; personaId?: string; field?: string } };
 
 export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
-  if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
+  if (auth.isApiKey !== true) return { ok: true };
   const caller = pipelineCaller(auth);
   if (!caller.ok) {
     const status = caller.failure.status === 403 ? 403 : 500;
@@ -40,7 +39,7 @@ export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string 
       failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
     };
   }
-  return { ok: true, approvalMode: caller.value.approvalMode };
+  return { ok: true };
 }
 
 export async function resolveDirectPublishGate(
@@ -211,15 +210,13 @@ export async function pipelineHoldsPublish(supabase: SupabaseClient, userId: str
   return fallback.data === null ? false : hasGateBeforeSchedule(fallback.data as GraphRow);
 }
 
-export async function resolvePublishApprovalMode(
+export async function resolvePublishHold(
   supabase: SupabaseClient,
   userId: string,
   personaId: string | null,
-  gateMode: ApprovalMode,
-): Promise<ApprovalMode> {
-  if (personaId === null) return gateMode;
-  const holds = await pipelineHoldsPublish(supabase, userId, personaId);
-  return holds ? 'approval' : gateMode;
+): Promise<boolean> {
+  if (personaId === null) return false;
+  return pipelineHoldsPublish(supabase, userId, personaId);
 }
 
 export async function validateDirectPersonaBinding(

@@ -23,14 +23,13 @@ $$;
 insert into public.personas (id, user_id, name)
 values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Ada');
 
-insert into public.user_api_keys (id, user_id, name, key_hash, key_prefix, approval_mode, persona_ids)
+insert into public.user_api_keys (id, user_id, name, key_hash, key_prefix, persona_ids)
 values (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa12',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
   'agent',
   'hash',
   'pe_live_test...',
-  'approval',
   array['aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa11']::uuid[]
 );
 

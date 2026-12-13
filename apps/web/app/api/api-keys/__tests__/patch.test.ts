@@ -102,7 +102,6 @@ function updatedRow(overrides: Record<string, unknown> = {}): Record<string, unk
     name: 'Agent',
     key_prefix: 'pe_live_12345678...',
     persona_ids: null,
-    approval_mode: 'yolo',
     created_at: '2026-09-18T10:00:00.000Z',
     last_used_at: null,
     revoked_at: null,
@@ -151,14 +150,15 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect((await response.json()).error).toBe('name is required.');
   });
 
-  it('changes the approval mode and returns the serialized key', async () => {
+  it('changes the persona scope and returns the serialized key', async () => {
     const { update, updateChain } = installSupabase({
       existing: { id: KEY_ID, revoked_at: null },
-      updated: updatedRow({ approval_mode: 'yolo' }),
+      ownedPersonaIds: [PERSONA_A],
+      updated: updatedRow({ persona_ids: [PERSONA_A] }),
     });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ personaIds: [PERSONA_A] });
     expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ approval_mode: 'yolo' });
+    expect(update).toHaveBeenCalledWith({ persona_ids: [PERSONA_A] });
     expect(updateChain.is).toHaveBeenCalledWith('revoked_at', null);
     const data = await response.json();
     expect(data.success).toBe(true);
@@ -166,33 +166,18 @@ describe('PATCH /api/api-keys/[id]', () => {
       id: KEY_ID,
       name: 'Agent',
       keyPrefix: 'pe_live_12345678...',
-      personaIds: null,
-      approvalMode: 'yolo',
+      personaIds: [PERSONA_A],
       createdAt: '2026-09-18T10:00:00.000Z',
       lastUsedAt: null,
       revokedAt: null,
     });
   });
 
-  it('changes the approval mode and the persona scope together', async () => {
-    const { update } = installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      ownedPersonaIds: [PERSONA_A],
-      updated: updatedRow({ approval_mode: 'yolo', persona_ids: [PERSONA_A] }),
-    });
-    const response = await call({ approvalMode: 'yolo', personaIds: [PERSONA_A] });
-    expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ approval_mode: 'yolo', persona_ids: [PERSONA_A] });
-    const data = await response.json();
-    expect(data.key.approvalMode).toBe('yolo');
-    expect(data.key.personaIds).toEqual([PERSONA_A]);
-  });
-
   it('rejects the removed personas payload with 400 and never touches the database', async () => {
     const { update } = installSupabase({ existing: { id: KEY_ID, revoked_at: null } });
     const response = await call({ personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] });
     expect(response.status).toBe(400);
-    expect((await response.json()).error).toBe('Send personaIds and approvalMode instead of personas.');
+    expect((await response.json()).error).toBe('Send personaIds instead of personas.');
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });
@@ -215,9 +200,9 @@ describe('PATCH /api/api-keys/[id]', () => {
       existing: { id: KEY_ID, revoked_at: null },
       updated: updatedRow({ persona_ids: null }),
     });
-    const response = await call({ personaIds: null, approvalMode: 'approval' });
+    const response = await call({ personaIds: null });
     expect(response.status).toBe(200);
-    expect(update).toHaveBeenCalledWith({ persona_ids: null, approval_mode: 'approval' });
+    expect(update).toHaveBeenCalledWith({ persona_ids: null });
     expect(personaIn).not.toHaveBeenCalled();
     expect((await response.json()).key.personaIds).toBeNull();
   });
@@ -246,9 +231,6 @@ describe('PATCH /api/api-keys/[id]', () => {
   });
 
   it.each([
-    ['an unknown approvalMode', { approvalMode: 'sometimes' }],
-    ['a null approvalMode', { approvalMode: null }],
-    ['a non-string approvalMode', { approvalMode: 42 }],
     ['a non-string name', { name: 42 }],
     ['a blank name', { name: '   ' }],
     ['a non-array personaIds', { personaIds: PERSONA_A }],
@@ -277,14 +259,14 @@ describe('PATCH /api/api-keys/[id]', () => {
 
   it('rejects a key id that is not a UUID with 400', async () => {
     installSupabase({ existing: null });
-    const response = await call({ approvalMode: 'yolo' }, 'key-1');
+    const response = await call({ name: 'Renamed Agent' }, 'key-1');
     expect(response.status).toBe(400);
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
 
   it('answers 404 for an unknown or foreign key id', async () => {
     const { update } = installSupabase({ existing: null });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(404);
     expect(update).not.toHaveBeenCalled();
   });
@@ -293,21 +275,21 @@ describe('PATCH /api/api-keys/[id]', () => {
     const { update } = installSupabase({
       existing: { id: KEY_ID, revoked_at: '2026-09-19T10:00:00.000Z' },
     });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(409);
     expect(update).not.toHaveBeenCalled();
   });
 
   it('answers 409 when the key is revoked between the lookup and the update', async () => {
     installSupabase({ existing: { id: KEY_ID, revoked_at: null }, updated: null });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(409);
   });
 
   it('answers 500 and logs the original error when the lookup fails', async () => {
     const lookupError = { message: 'boom' };
     installSupabase({ existing: null, lookupError });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('update lookup failed'), lookupError);
   });
@@ -315,7 +297,7 @@ describe('PATCH /api/api-keys/[id]', () => {
   it('answers 500 and logs the original error when the update fails', async () => {
     const updateError = { message: 'boom' };
     installSupabase({ existing: { id: KEY_ID, revoked_at: null }, updateError });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(500);
     expect(logger.error).toHaveBeenCalledWith(expect.stringContaining('update failed'), updateError);
   });
@@ -334,7 +316,7 @@ describe('PATCH /api/api-keys/[id]', () => {
       auth: null,
       error: new Response(JSON.stringify({ error: 'Auth required' }), { status: 401 }) as unknown as NextResponse,
     });
-    const response = await call({ approvalMode: 'yolo' });
+    const response = await call({ name: 'Renamed Agent' });
     expect(response.status).toBe(401);
     expect(createSupabaseServiceClient).not.toHaveBeenCalled();
   });
@@ -405,16 +387,6 @@ describe('PATCH /api/api-keys/[id]', () => {
     expect(response.status).toBe(404);
     expect(personaIn).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
-  });
-
-  it('serializes an unknown stored approval mode as approval', async () => {
-    installSupabase({
-      existing: { id: KEY_ID, revoked_at: null },
-      updated: updatedRow({ approval_mode: 'sometimes' }),
-    });
-    const response = await call({ approvalMode: 'yolo' });
-    expect(response.status).toBe(200);
-    expect((await response.json()).key.approvalMode).toBe('approval');
   });
 
   it('rejects a personaIds array mixing a valid id and a blank string', async () => {

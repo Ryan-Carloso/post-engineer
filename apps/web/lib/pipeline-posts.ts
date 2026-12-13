@@ -18,7 +18,8 @@ import {
   resolvePublishInstant,
   type PipelineStatus,
 } from '@/lib/pipeline-contract';
-import { isPersonaAllowed, type ApprovalMode } from '@/lib/api-keys';
+import { isPersonaAllowed } from '@/lib/api-keys';
+import { pipelineHoldsPublish } from '@/lib/pipeline-legacy-publish';
 import { loadKeyName, loadKeyNames, loadNames, loadPersonaName } from '@/lib/pipeline-lookups';
 import { scheduleAccountFields } from '@/lib/pipeline-schedule';
 import { thumbnailPreviewUrl } from '@/lib/pipeline-thumbnail';
@@ -44,7 +45,6 @@ export interface PipelineCaller {
   isApiKey: boolean;
   keyId: string | null;
   personaIds: string[] | null;
-  approvalMode: ApprovalMode;
 }
 
 export interface PipelinePost {
@@ -301,7 +301,8 @@ export async function updatePipelinePost(
     Object.assign(patch, media.value);
   }
   if (move.status === 'scheduled') {
-    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, caller.approvalMode === 'approval');
+    const holdsAtGate = await pipelineHoldsPublish(supabase, caller.userId, personaId);
+    const scheduled = await scheduledPatch(supabase, current, move.publishAt, publishNow, holdsAtGate);
     if (!scheduled.ok) return scheduled;
     Object.assign(patch, scheduled.value);
   }
