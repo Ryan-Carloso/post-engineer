@@ -1,7 +1,36 @@
 'use client';
 
+import { PROVIDER_LABELS } from '@/lib/account-options';
 import { useSlotDispatchRetryMutation } from '@/lib/api-slot-dispatch';
+import { formatDateTime } from '@/lib/format-datetime';
 import { useI18n } from '@/lib/i18n/provider';
+import type { Locale } from '@/lib/i18n';
+
+export const NativeYouTubeScheduleNotice = ({
+  publishAt,
+  timezone,
+  locale,
+}: {
+  publishAt: string;
+  timezone: string;
+  locale: Locale;
+}) => {
+  const { t } = useI18n();
+  return (
+    <section
+      data-testid="native-youtube-schedule"
+      aria-label={t('posts.nativeAccountsLabel')}
+      className="mt-6 rounded-xl bg-card px-3.5 py-3 text-sm text-primary"
+    >
+      <p className="font-semibold">
+        {t('posts.nativeScheduled', {
+          network: PROVIDER_LABELS.youtube,
+          time: formatDateTime(publishAt, locale, timezone),
+        })}
+      </p>
+    </section>
+  );
+};
 
 export const DispatchNotice = ({ slotId }: { slotId: string }) => {
   const { t } = useI18n();

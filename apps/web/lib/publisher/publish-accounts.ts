@@ -70,6 +70,7 @@ export interface PublishAccountsInput {
   native?: NativePublisherDeps;
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
+  track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
 export interface NativeUploadTarget {
@@ -124,6 +125,7 @@ async function nativeExpired(input: PublishAccountsInput, persistOutcomes: Persi
     deps: input.native,
     now: input.clock(),
     persist: (fields) => persistOutcomes(input.slot.outcomes, fields),
+    ...(input.track === undefined ? {} : { track: input.track }),
   });
   return events === 'expired';
 }
@@ -177,6 +179,7 @@ export async function publishSlotAccounts(input: PublishAccountsInput): Promise<
     ...(input.native === undefined ? {} : { native: input.native }),
     ...(input.syncAlarm === undefined ? {} : { syncAlarm: input.syncAlarm }),
     ...(input.renewLedger === undefined ? {} : { renewLedger: input.renewLedger }),
+    ...(input.track === undefined ? {} : { track: input.track }),
   };
 
   if (await nativeExpired(input, persistOutcomes)) {

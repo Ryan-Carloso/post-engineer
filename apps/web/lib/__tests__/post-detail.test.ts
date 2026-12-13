@@ -128,7 +128,7 @@ describe('getSlotPost', () => {
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
     expect(detail?.slot.id).toBe('slot-1');
     expect(chains['scheduled_posts'].select).toHaveBeenCalledWith(
-      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_set_at'
+      'id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at'
     );
     expect(chains['schedules'].select).toHaveBeenCalledWith(
       'id, persona_id, providers, youtube_account_ids, instagram_account_ids, linkedin_account_ids, bluesky_account_ids, threads_account_ids, facebook_account_ids, pinterest_account_ids, pinterest_board_id, threespeak_account_ids, rumble_account_ids, fanvue_account_ids, telegram_account_ids, timezone, publish_mode'
@@ -151,7 +151,7 @@ describe('getSlotPost', () => {
 
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
 
-    expect(detail?.slot.dispatch).toEqual({ scheduled: false });
+    expect(detail?.slot.dispatch).toEqual({ scheduled: false, nativeYouTubeAt: null });
   });
 
   it('marks a ready slot whose wake-up was confirmed as scheduled', async () => {
@@ -164,7 +164,7 @@ describe('getSlotPost', () => {
 
     const detail = await getSlotPost(supabase, 'slot-1', 'user-1', null);
 
-    expect(detail?.slot.dispatch).toEqual({ scheduled: true });
+    expect(detail?.slot.dispatch).toEqual({ scheduled: true, nativeYouTubeAt: null });
   });
 
   it('reports no wake-up state in interval mode, where the scheduler has no alarms', async () => {

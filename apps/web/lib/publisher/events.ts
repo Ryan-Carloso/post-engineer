@@ -12,6 +12,26 @@ export function trackPublishEvent(event: string, properties: Record<string, unkn
   trackApiEvent(event, properties);
 }
 
+export function nativeHandoffProperties(
+  slot: PublishSlot,
+  outcome: {
+    provider: string;
+    native?: { remoteId: string; remoteUrl?: string; publishAt: string; privacy?: string };
+  },
+  url: string | null = null,
+): Record<string, unknown> {
+  const native = outcome.native;
+  const privacy = native?.privacy ?? (outcome.provider === 'youtube' ? (slot.youtubePrivacy ?? 'public') : null);
+  return {
+    ...publishTrackingContext(slot),
+    provider: outcome.provider,
+    videoId: native?.remoteId ?? null,
+    remoteUrl: url ?? native?.remoteUrl ?? null,
+    publishAt: native?.publishAt ?? null,
+    privacy,
+  };
+}
+
 export function publishTrackingContext(slot: PublishSlot): Record<string, unknown> {
   const context: Record<string, unknown> = { slotId: slot.id };
   if (slot.userId !== null) context.user_id = slot.userId;

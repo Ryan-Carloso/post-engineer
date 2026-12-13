@@ -26,7 +26,7 @@ import {
   nextEventAtOf,
 } from '@/lib/publisher/outcomes';
 import { isSeededOutcome } from '@/lib/native/seed';
-import { nativeWaiting } from '@/lib/publisher/native-accounts';
+import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
@@ -207,7 +207,9 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     return false;
   }
 
-  if (!resumed) deps.track('video_publish_started', publishTrackingContext(slot));
+  const nativeHandoff = slot.schedule.providers.some((provider) => nativePlanOf(slot, provider, now) !== null);
+  const awaitingNative = slot.outcomes.some((outcome) => outcome.native?.status === 'scheduled');
+  if (!resumed && !nativeHandoff && !awaitingNative) deps.track('video_publish_started', publishTrackingContext(slot));
   if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') {
     await failSlotPermanently(deps, slot, 'slot has no uploaded media');
     return false;
@@ -412,6 +414,7 @@ async function publishResolvedSlot(
     ...(deps.native === undefined ? {} : { native: deps.native }),
     ...(syncDispatch === undefined ? {} : { syncAlarm: () => syncDispatch(slot.id) }),
     ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
+    track: deps.track,
   });
 
   await reportAccountResults(deps, slot, result);

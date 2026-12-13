@@ -19,6 +19,13 @@ describe('planNative', () => {
     expect(plan('youtube', 'image', at(3))).toBe('alarm');
   });
 
+  it('leaves a private or unlisted YouTube video to the alarm so publishAt cannot force it public', () => {
+    expect(planNative({ provider: 'youtube', mediaKind: 'upload', slotAt: at(3), now: NOW, privacy: 'private' })).toBe('alarm');
+    expect(planNative({ provider: 'youtube', mediaKind: 'upload', slotAt: at(3), now: NOW, privacy: 'unlisted' })).toBe('alarm');
+    expect(planNative({ provider: 'youtube', mediaKind: 'upload', slotAt: at(3), now: NOW, privacy: 'public' })).toBe('native');
+    expect(planNative({ provider: 'youtube', mediaKind: 'upload', slotAt: at(3), now: NOW, privacy: null })).toBe('native');
+  });
+
   it('schedules a Facebook video from 10 minutes to 6 months ahead', () => {
     expect(plan('facebook', 'upload', at(30))).toBe('native');
     expect(plan('facebook', 'upload', at(200))).toBe('alarm');

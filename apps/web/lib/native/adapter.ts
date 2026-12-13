@@ -5,6 +5,7 @@ import {
 } from '@/lib/native/facebook';
 import { deleteFanvueScheduled, readFanvueScheduledStatus, updateFanvueScheduled } from '@/lib/native/fanvue';
 import { resolveNativeToken } from '@/lib/native/token-lookup';
+import { postYouTubeFirstComment } from '@/lib/first-comment/youtube';
 import {
   YOUTUBE_WATCH_URL,
   deleteYoutubeScheduled,
@@ -43,6 +44,7 @@ export interface NativeAdapter {
   update(target: NativeTarget, edit: NativeEdit, now: Date): Promise<NativeResult<{ publishAt: Date }>>;
   remove(target: NativeTarget, signal?: AbortSignal): Promise<NativeResult<{ removed: true }>>;
   read(target: NativeTarget): Promise<NativeResult<{ status: NativeStatus; url: string | null }>>;
+  postComment?(target: NativeTarget, text: string): Promise<void>;
 }
 
 export interface NativeTokenRequest {
@@ -154,6 +156,11 @@ const youtubeAdapter = (deps: NativeAdapterDeps): NativeAdapter => ({
     });
     if (!result.ok) return result;
     return { ok: true, value: { status: result.value.status, url: result.value.url } };
+  },
+  async postComment(target, text) {
+    const token = await tokenFor('youtube', target, deps);
+    if (tokenFailed(token)) throw new Error(token.message);
+    await postYouTubeFirstComment({ accessToken: token.value, videoId: target.remoteId, text });
   },
 });
 

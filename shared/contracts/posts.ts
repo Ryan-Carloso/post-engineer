@@ -48,6 +48,7 @@ export const SlotMediaSchema = z.object({
 
 const SlotDispatchSchema = z.object({
   scheduled: z.boolean(),
+  nativeYouTubeAt: z.string().nullable().optional(),
 });
 
 const SlotPostSchema = z.object({

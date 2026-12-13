@@ -25,6 +25,8 @@ export interface AccountOutcome {
   native?: NativeState;
   nextEventAt?: string;
   ledgerClaim?: LedgerClaim;
+  pendingFirstComment?: string;
+  firstCommentState?: 'pending' | 'posted' | 'failed';
 }
 
 export interface PublishSchedule {
@@ -94,6 +96,12 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   if (ledgerClaim !== null) outcome.ledgerClaim = ledgerClaim;
   const nextEventAt = item.nextEventAt;
   if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
+  if (typeof item.pendingFirstComment === 'string' && item.pendingFirstComment !== '') {
+    outcome.pendingFirstComment = item.pendingFirstComment;
+  }
+  if (item.firstCommentState === 'pending' || item.firstCommentState === 'posted' || item.firstCommentState === 'failed') {
+    outcome.firstCommentState = item.firstCommentState;
+  }
 }
 
 function parseOutcome(item: Record<string, unknown>): AccountOutcome {

@@ -16,6 +16,7 @@ export interface PlanNativeInput {
   mediaKind: string | null;
   slotAt: Date;
   now: Date;
+  privacy?: string | null;
 }
 
 function isVideoKind(mediaKind: string | null): boolean {
@@ -39,7 +40,11 @@ export function planNative(input: PlanNativeInput): NativeWindow {
   if (!isNativeNetwork(input.provider)) return 'alarm';
   if (tooLate(input.slotAt, input.now)) return 'alarm';
   const publishAt = input.slotAt.toISOString();
-  if (input.provider === 'youtube') return isVideoKind(input.mediaKind) ? youtubeNativeWindow() : 'alarm';
+  if (input.provider === 'youtube') {
+    if (!isVideoKind(input.mediaKind)) return 'alarm';
+    if (input.privacy === 'private' || input.privacy === 'unlisted') return 'alarm';
+    return youtubeNativeWindow();
+  }
   if (input.provider === 'fanvue') return fanvueNativeWindow(publishAt, input.now);
   return facebookNativeWindow(facebookKindOf(input.mediaKind), publishAt, input.now);
 }

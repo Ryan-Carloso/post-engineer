@@ -1,9 +1,12 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
+import { attemptFirstComment } from '@/lib/first-comment/attempt';
+import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { NativeTarget } from '@/lib/native/adapter';
 import { nativeTargetKind } from '@/lib/native/plan';
 import { NATIVE_MAX_CONFIRM_CHECKS, nativeConfirmAt, nativeEventTimes } from '@/lib/native/types';
 import type { NativeState } from '@/lib/native/types';
 import { MAX_PUBLISH_ATTEMPTS, PUBLISH_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { nativeHandoffProperties } from '@/lib/publisher/events';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { failOutcome, publishOutcome } from '@/lib/publisher/outcomes';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -18,6 +21,7 @@ export interface NativeEventsInput {
   deps: NativePublisherDeps;
   now: Date;
   persist: (fields: Record<string, unknown>) => Promise<void>;
+  track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
 const ACCESS_LAPSED_CODE = 'access_lapsed';
@@ -163,6 +167,40 @@ function publishConfirmed(outcome: ScheduledOutcome, url: string | null): void {
   delete outcome.nextEventAt;
 }
 
+function addWarning(outcome: AccountOutcome, code: string): void {
+  const warnings = outcome.warnings ?? [];
+  if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
+}
+
+async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
+  if (outcome.native.network !== 'youtube') return;
+  const text = outcome.pendingFirstComment;
+  if (text === undefined || text === '') return;
+  if (outcome.firstCommentState === 'posted' || outcome.firstCommentState === 'failed') return;
+  const target = targetOf(outcome, input.slot);
+  const postComment = input.deps.adapter(outcome.native.network).postComment;
+  if (target === null || postComment === undefined) {
+    outcome.firstCommentState = 'failed';
+    addWarning(outcome, 'FIRST_COMMENT_FAILED');
+    return;
+  }
+  const comment = await attemptFirstComment({ provider: 'youtube', accountId: outcome.accountId, text }, async (body) => {
+    await postComment(target, body);
+    return 'posted';
+  });
+  const warning = comment.warnings?.[0];
+  if (warning !== undefined) {
+    outcome.firstCommentState = 'failed';
+    addWarning(outcome, warning);
+    input.track?.('video_native_comment_failed', {
+      ...nativeHandoffProperties(input.slot, outcome, outcome.native.remoteUrl ?? null),
+      code: warning satisfies FirstCommentWarningCode,
+    });
+    return;
+  }
+  outcome.firstCommentState = 'posted';
+}
+
 function checkOnNetwork(outcome: ScheduledOutcome, detail: string | null): void {
   const label = PROVIDER_LABELS[outcome.native.network];
   outcome.native = basedOn(outcome.native, { status: 'unknown' });
@@ -212,6 +250,8 @@ async function confirmOutcome(outcome: ScheduledOutcome, input: NativeEventsInpu
   }
   if (reading.value.status === 'published') {
     publishConfirmed(outcome, reading.value.url);
+    input.track?.('video_native_confirmed', nativeHandoffProperties(input.slot, outcome, reading.value.url));
+    await deliverNativeFirstComment(outcome, input);
     return;
   }
   if (reading.value.status === 'missing') {

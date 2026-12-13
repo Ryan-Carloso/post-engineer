@@ -262,4 +262,60 @@ describe('the confirm check after a native publish', () => {
     expect(outcome?.error).toContain('no longer has this scheduled post');
     expect(outcome?.nextEventAt).toBeUndefined();
   });
+
+  it('posts the saved first comment once when YouTube shows the video public', async () => {
+    const postComment = vi.fn(async () => undefined);
+    const spy = adapter({ postComment });
+    const events: string[] = [];
+    const { deps, store, slot } = build({
+      now: CONFIRM_FIRE,
+      outcomes: [scheduled({ nextEventAt: CONFIRM_AT, pendingFirstComment: 'Link in bio', firstCommentState: 'pending' })],
+      adapter: spy,
+    });
+    deps.track = (event) => {
+      events.push(event);
+    };
+
+    await publishSlot(deps, slot);
+
+    expect(postComment).toHaveBeenCalledTimes(1);
+    expect(postComment).toHaveBeenCalledWith(expect.objectContaining({ remoteId: 'vid-1' }), 'Link in bio');
+    expect(events).toEqual(['video_native_confirmed', 'video_published']);
+    const outcome = lastOutcomes(store)[0];
+    expect(outcome).toMatchObject({ status: 'published', firstCommentState: 'posted', pendingFirstComment: 'Link in bio' });
+
+    const again = build({
+      now: new Date('2026-11-27T18:20:00.000Z'),
+      outcomes: outcome === undefined ? [] : [outcome],
+      adapter: spy,
+    });
+    await publishSlot(again.deps, again.slot);
+    expect(postComment).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the post published and records a warning when the deferred comment fails', async () => {
+    const postComment = vi.fn(async () => {
+      throw new Error('YOUTUBE_COMMENT_FAILED: insufficient permissions');
+    });
+    const events: Array<[string, Record<string, unknown>]> = [];
+    const { deps, store, slot } = build({
+      now: CONFIRM_FIRE,
+      outcomes: [scheduled({ nextEventAt: CONFIRM_AT, pendingFirstComment: 'Link in bio', firstCommentState: 'pending' })],
+      adapter: adapter({ postComment }),
+    });
+    deps.track = (event, properties) => {
+      events.push([event, properties]);
+    };
+
+    await publishSlot(deps, slot);
+
+    const outcome = lastOutcomes(store)[0];
+    expect(outcome).toMatchObject({
+      status: 'published',
+      firstCommentState: 'failed',
+      warnings: ['FIRST_COMMENT_FAILED'],
+    });
+    expect(events.map(([name]) => name)).toEqual(['video_native_confirmed', 'video_native_comment_failed', 'video_published']);
+    expect(events[1]?.[1]).toMatchObject({ code: 'FIRST_COMMENT_FAILED', videoId: 'vid-1' });
+  });
 });

@@ -16,6 +16,14 @@ describe('commentWarningsFromOutcomes', () => {
     ]);
   });
 
+  it('shows a warning while the account is still scheduled on the network', () => {
+    expect(
+      commentWarningsFromOutcomes([
+        { provider: 'youtube', accountId: 'yt-1', status: 'scheduled', warnings: ['FIRST_COMMENT_FAILED'] },
+      ]),
+    ).toEqual([{ provider: 'youtube', accountId: 'yt-1', code: 'FIRST_COMMENT_FAILED' }]);
+  });
+
   it('ignores outcomes that are not published or carry no list', () => {
     expect(
       commentWarningsFromOutcomes([

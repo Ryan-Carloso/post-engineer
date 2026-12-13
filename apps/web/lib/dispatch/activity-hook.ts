@@ -30,6 +30,7 @@ export interface ActivityHookDeps {
   clock: () => Date;
   logger: ActivityLogger;
   budgetMs?: number;
+  track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
 export interface ActivityHookReport {
@@ -62,7 +63,9 @@ const seedNative: Step = async (deps, userId, now, report) => {
 
 const rearmSlots: Step = async (deps, userId, now, report) => {
   const slotIds = await deps.store.rearmSlots(userId, now);
-  if (slotIds.length > 0) report.slots = countSet(await deps.syncSlots(slotIds));
+  if (slotIds.length === 0) return;
+  deps.track?.('dispatch_alarm_missing', { user_id: userId, slot_count: slotIds.length });
+  report.slots = countSet(await deps.syncSlots(slotIds));
 };
 
 const rearmTokens: Step = async (deps, userId, now, report) => {

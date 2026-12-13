@@ -27,7 +27,7 @@ vi.mock('@/lib/api-slot-dispatch', () => ({
   useSlotDispatchRetryMutation: vi.fn(() => retryState),
 }));
 
-import { DispatchNotice } from '../dispatch-notice';
+import { DispatchNotice, NativeYouTubeScheduleNotice } from '../dispatch-notice';
 import { useSlotDispatchRetryMutation } from '@/lib/api-slot-dispatch';
 
 describe('DispatchNotice', () => {
@@ -71,5 +71,13 @@ describe('DispatchNotice', () => {
 
     await waitFor(() => expect(screen.getByTestId('dispatch-retry-error')).toBeInTheDocument());
     expect(screen.getByTestId('dispatch-retry-error')).toHaveTextContent('posts.dispatchRetryError');
+  });
+});
+
+describe('NativeYouTubeScheduleNotice', () => {
+  it('says the video is scheduled on YouTube for the local time', () => {
+    render(<NativeYouTubeScheduleNotice publishAt="2026-12-15T15:00:00.000Z" timezone="America/Sao_Paulo" locale="pt" />);
+    expect(screen.getByTestId('native-youtube-schedule')).toHaveTextContent('posts.nativeScheduled');
+    expect(screen.queryByTestId('dispatch-notice')).not.toBeInTheDocument();
   });
 });
