@@ -29,15 +29,22 @@ index 1111111..2222222 100644
 `;
 
 describe('isI18nStringTablePath', () => {
-  it('matches every copy table under apps/web/lib/i18n', () => {
+  it('matches the copy tables: the two root dictionaries and the -i18n files', () => {
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/en.ts'), true);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/pt.ts'), true);
     assert.equal(isI18nStringTablePath('apps/web/lib/i18n/accounts-i18n-pt.ts'), true);
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/access-i18n.ts'), true);
+  });
+
+  it('leaves the code modules of the same directory in scope', () => {
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/index.ts'), false);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/types.ts'), false);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider.tsx'), false);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/publishing-accounts.ts'), false);
   });
 
   it('matches nothing outside the i18n directory', () => {
-    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider/provider.ts'), true); // anything under the copy dir is copy
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider/provider.ts'), false);
     assert.equal(isI18nStringTablePath('apps/web/lib/password-login.ts'), false);
     assert.equal(isI18nStringTablePath('apps/mcp/src/i18n/en.ts'), false);
     assert.equal(isI18nStringTablePath('apps/web/app/login/page.tsx'), false);
