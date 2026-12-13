@@ -185,3 +185,90 @@ describe('parsePersonaPipelineGraph', () => {
     })).toBe('schedule_missing');
   });
 });
+
+describe('the step config the issue asked for', () => {
+  function withNode(extra: Record<string, unknown>): PersonaPipelineGraph {
+    const value = graph();
+    const ideas = value.nodes.find((node) => node.id === 'ideas');
+    if (ideas === undefined) throw new Error('missing ideas');
+    Object.assign(ideas.config, extra);
+    return value;
+  }
+
+  it('keeps label, instructions and a queue routine', () => {
+    const parsed = parseBoth(withNode({ label: 'Garimpo', instructions: 'procure 10 ideias', routine: { kind: 'queue' } }));
+    expect(parsed.ok).toBe(true);
+  });
+
+  it('accepts a daily routine with a count and refuses a bad clock', () => {
+    expect(parseBoth(withNode({ routine: { kind: 'daily', at: '09:00', count: 10 } })).ok).toBe(true);
+    expect(issueOf(withNode({ routine: { kind: 'daily', at: '9:00' } }))).toBe('invalid');
+    expect(issueOf(withNode({ routine: { kind: 'daily', at: '24:00' } }))).toBe('invalid');
+    expect(issueOf(withNode({ routine: { kind: 'weekly', at: '09:00' } }))).toBe('invalid');
+  });
+
+  it('refuses a count outside 1-100 and a routine it does not know', () => {
+    expect(issueOf(withNode({ routine: { kind: 'daily', at: '09:00', count: 0 } }))).toBe('invalid');
+    expect(issueOf(withNode({ routine: { kind: 'daily', at: '09:00', count: 101 } }))).toBe('invalid');
+    expect(issueOf(withNode({ routine: { kind: 'daily', at: '09:00', extra: 1 } }))).toBe('invalid');
+  });
+
+  it('caps the label and the instructions', () => {
+    expect(parseBoth(withNode({ label: 'x'.repeat(60) })).ok).toBe(true);
+    expect(issueOf(withNode({ label: 'x'.repeat(61) }))).toBe('invalid');
+    expect(issueOf(withNode({ label: '' }))).toBe('invalid');
+    expect(parseBoth(withNode({ instructions: 'x'.repeat(2000) })).ok).toBe(true);
+    expect(issueOf(withNode({ instructions: 'x'.repeat(2001) }))).toBe('invalid');
+  });
+
+  it('keeps control characters out of the instructions', () => {
+    expect(issueOf(withNode({ instructions: 'linha\u0001quebrada' }))).toBe('invalid');
+  });
+
+  it('refuses a custom step without a label', () => {
+    const value = graph();
+    value.nodes.push({ id: 'extra', type: 'custom', position: { x: 0, y: 400 }, config: { botRole: 'Agente', tool: '', claimLeaseMinutes: 15, captions: false } } as never);
+    expect(issueOf(value)).toBe('custom_label');
+  });
+
+  it('accepts a review step and a labelled custom step on the path', () => {
+    const value = graph();
+    value.nodes.push({
+      id: 'extra',
+      type: 'custom',
+      position: { x: 0, y: 400 },
+      config: { botRole: 'Agente', tool: '', claimLeaseMinutes: 15, captions: false, label: 'Pesquisa' },
+    });
+    expect(issueOf(value)).not.toBe('custom_label');
+    expect(value.nodes.some((node) => node.type === 'review')).toBe(true);
+  });
+});
+
+describe('the item payload', () => {
+  it('takes text, links or media but never nothing', () => {
+    expect(shared.PipelinePayloadSchema.safeParse({ text: 'uma ideia' }).success).toBe(true);
+    expect(shared.PipelinePayloadSchema.safeParse({ links: ['https://drive.google.com/file/d/1'] }).success).toBe(true);
+    expect(shared.PipelinePayloadSchema.safeParse({ media: [{ url: 'https://cdn.example.com/a.mp4', kind: 'video' }] }).success).toBe(true);
+    expect(shared.PipelinePayloadSchema.safeParse({}).success).toBe(false);
+    expect(shared.PipelinePayloadSchema.safeParse({ links: [] }).success).toBe(false);
+  });
+
+  it('refuses a link that is not http and a media kind it does not know', () => {
+    expect(shared.PipelinePayloadSchema.safeParse({ links: ['file:///tmp/a.mp4'] }).success).toBe(false);
+    expect(shared.PipelinePayloadSchema.safeParse({ media: [{ url: 'https://cdn.example.com/a', kind: 'pdf' }] }).success).toBe(false);
+  });
+
+  it('caps a fan-out at ten payloads', () => {
+    const one = { text: 'ideia' };
+    expect(shared.PipelinePayloadListSchema.safeParse(Array.from({ length: 10 }, () => one)).success).toBe(true);
+    expect(shared.PipelinePayloadListSchema.safeParse(Array.from({ length: 11 }, () => one)).success).toBe(false);
+    expect(shared.PipelinePayloadListSchema.safeParse([]).success).toBe(false);
+  });
+
+  it('rejects a slug the router would not accept', () => {
+    expect(shared.PipelineSlugSchema.safeParse('promo-2026').success).toBe(true);
+    expect(shared.PipelineSlugSchema.safeParse('Promo').success).toBe(false);
+    expect(shared.PipelineSlugSchema.safeParse('-promo').success).toBe(false);
+    expect(shared.PipelineSlugSchema.safeParse('a'.repeat(49)).success).toBe(false);
+  });
+});

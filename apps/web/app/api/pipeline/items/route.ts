@@ -3,7 +3,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
-import { PIPELINE_GRAPH_MAX_BYTES, PipelinePayloadSchema } from '@/lib/contracts/persona-pipeline';
+import { PIPELINE_BODY_MAX_BYTES, PipelinePayloadSchema } from '@/lib/contracts/persona-pipeline';
 import { parsePipelineTarget, pipelineCaller, readJsonObject, requirePersona, unknownField } from '@/lib/persona-pipeline-request';
 import { enqueueItem } from '@/lib/persona-pipeline-store';
 
@@ -14,7 +14,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (caller instanceof NextResponse) return caller;
   const limited = await applyRateLimit(request, RATE_LIMITS.pipelineWrite, caller.userId);
   if (limited) return limited;
-  const body = await readJsonObject(request, ROUTE, PIPELINE_GRAPH_MAX_BYTES);
+  const body = await readJsonObject(request, ROUTE, PIPELINE_BODY_MAX_BYTES);
   if (body instanceof NextResponse) return body;
   const extra = unknownField(body, ['personaId', 'pipeline', 'item'], ROUTE);
   if (extra !== null) return extra;

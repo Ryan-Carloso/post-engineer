@@ -27,6 +27,7 @@ const ROUTINE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const PIPELINE_OUTPUT_MAX = 20000;
 export const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
+export const PIPELINE_BODY_MAX_BYTES = 262144;
 
 export type PipelineNodeType = (typeof PIPELINE_NODE_TYPES)[number];
 export type PipelineItemStatus = (typeof PIPELINE_ITEM_STATUSES)[number];

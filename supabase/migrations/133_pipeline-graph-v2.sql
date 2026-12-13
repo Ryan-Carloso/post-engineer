@@ -177,14 +177,6 @@ declare
   v_version integer;
   v_created timestamptz;
 begin
-  v_slug := coalesce(nullif(btrim(coalesce(p_slug, '')), ''), 'default');
-  if v_slug !~ '^[a-z0-9][a-z0-9-]{0,47}$' then
-    raise exception 'pipeline slug' using errcode = 'PT400';
-  end if;
-  v_name := coalesce(nullif(btrim(coalesce(p_name, '')), ''), 'Pipeline');
-  if char_length(v_name) > 60 then
-    raise exception 'pipeline name length' using errcode = 'PT400';
-  end if;
   if jsonb_typeof(p_nodes) is distinct from 'array' or jsonb_typeof(p_edges) is distinct from 'array' then
     raise exception 'graph must be arrays' using errcode = 'PT400';
   end if;
@@ -195,21 +187,62 @@ begin
   if not found then
     raise exception 'persona not found' using errcode = 'PT404';
   end if;
-  v_default := coalesce(p_is_default, false);
+  v_slug := nullif(btrim(coalesce(p_slug, '')), '');
+  if v_slug is null then
+    select pipeline.slug into v_slug
+    from public.persona_pipelines as pipeline
+    where pipeline.persona_id = p_persona_id
+      and pipeline.user_id = p_user_id
+      and pipeline.is_default
+    limit 1;
+  end if;
+  if v_slug is null then
+    v_slug := 'default';
+  end if;
+  if v_slug !~ '^[a-z0-9][a-z0-9-]{0,47}$' then
+    raise exception 'pipeline slug' using errcode = 'PT400';
+  end if;
+  v_name := nullif(btrim(coalesce(p_name, '')), '');
+  if v_name is null then
+    select pipeline.name into v_name
+    from public.persona_pipelines as pipeline
+    where pipeline.persona_id = p_persona_id
+      and pipeline.user_id = p_user_id
+      and pipeline.slug = v_slug
+    order by pipeline.version desc
+    limit 1;
+  end if;
+  if v_name is null then
+    v_name := 'Pipeline';
+  end if;
+  if char_length(v_name) > 60 then
+    raise exception 'pipeline name length' using errcode = 'PT400';
+  end if;
+  if p_is_default is null then
+    select pipeline.is_default into v_default
+    from public.persona_pipelines as pipeline
+    where pipeline.persona_id = p_persona_id
+      and pipeline.user_id = p_user_id
+      and pipeline.slug = v_slug
+    order by pipeline.version desc
+    limit 1;
+    if v_default is null then
+      v_default := not exists (
+        select 1
+        from public.persona_pipelines as pipeline
+        where pipeline.persona_id = p_persona_id
+          and pipeline.user_id = p_user_id
+      );
+    end if;
+  else
+    v_default := p_is_default;
+  end if;
   if v_default then
     update public.persona_pipelines as pipeline
     set is_default = false
     where pipeline.persona_id = p_persona_id
       and pipeline.user_id = p_user_id
       and pipeline.is_default;
-  elsif not exists (
-    select 1
-    from public.persona_pipelines as pipeline
-    where pipeline.persona_id = p_persona_id
-      and pipeline.user_id = p_user_id
-      and pipeline.is_default
-  ) then
-    v_default := true;
   end if;
   insert into public.persona_pipelines (user_id, persona_id, slug, name, is_default, version, nodes, edges)
   values (
@@ -259,7 +292,18 @@ begin
   if p_output is not null and jsonb_typeof(p_output) is distinct from 'object' then
     raise exception 'output must be an object' using errcode = 'PT400';
   end if;
-  v_slug := coalesce(nullif(btrim(coalesce(p_slug, '')), ''), 'default');
+  v_slug := nullif(btrim(coalesce(p_slug, '')), '');
+  if v_slug is null then
+    select pipeline.slug into v_slug
+    from public.persona_pipelines as pipeline
+    where pipeline.persona_id = p_persona_id
+      and pipeline.user_id = p_user_id
+      and pipeline.is_default
+    limit 1;
+  end if;
+  if v_slug is null then
+    v_slug := 'default';
+  end if;
   if v_slug !~ '^[a-z0-9][a-z0-9-]{0,47}$' then
     raise exception 'pipeline slug' using errcode = 'PT400';
   end if;
@@ -322,7 +366,18 @@ declare
   v_lease integer;
   v_updated integer;
 begin
-  v_slug := coalesce(nullif(btrim(coalesce(p_slug, '')), ''), 'default');
+  v_slug := nullif(btrim(coalesce(p_slug, '')), '');
+  if v_slug is null then
+    select pipeline.slug into v_slug
+    from public.persona_pipelines as pipeline
+    where pipeline.persona_id = p_persona_id
+      and pipeline.user_id = p_user_id
+      and pipeline.is_default
+    limit 1;
+  end if;
+  if v_slug is null then
+    v_slug := 'default';
+  end if;
   if v_slug !~ '^[a-z0-9][a-z0-9-]{0,47}$' then
     raise exception 'pipeline slug' using errcode = 'PT400';
   end if;
@@ -630,6 +685,7 @@ declare
   v_comment text;
   v_pipeline uuid;
   v_node text;
+  v_status text;
   v_type text;
   v_next text;
   v_target text;
@@ -647,13 +703,25 @@ begin
   if char_length(v_comment) > 1000 then
     raise exception 'reject comment length' using errcode = 'PT400';
   end if;
-  select item.pipeline_id, item.node_id, item.loop_count, item.reject_comments
-    into v_pipeline, v_node, v_loop, v_comments
+  select item.pipeline_id, item.node_id, item.status, item.loop_count, item.reject_comments
+    into v_pipeline, v_node, v_status, v_loop, v_comments
   from public.persona_pipeline_items as item
   where item.id = p_item_id and item.user_id = p_user_id
   for update;
   if not found then
     raise exception 'pipeline item not found' using errcode = 'PT404';
+  end if;
+  select node->>'type' into v_type
+  from public.persona_pipelines as pipeline
+  cross join lateral jsonb_array_elements(pipeline.nodes) as node
+  where pipeline.id = v_pipeline
+    and node->>'id' = v_node
+  limit 1;
+  if v_type is distinct from 'human_approval' then
+    raise exception 'pipeline node is not a gate' using errcode = 'PT400';
+  end if;
+  if v_status is distinct from 'ready' then
+    raise exception 'pipeline item is not waiting at the gate' using errcode = 'PT400';
   end if;
 
   if v_decision = 'approve' then
@@ -665,32 +733,16 @@ begin
       and edge->>'kind' = 'forward'
     limit 1;
     if v_next is null then
-      select node->>'type' into v_type
-      from public.persona_pipelines as pipeline
-      cross join lateral jsonb_array_elements(pipeline.nodes) as node
-      where pipeline.id = v_pipeline
-        and node->>'id' = v_node
-      limit 1;
-      if v_type is distinct from 'schedule' then
-        raise exception 'pipeline item has no next node' using errcode = 'PT400';
-      end if;
-      update public.persona_pipeline_items as item
-      set status = 'done',
-          claim_expires_at = null,
-          updated_at = p_now
-      where item.id = p_item_id
-        and item.user_id = p_user_id
-        and item.status in ('ready', 'claimed');
-    else
-      update public.persona_pipeline_items as item
-      set node_id = v_next,
-          status = 'ready',
-          claim_expires_at = null,
-          updated_at = p_now
-      where item.id = p_item_id
-        and item.user_id = p_user_id
-        and item.status in ('ready', 'claimed');
+      raise exception 'pipeline item has no next node' using errcode = 'PT400';
     end if;
+    update public.persona_pipeline_items as item
+    set node_id = v_next,
+        status = 'ready',
+        claim_expires_at = null,
+        updated_at = p_now
+    where item.id = p_item_id
+      and item.user_id = p_user_id
+      and item.status = 'ready';
     get diagnostics v_updated = row_count;
     if v_updated = 0 then
       raise exception 'pipeline item claim conflict' using errcode = 'PT409';
@@ -723,7 +775,7 @@ begin
         updated_at = p_now
     where item.id = p_item_id
       and item.user_id = p_user_id
-      and item.status in ('ready', 'claimed');
+      and item.status = 'ready';
     get diagnostics v_updated = row_count;
     if v_updated = 0 then
       raise exception 'pipeline item claim conflict' using errcode = 'PT409';
@@ -760,7 +812,7 @@ begin
         updated_at = p_now
     where item.id = p_item_id
       and item.user_id = p_user_id
-      and item.status in ('ready', 'claimed');
+      and item.status = 'ready';
   else
     update public.persona_pipeline_items as item
     set node_id = v_target,
@@ -771,7 +823,7 @@ begin
         updated_at = p_now
     where item.id = p_item_id
       and item.user_id = p_user_id
-      and item.status in ('ready', 'claimed');
+      and item.status = 'ready';
   end if;
   get diagnostics v_updated = row_count;
   if v_updated = 0 then
@@ -799,7 +851,18 @@ as $$
   join public.persona_pipelines as pipeline on pipeline.id = item.pipeline_id
   where item.user_id = p_user_id
     and item.persona_id = p_persona_id
-    and pipeline.slug = coalesce(nullif(btrim(coalesce(p_slug, '')), ''), 'default')
+    and pipeline.slug = coalesce(
+      nullif(btrim(coalesce(p_slug, '')), ''),
+      (
+        select default_pipeline.slug
+        from public.persona_pipelines as default_pipeline
+        where default_pipeline.persona_id = p_persona_id
+          and default_pipeline.user_id = p_user_id
+          and default_pipeline.is_default
+        limit 1
+      ),
+      'default'
+    )
     and item.status in ('ready', 'claimed')
   group by item.node_id, item.status
   order by item.node_id, item.status;

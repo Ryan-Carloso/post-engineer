@@ -7,7 +7,6 @@ import { isUuid } from '@/lib/schedule-slot-id';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
 import { z } from 'zod';
 import {
-  PIPELINE_DEFAULT_SLUG,
   PIPELINE_LABEL_MAX,
   PipelineNodeSchema,
   PipelineSlugSchema,
@@ -87,7 +86,7 @@ export function unknownField(fields: Record<string, unknown>, allowed: readonly 
 const PipelineNameSchema = z.string().trim().min(1).max(PIPELINE_LABEL_MAX);
 
 export interface PipelineTarget {
-  slug: string;
+  slug: string | null;
   name: string | null;
   isDefault: boolean | null;
 }
@@ -96,13 +95,17 @@ export function parsePipelineTarget(
   fields: { pipeline?: unknown; name?: unknown; isDefault?: unknown },
   route: string,
 ): PipelineTarget | NextResponse {
-  const slug = PipelineSlugSchema.safeParse(fields.pipeline === undefined ? PIPELINE_DEFAULT_SLUG : fields.pipeline);
-  if (!slug.success) {
-    return apiErrorResponse(400, 'pipeline must be a short slug.', {
-      route,
-      code: ERROR_CODES.VALIDATION_FAILED,
-      field: 'pipeline',
-    });
+  let slug: string | null = null;
+  if (fields.pipeline !== undefined && fields.pipeline !== null) {
+    const parsed = PipelineSlugSchema.safeParse(fields.pipeline);
+    if (!parsed.success) {
+      return apiErrorResponse(400, 'pipeline must be a short slug.', {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'pipeline',
+      });
+    }
+    slug = parsed.data;
   }
   let name: string | null = null;
   if (fields.name !== undefined) {
@@ -123,11 +126,12 @@ export function parsePipelineTarget(
       field: 'isDefault',
     });
   }
-  return { slug: slug.data, name, isDefault: fields.isDefault === undefined ? null : (fields.isDefault as boolean) };
+  return { slug, name, isDefault: fields.isDefault === undefined ? null : (fields.isDefault as boolean) };
 }
 
-export function pipelineSlugFromQuery(url: string): string {
+export function pipelineSlugFromQuery(url: string): string | null | undefined {
   const raw = new URL(url).searchParams.get('pipeline');
-  const parsed = PipelineSlugSchema.safeParse(raw === null ? PIPELINE_DEFAULT_SLUG : raw);
-  return parsed.success ? parsed.data : '__invalid__';
+  if (raw === null) return null;
+  const parsed = PipelineSlugSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
 }

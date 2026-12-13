@@ -146,7 +146,8 @@ $$;
 insert into public.personas (id, user_id, name)
 values
   ('dddddddd-dddd-dddd-dddd-dddddddddd21', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Maya'),
-  ('dddddddd-dddd-dddd-dddd-dddddddddd22', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other');
+  ('dddddddd-dddd-dddd-dddd-dddddddddd22', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other'),
+  ('dddddddd-dddd-dddd-dddd-dddddddddd23', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Nia');
 
 select pg_temp.expect_value(
   $$select version::text || ':' || slug || ':' || name || ':' || is_default::text
@@ -439,23 +440,39 @@ select pg_temp.expect_value(
     from public.persona_pipeline_items where id = pg_temp.child_id('two')$$,
   '3', 'every reject keeps its comment');
 
-select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.decide_pipeline_item(
+select pg_temp.expect_state(
+  $$select public.decide_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.child_id('one'),
       'approve',
       null,
       timestamptz '2026-06-01 12:12:00+00')$$,
-  'final-gate:ready', 'approve walks the second gate forward too');
+  'PT400', 'a work node is not a gate, so it cannot be decided');
 
 select pg_temp.expect_value(
-  $$select node_id || ':' || status from public.decide_pipeline_item(
+  $$select node_id || ':' || status from public.claim_next_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd21',
+      'morning',
+      'cut',
+      timestamptz '2026-06-01 12:12:00+00')$$,
+  'cut:claimed', 'the custom node is claimed by a worker');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.child_id('one'),
-      'approve',
-      null,
+      '[{"text":"one"}]'::jsonb,
       timestamptz '2026-06-01 12:13:00+00')$$,
-  'schedule:ready', 'approve reaches the schedule node');
+  'final-gate:ready', 'submit hands the item to the second gate');
+
+update public.persona_pipelines
+set is_default = false
+where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and slug = 'morning';
+
+update public.persona_pipelines
+set is_default = true
+where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and slug = 'evening' and version = 1;
 
 select pg_temp.expect_value(
   $$select node_id || ':' || status from public.decide_pipeline_item(
@@ -464,7 +481,15 @@ select pg_temp.expect_value(
       'approve',
       null,
       timestamptz '2026-06-01 12:14:00+00')$$,
-  'schedule:done', 'approve finishes the item on schedule');
+  'schedule:ready', 'a decision walks the graph version of its item, not the persona default');
+
+update public.persona_pipelines
+set is_default = false
+where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and slug = 'evening';
+
+update public.persona_pipelines
+set is_default = true
+where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and slug = 'morning' and version = 2;
 
 select pg_temp.expect_state(
   $$select public.decide_pipeline_item(
@@ -473,7 +498,37 @@ select pg_temp.expect_state(
       'approve',
       null,
       timestamptz '2026-06-01 12:15:00+00')$$,
-  'PT409', 'deciding an item that already finished conflicts');
+  'PT400', 'the schedule node is not a gate');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status from public.claim_next_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd21',
+      'morning',
+      'schedule',
+      timestamptz '2026-06-01 12:16:00+00')$$,
+  'schedule:claimed', 'the schedule node is claimed by the publisher');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status from public.submit_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      pg_temp.child_id('one'),
+      '[{"text":"one"}]'::jsonb,
+      timestamptz '2026-06-01 12:17:00+00')$$,
+  'schedule:done', 'submit on the schedule node finishes the item');
+
+update public.persona_pipeline_items
+set status = 'claimed', claim_expires_at = timestamptz '2026-06-01 13:00:00+00'
+where id = pg_temp.child_id('three');
+
+select pg_temp.expect_state(
+  $$select public.decide_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      pg_temp.child_id('three'),
+      'approve',
+      null,
+      timestamptz '2026-06-01 12:20:00+00')$$,
+  'PT400', 'a gate item claimed by a worker cannot be decided');
 
 select pg_temp.expect_state(
   $$select public.submit_pipeline_item(
@@ -660,7 +715,7 @@ select pg_temp.expect_value(
   $$select node_id || ':' || status from public.submit_pipeline_item(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       pg_temp.evening_item(),
-      '[{"text":"publish it"}]'::jsonb,
+      '[{"text":"one"}]'::jsonb,
       timestamptz '2026-06-01 12:20:00+00')$$,
   'schedule:done', 'submit on the schedule node finishes the item');
 
@@ -714,6 +769,127 @@ select pg_temp.expect_value(
   $$select count(*)::text from public.persona_pipelines
     where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd21' and is_default$$,
   '1', 'a persona never ends up with two defaults');
+
+select pg_temp.expect_value(
+  $$select version::text || ':' || is_default::text
+    from public.save_persona_pipeline(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      'default',
+      'First run',
+      false,
+      pg_temp.morning_v1()->'nodes',
+      pg_temp.morning_v1()->'edges')$$,
+  '1:false', 'an explicit false keeps a new pipeline off the default');
+
+select pg_temp.expect_value(
+  $$select version::text || ':' || is_default::text
+    from public.save_persona_pipeline(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      'promo',
+      'Promo run',
+      true,
+      pg_temp.morning_v1()->'nodes',
+      pg_temp.morning_v1()->'edges')$$,
+  '1:true', 'the promo pipeline takes the default of the persona');
+
+select pg_temp.expect_value(
+  $$select slug from public.persona_pipelines
+    where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd23' and is_default$$,
+  'promo', 'the persona default is the promo pipeline, not the default slug');
+
+select pg_temp.expect_value(
+  $$select slug || ':' || name || ':' || version::text || ':' || is_default::text
+    from public.save_persona_pipeline(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      null,
+      null,
+      null,
+      pg_temp.morning_v1()->'nodes',
+      pg_temp.morning_v1()->'edges')$$,
+  'promo:Promo run:2:true',
+  'a save without a slug, a name or a default keeps all three of the default pipeline');
+
+select pg_temp.expect_value(
+  $$select version::text || ':' || name || ':' || is_default::text
+    from public.save_persona_pipeline(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      'default',
+      null,
+      null,
+      pg_temp.morning_v1()->'nodes',
+      pg_temp.morning_v1()->'edges')$$,
+  '2:First run:false', 'a save without a name or a default keeps the name and does not steal the default');
+
+select pg_temp.expect_value(
+  $$select slug || ':' || name || ':' || is_default::text
+    from public.save_persona_pipeline(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      'second',
+      null,
+      null,
+      pg_temp.morning_v1()->'nodes',
+      pg_temp.morning_v1()->'edges')$$,
+  'second:Pipeline:false', 'a new pipeline without a name or a default gets the fallbacks');
+
+select pg_temp.expect_value(
+  $$select count(*)::text from public.persona_pipelines
+    where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd23' and is_default$$,
+  '1', 'the new pipeline did not become a second default');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status || ':' || (
+      pipeline_id = (
+        select id from public.persona_pipelines
+        where persona_id = 'dddddddd-dddd-dddd-dddd-dddddddddd23' and slug = 'promo'
+        order by version desc limit 1
+      ))::text
+    from public.enqueue_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      null,
+      null)$$,
+  'ideas:ready:true', 'an enqueue without a slug lands on the default pipeline');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status from public.claim_next_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      null,
+      'ideas',
+      timestamptz '2026-06-01 12:30:00+00')$$,
+  'ideas:claimed', 'a claim without a slug takes the default pipeline item');
+
+select pg_temp.expect_value(
+  $$select node_id || ':' || status || ':' || total::text from public.pipeline_item_counts(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      null)$$,
+  'ideas:claimed:1', 'counts without a slug count the default pipeline');
+
+select pg_temp.expect_value(
+  $$select pipeline.slug || ':' || item.status
+    from public.enqueue_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      '   ',
+      null) as item
+    join public.persona_pipelines as pipeline on pipeline.id = item.pipeline_id$$,
+  'promo:ready', 'a blank slug reads as no slug');
+
+select pg_temp.expect_value(
+  $$select pipeline.slug
+    from public.enqueue_pipeline_item(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd23',
+      'default',
+      null) as item
+    join public.persona_pipelines as pipeline on pipeline.id = item.pipeline_id$$,
+  'default', 'an explicit slug still wins over the default pipeline');
 
 select pg_temp.expect_value(
   $$select count(*)::text

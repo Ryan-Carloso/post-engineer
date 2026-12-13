@@ -24,6 +24,7 @@ import { POST as enqueue } from '@/app/api/pipeline/items/route';
 import { POST as claim } from '@/app/api/pipeline/claim/route';
 import { POST as submit } from '@/app/api/pipeline/submit/route';
 import { POST as reject } from '@/app/api/pipeline/reject/route';
+import { POST as decide } from '@/app/api/pipeline/decide/route';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { applyRateLimit, CALLER_RATE_LIMITS, RATE_LIMITS } from '@/lib/rate-limit';
@@ -167,7 +168,7 @@ describe('persona pipeline routes', () => {
     const claimed = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
     expect(claimed.status).toBe(200);
     await expect(claimed.json()).resolves.toMatchObject({ item: { id: ITEM_ID, nodeId: 'ideas', status: 'claimed' } });
-    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'ideas', p_persona_id: PERSONA_ID, p_slug: 'default' }));
+    expect(rpc).toHaveBeenCalledWith('claim_next_pipeline_item', expect.objectContaining({ p_node_id: 'ideas', p_persona_id: PERSONA_ID, p_slug: null }));
 
     rpc.mockResolvedValueOnce({ data: [], error: null });
     const empty = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
@@ -206,7 +207,7 @@ describe('persona pipeline routes', () => {
 
     const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'a morning idea' } }));
     expect(queued.status).toBe(200);
-    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' }, p_slug: 'default' }));
+    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_output: { text: 'a morning idea' }, p_slug: null }));
   });
 
   it('returns the caller, rate limit and body errors before touching the database', async () => {
@@ -279,5 +280,38 @@ describe('persona pipeline routes', () => {
     const pad = 'x'.repeat(PIPELINE_GRAPH_MAX_BYTES - Buffer.byteLength(JSON.stringify(base)));
     const oversized = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { ...base, pad }));
     await expect(oversized.json()).resolves.toMatchObject({ error: 'body: unknown field', field: 'pad' });
+  });
+});
+
+describe('decide', () => {
+  it('refuses a decision the contract does not define', async () => {
+    const { rpc } = setup();
+    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'maybe' }));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'decision', code: 'VALIDATION_FAILED' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses an empty comment before reaching the database', async () => {
+    const { rpc } = setup();
+    const response = await decide(
+      jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'reject', comment: '   ' }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'comment' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('approves with the decision and no comment', async () => {
+    const { rpc } = setup({
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'schedule' }], error: null }),
+    });
+    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'approve' }));
+    expect(response.status).toBe(200);
+    expect(rpc).toHaveBeenCalledWith(
+      'decide_pipeline_item',
+      expect.objectContaining({ p_decision: 'approve', p_comment: null, p_item_id: ITEM_ID }),
+    );
   });
 });

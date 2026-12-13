@@ -33,7 +33,15 @@ async function getHandler(request: Request): Promise<NextResponse> {
   }
   const personaId = requirePersona(caller, query.query.personaId, GET_ROUTE);
   if (personaId instanceof NextResponse) return personaId;
-  const target = parsePipelineTarget({ pipeline: pipelineSlugFromQuery(request.url) }, GET_ROUTE);
+  const slug = pipelineSlugFromQuery(request.url);
+  if (slug === undefined) {
+    return apiErrorResponse(400, 'pipeline must be a short slug.', {
+      route: GET_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'pipeline',
+    });
+  }
+  const target = parsePipelineTarget({ pipeline: slug === null ? undefined : slug }, GET_ROUTE);
   if (target instanceof NextResponse) return target;
   return readPipeline(caller, personaId, target, GET_ROUTE);
 }

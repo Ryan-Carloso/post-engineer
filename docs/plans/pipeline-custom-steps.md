@@ -19,7 +19,7 @@ Issue: #997. Residual: #927. Design: Penpot `Post Engineer`, frame `Pipeline esp
 
 `persona_pipelines`
 
-- `slug text not null default 'default'` (`[A-Za-z0-9][A-Za-z0-9_-]{0,63}`), `name text not null default 'Pipeline'`, `is_default boolean not null default true`.
+- `slug text not null default 'default'` (`^[a-z0-9][a-z0-9-]{0,47}$`), `name text not null default 'Pipeline'`, `is_default boolean not null default true`. Um slug omitido resolve pela linha `is_default` da persona, não pelo literal `default`.
 - Único `(persona_id, slug, version)`; índice parcial `unique (persona_id) where is_default` para garantir um default só.
 - `nodes`/`edges` continuam jsonb; o validador continua recusando ramo paralelo — fan-out é item, não aresta.
 
@@ -43,7 +43,7 @@ Config do nó, além de `botRole/tool/claimLeaseMinutes/captions/rejectTargetId/
 Nada muda no comportamento de publicar. Nada remove coluna.
 
 1. `shared/contracts/persona-pipeline.ts`: tipos novos (`review`, `custom`), `config.label`/`instructions`/`routine`, `PIPELINE_ITEM_PAYLOAD` (`text|links|media`), `submit` com `items[]`, `get/save` com `pipeline`/`name`/`isDefault`. O validador ganha um caso só: `custom` exige `label`.
-2. Migração `133_pipeline-graph-v2.sql`: colunas acima, backfill (`slug='default'`, `is_default=true`, `pipeline_id` do item = versão mais recente da persona), FK e índices, RPCs reescritas (`save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item`, `reject_pipeline_item`, `pipeline_item_counts`) tomando `p_pipeline_id`, e `decide_pipeline_item` já criada aqui (usada no PR 2).
+2. Migração `132_pipeline-graph-v2.sql`: colunas acima, backfill (`slug='default'`, `is_default=true`, `pipeline_id` do item = versão mais recente da persona), FK e índices, RPCs reescritas (`save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item`, `reject_pipeline_item`, `pipeline_item_counts`) tomando `p_slug text` (nulo resolve o default da persona), com `p_name` e `p_is_default` nulos preservando o que já estava salvo, e `decide_pipeline_item` já criada aqui (usada no PR 2).
 3. Store e rotas: `apps/web/lib/persona-pipeline-store.ts`, `app/api/persona/pipeline/route.ts`, `app/api/pipeline/{items,claim,submit,reject}/route.ts`.
 4. MCP: `apps/mcp/src/intent-pipeline.ts` (`pipeline` em toda ação, `items[]` no submit, ação `decide`), `client-persona-pipeline.ts`, `personas set_pipeline/get_pipeline` com `pipeline`/`isDefault`, `apps/mcp/src/__tests__/parity-*.json`.
 5. Canvas lê e escreve o novo dado: `pipeline-node-meta.ts` (`review`, `custom`), painel de config (label/instruções/rotina), paleta. O `review` do #1000 entra aqui: o fork foi apagado, o diff não é mesclável, e era 1 linha em `PIPELINE_NODE_TYPES` mais o estilo tracejado.
@@ -51,7 +51,7 @@ Nada muda no comportamento de publicar. Nada remove coluna.
 
 ## PR 2 — `feat/pipeline-gate-decides`: o stop muda de lugar
 
-1. Migração `133_pipeline-gate-only.sql`: insere um nó `human_approval` antes do `schedule` em todo grafo cuja persona tenha chave em `approval` (novo default, nova versão, itens em voo intactos); depois `user_api_keys.approval_mode` deixa de ser lida. Coluna fica até o PR 3.
+1. Migração `133_pipeline-gate-only.sql`: insere um nó `human_approval` antes do `schedule` em todo grafo cuja persona tenha chave em `approval` (e só quando ainda não houver gate no caminho até o `schedule`) (novo default, nova versão, itens em voo intactos); depois `user_api_keys.approval_mode` deixa de ser lida. Coluna fica até o PR 3.
 2. Gate dono-only: `claim_next_pipeline_item` recusa nó `human_approval` quando o chamador é chave; `decide_pipeline_item` exige chamador dono.
 3. Inbox: `/posts/review` ganha os itens parados em gate (payload, link do Drive, aprovar/rejeitar com comentário). É o que permite aprovar depois que a chave perde o modo, então entra no mesmo PR.
 4. Chave sem modo: `lib/api-keys.ts`, `api-keys-client.ts`, `app/api/api-keys/*`, `api-key-permissions-form.tsx`, i18n PT/EN.

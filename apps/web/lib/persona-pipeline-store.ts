@@ -135,15 +135,11 @@ export async function readPipeline(
   const owned = await ownedPersona(caller, personaId, route);
   if (owned instanceof NextResponse) return owned;
   const db = createSupabaseServiceClient();
-  const stored = await db
-    .from('persona_pipelines')
-    .select('version, nodes, edges, slug, name, is_default')
-    .eq('persona_id', personaId)
-    .eq('user_id', caller.userId)
-    .eq('slug', target.slug)
-    .order('version', { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  const filters = db.from('persona_pipelines').select('version, nodes, edges, slug, name, is_default');
+  const scoped = target.slug === null
+    ? filters.eq('persona_id', personaId).eq('user_id', caller.userId).eq('is_default', true)
+    : filters.eq('persona_id', personaId).eq('user_id', caller.userId).eq('slug', target.slug);
+  const stored = await scoped.order('version', { ascending: false }).limit(1).maybeSingle();
   if (stored.error) {
     return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: stored.error });
   }
@@ -167,7 +163,7 @@ export async function readPipeline(
     graph = parsed.value;
     if (typeof stored.data.name === 'string') name = stored.data.name;
     if (typeof stored.data.is_default === 'boolean') isDefault = stored.data.is_default;
-  } else if (target.slug !== PIPELINE_DEFAULT_SLUG) {
+  } else if (target.slug !== null) {
     return apiErrorResponse(404, 'Pipeline not found.', {
       route,
       code: ERROR_CODES.PIPELINE_NOT_FOUND,
@@ -184,7 +180,7 @@ export async function readPipeline(
   }
   return NextResponse.json({
     success: true,
-    pipeline: target.slug,
+    pipeline: stored.data !== null && typeof stored.data.slug === 'string' ? stored.data.slug : target.slug ?? PIPELINE_DEFAULT_SLUG,
     name,
     isDefault,
     version,
@@ -205,8 +201,8 @@ export async function savePipeline(
     p_user_id: caller.userId,
     p_persona_id: personaId,
     p_slug: target.slug,
-    p_name: target.name ?? 'Pipeline',
-    p_is_default: target.isDefault ?? true,
+    p_name: target.name,
+    p_is_default: target.isDefault,
     p_nodes: graph.nodes,
     p_edges: graph.edges,
   });
@@ -217,9 +213,9 @@ export async function savePipeline(
   }
   return NextResponse.json({
     success: true,
-    pipeline: typeof row.slug === 'string' ? row.slug : target.slug,
+    pipeline: typeof row.slug === 'string' ? row.slug : target.slug ?? PIPELINE_DEFAULT_SLUG,
     name: typeof row.name === 'string' ? row.name : target.name ?? 'Pipeline',
-    isDefault: typeof row.is_default === 'boolean' ? row.is_default : target.isDefault ?? true,
+    isDefault: typeof row.is_default === 'boolean' ? row.is_default : target.isDefault ?? false,
     version: row.version,
     nodes: graph.nodes,
     edges: graph.edges,
@@ -272,7 +268,7 @@ async function oneItem(route: string, data: unknown, error: RpcError | null, emp
 export async function enqueueItem(
   caller: PipelineCaller,
   personaId: string,
-  slug: string,
+  slug: string | null,
   payload: PipelinePayload | null,
   route: string,
 ): Promise<NextResponse> {
@@ -288,7 +284,7 @@ export async function enqueueItem(
 export async function claimItem(
   caller: PipelineCaller,
   personaId: string,
-  slug: string,
+  slug: string | null,
   nodeId: string,
   now: string,
   route: string,
