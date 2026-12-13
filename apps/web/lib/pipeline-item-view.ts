@@ -23,6 +23,11 @@ export interface PipelineItemView {
   createdAt: string;
 }
 
+export interface PipelineGateItem extends PipelineItemView {
+  nodeLabel: string | null;
+  overdue: boolean;
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
