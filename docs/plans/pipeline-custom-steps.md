@@ -42,16 +42,16 @@ Config do nó, além de `botRole/tool/claimLeaseMinutes/captions/rejectTargetId/
 
 Nada muda no comportamento de publicar. Nada remove coluna.
 
-1. `shared/contracts/persona-pipeline.ts`: tipos novos (`review`, `custom`), `config.label`/`instructions`/`routine`, `PIPELINE_ITEM_PAYLOAD` (`text|links|media`), `submit` com `items[]`, `get/save` com `pipeline`/`name`/`isDefault`. O validador ganha um caso só: `custom` exige `label`.
-2. Migração `132_pipeline-graph-v2.sql`: colunas acima, backfill (`slug='default'`, `is_default=true`, `pipeline_id` do item = versão mais recente da persona), FK e índices, RPCs reescritas (`save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item`, `reject_pipeline_item`, `pipeline_item_counts`) tomando `p_slug text` (nulo resolve o default da persona), com `p_name` e `p_is_default` nulos preservando o que já estava salvo, e `decide_pipeline_item` já criada aqui (usada no PR 2).
+1. `shared/contracts/persona-pipeline.ts`: tipos novos (`review`, `custom`), `config.label`/`instructions`/`routine`, `PipelinePayloadSchema` com `{ text?, links?, media? }`, `submit` com `items[]`, `get/save` com `pipeline`/`name`/`isDefault`. O `text` antigo continua aceito como alias de um payload só. O validador ganha um caso só: `custom` exige `label`.
+2. Migração `133_pipeline-graph-v2.sql`: colunas acima, backfill (`slug='default'`, `is_default=true`, `pipeline_id` do item = versão mais recente da persona), FK e índices, RPCs reescritas (`save_persona_pipeline`, `enqueue_pipeline_item`, `claim_next_pipeline_item`, `submit_pipeline_item`, `reject_pipeline_item`, `pipeline_item_counts`) tomando `p_slug text` (nulo resolve o default da persona), com `p_name` e `p_is_default` nulos preservando o que já estava salvo, e `decide_pipeline_item` já criada aqui (usada no PR 2).
 3. Store e rotas: `apps/web/lib/persona-pipeline-store.ts`, `app/api/persona/pipeline/route.ts`, `app/api/pipeline/{items,claim,submit,reject}/route.ts`.
 4. MCP: `apps/mcp/src/intent-pipeline.ts` (`pipeline` em toda ação, `items[]` no submit, ação `decide`), `client-persona-pipeline.ts`, `personas set_pipeline/get_pipeline` com `pipeline`/`isDefault`, `apps/mcp/src/__tests__/parity-*.json`.
-5. Canvas lê e escreve o novo dado: `pipeline-node-meta.ts` (`review`, `custom`), painel de config (label/instruções/rotina), paleta. O `review` do #1000 entra aqui: o fork foi apagado, o diff não é mesclável, e era 1 linha em `PIPELINE_NODE_TYPES` mais o estilo tracejado.
+5. Canvas lê e escreve o novo dado: `pipeline-node-meta.ts` (`review`, `custom`), painel de config (label/instruções/rotina), paleta. O `review` já vem da #1004 e o template inicial não o usa: o usuário o coloca pela paleta.
 6. Testes: `persona-pipeline-schema` (validador), `persona-pipeline-migration.node` (SQL + snapshot), `pipeline-contract`, rotas, MCP (`pipeline-posts-tool`, `parity`), canvas RTL.
 
 ## PR 2 — `feat/pipeline-gate-decides`: o stop muda de lugar
 
-1. Migração `133_pipeline-gate-only.sql`: insere um nó `human_approval` antes do `schedule` em todo grafo cuja persona tenha chave em `approval` (e só quando ainda não houver gate no caminho até o `schedule`) (novo default, nova versão, itens em voo intactos); depois `user_api_keys.approval_mode` deixa de ser lida. Coluna fica até o PR 3.
+1. Migração `134_pipeline-gate-only.sql`: insere um nó `human_approval` antes do `schedule` em todo grafo cuja persona tenha chave em `approval` (e só quando ainda não houver gate no caminho até o `schedule`) (novo default, nova versão, itens em voo intactos); depois `user_api_keys.approval_mode` deixa de ser lida. Coluna fica até o PR 3.
 2. Gate dono-only: `claim_next_pipeline_item` recusa nó `human_approval` quando o chamador é chave; `decide_pipeline_item` exige chamador dono.
 3. Inbox: `/posts/review` ganha os itens parados em gate (payload, link do Drive, aprovar/rejeitar com comentário). É o que permite aprovar depois que a chave perde o modo, então entra no mesmo PR.
 4. Chave sem modo: `lib/api-keys.ts`, `api-keys-client.ts`, `app/api/api-keys/*`, `api-key-permissions-form.tsx`, i18n PT/EN.
@@ -62,7 +62,7 @@ Nada muda no comportamento de publicar. Nada remove coluna.
 ## PR 3 — `refactor/pipeline-one-model`: rotina para o agente e adeus legado
 
 1. `personas get_pipeline` devolve por passo `routine`, `instructions`, `ready`, `claimed`, `oldestReadyAt`; `pipeline_posts` ganha ação `queue`. Vencido na v1 = item `ready` há mais de 24 h (o scheduler é do agente; o Post Engineer só mostra).
-2. Migração `134_pipeline-legacy-posts.sql`: posts abertos em `script_awaiting_approval`/`video_awaiting_approval` viram itens no passo equivalente, `pipeline_posts` legado sai das rotas e do MCP, `user_api_keys.approval_mode` é dropada.
+2. Migração `135_pipeline-legacy-posts.sql`: posts abertos em `script_awaiting_approval`/`video_awaiting_approval` viram itens no passo equivalente, `pipeline_posts` legado sai das rotas e do MCP, `user_api_keys.approval_mode` é dropada.
 3. `apps/web/lib/pipeline-posts.ts` encolhe; `server-instructions.ts` e `mcp-install-prompt.ts` descrevem o fluxo novo; receita de setup escrita em `docs/` (#927).
 4. Testes: migração dos posts legados, parity do MCP depois de remover ações, RTL das telas afetadas.
 
