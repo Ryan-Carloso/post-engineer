@@ -96,7 +96,6 @@ export function renderLocalEnv(fields) {
     ['NEXT_PUBLIC_APP_URL', 'http://localhost:3434'],
     ['MCP_RESOURCE', 'http://localhost:3434/mcp'],
     ['SELF_HOSTED', 'true'],
-    ['NEXT_PUBLIC_PASSWORD_LOGIN', 'true'],
     ['R2_ENDPOINT', S3_ENDPOINT],
     ['R2_ACCOUNT_ID', 'local'],
     ['R2_ACCESS_KEY_ID', S3_ACCESS_KEY],

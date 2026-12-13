@@ -65,7 +65,6 @@ beforeEach(() => {
   vi.clearAllMocks();
   mockErrorParam = null;
   mockNextParam = null;
-  vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', '');
   vi.stubEnv('NEXT_PUBLIC_AUTH_RELAY_URL', '');
   mockSignInWithOAuth.mockResolvedValue({ error: null });
   mockSignInWithPassword.mockResolvedValue({ error: null });
@@ -399,24 +398,20 @@ describe('app/login/page — hostnameFromOrigin', () => {
 });
 
 describe('app/login/page — password login', () => {
-  it('hides the email form unless NEXT_PUBLIC_PASSWORD_LOGIN is exactly true', () => {
+  it('always shows the email form, with no flag and no disclosure', () => {
     render(<Login />, { wrapper: createWrapper() });
-    expect(screen.queryByLabelText('login.emailLabel')).not.toBeInTheDocument();
-    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'yes');
-    render(<Login />, { wrapper: createWrapper() });
-    expect(screen.queryByLabelText('login.emailLabel')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('login.emailLabel')).toBeVisible();
+    expect(screen.getByLabelText('login.passwordLabel')).toBeVisible();
+    expect(document.querySelector('details')).toBeNull();
   });
 
-  it('keeps the email form behind a collapsed disclosure', () => {
-    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
+  it('offers no way to create an account from the page', () => {
     render(<Login />, { wrapper: createWrapper() });
-    const summary = screen.getByText('login.passwordToggle');
-    expect(summary.tagName).toBe('SUMMARY');
-    expect(summary.closest('details')).not.toHaveAttribute('open');
+    expect(mockSignUp).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: /sign up|create account|criar conta/i })).not.toBeInTheDocument();
   });
 
   it('signs in with the password and follows a safe next path', async () => {
-    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
     mockNextParam = '/oauth/authorize?x=1';
     render(<Login />, { wrapper: createWrapper() });
     fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
@@ -432,7 +427,6 @@ describe('app/login/page — password login', () => {
   });
 
   it('shows an accessible error and does not log the email or password', async () => {
-    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
     mockSignInWithPassword.mockResolvedValueOnce({
       error: { message: 'Invalid login credentials for ada@example.com password s3cret-pass' },
     });
@@ -452,7 +446,6 @@ describe('app/login/page — password login', () => {
   });
 
   it('drops an unsafe next path and lands on the home page', async () => {
-    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
     mockNextParam = 'https://evil.example/phish';
     render(<Login />, { wrapper: createWrapper() });
     fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });

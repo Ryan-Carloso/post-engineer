@@ -25,7 +25,6 @@ descriptions live here, not in `.env.example`.
 | `NEXT_PUBLIC_APP_URL` | Required. Public origin of this app. Local setup writes http://localhost:3434. |
 | `MCP_RESOURCE` | Required. OAuth resource identifier for the MCP server. Local setup writes http://localhost:3434/mcp. |
 | `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. |
-| `NEXT_PUBLIC_PASSWORD_LOGIN` | Optional. true shows email and password login. pnpm dev:setup sets true. Leave unset on the hosted product. |
 | `NEXT_PUBLIC_AUTH_RELAY_URL` | Optional. localhost now returns to itself after Google or GitHub sign-in. If your Supabase project does not allow the localhost callback, set `https://post-engineer.com/auth/callback` to relay through the hosted site, as before. |
 | `SCHEDULER_ENABLED` | Optional. true or false. When unset, the scheduler runs only when NODE_ENV is production. |
 | `LINKEDIN_CLIENT_ID` | Per network: LinkedIn. Required to publish there. |
