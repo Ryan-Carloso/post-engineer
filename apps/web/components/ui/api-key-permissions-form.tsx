@@ -7,7 +7,6 @@ import PersonaAvatar from '@/components/persona-avatar';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { useI18n } from '@/lib/i18n/provider';
-import type { ApprovalMode } from '@/lib/api-keys';
 import { INPUT_CLASS } from '@/lib/ui';
 import { cn } from '@/lib/utils';
 
@@ -22,7 +21,6 @@ export interface PermissionPersona {
 export interface ApiKeyFormValues {
   name: string;
   personaIds: string[] | null;
-  approvalMode: ApprovalMode;
 }
 
 export default function ApiKeyPermissionsForm({
@@ -32,7 +30,6 @@ export default function ApiKeyPermissionsForm({
   personasLoadFailed,
   initialName,
   initialPersonaIds,
-  initialApprovalMode,
   pending,
   failed,
   onSubmit,
@@ -44,7 +41,6 @@ export default function ApiKeyPermissionsForm({
   personasLoadFailed: boolean;
   initialName: string;
   initialPersonaIds: string[] | null;
-  initialApprovalMode: ApprovalMode;
   pending: boolean;
   failed: boolean;
   onSubmit: (values: ApiKeyFormValues) => void;
@@ -54,7 +50,6 @@ export default function ApiKeyPermissionsForm({
   const [name, setName] = useState(initialName);
   const [personaIds, setPersonaIds] = useState<string[]>(initialPersonaIds ?? []);
   const [allPersonas, setAllPersonas] = useState(initialPersonaIds === null);
-  const [approvalMode, setApprovalMode] = useState<ApprovalMode>(initialApprovalMode);
   const trimmed = name.trim();
   const canSubmit =
     !pending &&
@@ -101,7 +96,6 @@ export default function ApiKeyPermissionsForm({
         onSubmit({
           name: trimmed,
           personaIds: submitPersonaIds(),
-          approvalMode,
         });
       }}
     >
@@ -167,23 +161,10 @@ export default function ApiKeyPermissionsForm({
           </div>
         </div>
       )}
-      <div data-testid="api-key-approval-mode" className="flex items-center gap-3 rounded-xl border border-line bg-surface px-3 py-2">
-        <UserCheck className="size-4 shrink-0 text-muted-text" aria-hidden="true" />
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-medium text-ink">{t('apiKeys.approvalModeTitle')}</span>
-          <span className="block text-xs text-muted-text">{t('apiKeys.approvalModeHint')}</span>
-        </span>
-        <Switch
-          data-testid="api-key-requires-approval"
-          checked={approvalMode === 'approval'}
-          disabled={pending}
-          onCheckedChange={(next) => setApprovalMode(next ? 'approval' : 'yolo')}
-          aria-label={t('apiKeys.approvalModeTitle')}
-        />
-      </div>
-      {approvalMode === 'yolo' ? (
-        <p data-testid="api-key-autopilot-warning" className="text-xs text-warning">{t('apiKeys.autopilotWarning')}</p>
-      ) : null}
+      <p data-testid="api-key-pipeline-gate" className="flex items-start gap-2 rounded-xl border border-line bg-surface px-3 py-2 text-xs text-muted-text">
+        <UserCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+        <span>{t('apiKeys.pipelineGateHint')}</span>
+      </p>
       {failed ? (
         <p role="alert" data-testid={mode === 'create' ? 'create-api-key-error' : 'edit-api-key-error'} className="text-sm text-destructive">
           {t(mode === 'create' ? 'apiKeys.createError' : 'apiKeys.updateError')}

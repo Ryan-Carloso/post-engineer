@@ -1,14 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { HttpStatusError } from './errors';
-import type { ApprovalMode } from './api-keys';
 
 export interface ApiKeyItem {
   id: string;
   name: string;
   keyPrefix: string;
   personaIds: string[] | null;
-  approvalMode: ApprovalMode;
   createdAt: string;
   lastUsedAt: string | null;
   revokedAt: string | null;
@@ -24,7 +22,6 @@ export async function fetchApiKeys(): Promise<ApiKeyItem[]> {
 export interface CreateApiKeyInput {
   name: string;
   personaIds?: string[] | null;
-  approvalMode?: ApprovalMode;
 }
 
 export async function createApiKey(input: CreateApiKeyInput): Promise<{
@@ -33,7 +30,6 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{
   key: string;
   keyPrefix: string;
   personaIds: string[] | null;
-  approvalMode: ApprovalMode;
   createdAt: string;
 }> {
   const response = await fetch('/api/api-keys', {
@@ -42,7 +38,6 @@ export async function createApiKey(input: CreateApiKeyInput): Promise<{
     body: JSON.stringify({
       name: input.name,
       personaIds: input.personaIds ?? null,
-      approvalMode: input.approvalMode ?? 'approval',
     }),
   });
   if (!response.ok) throw new HttpStatusError('Failed to create API key', response.status);
@@ -59,14 +54,12 @@ export async function revokeApiKey(id: string): Promise<void> {
 export interface UpdateApiKeyInput {
   id: string;
   name?: string;
-  approvalMode?: ApprovalMode;
   personaIds?: string[] | null;
 }
 
 export async function updateApiKey(input: UpdateApiKeyInput): Promise<ApiKeyItem> {
   const body: Record<string, unknown> = {};
   if (input.name !== undefined) body.name = input.name;
-  if (input.approvalMode !== undefined) body.approvalMode = input.approvalMode;
   if (input.personaIds !== undefined) body.personaIds = input.personaIds;
   const response = await fetch(`/api/api-keys/${encodeURIComponent(input.id)}`, {
     method: 'PATCH',

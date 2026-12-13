@@ -8,10 +8,8 @@ import { SUPPORT_EMAIL } from '@/components/ui/pricing-contact';
 import VersionBadge from '@/components/ui/version-badge';
 import AppLogo from '@/components/ui/app-logo';
 import { BetaUsage } from '@/components/beta-usage';
-import { PIPELINE_LIST_LIMIT } from '@/lib/pipeline-contract';
-import { usePipelinePostsQuery } from '@/lib/pipeline-client';
 import { useMounted } from '@/hooks/use-mounted';
-import { pipelineAttentionCount } from '@/app/(main)/posts/pipeline-board';
+import { GATE_LIST_LIMIT, usePipelineGateQuery } from '@/lib/pipeline-gate';
 import {
   AccountsIcon,
   CalendarIcon,
@@ -54,8 +52,8 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
   const pathname = usePathname();
   const { t } = useI18n();
   const mounted = useMounted();
-  const pipeline = usePipelinePostsQuery();
-  const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
+  const gate = usePipelineGateQuery();
+  const attention = gate.data === undefined ? 0 : gate.data.length;
 
   const navItems: Array<NavItem> = [
     { href: '/posts', labelKey: 'nav.posts', hintKey: 'nav.postsHint', icon: CalendarIcon },
@@ -103,7 +101,7 @@ const MainSidebar = ({ selfHosted }: { selfHosted: boolean }) => {
 const SidebarTab = ({ item, isActive, badgeCount }: { item: NavItem; isActive: boolean; badgeCount: number }) => {
   const { t } = useI18n();
   const Icon = item.icon;
-  const badgeLabel = badgeCount >= PIPELINE_LIST_LIMIT ? `${PIPELINE_LIST_LIMIT}+` : String(badgeCount);
+  const badgeLabel = badgeCount >= GATE_LIST_LIMIT ? `${GATE_LIST_LIMIT}+` : String(badgeCount);
   return (
     <Link
       href={item.href}
@@ -151,8 +149,8 @@ const MobileNavigation = () => {
   const { t } = useI18n();
   const pathname = usePathname();
   const mounted = useMounted();
-  const pipeline = usePipelinePostsQuery();
-  const attention = pipelineAttentionCount(pipeline.data?.posts ?? []);
+  const gate = usePipelineGateQuery();
+  const attention = gate.data === undefined ? 0 : gate.data.length;
 
   const tabs: Array<{
     href: string;
@@ -173,7 +171,7 @@ const MobileNavigation = () => {
         const isActive = isNavActive(tab.href, pathname);
         const tabBadgeCount = tab.href === '/posts' && mounted ? attention : 0;
         const tabBadgeLabel =
-          tabBadgeCount >= PIPELINE_LIST_LIMIT ? `${PIPELINE_LIST_LIMIT}+` : String(tabBadgeCount);
+          tabBadgeCount >= GATE_LIST_LIMIT ? `${GATE_LIST_LIMIT}+` : String(tabBadgeCount);
         return (
           <Link
             key={tab.href}

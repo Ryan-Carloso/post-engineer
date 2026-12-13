@@ -88,6 +88,7 @@ describe('PipelineFlowCard', () => {
       generate: 'bg-event-red',
       review: 'bg-event-gray',
       edit: 'bg-event-orange',
+      custom: 'bg-event-purple',
       schedule: 'bg-event-green',
     });
   });

@@ -4,11 +4,5 @@
     "sink": "slot-media-expires-at",
     "kind": "no-alarm-needed",
     "reason": "no media expiry is written here: the inserted rows come from buildSlotRows and slotMediaColumns, which set only media_kind, media_ref and media_content_type, and the slot alarm is synced after the insert through syncSlotDispatch"
-  },
-  {
-    "file": "apps/web/lib/pipeline-posts.ts",
-    "sink": "slot-media-expires-at",
-    "kind": "no-alarm-needed",
-    "reason": "no media expiry is written here: the patch is assembled from text.patch, videoApprovalPatch and scheduledPatch, none of which set media_expires_at, and the slot alarm is synced after the update through syncSlotDispatch"
   }
 ]

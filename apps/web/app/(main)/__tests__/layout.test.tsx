@@ -25,8 +25,9 @@ vi.mock('@/lib/api', () => ({
   useInstagramAccountsQuery: vi.fn(),
 }));
 
-vi.mock('@/lib/pipeline-client', () => ({
-  usePipelinePostsQuery: vi.fn(() => ({ data: { posts: [], truncated: false }, isLoading: false, isError: false })),
+vi.mock('@/lib/pipeline-gate', () => ({
+  GATE_LIST_LIMIT: 100,
+  usePipelineGateQuery: vi.fn(() => ({ data: [], isLoading: false, isError: false, refetch: vi.fn() })),
 }));
 
 vi.mock('@/lib/ui', () => ({

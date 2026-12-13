@@ -555,6 +555,11 @@ jobs:
           set -euo pipefail
           psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-persona-pipeline.sql
 
+      - name: Check pipeline graph v2 behaviour
+        run: |
+          set -euo pipefail
+          psql "postgresql://postgres:postgres@localhost:5432/postgres?sslmode=disable" -v ON_ERROR_STOP=1 -f scripts/db/check-pipeline-graph-v2.sql
+
       - name: Check publish entitlement behaviour
         run: |
           set -euo pipefail

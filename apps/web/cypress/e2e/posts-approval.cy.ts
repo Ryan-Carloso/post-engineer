@@ -185,7 +185,7 @@ function interceptJoins() {
   cy.intercept('GET', '/api/persona/list', personasPayload()).as('personas');
   cy.intercept('GET', '/api/account', postAccountsPayload()).as('accounts');
   cy.intercept('GET', '/api/schedule', schedulesPayload()).as('schedules');
-  cy.intercept('GET', '/api/pipeline/posts', { success: true, truncated: false, posts: [] }).as('pipeline');
+  cy.intercept('GET', '/api/pipeline/items?gate=1', { success: true, items: [] }).as('gate');
 }
 
 describe('Posts approval calendar', () => {
@@ -353,25 +353,22 @@ describe('Posts approval detail', () => {
   });
 });
 
-const PIPELINE_ATTENTION_POST_ID = '11111111-1111-4111-8111-111111111111';
-
-function pipelineAttentionPost() {
+function gateItem() {
   return {
-    id: PIPELINE_ATTENTION_POST_ID,
-    title: 'Roteiro da manhã',
-    pipelineStatus: 'script_awaiting_approval',
-    pipelineError: null,
-    script: 'Acorda e grava.',
-    rejectedReason: null,
-    slotAt: new Date(screenshotFrozenNowMs).toISOString(),
-    status: 'pending',
+    id: '33333333-3333-4333-8333-333333333333',
     personaId: 'persona-e2e-1',
-    personaName: 'E2E Persona',
-    providers: ['youtube'],
-    createdByKeyId: 'key-1',
-    createdByKeyName: 'Agente',
-    mediaKind: null,
-    mediaRef: null,
+    pipelineId: '22222222-2222-4222-8222-222222222222',
+    parentItemId: null,
+    pipelineVersion: 2,
+    nodeId: 'gate',
+    status: 'ready',
+    claimExpiresAt: null,
+    loopCount: 0,
+    rejectComments: [],
+    output: { text: 'Acorda e grava.' },
+    createdAt: new Date(screenshotFrozenNowMs).toISOString(),
+    nodeLabel: 'Gate do dono',
+    overdue: false,
   };
 }
 
@@ -399,12 +396,8 @@ describe('Posts calendar shell', () => {
     });
   });
 
-  it('keeps the nav posts badge when pipeline posts need approval', () => {
-    cy.intercept('GET', '/api/pipeline/posts', {
-      success: true,
-      truncated: false,
-      posts: [pipelineAttentionPost()],
-    });
+  it('keeps the nav posts badge when an item waits at the gate', () => {
+    cy.intercept('GET', '/api/pipeline/items?gate=1', { success: true, items: [gateItem()] });
     visitPosts('/posts');
     cy.get('[data-testid=nav-posts-approval-badge]').should('contain', '1');
     cy.get('[data-testid=pipeline-board]').should('not.exist');

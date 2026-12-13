@@ -8807,416 +8807,6 @@
         "description": "Takes the oldest approved script (optionally of one persona) and moves it to in_production. Two callers never get the same script. script is null when none is waiting."
       }
     },
-    "/api/pipeline/posts": {
-      "get": {
-        "operationId": "get_pipeline_posts_list",
-        "summary": "pipeline posts list",
-        "tags": [
-          "pipeline"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "posts": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "additionalProperties": true
-                      }
-                    },
-                    "truncated": {
-                      "type": "boolean"
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The key is not scoped to this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "personaId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "provider",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "youtube",
-                "instagram",
-                "bluesky",
-                "linkedin",
-                "threads",
-                "facebook",
-                "pinterest",
-                "3speak",
-                "rumble",
-                "fanvue",
-                "telegram"
-              ]
-            }
-          }
-        ],
-        "description": "Pipeline posts for the personas this key can access. The server stores them; it does not generate media."
-      },
-      "post": {
-        "operationId": "post_pipeline_posts_create",
-        "summary": "pipeline posts create",
-        "tags": [
-          "pipeline"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "post": {
-                      "type": "object",
-                      "additionalProperties": true
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The key is not scoped to this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "personaId": {
-                    "type": "string"
-                  },
-                  "title": {
-                    "type": "string"
-                  },
-                  "description": {
-                    "type": "string"
-                  },
-                  "pinterestBoardId": {
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "personaId",
-                  "title",
-                  "description"
-                ]
-              }
-            }
-          }
-        },
-        "description": "Create a pipeline post in the prompt stage. The key must be scoped to the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest."
-      }
-    },
-    "/api/pipeline/posts/{id}": {
-      "patch": {
-        "operationId": "patch_pipeline_posts_update_status",
-        "summary": "pipeline posts update status",
-        "tags": [
-          "pipeline"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "post": {
-                      "type": "object",
-                      "additionalProperties": true
-                    }
-                  },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid input.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "The key is not scoped to this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "That status change is not allowed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "prompt",
-                      "prompt_failed",
-                      "script_awaiting_approval",
-                      "video_generating",
-                      "video_awaiting_approval",
-                      "scheduled",
-                      "rejected"
-                    ]
-                  },
-                  "script": {
-                    "type": "string"
-                  },
-                  "error": {
-                    "type": "string"
-                  },
-                  "reason": {
-                    "type": "string"
-                  },
-                  "uploadId": {
-                    "type": "string"
-                  },
-                  "thumbnailUploadId": {
-                    "type": "string",
-                    "format": "uuid",
-                    "description": "With video_awaiting_approval: an optional completed JPEG or PNG upload (at most 2 MB), shown as the poster of the video and sent to YouTube as its custom thumbnail when the post publishes."
-                  },
-                  "publishAt": {
-                    "type": "string"
-                  },
-                  "publishNow": {
-                    "type": "boolean"
-                  }
-                },
-                "required": [
-                  "status"
-                ]
-              }
-            }
-          }
-        },
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "description": "Move a pipeline post. A key scoped to another persona returns 403 and the post stays in its current stage."
-      }
-    },
     "/api/persona/bible": {
       "get": {
         "operationId": "get_persona_bible_get",
@@ -10580,6 +10170,16 @@
                         true
                       ]
                     },
+                    "pipeline": {
+                      "type": "string",
+                      "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "isDefault": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer",
                       "nullable": true
@@ -10589,7 +10189,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline node: id, type, position and config."
+                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                       }
                     },
                     "edges": {
@@ -10611,6 +10211,21 @@
                           "claimed": {
                             "type": "integer"
                           }
+                        }
+                      }
+                    },
+                    "queue": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "integer"
+                        },
+                        "claimed": {
+                          "type": "integer"
+                        },
+                        "oldestReadyAt": {
+                          "type": "string",
+                          "nullable": true
                         }
                       }
                     }
@@ -10653,7 +10268,7 @@
             }
           },
           "404": {
-            "description": "Resource not found.",
+            "description": "Pipeline not found.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10681,9 +10296,17 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "pipeline",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
-        "description": "The persona pipeline graph. version is null and the body is the default template until the first save. counts are ready and claimed items at each node."
+        "description": "The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node; queue totals them and carries the oldest ready timestamp."
       },
       "put": {
         "operationId": "put_personas_set_pipeline",
@@ -10710,6 +10333,16 @@
                         true
                       ]
                     },
+                    "pipeline": {
+                      "type": "string",
+                      "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "isDefault": {
+                      "type": "boolean"
+                    },
                     "version": {
                       "type": "integer"
                     },
@@ -10718,7 +10351,7 @@
                       "items": {
                         "type": "object",
                         "additionalProperties": true,
-                        "description": "A pipeline node: id, type, position and config."
+                        "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                       }
                     },
                     "edges": {
@@ -10758,7 +10391,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona.",
+            "description": "This API key cannot access this persona, or the save would remove the owner gate.",
             "content": {
               "application/json": {
                 "schema": {
@@ -10798,12 +10431,22 @@
                   "personaId": {
                     "type": "string"
                   },
+                  "pipeline": {
+                    "type": "string",
+                    "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
                   "nodes": {
                     "type": "array",
                     "items": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline node: id, type, position and config."
+                      "description": "A pipeline node: id, type, position and config. type is one of ideas, script, generate, review, edit, custom, human_approval, schedule; config carries botRole, tool, claimLeaseMinutes, captions and optionally label, instructions and routine."
                     }
                   },
                   "edges": {
@@ -10824,7 +10467,7 @@
             }
           }
         },
-        "description": "Replace the persona pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, or a reject loop without a cap) are refused. Items already in flight keep the version they started on."
+        "description": "Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on. An API key cannot remove or demote a gated default pipeline; only the owner session can."
       }
     },
     "/api/pipeline/items": {
@@ -10856,7 +10499,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node."
+                      "description": "A pipeline item at one node. output carries text, links and media references on a work item, and { items: payloads } on a parent that fanned out."
                     }
                   },
                   "required": [
@@ -10927,8 +10570,54 @@
                   "personaId": {
                     "type": "string"
                   },
+                  "pipeline": {
+                    "type": "string",
+                    "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
+                  },
+                  "item": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "One item payload: text, links or media, at least one.",
+                    "properties": {
+                      "text": {
+                        "type": "string"
+                      },
+                      "links": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      },
+                      "media": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            },
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "video",
+                                "image",
+                                "audio"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "url",
+                            "kind"
+                          ]
+                        }
+                      }
+                    }
+                  },
                   "text": {
-                    "type": "string"
+                    "type": "string",
+                    "deprecated": true
                   }
                 },
                 "required": [
@@ -10938,7 +10627,7 @@
             }
           }
         },
-        "description": "Put an item on the start node of the latest pipeline version."
+        "description": "Put an item on the start node of the latest version of one pipeline. The deprecated text field still queues one payload of the same name."
       }
     },
     "/api/pipeline/claim": {
@@ -10970,7 +10659,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node.",
+                      "description": "A pipeline item at one node. output carries text, links and media references on a work item, and { items: payloads } on a parent that fanned out.",
                       "nullable": true
                     }
                   },
@@ -11002,7 +10691,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona.",
+            "description": "This API key cannot access this persona, or the node is a human approval gate that only the owner decides.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11054,6 +10743,10 @@
                   },
                   "nodeId": {
                     "type": "string"
+                  },
+                  "pipeline": {
+                    "type": "string",
+                    "description": "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set."
                   }
                 },
                 "required": [
@@ -11096,7 +10789,7 @@
                     "item": {
                       "type": "object",
                       "additionalProperties": true,
-                      "description": "A pipeline item at one node."
+                      "description": "A pipeline item at one node. output carries text, links and media references on a work item, and { items: payloads } on a parent that fanned out."
                     }
                   },
                   "required": [
@@ -11127,7 +10820,7 @@
             }
           },
           "403": {
-            "description": "This API key cannot access this persona.",
+            "description": "This API key cannot access this persona, or the item waits at a gate only the owner decides.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11147,7 +10840,7 @@
             }
           },
           "409": {
-            "description": "The item is no longer claimed.",
+            "description": "The item is no longer claimed by this token.",
             "content": {
               "application/json": {
                 "schema": {
@@ -11177,144 +10870,69 @@
                   "itemId": {
                     "type": "string"
                   },
-                  "text": {
+                  "claimToken": {
                     "type": "string"
-                  }
-                },
-                "required": [
-                  "itemId",
-                  "text"
-                ]
-              }
-            }
-          }
-        },
-        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node."
-      }
-    },
-    "/api/pipeline/reject": {
-      "post": {
-        "operationId": "post_pipeline_posts_reject",
-        "summary": "pipeline posts reject",
-        "tags": [
-          "pipeline"
-        ],
-        "security": [
-          {
-            "bearerAuth": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "success": {
-                      "type": "boolean",
-                      "enum": [
-                        true
-                      ]
-                    },
-                    "item": {
+                  },
+                  "items": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 10,
+                    "items": {
                       "type": "object",
-                      "additionalProperties": true,
-                      "description": "A pipeline item at one node."
+                      "additionalProperties": false,
+                      "description": "One item payload: text, links or media, at least one.",
+                      "properties": {
+                        "text": {
+                          "type": "string"
+                        },
+                        "links": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        },
+                        "media": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "kind": {
+                                "type": "string",
+                                "enum": [
+                                  "video",
+                                  "image",
+                                  "audio"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "url",
+                              "kind"
+                            ]
+                          }
+                        }
+                      }
                     }
                   },
-                  "required": [
-                    "success"
-                  ]
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "This node has no reject target.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Missing or invalid API key.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "This API key cannot access this persona.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Resource not found.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "The item is no longer claimed.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          }
-        },
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "itemId": {
-                    "type": "string"
-                  },
-                  "comment": {
-                    "type": "string"
+                  "text": {
+                    "type": "string",
+                    "deprecated": true
                   }
                 },
                 "required": [
                   "itemId",
-                  "comment"
+                  "claimToken"
                 ]
               }
             }
           }
         },
-        "description": "Send a claimed item to the reject target of its human-approval node and keep the comment. Past the loop cap the item fails."
+        "description": "Move a claimed item along its forward edge, or mark it done on a schedule node. claimToken is the fencing token returned by claim; a stale token is refused. One payload moves the same item; N payloads mark it done and create N children on the next node. The deprecated text field is one payload of the same name and cannot be combined with items."
       }
     },
     "/api/schedule/slots/{slotId}/replace-media": {

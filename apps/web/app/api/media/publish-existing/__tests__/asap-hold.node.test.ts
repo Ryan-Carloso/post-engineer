@@ -151,7 +151,7 @@ function uploadRow(): Record<string, unknown> {
 function holdContext(client: unknown): PublishExistingContext {
   return {
     aiLabel: false,
-    approvalMode: 'approval',
+    holdsAtGate: true,
     route: 'POST /api/media/publish-existing',
     supabase: client as never,
     userId: USER_ID,

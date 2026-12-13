@@ -1,0 +1,38 @@
+export const pipelineGateStrings = {
+  pt: {
+    posts: {
+      gateTitle: 'Gate do pipeline',
+      gateSubtitle: 'Itens parados num passo de aprovação que só o dono decide.',
+      gateEmpty: 'Nada à espera no gate.',
+      gateLoadError: 'Não foi possível carregar os itens do gate.',
+      gateRetry: 'Tentar de novo',
+      gateOverdue: 'Mais de 24 h à espera',
+      gateWaiting: 'Desde {date}',
+      gateApprove: 'Aprovar',
+      gateReject: 'Rejeitar',
+      gateComment: 'Motivo (opcional)',
+      gateConfirmReject: 'Confirmar rejeição',
+      gateCancel: 'Cancelar',
+      gateError: 'Não foi possível enviar a decisão. Tenta de novo.',
+      gateNodeFallback: 'Passo de aprovação',
+    },
+  },
+  en: {
+    posts: {
+      gateTitle: 'Pipeline gate',
+      gateSubtitle: 'Items parked on an approval step only the owner decides.',
+      gateEmpty: 'Nothing waiting at the gate.',
+      gateLoadError: 'Could not load the gate items.',
+      gateRetry: 'Try again',
+      gateOverdue: 'Waiting over 24h',
+      gateWaiting: 'Since {date}',
+      gateApprove: 'Approve',
+      gateReject: 'Reject',
+      gateComment: 'Reason (optional)',
+      gateConfirmReject: 'Confirm rejection',
+      gateCancel: 'Cancel',
+      gateError: 'Could not send the decision. Try again.',
+      gateNodeFallback: 'Approval step',
+    },
+  },
+};

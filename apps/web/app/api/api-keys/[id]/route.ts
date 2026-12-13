@@ -1,17 +1,15 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
-import type { ApprovalMode } from '@/lib/api-keys';
 import { logger } from '@/lib/logger';
 import { apiErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
-import { isUuid, parseApprovalMode, parsePersonaScope, rejectUnownedPersonas, serializeKey } from '../key-input';
+import { isUuid, parsePersonaScope, rejectUnownedPersonas, serializeKey } from '../key-input';
 import { z } from 'zod';
 
 const patchApiKeyBodySchema = z.object({
   name: z.string().optional(),
-  approvalMode: z.enum(['approval', 'yolo']).optional(),
   personaIds: z.union([z.null(), z.array(z.string())]).optional(),
 });
 
@@ -21,16 +19,13 @@ function parsePatchApiKeyBody(input: unknown): Record<string, unknown> | NextRes
   }
   if ('personas' in input) {
     return NextResponse.json(
-      { success: false, error: 'Send personaIds and approvalMode instead of personas.' },
+      { success: false, error: 'Send personaIds instead of personas.' },
       { status: 400 },
     );
   }
   const parsed = patchApiKeyBodySchema.safeParse(input);
   if (parsed.success) return parsed.data as Record<string, unknown>;
   const field = parsed.error.issues[0]?.path[0];
-  if (field === 'approvalMode') {
-    return NextResponse.json({ success: false, error: 'approvalMode must be "yolo" or "approval".' }, { status: 400 });
-  }
   if (field === 'personaIds') {
     return NextResponse.json({ success: false, error: 'personaIds must be an array of persona IDs.' }, { status: 400 });
   }
@@ -107,7 +102,7 @@ async function patchHandler(
   if (parsedInput instanceof NextResponse) return parsedInput;
   const input = parsedInput;
 
-  const changes: { approval_mode?: ApprovalMode; persona_ids?: string[] | null; name?: string } = {};
+  const changes: { persona_ids?: string[] | null; name?: string } = {};
   if (input.name !== undefined) {
     if (typeof input.name !== 'string' || input.name.trim().length === 0) {
       return NextResponse.json({ success: false, error: 'name is required.' }, { status: 400 });
@@ -118,11 +113,6 @@ async function patchHandler(
     }
     changes.name = name;
   }
-  if (input.approvalMode !== undefined) {
-    const mode = parseApprovalMode(input.approvalMode);
-    if (!mode.ok) return NextResponse.json({ success: false, error: mode.error }, { status: 400 });
-    changes.approval_mode = mode.value;
-  }
   if (input.personaIds !== undefined) {
     const scope = parsePersonaScope(input.personaIds);
     if (!scope.ok) return NextResponse.json({ success: false, error: scope.error }, { status: 400 });
@@ -130,7 +120,7 @@ async function patchHandler(
   }
   if (Object.keys(changes).length === 0) {
     return NextResponse.json(
-      { success: false, error: 'Send name, approvalMode and/or personaIds to change.' },
+      { success: false, error: 'Send name and/or personaIds to change.' },
       { status: 400 },
     );
   }
@@ -165,7 +155,7 @@ async function patchHandler(
     .eq('id', id)
     .eq('user_id', auth.userId)
     .is('revoked_at', null)
-    .select('id, name, key_prefix, persona_ids, approval_mode, created_at, last_used_at, revoked_at')
+    .select('id, name, key_prefix, persona_ids, created_at, last_used_at, revoked_at')
     .maybeSingle();
   if (updateError) {
     logger.error('[api/api-keys] update failed', updateError);

@@ -43,16 +43,16 @@ values
   ('dddddddd-dddd-dddd-dddd-dddddddddd05', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'New for unrestricted'),
   ('dddddddd-dddd-dddd-dddd-dddddddddd06', 'bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'Other account');
 
-insert into public.user_api_keys (id, user_id, name, key_hash, key_prefix, persona_ids, approval_mode, revoked_at)
+insert into public.user_api_keys (id, user_id, name, key_hash, key_prefix, persona_ids, revoked_at)
 values
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee01', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'scoped', 'hash-1', 'pe_live_1...',
-    array['dddddddd-dddd-dddd-dddd-dddddddddd01', 'dddddddd-dddd-dddd-dddd-dddddddddd02']::uuid[], 'approval', null),
+    array['dddddddd-dddd-dddd-dddd-dddddddddd01', 'dddddddd-dddd-dddd-dddd-dddddddddd02']::uuid[], null),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee02', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'empty', 'hash-2', 'pe_live_2...',
-    '{}'::uuid[], 'yolo', null),
+    '{}'::uuid[], null),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee03', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'unrestricted', 'hash-3', 'pe_live_3...',
-    null, 'approval', null),
+    null, null),
   ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeee04', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'revoked', 'hash-4', 'pe_live_4...',
-    '{}'::uuid[], 'approval', now());
+    '{}'::uuid[], now());
 
 create function pg_temp.grant_to(p_key text, p_persona text, p_user text = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa')
 returns void

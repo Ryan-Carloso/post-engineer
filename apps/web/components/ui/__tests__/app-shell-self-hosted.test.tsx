@@ -15,8 +15,9 @@ vi.mock('@/lib/i18n/provider', () => ({
   useI18n: () => ({ t: (key: string) => key, locale: 'en', setLocale: () => undefined }),
 }));
 
-vi.mock('@/lib/pipeline-client', () => ({
-  usePipelinePostsQuery: () => ({ data: { posts: [] } }),
+vi.mock('@/lib/pipeline-gate', () => ({
+  GATE_LIST_LIMIT: 100,
+  usePipelineGateQuery: () => ({ data: [] }),
 }));
 
 vi.mock('@/components/ui/account-panel', () => ({
