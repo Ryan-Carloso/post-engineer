@@ -56,7 +56,17 @@ function mockPersona(options: { failSave: boolean }): void {
   cy.intercept('GET', '/api/persona/bible*', { statusCode: 200, body: { success: true, bible: null, bibleUpdatedAt: null } });
   cy.intercept('GET', '/api/persona/pipeline*', {
     statusCode: 200,
-    body: { success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: graph.nodes, edges: graph.edges, counts: {} },
+    body: {
+      success: true,
+      pipeline: 'default',
+      name: 'Pipeline',
+      isDefault: true,
+      version: null,
+      nodes: graph.nodes,
+      edges: graph.edges,
+      counts: {},
+      queue: { ready: 0, claimed: 0, oldestReadyAt: null },
+    },
   }).as('getPipeline');
   cy.intercept('PUT', '/api/persona/pipeline', (request) => {
     if (options.failSave) {

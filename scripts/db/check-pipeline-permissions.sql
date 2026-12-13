@@ -44,19 +44,18 @@ values (
   '{}', '{}', '{}', '{}', '{}', '{}'
 );
 
-insert into public.scheduled_posts (id, schedule_id, user_id, slot_at, pipeline_status)
+insert into public.scheduled_posts (id, schedule_id, user_id, slot_at)
 values (
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa14',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa13',
   'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
-  now(),
-  'prompt'
+  now()
 );
 
 select pg_temp.expect_state(
-  $$insert into public.scheduled_posts (schedule_id, user_id, slot_at, pipeline_status) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa13', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now(), 'draft')$$,
+  $$insert into public.scheduled_posts (schedule_id, user_id, slot_at, status) values ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaa13', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', now(), 'draft')$$,
   '23514',
-  'unknown pipeline status is rejected'
+  'an unknown slot status is rejected'
 );
 
 rollback;
