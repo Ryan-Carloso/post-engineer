@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
-import { generateKeyPair, exportPKCS8 } from 'jose';
+import { decodeJwt, generateKeyPair, exportPKCS8 } from 'jose';
 import { GET } from '../route';
 import { clearOAuthKeysCache } from '@/lib/oauth/keys';
 
@@ -97,6 +97,40 @@ describe('GET /oauth/authorize', () => {
     expect(response.headers.get('location')).toBe(
       'https://chatgpt.com/connector/callback?error=unsupported_response_type&error_description=Only+response_type%3Dcode+is+supported.&state=xyz',
     );
+  });
+
+  it('carries the canonical resource into the consent request for every accepted alias', async () => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    sessionWith({ id: 'user-1' });
+    const accepted = [
+      `${getMcpResource()}/mcp`,
+      `${getMcpResource()}/mcp/`,
+      `  ${getMcpResource()}  `,
+      `${getMcpResource()}//`,
+    ];
+    for (const resource of accepted) {
+      const url = new URL(authorizeUrl('http://localhost:3434'));
+      url.searchParams.set('resource', resource);
+      const response = await GET(new Request(url));
+      const location = response.headers.get('location') ?? '';
+      const token = decodeURIComponent((location.match(/request=([^&]+)/) as string[])[1]);
+      expect(decodeJwt(token).resource).toBe(getMcpResource());
+    }
+  });
+
+  it.each([
+    `${getMcpResource()}/mcp/extra`,
+    `${getMcpResource()}/mcpx`,
+    'https://evil.example',
+  ])('rejects the resource %s without a consent request', async (resource) => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    sessionWith({ id: 'user-1' });
+    const url = new URL(authorizeUrl('http://localhost:3434'));
+    url.searchParams.set('resource', resource);
+    const response = await GET(new Request(url));
+    const location = response.headers.get('location') ?? '';
+    expect(location).toContain('error=invalid_target');
+    expect(location).not.toContain('/oauth/consent');
   });
 
   it.each([
