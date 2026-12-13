@@ -1,10 +1,10 @@
 'use client';
 
 import { useState } from 'react';
-import type { Edge } from '@xyflow/react';
 import { Plus } from 'lucide-react';
 import {
   PIPELINE_DEFAULT_MAX_LOOPS,
+  PIPELINE_NODE_TYPES,
   parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
   type PipelineGraphIssue,
@@ -12,13 +12,17 @@ import {
 } from '@/lib/contracts/persona-pipeline';
 import { useI18n } from '@/lib/i18n/provider';
 import type { TranslationKey } from '@/lib/i18n';
+import { usePersonasQuery } from '@/lib/api';
+import { usePipelineGateQuery } from '@/lib/pipeline-gate';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation } from '@/lib/persona-pipeline-api';
 import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
 import { PipelineAddMenu } from './pipeline-add-menu';
+import { PipelineStage, type PipelineViewMode } from './pipeline-stage';
+import type { PipelinePaletteItem } from './pipeline-palette';
+import { buildPipelineFlowEdges, buildPipelineFlowNodes } from './pipeline-flow-data';
 import { PIPELINE_NODE_LABEL } from './pipeline-node-meta';
-import type { PipelineFlowNode } from './pipeline-flow-node';
 
 const ROLE_KEY: Record<PipelineNodeType, TranslationKey> = {
   ideas: 'personaPipeline.roleIdeator',
@@ -44,15 +48,25 @@ const ISSUE_KEY: Record<PipelineGraphIssue, TranslationKey> = {
   unreachable: 'personaPipeline.issueUnreachable',
 };
 
-function externalLabelFor(type: PipelineNodeType, label: string): string | undefined {
-  const externalLabel = type === 'review' ? label : undefined;
-  return externalLabel;
+type Translate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
+
+function paletteItemsFor(t: Translate): PipelinePaletteItem[] {
+  return PIPELINE_NODE_TYPES.map((type) => ({
+    type,
+    label: type === 'human_approval'
+      ? `${t('personaPipeline.gate')} · ${t('personaPipeline.gateApprove')}`
+      : t(PIPELINE_NODE_LABEL[type]),
+  }));
 }
 
 export function PersonaPipelineEditor({ personaId }: { personaId: string | null }) {
   const { t } = useI18n();
   const query = usePersonaPipelineQuery(personaId);
   const mutation = useSavePersonaPipelineMutation(personaId);
+  const personas = usePersonasQuery();
+  const personaName = Array.isArray(personas.data)
+    ? personas.data.find((persona) => persona.id === personaId)?.name
+    : undefined;
 
   if (personaId === null) {
     return <p className="text-sm text-muted-text" data-testid="pipeline-save-first">{t('personaPipeline.saveFirst')}</p>;
@@ -67,10 +81,11 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
       initial={query.data.value.graph}
       version={query.data.value.version}
       counts={query.data.value.counts}
+      personaName={personaName}
       pending={mutation.isPending}
       onSave={(next, report) => {
         mutation.mutate(next, {
-          onSuccess: (saved) => report(saved.ok),
+          onSuccess: (saved) => report(saved.ok, saved.ok ? saved.value.version ?? undefined : undefined),
           onError: () => report(false),
         });
       }}
@@ -82,20 +97,24 @@ function PipelineForm({
   initial,
   version,
   counts,
+  personaName,
   pending,
   onSave,
 }: {
   initial: PersonaPipelineGraph;
   version: number | null;
   counts: Record<string, { ready: number; claimed: number }>;
+  personaName: string | undefined;
   pending: boolean;
-  onSave: (graph: PersonaPipelineGraph, report: (ok: boolean) => void) => void;
+  onSave: (graph: PersonaPipelineGraph, report: (ok: boolean, savedVersion?: number) => void) => void;
 }) {
   const { t } = useI18n();
+  const gate = usePipelineGateQuery();
   const [graph, setGraph] = useState<PersonaPipelineGraph>(initial);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [status, setStatus] = useState<'idle' | 'saved' | 'error'>('idle');
-
+  const [savedVersion, setSavedVersion] = useState<number | null>(null);
+  const [viewMode, setViewMode] = useState<PipelineViewMode>('grid');
   const [fitKey, setFitKey] = useState(0);
 
   const removeNode = (id: string) => {
@@ -112,83 +131,82 @@ function PipelineForm({
     setStatus('idle');
   };
   const hasPrevious = new Set(graph.edges.filter((edge) => edge.kind === 'forward').map((edge) => edge.target));
-
   const parsed = parsePersonaPipelineGraph(graph);
-  const flowNodes: PipelineFlowNode[] = graph.nodes.map((node) => ({
-    id: node.id,
-    type: 'pipeline',
-    position: node.position,
-    selected: node.id === selectedId,
-    data: {
-      removeLabel: t('personaPipeline.removeNode'),
-      onRemove: pending ? undefined : () => removeNode(node.id),
-      addBeforeLabel: t('personaPipeline.addBefore'),
-      onAddBefore: !pending && (node.type === 'schedule' || !hasPrevious.has(node.id))
-        ? (type: PipelineNodeType) => addStep(type, node.id, 'before')
-        : undefined,
-      addAfterLabel: t('personaPipeline.addAfter'),
-      onAddAfter: !pending && node.type !== 'schedule' ? (type: PipelineNodeType) => addStep(type, node.id, 'after') : undefined,
-      nodeType: node.type,
-      title: t(PIPELINE_NODE_LABEL[node.type]),
-      botRole: node.config.botRole,
-      readyLabel: t('personaPipeline.ready', { count: String(counts[node.id]?.ready ?? 0) }),
-      claimedLabel: t('personaPipeline.claimed', { count: String(counts[node.id]?.claimed ?? 0) }),
-      claimed: counts[node.id]?.claimed ?? 0,
-      externalLabel: externalLabelFor(node.type, t('personaPipeline.external')),
-    },
-  }));
-  const flowEdges: Edge[] = graph.edges.map((edge) => ({
-    id: edge.id,
-    source: edge.source,
-    target: edge.target,
-    data: { kind: edge.kind },
-  }));
+  const flowNodes = buildPipelineFlowNodes({
+    graph,
+    counts,
+    selectedId,
+    pending,
+    t,
+    hasPrevious: (id) => hasPrevious.has(id),
+    onRemove: removeNode,
+    onAddBefore: (id, type) => addStep(type, id, 'before'),
+    onAddAfter: (id, type) => addStep(type, id, 'after'),
+  });
+  const flowEdges = buildPipelineFlowEdges(graph, counts, t);
 
   const save = () => {
     if (!parsed.ok || pending) return;
     setStatus('idle');
-    onSave(parsed.value, (ok) => setStatus(ok ? 'saved' : 'error'));
+    onSave(parsed.value, (ok, nextVersion) => {
+      if (ok && nextVersion !== undefined) setSavedVersion(nextVersion);
+      setStatus(ok ? 'saved' : 'error');
+    });
   };
 
+  const currentVersion = savedVersion ?? version;
+  const versionLabel = currentVersion === null ? t('personaPipeline.unsaved') : t('personaPipeline.version', { version: String(currentVersion) });
+  const title = personaName === undefined ? t('personaPipeline.tabPipeline') : `${t('personaPipeline.tabPipeline')} · ${personaName}`;
+
   return (
-    <div className="space-y-4" data-testid="persona-pipeline">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-muted-text" data-testid="pipeline-version">
-          {version === null ? t('personaPipeline.unsaved') : t('personaPipeline.version', { version: String(version) })}
-        </p>
-        <div className="flex items-center gap-3">
-          <p role="status" data-testid="pipeline-validation" className={parsed.ok ? 'text-sm text-success' : 'text-sm text-destructive'}>
-            {parsed.ok ? t('personaPipeline.valid') : t(ISSUE_KEY[parsed.issue])}
-          </p>
-          <button
-            type="button"
-            data-testid="pipeline-save"
-            disabled={!parsed.ok || pending}
-            onClick={save}
-            className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-on-ink disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {pending ? t('personaPipeline.saving') : t('personaPipeline.save')}
-          </button>
-        </div>
-      </div>
-      {status === 'saved' ? <p role="status" data-testid="pipeline-saved" className="text-sm text-success">{t('personaPipeline.saved')}</p> : null}
-      {status === 'error' ? <p role="alert" className="text-sm text-destructive">{t('personaPipeline.saveError')}</p> : null}
-      <div className="flex flex-col gap-4 lg:flex-row">
+    <div data-testid="persona-pipeline">
+      <PipelineStage
+        title={title}
+        subtitle={t('personaPipeline.pipelineSubtitle')}
+        versionLabel={versionLabel}
+        saved={status === 'saved'}
+        savedLabel={t('personaPipeline.savedStatus')}
+        savedMessage={t('personaPipeline.saved')}
+        saveError={status === 'error' ? t('personaPipeline.saveError') : null}
+        validationOk={parsed.ok}
+        validationMessage={parsed.ok ? t('personaPipeline.valid') : t(ISSUE_KEY[parsed.issue])}
+        saveLabel={t('personaPipeline.save')}
+        savingLabel={t('personaPipeline.saving')}
+        pending={pending}
+        onSave={save}
+        approvalsTitle={t('personaPipeline.approvalsTitle')}
+        approvalsLabel={t('personaPipeline.approvalsPill', { count: String(gate.data?.length ?? 0) })}
+        fullscreenLabel={t('personaPipeline.fullscreen')}
+        exitFullscreenLabel={t('personaPipeline.exitFullscreen')}
+        viewFreeLabel={t('personaPipeline.viewFree')}
+        viewGridLabel={t('personaPipeline.viewGrid')}
+        viewMode={viewMode}
+        onViewModeChange={setViewMode}
+        paletteTitle={t('personaPipeline.addToCanvas')}
+        paletteHint={t('personaPipeline.paletteHint')}
+        paletteGroupLabel={t('personaPipeline.paletteGroupLabel')}
+        paletteItems={paletteItemsFor(t)}
+        onAdd={(type) => addStep(type, null, 'before')}
+        addMenu={(
+          <PipelineAddMenu onPick={(type) => addStep(type, null, 'before')}>
+            <button
+              type="button"
+              data-testid="pipeline-add-step"
+              disabled={pending}
+              className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-3 text-[11px] font-semibold text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Plus className="size-3.5" aria-hidden />
+              {t('personaPipeline.addStep')}
+            </button>
+          </PipelineAddMenu>
+        )}
+        legendDirect={t('personaPipeline.legendDirect')}
+        legendDrive={t('personaPipeline.legendDrive')}
+      >
         <PipelineCanvas
           fitKey={fitKey}
-          toolbar={
-            <PipelineAddMenu onPick={(type) => addStep(type, null, 'before')}>
-              <button
-                type="button"
-                data-testid="pipeline-add-step"
-                disabled={pending}
-                className="inline-flex min-h-11 items-center gap-2 rounded-lg border border-line bg-card px-3 text-sm font-semibold text-ink shadow-sm disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Plus className="size-4" aria-hidden />
-                {t('personaPipeline.addStep')}
-              </button>
-            </PipelineAddMenu>
-          }
+          showGrid={viewMode === 'grid'}
+          configOpen={selectedId !== null}
           onRemoveNode={removeNode}
           nodes={flowNodes}
           edges={flowEdges}
@@ -208,22 +226,24 @@ function PipelineForm({
             setStatus('idle');
           }}
         />
-        <PipelineConfigPanel
-          graph={graph}
-          selectedId={selectedId}
-          counts={counts}
-          disabled={pending}
-          onChange={(id, patch) => {
-            setGraph((current) => updatePipelineNode(current, id, patch));
-            setStatus('idle');
-          }}
-          onRejectTarget={(id, targetId) => {
-            setGraph((current) => setPipelineRejectTarget(current, id, targetId));
-            setStatus('idle');
-          }}
-          onRemove={removeNode}
-        />
-      </div>
+        {selectedId !== null ? (
+          <PipelineConfigPanel
+            graph={graph}
+            selectedId={selectedId}
+            counts={counts}
+            disabled={pending}
+            onChange={(id, patch) => {
+              setGraph((current) => updatePipelineNode(current, id, patch));
+              setStatus('idle');
+            }}
+            onRejectTarget={(id, targetId) => {
+              setGraph((current) => setPipelineRejectTarget(current, id, targetId));
+              setStatus('idle');
+            }}
+            onRemove={removeNode}
+          />
+        ) : null}
+      </PipelineStage>
     </div>
   );
 }

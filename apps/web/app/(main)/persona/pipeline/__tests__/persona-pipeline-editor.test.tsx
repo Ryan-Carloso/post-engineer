@@ -8,41 +8,55 @@ import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
 import { PersonaPipelineEditor } from '../persona-pipeline-editor';
 
 const locale = vi.hoisted(() => ({ value: 'en' as 'en' | 'pt' }));
+const capturedEdges = vi.hoisted(() => ({ current: [] as Array<{ id: string; label?: string; data?: { kind?: string } }> }));
 
 vi.mock('@xyflow/react', () => ({
   ReactFlow: ({
     nodes,
+    edges,
     onNodeClick,
     onNodesChange,
     children,
   }: {
     nodes?: Array<{ id: string }>;
+    edges?: Array<{ id: string; label?: string; data?: { kind?: string } }>;
     onNodeClick?: (event: unknown, node: { id: string }) => void;
     onNodesChange?: (changes: Array<{ type: string; id: string; position: { x: number; y: number } }>) => void;
     children?: ReactNode;
-  }) => (
-    <div data-testid="pipeline-flow">
-      {nodes?.map((node) => (
-        <button key={node.id} type="button" onClick={(event) => onNodeClick?.(event, node)}>
-          {node.id}
+  }) => {
+    capturedEdges.current = edges ?? [];
+    return (
+      <div data-testid="pipeline-flow">
+        {nodes?.map((node) => (
+          <button key={node.id} type="button" onClick={(event) => onNodeClick?.(event, node)}>
+            {node.id}
+          </button>
+        ))}
+        <button
+          type="button"
+          data-testid="pipeline-mock-move-ideas"
+          onClick={() => onNodesChange?.([{ type: 'position', id: 'ideas', position: { x: 120, y: 80 } }])}
+        >
+          move ideas
         </button>
-      ))}
-      <button
-        type="button"
-        data-testid="pipeline-mock-move-ideas"
-        onClick={() => onNodesChange?.([{ type: 'position', id: 'ideas', position: { x: 120, y: 80 } }])}
-      >
-        move ideas
-      </button>
-      {children}
-    </div>
-  ),
+        {children}
+      </div>
+    );
+  },
   Background: () => null,
   Controls: () => <div data-testid="pipeline-zoom" />,
   MiniMap: () => <div data-testid="pipeline-minimap" />,
   Handle: () => null,
   Position: { Left: 'left', Right: 'right' },
   BackgroundVariant: { Dots: 'dots' },
+}));
+
+vi.mock('@/lib/pipeline-gate', () => ({
+  usePipelineGateQuery: () => ({ data: [{ id: 'gate-item' }] }),
+}));
+
+vi.mock('@/lib/api', () => ({
+  usePersonasQuery: () => ({ data: [{ id: '11111111-1111-4111-8111-111111111111', name: 'Ana' }] }),
 }));
 
 vi.mock('@/lib/i18n/provider', () => ({
@@ -274,5 +288,75 @@ describe('PersonaPipelineEditor', () => {
     await screen.findByTestId('pipeline-saved');
     const saved = bodies.at(-1) as { nodes: Array<{ id: string; position: { x: number; y: number } }> };
     expect(saved.nodes.find((node) => node.id === 'ideas')?.position).toEqual({ x: 120, y: 80 });
+  });
+
+  it('names the stage after the persona and shows the approvals pill', async () => {
+    renderEditor();
+    expect(await screen.findByTestId('pipeline-title')).toHaveTextContent('Pipeline · Ana');
+    expect(screen.getByTestId('pipeline-approvals')).toHaveTextContent(enDictionary.personaPipeline.approvalsTitle);
+    expect(screen.getByTestId('pipeline-approvals')).toHaveTextContent('1 to decide');
+    expect(screen.getByTestId('pipeline-legend')).toHaveTextContent(enDictionary.personaPipeline.legendDirect);
+  });
+
+  it('composes the header and palette as overlays inside the space surface', async () => {
+    renderEditor();
+    const stage = await screen.findByTestId('pipeline-stage');
+    const canvas = screen.getByTestId('pipeline-canvas');
+    const palette = screen.getByTestId('pipeline-palette');
+    const title = screen.getByTestId('pipeline-title');
+    const spaceStyle = stage.querySelector('style');
+    expect(spaceStyle?.textContent).toContain('background-color: #070914');
+    expect(stage).toContainElement(canvas);
+    expect(stage).toContainElement(palette);
+    expect(stage).toContainElement(title);
+    expect(canvas).not.toContainElement(palette);
+    expect(canvas).not.toContainElement(title);
+    expect(canvas.parentElement?.className).toContain('absolute inset-0');
+  });
+
+  it('toggles the funnel into fullscreen and leaves with Escape', async () => {
+    renderEditor();
+    const stage = await screen.findByTestId('pipeline-stage');
+    const toggle = screen.getByTestId('pipeline-fullscreen-toggle');
+    expect(stage).toHaveAttribute('data-fullscreen', 'false');
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(toggle);
+    expect(stage).toHaveAttribute('data-fullscreen', 'true');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveAccessibleName(enDictionary.personaPipeline.exitFullscreen);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(stage).toHaveAttribute('data-fullscreen', 'false'));
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('adds a step from the palette into the graph', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('pipeline-palette-add-script'));
+    expect(await screen.findByRole('button', { name: 'script' })).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
+  });
+
+  it('labels edges with the ready count or the direct flow', async () => {
+    renderEditor();
+    await screen.findByTestId('pipeline-save');
+    const label = (id: string) => capturedEdges.current.find((edge) => edge.id === id)?.label;
+    expect(label('ideas-approve-idea')).toBe('5 enter');
+    expect(label('approve-idea-generate')).toBe(enDictionary.personaPipeline.flowDirect);
+    expect(label('approve-cut-edit-reject')).toBe(enDictionary.personaPipeline.rejectEdge.replace('{count}', '3'));
+  });
+
+  it('switches between the free and grid canvas views', async () => {
+    renderEditor();
+    const toggle = await screen.findByTestId('pipeline-view-toggle');
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
+    expect(toggle).toHaveTextContent(enDictionary.personaPipeline.viewGrid);
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });
 });

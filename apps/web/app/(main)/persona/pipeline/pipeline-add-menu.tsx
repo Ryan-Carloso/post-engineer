@@ -11,9 +11,18 @@ export function PipelineAddMenu({ children, onPick }: { children: ReactElement; 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" onClick={(event) => event.stopPropagation()}>
+      <DropdownMenuContent
+        align="start"
+        onClick={(event) => event.stopPropagation()}
+        className="border-[#2a3850] bg-[#0c1122] text-[#dbe4f6] shadow-[0_20px_50px_-20px_rgba(0,0,0,0.9)]"
+      >
         {PIPELINE_NODE_TYPES.map((type) => (
-          <DropdownMenuItem key={type} data-testid={`pipeline-add-${type}`} className="min-h-11 gap-2 px-3" onSelect={() => onPick(type)}>
+          <DropdownMenuItem
+            key={type}
+            data-testid={`pipeline-add-${type}`}
+            className="min-h-11 gap-2 px-3 text-[#dbe4f6] focus:bg-[#152340] focus:text-[#f8fafc]"
+            onSelect={() => onPick(type)}
+          >
             <span className={`size-2.5 rounded-full ${PIPELINE_NODE_STRIPE[type]}`} />
             {t(PIPELINE_NODE_LABEL[type])}
           </DropdownMenuItem>

@@ -48,7 +48,7 @@ describe('PipelineFlowCard', () => {
     expect(screen.queryByText('2 claimed')).toBeNull();
     expect(screen.getByTestId('handle-target')).toHaveAttribute('data-position', 'left');
     expect(screen.getByTestId('handle-source')).toHaveAttribute('data-position', 'right');
-    expect(document.querySelector(`.${PIPELINE_NODE_STRIPE.ideas}`)).not.toBeNull();
+    expect(document.querySelector(`[class~="${PIPELINE_NODE_STRIPE.ideas}"]`)).not.toBeNull();
 
     rerender(<Card {...cardProps({ claimed: 2, selected: false })} />);
     expect(screen.getByText('2 claimed')).toHaveClass('bg-warning-soft', 'text-warning');
@@ -82,14 +82,14 @@ describe('PipelineFlowCard', () => {
 
   it('uses one event stripe per node type', () => {
     expect(PIPELINE_NODE_STRIPE).toEqual({
-      ideas: 'bg-event-purple',
-      script: 'bg-event-blue',
-      human_approval: 'bg-event-yellow',
-      generate: 'bg-event-red',
-      review: 'bg-event-gray',
-      edit: 'bg-event-orange',
-      custom: 'bg-event-purple',
-      schedule: 'bg-event-green',
+      ideas: 'bg-[#60a5fa]',
+      script: 'bg-[#6ee7aa]',
+      human_approval: 'bg-[#fbbf24]',
+      generate: 'bg-[#a78bfa]',
+      review: 'bg-[#38bdf8]',
+      edit: 'bg-[#fb923c]',
+      custom: 'bg-[#7c89ad]',
+      schedule: 'bg-[#f472b6]',
     });
   });
 
@@ -124,5 +124,51 @@ describe('PipelineFlowCard', () => {
     fireEvent.click(screen.getByTestId('pipeline-node-add-after-ideas'));
     document.body.removeEventListener('click', onCardClick);
     expect(onCardClick).not.toHaveBeenCalled();
+  });
+
+  it('renders human approval as an amber gate card with an approve pill', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    const { rerender } = render(
+      <Card
+        {...cardProps({
+          nodeType: 'human_approval',
+          title: 'Human approval',
+          botRole: 'Human',
+          gateLabel: 'gate',
+          gateApproveLabel: 'approve',
+          gateScheduled: false,
+          gateRejectHint: 'rejects → Ideas',
+          routineLabel: 'routine · queue',
+        })}
+      />,
+    );
+    const card = screen.getByTestId('pipeline-node-human_approval');
+    expect(card).toHaveAttribute('data-gate', 'true');
+    expect(card.className).toContain('border-[#a98427]');
+    expect(screen.getByText('gate')).toBeInTheDocument();
+    expect(screen.getByText('approve')).toBeInTheDocument();
+    expect(screen.getByText('rejects → Ideas')).toBeInTheDocument();
+    expect(screen.getByText('routine · queue')).toBeInTheDocument();
+
+    rerender(
+      <Card
+        {...cardProps({
+          nodeType: 'human_approval',
+          title: 'Human approval',
+          botRole: 'Human',
+          gateLabel: 'gate',
+          gateApproveLabel: 'approve · schedule',
+          gateScheduled: true,
+        })}
+      />,
+    );
+    expect(screen.getByText('approve · schedule')).toBeInTheDocument();
+  });
+
+  it('shows the instructions excerpt and routine line', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    render(<Card {...cardProps({ instructions: 'Three hooks per day', routineLabel: 'routine · daily 09:00' })} />);
+    expect(screen.getByText('Three hooks per day')).toBeInTheDocument();
+    expect(screen.getByText('routine · daily 09:00')).toBeInTheDocument();
   });
 });

@@ -1,8 +1,7 @@
 export const pipelineGateStrings = {
   pt: {
     posts: {
-      gateTitle: 'Gate do pipeline',
-      gateSubtitle: 'Itens parados num passo de aprovação que só o dono decide.',
+      gateTitle: 'Aprovações',
       gateEmpty: 'Nada à espera no gate.',
       gateLoadError: 'Não foi possível carregar os itens do gate.',
       gateRetry: 'Tentar de novo',
@@ -15,12 +14,18 @@ export const pipelineGateStrings = {
       gateCancel: 'Cancelar',
       gateError: 'Não foi possível enviar a decisão. Tenta de novo.',
       gateNodeFallback: 'Passo de aprovação',
+      gateItemsCount: '{count} itens · aprova as que queres, o resto não avança',
+      gateApproved: 'Aprovada',
+      gateRejected: 'Rejeitada',
+      gateRejectedWithComment: 'Rejeitada — {comment}',
+      gateQueueTitle: 'Fila por passo',
+      gateQueueHintAgent: 'Cada agente só vê os itens do passo dele.',
+      gateQueueHintMulti: 'O mesmo agente pode fazer vários passos.',
     },
   },
   en: {
     posts: {
-      gateTitle: 'Pipeline gate',
-      gateSubtitle: 'Items parked on an approval step only the owner decides.',
+      gateTitle: 'Approvals',
       gateEmpty: 'Nothing waiting at the gate.',
       gateLoadError: 'Could not load the gate items.',
       gateRetry: 'Try again',
@@ -33,6 +38,13 @@ export const pipelineGateStrings = {
       gateCancel: 'Cancel',
       gateError: 'Could not send the decision. Try again.',
       gateNodeFallback: 'Approval step',
+      gateItemsCount: '{count} items · approve the ones you want, the rest does not move forward',
+      gateApproved: 'Approved',
+      gateRejected: 'Rejected',
+      gateRejectedWithComment: 'Rejected — {comment}',
+      gateQueueTitle: 'Queue by step',
+      gateQueueHintAgent: 'Each agent only sees the items from its own step.',
+      gateQueueHintMulti: 'The same agent can run several steps.',
     },
   },
 };
