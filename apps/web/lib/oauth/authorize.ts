@@ -70,7 +70,7 @@ export async function parseAuthorizeRequest(
   }
 
   const resource = params.get('resource');
-  if (!resourceMatches(resource)) {
+  if (resource !== null && !resourceMatches(resource)) {
     return fail('invalid_target', `resource must be ${getMcpResource()}.`);
   }
   const scope = normalizeScope(params.get('scope'));
