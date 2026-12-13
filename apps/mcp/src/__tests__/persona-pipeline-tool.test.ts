@@ -226,6 +226,15 @@ describe('persona pipeline MCP actions', () => {
 
   it('accepts the review and custom node types and rejects an unknown one', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/pipeline': PIPELINE_BODY, ...PERSONA_LIST });
+    const accepted = await call('personas', {
+      action: 'set_pipeline',
+      persona: PERSONA,
+      nodes: PIPELINE_GRAPH.nodes,
+      edges: PIPELINE_GRAPH.edges,
+    });
+    expect(accepted.isError).toBe(false);
+    expect(seen.find((entry) => entry.method === 'PUT')?.body).toMatchObject({ nodes: PIPELINE_GRAPH.nodes });
+
     const unknown = PIPELINE_GRAPH.nodes.map((node) => (node.id === 'review' ? { ...node, type: 'storyboard' } : node));
     const result = await call('personas', {
       action: 'set_pipeline',
@@ -235,6 +244,6 @@ describe('persona pipeline MCP actions', () => {
     });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('type');
-    expect(seen.filter((entry) => entry.method === 'PUT')).toEqual([]);
+    expect(seen.filter((entry) => entry.method === 'PUT')).toHaveLength(1);
   });
 });

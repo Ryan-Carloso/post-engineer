@@ -300,6 +300,15 @@ async function oneItem(route: string, data: unknown, error: RpcError | null, emp
   return NextResponse.json({ success: true, item });
 }
 
+function pipelineFailure(error: RpcError | null, route: string): NextResponse | null {
+  if (error?.code !== 'PT404') return null;
+  return apiErrorResponse(404, 'Pipeline not found.', {
+    route,
+    code: ERROR_CODES.PIPELINE_NOT_FOUND,
+    field: 'pipeline',
+  });
+}
+
 export async function enqueueItem(
   caller: PipelineCaller,
   personaId: string,
@@ -313,6 +322,8 @@ export async function enqueueItem(
     p_slug: slug,
     p_output: payload,
   });
+  const missing = pipelineFailure(result.error, route);
+  if (missing !== null) return missing;
   return oneItem(route, result.data, result.error, 'missing');
 }
 
@@ -331,6 +342,8 @@ export async function claimItem(
     p_node_id: nodeId,
     p_now: now,
   });
+  const missing = pipelineFailure(result.error, route);
+  if (missing !== null) return missing;
   return oneItem(route, result.data, result.error, 'null');
 }
 

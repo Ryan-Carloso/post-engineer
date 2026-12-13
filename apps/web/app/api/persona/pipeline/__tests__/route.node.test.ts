@@ -242,12 +242,22 @@ describe('persona pipeline routes', () => {
     rpc.mockResolvedValueOnce({ data: null, error: { code: 'PT404', message: 'gone' } });
     const gone = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
     expect(gone.status).toBe(404);
-    await expect(gone.json()).resolves.toMatchObject({ code: 'PIPELINE_ITEM_NOT_FOUND' });
+    await expect(gone.json()).resolves.toMatchObject({ code: 'PIPELINE_NOT_FOUND', field: 'pipeline' });
 
     rpc.mockResolvedValueOnce({ data: null, error: { code: 'ZZ000', message: 'boom' } });
     const failed = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
     expect(failed.status).toBe(500);
     await expect(failed.json()).resolves.toMatchObject({ error: 'The pipeline request failed.' });
+  });
+
+  it('reports a typo in the slug as an unknown pipeline, not an unknown item', async () => {
+    const { rpc } = setup({ rpc: () => ({ data: null, error: { code: 'PT404', message: 'pipeline not found' } }) });
+    const response = await enqueue(
+      jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, pipeline: 'prmo', item: { text: 'an idea' } }),
+    );
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_NOT_FOUND', field: 'pipeline' });
+    expect(rpc).toHaveBeenCalledWith('enqueue_pipeline_item', expect.objectContaining({ p_slug: 'prmo' }));
   });
 
   it('answers 500 when the rpc returns an item row it cannot read', async () => {
