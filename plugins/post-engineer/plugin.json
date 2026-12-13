@@ -1,0 +1,47 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "post-engineer",
+  "version": "1.0.0",
+  "description": "Schedule and publish finished media to the social accounts of your Post Engineer personas, then read what each post did.",
+  "author": {
+    "name": "Post Engineer",
+    "url": "https://post-engineer.com"
+  },
+  "homepage": "https://post-engineer.com",
+  "repository": "https://github.com/Ryan-Carloso/post-engineer",
+  "keywords": [
+    "social media",
+    "scheduling",
+    "publishing",
+    "youtube",
+    "instagram",
+    "tiktok",
+    "analytics"
+  ],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Post Engineer",
+        "shortDescription": "Publish social media posts",
+        "longDescription": "Post Engineer schedules and publishes finished videos and images to the social accounts of your personas: YouTube, Instagram, Facebook, TikTok, LinkedIn, Threads, Pinterest, Bluesky, Telegram, Rumble, 3Speak and Fanvue. Use it to keep a publishing calendar, upload media, create scripts, run experiments, and read the metrics of what was published. It does not generate video or images: bring media from your own tool, upload it, then publish. The OAuth connection reaches every persona in the account, including personas created later; to limit an agent to specific personas, use the local MCP server with an API key instead.",
+        "developerName": "Ryan Carlos da Costa",
+        "category": "Creativity",
+        "capabilities": [
+          "Read",
+          "Write"
+        ],
+        "websiteURL": "https://post-engineer.com",
+        "supportURL": "https://post-engineer.com/help",
+        "privacyPolicyURL": "https://post-engineer.com/privacy",
+        "termsOfServiceURL": "https://post-engineer.com/terms",
+        "defaultPrompt": [
+          "List my Post Engineer personas and what is scheduled for each of them this week.",
+          "Publish this finished video to the CheckTheFilings persona on YouTube at 12:00 tomorrow."
+        ],
+        "brandColor": "#ff544c",
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png"
+      }
+    }
+  }
+}
