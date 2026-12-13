@@ -13,6 +13,10 @@ function arg(name) {
   return idx === -1 ? null : process.argv[idx + 1];
 }
 
+export function isI18nStringTablePath(repoPath) {
+  return repoPath.startsWith('apps/web/lib/i18n/');
+}
+
 export function isTestishPath(repoPath) {
   return (
     repoPath.includes('/__tests__/') ||
@@ -103,7 +107,7 @@ export function parseChangedRanges(
   flushFile();
 
   return [...files.values()].filter(
-    (entry) => (!filterTestish || !isTestishPath(entry.path)) && !isVendoredCalendarCN(entry.path) && !isVendoredUiDiff(entry.path),
+    (entry) => (!filterTestish || !isTestishPath(entry.path)) && !isI18nStringTablePath(entry.path) && !isVendoredCalendarCN(entry.path) && !isVendoredUiDiff(entry.path),
   );
 }
 

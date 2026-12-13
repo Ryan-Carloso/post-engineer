@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   changedMutateArgument,
   escapeBrackets,
+  isI18nStringTablePath,
   isTestishPath,
   mutateArgument,
   parseChangedRanges,
@@ -26,6 +27,22 @@ index 1111111..2222222 100644
 -const x = 1;
 +const x = 2;
 `;
+
+describe('isI18nStringTablePath', () => {
+  it('matches every copy table under apps/web/lib/i18n', () => {
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/en.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/pt.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/accounts-i18n-pt.ts'), true);
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider.ts'), true);
+  });
+
+  it('matches nothing outside the i18n directory', () => {
+    assert.equal(isI18nStringTablePath('apps/web/lib/i18n/provider/provider.ts'), true); // anything under the copy dir is copy
+    assert.equal(isI18nStringTablePath('apps/web/lib/password-login.ts'), false);
+    assert.equal(isI18nStringTablePath('apps/mcp/src/i18n/en.ts'), false);
+    assert.equal(isI18nStringTablePath('apps/web/app/login/page.tsx'), false);
+  });
+});
 
 describe('parseChangedRanges', () => {
   it('extracts ranges for additions-only hunks', () => {

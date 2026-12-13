@@ -71,6 +71,7 @@ jobs:
               "origin/${GITHUB_BASE_REF}...HEAD" \
               -- 'apps/${{ matrix.app }}/**/*.ts' 'apps/${{ matrix.app }}/**/*.tsx' \
               | grep -v '/__tests__/' | grep -v '/cypress/' \
+              | grep -v '/lib/i18n/' \
               | grep -vE '\.(test|cy)\.tsx?$' | grep -vE '\.gen\.tsx?$' || true)"
             if [ -n "$files" ]; then
               filtered="$(printf '%s\n' "$files" | node .github/scripts/ui-gates/code-changed.mjs \

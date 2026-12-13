@@ -398,11 +398,26 @@ describe('app/login/page — hostnameFromOrigin', () => {
 });
 
 describe('app/login/page — password login', () => {
-  it('always shows the email form, with no flag and no disclosure', () => {
+  it('hides the email form behind the other-sign-in-options disclosure', () => {
     render(<Login />, { wrapper: createWrapper() });
-    expect(screen.getByLabelText('login.emailLabel')).toBeVisible();
-    expect(screen.getByLabelText('login.passwordLabel')).toBeVisible();
-    expect(document.querySelector('details')).toBeNull();
+    const summary = screen.getByText('login.otherMethodsToggle');
+    expect(summary.tagName).toBe('SUMMARY');
+    const details = summary.closest('details');
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute('open');
+    expect(screen.getByLabelText('login.emailLabel')).not.toBeVisible();
+  });
+
+  it('signs in after opening the other-sign-in-options disclosure', () => {
+    render(<Login />, { wrapper: createWrapper() });
+    const summary = screen.getByText('login.otherMethodsToggle');
+    const details = summary.closest('details');
+    if (details === null) throw new Error('the email sign-in disclosure is missing');
+    details.setAttribute('open', '');
+    fireEvent.change(screen.getByLabelText('login.emailLabel'), { target: { value: 'ada@example.com' } });
+    fireEvent.change(screen.getByLabelText('login.passwordLabel'), { target: { value: 'correct horse' } });
+    fireEvent.click(screen.getByRole('button', { name: 'login.passwordButton' }));
+    expect(mockSignInWithPassword).toHaveBeenCalledWith({ email: 'ada@example.com', password: 'correct horse' });
   });
 
   it('submits a sign-in and never a sign-up', async () => {

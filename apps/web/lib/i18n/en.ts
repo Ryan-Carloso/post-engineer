@@ -162,7 +162,7 @@ export const enDictionary: Dictionary = {
     passwordButton: 'Sign in with email',
     passwordPending: 'Signing in…',
     passwordError: 'Could not sign in. Check the email and password and try again.',
-    passwordToggle: 'Use email and password',
+    otherMethodsToggle: 'Other sign-in options',
     redirecting: 'Redirecting…',
     oauthRedirectDebug: 'Login redirect',
     cancelled: 'Sign-in cancelled. Try again whenever you like.',
