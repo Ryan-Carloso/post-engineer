@@ -49,7 +49,6 @@ describe('parsePersonaPipelineGraph', () => {
       'ideas',
       'human_approval',
       'generate',
-      'review',
       'edit',
       'human_approval',
       'schedule',
@@ -240,7 +239,7 @@ describe('the step config the issue asked for', () => {
       config: { botRole: 'Agente', tool: '', claimLeaseMinutes: 15, captions: false, label: 'Pesquisa' },
     });
     expect(issueOf(value)).not.toBe('custom_label');
-    expect(value.nodes.some((node) => node.type === 'review')).toBe(true);
+    expect(PIPELINE_NODE_TYPES).toContain('review');
   });
 });
 

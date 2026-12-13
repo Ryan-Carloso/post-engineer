@@ -315,3 +315,28 @@ describe('decide', () => {
     );
   });
 });
+
+describe('the pipeline routes guard their input', () => {
+  it('refuses a slug in the query the contract does not allow', async () => {
+    setup();
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}&pipeline=Promo`));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'pipeline' });
+  });
+
+  it('refuses an item payload with nothing in it', async () => {
+    const { rpc } = setup({ pipeline: { data: null, error: null } });
+    const response = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: {} }));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'item' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('refuses a decide without an item id', async () => {
+    const { rpc } = setup();
+    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { decision: 'approve' }));
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'itemId' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});

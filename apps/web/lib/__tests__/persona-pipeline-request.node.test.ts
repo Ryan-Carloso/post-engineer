@@ -8,7 +8,9 @@ vi.mock('@/lib/logger', () => ({
 
 import { requireSupabaseSession } from '@/lib/request-auth';
 import {
+  parsePipelineTarget,
   pipelineCaller,
+  pipelineSlugFromQuery,
   readJsonObject,
   requireItemId,
   requireNodeId,
@@ -109,5 +111,47 @@ describe('pipeline request guards', () => {
     expect(extra).toBeInstanceOf(NextResponse);
     if (!(extra instanceof NextResponse)) return;
     await expect(bodyOf(extra)).resolves.toMatchObject({ error: 'body: unknown field', field: 'pad' });
+  });
+});
+
+describe('the pipeline target', () => {
+  const ROUTE = 'POST /api/pipeline/items';
+
+  it('leaves the slug null when the body omits it', () => {
+    expect(parsePipelineTarget({}, ROUTE)).toEqual({ slug: null, name: null, isDefault: null });
+  });
+
+  it('takes an explicit slug, name and default flag', () => {
+    expect(parsePipelineTarget({ pipeline: 'promo-2026', name: 'Promo', isDefault: true }, ROUTE)).toEqual({
+      slug: 'promo-2026',
+      name: 'Promo',
+      isDefault: true,
+    });
+  });
+
+  it('refuses a slug the router cannot route', async () => {
+    const response = parsePipelineTarget({ pipeline: 'Promo' }, ROUTE);
+    expect(response).toBeInstanceOf(NextResponse);
+    await expect(bodyOf(response as NextResponse)).resolves.toMatchObject({ field: 'pipeline', code: 'VALIDATION_FAILED' });
+  });
+
+  it('refuses a name outside 1-60 characters', async () => {
+    for (const name of ['', '   ', 'x'.repeat(61)]) {
+      const response = parsePipelineTarget({ name }, ROUTE);
+      expect(response).toBeInstanceOf(NextResponse);
+      await expect(bodyOf(response as NextResponse)).resolves.toMatchObject({ field: 'name' });
+    }
+  });
+
+  it('refuses a default flag that is not a boolean', async () => {
+    const response = parsePipelineTarget({ isDefault: 'yes' }, ROUTE);
+    expect(response).toBeInstanceOf(NextResponse);
+    await expect(bodyOf(response as NextResponse)).resolves.toMatchObject({ field: 'isDefault' });
+  });
+
+  it('reads the slug from the query, null when absent and undefined when invalid', () => {
+    expect(pipelineSlugFromQuery('http://localhost/api/persona/pipeline?personaId=x')).toBeNull();
+    expect(pipelineSlugFromQuery('http://localhost/api/persona/pipeline?pipeline=promo')).toBe('promo');
+    expect(pipelineSlugFromQuery('http://localhost/api/persona/pipeline?pipeline=Promo')).toBeUndefined();
   });
 });

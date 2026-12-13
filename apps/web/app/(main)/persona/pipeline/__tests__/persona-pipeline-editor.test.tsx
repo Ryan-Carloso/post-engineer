@@ -232,9 +232,9 @@ describe('PersonaPipelineEditor', () => {
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         bodies.push(body);
-        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
       }
-      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
     }));
     renderEditor();
     await screen.findByTestId('pipeline-add-step');
@@ -264,9 +264,9 @@ describe('PersonaPipelineEditor', () => {
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         bodies.push(body);
-        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
       }
-      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
     }));
     renderEditor();
     fireEvent.click(await screen.findByTestId('pipeline-mock-move-ideas'));

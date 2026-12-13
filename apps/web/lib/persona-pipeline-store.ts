@@ -126,6 +126,46 @@ function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
   return counts;
 }
 
+interface StoredPipeline {
+  version: unknown;
+  nodes: unknown;
+  edges: unknown;
+  slug: unknown;
+  name: unknown;
+  is_default: unknown;
+}
+
+async function loadStoredPipeline(
+  caller: PipelineCaller,
+  personaId: string,
+  slug: string | null,
+  route: string,
+): Promise<StoredPipeline | null | NextResponse> {
+  const base = createSupabaseServiceClient()
+    .from('persona_pipelines')
+    .select('version, nodes, edges, slug, name, is_default')
+    .eq('persona_id', personaId)
+    .eq('user_id', caller.userId);
+  const scoped = slug === null ? base.eq('is_default', true) : base.eq('slug', slug);
+  const { data, error } = await scoped.order('version', { ascending: false }).limit(1).maybeSingle();
+  if (error) {
+    return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: error });
+  }
+  return (data as StoredPipeline | null) ?? null;
+}
+
+function storedGraph(row: StoredPipeline, route: string): { version: number; graph: PersonaPipelineGraph } | NextResponse {
+  const parsed = parsePersonaPipelineGraph({ nodes: row.nodes, edges: row.edges });
+  if (!parsed.ok || typeof row.version !== 'number') {
+    return apiErrorResponse(500, 'The stored pipeline graph is invalid.', {
+      route,
+      code: ERROR_CODES.INTERNAL_ERROR,
+      cause: parsed.ok ? undefined : new Error(parsed.error),
+    });
+  }
+  return { version: row.version, graph: parsed.value };
+}
+
 export async function readPipeline(
   caller: PipelineCaller,
   personaId: string,
@@ -134,43 +174,18 @@ export async function readPipeline(
 ): Promise<NextResponse> {
   const owned = await ownedPersona(caller, personaId, route);
   if (owned instanceof NextResponse) return owned;
-  const db = createSupabaseServiceClient();
-  const filters = db.from('persona_pipelines').select('version, nodes, edges, slug, name, is_default');
-  const scoped = target.slug === null
-    ? filters.eq('persona_id', personaId).eq('user_id', caller.userId).eq('is_default', true)
-    : filters.eq('persona_id', personaId).eq('user_id', caller.userId).eq('slug', target.slug);
-  const stored = await scoped.order('version', { ascending: false }).limit(1).maybeSingle();
-  if (stored.error) {
-    return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: stored.error });
-  }
-  let version: number | null = null;
-  let graph: PersonaPipelineGraph = defaultPersonaPipelineGraph();
-  let name = target.name ?? 'Pipeline';
-  let isDefault = target.isDefault ?? true;
-  if (stored.data !== null) {
-    const parsed = parsePersonaPipelineGraph({ nodes: stored.data.nodes, edges: stored.data.edges });
-    if (!parsed.ok) {
-      return apiErrorResponse(500, 'The stored pipeline graph is invalid.', {
-        route,
-        code: ERROR_CODES.INTERNAL_ERROR,
-        cause: new Error(parsed.error),
-      });
-    }
-    if (typeof stored.data.version !== 'number') {
-      return apiErrorResponse(500, 'The stored pipeline graph is invalid.', { route, code: ERROR_CODES.INTERNAL_ERROR });
-    }
-    version = stored.data.version;
-    graph = parsed.value;
-    if (typeof stored.data.name === 'string') name = stored.data.name;
-    if (typeof stored.data.is_default === 'boolean') isDefault = stored.data.is_default;
-  } else if (target.slug !== null) {
+  const stored = await loadStoredPipeline(caller, personaId, target.slug, route);
+  if (stored instanceof NextResponse) return stored;
+  if (stored === null && target.slug !== null) {
     return apiErrorResponse(404, 'Pipeline not found.', {
       route,
       code: ERROR_CODES.PIPELINE_NOT_FOUND,
       field: 'pipeline',
     });
   }
-  const counts = await db.rpc('pipeline_item_counts', {
+  const loaded = stored === null ? null : storedGraph(stored, route);
+  if (loaded instanceof NextResponse) return loaded;
+  const counts = await createSupabaseServiceClient().rpc('pipeline_item_counts', {
     p_user_id: caller.userId,
     p_persona_id: personaId,
     p_slug: target.slug,
@@ -178,12 +193,13 @@ export async function readPipeline(
   if (counts.error) {
     return apiErrorResponse(500, 'Failed to load the pipeline.', { route, code: ERROR_CODES.INTERNAL_ERROR, cause: counts.error });
   }
+  const graph = loaded?.graph ?? defaultPersonaPipelineGraph();
   return NextResponse.json({
     success: true,
-    pipeline: stored.data !== null && typeof stored.data.slug === 'string' ? stored.data.slug : target.slug ?? PIPELINE_DEFAULT_SLUG,
-    name,
-    isDefault,
-    version,
+    pipeline: typeof stored?.slug === 'string' ? stored.slug : target.slug ?? PIPELINE_DEFAULT_SLUG,
+    name: typeof stored?.name === 'string' ? stored.name : target.name ?? 'Pipeline',
+    isDefault: typeof stored?.is_default === 'boolean' ? stored.is_default : target.isDefault ?? true,
+    version: loaded?.version ?? null,
     nodes: graph.nodes,
     edges: graph.edges,
     counts: countsByNode(counts.data),

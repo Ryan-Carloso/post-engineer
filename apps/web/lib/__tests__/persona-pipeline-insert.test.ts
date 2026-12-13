@@ -44,13 +44,13 @@ describe('adding and removing pipeline steps', () => {
 
   it('joins the neighbours when a middle step is removed', () => {
     const next = removePipelineNode(defaultPersonaPipelineGraph(), 'generate');
-    expect(links(next)).toContain('approve-idea>review');
+    expect(links(next)).toContain('approve-idea>edit');
     expect(parsePersonaPipelineGraph(next).ok).toBe(true);
   });
 
   it('adds no link when the first step is removed', () => {
     const next = removePipelineNode(defaultPersonaPipelineGraph(), 'ideas');
-    expect(links(next)).toHaveLength(5);
+    expect(links(next)).toHaveLength(4);
     expect(parsePersonaPipelineGraph(next).ok).toBe(true);
   });
 });

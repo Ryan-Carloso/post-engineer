@@ -353,7 +353,6 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
     node('ideas', 'ideas', 0, 40, 'Ideator'),
     node('approve-idea', 'human_approval', 280, 40, 'Human'),
     node('generate', 'generate', 560, 40, 'Generator'),
-    node('review', 'review', 840, 40, 'Reviewer'),
     node('edit', 'edit', 40, 220, 'Editor', { captions: true }),
     node('approve-cut', 'human_approval', 320, 220, 'Human', { rejectTargetId: 'edit', maxLoops: PIPELINE_DEFAULT_MAX_LOOPS }),
     node('schedule', 'schedule', 600, 220, 'Publisher'),
@@ -361,8 +360,7 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
   const edges = [
     forward('ideas', 'approve-idea'),
     forward('approve-idea', 'generate'),
-    forward('generate', 'review'),
-    forward('review', 'edit'),
+    forward('generate', 'edit'),
     forward('edit', 'approve-cut'),
     forward('approve-cut', 'schedule'),
     { id: 'approve-cut-edit-reject', source: 'approve-cut', target: 'edit', kind: 'reject' as const },

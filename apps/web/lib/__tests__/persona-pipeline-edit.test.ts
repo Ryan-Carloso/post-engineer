@@ -18,7 +18,7 @@ describe('persona pipeline edits', () => {
     expect(withScript.nodes.at(-1)).toEqual({
       id: 'script',
       type: 'script',
-      position: { x: 48 + (7 % 4) * 40, y: 48 + 7 * 16 },
+      position: { x: 48 + (6 % 4) * 40, y: 48 + 6 * 16 },
       config: { botRole: 'Roteirista', tool: '', claimLeaseMinutes: 15, captions: false },
     });
     expect(withScript.edges).toEqual(graph().edges);
@@ -30,7 +30,7 @@ describe('persona pipeline edits', () => {
 
   it('removes a node, its edges and any reject that pointed at it', () => {
     const removed = removePipelineNode(graph(), 'edit');
-    expect(removed.nodes.map((node) => node.id)).toEqual(['ideas', 'approve-idea', 'generate', 'review', 'approve-cut', 'schedule']);
+    expect(removed.nodes.map((node) => node.id)).toEqual(['ideas', 'approve-idea', 'generate', 'approve-cut', 'schedule']);
     expect(removed.edges.some((edge) => edge.source === 'edit' || edge.target === 'edit')).toBe(false);
     expect(removed.nodes.find((node) => node.id === 'approve-cut')?.config.rejectTargetId).toBeUndefined();
     expect(removed.nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBeUndefined();
