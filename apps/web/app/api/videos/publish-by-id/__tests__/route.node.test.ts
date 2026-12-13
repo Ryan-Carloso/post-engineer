@@ -41,7 +41,17 @@ vi.mock('@/lib/supabase/service', () => ({
     from: (table: string) =>
       table === 'personas'
         ? { select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: '33333333-3333-4333-8333-333333333333' }, error: null }) }) }) }) }
-        : { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) },
+        : table === 'persona_pipelines'
+          ? {
+              select: () => ({
+                eq: () => ({
+                  eq: () => ({
+                    order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
+                  }),
+                }),
+              }),
+            }
+          : { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) },
   })),
 }));
 vi.mock('@/lib/videos/upload-slot-reference', () => ({ assertUploadNotScheduled: vi.fn(async () => undefined) }));

@@ -141,6 +141,38 @@ export function gateFailureExtra(
   return extra;
 }
 
+interface GraphRow {
+  nodes: unknown;
+  edges: unknown;
+}
+
+function hasGateBeforeSchedule(row: GraphRow): boolean {
+  if (!Array.isArray(row.nodes) || !Array.isArray(row.edges)) return false;
+  const isSchedule = (id: unknown): boolean =>
+    row.nodes.some((node) => typeof node === 'object' && node !== null && (node as { id?: unknown }).id === id && (node as { type?: unknown }).type === 'schedule');
+  return row.edges.some((edge) => {
+    if (typeof edge !== 'object' || edge === null) return false;
+    const { source, target, kind } = edge as { source?: unknown; target?: unknown; kind?: unknown };
+    if (kind !== 'forward' || !isSchedule(target)) return false;
+    return row.nodes.some(
+      (node) => typeof node === 'object' && node !== null && (node as { id?: unknown }).id === source && (node as { type?: unknown }).type === 'human_approval',
+    );
+  });
+}
+
+export async function pipelineHoldsPublish(supabase: SupabaseClient, userId: string, personaId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('persona_pipelines')
+    .select('nodes, edges')
+    .eq('user_id', userId)
+    .eq('persona_id', personaId)
+    .order('version', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error || data === null) return false;
+  return hasGateBeforeSchedule(data as GraphRow);
+}
+
 export async function validateDirectPersonaBinding(
   supabase: SupabaseClient,
   userId: string,
