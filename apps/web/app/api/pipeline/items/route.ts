@@ -4,14 +4,20 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import {
+  NODE_ID,
   PIPELINE_BODY_MAX_BYTES,
   PipelinePayloadSchema,
   type PipelinePayload,
 } from '@/lib/contracts/persona-pipeline';
 import { parsePipelineTarget, pipelineCaller, readJsonObject, requirePersona, unknownField } from '@/lib/persona-pipeline-request';
+import { requireSupabaseSession } from '@/lib/request-auth';
+import { listItemsForOwner } from '@/lib/pipeline-items-list';
+import { isPipelineItemStatus } from '@/lib/pipeline-item-view';
+import { isUuid } from '@/lib/schedule-slot-id';
 import { enqueueItem } from '@/lib/persona-pipeline-store';
 
 const ROUTE = 'POST /api/pipeline/items';
+const GET_ROUTE = 'GET /api/pipeline/items';
 
 function itemPayload(body: Record<string, unknown>): PipelinePayload | null | NextResponse {
   if (body.item !== undefined && body.text !== undefined) {
@@ -49,4 +55,62 @@ async function postHandler(request: Request): Promise<NextResponse> {
   return enqueueItem(caller, personaId, target.slug, payload, ROUTE);
 }
 
+function queryValue(url: URL, key: string): string | null {
+  const value = url.searchParams.get(key);
+  return value === null || value === '' ? null : value;
+}
+
+async function getHandler(request: Request): Promise<NextResponse> {
+  const { auth, error: authError } = await requireSupabaseSession();
+  if (authError || !auth) {
+    return authError ?? apiErrorResponse(401, 'Authentication required.', { route: GET_ROUTE });
+  }
+  const limited = await applyRateLimit(request, RATE_LIMITS.pipelineList, auth.userId);
+  if (limited) return limited;
+  const url = new URL(request.url);
+  const personaId = queryValue(url, 'personaId');
+  if (personaId === null || !isUuid(personaId)) {
+    return apiErrorResponse(400, 'personaId must be the id of a persona.', {
+      route: GET_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'personaId',
+    });
+  }
+  const status = queryValue(url, 'status');
+  if (status !== null && !isPipelineItemStatus(status)) {
+    return apiErrorResponse(400, 'status must be one of the pipeline item statuses.', {
+      route: GET_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'status',
+    });
+  }
+  const nodeId = queryValue(url, 'nodeId');
+  if (nodeId !== null && !NODE_ID.test(nodeId)) {
+    return apiErrorResponse(400, 'nodeId must be the id of a pipeline node.', {
+      route: GET_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'nodeId',
+    });
+  }
+  const rawLimit = queryValue(url, 'limit');
+  const limit = rawLimit === null ? 50 : Number(rawLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    return apiErrorResponse(400, 'limit must be an integer from 1 to 100.', {
+      route: GET_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'limit',
+    });
+  }
+  const extra = [...url.searchParams.keys()].find((key) => !['personaId', 'status', 'nodeId', 'limit'].includes(key));
+  if (extra !== undefined) {
+    return apiErrorResponse(400, 'query: unknown field', {
+      route: GET_ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: extra,
+    });
+  }
+  return listItemsForOwner(auth.userId, { personaId, status, nodeId, limit }, GET_ROUTE);
+}
+
+export const GET = withApiErrorReporting(GET_ROUTE, getHandler, { getUserId: resolveReportingUserId });
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

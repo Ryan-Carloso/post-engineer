@@ -8,7 +8,7 @@ export interface RpcError {
   message?: string;
 }
 
-interface PipelineItemView {
+export interface PipelineItemView {
   id: string;
   personaId: string;
   pipelineId: string;
@@ -27,7 +27,7 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isStatus(value: string): value is PipelineItemStatus {
+export function isPipelineItemStatus(value: string): value is PipelineItemStatus {
   return (PIPELINE_ITEM_STATUSES as readonly string[]).includes(value);
 }
 
@@ -35,7 +35,7 @@ function presentPipelineItem(value: unknown): PipelineItemView | null {
   if (!isRecord(value)) return null;
   if (typeof value.id !== 'string' || typeof value.persona_id !== 'string' || typeof value.node_id !== 'string') return null;
   if (typeof value.pipeline_id !== 'string') return null;
-  if (typeof value.pipeline_version !== 'number' || typeof value.status !== 'string' || !isStatus(value.status)) return null;
+  if (typeof value.pipeline_version !== 'number' || typeof value.status !== 'string' || !isPipelineItemStatus(value.status)) return null;
   if (typeof value.loop_count !== 'number' || typeof value.created_at !== 'string') return null;
   const claimExpiresAt = value.claim_expires_at === null || typeof value.claim_expires_at === 'string' ? value.claim_expires_at : null;
   if (value.claim_expires_at !== null && typeof value.claim_expires_at !== 'string') return null;
@@ -79,6 +79,16 @@ export function sqlFailure(route: string, error: RpcError, notFoundCode: string)
 
 export function firstRow(data: unknown): unknown {
   return Array.isArray(data) ? data[0] : undefined;
+}
+
+export function presentPipelineItems(rows: unknown): PipelineItemView[] {
+  if (!Array.isArray(rows)) return [];
+  const items: PipelineItemView[] = [];
+  for (const row of rows) {
+    const item = presentPipelineItem(row);
+    if (item !== null) items.push(item);
+  }
+  return items;
 }
 
 export async function oneItem(route: string, data: unknown, error: RpcError | null, empty: 'null' | 'missing'): Promise<NextResponse> {

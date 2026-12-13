@@ -61,6 +61,9 @@
     "GET /api/version": {
       "kind": "ops-public"
     },
+    "GET /api/pipeline/items": {
+      "kind": "session-only"
+    },
     "PATCH /api/api-keys/[id]": {
       "kind": "bearer-rejected"
     },
