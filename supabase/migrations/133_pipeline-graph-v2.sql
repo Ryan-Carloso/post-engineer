@@ -352,12 +352,14 @@ end;
 $$;
 
 drop function if exists public.claim_next_pipeline_item(uuid, uuid, text, timestamptz);
+drop function if exists public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz);
 
 create or replace function public.claim_next_pipeline_item(
   p_user_id uuid,
   p_persona_id uuid,
   p_slug text,
   p_node_id text,
+  p_machine boolean,
   p_now timestamptz
 )
 returns setof public.persona_pipeline_items
@@ -371,6 +373,7 @@ declare
   v_exists uuid;
   v_id uuid;
   v_pipeline uuid;
+  v_type text;
   v_lease integer;
   v_updated integer;
 begin
@@ -417,6 +420,17 @@ begin
 
   if v_id is null then
     return;
+  end if;
+
+  select node->>'type'
+    into v_type
+  from public.persona_pipelines as pipeline
+  cross join lateral jsonb_array_elements(pipeline.nodes) as node
+  where pipeline.id = v_pipeline
+    and node->>'id' = p_node_id
+  limit 1;
+  if coalesce(p_machine, false) and v_type = 'human_approval' then
+    raise exception 'gate owner only' using errcode = 'PT403';
   end if;
 
   select coalesce((node->'config'->>'claimLeaseMinutes')::integer, 15)
@@ -886,10 +900,10 @@ revoke execute on function public.enqueue_pipeline_item(uuid, uuid, text, jsonb)
 revoke execute on function public.enqueue_pipeline_item(uuid, uuid, text, jsonb) from authenticated;
 grant execute on function public.enqueue_pipeline_item(uuid, uuid, text, jsonb) to service_role;
 
-revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz) from public;
-revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz) from anon;
-revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz) from authenticated;
-grant execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, timestamptz) to service_role;
+revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz) from public;
+revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz) from anon;
+revoke execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz) from authenticated;
+grant execute on function public.claim_next_pipeline_item(uuid, uuid, text, text, boolean, timestamptz) to service_role;
 
 revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz) from public;
 revoke execute on function public.submit_pipeline_item(uuid, uuid, jsonb, timestamptz) from anon;

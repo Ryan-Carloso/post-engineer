@@ -215,6 +215,14 @@ function pipelineFailure(error: RpcError | null, route: string): NextResponse | 
   });
 }
 
+function gateOwnerOnly(route: string): NextResponse {
+  return apiErrorResponse(403, 'Only the owner decides a gate: approve it on the site.', {
+    route,
+    code: ERROR_CODES.PIPELINE_GATE_OWNER_ONLY,
+    field: 'nodeId',
+  });
+}
+
 export async function enqueueItem(
   caller: PipelineCaller,
   personaId: string,
@@ -257,21 +265,19 @@ export async function claimItem(
   const gate = await gateNode(caller, personaId, slug, nodeId, route);
   if (gate instanceof NextResponse) return gate;
   if (gate && caller.machine) {
-    return apiErrorResponse(403, 'Only the owner decides a gate: approve it on the site.', {
-      route,
-      code: ERROR_CODES.PIPELINE_GATE_OWNER_ONLY,
-      field: 'nodeId',
-    });
+    return gateOwnerOnly(route);
   }
   const result = await createSupabaseServiceClient().rpc('claim_next_pipeline_item', {
     p_user_id: caller.userId,
     p_persona_id: personaId,
     p_slug: slug,
     p_node_id: nodeId,
+    p_machine: caller.machine,
     p_now: now,
   });
   const missing = pipelineFailure(result.error, route);
   if (missing !== null) return missing;
+  if (result.error?.code === 'PT403') return gateOwnerOnly(route);
   return oneItem(route, result.data, result.error, 'null');
 }
 
