@@ -75,6 +75,25 @@ describe('noticesFromOutcomes', () => {
     ]);
   });
 
+  it('keeps an upload limit and a content rejection as their own codes', () => {
+    const upload = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'upload_limit', requiresUser: false, notice: '' },
+    ]);
+    expect(upload.userNotices).toEqual([]);
+    expect(upload.providerFailures[0]).toMatchObject({
+      code: 'upload_limit',
+      requiresUser: false,
+    });
+    expect(upload.providerFailures[0]?.notice).toContain('upload or rate limit');
+
+    const content = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'content_rejected', requiresUser: false, notice: '' },
+    ]);
+    expect(content.userNotices).toEqual([]);
+    expect(content.providerFailures[0]).toMatchObject({ code: 'content_rejected', requiresUser: true });
+    expect(content.providerFailures[0]?.notice).toContain('Only you can fix it');
+  });
+
   it('lists a spent retry without the user-action sentence', () => {
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'youtube', accountId: 'chan-1', status: 'failed', code: 'retries_exhausted', requiresUser: false, notice: '' },

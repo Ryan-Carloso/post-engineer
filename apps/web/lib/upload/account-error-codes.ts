@@ -7,7 +7,14 @@ export const USER_ACCOUNT_ERROR_CODES = [
 
 export type UserAccountErrorCode = (typeof USER_ACCOUNT_ERROR_CODES)[number];
 
-export type UploadAccountErrorCode = UserAccountErrorCode | 'transient' | 'publish_rejected' | 'publish_in_progress' | 'publish_unknown';
+export type UploadAccountErrorCode =
+  | UserAccountErrorCode
+  | 'transient'
+  | 'upload_limit'
+  | 'content_rejected'
+  | 'publish_rejected'
+  | 'publish_in_progress'
+  | 'publish_unknown';
 
 export function isUserAccountErrorCode(code: string): code is UserAccountErrorCode {
   return USER_ACCOUNT_ERROR_CODES.some((known) => known === code);

@@ -422,10 +422,27 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       nativeTarget,
       round.wait !== undefined && round.wait.signal.aborted,
     );
+    noteSettledFailures(round, provider, started);
     rememberLedgerClaims(started, publishResult.ledgerClaims);
   }
   await round.persistOutcomes(slot.outcomes, { publish_attempts: maxAttemptsOf(slot.outcomes) });
   await renewParkedClaims(started, round.renewLedger, clock());
+}
+
+function noteSettledFailures(round: ProviderRound, provider: string, started: AccountOutcome[]): void {
+  for (const outcome of started) {
+    if (outcome.status === 'published' || outcome.code === 'publish_in_progress') continue;
+    const message = outcome.error;
+    if (message === null || message === '') continue;
+    round.noteError(message);
+    const code = outcome.code;
+    round.result.providerFailures.push({
+      provider,
+      status: null,
+      message,
+      ...(code === null || code === '' ? {} : { code }),
+    });
+  }
 }
 
 export function maxAttemptsOf(outcomes: AccountOutcome[]): number {

@@ -40,30 +40,30 @@ export async function handleLinkedinUpload(
   const accountIds = getAccountIdsFromFormData(formData, 'linkedinAccountIds');
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) {
-    return { success: false, results: [accountFailure('', firstComment.error, 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', firstComment.error, 'content_rejected')] };
   }
   const captionRaw = formData.get('caption');
   const rawFile = formData.get('video');
 
   if (accountIds.length === 0) {
-    return { success: false, results: [accountFailure('', 'At least one LinkedIn account ID is required', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'At least one LinkedIn account ID is required', 'content_rejected')] };
   }
   if (typeof captionRaw !== 'string' || captionRaw.trim() === '') {
-    return { success: false, results: [accountFailure('', 'Caption is required', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'Caption is required', 'content_rejected')] };
   }
   if (!(rawFile instanceof File)) {
-    return { success: false, results: [accountFailure('', 'A video or image file is required', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'A video or image file is required', 'content_rejected')] };
   }
 
   if (rawFile.size > LINKEDIN_VIDEO_MAX_BYTES) {
-    return { success: false, results: [accountFailure('', 'LinkedIn video exceeds the 5 GB limit', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'LinkedIn video exceeds the 5 GB limit', 'content_rejected')] };
   }
 
   const buffer = new Uint8Array(await rawFile.arrayBuffer());
   const sniffed = sniffPublishMedia(Buffer.from(buffer), rawFile.type);
   const isImage = sniffed !== null && sniffed.kind === 'image';
   if (isImage && buffer.length > MAX_IMAGE_UPLOAD_BYTES) {
-    return { success: false, results: [accountFailure('', 'Image exceeds the 8 MB limit', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'Image exceeds the 8 MB limit', 'content_rejected')] };
   }
   const supabase = createSupabaseServiceClient();
   const results: LinkedinAccountResult[] = [];

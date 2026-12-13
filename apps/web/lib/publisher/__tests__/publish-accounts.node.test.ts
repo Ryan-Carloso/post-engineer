@@ -296,7 +296,7 @@ describe('publishSlotAccounts', () => {
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'retries_exhausted', requiresUser: false, attempts: 3 });
     expect(result.anyRetrying).toBe(false);
     expect(result.newUserNotices).toEqual([]);
-    expect(result.failureReason).toBe('all providers failed: youtube');
+    expect(result.failureReason).toBe('all providers failed: youtube: busy');
   });
 
   it('an in-progress result waits without spending an attempt, then replays the success', async () => {
@@ -513,7 +513,7 @@ describe('publishSlotAccounts', () => {
       ]),
     );
     const result = await setup(twoYoutubeAccounts(), publish).run();
-    expect(result.failureReason).toBe('some accounts still retrying: youtube');
+    expect(result.failureReason).toBe('some accounts still retrying: youtube: busy');
   });
 
   it('sends the first comment for a comment network only, and keeps the warning on the outcome', async () => {
@@ -555,6 +555,43 @@ describe('publishSlotAccounts', () => {
     expect(result.publishedProviders).toEqual(['bluesky']);
     expect(result.failedProviders).toEqual(['youtube']);
     expect(result.nonUserFailedProviders).toEqual(['youtube']);
+  });
+
+  it('retries an upload limit later and does not republish an account that already succeeded', async () => {
+    const limit = 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)';
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        { accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' },
+        { accountId: 'yt-2', success: false, error: limit, errorCode: 'upload_limit' },
+      ]),
+    );
+    let result = await setup(twoYoutubeAccounts(), publish).run();
+    expect(publish.mock.calls[0]![0].formData.getAll('accountIds')).toEqual(['yt-1', 'yt-2']);
+    expect(result.outcomes.find((item) => item.accountId === 'yt-1')).toMatchObject({ status: 'published' });
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAt: '2026-11-27T18:00:00.000Z',
+    });
+
+    const again = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-2', success: false, error: limit, errorCode: 'upload_limit' }]),
+    );
+    const slot = twoYoutubeAccounts({
+      outcomes: result.outcomes.map((item) =>
+        item.accountId === 'yt-2' ? { ...item, retryAt: '2026-11-27T11:00:00.000Z' } : item,
+      ),
+      resumed: true,
+    });
+    result = await setup(slot, again).run();
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(again.mock.calls[0]![0].formData.getAll('accountIds')).toEqual(['yt-2']);
+    expect(result.outcomes.find((item) => item.accountId === 'yt-1')?.status).toBe('published');
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      attempts: 2,
+    });
   });
 
   it('uses a placeholder account for a schedule without accounts and fails it', async () => {

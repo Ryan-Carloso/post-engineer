@@ -72,6 +72,32 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByRole('button', { name: /posts\.retryButton/ })).toBeNull();
   });
 
+  it('shows the classified provider failure in the page language and keeps the raw error in the details', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="publish failed after 3 attempts: all providers failed: youtube: YouTube upload session failed (HTTP 400: uploadLimitExceeded)"
+        retry="available"
+        providerFailures={[
+          {
+            provider: 'youtube',
+            accountId: 'c1',
+            code: 'upload_limit',
+            requiresUser: false,
+            notice: 'YouTube did not publish because the account hit an upload or rate limit.',
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('posts.cardFailedPermanent')).toBeInTheDocument();
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimit:{"provider":"YouTube"}');
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('uploadLimitExceeded');
+    expect(screen.getByText('posts.cardDetails')).toBeInTheDocument();
+  });
+
   it('still tells the user a post failed when it has no error text, without an empty disclosure', () => {
     render(<PostFailureNotice slotId="slot-1" status="failed" error="" retry="available" />);
 

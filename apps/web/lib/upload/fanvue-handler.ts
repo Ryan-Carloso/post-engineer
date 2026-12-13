@@ -34,7 +34,7 @@ export interface FanvueUploadResponse {
 }
 
 function rejected(error: string): FanvueUploadResponse {
-  return { success: false, results: [accountFailure('', error, 'publish_rejected')] };
+  return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
 type PublishAtField = { ok: true; value: string | null } | { ok: false; error: string };

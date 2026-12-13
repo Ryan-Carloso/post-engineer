@@ -37,6 +37,7 @@ export interface ProviderFailure {
   provider: string;
   status: number | null;
   message: string;
+  code?: string;
 }
 
 export interface AccountPublishResult {

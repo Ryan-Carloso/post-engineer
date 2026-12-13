@@ -80,7 +80,7 @@ function liveThreadsToken(
 }
 
 function rejected(error: string): ThreadsUploadResponse {
-  return { success: false, results: [accountFailure('', error, 'publish_rejected')] };
+  return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
 type ThreadsForm =

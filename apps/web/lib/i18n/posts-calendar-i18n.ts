@@ -59,6 +59,12 @@ export const postsCalendarStrings = {
       editFailedFieldMarked: 'A publicação falhou neste campo — corrige o campo marcado abaixo.',
       cardExpired: 'Esta publicação expirou.',
       cardDetails: 'Ver detalhes',
+      failureUploadLimit:
+        '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho. As tentativas automáticas já acabaram; você pode remarcar mais tarde.',
+      failureContentRejected:
+        '{provider} recusou esta publicação. O conteúdo ou a mídia precisa de um ajuste. Só você pode corrigir.',
+      failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
+      failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
       cardOpenDetail: 'Abrir publicação: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:
@@ -146,6 +152,12 @@ export const postsCalendarStrings = {
       editFailedFieldMarked: 'The post failed on this field — fix the marked field below.',
       cardExpired: 'This post expired.',
       cardDetails: 'See details',
+      failureUploadLimit:
+        '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
+      failureContentRejected:
+        '{provider} rejected this post. The content or the media needs a change before it can be published. Only you can fix it.',
+      failureRejected: '{provider} did not publish. The exact reason was not recognized.',
+      failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
       cardOpenDetail: 'Open post: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:

@@ -12,6 +12,7 @@ import {
   WAKEUP_CALL_DEADLINE_MS,
 } from '@/lib/publisher/constants';
 import {
+  classifiedFailureFields,
   partialFailureProperties,
   providerFailedProperties,
   publishFailedProperties,
@@ -290,7 +291,11 @@ async function keepForRetry(
   await holdSlot(deps, slot, result, soonestRetry(result.outcomes, deps.clock()));
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: true,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes),
+    }),
   );
 }
 
@@ -362,7 +367,11 @@ async function continueSlot(
   await holdSlot(deps, slot, result, deps.clock().toISOString());
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: true,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes),
+    }),
   );
 }
 
@@ -449,7 +458,11 @@ async function publishResolvedSlot(
   });
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: false, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: false,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes),
+    }),
   );
   await runAfterResponse('discord failed', () => deps.discord(slotFailedMessage(personaName, title, reason)));
   return false;

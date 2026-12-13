@@ -1,4 +1,5 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
+import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
 import { redactUploadSessionUrls } from '@/lib/scrub';
 import { isUserAccountErrorCode, type UserAccountErrorCode } from '@/lib/upload/account-error-codes';
 
@@ -38,11 +39,32 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
+export function providerFailureNotice(provider: string, code: string): string {
+  const label = providerLabel(provider);
+  if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
+  if (code === 'upload_limit') {
+    return (
+      `${label} did not publish because the account hit an upload or rate limit. ` +
+      'This usually clears on its own. Automatic retries are finished; schedule the post again later.'
+    );
+  }
+  if (code === 'content_rejected') {
+    return (
+      `${label} rejected this post. The content or the media needs a change before it can be published. ` +
+      'Only you can fix it.'
+    );
+  }
+  return `${label} did not publish.`;
+}
+
 function failureNotice(provider: string, code: string, stored: string): string {
   if (stored) return stored;
-  const label = providerLabel(provider);
-  if (code === 'retries_exhausted') return `${label} did not publish after 3 attempts.`;
-  return `${label} did not publish.`;
+  return providerFailureNotice(provider, code);
+}
+
+function presentedRequiresUser(code: string, stored: unknown): boolean {
+  if (code === 'content_rejected') return true;
+  return stored === true && isUserActionCode(code);
 }
 
 export function noticesFromOutcomes(raw: unknown): {
@@ -64,12 +86,11 @@ export function noticesFromOutcomes(raw: unknown): {
     if (seen.has(key)) continue;
     seen.add(key);
     const notice = redactUploadSessionUrls(failureNotice(provider, code, textOf(row.notice)));
-    if (row.requiresUser === true && isUserActionCode(code)) {
+    const requiresUser = presentedRequiresUser(code, row.requiresUser);
+    if (requiresUser && isUserActionCode(code)) {
       userNotices.push({ provider, accountId, code, requiresUser: true, notice });
-      providerFailures.push({ provider, accountId, code, requiresUser: true, notice });
-    } else {
-      providerFailures.push({ provider, accountId, code, requiresUser: false, notice });
     }
+    providerFailures.push({ provider, accountId, code, requiresUser, notice });
   }
   return { userNotices, providerFailures };
 }

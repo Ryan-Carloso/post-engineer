@@ -5,15 +5,17 @@ import {
   MAX_DISPATCH_HOPS,
   MAX_PUBLISH_ATTEMPTS,
   PUBLISH_IN_PROGRESS_DELAYS_SECONDS,
-  PUBLISH_RETRY_DELAY_SECONDS,
 } from '@/lib/publisher/constants';
 import { nextRemoteCheckAt, PUBLISH_PROCESSING_CODE, type PendingRemote } from '@/lib/upload/remote-work';
 import type { ResumableUploadState } from '@/lib/upload/resumable/hop';
+import { providerFailureNotice } from '@/lib/publish-user-notice';
+import { decidePublishRetry, failureDisposition, nextDelaySeconds } from '@/lib/publisher/retry-policy';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import { attemptsOf, type AccountOutcome } from '@/lib/publisher/types';
 
+export { nextDelaySeconds };
+
 const USER_CODES: readonly string[] = ['email_not_verified', 'token_expired', 'token_missing', 'disconnected'];
-const NON_USER_CODES: readonly string[] = ['transient', 'publish_rejected', 'publish_in_progress'];
 const UPLOAD_PENDING_CODE = 'upload_pending';
 const UPLOAD_RESUME_DELAY_SECONDS = 5;
 const NATIVE_SCHEDULED_STATUS = 'scheduled';
@@ -23,12 +25,6 @@ export type OutcomeKey = `${string}\u0000${string}\u0000${string}`;
 
 export function outcomeKey(provider: string, accountId: string, video: string): OutcomeKey {
   return `${provider}\u0000${accountId}\u0000${video}`;
-}
-
-export function nextDelaySeconds(attempts: number): number | null {
-  if (attempts >= MAX_PUBLISH_ATTEMPTS) return null;
-  const index = Math.max(attempts - 1, 0);
-  return PUBLISH_RETRY_DELAY_SECONDS[Math.min(index, PUBLISH_RETRY_DELAY_SECONDS.length - 1)] ?? null;
 }
 
 export function leaseIso(now: Date, leaseSeconds: number): string {
@@ -65,16 +61,12 @@ export function userNotice(provider: string, code: string): string | null {
 function actionSentence(provider: string, code: string): string {
   const notice = userNotice(provider, code);
   if (notice !== null) return notice;
-  const label = providerLabel(provider);
-  if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
-  return `${label} did not publish.`;
+  return providerFailureNotice(provider, code);
 }
 
 export function classifyFailure(errorCode: string | null): { code: string; requiresUser: boolean } {
-  const code = errorCode === null ? '' : errorCode.trim();
-  if (USER_CODES.includes(code) || code === 'publish_unknown') return { code, requiresUser: true };
-  if (NON_USER_CODES.includes(code)) return { code, requiresUser: false };
-  return { code: 'transient', requiresUser: false };
+  const disposition = failureDisposition(errorCode);
+  return { code: disposition.code, requiresUser: disposition.requiresUser };
 }
 
 export function indexOutcomes(outcomes: AccountOutcome[]): Map<OutcomeKey, AccountOutcome> {
@@ -116,10 +108,11 @@ export function isDue(outcome: AccountOutcome | undefined, now: Date): boolean {
 }
 
 export function exhaustOutcome(outcome: AccountOutcome): void {
+  const code = outcome.code === 'upload_limit' ? 'upload_limit' : 'retries_exhausted';
   outcome.status = 'failed';
-  outcome.code = 'retries_exhausted';
+  outcome.code = code;
   outcome.requiresUser = false;
-  outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
+  outcome.notice = actionSentence(outcome.provider, code);
   outcome.retryAt = null;
   delete outcome.pendingRemote;
 }
@@ -207,27 +200,21 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     outcome.retryAt = new Date(now.getTime() + wait.delaySeconds * 1000).toISOString();
     return;
   }
-  const { code, requiresUser } = classifyFailure(errorCode);
-  outcome.requiresUser = requiresUser;
-  if (requiresUser || code !== 'transient') {
+  const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
+  outcome.requiresUser = decision.requiresUser;
+  if (decision.action === 'fail') {
     delete outcome.pendingRemote;
     outcome.status = 'failed';
-    outcome.code = code;
-    outcome.notice = actionSentence(outcome.provider, code);
+    outcome.code = decision.code;
+    outcome.notice = actionSentence(outcome.provider, decision.code);
     outcome.retryAt = null;
     return;
   }
-  const attempts = attemptsOf(outcome);
-  if (attempts >= MAX_PUBLISH_ATTEMPTS) {
-    exhaustOutcome(outcome);
-    return;
-  }
-  const delay = nextDelaySeconds(attempts);
   outcome.status = 'retrying';
-  outcome.code = 'transient';
+  outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  outcome.retryAt = new Date(now.getTime() + (delay ?? 0) * 1000).toISOString();
+  outcome.retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
 }
 
 export function publishOutcome(outcome: AccountOutcome, source: Record<string, unknown>): void {

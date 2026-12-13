@@ -1,0 +1,219 @@
+import type { SocialProvider } from '@/lib/contracts/providers';
+import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
+import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
+
+export type ProviderErrorClass = 'upload_limit' | 'transient' | 'auth' | 'content_rejected' | 'unknown';
+
+export interface ClassifiedProviderError {
+  code: UploadAccountErrorCode;
+  errorClass: ProviderErrorClass;
+  requiresUser: boolean;
+}
+
+export interface ProviderErrorInput {
+  message: string;
+  status?: number;
+  providerCode?: number;
+}
+
+export interface ProviderErrorCatalog {
+  uploadLimit: readonly string[];
+  auth: readonly string[];
+  content: readonly string[];
+  transient: readonly string[];
+  rateLimitCodes: readonly number[];
+  contentCodes: readonly number[];
+}
+
+const META_RATE_LIMIT_CODES = [4, 17, 32, 613] as const;
+const META_POLICY_CODES = [368] as const;
+
+export const PROVIDER_ERROR_CATALOGS: Record<SocialProvider, ProviderErrorCatalog> = {
+  youtube: {
+    uploadLimit: ['uploadLimitExceeded', 'quotaExceeded', 'rateLimitExceeded', 'userRateLimitExceeded', 'dailyLimitExceeded'],
+    auth: ['authError', 'invalidCredentials', 'insufficientPermissions', 'youtubeSignupRequired', 'accountClosed', 'authenticatedUserAccountSuspended'],
+    content: ['invalidTags', 'invalidTitle', 'invalidDescription', 'invalidCategoryId', 'mediaBodyRequired', 'videoTooLong', 'uploadRejected', 'invalidFilename'],
+    transient: ['backendError', 'internalError'],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  instagram: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: META_RATE_LIMIT_CODES,
+    contentCodes: META_POLICY_CODES,
+  },
+  bluesky: {
+    uploadLimit: ['RateLimitExceeded'],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  linkedin: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  threads: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: META_RATE_LIMIT_CODES,
+    contentCodes: META_POLICY_CODES,
+  },
+  facebook: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: META_RATE_LIMIT_CODES,
+    contentCodes: META_POLICY_CODES,
+  },
+  pinterest: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  '3speak': {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  rumble: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  fanvue: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+  telegram: {
+    uploadLimit: [],
+    auth: [],
+    content: [],
+    transient: [],
+    rateLimitCodes: [],
+    contentCodes: [],
+  },
+};
+
+const UPLOAD_LIMIT_PHRASE = /rate limit|quota exceeded|too many requests|upload limit/i;
+const AUTH_PHRASE = /invalid_grant|token expired|token has been revoked|token revoked|invalid credentials|revoked permission/i;
+const TRANSIENT_PHRASE = /timed out|timeout|econnreset|etimedout|econnrefused|socket hang up|fetch failed|network error|EAI_AGAIN/i;
+const CONTENT_PHRASES: readonly RegExp[] = [
+  /exceeds the /i,
+  /character/i,
+  /too long/i,
+  /invalid media/i,
+  /unsupported format/i,
+  /unsupported media/i,
+  /unsupported file/i,
+  /policy/i,
+  /community guidelines/i,
+  /must be a video/i,
+  /is required/i,
+];
+
+function hasByteLimit(message: string): boolean {
+  const upper = message.toUpperCase();
+  return upper.includes('MB') || upper.includes('GB');
+}
+
+function tokens(pick: (catalog: ProviderErrorCatalog) => readonly string[]): readonly string[] {
+  const found: string[] = [];
+  for (const provider of SOCIAL_PROVIDERS) {
+    for (const token of pick(PROVIDER_ERROR_CATALOGS[provider])) {
+      if (!found.includes(token)) found.push(token);
+    }
+  }
+  return found;
+}
+
+function codes(pick: (catalog: ProviderErrorCatalog) => readonly number[]): ReadonlySet<number> {
+  const found = new Set<number>();
+  for (const provider of SOCIAL_PROVIDERS) {
+    for (const code of pick(PROVIDER_ERROR_CATALOGS[provider])) found.add(code);
+  }
+  return found;
+}
+
+const UPLOAD_LIMIT_TOKENS = tokens((catalog) => catalog.uploadLimit);
+const AUTH_TOKENS = tokens((catalog) => catalog.auth);
+const CONTENT_TOKENS = tokens((catalog) => catalog.content);
+const TRANSIENT_TOKENS = tokens((catalog) => catalog.transient);
+const RATE_LIMIT_CODES = codes((catalog) => catalog.rateLimitCodes);
+const CONTENT_CODES = codes((catalog) => catalog.contentCodes);
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function hasToken(message: string, token: string): boolean {
+  const pattern = new RegExp(`(?:^|[^A-Za-z0-9_])${escapeRegExp(token)}(?:$|[^A-Za-z0-9_])`);
+  return pattern.test(message);
+}
+
+function hasAnyToken(message: string, list: readonly string[]): boolean {
+  return list.some((token) => hasToken(message, token));
+}
+
+function uploadLimit(): ClassifiedProviderError {
+  return { code: 'upload_limit', errorClass: 'upload_limit', requiresUser: false };
+}
+
+function transient(): ClassifiedProviderError {
+  return { code: 'transient', errorClass: 'transient', requiresUser: false };
+}
+
+function auth(): ClassifiedProviderError {
+  return { code: 'token_expired', errorClass: 'auth', requiresUser: true };
+}
+
+function contentRejected(): ClassifiedProviderError {
+  return { code: 'content_rejected', errorClass: 'content_rejected', requiresUser: true };
+}
+
+function unknown(): ClassifiedProviderError {
+  return { code: 'publish_rejected', errorClass: 'unknown', requiresUser: false };
+}
+
+function fromStatus(status: number | undefined): ClassifiedProviderError {
+  if (status === 429) return uploadLimit();
+  if (status === 401) return auth();
+  if (status === 408 || (status !== undefined && status >= 500)) return transient();
+  if (status !== undefined && status >= 400 && status < 500) return unknown();
+  return transient();
+}
+
+export function classifyProviderError(input: ProviderErrorInput): ClassifiedProviderError {
+  const message = input.message;
+  if (input.providerCode !== undefined && RATE_LIMIT_CODES.has(input.providerCode)) return uploadLimit();
+  if (input.providerCode !== undefined && CONTENT_CODES.has(input.providerCode)) return contentRejected();
+  if (hasAnyToken(message, UPLOAD_LIMIT_TOKENS) || UPLOAD_LIMIT_PHRASE.test(message)) return uploadLimit();
+  if (hasAnyToken(message, AUTH_TOKENS) || AUTH_PHRASE.test(message)) return auth();
+  if (hasAnyToken(message, TRANSIENT_TOKENS) || TRANSIENT_PHRASE.test(message)) return transient();
+  if (hasAnyToken(message, CONTENT_TOKENS) || hasByteLimit(message) || CONTENT_PHRASES.some((pattern) => pattern.test(message))) return contentRejected();
+  return fromStatus(input.status);
+}

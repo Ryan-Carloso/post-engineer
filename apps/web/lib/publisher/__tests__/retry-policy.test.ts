@@ -1,0 +1,66 @@
+import { describe, expect, it } from 'vitest';
+import { MAX_PUBLISH_ATTEMPTS, UPLOAD_LIMIT_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { decidePublishRetry, failureDisposition } from '@/lib/publisher/retry-policy';
+
+describe('decidePublishRetry', () => {
+  it('retries a transient failure on the short backoff and stops at the attempt cap', () => {
+    expect(decidePublishRetry('transient', 1)).toEqual({
+      action: 'backoff',
+      delaySeconds: 30,
+      code: 'transient',
+      requiresUser: false,
+      exhausted: false,
+    });
+    expect(decidePublishRetry('transient', 2)).toMatchObject({ action: 'backoff', delaySeconds: 120 });
+    expect(decidePublishRetry('transient', MAX_PUBLISH_ATTEMPTS)).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'retries_exhausted',
+      requiresUser: false,
+      exhausted: true,
+    });
+  });
+
+  it('reschedules an upload limit hours later and keeps that code once the attempts are spent', () => {
+    expect(decidePublishRetry('upload_limit', 1)).toEqual({
+      action: 'later',
+      delaySeconds: UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0],
+      code: 'upload_limit',
+      requiresUser: false,
+      exhausted: false,
+    });
+    expect(decidePublishRetry('upload_limit', 2).delaySeconds).toBe(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[1]);
+    expect(UPLOAD_LIMIT_RETRY_DELAY_SECONDS[0]).toBeGreaterThanOrEqual(6 * 60 * 60);
+    expect(decidePublishRetry('upload_limit', MAX_PUBLISH_ATTEMPTS)).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'upload_limit',
+      requiresUser: false,
+      exhausted: true,
+    });
+  });
+
+  it('does not retry auth failures or permanent content rejections', () => {
+    for (const code of ['token_expired', 'token_missing', 'disconnected', 'email_not_verified', 'publish_unknown']) {
+      expect(decidePublishRetry(code, 1)).toMatchObject({ action: 'fail', requiresUser: true, exhausted: false, code });
+    }
+    expect(decidePublishRetry('content_rejected', 1)).toEqual({
+      action: 'fail',
+      delaySeconds: null,
+      code: 'content_rejected',
+      requiresUser: true,
+      exhausted: false,
+    });
+  });
+
+  it('does not retry an unknown rejection, and still treats a missing code as transient', () => {
+    expect(decidePublishRetry('publish_rejected', 1)).toMatchObject({
+      action: 'fail',
+      code: 'publish_rejected',
+      requiresUser: false,
+    });
+    expect(failureDisposition(null)).toEqual({ code: 'transient', requiresUser: false, retry: 'backoff' });
+    expect(failureDisposition('something_new').retry).toBe('backoff');
+    expect(decidePublishRetry('publish_in_progress', 1).action).toBe('fail');
+  });
+});

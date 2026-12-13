@@ -5,6 +5,7 @@ import { logger } from '@/lib/logger';
 import type { SocialProvider } from '@/lib/providers/registry';
 import type { ContentUploadAccountResult } from '@/lib/upload/content-upload-result';
 import { PUBLISH_HANDLERS, type PublishHandlerResponse, type PublishWaits } from '@/lib/upload/publish-handlers';
+import { classifyUploadAccountError } from '@/lib/upload/account-error';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
 import { uploadErrorStatus, uploadRejectionCode } from '@/lib/upload/upload-error-status';
 import {
@@ -48,10 +49,13 @@ export type PublishContentResult = PublishContentCompleted | PublishContentRejec
 
 function rejection(cause: unknown): PublishContentRejected {
   const status = uploadErrorStatus(cause);
+  const classified = classifyUploadAccountError(cause).errorCode;
+  const fallback = uploadRejectionCode(status);
+  const errorCode = classified === 'upload_limit' || classified === 'content_rejected' ? classified : fallback;
   return {
     ok: false,
     status,
-    errorCode: uploadRejectionCode(status),
+    errorCode,
     error: cause instanceof Error ? cause.message : 'Unknown upload error',
     cause,
   };

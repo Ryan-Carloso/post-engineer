@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { noticeSummary } from './publish-notices.js';
+import { failureSummary, noticeSummary } from './publish-notices.js';
 import { queuedPublishText } from './queued-publish.js';
 import {
   CancelScheduleSchema,
@@ -108,7 +108,7 @@ export async function handleGetSlot(
   try {
     const presented = presentSlotDetail(await client.getSlot(args.slotId));
     const slot = presented.slot;
-    const humanSummary = `Slot ${slot.id}: "${slot.title ?? '(untitled)'}" — ${slot.status}, scheduled for ${slot.slotAt}.${noticeSummary(slot.userNotices)}`;
+    const humanSummary = `Slot ${slot.id}: "${slot.title ?? '(untitled)'}" — ${slot.status}, scheduled for ${slot.slotAt}.${noticeSummary(slot.userNotices)}${failureSummary(slot.providerFailures)}`;
     return {
       content: [
         {

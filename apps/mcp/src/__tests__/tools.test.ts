@@ -812,6 +812,27 @@ describe('slot tools', () => {
     expect(text).toContain('Only the user can fix this account');
   });
 
+  it('handleGetSlot quotes a provider failure that is not an account reconnect', async () => {
+    const { handleGetSlot } = await import('../tools.js');
+    const notice = 'YouTube did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.';
+    vi.mocked(mockClient.getSlot).mockResolvedValue({
+      ...FULL_SLOT_DETAIL,
+      slot: {
+        ...FULL_SLOT_DETAIL.slot,
+        status: 'failed',
+        error: 'publish failed after 3 attempts: all providers failed: youtube: uploadLimitExceeded',
+        userNotices: [],
+        providerFailures: [{ provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false, notice }],
+      },
+    });
+
+    const text = textOf(await handleGetSlot(mockClient, { slotId: 'slot-1' }));
+    expect(text).toContain(notice);
+    expect(text).toContain('"code": "upload_limit"');
+    expect(text).toContain('uploadLimitExceeded');
+    expect(text).not.toContain('Do not retry');
+  });
+
   it('handleGetSlot surfaces API errors with the structured contract', async () => {
     const { handleGetSlot } = await import('../tools.js');
     const { ApiError } = await import('../errors.js');

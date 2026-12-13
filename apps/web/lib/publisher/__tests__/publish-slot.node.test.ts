@@ -226,6 +226,32 @@ describe('publishSlot', () => {
     expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('❌ Slot failed — persona: Maya | title: Porto in one minute | reason: all providers failed: youtube: bad media'));
   });
 
+  it('records the provider error and the classified code when an upload limit is parked for later', async () => {
+    const limit = 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)';
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: false, error: limit, errorCode: 'upload_limit' }]),
+    );
+    const { deps, store, events } = build(publish);
+    const published = await publishSlot(deps, makeSlot());
+
+    expect(published).toBe(false);
+    expect(store.updates.at(-1)).toMatchObject({
+      status: 'publishing',
+      publish_not_before: '2026-11-27T18:00:00.000Z',
+    });
+    expect(deps.mailFailed).not.toHaveBeenCalled();
+    expect(events.at(-1)).toEqual([
+      'video_publish_failed',
+      expect.objectContaining({
+        retryable: true,
+        error_code: 'upload_limit',
+        provider_error: limit,
+        failed_provider: 'youtube',
+      }),
+    ]);
+    expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'upload_limit')).toBe(true);
+  });
+
   it('a transient failure parks the slot publishing until the soonest retry and keeps the media', async () => {
     const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
     const { deps, store, events } = build(publish);

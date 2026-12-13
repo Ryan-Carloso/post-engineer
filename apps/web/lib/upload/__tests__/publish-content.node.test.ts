@@ -123,7 +123,7 @@ describe('publishContent', () => {
     expect(result).toEqual({
       ok: false,
       status: 400,
-      errorCode: 'publish_rejected',
+      errorCode: 'content_rejected',
       error: 'Video title is required',
       cause,
     });

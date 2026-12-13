@@ -1,3 +1,23 @@
+const ACCOUNT_ACTION_CODES = new Set([
+  'email_not_verified',
+  'token_expired',
+  'token_missing',
+  'disconnected',
+  'publish_unknown',
+]);
+
+export function failureSummary(providerFailures: unknown[]): string {
+  const lines: string[] = [];
+  for (const item of providerFailures) {
+    if (typeof item !== 'object' || item === null) continue;
+    const row = item as { notice?: unknown; code?: unknown };
+    if (typeof row.code === 'string' && ACCOUNT_ACTION_CODES.has(row.code)) continue;
+    if (typeof row.notice === 'string' && row.notice.length > 0) lines.push(row.notice);
+  }
+  if (lines.length === 0) return '';
+  return ` ${lines.join(' ')}`;
+}
+
 export function noticeSummary(userNotices: unknown[]): string {
   const lines: string[] = [];
   for (const item of userNotices) {

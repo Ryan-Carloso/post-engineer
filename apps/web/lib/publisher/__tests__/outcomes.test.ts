@@ -75,6 +75,8 @@ describe('classifyFailure', () => {
     expect(classifyFailure('token_expired')).toEqual({ code: 'token_expired', requiresUser: true });
     expect(classifyFailure('publish_unknown')).toEqual({ code: 'publish_unknown', requiresUser: true });
     expect(classifyFailure('publish_rejected')).toEqual({ code: 'publish_rejected', requiresUser: false });
+    expect(classifyFailure('upload_limit')).toEqual({ code: 'upload_limit', requiresUser: false });
+    expect(classifyFailure('content_rejected')).toEqual({ code: 'content_rejected', requiresUser: true });
     expect(classifyFailure('publish_in_progress')).toEqual({ code: 'publish_in_progress', requiresUser: false });
     expect(classifyFailure(' transient ')).toEqual({ code: 'transient', requiresUser: false });
   });
@@ -112,6 +114,27 @@ describe('failOutcome', () => {
     failOutcome(item, 'bad media', 'publish_rejected', NOW);
     expect(item).toMatchObject({ status: 'failed', code: 'publish_rejected', requiresUser: false });
     expect(item.notice).toBe('YouTube did not publish.');
+  });
+
+  it('an upload limit waits hours and keeps its code when the attempts run out', () => {
+    const waiting = outcome({ attempts: 1 });
+    failOutcome(waiting, 'uploadLimitExceeded', 'upload_limit', NOW);
+    expect(waiting).toMatchObject({ status: 'retrying', code: 'upload_limit', requiresUser: false, notice: null });
+    expect(waiting.retryAt).toBe('2026-11-27T18:00:00.000Z');
+
+    const spent = outcome({ attempts: 3 });
+    failOutcome(spent, 'uploadLimitExceeded', 'upload_limit', NOW);
+    expect(spent).toMatchObject({ status: 'failed', code: 'upload_limit', requiresUser: false, retryAt: null });
+    expect(spent.notice).toContain('upload or rate limit');
+    expect(spent.error).toBe('uploadLimitExceeded');
+  });
+
+  it('a content rejection fails at once and asks the user to change the post', () => {
+    const item = outcome({ attempts: 1 });
+    failOutcome(item, 'title too long', 'content_rejected', NOW);
+    expect(item).toMatchObject({ status: 'failed', code: 'content_rejected', requiresUser: true, retryAt: null });
+    expect(item.notice).toContain('Only you can fix it');
+    expect(item.notice).not.toContain('reconnect');
   });
 
   it('in progress waits one minute without spending an attempt and records the waited seconds', () => {

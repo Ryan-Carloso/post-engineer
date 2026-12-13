@@ -96,7 +96,7 @@ describe('the Facebook handler and a scheduled publish time', () => {
 
     const result = await handleFacebookUpload(facebookForm('tomorrow'), 'user-1');
 
-    expect(result).toMatchObject({ success: false, results: [{ errorCode: 'publish_rejected' }] });
+    expect(result).toMatchObject({ success: false, results: [{ errorCode: 'content_rejected' }] });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 

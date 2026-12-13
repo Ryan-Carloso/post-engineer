@@ -21,12 +21,29 @@ export function publishTrackingContext(slot: PublishSlot): Record<string, unknow
 }
 
 export function providerFailedProperties(slot: PublishSlot, failure: ProviderFailure): Record<string, unknown> {
-  return {
+  const properties: Record<string, unknown> = {
     ...publishTrackingContext(slot),
     provider: failure.provider === '' ? 'unknown' : failure.provider,
     status_code: failure.status,
     reason: nonEmptyErrorReason(failure.message, 'Error', 200),
   };
+  if (failure.code !== undefined && failure.code !== '') properties.error_code = failure.code;
+  return properties;
+}
+
+export function classifiedFailureFields(
+  outcomes: readonly { status: string; code: string | null; error: string | null; provider: string }[],
+): Record<string, unknown> {
+  const relevant = outcomes.filter((outcome) => outcome.status === 'failed' || outcome.status === 'retrying');
+  const withError = relevant.find((outcome) => outcome.error !== null && outcome.error !== '');
+  const first = withError ?? relevant[0];
+  if (first === undefined) return {};
+  const fields: Record<string, unknown> = {
+    error_code: first.code === null || first.code === '' ? 'publish_rejected' : first.code,
+    failed_provider: first.provider === '' ? 'unknown' : first.provider,
+  };
+  if (first.error !== null && first.error !== '') fields.provider_error = first.error;
+  return fields;
 }
 
 export function publishFailedProperties(

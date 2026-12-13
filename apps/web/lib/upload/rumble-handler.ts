@@ -20,7 +20,7 @@ export interface RumbleUploadResponse {
 }
 
 function rejected(error: string): RumbleUploadResponse {
-  return { success: false, results: [accountFailure('', error, 'publish_rejected')] };
+  return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
 export async function handleRumbleUpload(
