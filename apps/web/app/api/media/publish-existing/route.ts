@@ -21,15 +21,11 @@ import {
 } from '@/lib/videos/signed-upload';
 import { assertUploadNotScheduled } from '@/lib/videos/upload-slot-reference';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
-import { scheduleAccountColumns } from './account-columns';
-import { discardStagedImage, rollbackSlotInsert, slotMediaColumns, stageSlotMedia } from './slot-media';
-import {
-  SCHEDULE_PK_CONSTRAINT,
-  violatedConstraint,
-} from './constraint-violations';
+import { rollbackSlotInsert, slotMediaColumns } from './slot-media';
 import { rejectInvalidRequest } from './invalid-request';
 import { checkPromptVersion } from '@/lib/prompt-version-check';
 import { buildSlotRows } from './slot-rows';
+import { insertScheduleRow } from './schedule-row';
 import { resolvePublishAccounts } from './resolve-accounts';
 import { invalid } from './validation-issues';
 import {
@@ -67,7 +63,7 @@ import { publishExistingInputPlanFailure } from './plan-validation';
 const ROUTE = 'POST /api/media/publish-existing';
 
 async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextResponse> {
-  const { supabase, userId, input, accountIds, reconnectWarning, copyWarning } = ctx;
+  const { supabase, userId, input, reconnectWarning, copyWarning } = ctx;
   const schedule = input.publishing.schedule;
   if (schedule === undefined) {
     return apiErrorResponse(400, 'publishing.schedule is required when publishing.mode is \'scheduled\'.', {
@@ -82,39 +78,14 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   const idem = resolveIdempotency(userId, input.idempotencyKey, ctx.request, PUBLISH_EXISTING_NAMESPACE);
   const scheduleId = idem.scheduleId;
 
-  const staged = await stageSlotMedia(ctx);
+  const staged = await insertScheduleRow(
+    ctx,
+    scheduleId,
+    { times: [slot.time], timezone: schedule.timezone, publishMode: 'scheduled' },
+    () => replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning),
+  );
   if ('error' in staged) return staged.error;
   const media = staged.media;
-
-  const { error: scheduleError } = await supabase.from('schedules').insert({
-    id: scheduleId,
-    user_id: userId,
-    persona_id: input.personaId,
-    providers: input.publishing.providers,
-    ...scheduleAccountColumns(accountIds),
-    pinterest_board_id: input.publishing.pinterestBoardId,
-    days_of_week: null,
-    start_hour: null,
-    end_hour: null,
-    posts_per_day: 1,
-    times: [slot.time],
-    timezone: schedule.timezone,
-    scheduled_at: null,
-    active: true,
-    publish_mode: 'scheduled',
-  });
-  if (scheduleError) {
-    await discardStagedImage(supabase, media, scheduleId, userId);
-    if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
-      if (replay !== null) return replay;
-    }
-    logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-      route: ROUTE,
-      code: ERROR_CODES.INTERNAL_ERROR,
-    });
-  }
 
   const rows = buildSlotRows({
     slots,
