@@ -62,7 +62,7 @@ describe('Pipeline gate inbox', () => {
     cy.get('[data-testid=gate-inbox]').scrollIntoView();
     cy.screenshotForUiCoverage('pipeline-gate--inbox');
     cy.get('[data-testid=gate-approve]').click();
-    cy.wait('@decide', { timeout: 10000 }).its('request.body').should('deep.equal', { itemId: ITEM_ID, decision: 'approve' });
+    cy.wait('@decide', { timeout: 10000 }).its('request.body').should('deep.equal', { itemId: ITEM_ID, nodeId: 'gate', decision: 'approve' });
   });
 
   it('rejects an item with a reason', () => {
@@ -75,7 +75,7 @@ describe('Pipeline gate inbox', () => {
     cy.get('[data-testid=gate-confirm-reject]').click();
     cy.wait('@decide', { timeout: 10000 })
       .its('request.body')
-      .should('deep.equal', { itemId: ITEM_ID, decision: 'reject', comment: 'falta o hook' });
+      .should('deep.equal', { itemId: ITEM_ID, nodeId: 'gate', decision: 'reject', comment: 'falta o hook' });
   });
 
   it('answers an empty gate', () => {

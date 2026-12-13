@@ -397,6 +397,7 @@ describe('persona pipeline routes', () => {
     });
     const rejected = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, claimToken: CLAIM_TOKEN, comment: 'cut the intro' }));
     expect(rejected.status).toBe(200);
+    expect(requireSupabaseSession).toHaveBeenCalledWith();
     expect(rpc).toHaveBeenCalledWith('reject_pipeline_item', expect.objectContaining({ p_comment: 'cut the intro', p_item_id: ITEM_ID }));
 
     const queued = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'a morning idea' } }));
@@ -517,6 +518,22 @@ describe('persona pipeline routes', () => {
 });
 
 describe('decide', () => {
+  it('authenticates from the owner session only, never from a bearer key', async () => {
+    setup({
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+      rpc: () => ({ data: [{ ...ITEM_ROW, status: 'ready', node_id: 'schedule' }], error: null }),
+    });
+    const response = await decide(
+      new Request('http://localhost/api/pipeline/decide', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', authorization: 'Bearer pe_live_not-a-session' },
+        body: JSON.stringify({ itemId: ITEM_ID, nodeId: 'approve', decision: 'approve' }),
+      }),
+    );
+    expect(response.status).toBe(200);
+    expect(requireSupabaseSession).toHaveBeenCalledWith();
+  });
+
   it('refuses a decision the contract does not define', async () => {
     const { rpc } = setup();
     const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'maybe' }));
