@@ -84,14 +84,27 @@ export const GetLast24hMetricsSchema = z.object({
 });
 
 export const GetYouTubeRetentionCurveShape = {
-  account: metricsFilter.describe('The YouTube account id (channel id) the video was published on: accountId from insights (action: post_metrics) rows.'),
+  slotId: z
+    .string()
+    .min(1)
+    .optional()
+    .describe('The post whose curve you want: the server reads its account and video from the metrics row, so no second call is needed. Pass this, or both account and video.'),
+  account: metricsFilter
+    .optional()
+    .describe('The YouTube account id (channel id) the video was published on: accountId from insights (action: post_metrics) rows. Required unless slotId is given.'),
   video: z
     .string()
     .regex(YOUTUBE_VIDEO_ID, 'video must be a YouTube video id')
-    .describe('The YouTube video id: externalId from a youtube insights (action: post_metrics) row.'),
+    .optional()
+    .describe('The YouTube video id: externalId from a youtube insights (action: post_metrics) row. Required unless slotId is given.'),
 };
 
-export const GetYouTubeRetentionCurveSchema = z.object(GetYouTubeRetentionCurveShape);
+export const GetYouTubeRetentionCurveSchema = z
+  .object(GetYouTubeRetentionCurveShape)
+  .refine((value) => value.slotId !== undefined || (value.account !== undefined && value.video !== undefined), {
+    message: 'pass slotId, or both account and video: posts (action: list) gives the slotId',
+    path: ['slotId'],
+  });
 
 type PersonaQuery = { persona?: string | undefined; account?: string | undefined; provider?: string | undefined };
 
@@ -176,7 +189,24 @@ export async function handleGetYouTubeRetentionCurve(
   client: PostEngineerClient,
   args: z.infer<typeof GetYouTubeRetentionCurveSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getYouTubeRetentionCurve(client, args), 'getting YouTube retention curve');
+  return handleLibraryCall(async () => {
+    let { account, video } = args;
+    if (args.slotId !== undefined && (account === undefined || video === undefined)) {
+      const metrics = await getPostMetrics(client, { window: '28d' });
+      const row = metrics.rows.find((entry) => entry.postId === args.slotId && entry.provider === 'youtube');
+      if (row === undefined) {
+        throw new Error(
+          `no YouTube metrics row for slotId "${args.slotId}": insights (action: post_metrics) lists each row with its externalId and accountId, and retention_curve takes those two`,
+        );
+      }
+      account = account ?? row.accountId;
+      video = video ?? row.externalId;
+    }
+    if (account === undefined || video === undefined) {
+      throw new Error('pass slotId, or both account and video: posts (action: list) gives the slotId');
+    }
+    return getYouTubeRetentionCurve(client, { account, video });
+  }, 'getting YouTube retention curve');
 }
 
 type PostRow = Record<string, unknown>;

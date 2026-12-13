@@ -451,3 +451,41 @@ describe('posts (action: list) names the persona and filters by it', () => {
     expect(textOf(result)).toContain('Ana, Bia');
   });
 });
+
+describe('insights (action: retention_curve) resolves the post from its slotId', () => {
+  const YOUTUBE_ROW = { ...METRICS_ROW, postId: 'slot-1' };
+
+  const metricsWith = (rows: unknown[]) => ({ ...METRICS_RESPONSE, rows, live: [] });
+
+  const clientFor = (rows: unknown[]) =>
+    fakeClient(
+      vi.fn(async (path: string) =>
+        String(path).startsWith('/api/metrics/retention-curve') ? RETENTION_RESPONSE : metricsWith(rows),
+      ),
+    );
+
+  it('reads account and video from the metrics row, so the caller sends one field', async () => {
+    const request = vi.fn(async (path: string) =>
+      String(path).startsWith('/api/metrics/retention-curve') ? RETENTION_RESPONSE : metricsWith([YOUTUBE_ROW]),
+    );
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { slotId: 'slot-1' });
+    expect(result.isError).toBeFalsy();
+    const curve = request.mock.calls.map(([path]) => String(path)).find((path) => path.startsWith('/api/metrics/retention-curve'));
+    expect(curve).toContain('account=UC-1');
+    expect(curve).toContain('video=vid_1');
+  });
+
+  it('names the fix when the post has no YouTube metrics row', async () => {
+    const result = await handleGetYouTubeRetentionCurve(clientFor([]), { slotId: 'slot-1' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('no YouTube metrics row for slotId "slot-1"');
+    expect(textOf(result)).toContain('externalId and accountId');
+  });
+
+  it('takes slotId, or account and video, and refuses a half pair', () => {
+    expect(GetYouTubeRetentionCurveSchema.safeParse({}).success).toBe(false);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1', video: 'abc-_9' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1' }).success).toBe(false);
+  });
+});
