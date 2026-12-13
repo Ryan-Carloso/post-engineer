@@ -6,9 +6,11 @@ import { describe, it } from 'node:test';
 import {
   BASELINE_PATH,
   MIN_DESCRIPTION_LENGTH,
+  README_PATH,
   REQUIRED_FIELDS_HEADING,
   SYNONYM_GROUPS,
   VERB_NAMED_WRITE_TOOLS,
+  docsViolations,
   inspect,
   measuredBytes,
   parseBaseline,
@@ -159,6 +161,51 @@ describe('a key the tool does not take is never dropped', () => {
 
   it('accepts an error that names the key', () => {
     assert.deepEqual(probeViolations([{ tool: 'personas', isError: true, text: '"unknown" is not a field of this tool' }], 'unknown'), []);
+  });
+});
+
+describe('the README is the copy of the surface a reader trusts', () => {
+  const table = (rows) => ['# MCP', '', '| Tool | Actions | What it is for |', '|---|---|---|', ...rows].join('\n');
+  const personas = goodTool();
+  const posts = goodTool({
+    name: 'posts',
+    description: `Read posts. ${REQUIRED_FIELDS_HEADING} list (no required fields); get (id).`,
+  });
+  posts.inputSchema.properties.action.enum = ['list', 'get'];
+
+  const docs = (readme) => docsViolations([personas, posts], readme).map((violation) => `${violation.tool}: ${violation.message}`);
+
+  it('accepts a table that lists every action of every tool', () => {
+    assert.deepEqual(docs(table(['| `personas` | `list` | Read them. |', '| `posts` | `list`, `get` | Read one. |'])), []);
+  });
+
+  it('refuses an action the table left out', () => {
+    const found = docs(table(['| `personas` | `list` | Read them. |', '| `posts` | `list` | Read one. |']));
+    assert.ok(found.some((message) => message.includes('does not list get')), found.join('\n'));
+  });
+
+  it('refuses an action the table invented', () => {
+    const found = docs(table(['| `personas` | `list` | Read them. |', '| `posts` | `list`, `get`, `delete` | Read one. |']));
+    assert.ok(found.some((message) => message.includes('lists delete, which the tool does not take')), found.join('\n'));
+  });
+
+  it('refuses a tool that is missing from the table', () => {
+    const found = docs(table(['| `personas` | `list` | Read them. |']));
+    assert.ok(found.some((message) => message.includes('is not in the table of')), found.join('\n'));
+  });
+
+  it('refuses a row for a tool that does not exist', () => {
+    const found = docs(table(['| `personas` | `list` | Read them. |', '| `posts` | `list`, `get` | R. |', '| `ghost` | `x` | Gone. |']));
+    assert.ok(found.some((message) => message.includes('the server does not offer it')), found.join('\n'));
+  });
+
+  it('refuses a README with no tools table at all', () => {
+    assert.ok(docs('# just prose').some((message) => message.includes('the tools table is gone')));
+  });
+
+  it('reads the table in this repository and finds no drift', () => {
+    const readme = readFileSync(join(ROOT, README_PATH), 'utf8');
+    assert.ok(readme.includes('| Tool | Actions |'), `${README_PATH} still has the tools table`);
   });
 });
 

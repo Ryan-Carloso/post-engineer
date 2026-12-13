@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 export const BASELINE_PATH = '.github/scripts/mcp-surface/baseline.json';
 export const SERVER_ENTRY = 'apps/mcp/dist/index.js';
 export const PROBE_SCRIPT = 'scripts/surface-probe.mjs';
+export const README_PATH = 'apps/mcp/README.md';
 
 /** Fields that mean the same thing under another name: a tool advertises at most one of each group. */
 export const SYNONYM_GROUPS = [
@@ -153,6 +154,44 @@ export function inspect(tools, baseline, options = {}) {
   return violations;
 }
 
+/**
+ * The README table is the human-facing copy of the surface: a tool it does not list, or an action it
+ * lists that the tool does not take, sends a reader to a call that fails. Read from the real surface.
+ */
+export function docsViolations(tools, readme) {
+  const violations = [];
+  const lines = readme.split('\n');
+  const header = lines.findIndex((line) => line.startsWith('| Tool | Actions |'));
+  if (header === -1) {
+    return [{ tool: null, message: `the tools table is gone from ${README_PATH}: nothing documents the surface` }];
+  }
+  const rows = new Map();
+  for (const line of lines.slice(header + 2)) {
+    if (!line.startsWith('|')) break;
+    const cells = line.split('|');
+    const name = cells[1]?.match(/`([a-z][a-z0-9_]*)`/)?.[1];
+    if (name === undefined) continue;
+    const actions = [...(cells[2] ?? '').matchAll(/`([a-z][a-z0-9_]*)`/g)].map((match) => match[1]);
+    rows.set(name, actions);
+  }
+  for (const tool of tools) {
+    const actions = actionsOf(tool);
+    const documented = rows.get(tool.name);
+    if (documented === undefined) {
+      violations.push({ tool: tool.name, message: `is not in the table of ${README_PATH}: a reader cannot find it` });
+      continue;
+    }
+    const missing = actions.filter((action) => !documented.includes(action));
+    const invented = documented.filter((action) => !actions.includes(action));
+    if (missing.length > 0) violations.push({ tool: tool.name, message: `${README_PATH} does not list ${missing.join(', ')}` });
+    if (invented.length > 0) violations.push({ tool: tool.name, message: `${README_PATH} lists ${invented.join(', ')}, which the tool does not take` });
+  }
+  for (const name of rows.keys()) {
+    if (!tools.some((tool) => tool.name === name)) violations.push({ tool: name, message: `has a row in ${README_PATH} but the server does not offer it` });
+  }
+  return violations;
+}
+
 export function measuredBytes(tools) {
   const perTool = Object.fromEntries(tools.map((tool) => [tool.name, Buffer.byteLength(JSON.stringify(tool), 'utf8')]));
   const total = Buffer.byteLength(JSON.stringify({ tools }), 'utf8');
@@ -202,7 +241,12 @@ export async function run(root) {
     return { violations: problems.map((message) => ({ tool: null, message })), tools: [] };
   }
   const surface = readSurface(root);
-  const violations = [...inspect(surface.tools, baseline), ...probeViolations(surface.probes, surface.unknownKey)];
+  const docs = readFileSync(join(root, README_PATH), 'utf8');
+  const violations = [
+    ...inspect(surface.tools, baseline),
+    ...probeViolations(surface.probes, surface.unknownKey),
+    ...docsViolations(surface.tools, docs),
+  ];
   return { violations, tools: surface.tools };
 }
 
