@@ -210,8 +210,7 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
   const nativePlan = deps.native === undefined
     ? undefined
     : slot.schedule.providers.map((provider) => nativePlanOf(slot, provider, now)).find((plan) => plan !== null);
-  const awaitingNative = slot.outcomes.some((outcome) => outcome.native?.status === 'scheduled');
-  if (!resumed && !awaitingNative) {
+  if (!resumed) {
     const context = publishTrackingContext(slot);
     deps.track(
       'video_publish_started',

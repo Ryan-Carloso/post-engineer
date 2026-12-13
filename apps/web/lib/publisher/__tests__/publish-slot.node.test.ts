@@ -123,6 +123,40 @@ describe('publishSlot', () => {
     expect(eventNames(events)).toEqual(['video_published']);
   });
 
+  it('emits video_publish_started when a non-resumed attempt already holds a scheduled native outcome', async () => {
+    const held = {
+      ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+      status: 'scheduled' as const,
+      native: {
+        network: 'youtube' as const,
+        remoteId: 'vid-1',
+        publishAt: '2026-12-01T12:00:00.000Z',
+        syncedVersion: 1,
+        status: 'scheduled' as const,
+      },
+    };
+    const { deps, events } = build(publishedOk());
+    await publishSlot(deps, makeSlot({ outcomes: [held] }));
+    expect(eventNames(events)[0]).toBe('video_publish_started');
+  });
+
+  it('does not emit video_publish_started when the confirm claim is resumed', async () => {
+    const held = {
+      ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+      status: 'scheduled' as const,
+      native: {
+        network: 'youtube' as const,
+        remoteId: 'vid-1',
+        publishAt: '2026-12-01T12:00:00.000Z',
+        syncedVersion: 1,
+        status: 'scheduled' as const,
+      },
+    };
+    const { deps, events } = build(publishedOk());
+    await publishSlot(deps, makeSlot({ outcomes: [held], resumed: true }));
+    expect(eventNames(events)).not.toContain('video_publish_started');
+  });
+
   it('marks the claimed script used once the post publishes', async () => {
     const { deps, store } = build(publishedOk());
     await publishSlot(deps, makeSlot({ scriptId: 'script-1' }));
