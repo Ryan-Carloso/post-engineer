@@ -21,7 +21,7 @@ async function settleForScreenshot(win: Window): Promise<void> {
 
 afterEach(function captureCiUiScreenshot() {
   const test = this.currentTest;
-  if (!Cypress.env('captureUiScreenshots') || !test || test.state !== 'passed') return;
+  if (!Cypress.expose('captureUiScreenshots') || !test || test.state !== 'passed') return;
 
   const spec = Cypress.spec.name.replace(/\.cy\.ts$/, '');
   const title = test.fullTitle().replace(/[^a-zA-Z0-9_-]+/g, '-').replace(/^-|-$/g, '').slice(0, 140);
