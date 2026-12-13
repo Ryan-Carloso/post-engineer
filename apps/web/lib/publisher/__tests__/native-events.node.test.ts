@@ -283,14 +283,23 @@ describe('the confirm check after a native publish', () => {
     expect(events).toEqual(['video_native_confirmed', 'video_published']);
     const outcome = lastOutcomes(store)[0];
     expect(outcome).toMatchObject({ status: 'published', firstCommentState: 'posted', pendingFirstComment: 'Link in bio' });
+  });
 
-    const again = build({
-      now: new Date('2026-11-27T18:20:00.000Z'),
-      outcomes: outcome === undefined ? [] : [outcome],
-      adapter: spy,
+  it('does not post the deferred comment again when confirm runs on an already posted comment', async () => {
+    const postComment = vi.fn(async () => undefined);
+    const { deps, slot } = build({
+      now: CONFIRM_FIRE,
+      outcomes: [scheduled({
+        nextEventAt: CONFIRM_AT,
+        pendingFirstComment: 'Link in bio',
+        firstCommentState: 'posted',
+      })],
+      adapter: adapter({ postComment }),
     });
-    await publishSlot(again.deps, again.slot);
-    expect(postComment).toHaveBeenCalledTimes(1);
+
+    await publishSlot(deps, slot);
+
+    expect(postComment).not.toHaveBeenCalled();
   });
 
   it('keeps the post published and records a warning when the deferred comment fails', async () => {
