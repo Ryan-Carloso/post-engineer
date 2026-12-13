@@ -172,13 +172,15 @@ function addWarning(outcome: AccountOutcome, code: string): void {
   if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
-function failDeferredComment(outcome: ScheduledOutcome, input: NativeEventsInput, code: FirstCommentWarningCode): void {
+async function failDeferredComment(outcome: ScheduledOutcome, input: NativeEventsInput, code: FirstCommentWarningCode): Promise<void> {
   outcome.firstCommentState = 'failed';
+  delete outcome.nextEventAt;
   addWarning(outcome, code);
   input.track?.('video_native_comment_failed', {
     ...nativeHandoffProperties(input.slot, outcome, outcome.native.remoteUrl ?? null),
     code,
   });
+  await input.persist({ publish_outcomes: input.slot.outcomes });
 }
 
 function owesDeferredComment(outcome: AccountOutcome): outcome is ScheduledOutcome {
@@ -189,13 +191,12 @@ function owesDeferredComment(outcome: AccountOutcome): outcome is ScheduledOutco
 }
 
 function commentResumeDue(outcome: AccountOutcome, now: Date): outcome is ScheduledOutcome {
-  return owesDeferredComment(outcome) && outcome.native.status !== 'scheduled' && ownEventDue(outcome, now);
+  return owesDeferredComment(outcome) && outcome.native.status === 'confirmed' && ownEventDue(outcome, now);
 }
 
 async function holdCommentUntilPosted(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
   if (!owesDeferredComment(outcome)) return;
   outcome.firstCommentState = 'pending';
-  // Stay due until the comment is posted or failed, so a killed run delivers it on the next claim.
   outcome.nextEventAt = input.now.toISOString();
   await input.persist({ publish_outcomes: input.slot.outcomes });
 }
@@ -212,7 +213,7 @@ async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: Nativ
   const target = targetOf(outcome, input.slot);
   const postComment = input.deps.adapter(outcome.native.network).postComment;
   if (target === null || postComment === undefined) {
-    failDeferredComment(outcome, input, 'FIRST_COMMENT_FAILED');
+    await failDeferredComment(outcome, input, 'FIRST_COMMENT_FAILED');
     return;
   }
   const comment = await attemptFirstComment({ provider: 'youtube', accountId: outcome.accountId, text }, async (body) => {
@@ -221,10 +222,12 @@ async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: Nativ
   });
   const warning = comment.warnings?.[0];
   if (warning !== undefined) {
-    failDeferredComment(outcome, input, warning);
+    await failDeferredComment(outcome, input, warning);
     return;
   }
   outcome.firstCommentState = 'posted';
+  delete outcome.nextEventAt;
+  await input.persist({ publish_outcomes: input.slot.outcomes });
 }
 
 function checkOnNetwork(outcome: ScheduledOutcome, detail: string | null): void {
