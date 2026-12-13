@@ -80,7 +80,7 @@ describe('presentPostRange', () => {
 });
 
 describe('presentScheduleList', () => {
-  it('names a schedule scheduleId, its slots slotId, and every provider key camelCase', () => {
+  it('names a schedule scheduleId, its slots slotId, and one accounts list', () => {
     const listed = presentScheduleList({
       success: true,
       schedules: [
@@ -97,8 +97,8 @@ describe('presentScheduleList', () => {
     expect(schedule).toEqual({
       scheduleId: 'sch-1',
       personaId: 'per-1',
-      youtubeAccountIds: ['acc-1'],
       pinterestBoardId: 'b-1',
+      accounts: [{ provider: 'youtube', accountIds: ['acc-1'] }],
       slots: [{ slotId: 'slot-1', slotAt: '2026-12-20T10:00:00.000Z', status: 'pending' }],
     });
   });

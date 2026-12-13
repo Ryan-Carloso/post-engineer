@@ -72,7 +72,7 @@ async function resolveTargets(
     return { kind: 'response', response: failure(`could not read the persona's publishing accounts: ${getErrorMessage(error)}`) };
   }
   if (bound.size === 0) {
-    return { kind: 'response', response: failure('the persona has no account bound to it, so there is nowhere to publish. Bind one first: accounts_write (action: set_persona_publishing) with persona and an account id from accounts (action: list); passing accounts cannot help when the persona has none.') };
+    return { kind: 'response', response: failure('the persona has no account bound to it, so there is nowhere to publish. Bind one first: accounts_write (action: set_persona_publishing) with persona and an account id from accounts (action: list); it replaces every publishing account the persona has, and passing accounts here cannot help when the persona has none.') };
   }
   const note = `the persona's bound accounts: ${[...bound].map(([provider, ids]) => `${provider} (${ids.join(', ')})`).join('; ')}`;
   return { kind: 'ok', value: { accounts: bound, note } };
@@ -136,7 +136,7 @@ function summary(result: PublishExistingResult, mediaKind: string, resolvedNote:
     return (
       `${resolved}Queued existing ${mediaKind}${result.replayed ? ' (replayed: the same request was already queued)' : ''}: ` +
       `post ${result.slot.id} is due now (status ${result.slot.status}). ` +
-      `It publishes in the background, so nothing is live yet: poll posts (action: get, id: ${result.slot.id}) until its status is published or failed, and read the per-account results and links there.\n` +
+      `It publishes in the background, so nothing is live yet: poll posts (action: get, slotId: ${result.slot.id}) until its status is published or failed, and read the per-account results and links there.\n` +
       warningSentences(result) +
       JSON.stringify({
         success: true,

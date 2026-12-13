@@ -44,11 +44,33 @@ export function presentPostList<TPayload extends { upcoming?: unknown; recent?: 
   return listing as TPayload;
 }
 
-/** One schedule, with its slots named scheduleId and slotId. */
+/** The account ids of a schedule arrive as one array per network; this lists them as one shape. */
+const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])[] = [
+  ['youtube', 'youtubeAccountIds'],
+  ['instagram', 'instagramAccountIds'],
+  ['linkedin', 'linkedinAccountIds'],
+  ['bluesky', 'blueskyAccountIds'],
+  ['threads', 'threadsAccountIds'],
+  ['facebook', 'facebookAccountIds'],
+  ['pinterest', 'pinterestAccountIds'],
+  ['3speak', 'threespeakAccountIds'],
+  ['rumble', 'rumbleAccountIds'],
+  ['fanvue', 'fanvueAccountIds'],
+  ['telegram', 'telegramAccountIds'],
+];
+
+/** One schedule, with its slots named scheduleId and slotId, and one accounts list instead of eleven arrays. */
 export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
   schedule: TSchedule,
 ): Record<string, unknown> {
   const entry = withIdNamed(camelizeKeys(schedule) as Record<string, unknown> & { id?: unknown }, 'scheduleId');
+  const accounts: { provider: string; accountIds: string[] }[] = [];
+  for (const [provider, key] of SCHEDULE_ACCOUNT_KEYS) {
+    const ids = entry[key];
+    delete entry[key];
+    if (Array.isArray(ids) && ids.length > 0) accounts.push({ provider, accountIds: ids as string[] });
+  }
+  entry.accounts = accounts;
   if (Array.isArray(entry.slots)) {
     entry.slots = entry.slots.map((slot) =>
       slot && typeof slot === 'object' ? withIdNamed(slot as Record<string, unknown> & { id?: unknown }, 'slotId') : slot,
