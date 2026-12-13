@@ -85,6 +85,20 @@ describe('classifyProviderError', () => {
     expect(classifyUploadAccountError('bad media', 'publish_rejected').errorCode).toBe('publish_rejected');
   });
 
+  it('lets a 401, 408, 429, or 5xx status win over wording that would otherwise be permanent', () => {
+    expect(classifyProviderError({ message: 'upstream policy failure: caption is required', status: 503 }).code).toBe('transient');
+    expect(classifyProviderError({ message: 'token expired', status: 408 }).code).toBe('transient');
+    expect(classifyProviderError({ message: 'title too long', status: 500 }).code).toBe('transient');
+    expect(classifyProviderError({ message: 'title too long', status: 401 }).code).toBe('token_expired');
+    expect(classifyProviderError({ message: 'policy', status: 429 }).code).toBe('upload_limit');
+    expect(
+      classifyProviderError({
+        message: 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: quota)',
+        status: 400,
+      }).code,
+    ).toBe('upload_limit');
+  });
+
   it('does not treat the letters MB inside a word as a file-size limit', () => {
     expect(classifyProviderError({ message: 'Rumble upload failed', status: 500 }).code).toBe('transient');
     expect(classifyProviderError({ message: 'request number 42 failed', status: 503 }).code).toBe('transient');

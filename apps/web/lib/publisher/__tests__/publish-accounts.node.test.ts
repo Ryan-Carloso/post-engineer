@@ -574,6 +574,9 @@ describe('publishSlotAccounts', () => {
       retryAt: '2026-11-27T18:00:00.000Z',
     });
     expect(result.failureReason).not.toContain('uploadLimitExceeded');
+    expect(result.providerFailures).toEqual([
+      { provider: 'youtube', status: null, message: limit, code: 'upload_limit' },
+    ]);
 
     const again = vi.fn<PublishFn>(async () =>
       completed([{ accountId: 'yt-2', success: false, error: limit, errorCode: 'upload_limit' }]),

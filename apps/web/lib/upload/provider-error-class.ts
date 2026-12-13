@@ -232,7 +232,12 @@ function fromStatus(status: number | undefined): ClassifiedProviderError {
   return transient();
 }
 
+function statusDecides(status: number | undefined): boolean {
+  return status === 401 || status === 408 || status === 429 || (status !== undefined && status >= 500);
+}
+
 export function classifyProviderError(input: ProviderErrorInput): ClassifiedProviderError {
+  if (statusDecides(input.status)) return fromStatus(input.status);
   const message = input.message;
   if (input.providerCode !== undefined && RATE_LIMIT_CODES.has(input.providerCode)) return uploadLimit();
   if (input.providerCode !== undefined && CONTENT_CODES.has(input.providerCode)) return contentRejected();

@@ -429,12 +429,16 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   await renewParkedClaims(started, round.renewLedger, clock());
 }
 
+const PARKED_CODES = new Set(['publish_in_progress', 'upload_pending', PUBLISH_PROCESSING_CODE]);
+
 function noteSettledFailures(round: ProviderRound, provider: string, started: AccountOutcome[]): void {
   for (const outcome of started) {
-    if (outcome.status === 'published' || outcome.code === 'publish_in_progress') continue;
+    if (outcome.status !== 'failed' && outcome.status !== 'retrying') continue;
     const code = outcome.code;
-    if (code === null || code === '') continue;
-    round.result.providerFailures.push({ provider, status: null, message: '', code });
+    if (code === null || code === '' || PARKED_CODES.has(code)) continue;
+    const message = outcome.error;
+    if (message === null || message === '') continue;
+    round.result.providerFailures.push({ provider, status: null, message, code });
   }
 }
 
