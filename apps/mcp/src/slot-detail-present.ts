@@ -5,7 +5,7 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
   const { slot, schedule, persona } = detail;
   return {
     slot: {
-      id: slot.id,
+      slotId: slot.id,
       scheduleId: slot.scheduleId,
       slotAt: slot.slotAt,
       status: slot.status,
@@ -20,7 +20,7 @@ export function presentSlotDetail(detail: ResponseOf<typeof getSlotContract>) {
       retry: slot.retry,
     },
     schedule: {
-      id: schedule.id,
+      scheduleId: schedule.id,
       personaId: schedule.personaId,
       providers: schedule.providers,
       youtubeAccountIds: schedule.youtubeAccountIds,

@@ -61,13 +61,13 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules',
     actionDescription(
-      `Your schedules and their slots: upcoming, held or failed, read-only. list: the schedules (when they publish and to which accounts), each with scheduleId and its slots' slotId. get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
+      `Your schedules and their slots: upcoming, held or failed, read-only. list: the schedules (when they publish and to which accounts), each with scheduleId and its persona; the slots themselves are posts. get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
       SCHEDULE_READ_SPECS,
     ),
     SCHEDULE_READ_SPECS,
     titled(READ_ONLY_LOCAL, 'Read schedules'),
     {
-      list: async () => handleListSchedules(client),
+      list: async (args) => handleListSchedules(client, args),
       get_slot: async (args) => handleGetSlot(client, args),
     },
     { movedActions: movedTo('schedules_write', SCHEDULE_WRITE_SPECS), synonyms: SLOT_ID_SYNONYMS },

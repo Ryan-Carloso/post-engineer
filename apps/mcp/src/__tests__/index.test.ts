@@ -252,6 +252,6 @@ describe('every action runs its handler against the client', () => {
     });
     const result = await call('accounts', { action: 'list', provider: 'bluesky' });
     const text = (result.content as Array<{ text: string }>)[0].text;
-    expect(JSON.parse(text).accounts).toEqual([{ provider: 'bluesky', recordId: 'rec-2', did: 'd1', handle: 'b.bsky.social', connectedAt: 1700000000000, lastUsed: 1700000000000 }]);
+    expect(JSON.parse(text).accounts).toEqual([{ accountId: 'rec-2', provider: 'bluesky', recordId: 'rec-2', did: 'd1', handle: 'b.bsky.social', connectedAt: 1700000000000, lastUsed: 1700000000000 }]);
   });
 });

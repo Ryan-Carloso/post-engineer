@@ -185,6 +185,7 @@ type PostRow = Record<string, unknown>;
 async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, { personaId?: string; persona?: string }>> {
   const owners = new Map<string, { personaId?: string; persona?: string }>();
   try {
+    if (typeof client.listSchedules !== 'function' || typeof client.listPersonas !== 'function') return owners;
     const [schedules, personas] = await Promise.all([client.listSchedules(), client.listPersonas()]);
     const names = new Map(personas.personas.map((persona) => [persona.id, persona.name]));
     for (const schedule of schedules.schedules) {

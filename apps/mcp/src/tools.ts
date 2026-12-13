@@ -11,6 +11,7 @@ import {
   GetSlotShape,
   ListPostsSchema,
   ListPostsShape,
+  ListSchedulesSchema,
   ListSchedulesShape,
   RetrySlotDispatchSchema,
   RetrySlotDispatchShape,
@@ -85,15 +86,48 @@ export async function handleListSocialAccounts(
 ): Promise<McpToolResponse> {
   return handleLibraryCall(async () => {
     const listing = await client.listSocialAccounts();
-    if (!listing.refreshPending) return listing;
-    return client.listSocialAccounts({ refresh: true }).catch(() => listing);
+    const fresh = listing.refreshPending ? await client.listSocialAccounts({ refresh: true }).catch(() => listing) : listing;
+    return {
+      ...fresh,
+      accounts: fresh.accounts.map((account) => ({
+        accountId: (account as { recordId?: string }).recordId ?? (account as { id?: string }).id ?? '',
+        ...account,
+      })),
+    };
   }, 'listing social accounts');
 }
 
 export async function handleListSchedules(
-  client: PostEngineerClient
+  client: PostEngineerClient,
+  args: unknown = {},
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.listSchedules().then(presentScheduleList), 'listing schedules');
+  const parsed = ListSchedulesSchema.safeParse(args);
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((issue) => issue.message).join('; ');
+    return { content: [{ type: 'text', text: `Error listing schedules: ${message}` }], isError: true };
+  }
+  const wanted = parsed.data.persona;
+  return handleLibraryCall(async () => {
+    const personas =
+      typeof client.listPersonas === 'function' ? Promise.resolve(client.listPersonas()).catch(() => null) : null;
+    const [raw, personaListing] = await Promise.all([client.listSchedules(), personas]);
+    const names = new Map((personaListing?.personas ?? []).map((persona) => [persona.id, persona.name]));
+    const listing = presentScheduleList(raw) as unknown as { schedules?: Record<string, unknown>[] };
+    for (const schedule of listing.schedules ?? []) {
+      const personaId = schedule.personaId;
+      const name = typeof personaId === 'string' ? names.get(personaId) : undefined;
+      if (name !== undefined) schedule.persona = name;
+    }
+    if (wanted === undefined) return listing;
+    const match = [...names].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
+    if (match === undefined) {
+      throw new Error(
+        `unknown persona "${wanted}". personas (action: list) shows them: ${[...names.values()].join(', ') || 'none yet'}.`,
+      );
+    }
+    const kept = (listing.schedules ?? []).filter((schedule) => schedule.personaId === match[0]);
+    return { ...listing, schedules: kept, persona: match[1], personaId: match[0], schedulesTotal: kept.length };
+  }, 'listing schedules');
 }
 
 export async function handleCancelSchedule(
@@ -110,7 +144,7 @@ export async function handleGetSlot(
   try {
     const presented = presentSlotDetail(await client.getSlot(args.slotId));
     const slot = presented.slot;
-    const humanSummary = `Slot ${slot.id}: "${slot.title ?? '(untitled)'}" — ${slot.status}, scheduled for ${slot.slotAt}.${noticeSummary(slot.userNotices)}`;
+    const humanSummary = `Slot ${slot.slotId}: "${slot.title ?? '(untitled)'}" — ${slot.status}, scheduled for ${slot.slotAt}.${noticeSummary(slot.userNotices)}`;
     return {
       content: [
         {

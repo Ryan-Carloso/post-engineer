@@ -178,7 +178,7 @@ describe('accounts', () => {
     const all = first((await call('accounts', { action: 'list' })).text) as { accounts: unknown[] };
     expect(all.accounts).toHaveLength(3);
     const some = first((await call('accounts', { action: 'list', provider: 'pinterest' })).text) as { accounts: unknown[] };
-    expect(some.accounts).toEqual([ACCOUNTS.accounts[2]]);
+    expect(some.accounts).toMatchObject([ACCOUNTS.accounts[2]]);
   });
 });
 
