@@ -34,7 +34,7 @@ import {
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
-import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
+import { diagnosticOf, errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type {
@@ -438,7 +438,7 @@ function noteSettledFailures(round: ProviderRound, provider: string, started: Ac
     if (code === null || code === '' || PARKED_CODES.has(code)) continue;
     const message = outcome.error;
     if (message === null || message === '') continue;
-    round.result.providerFailures.push({ provider, status: null, message, code });
+    round.result.providerFailures.push({ provider, status: null, message: scrubErrorText(message, 200), code });
   }
 }
 

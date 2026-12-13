@@ -16,7 +16,7 @@ import type { PublishFn } from '@/lib/publisher/publish-accounts';
 import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { PublisherStore } from '@/lib/publisher/store-types';
-import type { PublishSlot } from '@/lib/publisher/types';
+import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { MP4_BYTES, NOW, PERSONA_ID, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
@@ -250,6 +250,31 @@ describe('publishSlot', () => {
       }),
     ]);
     expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'upload_limit')).toBe(true);
+  });
+
+  it('fails an upload limit after every attempt without putting the provider body in Discord or the stored error', async () => {
+    const limit = 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)';
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: false, error: limit, errorCode: 'upload_limit' }]),
+    );
+    const { deps, store, events } = build(publish);
+    let outcomes: AccountOutcome[] = [];
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const carried = outcomes.map((outcome) => ({ ...outcome, retryAt: '2026-11-27T11:00:00.000Z' }));
+      await publishSlot(deps, makeSlot({ outcomes: carried, resumed: attempt > 0 }));
+      const saved = store.updates.at(-1)?.publish_outcomes;
+      outcomes = Array.isArray(saved) ? (saved as AccountOutcome[]) : [];
+    }
+
+    const stored = store.updates.at(-1);
+    expect(stored).toMatchObject({ status: 'failed' });
+    expect(String(stored?.error)).toContain('all providers failed: youtube');
+    expect(String(stored?.error)).not.toContain('uploadLimitExceeded');
+    expect(deps.discord).toHaveBeenCalledWith(expect.not.stringContaining('uploadLimitExceeded'));
+    expect(deps.mailFailed).toHaveBeenCalledWith(expect.not.objectContaining({
+      reason: expect.stringContaining('uploadLimitExceeded'),
+    }));
+    expect(events.at(-1)?.[1]).toMatchObject({ error_code: 'upload_limit', provider_error: limit, retryable: false });
   });
 
   it('a transient failure parks the slot publishing until the soonest retry and keeps the media', async () => {
