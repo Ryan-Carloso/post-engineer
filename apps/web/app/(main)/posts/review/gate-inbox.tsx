@@ -37,9 +37,20 @@ function GateWaiting({ item }: { item: PipelineGateItem }) {
   );
 }
 
+function safeExternalUrl(value: string): string | null {
+  try {
+    const url = new URL(value);
+    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
 function GatePayload({ output }: { output: unknown }) {
   const payload = gatePayloadView(output);
-  const links = [...payload.links, ...payload.media];
+  const links = [...payload.links, ...payload.media]
+    .map(safeExternalUrl)
+    .filter((link): link is string => link !== null);
   if (payload.text === null && links.length === 0) return null;
   return (
     <div className="space-y-2">

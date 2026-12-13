@@ -67,6 +67,23 @@ describe('GateInbox', () => {
     expect(screen.queryByTestId('gate-overdue')).not.toBeInTheDocument();
   });
 
+  it('drops payload links that are not http or https', async () => {
+    renderInbox([
+      gateItem({
+        output: {
+          text: 'Script ready',
+          links: ['javascript:alert(1)', 'data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==', 'https://x.invalid/ok'],
+          media: [{ url: 'vbscript:msgbox', kind: 'video' }],
+        },
+      }),
+    ]);
+
+    expect(await screen.findByText('Script ready')).toBeInTheDocument();
+    expect(screen.getAllByTestId('gate-payload-link').map((node) => node.getAttribute('href'))).toEqual([
+      'https://x.invalid/ok',
+    ]);
+  });
+
   it('flags an item waiting more than a day', async () => {
     renderInbox([gateItem({ overdue: true })]);
 

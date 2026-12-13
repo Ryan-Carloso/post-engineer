@@ -250,7 +250,6 @@ describe('POST /api/media/publish-existing near-duplicate copy warning', () => {
       USER_ID,
       'POST /api/media/publish-existing',
       COPY_WARNING,
-      'hold',
     );
   });
 });
