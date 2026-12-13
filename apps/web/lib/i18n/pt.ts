@@ -161,6 +161,7 @@ export const ptDictionary = {
     passwordButton: 'Entrar com e-mail',
     passwordPending: 'Entrando…',
     passwordError: 'Não foi possível entrar. Confira o e-mail e a senha e tente de novo.',
+    passwordToggle: 'Entrar com e-mail e senha',
     redirecting: 'Redirecionando…',
     oauthRedirectDebug: 'Redirect do login',
     cancelled: 'Login cancelado. Tenta de novo quando quiser.',
