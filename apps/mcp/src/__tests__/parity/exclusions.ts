@@ -12,6 +12,7 @@ import { accessChain, calleeName, parseSource, reachableLocalNodes, staticText, 
 
 export const ExclusionSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('session-only') }).strict(),
+  z.object({ kind: z.literal('web-only') }).strict(),
   z.object({ kind: z.literal('bearer-rejected') }).strict(),
   z
     .object({
@@ -124,6 +125,16 @@ export function verifyExclusion(key: string, exclusion: Exclusion, ctx: VerifyCo
       need(!readsBearerHeader(h), 'session-only handler must not read the authorization/x-api-key header');
       need(importedBearerRisk(route, h, ctx).length === 0, `session-only handler must not reach an imported bearer helper (found ${importedBearerRisk(route, h, ctx).join(', ')})`);
       break;
+    case 'web-only': {
+      const tools = ctx.endpointTools[key];
+      const unmapped = tools === undefined || tools.length === 0;
+      need(unmapped, `web-only endpoint must not be mapped to an MCP tool (mapped to ${(tools ?? []).join(', ')})`);
+      need(
+        h.sessionCallsWithArgs > 0,
+        'web-only handler must authenticate with requireSupabaseSession(request) so the web app can call it',
+      );
+      break;
+    }
     case 'bearer-rejected':
       need(h.sessionCallsWithArgs > 0, 'bearer-rejected handler must resolve bearers via requireSupabaseSession(request)');
       need(rejectsFlag(h, 'isApiKey', 403), 'bearer-rejected handler must `return …403` when auth.isApiKey === true');
