@@ -84,6 +84,7 @@
     "lib/__tests__/mcp-refresh-tokens-migration.test.ts": 5.2802734375,
     "lib/__tests__/mcp-tool-outcome.test.ts": 63.058349609375,
     "lib/__tests__/mcp-tool-telemetry.test.ts": 19.344482421875,
+    "lib/__tests__/mcp-version-gate.node.test.ts": 11.302490234375,
     "lib/__tests__/migration-check-constraints-sync.test.ts": 5.1435546875,
     "lib/__tests__/music-moods-sync.test.ts": 2.4228515625,
     "lib/__tests__/oauth-connect.test.ts": 131.371337890625,

@@ -48,7 +48,7 @@ describe('LandingComparison', () => {
     expect(screen.queryByText('landing.comparisonSelfHost')).toBeNull();
   });
 
-  it('prices every competitor per month and Blotato per channel', () => {
+  it('prices every competitor per month and Buffer per channel', () => {
     render(<LandingComparison />);
     expect(rowValues('landing.comparisonCheapest')).toEqual([
       'landing.comparisonFree',

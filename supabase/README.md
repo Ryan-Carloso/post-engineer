@@ -173,7 +173,7 @@ manually. After a PR merges to `main`:
 3. The web app deploys to Vercel from `main` — migrations land first, then
    the app is built and promoted.
 
-**Self-hosters / local:** for each file, in order: Supabase Dashboard →
+**Local / manual:** for each file, in order: Supabase Dashboard →
 SQL Editor → New query → paste the file → run — or, from the repo root,
 `supabase db push --db-url "<connection-string>"` (reads
 `supabase/migrations/`). See each file's header for prerequisites and
