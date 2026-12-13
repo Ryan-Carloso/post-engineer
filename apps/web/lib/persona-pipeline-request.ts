@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
+import { isPersonaAllowed, storedPersonaIds } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { isUuid } from '@/lib/schedule-slot-id';
@@ -20,7 +20,8 @@ export async function pipelineCaller(request: Request, route: string): Promise<P
   }
   const auth = session.auth;
   const machine = auth.isApiKey === true || auth.isOAuth === true;
-  return { userId: auth.userId, personaIds: auth.personaIds ?? null, machine };
+  const personaIds = auth.isApiKey === true ? storedPersonaIds(auth.personaIds) : null;
+  return { userId: auth.userId, personaIds, machine };
 }
 
 export function requirePersona(caller: PipelineCaller, personaId: unknown, route: string): string | NextResponse {
@@ -46,6 +47,17 @@ export function requireNodeId(value: unknown, route: string): string | NextRespo
     return apiErrorResponse(400, 'nodeId must be a short id.', { route, code: ERROR_CODES.VALIDATION_FAILED, field: 'nodeId' });
   }
   return parsed.data;
+}
+
+export function requireClaimToken(value: unknown, route: string): string | NextResponse {
+  if (typeof value !== 'string' || !isUuid(value)) {
+    return apiErrorResponse(400, 'claimToken must be the token the claim returned.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'claimToken',
+    });
+  }
+  return value;
 }
 
 export function requireItemId(value: unknown, route: string): string | NextResponse {

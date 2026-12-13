@@ -102,7 +102,7 @@ function GateDecision({
             data-testid="gate-confirm-reject"
             disabled={busy}
             className="bg-destructive text-white hover:bg-destructive/90"
-            onClick={() => onDecide({ itemId: item.id, decision: 'reject', comment })}
+            onClick={() => onDecide({ itemId: item.id, nodeId: item.nodeId, decision: 'reject', comment })}
           >
             <X className="size-4" aria-hidden />
             {t('posts.gateConfirmReject')}
@@ -134,7 +134,7 @@ function GateDecision({
         data-testid="gate-approve"
         disabled={busy}
         className="bg-success text-white hover:bg-success/90"
-        onClick={() => onDecide({ itemId: item.id, decision: 'approve' })}
+        onClick={() => onDecide({ itemId: item.id, nodeId: item.nodeId, decision: 'approve' })}
       >
         <Check className="size-4" aria-hidden />
         {t('posts.gateApprove')}

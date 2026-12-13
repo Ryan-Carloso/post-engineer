@@ -110,7 +110,7 @@ const DEFAULT_MESSAGES: Record<ErrorCode, string> = {
   SCRIPT_SOURCE_UNVERIFIED: 'A source could not be checked: its page must be public, answer 200 and contain the excerpt word for word.',
   SCRIPT_SOURCES_MISSING: 'This script has no verified sources, so it cannot be approved. Reject it and write it again with sources.',
   SCRIPT_APPROVAL_OWNER_ONLY:
-    'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.',
+    'Only the owner approves scripts: approve it on the site.',
   PERSONA_MEMORY_NOT_FOUND: 'Unknown persona memory.',
   PERSONA_MEMORY_LIMIT_REACHED: 'This persona already has {limit} memories. Delete or merge old ones before you add more.',
   PIPELINE_ITEM_NOT_FOUND: 'Unknown pipeline item.',

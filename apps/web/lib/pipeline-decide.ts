@@ -9,6 +9,7 @@ export async function decideForOwner(
   userId: string,
   itemId: string,
   decision: PipelineDecision,
+  nodeId: string,
   comment: string | null,
   now: string,
   route: string,
@@ -35,6 +36,7 @@ export async function decideForOwner(
     p_decision: decision,
     p_comment: comment,
     p_now: now,
+    p_expected_node_id: nodeId,
   });
   return oneItem(route, result.data, result.error, 'missing');
 }

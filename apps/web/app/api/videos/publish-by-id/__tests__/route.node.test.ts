@@ -204,7 +204,7 @@ describe('POST /api/videos/publish-by-id', () => {
 
   it('returns 403 for an API key call without a key id', async () => {
     vi.mocked(requireSupabaseSession).mockResolvedValueOnce({
-      auth: { userId: 'user-uuid-1', accessToken: 'token', isApiKey: true, approvalMode: 'yolo' },
+      auth: { userId: 'user-uuid-1', accessToken: 'token', isApiKey: true },
       error: null,
     } as never);
     const response = await POST(

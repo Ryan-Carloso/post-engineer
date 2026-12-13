@@ -8,7 +8,7 @@ import {
   PipelinePayloadListSchema,
   type PipelinePayload,
 } from '@/lib/contracts/persona-pipeline';
-import { pipelineCaller, readJsonObject, requireItemId, unknownField } from '@/lib/persona-pipeline-request';
+import { pipelineCaller, readJsonObject, requireClaimToken, requireItemId, unknownField } from '@/lib/persona-pipeline-request';
 import { submitItems } from '@/lib/persona-pipeline-store';
 
 const ROUTE = 'POST /api/pipeline/submit';
@@ -38,13 +38,15 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (limited) return limited;
   const body = await readJsonObject(request, ROUTE, PIPELINE_BODY_MAX_BYTES);
   if (body instanceof NextResponse) return body;
-  const extra = unknownField(body, ['itemId', 'items', 'text'], ROUTE);
+  const extra = unknownField(body, ['itemId', 'claimToken', 'items', 'text'], ROUTE);
   if (extra !== null) return extra;
   const itemId = requireItemId(body.itemId, ROUTE);
   if (itemId instanceof NextResponse) return itemId;
+  const claimToken = requireClaimToken(body.claimToken, ROUTE);
+  if (claimToken instanceof NextResponse) return claimToken;
   const items = itemList(body);
   if (items instanceof NextResponse) return items;
-  return submitItems(caller, itemId, items, new Date().toISOString(), ROUTE);
+  return submitItems(caller, itemId, claimToken, items, new Date().toISOString(), ROUTE);
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

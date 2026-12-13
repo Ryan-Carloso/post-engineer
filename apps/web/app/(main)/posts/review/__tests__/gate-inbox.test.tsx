@@ -26,6 +26,7 @@ function gateItem(overrides: Partial<PipelineGateItem> = {}): PipelineGateItem {
     nodeId: 'gate',
     status: 'ready',
     claimExpiresAt: null,
+    claimToken: null,
     loopCount: 0,
     rejectComments: [],
     output: { text: 'Script ready', links: ['https://x.invalid/a'], media: [{ url: 'https://x.invalid/v.mp4', kind: 'video' }] },
@@ -88,6 +89,7 @@ describe('GateInbox', () => {
     expect(call[0]).toBe('/api/pipeline/decide');
     expect(JSON.parse(String(call[1].body))).toEqual({
       itemId: '33333333-3333-4333-8333-333333333333',
+      nodeId: 'gate',
       decision: 'approve',
     });
   });
@@ -103,6 +105,7 @@ describe('GateInbox', () => {
     expect(call[0]).toBe('/api/pipeline/decide');
     expect(JSON.parse(String(call[1].body))).toEqual({
       itemId: '33333333-3333-4333-8333-333333333333',
+      nodeId: 'gate',
       decision: 'reject',
       comment: 'fix the hook',
     });

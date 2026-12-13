@@ -54,6 +54,29 @@ describe('pipeline request guards', () => {
     await expect(bodyOf(fallback)).resolves.toMatchObject({ error: 'Authentication required.' });
   });
 
+  it('fails closed when an API key auth carries no persona scope', async () => {
+    const request = new Request('http://localhost/api/pipeline/claim', { method: 'POST' });
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: 'user-1', isApiKey: true },
+      error: null,
+    } as never);
+    await expect(pipelineCaller(request, 'POST /api/pipeline/claim')).resolves.toEqual({
+      userId: 'user-1',
+      personaIds: [],
+      machine: true,
+    });
+
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: 'user-1', isOAuth: true },
+      error: null,
+    } as never);
+    await expect(pipelineCaller(request, 'POST /api/pipeline/claim')).resolves.toEqual({
+      userId: 'user-1',
+      personaIds: null,
+      machine: true,
+    });
+  });
+
   it('checks the persona id, the node id and the item id', async () => {
     expect(requirePersona(caller, PERSONA_ID, 'GET /api/persona/pipeline')).toBe(PERSONA_ID);
     const missing = requirePersona(caller, '', 'GET /api/persona/pipeline');

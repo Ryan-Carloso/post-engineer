@@ -6,6 +6,7 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { PIPELINE_GRAPH_MAX_BYTES, PipelineRejectCommentSchema } from '@/lib/contracts/persona-pipeline';
 import { decideForOwner } from '@/lib/pipeline-decide';
+import { requireNodeId } from '@/lib/persona-pipeline-request';
 
 const ROUTE = 'POST /api/pipeline/decide';
 const ITEM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -25,7 +26,7 @@ async function readBody(request: Request): Promise<Record<string, unknown> | Nex
     return apiErrorResponse(400, 'body must be a JSON object.', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED });
   }
   const body = parsed as Record<string, unknown>;
-  const extra = Object.keys(body).find((key) => !['itemId', 'decision', 'comment'].includes(key));
+  const extra = Object.keys(body).find((key) => !['itemId', 'nodeId', 'decision', 'comment'].includes(key));
   if (extra !== undefined) {
     return apiErrorResponse(400, 'body: unknown field', { route: ROUTE, code: ERROR_CODES.VALIDATION_FAILED, field: extra });
   }
@@ -48,6 +49,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
       field: 'itemId',
     });
   }
+  const nodeId = requireNodeId(body.nodeId, ROUTE);
+  if (nodeId instanceof NextResponse) return nodeId;
   if (body.decision !== 'approve' && body.decision !== 'reject') {
     return apiErrorResponse(400, 'decision must be approve or reject.', {
       route: ROUTE,
@@ -67,7 +70,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
     comment = parsed.data;
   }
-  return decideForOwner(auth.userId, body.itemId, body.decision, comment, new Date().toISOString(), ROUTE);
+  return decideForOwner(auth.userId, body.itemId, body.decision, nodeId, comment, new Date().toISOString(), ROUTE);
 }
 
 export const POST = withApiErrorReporting(ROUTE, postHandler, { getUserId: resolveReportingUserId });

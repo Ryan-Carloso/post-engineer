@@ -83,7 +83,6 @@ describe('API Keys Utilities', () => {
                           id: 'key-id-1',
                           user_id: 'user-id-abc',
                           persona_ids: null,
-                          approval_mode: 'yolo',
                           revoked_at: null,
                         },
                         error: null,
@@ -122,7 +121,6 @@ describe('API Keys Utilities', () => {
                   id: 'key-id-2',
                   user_id: 'user-id-abc',
                   persona_ids: personaIds,
-                  approval_mode: 'approval',
                   revoked_at: null,
                 },
                 error: null,
@@ -149,7 +147,7 @@ describe('API Keys Utilities', () => {
           eq: vi.fn().mockReturnValue({
             is: vi.fn().mockReturnValue({
               single: vi.fn().mockResolvedValue({
-                data: { id: 'key-id-3', user_id: 'user-id-abc', approval_mode: 'yolo', revoked_at: null },
+                data: { id: 'key-id-3', user_id: 'user-id-abc', revoked_at: null },
                 error: null,
               }),
             }),
@@ -207,7 +205,7 @@ describe('API Keys Utilities', () => {
         eq: vi.fn().mockReturnValue({
           is: vi.fn().mockReturnValue({
             single: vi.fn().mockResolvedValue({
-              data: { id: 'key-id-9', user_id: 'user-id-abc', persona_ids: null, approval_mode: 'yolo', revoked_at: null, last_used_at: lastUsedAt },
+              data: { id: 'key-id-9', user_id: 'user-id-abc', persona_ids: null, revoked_at: null, last_used_at: lastUsedAt },
               error: null,
             }),
           }),

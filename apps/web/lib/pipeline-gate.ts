@@ -13,6 +13,7 @@ export interface GatePayloadView {
 
 export interface GateDecisionInput {
   itemId: string;
+  nodeId: string;
   decision: 'approve' | 'reject';
   comment?: string;
 }
@@ -60,7 +61,7 @@ export function usePipelineGateQuery() {
 }
 
 function decisionBody(input: GateDecisionInput): Record<string, unknown> {
-  const body: Record<string, unknown> = { itemId: input.itemId, decision: input.decision };
+  const body: Record<string, unknown> = { itemId: input.itemId, nodeId: input.nodeId, decision: input.decision };
   if (input.comment !== undefined && input.comment.trim().length > 0) body.comment = input.comment.trim();
   return body;
 }

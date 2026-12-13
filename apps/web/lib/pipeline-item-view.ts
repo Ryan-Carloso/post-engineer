@@ -17,6 +17,7 @@ export interface PipelineItemView {
   nodeId: string;
   status: PipelineItemStatus;
   claimExpiresAt: string | null;
+  claimToken: string | null;
   loopCount: number;
   rejectComments: unknown[];
   output: unknown;
@@ -45,6 +46,7 @@ function presentPipelineItem(value: unknown): PipelineItemView | null {
   const claimExpiresAt = value.claim_expires_at === null || typeof value.claim_expires_at === 'string' ? value.claim_expires_at : null;
   if (value.claim_expires_at !== null && typeof value.claim_expires_at !== 'string') return null;
   const parentItemId = typeof value.parent_item_id === 'string' ? value.parent_item_id : null;
+  const claimToken = typeof value.claim_token === 'string' ? value.claim_token : null;
   return {
     id: value.id,
     personaId: value.persona_id,
@@ -54,6 +56,7 @@ function presentPipelineItem(value: unknown): PipelineItemView | null {
     nodeId: value.node_id,
     status: value.status,
     claimExpiresAt,
+    claimToken,
     loopCount: value.loop_count,
     rejectComments: Array.isArray(value.reject_comments) ? value.reject_comments : [],
     output: value.output ?? null,

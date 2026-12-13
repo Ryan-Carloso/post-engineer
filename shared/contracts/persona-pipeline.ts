@@ -380,6 +380,7 @@ const PipelineItemSchema = z.object({
   nodeId: z.string(),
   status: z.enum(PIPELINE_ITEM_STATUSES),
   claimExpiresAt: z.string().nullable(),
+  claimToken: z.string().uuid().nullable(),
   loopCount: z.number().int(),
   rejectComments: z.array(z.unknown()),
   output: z.unknown().nullable(),
@@ -469,6 +470,7 @@ export const submitPipelineItem = defineEndpoint({
   body: z
     .strictObject({
       itemId: z.string().uuid(),
+      claimToken: z.string().uuid(),
       items: PipelinePayloadListSchema.optional(),
       text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
     })
@@ -479,6 +481,6 @@ export const submitPipelineItem = defineEndpoint({
 export const rejectPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/reject',
-  body: z.strictObject({ itemId: z.string().uuid(), comment: PipelineRejectCommentSchema }),
+  body: z.strictObject({ itemId: z.string().uuid(), claimToken: z.string().uuid(), comment: PipelineRejectCommentSchema }),
   response: PipelineItemResponseSchema,
 });
