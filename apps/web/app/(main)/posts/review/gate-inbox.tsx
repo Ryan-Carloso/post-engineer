@@ -233,7 +233,8 @@ function GateBody({
     );
   }
   if (gate.isError) return <GateFailure onRetry={() => void gate.refetch()} />;
-  return <GateItems {...itemsProps} items={gate.data ?? []} />;
+  const items = gate.data === undefined ? itemsProps.items : gate.data;
+  return <GateItems {...itemsProps} items={items} />;
 }
 
 export function GateInbox({
