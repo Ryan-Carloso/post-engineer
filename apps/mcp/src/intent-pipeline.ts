@@ -33,7 +33,7 @@ const UpdatePipelineStatusShape = {
   status: PipelineStatusSchema.describe('Next pipeline status. The post stays put when the key is not scoped to this persona.'),
   script: z.string().trim().min(1).max(20000).optional().describe('Script text. Required when moving to script_awaiting_approval.'),
   error: z.string().trim().min(1).max(1000).optional().describe('Failure message. Required when moving to prompt_failed.'),
-  reason: z.string().trim().min(1).max(1000).optional().describe('Why the owner rejected the post. Owners only.'),
+  reason: z.string().trim().min(1).max(1000).optional().describe('reject: why the owner rejected the post. Only the account owner may send it.'),
   uploadId: z.string().min(1).optional().describe('Completed upload id. Required when moving to video_awaiting_approval.'),
   thumbnailUploadId: z
     .string()

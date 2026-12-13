@@ -21,8 +21,16 @@ export const VERB_NAMED_WRITE_TOOLS = ['publish_video'];
 export const MIN_TOOL_NAME_LENGTH = 3;
 export const MIN_REASON_LENGTH = 20;
 
-/** Schemas that refuse a key they do not declare. A bare `z.object` strips it instead. */
-export const STRICT_SCHEMA = /looseObject|strictObject|\.strict\(\)/;
+/**
+ * Schemas that refuse a key they do not declare, on their own. `looseObject` is not one of them: it
+ * lets every unknown key through, which is the bug this gate exists for. The action tools pass keys
+ * through on purpose and answer them in the handler, so they are held to the stricter rule below.
+ */
+export const STRICT_SCHEMA = /strictObject|\.strict\(\)/;
+
+/** The one module allowed to build a tool schema that passes keys through, and prove it rejects them. */
+export const STRICT_PLUMBING = 'apps/mcp/src/action-tool.ts';
+export const STRICT_PLUMBING_MARKER = 'z.object(specs[action]).strict()';
 
 export function writesByName(name, verbNamed = VERB_NAMED_WRITE_TOOLS) {
   return name.endsWith('_write') || verbNamed.includes(name);
@@ -75,7 +83,12 @@ export function inspect(findings, allowlist, options = {}) {
       continue;
     }
     if (finding.hintDecided !== true) {
-      add(finding, 'the annotations expression names neither READ_ONLY nor DESTRUCTIVE, so the read/write intent cannot be read from the source: use the shared constants');
+      add(
+        finding,
+        finding.hintReason === 'spread-and-override'
+          ? 'spreads one annotation set and overrides readOnlyHint in the same object: pass the constant that already says it, so the intent is readable'
+          : 'the annotations expression names neither READ_ONLY nor DESTRUCTIVE, so the read/write intent cannot be read from the source: use the shared constants',
+      );
       continue;
     }
     if (finding.readOnly === true && writesByName(finding.tool, verbNamed)) {
@@ -85,7 +98,14 @@ export function inspect(findings, allowlist, options = {}) {
       add(finding, 'writes but its name does not say so: end it with _write, or add it to verbNamedWriteTools');
     }
     if (finding.hasInputSchema && finding.inputSchema !== undefined && !STRICT_SCHEMA.test(finding.inputSchema)) {
-      add(finding, 'inputSchema is not looseObject, strictObject or .strict(): a key the caller sends is stripped without an error, so a typo answers as if it worked');
+      add(finding, 'inputSchema is not strictObject or .strict(): a key the caller sends is stripped without an error, so a typo answers as if it worked');
+    }
+  }
+
+  for (const finding of findings) {
+    if (finding.kind !== 'registerActionTool' || finding.plumbing === true) continue;
+    if (finding.strictPlumbing !== true) {
+      add(finding, `${finding.kind} builds the tool schema itself: import it from ${STRICT_PLUMBING}, which validates each action with ${STRICT_PLUMBING_MARKER} so a key the tool does not take is refused instead of stripped`);
     }
   }
 
@@ -116,6 +136,15 @@ export function run(root) {
     scanSource(join(root, path), path).map((finding) => ({ ...finding, file: path })),
   );
   const violations = problems.map((message) => ({ file: ALLOWLIST_PATH, line: 1, tool: '(allowlist)', message }));
+  const plumbing = readFileSync(join(root, STRICT_PLUMBING), 'utf8');
+  if (!plumbing.includes(STRICT_PLUMBING_MARKER)) {
+    violations.push({
+      file: STRICT_PLUMBING,
+      line: 1,
+      tool: '(plumbing)',
+      message: `no longer validates each action with ${STRICT_PLUMBING_MARKER}: every tool built through it would strip the keys it does not take`,
+    });
+  }
   const tools = findings.filter((finding) => finding.plumbing !== true);
   if (tools.length === 0) {
     const plumbing = findings.length;

@@ -22,6 +22,7 @@ if (!existsSync(`${distDir}index.js`)) {
 const UNKNOWN_KEY = '__not_a_field_of_any_tool__';
 
 const { createPostEngineerMcpServer } = await import(new URL('../dist/index.js', import.meta.url).href);
+const { surfaceManifest } = await import(new URL('../dist/action-tool.js', import.meta.url).href);
 
 const server = createPostEngineerMcpServer({}, 'stdio');
 const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
@@ -42,7 +43,12 @@ try {
       text: block?.type === 'text' ? block.text : '',
     });
   }
-  process.stdout.write(`${JSON.stringify({ unknownKey: UNKNOWN_KEY, tools, probes })}\n`);
+  const manifest = surfaceManifest().map((tool) => ({
+    name: tool.name,
+    readOnly: tool.readOnly,
+    actions: tool.actions.map((action) => ({ name: action.name, fields: action.fields, required: action.required })),
+  }));
+  process.stdout.write(`${JSON.stringify({ unknownKey: UNKNOWN_KEY, tools, probes, manifest })}\n`);
 } finally {
   await client.close();
 }

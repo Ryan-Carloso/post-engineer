@@ -1,8 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { actionDescription, movedTo, registerActionTool } from './action-tool.js';
+import { SLOT_ID_SYNONYMS, actionDescription, movedTo, registerActionTool } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
 import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
-import { POINTER_POSTS_SCHEDULES } from './server-instructions.js';
 import { RETENTION_CURVE_DESCRIPTION } from './retention-curve-description.js';
 import {
   CancelScheduleShape,
@@ -62,7 +61,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
     server,
     'schedules',
     actionDescription(
-      `Your scheduled posts (future slots), read-only. list: the schedules (when they publish and to which accounts). get_slot: one slot with its status and user notices. ${POINTER_POSTS_SCHEDULES}`,
+      `Your scheduled posts (future slots), read-only. list: the schedules (when they publish and to which accounts). get_slot: one slot with its status and user notices. To change a slot, use schedules_write; to read a post, use posts.`,
       SCHEDULE_READ_SPECS,
     ),
     SCHEDULE_READ_SPECS,
@@ -71,15 +70,16 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       list: async () => handleListSchedules(client),
       get_slot: async (args) => handleGetSlot(client, args),
     },
-    { movedActions: movedTo('schedules_write', SCHEDULE_WRITE_SPECS) },
+    { movedActions: movedTo('schedules_write', SCHEDULE_WRITE_SPECS), synonyms: SLOT_ID_SYNONYMS },
   );
 
   registerActionTool(
     server,
     'schedules_write',
     actionDescription(
-      `Change your scheduled posts (future slots). update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). retry_dispatch: sets the wake-up of a post the detail page shows as not scheduled, so it publishes at its time. replace_media: gives a failed or expired post a new upload and queues it again when its media is gone. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time — use it when the network refused the edit and the account shows out of sync. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. To read a slot, use schedules (action: get_slot). ${POINTER_POSTS_SCHEDULES}`,
+      `Change your scheduled posts (future slots). update_slot_title / delete_slot: one slot of a schedule. retry_slot: publishes a failed or partly failed post again to the accounts that failed (its media is kept 7 days). retry_dispatch: sets the wake-up of a post the detail page shows as not scheduled, so it publishes at its time. replace_media: gives a failed or expired post a new upload and queues it again when its media is gone. resync_native: removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time — use it when the network refused the edit and the account shows out of sync. cancel: cancels a whole schedule: unpublished slots are removed; a post already publishing or published is not recalled. To read a slot, use schedules (action: get_slot); to read a post, use posts.`,
       SCHEDULE_WRITE_SPECS,
+      { update_slot_title: 'slotId, and a title or a firstComment' },
     ),
     SCHEDULE_WRITE_SPECS,
     titled(DESTRUCTIVE, 'Change schedules'),
@@ -92,14 +92,14 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       replace_media: async (args) => handleReplaceSlotMedia(client, args),
       resync_native: async (args) => handleResyncNativeSlot(client, args),
     },
-    { movedActions: movedTo('schedules', SCHEDULE_READ_SPECS) },
+    { movedActions: movedTo('schedules', SCHEDULE_READ_SPECS), synonyms: SLOT_ID_SYNONYMS },
   );
 
   registerActionTool(
     server,
     'posts',
     actionDescription(
-      `Your published and scheduled posts, read-only. list: the recent posts with their status and links. get: one post by slot id, with its publish results, its metrics per network (views, likes, comments) and its live view count. ${POINTER_POSTS_SCHEDULES}`,
+      `Your published and scheduled posts, read-only. list: the recent posts with their status and links. get: one post by slot id, with its publish results, its metrics per network (views, likes, comments) and its live view count. To list or read a slot, use schedules; to change one, use schedules_write.`,
       POSTS_SPECS,
     ),
     POSTS_SPECS,
@@ -108,6 +108,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       list: async (args) => handleListPosts(client, args),
       get: async (args) => handleGetPost(client, args),
     },
+    { synonyms: SLOT_ID_SYNONYMS },
   );
 
   registerActionTool(
@@ -125,5 +126,6 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
       last_day: async (args) => handleGetLast24hMetrics(client, args),
       retention_curve: async (args) => handleGetYouTubeRetentionCurve(client, args),
     },
+    { synonyms: SLOT_ID_SYNONYMS },
   );
 }

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
 import { UnknownPromptSlugError, getPrompt, listPrompts } from './client-prompts.js';
+import { SlugField } from './tools-prompt-library.js';
 import { getErrorMessage } from './errors.js';
 import { PROMPT_RUN_TOPIC_MAX_LENGTH, PROMPT_SEARCH_MAX_LENGTH, PROMPT_SOURCES } from './contracts/prompts.js';
 import { movedTo, registerActionTool, actionDescription } from './action-tool.js';
@@ -72,7 +73,7 @@ const GetPromptDescription =
   'Return the full prompt for one slug from prompts (action: list): one of yours or a public community prompt. Load only the prompt the agent will follow, and pass its versionId as promptVersionId on scripts_write (action: create) or publish_video (action: publish_existing, mode scheduled). Optional persona, account and topic add a Context for this run block. Unknown slugs fail with the list of valid slugs — call prompts (action: list) first when unsure.';
 
 export const GetPromptShape = {
-  slug: z.string().min(1, 'slug is required').describe('Prompt slug: lowercase letters, digits, hyphens.'),
+  slug: SlugField,
   persona: z.string().min(1).optional().describe('Optional persona for this run, by name or id (personas (action: list) shows both).'),
   account: z.string().min(1).optional().describe('Optional account for this run, by name or id (accounts (action: list) shows both).'),
   topic: z

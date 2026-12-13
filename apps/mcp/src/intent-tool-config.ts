@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, movedTo, registerActionTool } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
-import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
+import { READ_ONLY_LOCAL, DESTRUCTIVE_LOCAL_IDEMPOTENT, titled } from './tool-annotations.js';
 import {
   GetToolConfigShape,
   SaveToolConfigShape,
@@ -26,7 +26,7 @@ export function registerToolConfigTools(server: McpServer, client: PostEngineerC
       TOOL_CONFIG_READ_SPECS,
     ),
     TOOL_CONFIG_READ_SPECS,
-    titled(READ_ONLY, 'Read tool settings'),
+    titled(READ_ONLY_LOCAL, 'Read tool settings'),
     {
       get: async () => handleGetToolConfig(client),
     },
@@ -41,7 +41,7 @@ export function registerToolConfigTools(server: McpServer, client: PostEngineerC
       TOOL_CONFIG_WRITE_SPECS,
     ),
     TOOL_CONFIG_WRITE_SPECS,
-    titled(DESTRUCTIVE, 'Update tool settings'),
+    titled(DESTRUCTIVE_LOCAL_IDEMPOTENT, 'Save the tool settings'),
     {
       save: async (args) => handleSaveToolConfig(client, args),
     },

@@ -362,7 +362,7 @@ describe('registered posts and insights tools', () => {
     const other = { ...METRICS_ROW, postId: 'p-2' };
     const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
     const request = vi.fn().mockResolvedValue(response);
-    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: 'p-2' })));
+    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', slotId: 'p-2' })));
     expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
     expect(one.rowsTotal).toBe(1);
     expect(one.coverageTotal).toBe(0);

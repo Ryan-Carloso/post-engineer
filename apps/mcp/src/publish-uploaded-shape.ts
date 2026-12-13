@@ -3,6 +3,8 @@ import { MAX_UPLOAD_VIDEO_BYTES, MAX_UPLOAD_VIDEO_MB } from './limits.js';
 import { PublishAccountIdsSchema, PublishPersonaIdSchema, PublishVideoDirectShape, requireFirstCommentForProvider } from './publish-direct-shape.js';
 import { MAX_IMAGE_UPLOAD_BYTES, UPLOAD_CONTENT_TYPES } from './contracts/videos.js';
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export const CreateVideoUploadShape = {
   contentType: z
     .enum(UPLOAD_CONTENT_TYPES)
@@ -20,7 +22,7 @@ export const CreateVideoUploadSchema = z.object(CreateVideoUploadShape).strict()
 export const CompleteVideoUploadShape = {
   uploadId: z
     .string()
-    .min(1, 'uploadId is required')
+    .regex(UUID_PATTERN, 'uploadId must be a UUID')
     .describe('The uploadId returned by publish_video (action: create_upload), after the bytes were PUT to its signedUrl.'),
 };
 
@@ -31,7 +33,7 @@ export const PublishUploadedVideoShape = {
   provider: PublishVideoDirectShape.provider,
   uploadId: z
     .string()
-    .min(1, 'uploadId is required')
+    .regex(UUID_PATTERN, 'uploadId must be a UUID')
     .describe('The uploadId of a completed signed upload (publish_video (action: create_upload) + publish_video (action: complete_upload)). Single-use: one publish consumes it.'),
   accounts: PublishVideoDirectShape.accounts,
   title: PublishVideoDirectShape.title,

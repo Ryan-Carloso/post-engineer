@@ -109,11 +109,11 @@ export function registerPersonaMediaTools(server: McpServer, client: PostEnginee
     server,
     'persona_media',
     actionDescription(
-      `A persona's identity card, read-only. get_card: the persona's identity card (set with personas_write (action: update) identityCard), or null. render_prompt: renders a deterministic image-edit prompt from the card plus a scene (style, outfit, pose, setting, lighting, framing) and returns { prompt, suggestedDescription }; it is advice for YOUR image tool, nothing is generated or stored. The card describes a real person's physical traits: nude or sexualised clothing is rejected, and the server cannot police what your image tool makes. ${POINTER_IMAGES}`,
+      `A persona's identity card, read-only. get_card: the persona's identity card (set with personas_write (action: update) identityCard), or null. render_prompt: renders a deterministic image-edit prompt from the card plus a scene (style, outfit, pose, setting, lighting, framing) and returns { prompt, suggestedDescription }; it is advice for YOUR image tool, nothing is generated or stored. The card describes a real person's physical traits: nude or sexualised clothing is rejected, and the server cannot police what your image tool makes. The card is set with personas_write (action: update) identityCard.`,
       MEDIA_SPECS,
     ),
     MEDIA_SPECS,
-    titled(READ_ONLY, 'List and manage persona media'),
+    titled(READ_ONLY, "Read a persona's identity card"),
     {
       get_card: (args) => withPersona(client, args, (resolved) => handleGetPersonaCard(client, resolved)),
       render_prompt: (args) => withPersona(client, args, (resolved) => handleRenderPersonaPrompt(client, resolved)),

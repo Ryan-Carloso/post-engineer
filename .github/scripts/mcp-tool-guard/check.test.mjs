@@ -30,6 +30,7 @@ function goodFinding(overrides = {}) {
     readOnly: true,
     hintDecided: true,
     hasInputSchema: false,
+    strictPlumbing: true,
     ...overrides,
   };
 }
@@ -77,6 +78,13 @@ describe('the name says what the call can do', () => {
     expectMentioning([goodFinding({ tool: 'personas_write', readOnly: true })], 'annotated read-only but named after a write');
   });
 
+  it('refuses annotations that spread one set and override the hint', () => {
+    expectMentioning(
+      [goodFinding({ hintDecided: false, readOnly: undefined, hintReason: 'spread-and-override' })],
+      'spreads one annotation set and overrides readOnlyHint',
+    );
+  });
+
   it('accepts the verb-named write tools', () => {
     assert.deepEqual(messages([goodFinding({ tool: 'publish_video', readOnly: false })]), []);
   });
@@ -88,10 +96,19 @@ describe('a key the caller sends is never dropped', () => {
     expectMentioning([finding], 'is stripped without an error');
   });
 
-  it('accepts looseObject, strictObject and .strict()', () => {
-    for (const schema of ['z.looseObject({})', 'z.strictObject({})', 'z.object({}).strict()']) {
+  it('accepts strictObject and .strict()', () => {
+    for (const schema of ['z.strictObject({})', 'z.object({}).strict()']) {
       assert.deepEqual(messages([goodFinding({ tool: 'search_tool', readOnly: true, hasInputSchema: true, inputSchema: schema })]), [], schema);
     }
+  });
+
+  it('refuses looseObject, which lets every unknown key through', () => {
+    const finding = goodFinding({ tool: 'search_tool', readOnly: true, hasInputSchema: true, inputSchema: 'z.looseObject({})' });
+    expectMentioning([finding], 'is not strictObject or .strict()');
+  });
+
+  it('refuses an action tool that builds its own schema instead of the strict plumbing', () => {
+    expectMentioning([goodFinding({ strictPlumbing: false })], 'builds the tool schema itself');
   });
 });
 
@@ -131,6 +148,13 @@ describe('the scan reads the real registrations', () => {
     assert.ok(names.includes('prompts_write'), names.join(', '));
   });
 
+  it('sees every tool that takes its plumbing from action-tool.ts', () => {
+    const found = scanSource(join(ROOT, 'apps/mcp/src/intent-library.ts'), 'apps/mcp/src/intent-library.ts');
+    const registered = found.filter((finding) => finding.plumbing !== true);
+    assert.ok(registered.length >= 4, String(registered.length));
+    assert.ok(registered.every((finding) => finding.strictPlumbing === true), JSON.stringify(registered.map((f) => [f.tool, f.strictPlumbing])));
+  });
+
   it('treats a helper that forwards its own parameter as plumbing, not as a tool', () => {
     const found = scanSource(join(ROOT, 'apps/mcp/src/action-tool.ts'), 'apps/mcp/src/action-tool.ts');
     assert.ok(found.length > 0, 'action-tool.ts registers a tool through a forwarded name');
@@ -165,8 +189,9 @@ describe('the rules agree with their helpers', () => {
   });
 
   it('matches the schema calls the server really uses', () => {
-    assert.ok(STRICT_SCHEMA.test('z.looseObject(shape)'));
+    assert.ok(!STRICT_SCHEMA.test('z.looseObject(shape)'), 'looseObject passa chave desconhecida');
     assert.ok(!STRICT_SCHEMA.test('z.object(shape)'));
+    assert.ok(STRICT_SCHEMA.test('z.object(shape).strict()'));
     assert.equal(readOnlyHintOf({ getText: () => 'READ_ONLY' }, undefined).readOnly, true);
     assert.equal(readOnlyHintOf({ getText: () => 'DESTRUCTIVE' }, undefined).readOnly, false);
     assert.equal(readOnlyHintOf({ getText: () => 'READ_ONLY, DESTRUCTIVE' }, undefined).decided, false);

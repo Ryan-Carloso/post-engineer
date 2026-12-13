@@ -308,13 +308,13 @@ describe('prompts write actions', () => {
       }
     }
 
-    it('advertises the loose get slug schema shared by every action', async () => {
+    it('advertises the one slug schema, so a slug the server could never mint is refused at entry', async () => {
       const read = await listPromptsTool('prompts');
-      expect(read.properties.slug?.pattern).toBeUndefined();
-      expect(read.properties.slug?.maxLength).toBeUndefined();
       const write = await listPromptsTool('prompts_write');
-      expect(write.properties.slug?.pattern).toBeDefined();
-      expect(write.properties.slug?.maxLength).toBe(64);
+      for (const [label, properties] of [['prompts', read.properties], ['prompts_write', write.properties]] as const) {
+        expect(properties.slug?.pattern, `${label} slug pattern`).toBe('^[a-z0-9][a-z0-9-]{0,63}$');
+        expect(properties.slug?.maxLength, `${label} slug maxLength`).toBe(64);
+      }
     });
 
     it('advertises a slug description that fits reads as well as writes', async () => {
@@ -336,7 +336,7 @@ describe('prompts write actions', () => {
       expect(write.properties.version?.description).toBe('The version whose text becomes the current text.');
     });
 
-    it('reaches the handler on a malformed get slug and fails with the valid-slug list, not the SDK pattern error', async () => {
+    it('refuses a malformed get slug at entry, teaching the format instead of calling the API', async () => {
       const seen: string[] = [];
       vi.stubGlobal(
         'fetch',
@@ -358,10 +358,9 @@ describe('prompts write actions', () => {
         const result = await client.callTool({ name: 'prompts', arguments: { action: 'get', slug: 'Place Spotlight' } });
         const text = (result.content as Array<{ text?: string }>).map((part) => part.text ?? '').join('\n');
         expect(result.isError).toBe(true);
-        expect(text).toContain('unknown prompt slug "Place Spotlight"');
-        expect(text).toContain('Valid slugs: my-prompt');
-        expect(text).not.toContain('must match pattern');
-        expect(seen).toContain('/api/prompts/Place%20Spotlight');
+        expect(text).toContain('A prompt slug is lowercase letters, digits and hyphens');
+        expect(text).toContain('prompts (action: list) shows the valid ones');
+        expect(seen, 'a slug the server could never mint must not reach the API').not.toContain('/api/prompts/Place%20Spotlight');
       } finally {
         await client.close();
       }

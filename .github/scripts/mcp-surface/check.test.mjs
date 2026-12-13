@@ -13,8 +13,10 @@ import {
   docsViolations,
   inspect,
   measuredBytes,
+  HINTS,
   parseBaseline,
   probeViolations,
+  requiredLineViolations,
   writesByName,
 } from './check.mjs';
 
@@ -32,7 +34,7 @@ function goodTool(overrides = {}) {
         persona: { type: 'string', description: 'The persona, by name or id.' },
       },
     },
-    annotations: { readOnlyHint: true, destructiveHint: false, title: 'Read personas' },
+    annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true, title: 'Read personas' },
     ...overrides,
   };
 }
@@ -59,7 +61,10 @@ describe('a surface that breaks the contract is refused', () => {
   });
 
   it('refuses hints that are not opposites', () => {
-    expectMentioning([goodTool({ annotations: { readOnlyHint: true, destructiveHint: true, title: 'x' } })], 'they must be opposites');
+    expectMentioning(
+      [goodTool({ annotations: { readOnlyHint: true, destructiveHint: true, idempotentHint: true, openWorldHint: true, title: 'x' } })],
+      'they must be opposites',
+    );
   });
 
   it('refuses a write tool whose name does not say it writes', () => {
@@ -74,13 +79,16 @@ describe('a surface that breaks the contract is refused', () => {
     const tool = goodTool({
       name: 'publish_video',
       description: `Publish. ${REQUIRED_FIELDS_HEADING} from_file (path).`,
-      annotations: { readOnlyHint: false, destructiveHint: true, title: 'Publish a video' },
+      annotations: { readOnlyHint: false, destructiveHint: true, idempotentHint: false, openWorldHint: true, title: 'Publish a video' },
     });
     assert.deepEqual(messages([tool]), []);
   });
 
   it('refuses a tool without a title', () => {
-    expectMentioning([goodTool({ annotations: { readOnlyHint: true, destructiveHint: false } })], 'has no annotations.title');
+    expectMentioning(
+      [goodTool({ annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: true } })],
+      'has no annotations.title',
+    );
   });
 
   it('refuses a description too short to teach anything', () => {
@@ -206,6 +214,49 @@ describe('the README is the copy of the surface a reader trusts', () => {
   it('reads the table in this repository and finds no drift', () => {
     const readme = readFileSync(join(ROOT, README_PATH), 'utf8');
     assert.ok(readme.includes('| Tool | Actions |'), `${README_PATH} still has the tools table`);
+  });
+});
+
+describe('every hint is stated, so nothing is discovered by trying', () => {
+  it('refuses a tool that leaves a hint out', () => {
+    const tool = goodTool();
+    tool.annotations = { readOnlyHint: true, destructiveHint: false, title: 'Read personas' };
+    const found = inspect([tool], {}).map((violation) => violation.message);
+    for (const hint of HINTS.filter((name) => !(name in tool.annotations))) {
+      assert.ok(found.some((message) => message.includes(hint)), `${hint} is required, got:\n${found.join('\n')}`);
+    }
+    assert.ok(found.some((message) => message.includes('idempotentHint')), found.join('\n'));
+  });
+
+  it('accepts a tool that states all four', () => {
+    const tool = goodTool();
+    tool.annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false, title: 'Read personas' };
+    assert.deepEqual(inspect([tool], {}), []);
+  });
+});
+
+describe('the required-fields line is checked against the manifest', () => {
+  const manifest = [{ name: 'personas', readOnly: false, actions: [{ name: 'create', fields: ['name', 'accounts'], required: ['name', 'accounts'] }, { name: 'update', fields: ['persona', 'name'], required: ['persona'] }] }];
+  const tool = (line) => goodTool({ name: 'personas', description: `Change personas. ${REQUIRED_FIELDS_HEADING} ${line}` });
+
+  it('accepts a line that names every required field', () => {
+    assert.deepEqual(requiredLineViolations([tool('create (name, accounts); update (persona)')], manifest), []);
+  });
+
+  it('refuses a line that hides a required field', () => {
+    const found = requiredLineViolations([tool('create (name); update (persona)')], manifest);
+    assert.ok(found.some((violation) => violation.message.includes('accounts')), JSON.stringify(found));
+  });
+
+  it('refuses a line that skips an action', () => {
+    const found = requiredLineViolations([tool('create (name, accounts)')], manifest);
+    assert.ok(found.some((violation) => violation.message.includes('does not mention update')), JSON.stringify(found));
+  });
+
+  it('accepts a condition the schema cannot express, as long as it names the fields', () => {
+    const conditional = [{ name: 'personas', readOnly: false, actions: [{ name: 'update', fields: ['persona', 'name'], required: ['persona'] }] }];
+    const two = goodTool({ name: 'personas', description: `Change. ${REQUIRED_FIELDS_HEADING} update (persona, and a name or a title)` });
+    assert.deepEqual(requiredLineViolations([two], conditional), []);
   });
 });
 

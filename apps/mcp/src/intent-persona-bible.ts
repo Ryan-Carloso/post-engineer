@@ -12,7 +12,7 @@ import {
   PersonaBibleSchema,
 } from './contracts/persona-bible.js';
 import { personaRefShape, withPersona } from './refs.js';
-import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
+import { READ_ONLY_LOCAL, DESTRUCTIVE_LOCAL_IDEMPOTENT, titled } from './tool-annotations.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const TEXT = `one text of at most ${PERSONA_BIBLE_TEXT_MAX_LENGTH} characters (line breaks allowed)`;
@@ -68,7 +68,7 @@ export function registerPersonaBibleTools(server: McpServer, client: PostEnginee
       BIBLE_READ_SPECS,
     ),
     BIBLE_READ_SPECS,
-    titled(READ_ONLY, 'Read the persona bible'),
+    titled(READ_ONLY_LOCAL, 'Read the persona bible'),
     {
       get: (args) => withPersona(client, args, (resolved) => handleGetBible(client, resolved)),
     },
@@ -83,7 +83,7 @@ export function registerPersonaBibleTools(server: McpServer, client: PostEnginee
       BIBLE_WRITE_SPECS,
     ),
     BIBLE_WRITE_SPECS,
-    titled(DESTRUCTIVE, 'Edit the persona bible'),
+    titled(DESTRUCTIVE_LOCAL_IDEMPOTENT, 'Replace the persona bible'),
     {
       set: (args) => withPersona(client, args, (resolved) => handleSetBible(client, resolved)),
     },

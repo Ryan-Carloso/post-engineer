@@ -34,6 +34,9 @@ export const MIN_DESCRIPTION_LENGTH = 60;
 /** The line every multi-action tool description ends with, listing the fields of each action. */
 export const REQUIRED_FIELDS_HEADING = 'Actions and their required fields:';
 
+/** Every hint a tool must state, so nothing about the call is left to be discovered by trying. */
+export const HINTS = ['readOnlyHint', 'destructiveHint', 'idempotentHint', 'openWorldHint'];
+
 export function writesByName(name, verbNamed = VERB_NAMED_WRITE_TOOLS) {
   return name.endsWith('_write') || verbNamed.includes(name);
 }
@@ -96,6 +99,11 @@ export function inspect(tools, baseline, options = {}) {
     if (typeof annotations.title !== 'string' || annotations.title.trim() === '') {
       add(tool.name, 'has no annotations.title: clients show the raw name instead of a sentence');
     }
+    for (const hint of HINTS) {
+      if (typeof annotations[hint] !== 'boolean') {
+        add(tool.name, `does not declare ${hint}: an agent cannot tell that property of the call without trying it`);
+      }
+    }
     if (description.length < minDescription) {
       add(tool.name, `description is ${description.length} characters (minimum ${minDescription}): say what the tool is for and when to call it`);
     }
@@ -125,14 +133,7 @@ export function inspect(tools, baseline, options = {}) {
 
     for (const [field, schema] of [...Object.entries(propertiesOf(tool)), ['(description)', { description }]]) {
       const text = schema?.description ?? '';
-      for (const match of text.matchAll(/([a-z][a-z0-9_]*) \(action: ([a-z][a-z0-9_]*)/g)) {
-        const [, target, action] = match;
-        if (!known.has(target)) {
-          add(tool.name, `${field} points at ${target}, which the server does not offer`);
-        } else if (!known.get(target).has(action)) {
-          add(tool.name, `${field} points at ${target} (action: ${action}), which ${target} does not offer (it offers ${[...known.get(target)].join(', ')})`);
-        }
-      }
+      for (const violation of pointerViolations(text, field, known)) add(tool.name, violation);
     }
   }
 
@@ -192,6 +193,77 @@ export function docsViolations(tools, readme) {
   return violations;
 }
 
+/** The action names a pointer lists: "a", "a or b", "a, b or c". */
+function actionsIn(listText) {
+  return listText
+    .split(/,|\bor\b|\band\b/g)
+    .map((part) => part.trim().replace(/`/g, ''))
+    .filter((part) => /^[a-z][a-z0-9_]*$/.test(part));
+}
+
+/**
+ * Every pointer in a description must land somewhere real, and must be written so it can be checked.
+ * A bare `<tool> <action>` reads the same but hides which action belongs to which tool: "scripts list,
+ * create or next" sent readers to actions scripts no longer had, and nothing caught it.
+ */
+export function pointerViolations(text, field, known) {
+  const violations = [];
+  for (const match of text.matchAll(/([a-z][a-z0-9_]*) \(action: ([^)]*)\)/g)) {
+    const [, target, list] = match;
+    const actions = actionsIn(list);
+    if (!known.has(target)) {
+      violations.push(`${field} points at ${target}, which the server does not offer`);
+      continue;
+    }
+    for (const action of actions) {
+      if (!known.get(target).has(action)) {
+        violations.push(`${field} points at ${target} (action: ${action}), which ${target} does not offer (it offers ${[...known.get(target)].join(', ')})`);
+      }
+    }
+  }
+  for (const [target, actions] of known) {
+    for (const action of actions) {
+      const bare = new RegExp(`\\b${target} ${action}\\b`);
+      if (bare.test(text)) {
+        violations.push(`${field} writes "${target} ${action}" as prose: write ${target} (action: ${action}) so the pointer can be checked`);
+      }
+    }
+  }
+  return violations;
+}
+
+/**
+ * The required-fields line is what a reader plans the call with. Compare it with the manifest the
+ * server builds its validation from, so a field the handler refuses can never be missing from it.
+ */
+export function requiredLineViolations(tools, manifest) {
+  const violations = [];
+  const byTool = new Map((manifest ?? []).map((tool) => [tool.name, tool]));
+  for (const tool of tools) {
+    const entry = byTool.get(tool.name);
+    if (entry === undefined || entry.actions.length < 2) continue;
+    const line = typeof tool.description === 'string' ? tool.description.split(REQUIRED_FIELDS_HEADING)[1] : undefined;
+    if (line === undefined) continue;
+    const stated = new Map();
+    for (const part of line.trim().replace(/\.$/, '').split(';')) {
+      const match = part.trim().match(/^([a-z][a-z0-9_]*) \((.*)\)$/);
+      if (match !== null) stated.set(match[1], match[2]);
+    }
+    for (const action of entry.actions) {
+      const text = stated.get(action.name);
+      if (text === undefined) {
+        violations.push({ tool: tool.name, message: `the required-fields line does not mention ${action.name}` });
+        continue;
+      }
+      const missing = action.required.filter((field) => !new RegExp(`\\b${field}\\b`).test(text));
+      if (missing.length > 0) {
+        violations.push({ tool: tool.name, message: `the required-fields line says ${action.name} (${text}) but the call needs ${missing.join(', ')}` });
+      }
+    }
+  }
+  return violations;
+}
+
 export function measuredBytes(tools) {
   const perTool = Object.fromEntries(tools.map((tool) => [tool.name, Buffer.byteLength(JSON.stringify(tool), 'utf8')]));
   const total = Buffer.byteLength(JSON.stringify({ tools }), 'utf8');
@@ -246,6 +318,7 @@ export async function run(root) {
     ...inspect(surface.tools, baseline),
     ...probeViolations(surface.probes, surface.unknownKey),
     ...docsViolations(surface.tools, docs),
+    ...requiredLineViolations(surface.tools, surface.manifest),
   ];
   return { violations, tools: surface.tools };
 }

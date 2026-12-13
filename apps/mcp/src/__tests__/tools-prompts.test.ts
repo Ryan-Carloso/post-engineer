@@ -171,9 +171,9 @@ describe('handleGetPrompt', () => {
     expect(requestedPaths()).toEqual(['/api/prompts/daily-news']);
   });
 
-  it('percent-encodes the slug in the path', async () => {
-    await handleGetPrompt(client(), { slug: 'a/b' });
-    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${BASE_URL}/api/prompts/a%2Fb`);
+  it('builds the path from the slug verbatim, which the slug pattern allows to be safe', async () => {
+    await handleGetPrompt(client(), { slug: 'daily-news' });
+    expect(fetchMock.mock.calls[0]?.[0]).toBe(`${BASE_URL}/api/prompts/daily-news`);
   });
 
   it('rejects an unknown slug with an explicit error naming the valid slugs', async () => {

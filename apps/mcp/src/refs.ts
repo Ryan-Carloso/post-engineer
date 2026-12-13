@@ -159,7 +159,7 @@ export function resolveAccountRef(client: PostEngineerClient, ref: string, provi
   return createRefResolvers(client).account(ref, provider);
 }
 
-export const PERSONA_REF = z.string().min(1, 'persona is required').describe('The persona, by name or id (personas list shows both).');
+export const PERSONA_REF = z.string().min(1, 'persona is required').describe('The persona, by name or id (personas (action: list) shows both).');
 
 export function personaRefShape<TShape extends Record<string, z.ZodType>>(shape: TShape): { persona: typeof PERSONA_REF } & Omit<TShape, 'personaId'> {
   const { personaId: _replaced, ...rest } = shape;

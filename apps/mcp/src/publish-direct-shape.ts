@@ -20,7 +20,7 @@ export const PublishAccountIdsSchema = z
 const ACCOUNTS = z
   .array(z.string().min(1))
   .min(1, 'Provide at least one account')
-  .describe('Target accounts, each a name or id from accounts (action: list). The network is read from each account, so one call can reach several networks.');
+  .describe('Target accounts, each a name or id from accounts (action: list). from_file and publish_upload publish on provider only, so every account here must be on it. publish_existing reaches every network of the accounts, so one call there can span networks.');
 
 /** What the caller sends: the persona and its accounts by name or id, like every other tool. */
 export const PublishVideoDirectShape = {

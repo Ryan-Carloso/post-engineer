@@ -18,11 +18,11 @@ import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export const GetPostShape = {
-  id: z
+  slotId: z
     .string()
-    .min(1, 'id is required')
+    .min(1, 'slotId is required')
     .describe(
-      'The slot id of the post (slotId from posts (action: list), or a slot id from publish_video (action: publish_existing)).',
+      'The slot id of the post: slotId from posts (action: list), or one from publish_video (action: publish_existing). Accepted under its old names id and postId.',
     ),
 };
 
@@ -48,7 +48,7 @@ export const GetPostMetricsShape = {
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  postId: metricsFilter.optional().describe('Only this post (a slot id from posts list or get): its rows, live count and coverage items. Omit for every post.'),
+  slotId: metricsFilter.optional().describe('Only this post (slotId from posts (action: list), or from posts (action: get)): its rows, live count and coverage items. Omit for every post.'),
   persona: personaRef,
   account: metricsFilter
     .optional()
@@ -150,7 +150,7 @@ export async function handleGetPost(
   client: PostEngineerClient,
   args: z.infer<typeof GetPostSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPost(client, args.id), 'getting post');
+  return handleLibraryCall(() => getPost(client, args.slotId), 'getting post');
 }
 
 export async function handleGetPostMetrics(
@@ -160,7 +160,7 @@ export async function handleGetPostMetrics(
   const query = await resolveMetricsQuery(client, GetPostMetricsSchema, args, 'getting post metrics');
   if (query.kind === 'response') return query.response;
   return handleLibraryCall(
-    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId, args.limit),
+    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.slotId, args.limit),
     'getting post metrics',
   );
 }

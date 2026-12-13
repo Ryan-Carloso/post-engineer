@@ -26,7 +26,7 @@ import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const SCRIPT_ID = z.string().min(1, 'id is required').describe('The script id (from scripts list, create or next).');
+const SCRIPT_ID = z.string().min(1, 'id is required').describe('The script id: scripts (action: list) shows it, and scripts_write (action: create or next) returns it.');
 const NOTE = z
   .string()
   .min(1)
@@ -55,7 +55,7 @@ export const CreateScriptShape = personaRefShape({
     .max(VIDEO_SCRIPT_BODY_MAX)
     .describe(`The whole script: scenes, narration and on-screen text, at most ${VIDEO_SCRIPT_BODY_MAX} characters.`),
   scene: SceneSchema.describe(
-    'How the persona appears in the video: outfit slots (top, bottom, one_piece, outerwear, footwear, accessories), style, pose, setting, lighting, framing. Same shape as persona_media render_prompt. Never describe the person (face, hair, body): that comes from the persona identity card.',
+    'How the persona appears in the video: outfit slots (top, bottom, one_piece, outerwear, footwear, accessories), style, pose, setting, lighting, framing. Same shape as persona_media (action: render_prompt). Never describe the person (face, hair, body): that comes from the persona identity card.',
   ),
   sources: z
     .array(SOURCE)
@@ -68,7 +68,7 @@ export const CreateScriptShape = personaRefShape({
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('The versionId of the prompt you followed to write this script (prompts get returns it). Lets the user compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+    .describe('The versionId of the prompt you followed to write this script (prompts (action: get) returns it). Lets the user compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
   noPrompt: z
     .boolean()
     .optional()
@@ -139,7 +139,7 @@ export const NEXT_SCRIPT_TAKEN =
   'You now own this script (status in_production). Make the video from hook, body and scene; imagePrompt (when not null) is the prompt for your image tool. When you publish the video, pass this script id as scriptId to publish_video (action: publish_existing) so the post links back to it. If it is the wrong script or you cannot make it, call scripts (action: release, id, note) so it goes back to the queue.';
 
 export const NO_SCRIPT_WAITING =
-  'No approved script is waiting. Nothing was taken. Ask the user to approve a draft (scripts list with status draft), then call next again.';
+  'No approved script is waiting. Nothing was taken. Ask the user to approve a draft (scripts (action: list) with status draft), then call next again.';
 
 export async function handleNextScript(
   client: PostEngineerClient,

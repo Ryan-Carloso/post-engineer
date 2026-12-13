@@ -25,7 +25,8 @@ export const NOT_PRODUCTION = /(^|\/)(__tests__|node_modules|dist|coverage)\/|\.
  */
 export const REGISTRATIONS = {
   registerTool: { name: 0, options: 1 },
-  registerActionTool: { name: 1, annotations: 4 },
+  tool: { name: 0, options: 1 },
+  registerActionTool: { name: 1, annotations: 4, plumbing: 'registerActionTool' },
 };
 
 const ANNOTATION_HINTS = [
@@ -64,7 +65,11 @@ function textOf(node, source) {
 
 export function readOnlyHintOf(node, source) {
   const text = textOf(node, source);
-  const found = ANNOTATION_HINTS.filter(([marker]) => new RegExp(`\\b${marker}\\b`).test(text));
+  // { ...READ_ONLY, readOnlyHint: false } hides the real value from any reader of the source
+  if (text.includes('...') && /\breadOnlyHint\b/.test(text)) {
+    return { readOnly: undefined, decided: false, reason: 'spread-and-override' };
+  }
+  const found = ANNOTATION_HINTS.filter(([marker]) => new RegExp(`\\b${marker}`).test(text));
   if (found.length === 1) return { readOnly: found[0][1], decided: true };
   if (found.length > 1) return { readOnly: undefined, decided: false };
   return { readOnly: undefined, decided: false };
@@ -79,15 +84,43 @@ function propertyValue(objectLiteral, name) {
   return undefined;
 }
 
+const TOOL_METHODS = new Set(['tool', 'registerTool', 'registerActionTool']);
+
+/** The name of the call, however it is written: `server.registerTool`, `server['registerTool']`, `server.tool`. */
+function calleeName(callee) {
+  if (ts.isPropertyAccessExpression(callee)) return callee.name.text;
+  if (ts.isIdentifier(callee)) return callee.text;
+  if (ts.isElementAccessExpression(callee) && ts.isStringLiteral(callee.argumentExpression)) {
+    return callee.argumentExpression.text;
+  }
+  return undefined;
+}
+
+/** Whether the file takes `registerActionTool` from the module that validates each action as strict. */
+function importsActionTool(sourceFile) {
+  for (const statement of sourceFile.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const specifier = statement.moduleSpecifier;
+    if (!ts.isStringLiteral(specifier) || !/action-tool(\.js)?$/.test(specifier.text)) continue;
+    const bindings = statement.importClause?.namedBindings;
+    if (bindings === undefined) continue;
+    if (ts.isNamedImports(bindings) && bindings.elements.some((element) => (element.propertyName ?? element.name).text === 'registerActionTool')) {
+      return true;
+    }
+  }
+  return false;
+}
+
 /** Reads one source file and returns the tool registrations it makes. */
 export function scanSource(file, source) {
   const text = readFileSync(file, 'utf8');
   const sourceFile = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const found = [];
+  const strictPlumbing = importsActionTool(sourceFile);
   const walk = (node) => {
     if (ts.isCallExpression(node)) {
       const callee = node.expression;
-      const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : ts.isIdentifier(callee) ? callee.text : undefined;
+      const name = calleeName(callee);
       const layout = name !== undefined && Object.hasOwn(REGISTRATIONS, name) ? REGISTRATIONS[name] : undefined;
       if (layout !== undefined) {
         const tool = literalName(node.arguments[layout.name]);
@@ -110,6 +143,7 @@ export function scanSource(file, source) {
               hasAnnotations: annotationNode !== undefined,
               readOnly: hint.readOnly,
               hintDecided: hint.decided,
+              hintReason: hint.reason,
               hasInputSchema: schemaNode !== undefined,
               inputSchema: typeof schemaNode?.getText === 'function' ? schemaNode.getText(sourceFile) : undefined,
             });
@@ -125,7 +159,9 @@ export function scanSource(file, source) {
             hasAnnotations: annotationNode !== undefined,
             readOnly: hint.readOnly,
             hintDecided: hint.decided,
+            hintReason: hint.reason,
             hasInputSchema: false,
+            strictPlumbing,
           });
         }
       }

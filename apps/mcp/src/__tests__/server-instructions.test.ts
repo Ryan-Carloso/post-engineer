@@ -175,16 +175,21 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(tools.get('personas')?.description).toContain('accounts_write (action: set_persona_publishing)');
   });
 
-  it('points persona_media at the photo pointer', async () => {
+  it('points persona_media at the write that sets the card, not at itself', async () => {
     const { tools } = await connect(transport);
-    expect(tools.get('persona_media')?.description).toContain(POINTER_IMAGES);
+    expect(tools.get('persona_media')?.description).toContain('personas_write (action: update) identityCard');
+    expect(tools.get('persona_media')?.description).not.toContain(POINTER_IMAGES);
+    expect(tools.get('personas')?.description).toContain(POINTER_IMAGES);
   });
 
-  it('points posts and schedules at the read vs change split', async () => {
+  it('routes posts, schedules and their writes at each other without naming itself', async () => {
     const { tools } = await connect(transport);
-    expect(tools.get('posts')?.description).toContain(POINTER_POSTS_SCHEDULES);
-    expect(tools.get('schedules')?.description).toContain(POINTER_POSTS_SCHEDULES);
-    expect(tools.get('schedules_write')?.description).toContain(POINTER_POSTS_SCHEDULES);
+    expect(tools.get('posts')?.description).toContain('use schedules');
+    expect(tools.get('schedules')?.description).toContain('schedules_write');
+    expect(tools.get('schedules_write')?.description).toContain('schedules (action: get_slot)');
+    for (const name of ['posts', 'schedules', 'schedules_write']) {
+      expect(tools.get(name)?.description, `${name} repeats the routing sentence about itself`).not.toContain(POINTER_POSTS_SCHEDULES);
+    }
   });
 
   it('only references tool actions that exist, in every tool description and every field description', async () => {

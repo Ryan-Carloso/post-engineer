@@ -20,10 +20,11 @@ import {
 import { createRefResolvers } from './refs.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
-const SlugField = z
+/** The one slug shape: a slug the server would never mint is refused at entry, not at the lookup. */
+export const SlugField = z
   .string()
   .max(USER_PROMPT_LIMITS.slug)
-  .regex(USER_PROMPT_SLUG_PATTERN)
+  .regex(USER_PROMPT_SLUG_PATTERN, 'A prompt slug is lowercase letters, digits and hyphens, up to 64 characters. prompts (action: list) shows the valid ones.')
   .describe('Prompt slug: lowercase letters, digits, hyphens.');
 
 const TitleField = z.string().min(1).max(USER_PROMPT_LIMITS.title).describe('A short title. The prompt slug is derived from it.');
@@ -54,7 +55,7 @@ const VersionField = z.number().int().min(1).max(PROMPT_VERSION_MAX);
 export const VersionsPromptShape = {
   slug: SlugField,
   version: VersionField.optional().describe(
-    'Version number: versions reads this version in full, restore makes it the current text. Leave it out to list the versions, newest first, with a short preview each.',
+    'Version number: versions reads this version in full. Leave it out to list the versions, newest first, with a short preview each.',
   ),
   limit: z
     .number()

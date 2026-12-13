@@ -23,7 +23,7 @@ export const CancelScheduleShape = {
     .string()
     .min(1, 'scheduleId is required')
     .describe(
-      'The ID of the schedule to cancel. Unpublished slots (ready) are removed. A post already publishing or published is not recalled.',
+      'The scheduleId to cancel, from schedules (action: list) or from the answer of publish_video (action: publish_existing, mode scheduled). Unpublished slots (ready) are removed. A post already publishing or published is not recalled.',
     ),
 };
 

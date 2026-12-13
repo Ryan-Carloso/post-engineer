@@ -22,6 +22,11 @@ export interface ActionOptions<TSpecs extends ActionSpecs> {
   unavailable?: readonly (keyof TSpecs)[];
   variants?: Partial<Record<keyof TSpecs, ActionShape>>;
   movedActions?: MovedActions;
+  /**
+   * Field names that mean the same thing on this tool, on top of FIELD_SYNONYMS. A tool whose ids
+   * have a name of their own declares it here, so the global list stays the pairs every tool shares.
+   */
+  synonyms?: readonly (readonly string[])[];
 }
 
 export interface ActionRouting {
@@ -34,6 +39,12 @@ export interface ActionRouting {
  * accepts every other name of the group, so an id read from a listing works everywhere.
  */
 export const FIELD_SYNONYMS: readonly (readonly string[])[] = [['persona', 'personaId'], ['accounts', 'accountIds']];
+
+/**
+ * The one id a published or scheduled post goes by. `slotId` is the name the surface advertises;
+ * `id` and `postId` are the names a caller may still hold from a listing or an older prompt.
+ */
+export const SLOT_ID_SYNONYMS: readonly (readonly string[])[] = [['slotId', 'id', 'postId']];
 
 export interface SurfaceAction {
   name: string;
@@ -174,8 +185,15 @@ function fieldsLine(action: string, spec: ActionShape): string {
   return `Fields of ${action}: ${clauses.length === 0 ? 'none' : clauses.join('; ')}.`;
 }
 
-export function actionDescription(base: string, specs: ActionSpecs): string {
+/**
+ * The line that tells a reader what each action needs. A field can be optional on its own and still
+ * be required by a rule no single field can express ("a title or a first comment"); `requirements`
+ * states that case, so the line says what the call really needs instead of what the schema alone knows.
+ */
+export function actionDescription(base: string, specs: ActionSpecs, requirements: Readonly<Record<string, string>> = {}): string {
   const lines = Object.entries(specs).map(([action, spec]) => {
+    const stated = requirements[action];
+    if (stated !== undefined) return `${action} (${stated})`;
     const required = requiredFields(spec);
     return required.length === 0 ? `${action} (no required fields)` : `${action} (${required.join(', ')})`;
   });
@@ -187,8 +205,8 @@ function errorResponse(message: string): McpToolResponse {
 }
 
 /** The field an action takes under another name, or undefined when the key is not a synonym of one of its fields. */
-function synonymOf(key: string, spec: ActionShape): string | undefined {
-  for (const group of FIELD_SYNONYMS) {
+function synonymOf(key: string, spec: ActionShape, groups: readonly (readonly string[])[]): string | undefined {
+  for (const group of groups) {
     if (!group.includes(key)) continue;
     const canonical = group.find((name) => name in spec);
     if (canonical !== undefined && canonical !== key) return canonical;
@@ -230,6 +248,15 @@ export function byAction<TSpecs extends ActionSpecs>(
   if (missing.length > 0 || extra.length > 0) {
     throw new Error(`${tool}: handlers and specs differ (missing handlers: ${missing.join(', ') || 'none'}; handlers without a spec: ${extra.join(', ') || 'none'})`);
   }
+  const groups = [...FIELD_SYNONYMS, ...(options.synonyms ?? [])];
+  for (const [name, spec] of Object.entries(specs)) {
+    for (const group of groups) {
+      const declaredNames = group.filter((field) => field in spec);
+      if (declaredNames.length > 1) {
+        throw new Error(`${tool} · ${name}: declares ${declaredNames.join(' and ')}, which are two names for one field; keep one and let the other be an alias`);
+      }
+    }
+  }
   const schemas = new Map(declared.map((action) => [action, z.object(specs[action]).strict()]));
   const handlerOf = new Map<string, (args: never) => Promise<McpToolResponse>>(
     declared.map((action) => [action, handlers[action as keyof TSpecs] as (args: never) => Promise<McpToolResponse>]),
@@ -252,7 +279,7 @@ export function byAction<TSpecs extends ActionSpecs>(
     const spec = specs[action];
     const fields: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(rest)) {
-      const canonical = synonymOf(key, spec);
+      const canonical = synonymOf(key, spec, groups);
       if (canonical === undefined) fields[key] = value;
       else if (!(canonical in rest)) fields[canonical] = value;
     }
