@@ -5,7 +5,7 @@ participating you agree to the [Code of Conduct](CODE_OF_CONDUCT.md).
 
 ## Getting started
 
-Local development needs Node.js 20 or newer, pnpm 10, and Docker. From a
+Local development needs Node.js 22 or newer, pnpm 10, and Docker. From a
 fresh checkout:
 
 ```bash

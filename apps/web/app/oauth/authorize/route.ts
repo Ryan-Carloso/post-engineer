@@ -7,6 +7,7 @@ import { REDIRECT_URI_NOT_ALLOWED } from '@/lib/oauth/redirect-uri';
 import { getOAuthKeys } from '@/lib/oauth/keys';
 import { mintConsentRequest } from '@/lib/oauth/tokens';
 import { getIssuer } from '@/lib/oauth/config';
+import { logger } from '@/lib/logger';
 
 export async function GET(request: Request): Promise<NextResponse> {
   const limited = await applyRateLimit(request, RATE_LIMITS.oauthAuthorize);
@@ -16,6 +17,10 @@ export async function GET(request: Request): Promise<NextResponse> {
   const validation = await parseAuthorizeRequest(url, service);
 
   if (!validation.ok) {
+    logger.warn('[oauth/authorize] rejected', {
+      error: validation.error,
+      reason: validation.description,
+    });
     if (validation.redirectUri) {
       const target = buildErrorRedirect(
         validation.redirectUri,

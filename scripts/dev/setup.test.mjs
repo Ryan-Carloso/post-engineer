@@ -71,6 +71,7 @@ const EXAMPLE_KEYS = [
   'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_ENDPOINT',
   'TOKEN_ENCRYPTION_KEY', 'NEXT_PUBLIC_APP_URL', 'MCP_RESOURCE',
+  'MUSE_CHALLENGE_TOKEN', 'OPENAI_APPS_CHALLENGE',
   'SELF_HOSTED', 'NEXT_PUBLIC_AUTH_RELAY_URL',
   'SCHEDULER_ENABLED',
   'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI', 'LINKEDIN_REDIRECT_URI_LOCAL',
@@ -300,19 +301,19 @@ describe('prerequisites', () => {
   it('names every missing tool', () => {
     assert.throws(
       () => assertPrerequisites({ nodeVersion: '18.19.0', pnpmVersion: '9.0.0', dockerOk: false, dockerError: 'Cannot connect' }),
-      (error) => error.message.includes('Node.js 20') && error.message.includes('18.19.0')
+      (error) => error.message.includes('Node.js 22') && error.message.includes('18.19.0')
         && error.message.includes('pnpm 10') && error.message.includes('9.0.0')
         && error.message.includes('Docker is required') && error.message.includes('Cannot connect'),
     );
   });
 
-  it('accepts a v-prefixed Node 20 and pnpm 10 when Docker answers', () => {
-    assert.doesNotThrow(() => assertPrerequisites({ nodeVersion: 'v20.10.0', pnpmVersion: '10.22.0', dockerOk: true }));
+  it('accepts a v-prefixed Node 22 and pnpm 10 when Docker answers', () => {
+    assert.doesNotThrow(() => assertPrerequisites({ nodeVersion: 'v22.10.0', pnpmVersion: '10.22.0', dockerOk: true }));
   });
 
   it('reports a missing pnpm binary', () => {
     assert.throws(
-      () => assertPrerequisites({ nodeVersion: '20.10.0', pnpmVersion: null, dockerOk: true }),
+      () => assertPrerequisites({ nodeVersion: '22.10.0', pnpmVersion: null, dockerOk: true }),
       /pnpm was not found/,
     );
   });
@@ -572,7 +573,7 @@ describe('runSetup', () => {
         throw new Error(file);
       },
       writePrivateFile,
-      loadPrereqs: async () => ({ nodeVersion: '20.10.0', pnpmVersion: '10.22.0', dockerOk: true }),
+      loadPrereqs: async () => ({ nodeVersion: '22.10.0', pnpmVersion: '10.22.0', dockerOk: true }),
       containerState: async () => 'missing',
       sleep: async () => {},
       s3Fetch: async () => ({ ok: true, status: 200 }),
@@ -658,7 +659,7 @@ describe('runSetup', () => {
           loadPrereqs: async () => ({ nodeVersion: '18.0.0', pnpmVersion: '10.22.0', dockerOk: true }),
           run: async () => { throw new Error('should not run'); },
         }),
-        /Node.js 20/,
+        /Node.js 22/
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

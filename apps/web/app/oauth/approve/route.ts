@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { getOAuthKeys } from '@/lib/oauth/keys';
-import { verifyConsentRequest, mintAuthorizationCode } from '@/lib/oauth/tokens';
+import { encodeAuthorizationCode, verifyConsentRequest, mintAuthorizationCode } from '@/lib/oauth/tokens';
 import { clientRedirectUrl, REDIRECT_URI_NOT_ALLOWED } from '@/lib/oauth/redirect-uri';
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -86,5 +86,5 @@ export async function POST(request: Request): Promise<NextResponse> {
     resource: claims.resource,
     codeChallenge: claims.codeChallenge,
   });
-  return redirectToClient(claims.redirectUri, { code, state: claims.state });
+  return redirectToClient(claims.redirectUri, { code: encodeAuthorizationCode(code), state: claims.state });
 }

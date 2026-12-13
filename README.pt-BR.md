@@ -71,7 +71,7 @@ cd post-engineer
 pnpm install && pnpm dev:setup && pnpm dev:web
 ```
 
-Essa é a instalação local inteira: Node 20+, pnpm 10 e Docker. `pnpm dev:setup`
+Essa é a instalação local inteira: Node 22+, pnpm 10 e Docker. `pnpm dev:setup`
 sobe um Supabase e um armazenamento S3 (SeaweedFS) locais, grava `apps/web/.env` e cria um usuário de
 teste. O painel fica em http://localhost:3434.
 
