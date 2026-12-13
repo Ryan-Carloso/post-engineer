@@ -70,6 +70,7 @@ async function rotateRefreshToken(
 }
 
 function invalidGrant(description: string): NextResponse {
+  logger.warn('[oauth/token] rejected', { reason: description });
   return NextResponse.json(
     { error: 'invalid_grant', error_description: description },
     { status: 400 },
