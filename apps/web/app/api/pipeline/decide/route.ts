@@ -70,6 +70,13 @@ async function postHandler(request: Request): Promise<NextResponse> {
     }
     comment = parsed.data;
   }
+  if (body.decision === 'reject' && comment === null) {
+    return apiErrorResponse(400, 'comment is required when rejecting at a gate.', {
+      route: ROUTE,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'comment',
+    });
+  }
   return decideForOwner(auth.userId, body.itemId, body.decision, nodeId, comment, new Date().toISOString(), ROUTE);
 }
 

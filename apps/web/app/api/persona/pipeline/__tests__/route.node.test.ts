@@ -542,6 +542,16 @@ describe('decide', () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
+  it('refuses a rejection without a comment before reaching the database', async () => {
+    const { rpc } = setup();
+    const response = await decide(
+      jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, nodeId: 'approve', decision: 'reject' }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ field: 'comment', code: 'VALIDATION_FAILED' });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it('refuses an empty comment before reaching the database', async () => {
     const { rpc } = setup();
     const response = await decide(
