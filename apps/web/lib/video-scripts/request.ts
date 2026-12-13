@@ -38,14 +38,13 @@ export async function authenticateScriptCaller(
   if (limited) return { ok: false, response: limited };
   const scoped = isScopedApiKey(auth);
   const browserSession = auth.isApiKey !== true && auth.isOAuth !== true;
-  const yoloKey = auth.isApiKey === true && auth.approvalMode === 'yolo';
   return {
     ok: true,
     caller: {
       userId: auth.userId,
       personaIds: scoped ? auth.personaIds.filter((id) => UUID.test(id)) : null,
       scoped,
-      canApprove: browserSession || yoloKey,
+      canApprove: browserSession,
       keyAuth: { isApiKey: auth.isApiKey, keyId: auth.keyId, personaIds: auth.personaIds },
     },
   };

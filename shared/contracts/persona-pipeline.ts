@@ -1,7 +1,16 @@
 import { z } from 'zod';
 import { defineEndpoint } from './endpoint.js';
 
-export const PIPELINE_NODE_TYPES = ['ideas', 'script', 'generate', 'review', 'edit', 'human_approval', 'schedule'] as const;
+export const PIPELINE_NODE_TYPES = [
+  'ideas',
+  'script',
+  'generate',
+  'review',
+  'edit',
+  'custom',
+  'human_approval',
+  'schedule',
+] as const;
 const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
 export const PIPELINE_DEFAULT_MAX_LOOPS = 3;
@@ -11,9 +20,14 @@ const PIPELINE_MAX_NODES = 24;
 const PIPELINE_MAX_EDGES = 48;
 const PIPELINE_BOT_ROLE_MAX = 40;
 const PIPELINE_TOOL_MAX = 40;
-export const PIPELINE_OUTPUT_MAX = 20000;
-export const PIPELINE_REJECT_COMMENT_MAX = 1000;
+const PIPELINE_LABEL_MAX = 60;
+const PIPELINE_INSTRUCTIONS_MAX = 2000;
+const PIPELINE_ROUTINE_COUNT_MAX = 100;
+const ROUTINE_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+const PIPELINE_OUTPUT_MAX = 20000;
+const PIPELINE_REJECT_COMMENT_MAX = 1000;
 export const PIPELINE_GRAPH_MAX_BYTES = 65536;
+export const PIPELINE_BODY_MAX_BYTES = 262144;
 
 export type PipelineNodeType = (typeof PIPELINE_NODE_TYPES)[number];
 export type PipelineItemStatus = (typeof PIPELINE_ITEM_STATUSES)[number];
@@ -26,9 +40,10 @@ export type PipelineGraphIssue =
   | 'unbounded_cycle'
   | 'parallel_branch'
   | 'reject_target'
-  | 'unreachable';
+  | 'unreachable'
+  | 'custom_label';
 
-const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
+export const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
 function plainText(min: number, max: number) {
   return z
@@ -47,7 +62,21 @@ function plainText(min: number, max: number) {
 
 const nodeId = z.string().regex(NODE_ID, 'must be a short id');
 
+const PIPELINE_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
+export const PIPELINE_DEFAULT_SLUG = 'default';
+export const PipelineSlugSchema = z.string().regex(PIPELINE_SLUG, 'must be a short slug');
+export type PipelineDecision = 'approve' | 'reject';
+
 const finiteCoordinate = z.number().finite().min(-20000).max(20000);
+
+const PipelineRoutineSchema = z.discriminatedUnion('kind', [
+  z.strictObject({ kind: z.literal('queue') }),
+  z.strictObject({
+    kind: z.literal('daily'),
+    at: z.string().regex(ROUTINE_TIME, 'must be HH:MM'),
+    count: z.number().int().min(1).max(PIPELINE_ROUTINE_COUNT_MAX).optional(),
+  }),
+]);
 
 const PipelineNodeConfigSchema = z.strictObject({
   botRole: plainText(1, PIPELINE_BOT_ROLE_MAX),
@@ -56,6 +85,9 @@ const PipelineNodeConfigSchema = z.strictObject({
   captions: z.boolean(),
   rejectTargetId: nodeId.optional(),
   maxLoops: z.number().int().min(1).max(20).optional(),
+  label: plainText(1, PIPELINE_LABEL_MAX).optional(),
+  instructions: plainText(0, PIPELINE_INSTRUCTIONS_MAX).optional(),
+  routine: PipelineRoutineSchema.optional(),
 });
 
 export const PipelineNodeSchema = z.strictObject({
@@ -77,11 +109,37 @@ const PersonaPipelineGraphSchema = z.strictObject({
   edges: z.array(PipelineEdgeSchema).max(PIPELINE_MAX_EDGES),
 });
 
-export const PipelineOutputSchema = z.strictObject({
-  text: plainText(1, PIPELINE_OUTPUT_MAX),
+const PIPELINE_LINK_MAX = 2048;
+const PIPELINE_ITEMS_MAX = 10;
+const PIPELINE_MEDIA_KINDS = ['video', 'image', 'audio'] as const;
+
+const pipelineLink = z
+  .string()
+  .max(PIPELINE_LINK_MAX)
+  .refine((value) => value.startsWith('https://') || value.startsWith('http://'), { message: 'must be a link' });
+
+const PipelineMediaSchema = z.strictObject({
+  url: pipelineLink,
+  kind: z.enum(PIPELINE_MEDIA_KINDS),
 });
 
+export const PipelinePayloadSchema = z
+  .strictObject({
+    text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
+    links: z.array(pipelineLink).min(1).max(PIPELINE_ITEMS_MAX).optional(),
+    media: z.array(PipelineMediaSchema).min(1).max(PIPELINE_ITEMS_MAX).optional(),
+  })
+  .refine((value) => value.text !== undefined || value.links !== undefined || value.media !== undefined, {
+    message: 'needs text, a link or media',
+  });
+
+export const PipelinePayloadListSchema = z.array(PipelinePayloadSchema).min(1).max(PIPELINE_ITEMS_MAX);
+
+export type PipelinePayload = z.infer<typeof PipelinePayloadSchema>;
+
 export const PipelineRejectCommentSchema = plainText(1, PIPELINE_REJECT_COMMENT_MAX);
+
+export const PipelineNameSchema = plainText(1, PIPELINE_LABEL_MAX);
 
 type PipelineNodeConfig = z.infer<typeof PipelineNodeConfigSchema>;
 export type PipelineNode = z.infer<typeof PipelineNodeSchema>;
@@ -193,6 +251,7 @@ function structuralIssue(graph: PersonaPipelineGraph): PipelineGraphIssue | null
   const nodeIds = graph.nodes.map((node) => node.id);
   if (new Set(nodeIds).size !== nodeIds.length) return 'invalid';
   if (new Set(graph.edges.map((edge) => edge.id)).size !== graph.edges.length) return 'invalid';
+  if (graph.nodes.some((node) => node.type === 'custom' && node.config.label === undefined)) return 'custom_label';
   const known = new Set(nodeIds);
   for (const edge of graph.edges) {
     if (!known.has(edge.source) || !known.has(edge.target) || edge.source === edge.target) return 'dangling_edge';
@@ -315,10 +374,13 @@ export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
 const PipelineItemSchema = z.object({
   id: z.string().uuid(),
   personaId: z.string().uuid(),
+  pipelineId: z.string().uuid(),
+  parentItemId: z.string().uuid().nullable(),
   pipelineVersion: z.number().int(),
   nodeId: z.string(),
   status: z.enum(PIPELINE_ITEM_STATUSES),
   claimExpiresAt: z.string().nullable(),
+  claimToken: z.string().uuid().nullable(),
   loopCount: z.number().int(),
   rejectComments: z.array(z.unknown()),
   output: z.unknown().nullable(),
@@ -327,16 +389,29 @@ const PipelineItemSchema = z.object({
 
 const nodeCounts = z.object({ ready: z.number().int().nonnegative(), claimed: z.number().int().nonnegative() });
 
+const pipelineQueue = z.object({
+  ready: z.number().int().nonnegative(),
+  claimed: z.number().int().nonnegative(),
+  oldestReadyAt: z.string().nullable(),
+});
+
 export const GetPersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
+  pipeline: PipelineSlugSchema,
+  name: z.string(),
+  isDefault: z.boolean(),
   version: z.number().int().nullable(),
   nodes: z.array(PipelineNodeSchema),
   edges: z.array(PipelineEdgeSchema),
   counts: z.record(z.string(), nodeCounts),
+  queue: pipelineQueue,
 });
 
 export const SavePersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
+  pipeline: PipelineSlugSchema,
+  name: z.string(),
+  isDefault: z.boolean(),
   version: z.number().int(),
   nodes: z.array(PipelineNodeSchema),
   edges: z.array(PipelineEdgeSchema),
@@ -350,6 +425,7 @@ const PipelineItemResponseSchema = z.object({
 export const getPersonaPipeline = defineEndpoint({
   method: 'GET',
   path: '/api/persona/pipeline',
+  query: z.strictObject({ personaId: z.string().uuid(), pipeline: PipelineSlugSchema.optional() }),
   response: GetPersonaPipelineResponseSchema,
 });
 
@@ -358,6 +434,9 @@ export const savePersonaPipeline = defineEndpoint({
   path: '/api/persona/pipeline',
   body: z.strictObject({
     personaId: z.string().uuid(),
+    pipeline: PipelineSlugSchema.optional(),
+    name: PipelineNameSchema.optional(),
+    isDefault: z.boolean().optional(),
     nodes: z.array(PipelineNodeSchema),
     edges: z.array(PipelineEdgeSchema),
   }),
@@ -367,27 +446,35 @@ export const savePersonaPipeline = defineEndpoint({
 export const enqueuePipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/items',
-  body: z.strictObject({ personaId: z.string().uuid(), text: plainText(1, PIPELINE_OUTPUT_MAX).optional() }),
+  body: z
+    .strictObject({
+      personaId: z.string().uuid(),
+      pipeline: PipelineSlugSchema.optional(),
+      item: PipelinePayloadSchema.optional(),
+      text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
+    })
+    .refine((value) => value.item === undefined || value.text === undefined, { message: 'send item or text, not both' }),
   response: PipelineItemResponseSchema,
 });
 
 export const claimPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/claim',
-  body: z.strictObject({ personaId: z.string().uuid(), nodeId: nodeId }),
+  body: z.strictObject({ personaId: z.string().uuid(), nodeId: nodeId, pipeline: PipelineSlugSchema.optional() }),
   response: PipelineItemResponseSchema,
 });
 
 export const submitPipelineItem = defineEndpoint({
   method: 'POST',
   path: '/api/pipeline/submit',
-  body: z.strictObject({ itemId: z.string().uuid(), text: plainText(1, PIPELINE_OUTPUT_MAX) }),
+  body: z
+    .strictObject({
+      itemId: z.string().uuid(),
+      claimToken: z.string().uuid(),
+      items: PipelinePayloadListSchema.optional(),
+      text: plainText(1, PIPELINE_OUTPUT_MAX).optional(),
+    })
+    .refine((value) => (value.items === undefined) !== (value.text === undefined), { message: 'send items or text, not both' }),
   response: PipelineItemResponseSchema,
 });
 
-export const rejectPipelineItem = defineEndpoint({
-  method: 'POST',
-  path: '/api/pipeline/reject',
-  body: z.strictObject({ itemId: z.string().uuid(), comment: PipelineRejectCommentSchema }),
-  response: PipelineItemResponseSchema,
-});

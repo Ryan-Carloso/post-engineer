@@ -20,7 +20,7 @@ import {
   type VideoUploadContentType,
 } from '@/lib/contracts/videos';
 import { IMAGE_PROVIDERS, isImageProvider } from '@/lib/contracts/providers';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 
 export { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload-store';
 export { MAX_PERSONA_PHOTO_BYTES, MAX_VIDEO_UPLOAD_BYTES, type UploadContentType, type VideoUploadContentType };
@@ -82,7 +82,7 @@ export interface VideoUploadStore {
     limit: number,
     onlyId?: string,
   ): Promise<Array<Pick<VideoUploadRow, 'id' | 'storage_path'>>>;
-  listLiveSlotTimes(uploadIds: readonly string[]): Promise<Map<string, string>>;
+  listLiveUploadIds(uploadIds: readonly string[]): Promise<Set<string>>;
 }
 
 export interface StoredUploadFacts {
@@ -237,10 +237,8 @@ async function discardObject(storage: VideoUploadStorage, path: string): Promise
   }
 }
 
-async function keepScheduledUpload(store: VideoUploadStore, id: string, slotAt: string, now: Date): Promise<void> {
-  const base = Math.max(Date.parse(slotAt), now.getTime());
-  const expiresAt = new Date(base + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString();
-  await store.updateUpload(id, 'ready', { expires_at: expiresAt });
+async function holdLiveUpload(store: VideoUploadStore, id: string, now: Date): Promise<void> {
+  await store.updateUpload(id, 'ready', { expires_at: uploadHoldUntil(now) });
 }
 
 export type UploadExpiryResult = 'removed' | 'kept' | 'failed';
@@ -249,11 +247,11 @@ async function expireListedUpload(
   store: VideoUploadStore,
   storage: VideoUploadStorage,
   row: Pick<VideoUploadRow, 'id' | 'storage_path'>,
-  slotAt: string | undefined,
+  live: boolean,
   now: Date,
 ): Promise<UploadExpiryResult> {
-  if (slotAt !== undefined) {
-    await keepScheduledUpload(store, row.id, slotAt, now);
+  if (live) {
+    await holdLiveUpload(store, row.id, now);
     return 'kept';
   }
   try {
@@ -272,10 +270,10 @@ async function expireListedUploads(
   expired: ReadonlyArray<Pick<VideoUploadRow, 'id' | 'storage_path'>>,
   now: Date,
 ): Promise<UploadExpiryResult[]> {
-  const liveSlotTimes = await store.listLiveSlotTimes(expired.map((row) => row.id));
+  const liveUploads = await store.listLiveUploadIds(expired.map((row) => row.id));
   const results: UploadExpiryResult[] = [];
   for (const row of expired) {
-    results.push(await expireListedUpload(store, storage, row, liveSlotTimes.get(row.id), now));
+    results.push(await expireListedUpload(store, storage, row, liveUploads.has(row.id), now));
   }
   return results;
 }

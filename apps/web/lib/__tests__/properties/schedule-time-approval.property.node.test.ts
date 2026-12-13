@@ -1,10 +1,9 @@
 import * as fc from 'fast-check';
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 
 import { APPROVAL_SLOT_GRACE_MS, awaitingSlots, isSlotExpired } from '@/lib/approval-queue';
 import { orderReviewSlots, reviewSecondsLeft } from '@/lib/approval-review';
 import { nextUtcMonthStart } from '@/lib/beta-limits';
-import { createMcpVersionGate } from '@/lib/mcp-version-gate';
 import { previewOf } from '@/lib/prompt-version-history';
 import { PROMPT_VERSION_PREVIEW_LENGTH } from '@/lib/contracts/prompts';
 import {
@@ -21,7 +20,6 @@ import { distributeSlots } from '@/lib/schedule/slot-distribution';
 import { SCHEDULE_MAX_AHEAD_DAYS, SCHEDULE_MIN_ADVANCE_HOURS, validateScheduleWindow } from '@/lib/schedule-window';
 import { isUuid, resolveSlotUuid } from '@/lib/schedule-slot-id';
 import { hasExplicitOffset, parseZonedDateTime } from '@/lib/timezone';
-import { createWarnOnce } from '@/lib/warn-once';
 import { diffText } from '@/lib/text-diff';
 
 const RUNS = 40;
@@ -334,41 +332,5 @@ describe('a word diff rebuilds both sides', () => {
       }),
       { numRuns: RUNS },
     );
-  });
-});
-
-describe('a version mismatch warns once per pair per window', () => {
-  it('answers 426 for every other version and stays quiet for the required one', () => {
-    vi.stubEnv('REQUIRED_MCP_VERSION', '2.3.4');
-    try {
-      let now = 1_000;
-      const gate = createMcpVersionGate({ now: () => now });
-      fc.assert(
-        fc.property(
-          fc.integer({ min: 0, max: 9 }),
-          fc.integer({ min: 0, max: 9 }),
-          fc.integer({ min: 0, max: 9 }),
-          (major, minor, patch) => {
-            const version = `${major}.${minor}.${patch}`;
-            const response = gate(new Request('https://example.com/api/mcp', { headers: { 'x-mcp-version': version } }));
-            if (version === '2.3.4') expect(response).toBeNull();
-            else expect(response?.status).toBe(426);
-          },
-        ),
-        { numRuns: RUNS },
-      );
-      expect(gate(new Request('https://example.com/api/mcp'))).toBeNull();
-      expect(gate(new Request('https://example.com/api/mcp', { headers: { 'x-mcp-version': 'nope' } }))?.status).toBe(426);
-      const warn = createWarnOnce({ windowMs: 1_000, maxKeys: 2, now: () => now });
-      expect(warn('old 2.3.4')).toBe(true);
-      expect(warn('old 2.3.4')).toBe(false);
-      now += 1_000;
-      expect(warn('old 2.3.4')).toBe(true);
-      expect(warn('other 2.3.4')).toBe(true);
-      expect(warn('third 2.3.4')).toBe(true);
-      expect(warn('old 2.3.4')).toBe(true);
-    } finally {
-      vi.unstubAllEnvs();
-    }
   });
 });

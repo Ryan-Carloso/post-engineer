@@ -20,6 +20,6 @@ export const mcpToolDescEn = {
   toolDescPrompts: 'Read prompts and the versions saved for them',
   toolDescPromptsWrite: 'Write prompts: create, change, delete, restore a version and link personas',
   toolDescPublishVideo: 'Upload a finished video or image and publish it now or schedule it',
-  toolDescPipelinePosts: 'Pipeline posts: what is queued for a persona',
-  toolDescPipelinePostsWrite: 'Move a pipeline post: create, update the status, enqueue, claim, submit and reject',
+  toolDescPipelinePosts: 'The persona pipeline queue: what waits at each node',
+  toolDescPipelinePostsWrite: 'Put work on the queue and hand it in: enqueue, claim and submit',
 } as const;

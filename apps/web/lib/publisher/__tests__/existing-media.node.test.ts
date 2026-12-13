@@ -4,13 +4,7 @@ vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
 import { logger } from '@/lib/logger';
-import {
-  claimedUploadCleanup,
-  cleanupExistingMedia,
-  expiredSlotCleanup,
-  imageCleanup,
-  resolveExistingMedia,
-} from '@/lib/publisher/existing-media';
+import { imageCleanup, resolveExistingMedia } from '@/lib/publisher/existing-media';
 import { StorageNotFoundError } from '@/lib/publisher/store-types';
 import { VideoUploadError } from '@/lib/videos/signed-upload';
 import { NOW, SLOT_ID, UPLOAD_ID, USER_ID, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
@@ -35,92 +29,6 @@ describe('imageCleanup', () => {
     expect(imageCleanup(makeSlot({ mediaKind: 'image', mediaRef: null }))).toBeNull();
     expect(imageCleanup(makeSlot({ mediaKind: 'image', mediaRef: IMAGE_REF, userId: null }))).toBeNull();
     expect(imageCleanup(makeSlot({ mediaKind: 'upload', mediaRef: IMAGE_REF }))).toBeNull();
-  });
-});
-
-describe('claimedUploadCleanup', () => {
-  const claimedAt = '2026-11-27T11:00:00+00:00';
-
-  it('returns the bytes the slot own claim holds, comparing instants', async () => {
-    const store = makeStore({
-      getVideoUpload: vi.fn(async () => readyUpload({ status: 'consumed', consumed_at: '2026-11-27T11:00:00.000Z' })),
-    });
-    const slot = makeSlot({ mediaClaimedAt: claimedAt });
-    expect(await claimedUploadCleanup(store, slot, true)).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
-  });
-
-  it('returns null on a first attempt, for an unclaimed row, a foreign claim or a missing path', async () => {
-    const consumed = readyUpload({ status: 'consumed', consumed_at: '2026-11-27T11:00:00.000Z' });
-    const slot = makeSlot({ mediaClaimedAt: claimedAt });
-    expect(await claimedUploadCleanup(makeStore(), slot, false)).toBeNull();
-    expect(await claimedUploadCleanup(makeStore({ getVideoUpload: vi.fn(async () => readyUpload()) }), slot, true)).toBeNull();
-    expect(
-      await claimedUploadCleanup(makeStore({ getVideoUpload: vi.fn(async () => ({ ...consumed, consumed_at: '2026-11-27T10:00:00.000Z' })) }), slot, true),
-    ).toBeNull();
-    expect(await claimedUploadCleanup(makeStore({ getVideoUpload: vi.fn(async () => ({ ...consumed, storage_path: null })) }), slot, true)).toBeNull();
-    expect(await claimedUploadCleanup(makeStore({ getVideoUpload: vi.fn(async () => null) }), slot, true)).toBeNull();
-    expect(await claimedUploadCleanup(makeStore({ getVideoUpload: vi.fn(async () => consumed) }), makeSlot({ mediaClaimedAt: null }), true)).toBeNull();
-  });
-
-  it('returns null and logs when the store read fails', async () => {
-    const store = makeStore({
-      getVideoUpload: vi.fn(async () => {
-        throw new Error('db down');
-      }),
-    });
-    expect(await claimedUploadCleanup(store, makeSlot(), true)).toBeNull();
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] claimed-upload lookup failed, leaving the bytes in place', {
-      slotId: SLOT_ID,
-      reason: 'db down',
-    });
-  });
-});
-
-describe('expiredSlotCleanup', () => {
-  const expired = { id: SLOT_ID, userId: USER_ID, mediaKind: 'upload', mediaRef: UPLOAD_ID };
-
-  it('cleans an image from the uploads bucket', async () => {
-    expect(await expiredSlotCleanup(makeStore(), { ...expired, mediaKind: 'image', mediaRef: IMAGE_REF })).toEqual({
-      bucket: 'uploads',
-      path: IMAGE_REF,
-    });
-  });
-
-  it('cleans the upload owned by the slot owner', async () => {
-    expect(await expiredSlotCleanup(makeStore(), expired)).toEqual({ bucket: 'videos', path: `${USER_ID}/${UPLOAD_ID}.mp4` });
-  });
-
-  it('keeps an upload owned by another user, one without a path or without a media ref', async () => {
-    expect(await expiredSlotCleanup(makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ user_id: 'other' })) }), expired)).toBeNull();
-    expect(await expiredSlotCleanup(makeStore({ getVideoUpload: vi.fn(async () => readyUpload({ storage_path: null })) }), expired)).toBeNull();
-    expect(await expiredSlotCleanup(makeStore({ getVideoUpload: vi.fn(async () => null) }), expired)).toBeNull();
-    expect(await expiredSlotCleanup(makeStore(), { ...expired, mediaRef: null })).toBeNull();
-    expect(await expiredSlotCleanup(makeStore(), { ...expired, mediaKind: null })).toBeNull();
-  });
-
-  it('survives an upload lookup failure without cleanup', async () => {
-    const store = makeStore({
-      getVideoUpload: vi.fn(async () => {
-        throw new Error('db down');
-      }),
-    });
-    expect(await expiredSlotCleanup(store, expired)).toBeNull();
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] expired slot upload lookup failed', { slotId: SLOT_ID, reason: 'db down' });
-  });
-});
-
-describe('cleanupExistingMedia', () => {
-  it('removes the object, does nothing without a cleanup and warns when removal fails', async () => {
-    const store = makeStore();
-    await cleanupExistingMedia(store, SLOT_ID, null);
-    expect(store.removeStorageObject).not.toHaveBeenCalled();
-    await cleanupExistingMedia(store, SLOT_ID, { bucket: 'videos', path: 'a/b.mp4' });
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', 'a/b.mp4');
-    expect(logger.warn).not.toHaveBeenCalled();
-
-    const failing = makeStore({ removeStorageObject: vi.fn(async () => false) });
-    await cleanupExistingMedia(failing, SLOT_ID, { bucket: 'videos', path: 'a/b.mp4' });
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] stored media could not be removed', { slotId: SLOT_ID, bucket: 'videos' });
   });
 });
 

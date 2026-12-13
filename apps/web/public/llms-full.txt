@@ -6,8 +6,7 @@
 > brand or character. Post Engineer does not generate media: bring the file
 > from your own tool. Publishing is free during the closed beta; request access on Discord.
 > Post Engineer is open source under the Apache-2.0 license
-> (https://github.com/Ryan-Carloso/post-engineer): self-host it on your own
-> VPS or use the hosted platform.
+> (https://github.com/Ryan-Carloso/post-engineer).
 
 ## Platform
 
@@ -181,13 +180,9 @@ GET    /api/scripts/{id}                                      read a video scrip
 POST   /api/scripts/{id}/review                               approve or reject a video script
 POST   /api/scripts/{id}/release                              give an in-production script back
 POST   /api/scripts/claim                                     take the next approved video script
-GET    /api/pipeline/posts                                    list pipeline posts
-POST   /api/pipeline/posts                                    create a pipeline post
-PATCH  /api/pipeline/posts/{id}                               move a pipeline post to the next stage
 POST   /api/pipeline/items                                    enqueue an item on the pipeline start node
 POST   /api/pipeline/claim                                    claim the next pipeline item at a node
 POST   /api/pipeline/submit                                   submit a claimed pipeline item
-POST   /api/pipeline/reject                                   reject a claimed pipeline item with a comment
 GET    /api/experiments                                       compare prompts per account (optional ?window=24h|7d|28d, ?personaId=<uuid>)
 GET    /api/prompts                                           list recipe prompts
 GET    /api/prompts/{slug}                                    get recipe prompt
@@ -229,12 +224,6 @@ The same API key works everywhere.
   returns 401.
 - MCP Registry: io.github.Ryan-Carloso/post-engineer (npm post-engineer-mcp),
   configured with POST_ENGINEER_API_KEY.
-
-================================================================================
-SELF-HOSTING
-================================================================================
-
-See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 === END api-documentation.txt ===
 
 ## MCP tools
@@ -254,7 +243,7 @@ See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
 - `prompts` — The prompt library: list and read prompts, and create, update, delete and restore your own, with version history. The owner links a prompt to personas that use it; a public prompt never shows who uses it. Actions: `list`, `get`, `create`, `update`, `delete`, `versions`, `restore`, `personas`, `link_personas`.
 - `tool_config` — Read and save the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`, `save`.
-- `pipeline_posts` — Pipeline posts and the persona queue: the site stores one post per persona, and an agent enqueues, claims, submits or rejects items on that persona's pipeline graph. A missing persona permission returns 403 and the post stays where it is. Actions: `create`, `list`, `update_status`, `enqueue`, `claim`, `submit`, `reject`.
+- `pipeline_posts` — The persona pipeline queue: an agent enqueues, claims and submits items on that persona's pipeline graph; a human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`, `queue`.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs` (GitHub PRs become posts), `/full-setup` (full setup becomes posts).
 
 ## More

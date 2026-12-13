@@ -2,9 +2,6 @@
   "apps/mcp/src/__tests__/client.test.ts": {
     "sonarjs/parameterized-tests": 1
   },
-  "apps/mcp/src/__tests__/deploy-surface.test.ts": {
-    "sonarjs/super-linear-regex": 1
-  },
   "apps/mcp/src/__tests__/experiments-description-sync.test.ts": {
     "sonarjs/super-linear-regex": 1
   },
@@ -100,9 +97,6 @@
   },
   "apps/web/app/(main)/posts/new/post-composer.tsx": {
     "sonarjs/no-nested-conditional": 7
-  },
-  "apps/web/app/(main)/posts/pipeline-board.tsx": {
-    "sonarjs/no-nested-conditional": 1
   },
   "apps/web/app/(main)/posts/review/review-card.tsx": {
     "sonarjs/no-nested-conditional": 1
@@ -201,9 +195,6 @@
   },
   "apps/web/lib/__tests__/persona-identity-card-v2.test.ts": {
     "sonarjs/no-nested-conditional": 1
-  },
-  "apps/web/lib/__tests__/pipeline-posts.test.ts": {
-    "sonarjs/no-nested-conditional": 2
   },
   "apps/web/lib/__tests__/posthog-server.node.test.ts": {
     "sonarjs/super-linear-regex": 1

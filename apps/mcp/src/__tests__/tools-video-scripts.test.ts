@@ -152,10 +152,10 @@ describe('scripts tool handlers', () => {
     expect(request.mock.calls[0]?.[0]).toBe('/api/scripts?status=draft');
   });
 
-  it('review sends the decision and the note', async () => {
-    const request = vi.fn().mockResolvedValue({ success: true, script: { ...SCRIPT, status: 'approved' } });
-    await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'approve' });
-    expect(request.mock.calls[0]?.[1]).toMatchObject({ body: JSON.stringify({ decision: 'approve' }) });
+  it('review sends the rejection and the note', async () => {
+    const request = vi.fn().mockResolvedValue({ success: true, script: { ...SCRIPT, status: 'rejected' } });
+    await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'reject', note: 'too long' });
+    expect(request.mock.calls[0]?.[1]).toMatchObject({ body: JSON.stringify({ decision: 'reject', note: 'too long' }) });
   });
 
   it('next tells the agent it owns the script and how to give it back', async () => {
@@ -175,11 +175,11 @@ describe('scripts tool handlers', () => {
     expect(response.isError).toBeUndefined();
   });
 
-  it('review surfaces the owner-only approval refusal as an error', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.'));
-    const response = await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'approve' });
+  it('review surfaces a server refusal as an error', async () => {
+    const request = vi.fn().mockRejectedValue(new Error('The script is approved, so this change is not allowed.'));
+    const response = await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'reject', note: 'too long' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Only the owner approves scripts');
+    expect(textOf(response)).toContain('The script is approved');
   });
 
   it('release surfaces a state conflict as an error', async () => {

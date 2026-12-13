@@ -9,7 +9,7 @@ const RECIPE_LINES = [
 ];
 
 export const ROUTING_LIFECYCLE =
-  'Where each job lives: publish_video uploads media (create_upload, complete_upload) and publishes it now or schedules it (publish_existing); schedules lists the slots and reads one (get_slot); schedules_write changes a slot (cancel, update_slot_title, delete_slot, retry_slot); posts reads a post\'s status, links and publish results, scheduled or published; insights measures published posts; experiments compares prompts. Publishing needs an active account: while the account has no active access window (request access on Discord), publish_video fails with BETA_ACCESS_REQUIRED and the message names the Discord invite; reading stays allowed.';
+  'Where each job lives: publish_video uploads media (create_upload, complete_upload) and publishes it now or schedules it (publish_existing); schedules lists the slots and reads one (get_slot); schedules_write changes a slot (cancel, retitle, delete a slot, retry, replace media); posts reads a post\'s status, links and publish results, scheduled or published; insights measures published posts; experiments compares prompts. Publishing needs an active account: the first 30 accounts are admitted at signup, and while the account has no active access window (seats taken, revoked or ended), publish_video and schedules creation fail with BETA_ACCESS_REQUIRED and the message names the Discord invite; reading stays allowed.';
 
 export const POINTER_PERSONA_ACCOUNTS =
   'To rebind the accounts a persona publishes to, use accounts_write (action: set_persona_publishing); personas (action: get) only shows them.';
@@ -24,7 +24,7 @@ export const POINTER_HISTORY =
   'posts (action: list) lists posts with their publish status.';
 
 export const POINTER_PIPELINE =
-  'Pipeline posts are content an agent made elsewhere: pipeline_posts_write (action: create) starts one, pipeline_posts_write (action: update_status) moves it, pipeline_posts (action: list) reads it. The persona pipeline graph is read with personas (action: get_pipeline) and replaced with personas_write (action: set_pipeline). pipeline_posts_write (action: enqueue) puts an item on the start node, pipeline_posts_write (action: claim) takes the next item at a node, pipeline_posts_write (action: submit) moves it forward and pipeline_posts_write (action: reject) sends it back with a comment. This server never generates media. A missing persona permission returns 403 and the post stays where it is.';
+  'The persona pipeline graph is read with personas (action: get_pipeline) and replaced with personas_write (action: set_pipeline); a persona can hold several named pipelines, so pass `pipeline` when it has more than one. pipeline_posts_write (action: enqueue) puts an item on the start node, pipeline_posts_write (action: claim) takes the next item at a node, pipeline_posts_write (action: submit) moves it forward or fans it out into several items on the next step with the claimToken from claim, and pipeline_posts (action: queue) shows what waits on a pipeline (ready and claimed totals plus the oldest ready timestamp) without claiming it. An item carries text, links and media references. This server never generates media. A missing persona permission returns 403 and the post stays where it is.';
 
 const ROUTING_POINTERS = [POINTER_PERSONA_ACCOUNTS, POINTER_IMAGES, POINTER_POSTS_SCHEDULES, POINTER_HISTORY, POINTER_PIPELINE];
 

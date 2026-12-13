@@ -23,7 +23,6 @@ import {
   generateTokenKey,
   parseEnvFile,
   quoteEnv,
-  readMcpVersion,
   renderLocalEnv,
   runSetup,
   writePrivateFile,
@@ -71,8 +70,9 @@ const EXAMPLE_KEYS = [
   'INSTAGRAM_CLIENT_ID', 'INSTAGRAM_CLIENT_SECRET', 'INSTAGRAM_REDIRECT_URI', 'INSTAGRAM_REDIRECT_URI_LOCAL',
   'NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY', 'SUPABASE_SERVICE_ROLE_KEY',
   'R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_ENDPOINT',
-  'TOKEN_ENCRYPTION_KEY', 'NEXT_PUBLIC_APP_URL', 'MCP_RESOURCE', 'REQUIRED_MCP_VERSION',
-  'SELF_HOSTED', 'NEXT_PUBLIC_PASSWORD_LOGIN', 'NEXT_PUBLIC_AUTH_RELAY_URL',
+  'TOKEN_ENCRYPTION_KEY', 'NEXT_PUBLIC_APP_URL', 'MCP_RESOURCE',
+  'MUSE_CHALLENGE_TOKEN', 'OPENAI_APPS_CHALLENGE',
+  'SELF_HOSTED', 'NEXT_PUBLIC_AUTH_RELAY_URL',
   'SCHEDULER_ENABLED',
   'LINKEDIN_CLIENT_ID', 'LINKEDIN_CLIENT_SECRET', 'LINKEDIN_REDIRECT_URI', 'LINKEDIN_REDIRECT_URI_LOCAL',
   'THREADS_CLIENT_ID', 'THREADS_CLIENT_SECRET', 'THREADS_REDIRECT_URI', 'THREADS_REDIRECT_URI_LOCAL',
@@ -301,19 +301,19 @@ describe('prerequisites', () => {
   it('names every missing tool', () => {
     assert.throws(
       () => assertPrerequisites({ nodeVersion: '18.19.0', pnpmVersion: '9.0.0', dockerOk: false, dockerError: 'Cannot connect' }),
-      (error) => error.message.includes('Node.js 20') && error.message.includes('18.19.0')
+      (error) => error.message.includes('Node.js 22') && error.message.includes('18.19.0')
         && error.message.includes('pnpm 10') && error.message.includes('9.0.0')
         && error.message.includes('Docker is required') && error.message.includes('Cannot connect'),
     );
   });
 
-  it('accepts a v-prefixed Node 20 and pnpm 10 when Docker answers', () => {
-    assert.doesNotThrow(() => assertPrerequisites({ nodeVersion: 'v20.10.0', pnpmVersion: '10.22.0', dockerOk: true }));
+  it('accepts a v-prefixed Node 22 and pnpm 10 when Docker answers', () => {
+    assert.doesNotThrow(() => assertPrerequisites({ nodeVersion: 'v22.10.0', pnpmVersion: '10.22.0', dockerOk: true }));
   });
 
   it('reports a missing pnpm binary', () => {
     assert.throws(
-      () => assertPrerequisites({ nodeVersion: '20.10.0', pnpmVersion: null, dockerOk: true }),
+      () => assertPrerequisites({ nodeVersion: '22.10.0', pnpmVersion: null, dockerOk: true }),
       /pnpm was not found/,
     );
   });
@@ -341,14 +341,11 @@ describe('env file', () => {
       serviceRoleKey: 'service-key',
       tokenKey,
       pem,
-      mcpVersion: '1.52.0',
     });
     const values = parseEnvFile(rendered);
     assert.equal(values.NEXT_PUBLIC_APP_URL, 'http://localhost:3434');
     assert.equal(values.MCP_RESOURCE, 'http://localhost:3434/mcp');
-    assert.equal(values.REQUIRED_MCP_VERSION, '1.52.0');
     assert.equal(values.SELF_HOSTED, 'true');
-    assert.equal(values.NEXT_PUBLIC_PASSWORD_LOGIN, 'true');
     assert.equal(values.R2_ENDPOINT, 'http://127.0.0.1:9000');
     assert.equal(values.R2_ACCOUNT_ID, 'local');
     assert.equal(values.R2_ACCESS_KEY_ID, S3_ACCESS_KEY);
@@ -380,21 +377,15 @@ describe('env file', () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-
-  it('reads the MCP package version', () => {
-    const version = readMcpVersion(readFileSync(path.join(root, 'apps/mcp/package.json'), 'utf8'));
-    assert.match(version, /^\d+\.\d+\.\d+$/);
-    assert.throws(() => readMcpVersion('{"version":"latest"}'), /MAJOR.MINOR.PATCH/);
-  });
 });
 
-describe('self-hosted SQL and local storage', () => {
+describe('local entitlement SQL and local storage', () => {
   it('applies SQL only through the local database container', async () => {
     const calls = [];
     const applied = await applySelfHostedSql({
       exists: () => true,
       readText: () => 'select 1;\n',
-      sqlPath: '/repo/supabase/self-hosted.sql',
+      sqlPath: '/repo/supabase/local-entitlement.sql',
       projectId: 'post-engineer-e2e',
       run: async (cmd, args, options) => {
         calls.push({ cmd, args, input: options.input });
@@ -569,21 +560,20 @@ describe('runSetup', () => {
       configPath: '/repo/apps/web/cypress/supabase/config.toml',
       cypressDir: '/repo/apps/web/cypress',
       envPath,
-      sqlPath: '/repo/supabase/self-hosted.sql',
-      mcpPackagePath: '/repo/apps/mcp/package.json',
+      sqlPath: '/repo/supabase/local-entitlement.sql',
       exists: (file) => {
         if (file === envPath) return envText !== null || statExists(envPath);
-        return file.endsWith('self-hosted.sql') && sql !== null;
+        return file.endsWith('local-entitlement.sql') && sql !== null;
       },
       readFile: (file) => {
         if (file === envPath) return readFileSync(envPath, 'utf8');
         if (file.endsWith('config.toml')) return CONFIG;
-        if (file.endsWith('self-hosted.sql')) return sql ?? '';
+        if (file.endsWith('local-entitlement.sql')) return sql ?? '';
         if (file.endsWith('package.json')) return '{"version":"1.52.0"}\n';
         throw new Error(file);
       },
       writePrivateFile,
-      loadPrereqs: async () => ({ nodeVersion: '20.10.0', pnpmVersion: '10.22.0', dockerOk: true }),
+      loadPrereqs: async () => ({ nodeVersion: '22.10.0', pnpmVersion: '10.22.0', dockerOk: true }),
       containerState: async () => 'missing',
       sleep: async () => {},
       s3Fetch: async () => ({ ok: true, status: 200 }),
@@ -614,13 +604,12 @@ describe('runSetup', () => {
       assert.equal(result.ok, true);
       assert.match(result.message, new RegExp(`Local email: ${DEV_USER_EMAIL}`));
       assert.match(result.message, new RegExp(`Local password: ${DEV_USER_PASSWORD}`));
-      assert.match(result.message, /Applied supabase\/self-hosted.sql/);
+      assert.match(result.message, /Applied supabase\/local-entitlement.sql/);
       assert.equal(statSync(base.envPath).mode & 0o777, 0o600);
       const values = parseEnvFile(readFileSync(base.envPath, 'utf8'));
       assert.equal(values.NEXT_PUBLIC_SUPABASE_URL, 'http://127.0.0.1:54321');
       assert.equal(values.SUPABASE_SERVICE_ROLE_KEY, 'service-key');
       assert.equal(values.SELF_HOSTED, 'true');
-      assert.equal(values.REQUIRED_MCP_VERSION, '1.52.0');
       assert.equal(fetches[0], 'http://127.0.0.1:54321/auth/v1/admin/users');
       assert.equal(runner.calls.some((call) => commandKind(call.args) === 'push'), true);
       const before = readFileSync(base.envPath);
@@ -670,7 +659,7 @@ describe('runSetup', () => {
           loadPrereqs: async () => ({ nodeVersion: '18.0.0', pnpmVersion: '10.22.0', dockerOk: true }),
           run: async () => { throw new Error('should not run'); },
         }),
-        /Node.js 20/,
+        /Node.js 22/
       );
     } finally {
       rmSync(dir, { recursive: true, force: true });

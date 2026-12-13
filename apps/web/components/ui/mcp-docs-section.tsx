@@ -49,8 +49,8 @@ const MCP_TOOL_CARDS: McpToolCard[] = [
   { id: 'experiments', actions: ['results'], descKey: 'apiKeys.toolDescExperiments', Icon: ComposeIcon },
   { id: 'prompts', actions: ['list', 'get', 'versions', 'personas'], descKey: 'apiKeys.toolDescPrompts', Icon: GlobeIcon },
   { id: 'prompts_write', actions: ['create', 'update', 'delete', 'restore', 'link_personas'], descKey: 'apiKeys.toolDescPromptsWrite', Icon: GlobeIcon },
-  { id: 'pipeline_posts', actions: ['list'], descKey: 'apiKeys.toolDescPipelinePosts', Icon: ComposeIcon },
-  { id: 'pipeline_posts_write', actions: ['create', 'update_status', 'enqueue', 'claim', 'submit', 'reject'], descKey: 'apiKeys.toolDescPipelinePostsWrite', Icon: ComposeIcon },
+  { id: 'pipeline_posts', actions: ['queue'], descKey: 'apiKeys.toolDescPipelinePosts', Icon: ComposeIcon },
+  { id: 'pipeline_posts_write', actions: ['enqueue', 'claim', 'submit'], descKey: 'apiKeys.toolDescPipelinePostsWrite', Icon: ComposeIcon },
 ];
 
 export default function McpDocsSection({ onPromptCopied }: { onPromptCopied?: () => void }): ReactNode {

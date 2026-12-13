@@ -69,11 +69,10 @@ export default function ApiKeysTable({
   const personaNames = new Map(personas.map((persona) => [persona.id, persona.name]));
 
   const scopeLabel = (key: ApiKeyItem): string => {
-    const access = key.approvalMode === 'yolo' ? t('apiKeys.accessAutomatic') : t('apiKeys.accessManual');
-    if (key.personaIds === null || key.personaIds === undefined) return `${t('apiKeys.scopeAll')} · ${access}`;
-    if (key.personaIds.length === 0) return `${t('apiKeys.scopeNone')} · ${access}`;
+    if (key.personaIds === null || key.personaIds === undefined) return t('apiKeys.scopeAll');
+    if (key.personaIds.length === 0) return t('apiKeys.scopeNone');
     const names = key.personaIds.flatMap((id) => personaNames.get(id) ?? []);
-    return `${t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') })} · ${access}`;
+    return t('apiKeys.scopeSome', { count: key.personaIds.length, names: names.join(', ') });
   };
   const lastUsedLabel = (key: ApiKeyItem): string =>
     key.lastUsedAt ? new Date(key.lastUsedAt).toLocaleDateString() : t('apiKeys.neverUsed');

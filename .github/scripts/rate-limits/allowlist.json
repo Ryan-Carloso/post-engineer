@@ -1,5 +1,6 @@
 [
   {"file":"apps/web/app/.well-known/openai-apps-challenge/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static directory challenge token read from one environment variable; no database call and the app portal must fetch it."},
+  {"file":"apps/web/app/.well-known/muse-challenge/[token]/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static directory challenge token compared against one environment variable; no database call and the Muse portal must fetch it."},
   {"file":"apps/web/app/.well-known/jwks.json/route.ts","method":"GET","kind":"oauth-discovery","reason":"Serves the public signing keys from memory; MCP clients fetch it to verify tokens and it touches no database."},
   {"file":"apps/web/app/.well-known/oauth-authorization-server/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static RFC 8414 metadata built from config; no database call."},
   {"file":"apps/web/app/.well-known/oauth-protected-resource/route.ts","method":"GET","kind":"oauth-discovery","reason":"Static RFC 9728 metadata built from config; no database call."},

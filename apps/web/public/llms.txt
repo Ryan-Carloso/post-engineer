@@ -6,8 +6,7 @@
 > brand or character. Post Engineer does not generate media: bring the file
 > from your own tool. Publishing is free during the closed beta; request access on Discord.
 > Post Engineer is open source under the Apache-2.0 license
-> (https://github.com/Ryan-Carloso/post-engineer): self-host it on your own
-> VPS or use the hosted platform.
+> (https://github.com/Ryan-Carloso/post-engineer).
 
 ## Platform
 
@@ -71,8 +70,9 @@
   approved one.
 - Tool configuration: `tool_config` (`get`, `save`) — the saved search tool and licensed stock
   sources; keys are stored encrypted and only presence + last 4 are ever returned.
-- Pipeline: `pipeline_posts` (`create`, `list`, `update_status`): the site stores a post per
-  persona and the agent moves it through prompt, script approval, video approval and scheduling.
-  A missing persona permission returns 403 and the post stays where it is.
+- Pipeline: `pipeline_posts` (`enqueue`, `claim`, `submit`, `queue`): the agent puts a payload on
+  the persona pipeline, takes the next item at a node and hands the finished work back. The graph
+  (steps, gates and the queue) is the persona's own pipeline. A missing persona permission returns
+  403 and nothing moves.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs`
   (GitHub PRs become posts), `/full-setup` (full setup becomes posts).

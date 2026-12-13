@@ -39,8 +39,8 @@ const ACTIONS: Record<string, string[]> = {
   prompts: ['list', 'get', 'versions', 'personas'],
   prompts_write: ['create', 'update', 'delete', 'restore', 'link_personas'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
-  pipeline_posts: ['list'],
-  pipeline_posts_write: ['create', 'update_status', 'enqueue', 'claim', 'submit', 'reject'],
+  pipeline_posts: ['queue'],
+  pipeline_posts_write: ['enqueue', 'claim', 'submit'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 

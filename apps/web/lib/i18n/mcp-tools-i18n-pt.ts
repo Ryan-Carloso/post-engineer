@@ -20,6 +20,6 @@ export const mcpToolDescPt = {
   toolDescPrompts: 'Leia prompts e as versões salvas deles',
   toolDescPromptsWrite: 'Escreva prompts: crie, altere, apague, restaure uma versão e vincule personas',
   toolDescPublishVideo: 'Envie um vídeo ou imagem pronto e publique agora ou agende',
-  toolDescPipelinePosts: 'Posts do pipeline: o que está na fila de uma persona',
-  toolDescPipelinePostsWrite: 'Mova um post do pipeline: crie, mude o status, enfileire, reivindique, entregue e rejeite',
+  toolDescPipelinePosts: 'A fila do pipeline da persona: o que espera em cada etapa',
+  toolDescPipelinePostsWrite: 'Coloque trabalho na fila e entregue: enfileirar, reivindicar e submeter',
 } as const;

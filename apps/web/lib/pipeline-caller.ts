@@ -1,19 +1,26 @@
-import { storedPersonaIds, type ApprovalMode } from '@/lib/api-keys';
-import type { PipelineCaller, PipelineResult } from '@/lib/pipeline-posts';
+import { storedPersonaIds } from '@/lib/api-keys';
+
+export interface PipelineCaller {
+  userId: string;
+  isApiKey: boolean;
+  keyId: string | null;
+  personaIds: string[] | null;
+}
+
+type PipelineResult<T> = { ok: true; value: T } | { ok: false; failure: { status: number; error: string } };
 
 export interface PipelineAuth {
   userId: string;
   isApiKey?: boolean;
   keyId?: string;
   personaIds?: string[] | null;
-  approvalMode?: ApprovalMode;
 }
 
 export function pipelineCaller(auth: PipelineAuth): PipelineResult<PipelineCaller> {
   if (auth.isApiKey !== true) {
     return {
       ok: true,
-      value: { userId: auth.userId, isApiKey: false, keyId: null, personaIds: null, approvalMode: 'yolo' },
+      value: { userId: auth.userId, isApiKey: false, keyId: null, personaIds: null },
     };
   }
   const keyId = typeof auth.keyId === 'string' ? auth.keyId : null;
@@ -27,7 +34,6 @@ export function pipelineCaller(auth: PipelineAuth): PipelineResult<PipelineCalle
       isApiKey: true,
       keyId,
       personaIds: storedPersonaIds(auth.personaIds),
-      approvalMode: auth.approvalMode ?? 'approval',
     },
   };
 }

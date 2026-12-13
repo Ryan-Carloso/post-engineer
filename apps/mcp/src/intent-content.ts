@@ -4,7 +4,7 @@ import type { PostEngineerClient } from './client.js';
 import { personaRefShape, withAccountIds, withOptionalPersona, withPersona } from './refs.js';
 import { CompleteVideoUploadShape, CreateVideoUploadShape, PublishUploadedVideoShape } from './publish-uploaded-shape.js';
 import { PublishExistingRemoteShape, PublishExistingShape } from './publish-existing-shape.js';
-import { IMAGE_PROVIDERS } from './contracts/providers.js';
+import { FIRST_COMMENT_PROVIDERS, IMAGE_PROVIDERS } from './contracts/providers.js';
 import { handlePublishExisting } from './tools-publish-existing.js';
 import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { PublishVideoDirectShape, handlePublishVideoDirect } from './tools.js';
@@ -24,14 +24,14 @@ const PUBLISH_SPECS = {
 function publishDescription(remote: boolean): string {
   const nowOrScheduled = remote ? 'publish_upload' : 'from_file and publish_upload';
   return (
-    `Publish media you made elsewhere. Every publish action takes persona (a name or id). accounts (names or ids from accounts (action: list)) is required when the video comes from a local file or a direct upload, and optional on publish_existing, which falls back to the persona's bound accounts; every account must be bound to the persona. A firstComment is required on comment networks (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram). ` +
+    `Publish media you made elsewhere. Every publish action takes persona (a name or id). accounts (names or ids from accounts (action: list)) is required when the video comes from a local file or a direct upload, and optional on publish_existing, which falls back to the persona's bound accounts; every account must be bound to the persona. A firstComment is required when a target account is on a network that posts one (${FIRST_COMMENT_PROVIDERS.join(', ')}). ` +
     (remote ? '' : 'from_file: a local video (.mp4 or .mov) is uploaded straight to storage and queued to publish now. ') +
     `create_upload → complete_upload → publish_upload: a signed upload, video or JPEG/PNG (PUT straight to storage, never via this server; expires in 15 min), queued to publish now; publishing consumes it. ` +
     `${nowOrScheduled} answer at once with a slotId due now: nothing is live yet, so poll posts (action: get, slotId) until it is published or failed, and read the per-account results and links there. ` +
     'publish_upload is only for an upload this agent just completed with create_upload; publish_existing is for any upload that already existed, and it is the only one that schedules or reaches several networks in one call. ' +
     `publish_existing: a completed upload (uploadId)${remote ? '' : ' or a local image (imagePath)'}, with an optional thumbnailUploadId (a JPEG/PNG upload) as the YouTube custom thumbnail, to every network of its accounts in one call (images: ${IMAGE_PROVIDERS.join('/')} only; YouTube and the other networks take video), with mode asap (now) or scheduled (once, at publishAt; scheduled posts accept a promptVersionId for experiments). ` +
     'YouTube needs title, description, tags and privacyStatus; Rumble and Fanvue title and description; the other networks a caption (publish_existing uses description). ' +
-    'Publishing needs an active access window: while the account has none (request access on Discord), the call fails with BETA_ACCESS_REQUIRED and names the Discord invite. ' +
+    'Publishing needs an active account: the first 30 accounts are admitted at signup, and while the account has no active access window (seats taken, revoked or ended), the call fails with BETA_ACCESS_REQUIRED and names the Discord invite. ' +
     'publish_existing compares the title and description with the same persona\'s recent posts: a near copy still publishes, and the result carries a NEAR_DUPLICATE_COPY warning naming the similar post, so vary the next posts. ' +
     'The publish_existing answer carries the idempotencyKey that was used: retry a timed-out call with that key and the original result is replayed instead of publishing again. ' +
     `${nowOrScheduled} take no key, so a timed-out call is not safe to retry blindly: check posts (action: list) before publishing again. ` +

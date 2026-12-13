@@ -46,11 +46,11 @@ describe('schema after the persona-scope migration', () => {
     expect(snapshot.tables.api_key_persona_permissions).toBeUndefined();
   });
 
-  it('keeps the key scope and the approval mode', () => {
+  it('keeps the key scope and no publishing mode', () => {
     const keys = snapshot.tables.user_api_keys as { columns: { name: string }[] };
-    expect(keys.columns.map((column) => column.name)).toEqual(
-      expect.arrayContaining(['persona_ids', 'approval_mode']),
-    );
+    const columns = keys.columns.map((column) => column.name);
+    expect(columns).toEqual(expect.arrayContaining(['persona_ids']));
+    expect(columns).not.toContain('approval_mode');
   });
 
   it('is listed in the supabase README', () => {

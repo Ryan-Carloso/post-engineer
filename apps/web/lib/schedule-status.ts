@@ -12,7 +12,6 @@ export interface ScheduledSlot {
   scheduleId: string;
   slotAt: string;
   status: ScheduledPostStatus;
-  pipelineStatus?: string | null;
   title: string | null;
   description?: string | null;
   media?: SlotMedia | null;
@@ -27,7 +26,6 @@ export interface SlotRow {
   schedule_id: string;
   slot_at: string;
   status: ScheduledPostStatus;
-  pipeline_status?: string | null;
   title: string | null;
   description?: string | null;
   media?: SlotMedia | null;
@@ -51,7 +49,6 @@ export function mapSlot(row: SlotRow): ScheduledSlot {
     scheduleId: row.schedule_id,
     slotAt: row.slot_at,
     status: row.status,
-    pipelineStatus: row.pipeline_status ?? null,
     title: row.title,
     description: row.description ?? null,
     media: narrowSlotMedia(row.media),

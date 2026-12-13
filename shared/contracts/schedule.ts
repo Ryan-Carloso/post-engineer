@@ -119,7 +119,6 @@ const StatusSlotSchema = z.object({
   id: z.string(),
   slot_at: z.string(),
   status: z.enum(SLOT_STATUSES),
-  pipeline_status: z.string().nullable().optional(),
   title: z.string().nullable(),
   description: z.string().nullable().optional(),
   error: z.string().nullable(),

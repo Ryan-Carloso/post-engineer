@@ -3,7 +3,7 @@
 Next.js 15 app (TypeScript, strict mode): the Post Engineer dashboard and all
 API routes (`app/**/route.ts`). Owns authentication (Supabase), personas,
 scheduling, OAuth for social accounts (YouTube, Instagram, LinkedIn, Threads, Facebook Pages, Bluesky, 3Speak) and manual-token connect (Rumble, Telegram),
-publish access (closed beta), API keys, and the MCP OAuth server.
+publish access (beta seats), API keys, and the MCP OAuth server.
 Personas own a bible (voice/values, MCP `persona_bible`) and a video pipeline
 graph (bot roles, per-node queue, human approval; MCP `pipeline_posts`) — the
 public copy for both comes from `shared/contracts/public-features.ts` (see the

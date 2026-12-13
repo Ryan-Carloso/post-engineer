@@ -52,6 +52,7 @@ export function addPipelineNode(
       tool: '',
       claimLeaseMinutes: PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES,
       captions: type === 'edit',
+      ...(type === 'custom' ? { label: botRole } : {}),
     },
   };
   return { nodes: [...graph.nodes, node], edges: graph.edges };

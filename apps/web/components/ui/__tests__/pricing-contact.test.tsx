@@ -11,7 +11,7 @@ vi.mock('@/lib/i18n/provider', () => ({
         'landing.pricingWhatsappCta': 'Message us on WhatsApp',
         'landing.pricingDiscordCta': 'Join the Discord',
         'landing.pricingEmailCta': 'Email us',
-        'landing.pricingGithubTitle': 'Prefer to self-host?',
+        'landing.pricingGithubTitle': 'Open source',
         'landing.pricingGithubText': 'Open source.',
         'landing.pricingGithubCta': 'View on GitHub',
         'landing.pricingWhatsappBeta': 'Hi! I would like tokens.',
@@ -55,7 +55,7 @@ describe('PricingContactCard', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Contact us while in beta.')).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { name: 'Prefer to self-host?' }),
+      screen.getByRole('heading', { name: 'Open source' }),
     ).toBeInTheDocument();
     expect(screen.getByText('Open source.')).toBeInTheDocument();
     expect(container.textContent).not.toMatch(/\$\d/);

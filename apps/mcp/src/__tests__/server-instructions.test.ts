@@ -92,16 +92,14 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(POINTER_POSTS_SCHEDULES).toContain('use schedules_write');
   });
 
-  it('answers where pipeline posts live', () => {
+  it('answers where the persona pipeline lives', () => {
     expect(SERVER_INSTRUCTIONS).toContain(POINTER_PIPELINE);
-    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: create)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: update_status)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: list)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: enqueue)');
     expect(POINTER_PIPELINE).toContain('personas (action: get_pipeline)');
     expect(POINTER_PIPELINE).toContain('personas_write (action: set_pipeline)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: claim)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: submit)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts_write (action: reject)');
+    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: queue)');
   });
 
   it('answers where to rebind persona accounts', () => {
@@ -120,9 +118,10 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(SERVER_INSTRUCTIONS).toContain('posts (action: list)');
   });
 
-  it('says that generation is gone and that the closed beta gates publishing', () => {
+  it('says that generation is gone and that beta seats gate publishing', () => {
     expect(SERVER_INSTRUCTIONS).toContain('It does not generate video');
     expect(SERVER_INSTRUCTIONS).toContain('BETA_ACCESS_REQUIRED');
+    expect(SERVER_INSTRUCTIONS).toContain('the first 30 accounts are admitted at signup');
   });
 
   describe('prompt test flow', () => {

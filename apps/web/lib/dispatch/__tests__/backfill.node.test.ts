@@ -85,6 +85,7 @@ describe('runDispatchBackfill', () => {
       [`slot:${uuid(7)}`, at(2 * DAY), 1],
       [`media:video_upload:${uuid(11)}`, at(DAY), NOW.getTime() + DAY],
       [`media:video_upload:${uuid(12)}`, at(-DAY), NOW.getTime() - DAY],
+      [`media:slot_image:${uuid(1)}`, at(2 * DAY), NOW.getTime() + 2 * DAY],
       [`media:slot_image:${uuid(2)}`, at(3 * DAY), NOW.getTime() + 3 * DAY],
       [`media:slot_image:${uuid(4)}`, at(-DAY), NOW.getTime() - DAY],
       [`token:${uuid(21)}`, at(20 * DAY), NOW.getTime() + 20 * DAY],
@@ -94,7 +95,7 @@ describe('runDispatchBackfill', () => {
     expect(report).toEqual({
       slots: { found: 3, scheduled: 3, cleared: 0, failed: 0 },
       uploads: { found: 2, scheduled: 2, cleared: 0, failed: 0 },
-      slotImages: { found: 2, scheduled: 2, cleared: 0, failed: 0 },
+      slotImages: { found: 3, scheduled: 3, cleared: 0, failed: 0 },
       tokens: { found: 2, scheduled: 1, cleared: 1, failed: 0 },
       metrics: { found: 2, scheduled: 1, cleared: 1, failed: 0 },
     });
@@ -109,7 +110,7 @@ describe('runDispatchBackfill', () => {
     const report = await runDispatchBackfill(h.deps, { dryRun: false, batchSize: 1 });
     expect(report.slots).toEqual({ found: 3, scheduled: 3, cleared: 0, failed: 0 });
     expect(report.metrics.found).toBe(2);
-    expect(h.set).toHaveBeenCalledTimes(9);
+    expect(h.set).toHaveBeenCalledTimes(10);
     expect(h.lines).toContain('slots: 3 done so far');
   });
 

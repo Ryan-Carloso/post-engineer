@@ -3,9 +3,8 @@ import 'server-only';
 import { getNativeAdapter } from '@/lib/native/adapter';
 import { logger } from '@/lib/logger';
 import { createSlotClaimStore } from '@/lib/publisher/claim-store';
-import { cleanupExistingMedia, expiredSlotCleanup } from '@/lib/publisher/existing-media';
-import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { PublisherStore } from '@/lib/publisher/store-types';
+import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
 async function readAccessUntil(userId: string): Promise<Date | null> {
@@ -29,9 +28,11 @@ export function createNativePublisherDeps(clock: () => Date, store: PublisherSto
       const expired = await claims.expireInactiveSlot(slotId, clock());
       if (expired === null) return;
       try {
-        await cleanupExistingMedia(store, expired.id, await expiredSlotCleanup(store, expired));
+        await store.retainSlotMedia(expired.id, clock());
       } catch (error) {
-        logger.error('[publisher] expired slot media cleanup failed', error, { slotId: expired.id });
+        logger.error('[publisher] expired slot media could not be held for its removal window', error, {
+          slotId: expired.id,
+        });
       }
     },
   };

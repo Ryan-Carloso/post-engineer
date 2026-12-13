@@ -53,7 +53,7 @@ describe('syncSlotMediaExpiryWith', () => {
     expect(h.wakeup.set).toHaveBeenCalledWith(`media:slot_image:${SLOT}`, new Date(EXPIRES), Date.parse(EXPIRES));
   });
 
-  it('after retain_slot_media, sets the alarms of the reopened upload and thumbnail at their own expiry', async () => {
+  it('after retain_slot_media, sets the slot media alarm plus the alarms of the reopened upload and thumbnail', async () => {
     const h = alarmHarness({
       scheduled_posts: { [SLOT]: { media_kind: 'upload', media_ref: UPLOAD, media_expires_at: EXPIRES, thumbnail_upload_id: THUMB } },
       video_uploads: {
@@ -68,7 +68,7 @@ describe('syncSlotMediaExpiryWith', () => {
       new Date('2030-01-09T00:00:00.000Z'),
       Date.parse('2030-01-09T00:00:00.000Z'),
     );
-    expect(h.wakeup.set).not.toHaveBeenCalledWith(`media:slot_image:${SLOT}`, expect.anything(), expect.anything());
+    expect(h.wakeup.set).toHaveBeenCalledWith(`media:slot_image:${SLOT}`, new Date(EXPIRES), Date.parse(EXPIRES));
   });
 
   it('sets nothing for a retried slot (expiry cleared), a consumed upload or a missing slot', async () => {

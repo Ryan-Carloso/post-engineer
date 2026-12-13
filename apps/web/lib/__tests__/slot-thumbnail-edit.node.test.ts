@@ -112,13 +112,13 @@ describe('keepSlotThumbnail', () => {
     vi.clearAllMocks();
   });
 
-  it('keeps the upload until a day after the slot time', async () => {
-    const slotAt = new Date(Date.now() + 10 * 24 * 60 * 60 * 1000).toISOString();
+  it('keeps the upload for a day from now and never from the slot time', async () => {
+    const now = new Date('2026-12-01T00:00:00.000Z');
 
-    await keepSlotThumbnail(UPLOAD_ID, slotAt);
+    await keepSlotThumbnail(UPLOAD_ID, now);
 
     expect(store.updateUpload).toHaveBeenCalledWith(UPLOAD_ID, 'ready', {
-      expires_at: new Date(Date.parse(slotAt) + 24 * 60 * 60 * 1000).toISOString(),
+      expires_at: '2026-12-02T00:00:00.000Z',
     });
   });
 });

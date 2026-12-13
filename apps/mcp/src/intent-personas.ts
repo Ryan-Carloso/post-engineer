@@ -12,7 +12,7 @@ import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
 import { DESTRUCTIVE, READ_ONLY_LOCAL, titled } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
-import { PipelineEdgeSchema, PipelineNodeSchema } from './contracts/persona-pipeline.js';
+import { PipelineEdgeSchema, PipelineNameSchema, PipelineNodeSchema, PipelineSlugSchema } from './contracts/persona-pipeline.js';
 import { readPersonaPipeline, writePersonaPipeline } from './client-persona-pipeline.js';
 import { CreatePersonaSchema, CreatePersonaShape, handleCreatePersona, handleLibraryCall, handleListPersonas } from './tools.js';
 import type { McpToolResponse } from './tools-call.js';
@@ -22,10 +22,17 @@ const DeleteFields = {
   confirmToken: z.string().min(1).optional().describe('Omit it first: the call only previews what would be removed and returns a token. Send that token to delete.'),
 };
 
+const PIPELINE_FIELD = PipelineSlugSchema.optional().describe(
+  'Slug of the persona pipeline. Omit for the persona\'s default pipeline.',
+);
+
 const PERSONAS_READ_SPECS = {
   list: {},
   get: { persona: PERSONA_REF },
-  get_pipeline: { persona: PERSONA_REF },
+  get_pipeline: {
+    persona: PERSONA_REF,
+    pipeline: PIPELINE_FIELD,
+  },
 };
 
 const PERSONAS_WRITE_SPECS = {
@@ -34,8 +41,14 @@ const PERSONAS_WRITE_SPECS = {
   delete: DeleteFields,
   set_pipeline: {
     persona: PERSONA_REF,
-    nodes: z.array(PipelineNodeSchema).min(1).describe('The pipeline nodes; the first is the start node.'),
-    edges: z.array(PipelineEdgeSchema).describe('How the nodes connect, as from/to pairs.'),
+    pipeline: PIPELINE_FIELD,
+    name: PipelineNameSchema.optional().describe('Name shown for this pipeline.'),
+    isDefault: z.boolean().optional().describe('Make this the pipeline used when no slug is given.'),
+    nodes: z
+      .array(PipelineNodeSchema)
+      .min(1)
+      .describe('Graph nodes. A custom node needs config.label; every config also takes instructions and routine.'),
+    edges: z.array(PipelineEdgeSchema).describe('Graph edges between node ids.'),
   },
 };
 
@@ -64,7 +77,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     server,
     'personas',
     actionDescription(
-      `Your personas (a named group of publishing accounts with an optional photo and identity card), read-only. list: names and ids. get: one persona with its bound publishing accounts. get_pipeline: the persona's pipeline graph (the default template when none is saved) and how many items are ready or claimed at each node. To create, change or delete a persona, or to replace its pipeline graph, use personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
+      `Your personas (a named group of publishing accounts with an optional photo and identity card), read-only. list: names and ids. get: one persona with its bound publishing accounts. get_pipeline: one pipeline of the persona (pipeline picks it by slug, omitted means the default) plus how many items are ready or claimed at each node, and a queue summary (total ready, total claimed, oldest ready timestamp). To create, change or delete a persona, or to replace its pipeline graph, use personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
       PERSONAS_READ_SPECS,
     ),
     PERSONAS_READ_SPECS,
@@ -72,7 +85,10 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     {
       list: withRecipeNudge(session, 'personas_list', async () => handleListPersonas(client)),
       get: (args) => withPersona(client, args, (resolved) => getPersona(client, resolved)),
-      get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(() => readPersonaPipeline(client, resolved.personaId), 'reading persona pipeline')),
+      get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
+        () => readPersonaPipeline(client, resolved.personaId, { pipeline: resolved.pipeline }),
+        'reading persona pipeline',
+      )),
     },
     { movedActions: movedTo('personas_write', PERSONAS_WRITE_SPECS) },
   );
@@ -81,7 +97,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     server,
     'personas_write',
     actionDescription(
-      `Create and change your personas. create: at least one publishing account is REQUIRED; ${remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)'}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media (action: get_card and render_prompt)). delete: preview first, then confirm with the token. set_pipeline: replace the graph; a new version is stored and items already in flight keep the version they started on. To read personas, use personas (action: list or get). ${POINTER_PERSONA_ACCOUNTS}`,
+      `Create and change your personas. create: at least one publishing account is REQUIRED; ${remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)'}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media (action: get_card and render_prompt)). delete: preview first, then confirm with the token. set_pipeline: replace that pipeline's graph; pipeline, name and isDefault create or rename it. Node types are ideas, script, generate, review, edit, custom, human_approval and schedule; a custom node needs config.label, and a config also takes label, instructions and routine ({kind:'queue'} or {kind:'daily', at:'HH:MM', count}). A new version is stored and items already in flight keep the version they started on. To read personas, use personas (action: list, get or get_pipeline). ${POINTER_PERSONA_ACCOUNTS}`,
       offeredSpecs(PERSONAS_WRITE_SPECS, options),
     ),
     PERSONAS_WRITE_SPECS,
@@ -91,7 +107,12 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
       update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
       delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
       set_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
-        () => writePersonaPipeline(client, resolved.personaId, { nodes: resolved.nodes, edges: resolved.edges }),
+        () => writePersonaPipeline(
+          client,
+          resolved.personaId,
+          { nodes: resolved.nodes, edges: resolved.edges },
+          { pipeline: resolved.pipeline, name: resolved.name, isDefault: resolved.isDefault },
+        ),
         'saving persona pipeline',
       )),
     },

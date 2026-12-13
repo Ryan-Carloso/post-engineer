@@ -18,10 +18,9 @@ it through the MCP server — all from this one monorepo. Post Engineer does not
 generate media.
 
 Post Engineer is open source under the [Apache License, Version 2.0](LICENSE).
-Self-host the whole platform on your own VPS following
-[docs/SELF_HOSTING.md](docs/SELF_HOSTING.md), or use the hosted version: it is
-in a free beta: the first 30 accounts get in automatically, with up to 200
-posts per month.
+It runs hosted at [post-engineer.com](https://post-engineer.com) in a free
+beta: the first 30 accounts get in automatically, with up to 200 posts per
+month.
 
 > Prefer the hosted version? The same platform runs at
 > [post-engineer.com](https://post-engineer.com) — you can skip the local
@@ -65,7 +64,7 @@ Supabase) is the system of record: personas, schedules, uploads, OAuth tokens
 ## Prerequisites
 
 - **Node.js** 20+ and **pnpm** 10 (`npm install -g pnpm` or via corepack)
-- **Docker** (local development, and a VPS with the Compose plugin to self-host)
+- **Docker** (local development)
 
 ## Local development
 
@@ -75,22 +74,11 @@ cd post-engineer
 pnpm install && pnpm dev:setup && pnpm dev:web
 ```
 
-That is the whole local setup: Node 20+, pnpm 10, and Docker. `pnpm dev:setup`
+That is the whole local setup: Node 22+, pnpm 10, and Docker. `pnpm dev:setup`
 starts a local Supabase and S3 storage (SeaweedFS), writes `apps/web/.env`, and creates a test
 user. The dashboard is at http://localhost:3434.
 
-## Self-hosting
-
-On a VPS with Docker, a domain, a hosted Supabase project, and an R2 bucket:
-
-```bash
-./setup.sh
-```
-
-The script prints the Docker Compose command that builds and starts the stack.
-The short guide is [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). In the
-Supabase project, add `https://YOUR_DOMAIN/auth/callback` to the Authentication
-redirect allowlist so Google and GitHub sign-in can return to your domain.
+## Checks
 
 ```bash
 pnpm test
@@ -137,7 +125,7 @@ Generate `<MY_API_KEY>` at
 [post-engineer.com/recipes](https://post-engineer.com/recipes). The
 `@latest` tag matters: `npx` reuses its cached copy without checking for
 updates. To point the
-server at your own self-hosted instance instead, set
+server at a different deployment instead, set
 `POST_ENGINEER_API_URL` (see [apps/mcp/README.md](apps/mcp/README.md) for the
 full tool list, OpenCode timeout tips, and local development).
 
@@ -150,7 +138,7 @@ full tool list, OpenCode timeout tips, and local development).
 | Instagram (Meta) app | For Instagram publishing | OAuth client id/secret | developers.facebook.com |
 | LinkedIn app | For LinkedIn publishing | OAuth client id/secret | developer.linkedin.com |
 | `TOKEN_ENCRYPTION_KEY` | **Yes** | Encrypts OAuth tokens at rest | Generate yourself (`openssl rand -base64 32`) |
-| `MCP_OAUTH_PRIVATE_KEY_PEM` | For MCP server OAuth | Signs MCP tokens | Generate yourself (P-256 PKCS8; `./setup.sh` does this) |
+| `MCP_OAUTH_PRIVATE_KEY_PEM` | For MCP server OAuth | Signs MCP tokens | Generate yourself (P-256 PKCS8) |
 | PostHog | Optional | Error tracking + product analytics | `NEXT_PUBLIC_POSTHOG_KEY` (browser), `POSTHOG_API_KEY` (server), `NEXT_PUBLIC_POSTHOG_HOST` — see `apps/web/.env.example` |
 | Discord webhook | Optional | Publish scheduler notifications | Discord channel settings |
 | `ZAI_API_KEY` | CI only | AI code-review workflow | Not a runtime dependency |

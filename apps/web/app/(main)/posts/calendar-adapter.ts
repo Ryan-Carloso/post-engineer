@@ -1,7 +1,6 @@
 import type { ScheduledSlot } from '@/lib/api';
 import type { DetailedCalendarEvent, EventColor } from '@/components/calendar-types';
 import { AWAITING_APPROVAL_BAR_CLASS, AWAITING_APPROVAL_TINT_CLASS } from '@/components/event-status-mark';
-import { PIPELINE_ATTENTION_STATUSES } from '@/lib/pipeline-contract';
 import { calendarGroupOf, type CalendarGroup } from './status';
 
 const CALENDAR_GROUP_EVENT_COLOR: Record<CalendarGroup, EventColor> = {
@@ -31,10 +30,8 @@ export interface CalendarEntryStyle {
   showClock: boolean;
 }
 
-export function calendarEntryStyle(status: string, pipelineStatus?: string | null): CalendarEntryStyle {
-  const awaiting =
-    calendarGroupOf(status) === 'awaitingApproval' ||
-    (pipelineStatus !== undefined && pipelineStatus !== null && (PIPELINE_ATTENTION_STATUSES as readonly string[]).includes(pipelineStatus));
+export function calendarEntryStyle(status: string): CalendarEntryStyle {
+  const awaiting = calendarGroupOf(status) === 'awaitingApproval';
   const group: CalendarGroup = awaiting ? 'awaitingApproval' : calendarGroupOf(status);
   return {
     color: CALENDAR_GROUP_EVENT_COLOR[group],
@@ -44,11 +41,11 @@ export function calendarEntryStyle(status: string, pipelineStatus?: string | nul
   };
 }
 
-export type AdapterSlot = Pick<ScheduledSlot, 'id' | 'scheduleId' | 'slotAt' | 'title' | 'pipelineStatus'> & { status: string };
+export type AdapterSlot = Pick<ScheduledSlot, 'id' | 'scheduleId' | 'slotAt' | 'title'> & { status: string };
 
 export function slotToCalendarEvent(slot: AdapterSlot, titleFallback: string, awaitingApprovalNote = ''): DetailedCalendarEvent {
   const at = new Date(slot.slotAt);
-  const style = calendarEntryStyle(slot.status, slot.pipelineStatus);
+  const style = calendarEntryStyle(slot.status);
   return {
     id: slot.id,
     title: slot.title ?? titleFallback,

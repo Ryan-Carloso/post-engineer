@@ -2,7 +2,7 @@ import { logger } from '@/lib/logger';
 import { UPLOADS_BUCKET, VIDEOS_BUCKET } from '@/lib/publisher/constants';
 import { URL_INGEST_PROVIDERS, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import { scrubErrorText, errorMessageOf } from '@/lib/publisher/scrub-error';
-import { StorageNotFoundError, type ExpiredSlot, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
+import { StorageNotFoundError, type PublisherStore, type VideoUploadRecord } from '@/lib/publisher/store-types';
 import type { MediaCleanup, PublishSlot } from '@/lib/publisher/types';
 import { MAX_VIDEO_UPLOAD_BYTES } from '@/lib/contracts/upload-types';
 import type { MediaFile } from '@/lib/storage/media-file';
@@ -44,50 +44,7 @@ export function imageCleanup(slot: Pick<PublishSlot, 'mediaKind' | 'mediaRef' | 
   return { bucket: UPLOADS_BUCKET, path: ref };
 }
 
-export async function claimedUploadCleanup(
-  store: PublisherStore,
-  slot: PublishSlot,
-  resumed: boolean,
-): Promise<MediaCleanup> {
-  if (!resumed || slot.mediaKind !== 'upload' || slot.mediaRef === null) return null;
-  let row: VideoUploadRecord | null;
-  try {
-    row = await store.getVideoUpload(slot.mediaRef);
-  } catch (error) {
-    logger.warn('[publisher] claimed-upload lookup failed, leaving the bytes in place', {
-      slotId: slot.id,
-      reason: scrubErrorText(errorMessageOf(error), 200),
-    });
-    return null;
-  }
-  if (row === null || row.status !== 'consumed') return null;
-  if (!slotOwnsUploadClaim(slot, row)) return null;
-  if (row.storage_path === null || row.storage_path === '') return null;
-  return { bucket: VIDEOS_BUCKET, path: row.storage_path };
-}
-
-export async function expiredSlotCleanup(
-  store: PublisherStore,
-  slot: ExpiredSlot,
-): Promise<MediaCleanup> {
-  if (slot.mediaKind === 'image') return imageCleanup(slot);
-  if (slot.mediaKind !== 'upload' || slot.mediaRef === null) return null;
-  let row: VideoUploadRecord | null;
-  try {
-    row = await store.getVideoUpload(slot.mediaRef);
-  } catch (error) {
-    logger.warn('[publisher] expired slot upload lookup failed', {
-      slotId: slot.id,
-      reason: scrubErrorText(errorMessageOf(error), 200),
-    });
-    return null;
-  }
-  if (row === null || row.user_id !== slot.userId) return null;
-  if (row.storage_path === null || row.storage_path === '') return null;
-  return { bucket: VIDEOS_BUCKET, path: row.storage_path };
-}
-
-export async function cleanupExistingMedia(
+async function cleanupExistingMedia(
   store: PublisherStore,
   slotId: string,
   cleanup: MediaCleanup,

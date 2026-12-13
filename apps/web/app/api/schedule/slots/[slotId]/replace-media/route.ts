@@ -10,7 +10,7 @@ import { logger } from '@/lib/logger';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { clearNativeOnReupload } from '@/lib/native/sync-actions';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { ExistingMediaError, loadReadyVideoUpload } from '@/app/api/media/publish-existing/media-resolve';
 import { VideoUploadError, assertUploadFitsProviders } from '@/lib/videos/signed-upload';
 import {
@@ -74,7 +74,7 @@ async function bindReadyUpload(
     throw error;
   }
   const extended = await store.updateUpload(uploadRow.id, 'ready', {
-    expires_at: new Date(Math.max(Date.parse(slotAt), Date.now()) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+    expires_at: uploadHoldUntil(new Date()),
   });
   if (!extended) {
     return {

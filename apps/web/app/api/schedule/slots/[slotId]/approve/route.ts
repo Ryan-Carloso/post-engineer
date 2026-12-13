@@ -12,7 +12,7 @@ import { assertAccessActive } from '@/lib/access';
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { publishHeldSlot } from './publish-held';
 
 const ROUTE = 'POST /api/schedule/slots/[slotId]/approve';
@@ -22,12 +22,11 @@ async function approveScheduledSlot(
   serviceClient: ReturnType<typeof createSupabaseServiceClient>,
   userId: string,
   slot: { id: string; status: string; media_kind: string | null; media_ref: string | null },
-  slotAtMs: number,
 ): Promise<NextResponse | null> {
   if (slot.media_kind === 'upload' && slot.media_ref !== null) {
     const uploadStore = createSupabaseVideoUploadStore();
     const extended = await uploadStore.updateUpload(slot.media_ref, 'ready', {
-      expires_at: new Date(slotAtMs + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+      expires_at: uploadHoldUntil(new Date()),
     });
     if (!extended) {
       return apiErrorResponse(409, errorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
@@ -89,7 +88,7 @@ async function postHandler(request: Request, context: SlotRouteContext): Promise
     return publishHeldSlot({ request, serviceClient, userId: auth.userId, slot, route: ROUTE });
   }
 
-  const approveFailure = await approveScheduledSlot(serviceClient, auth.userId, slot, slotAtMs);
+  const approveFailure = await approveScheduledSlot(serviceClient, auth.userId, slot);
   if (approveFailure !== null) return approveFailure;
   return NextResponse.json({ success: true, status: 'ready' });
 }

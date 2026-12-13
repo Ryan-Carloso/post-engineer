@@ -32,6 +32,7 @@ const SCRIPTS_WRITE_SPECS = {
   release: ReleaseScriptShape,
 };
 
+
 export function registerScriptTools(server: McpServer, client: PostEngineerClient): void {
   registerActionTool(
     server,

@@ -37,11 +37,9 @@ export default defineConfig({
     video: false,
     retries: { runMode: 2, openMode: 0 },
     screenshotOnRunFailure: true,
-    env: {
+    expose: {
       supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
       supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-      e2eTestEmail: process.env.E2E_TEST_EMAIL,
-      e2eTestPassword: process.env.E2E_TEST_PASSWORD,
       captureUiScreenshots: shouldCaptureUiScreenshots(process.env),
       fakeNetworks: process.env.E2E_FAKE_NETWORKS === '1',
       codeCoverage: {
@@ -58,6 +56,10 @@ export default defineConfig({
           'lib/ui.tsx',
         ],
       },
+    },
+    env: {
+      e2eTestEmail: process.env.E2E_TEST_EMAIL,
+      e2eTestPassword: process.env.E2E_TEST_PASSWORD,
     },
     setupNodeEvents(on, config) {
       registerCodeCoverageTasks(on, config);

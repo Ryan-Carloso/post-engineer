@@ -155,7 +155,7 @@ export async function runDispatchBackfill(deps: BackfillDeps, options: BackfillO
     options,
     'slotImages',
     read('slotImages', 'scheduled_posts', 'id, media_expires_at', (query) =>
-      query.eq('media_kind', 'image').not('media_expires_at', 'is', null),
+      query.not('media_expires_at', 'is', null),
     ),
     (row) => syncMediaExpiryWith(deps, 'slot_image', String(row.id), text(row, 'media_expires_at')),
   );
