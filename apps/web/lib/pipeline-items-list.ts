@@ -8,7 +8,7 @@ import type { PipelineItemStatus } from '@/lib/contracts/persona-pipeline';
 const ITEM_COLUMNS =
   'id, persona_id, pipeline_id, parent_item_id, pipeline_version, node_id, status, claim_expires_at, loop_count, reject_comments, output, created_at';
 const GATE_NODE_TYPE = 'human_approval';
-export const GATE_OVERDUE_MS = 24 * 60 * 60 * 1000;
+const GATE_OVERDUE_MS = 24 * 60 * 60 * 1000;
 
 export interface PipelineItemFilters {
   personaId: string;

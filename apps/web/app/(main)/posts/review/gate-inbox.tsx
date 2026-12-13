@@ -13,7 +13,7 @@ import {
   type GateDecisionInput,
 } from '@/lib/pipeline-gate';
 
-export function GateWaiting({ item }: { item: PipelineGateItem }) {
+function GateWaiting({ item }: { item: PipelineGateItem }) {
   const { t, locale } = useI18n();
   const date = new Date(item.createdAt);
   const when = Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(locale);
@@ -36,7 +36,7 @@ export function GateWaiting({ item }: { item: PipelineGateItem }) {
   );
 }
 
-export function GatePayload({ output }: { output: unknown }) {
+function GatePayload({ output }: { output: unknown }) {
   const payload = gatePayloadView(output);
   const links = [...payload.links, ...payload.media];
   if (payload.text === null && links.length === 0) return null;
@@ -69,7 +69,7 @@ export function GatePayload({ output }: { output: unknown }) {
   );
 }
 
-export function GateDecision({
+function GateDecision({
   item,
   onDecide,
   busy,
@@ -142,7 +142,7 @@ export function GateDecision({
   );
 }
 
-export function GateRow({
+function GateRow({
   item,
   personaName,
   onDecide,
@@ -165,7 +165,7 @@ export function GateRow({
   );
 }
 
-export function GateItems({
+function GateItems({
   items,
   personaNameById,
   personaFallback,
