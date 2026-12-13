@@ -780,7 +780,7 @@ select pg_temp.expect_value(
       false,
       pg_temp.morning_v1()->'nodes',
       pg_temp.morning_v1()->'edges')$$,
-  '1:false', 'an explicit false keeps a new pipeline off the default');
+  '1:true', 'the first pipeline of a persona is the default even when the caller says no');
 
 select pg_temp.expect_value(
   $$select version::text || ':' || is_default::text

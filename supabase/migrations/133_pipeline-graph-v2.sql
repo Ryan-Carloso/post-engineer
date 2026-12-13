@@ -237,6 +237,14 @@ begin
   else
     v_default := p_is_default;
   end if;
+  if not v_default then
+    v_default := not exists (
+      select 1
+      from public.persona_pipelines as pipeline
+      where pipeline.persona_id = p_persona_id
+        and pipeline.user_id = p_user_id
+    );
+  end if;
   if v_default then
     update public.persona_pipelines as pipeline
     set is_default = false
