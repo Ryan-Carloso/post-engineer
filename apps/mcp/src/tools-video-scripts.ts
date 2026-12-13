@@ -86,7 +86,7 @@ export const ReviewScriptShape = {
   decision: z
     .enum(['approve', 'reject'])
     .describe(
-      'approve: the script can be produced (only an API key in yolo mode may approve; otherwise the user approves on the site). reject: it goes back to the writer with the note.',
+      'approve: the script can be produced (the user approves on the site; a key cannot approve). reject: it goes back to the writer with the note.',
     ),
   note: NOTE,
 };

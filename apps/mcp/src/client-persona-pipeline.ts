@@ -5,7 +5,6 @@ import {
   claimPipelineItem,
   enqueuePipelineItem,
   getPersonaPipeline,
-  rejectPipelineItem,
   savePersonaPipeline,
   submitPipelineItem,
   type PersonaPipelineGraph,
@@ -107,26 +106,14 @@ export async function claimPersonaPipelineItem(
 export async function submitPersonaPipelineItem(
   client: PostEngineerClient,
   itemId: string,
+  claimToken: string,
   items: PipelinePayload[],
 ): Promise<ResponseOf<typeof submitPipelineItem>> {
   const raw = await client.request(
     '/api/pipeline/submit',
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ itemId, items }) },
+    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ itemId, claimToken, items }) },
     'submit pipeline item',
   );
   return parseContractResponse(submitPipelineItem, raw);
-}
-
-export async function rejectPersonaPipelineItem(
-  client: PostEngineerClient,
-  itemId: string,
-  comment: string,
-): Promise<ResponseOf<typeof rejectPipelineItem>> {
-  const raw = await client.request(
-    '/api/pipeline/reject',
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ itemId, comment }) },
-    'reject pipeline item',
-  );
-  return parseContractResponse(rejectPipelineItem, raw);
 }
 

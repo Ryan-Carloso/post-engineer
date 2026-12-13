@@ -843,16 +843,8 @@
               }
             ]
           }
-        ]
-      }
-    }
-  ],
-  "pipeline_posts.reject": [
-    {
-      "args": {
-        "action": "reject",
-        "itemId": "33333333-3333-4333-8333-333333333333",
-        "comment": "Cut the intro"
+        ],
+        "claimToken": "66666666-6666-4666-8666-666666666666"
       }
     }
   ],

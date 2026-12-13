@@ -59,6 +59,7 @@ const ITEM_BODY = {
     nodeId: 'ideas',
     status: 'claimed',
     claimExpiresAt: '2026-06-01T12:15:00.000Z',
+    claimToken: '66666666-6666-4666-8666-666666666666',
     loopCount: 0,
     rejectComments: [],
     output: null,
@@ -161,14 +162,14 @@ describe('persona pipeline MCP actions', () => {
   it('submits every payload of items[] so they fan out', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/submit': ITEM_BODY });
     const items = [{ text: 'Cut one' }, { text: 'Cut two', media: [{ url: 'https://cdn.example.test/cut.mp4', kind: 'video' }] }];
-    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM, items });
+    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666', items });
     expect(result.isError).toBe(false);
-    expect(seen.find((entry) => entry.path === '/api/pipeline/submit')?.body).toEqual({ itemId: ITEM, items });
+    expect(seen.find((entry) => entry.path === '/api/pipeline/submit')?.body).toEqual({ itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666', items });
   });
 
   it('rejects a submit that omits the items before calling the API', async () => {
     const { call, seen } = setup({});
-    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM });
+    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666' });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('items');
     expect(seen).toEqual([]);

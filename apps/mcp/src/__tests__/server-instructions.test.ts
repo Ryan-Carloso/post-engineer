@@ -99,7 +99,6 @@ describe.each(['stdio', 'http'] as const)('server instructions on the %s server'
     expect(POINTER_PIPELINE).toContain('personas (action: get_pipeline and set_pipeline)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts (action: claim)');
     expect(POINTER_PIPELINE).toContain('pipeline_posts (action: submit)');
-    expect(POINTER_PIPELINE).toContain('pipeline_posts (action: reject)');
   });
 
   it('answers where to rebind persona accounts', () => {

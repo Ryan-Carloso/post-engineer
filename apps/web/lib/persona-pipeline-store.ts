@@ -329,25 +329,3 @@ export async function submitItems(
   if (result.error?.code === 'PT403') return gateOwnerOnly(route);
   return oneItem(route, submittedRow(result.data, itemId), result.error, 'missing');
 }
-
-export async function rejectItem(
-  caller: PipelineCaller,
-  itemId: string,
-  claimToken: string,
-  comment: string,
-  now: string,
-  route: string,
-): Promise<NextResponse> {
-  const denied = await assertItemPersona(caller, itemId, route);
-  if (denied !== null) return denied;
-  const result = await createSupabaseServiceClient().rpc('reject_pipeline_item', {
-    p_user_id: caller.userId,
-    p_item_id: itemId,
-    p_comment: comment,
-    p_now: now,
-    p_machine: caller.machine,
-    p_claim_token: claimToken,
-  });
-  if (result.error?.code === 'PT403') return gateOwnerOnly(route);
-  return oneItem(route, result.data, result.error, 'missing');
-}

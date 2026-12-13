@@ -176,7 +176,7 @@ describe('scripts tool handlers', () => {
   });
 
   it('review surfaces the owner-only approval refusal as an error', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.'));
+    const request = vi.fn().mockRejectedValue(new Error('Only the owner approves scripts: approve it on the site.'));
     const response = await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'approve' });
     expect(response.isError).toBe(true);
     expect(textOf(response)).toContain('Only the owner approves scripts');
