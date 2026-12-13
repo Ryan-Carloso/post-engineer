@@ -29,7 +29,7 @@ const ACCOUNTS_WRITE_SPECS = {
 };
 
 const AccountsReadDescription = actionDescription(
-  'Your connected social accounts, read-only. list: every account with the ids and names to publish with. get_persona_publishing: the accounts a persona publishes to by default. list_boards: the boards of a Pinterest account. To connect, disconnect or rebind the accounts a persona publishes to, use accounts_write.',
+  'Your connected social accounts, read-only. list: every account with the ids and names to publish with. get_persona_publishing: the accounts a persona publishes to by default. list_boards: the boards of a Pinterest account. To connect (which never takes a credential here), disconnect or rebind the accounts a persona publishes to, use accounts_write.',
   ACCOUNTS_READ_SPECS,
 );
 
@@ -64,7 +64,7 @@ export function registerAccountTools(server: McpServer, client: PostEngineerClie
     server,
     'accounts_write',
     actionDescription(
-      'Connect and manage your social accounts. connect: an OAuth link to open, or a direct connect with the credential fields below. disconnect: removes an account. set_persona_publishing: the accounts a persona publishes to by default (it replaces them all). To list accounts, use accounts (action: list).',
+      'Connect and manage your social accounts. connect: returns the link that connects the account, an OAuth authorization for the networks that support it, or the Post Engineer accounts page for the networks that take a credential, which this tool never accepts. disconnect: removes an account. set_persona_publishing: the accounts a persona publishes to by default (it replaces them all). To list accounts, use accounts (action: list).',
       ACCOUNTS_WRITE_SPECS,
     ),
     ACCOUNTS_WRITE_SPECS,

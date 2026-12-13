@@ -206,36 +206,6 @@ export const operationSchemas = {
     request: object({ provider: { type: 'string', enum: [...OAUTH_CONNECT_PROVIDERS] } }, ['provider']),
     response: success({ auth_url: { type: 'string', format: 'uri', description: 'https URL to open in a browser.' } }),
   },
-  'POST /api/bluesky-connect': {
-    request: object({ handle: str, appPassword: str }, ['handle', 'appPassword']),
-    response: success({ accountId: str, did: str }),
-    extraResponses: { 422: 'Bluesky rejected the handle or app password (code BLUESKY_CREDENTIAL_REJECTED).' },
-  },
-  'POST /api/threespeak-connect': {
-    request: object({ username: str, postingKey: str }, ['username', 'postingKey']),
-    response: success({ accountId: str, username: str }),
-    extraResponses: { 422: '3Speak rejected the username or posting key (code THREESPEAK_CREDENTIAL_REJECTED).' },
-  },
-  'POST /api/rumble-connect': {
-    request: object({ channelId: str, accessToken: str }, ['channelId', 'accessToken']),
-    response: success({ accountId: str, channelId: str }),
-  },
-  'POST /api/telegram-connect': {
-    request: object(
-      {
-        botToken: { type: 'string', description: 'Bot token issued by @BotFather.' },
-        chatId: { type: 'string', description: 'Public @username or numeric chat ID of the channel or group.' },
-        chatType: { type: 'string', enum: ['channel', 'group'], description: 'The destination kind; checked against the real chat.' },
-      },
-      ['botToken', 'chatId', 'chatType'],
-    ),
-    response: success({ accountId: str, chatId: str, chatType: { type: 'string', enum: ['channel', 'group', 'supergroup'] }, title: str }),
-    extraResponses: {
-      403: 'The bot is not in the chat or cannot post there (code TELEGRAM_BOT_NOT_MEMBER or TELEGRAM_BOT_CANNOT_POST).',
-      404: 'Telegram could not find the chat (code TELEGRAM_CHAT_NOT_FOUND).',
-      422: 'Telegram rejected the bot token (code TELEGRAM_TOKEN_REJECTED).',
-    },
-  },
   'POST /api/media/publish-existing': {
     request: object(
       {

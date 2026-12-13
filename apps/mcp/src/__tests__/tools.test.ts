@@ -455,209 +455,31 @@ describe('MCP Tool Handlers', () => {
     expect(textOf(response)).toMatch(/Failed to get OAuth connect URL/);
   });
 
-  it('handleConnectAccount connects Bluesky directly without echoing the app password', async () => {
-    vi.mocked(mockClient.connectBlueskyAccount).mockResolvedValue({
-      success: true,
-      accountId: 'acc-1',
-      did: 'did:plc:xyz',
-    });
+  it.each(['bluesky', '3speak', 'rumble', 'telegram'] as const)(
+    'handleConnectAccount sends %s to the accounts page instead of taking a credential',
+    async (provider) => {
+      const response = await handleConnectAccount(mockClient, { provider });
 
-    const response = await handleConnectAccount(mockClient, {
-      provider: 'bluesky',
-      handle: 'user.bsky.social',
-      appPassword: 'super-secret-password',
-    });
+      expect(response.isError).toBeUndefined();
+      const text = textOf(response);
+      expect(text).toContain('https://post-engineer.com/accounts');
+      expect(text).toMatch(/never passes through this conversation/);
+      expect(mockClient.connectBlueskyAccount).not.toHaveBeenCalled();
+      expect(mockClient.connectThreespeakAccount).not.toHaveBeenCalled();
+      expect(mockClient.connectRumbleAccount).not.toHaveBeenCalled();
+      expect(connectTelegramAccount).not.toHaveBeenCalled();
+    },
+  );
 
-    expect(mockClient.connectBlueskyAccount).toHaveBeenCalledWith(
-      'user.bsky.social',
-      'super-secret-password'
-    );
-    expect(response.isError).toBeUndefined();
-    const text = textOf(response);
-    expect(text).toMatch(/connected/i);
-    expect(text).toContain('accountId=acc-1');
-    expect(text).toContain('did=did:plc:xyz');
-    expect(text).not.toContain('{');
-    expect(text).not.toContain('super-secret-password');
-  });
-
-  it('handleConnectAccount requires handle and appPassword for Bluesky', async () => {
-    vi.clearAllMocks();
-    const response = await handleConnectAccount(mockClient, { provider: 'bluesky' });
-
-    expect(response.isError).toBe(true);
-    expect(textOf(response)).toMatch(/handle.*appPassword|appPassword.*handle/i);
-    expect(mockClient.connectBlueskyAccount).not.toHaveBeenCalled();
-  });
-
-  it('handleConnectAccount never leaks the app password on Bluesky errors', async () => {
-    vi.mocked(mockClient.connectBlueskyAccount).mockRejectedValue(
-      new Error('Failed to connect Bluesky account: 400 Invalid handle or app password.')
-    );
-
-    const response = await handleConnectAccount(mockClient, {
-      provider: 'bluesky',
-      handle: 'user.bsky.social',
-      appPassword: 'super-secret-password',
-    });
-
-    expect(response.isError).toBe(true);
-    const text = textOf(response);
-    expect(text).toMatch(/Invalid handle or app password/);
-    expect(text).not.toContain('super-secret-password');
-  });
-
-  it('handleConnectAccount connects 3Speak directly without echoing the posting key', async () => {
-    vi.mocked(mockClient.connectThreespeakAccount).mockResolvedValue({
-      success: true,
-      accountId: 'acc-1',
-      username: 'alice',
-    });
-
-    const response = await handleConnectAccount(mockClient, {
-      provider: '3speak',
-      username: 'alice',
-      postingKey: '5Ksuper-secret-key',
-    });
-
-    expect(mockClient.connectThreespeakAccount).toHaveBeenCalledWith(
-      'alice',
-      '5Ksuper-secret-key'
-    );
-    expect(response.isError).toBeUndefined();
-    const text = textOf(response);
-    expect(text).toMatch(/connected/i);
-    expect(text).not.toContain('5Ksuper-secret-key');
-    expect(text).toContain('username=alice');
-    expect(text).toContain('accountId=acc-1');
-    expect(text).not.toContain('{');
-  });
-
-  it('handleConnectAccount requires username and postingKey for 3Speak', async () => {
-    vi.clearAllMocks();
-    const response = await handleConnectAccount(mockClient, { provider: '3speak' });
-
-    expect(response.isError).toBe(true);
-    expect(textOf(response)).toMatch(/username.*postingKey|postingKey.*username/i);
-    expect(mockClient.connectThreespeakAccount).not.toHaveBeenCalled();
-  });
-
-  it('handleConnectAccount never leaks the posting key on 3Speak errors', async () => {
-    vi.mocked(mockClient.connectThreespeakAccount).mockRejectedValue(
-      new Error('Failed to connect 3Speak account: 422 Invalid Hive posting key.')
-    );
-
-    const response = await handleConnectAccount(mockClient, {
-      provider: '3speak',
-      username: 'alice',
-      postingKey: '5Ksuper-secret-key',
-    });
-
-    expect(response.isError).toBe(true);
-    const text = textOf(response);
-    expect(text).toMatch(/Invalid Hive posting key/);
-    expect(text).not.toContain('5Ksuper-secret-key');
-  });
-
-  it('handleConnectAccount connects Rumble directly without echoing the access token', async () => {
-    vi.mocked(mockClient.connectRumbleAccount).mockResolvedValue({
-      success: true,
-      accountId: 'acc-1',
-      channelId: 'chan-1',
-    });
-
-    const response = await handleConnectAccount(mockClient, {
-      provider: 'rumble',
-      channelId: 'chan-1',
-      accessToken: 'a'.repeat(40),
-    });
-
-    expect(mockClient.connectRumbleAccount).toHaveBeenCalledWith('chan-1', 'a'.repeat(40));
-    expect(response.isError).toBeUndefined();
-    const text = textOf(response);
-    expect(text).toMatch(/connected/i);
-    expect(text).not.toContain('a'.repeat(40));
-  });
-
-  it('handleConnectAccount requires channelId and accessToken for Rumble', async () => {
-    vi.clearAllMocks();
-    const response = await handleConnectAccount(mockClient, { provider: 'rumble' });
-
-    expect(response.isError).toBe(true);
-    expect(textOf(response)).toMatch(/channelId.*accessToken|accessToken.*channelId/i);
-    expect(mockClient.connectRumbleAccount).not.toHaveBeenCalled();
-  });
-
-  it('handleConnectAccount never leaks the access token on Rumble errors', async () => {
-    vi.mocked(mockClient.connectRumbleAccount).mockRejectedValue(
-      new Error('Failed to connect Rumble account: 400 Invalid channelId or access token.'),
-    );
-
-    const response = await handleConnectAccount(mockClient, {
-      provider: 'rumble',
-      channelId: 'chan-1',
-      accessToken: 'a'.repeat(40),
-    });
-
-    expect(response.isError).toBe(true);
-    const text = textOf(response);
-    expect(text).toMatch(/Invalid channelId or access token/);
-    expect(text).not.toContain('a'.repeat(40));
-  });
-
-  it('handleConnectAccount connects Telegram directly with the bot token, chat and kind', async () => {
-    vi.mocked(connectTelegramAccount).mockResolvedValue({
-      success: true,
-      accountId: 'acc-tg',
-      chatId: '-1001234567890',
-      chatType: 'channel',
-      title: 'Maria TV',
-    });
-
-    const botToken = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-    const response = await handleConnectAccount(mockClient, {
+  it('ConnectAccountSchema keeps only the provider and drops any credential a client sends', async () => {
+    const { ConnectAccountSchema } = await import('../tools.js');
+    const parsed = ConnectAccountSchema.parse({
       provider: 'telegram',
-      botToken,
+      botToken: '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
       chatId: '-1001234567890',
       chatType: 'channel',
     });
-
-    expect(connectTelegramAccount).toHaveBeenCalledWith(mockClient, botToken, '-1001234567890', 'channel');
-    expect(response.isError).toBeUndefined();
-    const text = textOf(response);
-    expect(text).toMatch(/connected/i);
-    expect(text).toContain('chatId=-1001234567890');
-    expect(text).toContain('chatType=channel');
-    expect(text).toContain('accountId=acc-tg');
-    expect(text).not.toContain(botToken);
-  });
-
-  it('handleConnectAccount requires botToken, chatId and chatType for Telegram', async () => {
-    vi.clearAllMocks();
-    const response = await handleConnectAccount(mockClient, { provider: 'telegram' });
-
-    expect(response.isError).toBe(true);
-    expect(textOf(response)).toMatch(/botToken.*chatId.*chatType/i);
-    expect(connectTelegramAccount).not.toHaveBeenCalled();
-  });
-
-  it('handleConnectAccount never leaks the bot token on Telegram errors', async () => {
-    const botToken = '123456789:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
-    vi.mocked(connectTelegramAccount).mockRejectedValue(
-      new Error(`Failed to connect Telegram account: 422 Telegram rejected the bot token ${botToken}.`),
-    );
-
-    const response = await handleConnectAccount(mockClient, {
-      provider: 'telegram',
-      botToken,
-      chatId: '-1001234567890',
-      chatType: 'group',
-    });
-
-    expect(response.isError).toBe(true);
-    const text = textOf(response);
-    expect(text).toMatch(/Telegram/);
-    expect(text).not.toContain(botToken);
+    expect(parsed).toEqual({ provider: 'telegram' });
   });
 });
 
