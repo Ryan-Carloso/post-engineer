@@ -176,10 +176,10 @@ describe('scripts tool handlers', () => {
   });
 
   it('review surfaces a server refusal as an error', async () => {
-    const request = vi.fn().mockRejectedValue(new Error('Only the owner approves scripts: approve it on the site.'));
+    const request = vi.fn().mockRejectedValue(new Error('The script is approved, so this change is not allowed.'));
     const response = await handleReviewScript(fakeClient(request), { id: SCRIPT_ID, decision: 'reject', note: 'too long' });
     expect(response.isError).toBe(true);
-    expect(textOf(response)).toContain('Only the owner approves scripts');
+    expect(textOf(response)).toContain('The script is approved');
   });
 
   it('release surfaces a state conflict as an error', async () => {
