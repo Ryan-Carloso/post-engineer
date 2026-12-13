@@ -140,7 +140,6 @@ function asapSlotKind(input: PublishExistingContext['input'], holdsAtGate: boole
 async function replayExisting(
   supabase: PublishExistingContext['supabase'],
   input: PublishExistingContext['input'],
-  holdsAtGate: boolean,
   scheduleId: string,
   userId: string,
   reconnectWarning: PublishExistingContext['reconnectWarning'],
@@ -149,11 +148,7 @@ async function replayExisting(
   if (input.publishing.mode === 'scheduled') {
     return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
   }
-  const kind = asapSlotKind(input, holdsAtGate);
-  if (kind !== null) {
-    return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning, kind);
-  }
-  return null;
+  return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -249,7 +244,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     description: input.description,
     excludeScheduleId: idem.scheduleId,
   });
-  const replay = await replayExisting(supabase, input, holdsAtGate, idem.scheduleId, userId, reconnectWarning, copyWarning);
+  const replay = await replayExisting(supabase, input, idem.scheduleId, userId, reconnectWarning, copyWarning);
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;

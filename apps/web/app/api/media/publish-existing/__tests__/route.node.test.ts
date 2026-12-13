@@ -1367,6 +1367,53 @@ describe('POST /api/media/publish-existing', () => {
     expect(client.__rpcCalls).toHaveLength(0);
   });
 
+  it('replays a held ASAP slot from stored state after the gate leaves the graph', async () => {
+    const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-gate-gone`);
+    const client = fakeSupabase({
+      socialRows: [{ provider: 'youtube', provider_account_id: 'UC1' }],
+      existingSchedule: { id: scheduleId, user_id: USER_ID, publish_mode: 'asap' },
+      existingSlots: [
+        {
+          id: 'slot-1',
+          schedule_id: scheduleId,
+          user_id: USER_ID,
+          title: 'Hold video',
+          slot_at: '2026-11-20T18:00:00Z',
+          status: 'awaiting_approval',
+          media_ref: UPLOAD_ID,
+          media_kind: 'upload',
+        },
+      ],
+    });
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+    authAs(null, true, false);
+
+    const response = await POST(
+      jsonRequest({
+        media: { kind: 'upload', uploadId: UPLOAD_ID },
+        title: 'Hold video',
+        description: 'Approve it later.',
+        publishing: { mode: 'asap', providers: ['youtube'], accounts: { youtube: ['UC1'] } },
+        tags: ['ready'],
+        privacyStatus: 'public',
+        idempotencyKey: 'replay-key-gate-gone',
+      }),
+    );
+    const body = await response.json();
+    expect(response.status).toBe(200);
+    expect(body).toMatchObject({
+      success: true,
+      mode: 'asap',
+      approvalRequired: true,
+      replayed: true,
+      slot: { id: 'slot-1', status: 'awaiting_approval' },
+    });
+    expect(client.__insertedSchedules).toHaveLength(0);
+    expect(client.__insertedSlots).toHaveLength(0);
+    expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
+    expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
+  });
+
   it('replays an approved ASAP hold without claiming approval is still required', async () => {
     const scheduleId = deterministicUuid('publish-existing/v1', `${USER_ID}:replay-key-approved`);
     const client = fakeSupabase({

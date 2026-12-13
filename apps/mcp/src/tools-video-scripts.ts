@@ -84,10 +84,8 @@ export const GetScriptShape = { id: SCRIPT_ID };
 export const ReviewScriptShape = {
   id: SCRIPT_ID,
   decision: z
-    .enum(['approve', 'reject'])
-    .describe(
-      'approve: the script can be produced (the user approves on the site; a key cannot approve). reject: it goes back to the writer with the note.',
-    ),
+    .enum(['reject'])
+    .describe('reject: it goes back to the writer with the note. Approval is the user\'s on the site; a key cannot approve.'),
   note: NOTE,
 };
 
