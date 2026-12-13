@@ -65,7 +65,7 @@ const nodeId = z.string().regex(NODE_ID, 'must be a short id');
 const PIPELINE_SLUG = /^[a-z0-9][a-z0-9-]{0,47}$/;
 export const PIPELINE_DEFAULT_SLUG = 'default';
 export const PipelineSlugSchema = z.string().regex(PIPELINE_SLUG, 'must be a short slug');
-export const PIPELINE_DECISIONS = ['approve', 'reject'] as const;
+const PIPELINE_DECISIONS = ['approve', 'reject'] as const;
 export type PipelineDecision = (typeof PIPELINE_DECISIONS)[number];
 
 const finiteCoordinate = z.number().finite().min(-20000).max(20000);
