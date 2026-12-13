@@ -73,7 +73,6 @@ export async function parseAuthorizeRequest(
   if (!resourceMatches(resource)) {
     return fail('invalid_target', `resource must be ${getMcpResource()}.`);
   }
-
   const scope = normalizeScope(params.get('scope'));
   if (!scope) {
     return fail('invalid_scope', 'Unsupported scope requested.');
@@ -85,7 +84,7 @@ export async function parseAuthorizeRequest(
 
   return {
     ok: true,
-    params: { clientId, redirectUri, scope, resource, state, codeChallenge },
+    params: { clientId, redirectUri, scope, resource: getMcpResource(), state, codeChallenge },
     client,
   };
 }
