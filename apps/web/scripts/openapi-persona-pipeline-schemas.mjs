@@ -8,6 +8,7 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
   };
   const item = { type: 'object', additionalProperties: true, description: 'A pipeline item at one node. output carries text, links and media references on a work item, and { items: payloads } on a parent that fanned out.' };
   const counts = { type: 'object', additionalProperties: object({ ready: int, claimed: int }) };
+  const queue = object({ ready: int, claimed: int, oldestReadyAt: { type: 'string', nullable: true } });
   const slug = {
     type: 'string',
     description: "Pipeline slug. Omit for the persona's default pipeline (is_default); default is only the fallback when none is set.",
@@ -28,9 +29,9 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
   const pipelineMeta = { pipeline: slug, name: str, isDefault: bool };
   return {
     'GET /api/persona/pipeline': {
-      description: 'The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node.',
+      description: 'The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node; queue totals them and carries the oldest ready timestamp.',
       query: [{ name: 'personaId', required: true }, { name: 'pipeline', required: false }],
-      response: success({ ...pipelineMeta, version: { type: 'integer', nullable: true }, ...graph, counts }),
+      response: success({ ...pipelineMeta, version: { type: 'integer', nullable: true }, ...graph, counts, queue }),
       extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
     'PUT /api/persona/pipeline': {

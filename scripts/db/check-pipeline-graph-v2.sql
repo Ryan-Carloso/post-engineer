@@ -389,6 +389,15 @@ select pg_temp.expect_value(
   '3', 'counts answer for one pipeline');
 
 select pg_temp.expect_value(
+  $$select (oldest_ready_at is not null)::text
+    from public.pipeline_item_counts(
+      'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
+      'dddddddd-dddd-dddd-dddd-dddddddddd21',
+      'morning')
+    where node_id = 'gate' and status = 'ready'$$,
+  'true', 'the queue aggregate carries the oldest ready item of the pipeline');
+
+select pg_temp.expect_value(
   $$select node_id || ':' || status || ':' || total::text from public.pipeline_item_counts(
       'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',
       'dddddddd-dddd-dddd-dddd-dddddddddd21',

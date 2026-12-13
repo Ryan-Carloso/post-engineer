@@ -856,19 +856,23 @@ end;
 $$;
 
 drop function if exists public.pipeline_item_counts(uuid, uuid);
+drop function if exists public.pipeline_item_counts(uuid, uuid, text);
 
 create or replace function public.pipeline_item_counts(
   p_user_id uuid,
   p_persona_id uuid,
   p_slug text
 )
-returns table (node_id text, status text, total integer)
+returns table (node_id text, status text, total integer, oldest_ready_at timestamptz)
 language sql
 stable
 security definer
 set search_path = public
 as $$
-  select item.node_id, item.status, count(*)::integer
+  select item.node_id,
+         item.status,
+         count(*)::integer,
+         min(case when item.status = 'ready' then item.created_at end)
   from public.persona_pipeline_items as item
   join public.persona_pipelines as pipeline on pipeline.id = item.pipeline_id
   where item.user_id = p_user_id

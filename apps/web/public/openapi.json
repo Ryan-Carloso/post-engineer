@@ -10623,6 +10623,21 @@
                           }
                         }
                       }
+                    },
+                    "queue": {
+                      "type": "object",
+                      "properties": {
+                        "ready": {
+                          "type": "integer"
+                        },
+                        "claimed": {
+                          "type": "integer"
+                        },
+                        "oldestReadyAt": {
+                          "type": "string",
+                          "nullable": true
+                        }
+                      }
                     }
                   },
                   "required": [
@@ -10701,7 +10716,7 @@
             }
           }
         ],
-        "description": "The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node."
+        "description": "The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node; queue totals them and carries the oldest ready timestamp."
       },
       "put": {
         "operationId": "put_personas_set_pipeline",

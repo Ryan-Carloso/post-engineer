@@ -388,6 +388,12 @@ const PipelineItemSchema = z.object({
 
 const nodeCounts = z.object({ ready: z.number().int().nonnegative(), claimed: z.number().int().nonnegative() });
 
+const pipelineQueue = z.object({
+  ready: z.number().int().nonnegative(),
+  claimed: z.number().int().nonnegative(),
+  oldestReadyAt: z.string().nullable(),
+});
+
 export const GetPersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
   pipeline: PipelineSlugSchema,
@@ -397,6 +403,7 @@ export const GetPersonaPipelineResponseSchema = z.object({
   nodes: z.array(PipelineNodeSchema),
   edges: z.array(PipelineEdgeSchema),
   counts: z.record(z.string(), nodeCounts),
+  queue: pipelineQueue,
 });
 
 export const SavePersonaPipelineResponseSchema = z.object({

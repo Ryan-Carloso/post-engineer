@@ -33,6 +33,24 @@ async function ownedPersona(caller: PipelineCaller, personaId: string, route: st
   return true;
 }
 
+function queueSummary(rows: unknown): { ready: number; claimed: number; oldestReadyAt: string | null } {
+  let ready = 0;
+  let claimed = 0;
+  let oldestReadyAt: string | null = null;
+  if (!Array.isArray(rows)) return { ready, claimed, oldestReadyAt };
+  for (const row of rows) {
+    if (!isRecord(row) || typeof row.total !== 'number') continue;
+    if (row.status === 'ready') {
+      ready += row.total;
+      if (typeof row.oldest_ready_at === 'string' && (oldestReadyAt === null || row.oldest_ready_at < oldestReadyAt)) {
+        oldestReadyAt = row.oldest_ready_at;
+      }
+    }
+    if (row.status === 'claimed') claimed += row.total;
+  }
+  return { ready, claimed, oldestReadyAt };
+}
+
 function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
   const counts: Record<string, NodeQueueCounts> = {};
   if (!Array.isArray(rows)) return counts;
@@ -142,6 +160,7 @@ export async function readPipeline(
     nodes: graph.nodes,
     edges: graph.edges,
     counts: countsByNode(counts.data),
+    queue: queueSummary(counts.data),
   });
 }
 

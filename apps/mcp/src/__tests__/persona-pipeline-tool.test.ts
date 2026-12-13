@@ -113,6 +113,7 @@ const PIPELINE_BODY = {
 const PIPELINE_READ_BODY = {
   ...PIPELINE_BODY,
   counts: { ideas: { ready: 1, claimed: 0 }, review: { ready: 0, claimed: 2 } },
+  queue: { ready: 1, claimed: 2, oldestReadyAt: '2026-12-01T09:00:00.000Z' },
 };
 
 describe('persona pipeline MCP actions', () => {
