@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import {
   CreateScriptShape,
   GetScriptShape,
@@ -34,7 +34,7 @@ export function registerScriptTools(server: McpServer, client: PostEngineerClien
     'scripts',
     actionDescription(SCRIPTS_DESCRIPTION, SCRIPTS_SPECS),
     actionShape(SCRIPTS_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'List and manage scripts'),
     byAction(
       {
         create: (args) => handleCreateScript(client, args),

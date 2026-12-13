@@ -6,7 +6,7 @@ import { CompleteVideoUploadShape, CreateVideoUploadShape, PublishUploadedVideoS
 import { PublishExistingRemoteShape, PublishExistingShape } from './publish-existing-shape.js';
 import { IMAGE_PROVIDERS } from './contracts/providers.js';
 import { handlePublishExisting } from './tools-publish-existing.js';
-import { DESTRUCTIVE, READ_ONLY } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { PublishVideoDirectShape, handlePublishVideoDirect } from './tools.js';
 import { PromptComparisonShape, handlePromptComparison } from './tools-experiments.js';
 import { handleCompleteVideoUpload, handleCreateVideoUpload, handlePublishUploadedVideo } from './tools-publish-uploaded.js';
@@ -29,7 +29,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
       EXPERIMENTS_SPECS,
     ),
     actionShape(EXPERIMENTS_SPECS),
-    READ_ONLY,
+    titled(READ_ONLY, 'List and manage experiments'),
     byAction(
       {
         results: async (args) => handlePromptComparison(client, args),
@@ -49,7 +49,7 @@ export function registerContentTools(server: McpServer, client: PostEngineerClie
       offeredSpecs(PUBLISH_SPECS, publishOptions),
     ),
     actionShape(offeredSpecs(PUBLISH_SPECS, publishOptions)),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'Publish a video'),
     byAction(
       {
         from_file: async (args) => handlePublishVideoDirect(client, args),

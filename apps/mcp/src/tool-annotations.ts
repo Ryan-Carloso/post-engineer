@@ -13,3 +13,7 @@ export const DESTRUCTIVE: ToolAnnotations = {
   idempotentHint: false,
   openWorldHint: true,
 };
+
+export function titled(annotations: ToolAnnotations, title: string): ToolAnnotations {
+  return { ...annotations, title };
+}

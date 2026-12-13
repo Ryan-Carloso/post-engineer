@@ -7,7 +7,7 @@ import { createRefResolvers } from './refs.js';
 import type { McpToolResponse } from './tools-call.js';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, actionShape, byAction } from './action-tool.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import {
   PROMPT_WRITE_SPECS,
   PromptWriteDescription,
@@ -168,7 +168,7 @@ export function registerPromptTools(server: McpServer, client: PostEngineerClien
     'prompts',
     actionDescription(`${ListPromptsDescription}\n${GetPromptDescription}\n${PromptWriteDescription}${catalog}`, PROMPTS_SPECS),
     actionShape(PROMPTS_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'List and manage prompts'),
     byAction(
       {
         create: async (args) => handleCreatePrompt(client, args),

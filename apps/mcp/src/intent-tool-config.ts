@@ -1,7 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { actionDescription, actionShape, byAction } from './action-tool.js';
 import type { PostEngineerClient } from './client.js';
-import { DESTRUCTIVE } from './tool-annotations.js';
+import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import {
   GetToolConfigShape,
   SaveToolConfigShape,
@@ -24,7 +24,7 @@ export function registerToolConfigTools(server: McpServer, client: PostEngineerC
     'tool_config',
     ToolConfigDescription,
     actionShape(TOOL_CONFIG_SPECS),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'Read and update tool settings'),
     byAction(
       {
         get: async () => handleGetToolConfig(client),

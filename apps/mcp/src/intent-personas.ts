@@ -10,7 +10,7 @@ import { UpdatePersonaShape, handleUpdatePersona } from './persona-update.js';
 import { PERSONA_REF, personaRefShape, withPersona } from './refs.js';
 import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
-import { DESTRUCTIVE, READ_ONLY } from './tool-annotations.js';
+import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
 import { PipelineEdgeSchema, PipelineNodeSchema } from './contracts/persona-pipeline.js';
 import { readPersonaPipeline, writePersonaPipeline } from './client-persona-pipeline.js';
@@ -69,7 +69,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     'personas',
     personasDescription(remote),
     actionShape(offeredSpecs(PERSONAS_SPECS, options)),
-    DESTRUCTIVE,
+    titled(DESTRUCTIVE, 'List and manage personas'),
     byAction(
       {
         list: withRecipeNudge(session, 'personas_list', async () => handleListPersonas(client)),
@@ -103,7 +103,7 @@ export function registerPersonaMediaTools(server: McpServer, client: PostEnginee
       MEDIA_SPECS,
     ),
     actionShape(MEDIA_SPECS),
-    READ_ONLY,
+    titled(READ_ONLY, 'List and manage persona media'),
     byAction(
       {
         get_card: (args) => withPersona(client, args, (resolved) => handleGetPersonaCard(client, resolved)),
