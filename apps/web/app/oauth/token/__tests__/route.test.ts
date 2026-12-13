@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi, afterEach } from 'vitest';
-import { generateKeyPair, exportPKCS8 } from 'jose';
+import { decodeJwt, generateKeyPair, exportPKCS8 } from 'jose';
 import { POST } from '../route';
 import { clearOAuthKeysCache } from '@/lib/oauth/keys';
 import { getOAuthKeys } from '@/lib/oauth/keys';
@@ -151,6 +151,8 @@ describe('POST /oauth/token', () => {
     expect(typeof body.access_token).toBe('string');
     expect(typeof body.refresh_token).toBe('string');
     expect(body.scope).toBe('mcp:tools offline_access');
+    const claims = decodeJwt(body.access_token as string);
+    expect(claims.aud).toBe(getMcpResource());
   });
 
   it('rotates refresh tokens', async () => {

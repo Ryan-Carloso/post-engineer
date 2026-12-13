@@ -10,12 +10,13 @@ export function getMcpResource(): string {
   return resource.replace(/\/+$/, '');
 }
 
-export function resourceMatches(requested: string | null): requested is string {
-  if (!requested) return false;
+export function resolveResource(requested: string | null): string | null {
+  if (!requested) return null;
   let normalized = requested.trim();
   while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
   const resource = getMcpResource();
-  return normalized === resource || normalized === `${resource}/mcp`;
+  if (normalized === resource || normalized === `${resource}/mcp`) return resource;
+  return null;
 }
 
 export function getIssuer(): string {

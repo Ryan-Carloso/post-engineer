@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getMcpResource, normalizeScope, resourceMatches } from './config';
+import { getMcpResource, normalizeScope, resolveResource } from './config';
 import { resolveClient, type ResolvedOAuthClient } from './resolve-client';
 import { clientRedirectUrl, redirectUriAllowed, REDIRECT_URI_NOT_ALLOWED } from './redirect-uri';
 
@@ -69,8 +69,8 @@ export async function parseAuthorizeRequest(
     return fail('invalid_request', 'code_challenge with method S256 is required.');
   }
 
-  const resource = params.get('resource');
-  if (!resourceMatches(resource)) {
+  const resource = resolveResource(params.get('resource'));
+  if (!resource) {
     return fail('invalid_target', `resource must be ${getMcpResource()}.`);
   }
   const scope = normalizeScope(params.get('scope'));
@@ -84,7 +84,7 @@ export async function parseAuthorizeRequest(
 
   return {
     ok: true,
-    params: { clientId, redirectUri, scope, resource: getMcpResource(), state, codeChallenge },
+    params: { clientId, redirectUri, scope, resource, state, codeChallenge },
     client,
   };
 }
