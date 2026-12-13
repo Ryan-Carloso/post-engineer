@@ -6,6 +6,12 @@ vi.mock('@/lib/logger', () => ({
   logger: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+const syncSlotMediaExpiry = vi.hoisted(() => vi.fn(async (_slotId: string) => 'scheduled' as const));
+
+vi.mock('@/lib/dispatch/media-expiry', () => ({
+  syncSlotMediaExpiry: (slotId: string) => syncSlotMediaExpiry(slotId),
+}));
+
 const uploadStorageRemove = vi.hoisted(() =>
   vi.fn(async (_paths: string[]): Promise<{ error: { message: string } | null }> => ({ error: null })),
 );
@@ -52,8 +58,25 @@ const UPLOADS = [
 function fakeServiceClient(
   uploads: Array<{ id: string; user_id: string; storage_path: string }> = UPLOADS,
 ) {
+  const requeued: Array<{ patch: Record<string, unknown>; filters: Array<[string, unknown]> }> = [];
   const from = vi.fn((table: string) => {
-    if (table !== 'video_uploads') return { storage: { from: vi.fn() } } as never;
+    if (table === 'scheduled_posts') {
+      return {
+        update: (patch: Record<string, unknown>) => {
+          const entry = { patch, filters: [] as Array<[string, unknown]> };
+          requeued.push(entry);
+          const chain = {
+            eq: (column: string, value: unknown) => {
+              entry.filters.push([column, value]);
+              return chain;
+            },
+            error: null,
+          };
+          return chain;
+        },
+      } as never;
+    }
+    if (table !== 'video_uploads') throw new Error(`unexpected table ${table}`);
     return {
       select: () => ({
         eq: (_column: string, id: string) => ({
@@ -62,7 +85,7 @@ function fakeServiceClient(
       }),
     } as never;
   });
-  return { from } as never;
+  return { client: { from } as never, requeued };
 }
 
 describe('removeCancelledMedia', () => {
@@ -72,10 +95,11 @@ describe('removeCancelledMedia', () => {
     uploadStorageRemove.mockReset();
     uploadStorageRemove.mockImplementation(async () => ({ error: null }));
     uploadStorageCalls.length = 0;
+    syncSlotMediaExpiry.mockClear();
   });
 
   it('removes the image, the stored video and the thumbnail of cancelled posts right away', async () => {
-    const client = fakeServiceClient();
+    const { client } = fakeServiceClient();
 
     await removeCancelledMedia(
       client,
@@ -93,7 +117,7 @@ describe('removeCancelledMedia', () => {
   });
 
   it('never removes a foreign or dot-segment path, even on an image post', async () => {
-    const client = fakeServiceClient();
+    const { client } = fakeServiceClient();
 
     await removeCancelledMedia(
       client,
@@ -113,18 +137,19 @@ describe('removeCancelledMedia', () => {
   });
 
   it('touches no storage when the cancelled posts hold nothing', async () => {
-    const client = fakeServiceClient();
+    const { client, requeued } = fakeServiceClient();
 
     await removeCancelledMedia(client, [slot({ id: 's1' })], USER);
     await removeCancelledMedia(client, [], USER);
 
     expect(imageRemove).not.toHaveBeenCalled();
     expect(uploadStorageCalls).toEqual([]);
+    expect(requeued).toEqual([]);
   });
 
-  it('logs per post and resolves when the removal fails', async () => {
+  it('requeues a post the storage refused to purge, so the sweep retries it later', async () => {
     imageRemove.mockImplementation(async () => ({ error: { message: 'bucket gone' } }));
-    const client = fakeServiceClient();
+    const { client, requeued } = fakeServiceClient();
 
     await expect(
       removeCancelledMedia(
@@ -137,5 +162,31 @@ describe('removeCancelledMedia', () => {
     expect(logger.error).toHaveBeenCalledWith('[api/schedule] cancel could not remove stored media', null, {
       slotId: 's1',
     });
+    expect(requeued).toHaveLength(1);
+    expect(requeued[0]?.filters).toEqual([
+      ['id', 's1'],
+      ['user_id', USER],
+    ]);
+    expect(requeued[0]?.patch).toMatchObject({
+      media_kind: 'image',
+      media_ref: `scheduled-media/${USER}/a.jpg`,
+      thumbnail_upload_id: null,
+    });
+    expect(typeof requeued[0]?.patch.media_expires_at).toBe('string');
+    expect(syncSlotMediaExpiry).toHaveBeenCalledWith('s1');
+  });
+
+  it('leaves the row alone when the purge went through', async () => {
+    const { client, requeued } = fakeServiceClient();
+
+    await removeCancelledMedia(
+      client,
+      [slot({ id: 's1', mediaKind: 'image', mediaRef: `scheduled-media/${USER}/a.jpg` })],
+      USER,
+    );
+
+    expect(imageRemove).toHaveBeenCalledTimes(1);
+    expect(requeued).toEqual([]);
+    expect(syncSlotMediaExpiry).not.toHaveBeenCalled();
   });
 });

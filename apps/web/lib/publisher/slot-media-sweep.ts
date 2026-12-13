@@ -19,10 +19,13 @@ interface ExpiringRow {
 export type SlotMediaExpiryResult = 'removed' | 'failed';
 
 async function removeWithRetry(supabase: SupabaseClient, path: string): Promise<boolean> {
+  let lastError: { message: string } | null = null;
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const { error } = await removeMedia('uploads', [path], supabase);
     if (error === null) return true;
+    lastError = error;
   }
+  logger.error('[scheduler/slot-media-sweep] stored image could not be removed', lastError, { path });
   return false;
 }
 

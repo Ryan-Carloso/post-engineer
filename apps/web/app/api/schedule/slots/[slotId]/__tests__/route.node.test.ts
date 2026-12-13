@@ -536,7 +536,7 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(updateCall?.args?.[0]).toEqual({ thumbnail_upload_id: 'thumb-1' });
     const heldFrom = vi.mocked(keepSlotThumbnail).mock.calls.at(-1)?.[1];
     expect(heldFrom).toBeInstanceOf(Date);
-    expect((heldFrom as Date).toISOString()).not.toBe('2099-01-01T00:00:00.000Z');
+    expect(Math.abs((heldFrom as Date).getTime() - Date.now())).toBeLessThan(60_000);
     expect(syncSlotMediaExpiry).toHaveBeenCalledWith('slot-1');
   });
 

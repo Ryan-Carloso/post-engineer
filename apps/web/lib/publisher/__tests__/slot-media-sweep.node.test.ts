@@ -236,6 +236,11 @@ describe('sweepExpiredSlotMedia', () => {
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(0);
     expect(imageRemove).toHaveBeenCalledTimes(2);
     expect(updates).toEqual([]);
+    expect(logger.error).toHaveBeenCalledWith(
+      '[scheduler/slot-media-sweep] stored image could not be removed',
+      { message: 'bucket busy' },
+      { path: `scheduled-media/${USER}/s1.jpg` },
+    );
   });
 
   it('never deletes a path outside the owner scheduled-media folder, but still closes the window', async () => {
