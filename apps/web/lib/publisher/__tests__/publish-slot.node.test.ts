@@ -3,6 +3,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() } }));
 
+const syncSlotMediaExpiry = vi.fn(async () => 'scheduled');
+vi.mock('@/lib/dispatch/media-expiry', () => ({
+  syncSlotMediaExpiry: (...args: unknown[]) => syncSlotMediaExpiry(...(args as [])),
+}));
+
 import { logger } from '@/lib/logger';
 import { WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
 import { failedOutcomes, failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
@@ -61,7 +66,7 @@ describe('publishSlot', () => {
     vi.clearAllMocks();
   });
 
-  it('publishes an upload slot, marks it published, removes the single-use bytes and notifies', async () => {
+  it('publishes an upload slot, marks it published, schedules its bytes for removal a day later and notifies', async () => {
     const { deps, store, events } = build(publishedOk());
     const published = await publishSlot(deps, makeSlot());
 
@@ -72,7 +77,11 @@ describe('publishSlot', () => {
       publish_not_before: null,
       publish_attempts: 1,
     });
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    expect(store.updates.at(-1)).toMatchObject({
+      media_expires_at: new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    });
+    expect(syncSlotMediaExpiry).toHaveBeenCalledWith(SLOT_ID);
     expect(store.retainSlotMedia).not.toHaveBeenCalled();
     expect(eventNames(events)).toEqual(['video_publish_started', 'video_published']);
     expect(events[1]![1]).toMatchObject({ slotId: SLOT_ID, user_id: USER_ID, providers: ['youtube'] });
@@ -303,7 +312,9 @@ describe('publishSlot', () => {
     expect(published).toBe(true);
     expect(publish).toHaveBeenCalledTimes(1);
     expect(vi.mocked(publish).mock.calls[0]?.[0].provider).toBe('bluesky');
-    expect(store.removeStorageObject).toHaveBeenCalled();
+    expect(store.updates.at(-1)).toMatchObject({
+      media_expires_at: new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    });
   });
 
   it('publishes YouTube with the tags and privacy stored on the slot', async () => {
@@ -476,7 +487,7 @@ describe('publishSlot', () => {
     expect(store.updates.at(-1)).toMatchObject({ status: 'failed', error: 'scheduled video upload was already used' });
   });
 
-  it('publishes an image slot from the uploads bucket and removes it afterwards', async () => {
+  it('publishes an image slot from the uploads bucket and schedules its removal a day later', async () => {
     const ref = `scheduled-media/${USER_ID}/photo.jpg`;
     const slot = makeSlot({
       mediaKind: 'image',
@@ -487,7 +498,10 @@ describe('publishSlot', () => {
     const { deps, store } = build(publish, { personaBoundAccounts: vi.fn(async () => ({ bluesky: ['bs-1'] })) });
     expect(await publishSlot(deps, slot)).toBe(true);
     expect(store.downloadStorageObject).toHaveBeenCalledWith('uploads', ref);
-    expect(store.removeStorageObject).toHaveBeenCalledWith('uploads', ref);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    expect(store.updates.at(-1)).toMatchObject({
+      media_expires_at: new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+    });
     expect(publish.mock.calls[0]![0].formData.get('video')).toBeInstanceOf(File);
   });
 
@@ -540,11 +554,14 @@ describe('publishSlot', () => {
       };
     }
 
-    it('removes the thumbnail and marks its upload consumed when every account published', async () => {
+    it('keeps the thumbnail until the post media is purged when every account published', async () => {
       const { deps, store } = build(publishedOk(), thumbnailStore());
       await publishSlot(deps, makeSlot({ thumbnailUploadId: 'thumb-1' }));
-      expect(store.removeStorageObject).toHaveBeenCalledWith('videos', THUMBNAIL_PATH);
+      expect(store.removeStorageObject).not.toHaveBeenCalled();
       expect(store.claimVideoUpload).toHaveBeenCalledWith('thumb-1', NOW);
+      expect(store.updates.at(-1)).toMatchObject({
+        media_expires_at: new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString(),
+      });
       expect(store.retainSlotMedia).not.toHaveBeenCalled();
     });
 

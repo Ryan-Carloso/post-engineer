@@ -1,26 +1,58 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
+import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
 import { logger } from '@/lib/logger';
-import { removeMedia } from '@/lib/storage/media-store';
+import { purgeSlotMedia, type SlotMediaRefs } from '@/lib/publisher/slot-media-sweep';
 import type { ScheduleCancelSlot } from './cancel-slots';
 
-export async function removeCancelledMediaImages(
+function refsOf(slot: ScheduleCancelSlot, userId: string): SlotMediaRefs {
+  return {
+    slotId: slot.id,
+    userId,
+    mediaKind: slot.mediaKind,
+    mediaRef: slot.mediaRef,
+    thumbnailUploadId: slot.thumbnailUploadId,
+  };
+}
+
+async function requeueUnpurgedMedia(
+  serviceClient: SupabaseClient,
+  slot: ScheduleCancelSlot,
+  userId: string,
+): Promise<void> {
+  const { error } = await serviceClient
+    .from('scheduled_posts')
+    .upsert(
+      {
+        id: slot.id,
+        schedule_id: slot.scheduleId,
+        user_id: userId,
+        slot_at: slot.slotAt,
+        status: 'cancelled',
+        media_kind: slot.mediaKind,
+        media_ref: slot.mediaRef,
+        thumbnail_upload_id: slot.thumbnailUploadId,
+        media_expires_at: new Date().toISOString(),
+      },
+      { onConflict: 'id' },
+    );
+  if (error) {
+    logger.error('[api/schedule] cancel could not requeue stored media', error, { slotId: slot.id });
+    return;
+  }
+  await syncSlotDispatch(slot.id);
+  await syncSlotMediaExpiry(slot.id);
+}
+
+export async function removeCancelledMedia(
   serviceClient: SupabaseClient,
   removedSlots: ScheduleCancelSlot[],
   userId: string,
 ): Promise<void> {
-  const prefix = `scheduled-media/${userId}/`;
-  const paths: string[] = [];
   for (const slot of removedSlots) {
-    if (slot.mediaKind !== 'image' || slot.mediaRef === null) continue;
-    const ref = slot.mediaRef;
-    if (!ref.startsWith(prefix)) continue;
-    if (ref.split('/').some((part) => part === '' || part === '.' || part === '..')) continue;
-    paths.push(ref);
-  }
-  if (paths.length === 0) return;
-  const { error } = await removeMedia('uploads', paths, serviceClient);
-  if (error) {
-    logger.error('[api/schedule] cancel could not remove stored images', error, { paths });
+    if (await purgeSlotMedia(serviceClient, refsOf(slot, userId))) continue;
+    logger.error('[api/schedule] cancel could not remove stored media', null, { slotId: slot.id });
+    await requeueUnpurgedMedia(serviceClient, slot, userId);
   }
 }

@@ -5,7 +5,7 @@ import {
   type VideoUploadRow,
 } from '@/lib/videos/signed-upload';
 import { logger } from '@/lib/logger';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { THUMBNAIL_INVALID_CODE, readThumbnailUpload, thumbnailRowIssue } from '@/lib/videos/thumbnail-upload';
 import { createVideoUploadStorage } from '@/lib/videos/upload-storage';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
@@ -52,8 +52,8 @@ export async function discardThumbnailUpload(row: Pick<VideoUploadRow, 'id' | 's
   }
 }
 
-export async function extendThumbnailExpiry(uploadId: string, slotAtISO: string): Promise<boolean> {
+export async function extendThumbnailExpiry(uploadId: string): Promise<boolean> {
   return createSupabaseVideoUploadStore().updateUpload(uploadId, 'ready', {
-    expires_at: new Date(Date.parse(slotAtISO) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+    expires_at: uploadHoldUntil(new Date()),
   });
 }

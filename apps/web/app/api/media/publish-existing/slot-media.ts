@@ -5,7 +5,7 @@ import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { logger } from '@/lib/logger';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import { violatedConstraint } from './constraint-violations';
 import type { PublishExistingContext } from './context';
@@ -25,12 +25,12 @@ export function slotMediaColumns(media: StagedSlotMedia): { media_kind: Schedule
   return { media_kind: media.kind, media_ref: media.ref, media_content_type: media.contentType };
 }
 
-export async function stageSlotMedia(ctx: PublishExistingContext, slotAtISO: string): Promise<{ media: StagedSlotMedia } | { error: NextResponse }> {
+export async function stageSlotMedia(ctx: PublishExistingContext): Promise<{ media: StagedSlotMedia } | { error: NextResponse }> {
   const route = ctx.route;
   try {
     if (ctx.uploadRow !== null) {
       const extended = await createSupabaseVideoUploadStore().updateUpload(ctx.uploadRow.id, 'ready', {
-        expires_at: new Date(Date.parse(slotAtISO) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+        expires_at: uploadHoldUntil(new Date()),
       });
       if (!extended) {
         return {
@@ -41,7 +41,7 @@ export async function stageSlotMedia(ctx: PublishExistingContext, slotAtISO: str
           }),
         };
       }
-      if (ctx.thumbnailRow !== null && !(await extendThumbnailExpiry(ctx.thumbnailRow.id, slotAtISO))) {
+      if (ctx.thumbnailRow !== null && !(await extendThumbnailExpiry(ctx.thumbnailRow.id))) {
         return {
           error: apiErrorResponse(409, formatErrorMessage(ERROR_CODES.VIDEO_UPLOAD_CONSUMED), {
             route,

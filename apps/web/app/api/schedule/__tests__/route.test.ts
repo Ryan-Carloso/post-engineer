@@ -31,10 +31,14 @@ vi.mock('@/lib/posthog-server', () => ({
   getPostHogServer: vi.fn(),
 }));
 vi.mock('@/lib/dispatch/dispatch', () => ({
+  syncSlotDispatch: vi.fn(async () => 'cancelled'),
   syncSlotsDispatch: vi.fn(async () => []),
 }));
 vi.mock('@/lib/native/sync-actions', () => ({
   cancelNativeOnSchedule: vi.fn(async () => null),
+}));
+vi.mock('@/lib/dispatch/media-expiry', () => ({
+  syncSlotMediaExpiry: vi.fn(async () => 'scheduled'),
 }));
 
 import * as scheduleRoute from '../route';
@@ -46,6 +50,7 @@ import { requireSupabaseSession } from '@/lib/request-auth';
 import { getPostHogServer } from '@/lib/posthog-server';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import { cancelNativeOnSchedule } from '@/lib/native/sync-actions';
+import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
 
 const USER_ID = 'user-1';
 
@@ -117,6 +122,7 @@ function mockSupabase(handlers: {
   const slotSelectArgs: string[] = [];
   const slotDeleteFilters: Record<string, unknown>[] = [];
   const removedStoragePaths: string[] = [];
+  const slotTombstones: Record<string, unknown>[] = [];
   let slotReads = 0;
   let liveSlots: (Record<string, unknown> | null)[] = Array.isArray(handlers.scheduleSlots)
     ? handlers.scheduleSlots.map((row) => (row === null ? null : { ...row }))
@@ -197,6 +203,10 @@ function mockSupabase(handlers: {
               })),
             };
           }),
+          upsert: vi.fn(async (patch: Record<string, unknown>) => {
+            slotTombstones.push(patch);
+            return { error: null };
+          }),
           delete: vi.fn(() => {
             deleteCalls.push({ table: 'scheduled_posts' });
             const filters: Record<string, unknown> = {};
@@ -276,6 +286,7 @@ function mockSupabase(handlers: {
     slotSelectArgs,
     slotDeleteFilters,
     removedStoragePaths,
+    slotTombstones,
     deleteCalls,
     rpcCalls,
     selectArgs,
@@ -557,12 +568,20 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
     vi.clearAllMocks();
   });
 
+  const slotRow = (id: string, status: string, extra: Record<string, unknown> = {}) => ({
+    id,
+    status,
+    schedule_id: '11111111-1111-4111-8111-111111111111',
+    slot_at: '2026-12-11T10:07:30.000Z',
+    ...extra,
+  });
+
   const MIXED_SLOTS = [
-    { id: 'slot-ready', status: 'ready' },
-    { id: 'slot-pending', status: 'pending' },
-    { id: 'slot-published', status: 'published' },
-    { id: 'slot-failed', status: 'failed' },
-    { id: 'slot-publishing', status: 'publishing' },
+    slotRow('slot-ready', 'ready'),
+    slotRow('slot-pending', 'pending'),
+    slotRow('slot-published', 'published'),
+    slotRow('slot-failed', 'failed'),
+    slotRow('slot-publishing', 'publishing'),
   ];
 
   it('deletes only pending and ready slots and reports the cancelled ids', async () => {
@@ -577,9 +596,9 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
   it('removes stored images of cancelled image slots, and only those', async () => {
     const db = mockSupabase({
       scheduleSlots: [
-        { id: 'slot-img', status: 'ready', media_kind: 'image', media_ref: 'scheduled-media/user-1/a.jpg' },
-        { id: 'slot-vid', status: 'ready', media_kind: null, media_ref: null },
-        { id: 'slot-pub-img', status: 'published', media_kind: 'image', media_ref: 'scheduled-media/user-1/keep.jpg' },
+        slotRow('slot-img', 'ready', { media_kind: 'image', media_ref: 'scheduled-media/user-1/a.jpg' }),
+        slotRow('slot-vid', 'ready', { media_kind: null, media_ref: null }),
+        slotRow('slot-pub-img', 'published', { media_kind: 'image', media_ref: 'scheduled-media/user-1/keep.jpg' }),
       ],
       remove: { error: null },
     });
@@ -589,9 +608,33 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
     expect(db.slotSelectArgs.every((arg) => arg.includes('media_kind') && arg.includes('media_ref'))).toBe(true);
   });
 
+  it('re-creates the slot row when the stored image cannot be removed, so the sweep retries it', async () => {
+    const db = mockSupabase({
+      scheduleSlots: [
+        slotRow('slot-img', 'ready', { media_kind: 'image', media_ref: 'scheduled-media/user-1/a.jpg' }),
+      ],
+      storageRemoveError: { message: 'bucket gone' },
+      remove: { error: null },
+    });
+    const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
+
+    expect(res.status).toBe(200);
+    expect(db.slotTombstones).toHaveLength(1);
+    expect(db.slotTombstones[0]).toMatchObject({
+      id: 'slot-img',
+      schedule_id: '11111111-1111-4111-8111-111111111111',
+      slot_at: '2026-12-11T10:07:30.000Z',
+      status: 'cancelled',
+      media_kind: 'image',
+      media_ref: 'scheduled-media/user-1/a.jpg',
+    });
+    expect(typeof db.slotTombstones[0]?.media_expires_at).toBe('string');
+    expect(syncSlotMediaExpiry).toHaveBeenCalledWith('slot-img');
+  });
+
   it('does not delete the schedule when the slot delete fails', async () => {
     const db = mockSupabase({
-      scheduleSlots: [{ id: 'slot-g', status: 'ready' }],
+      scheduleSlots: [slotRow('slot-g', 'ready')],
       slotDeleteError: { message: 'slot delete down' },
     });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
@@ -605,7 +648,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
 
   it('stops before any delete when the slot list cannot be read', async () => {
     const db = mockSupabase({
-      scheduleSlots: [{ id: 'slot-g', status: 'ready' }],
+      scheduleSlots: [slotRow('slot-g', 'ready')],
       slotsError: { message: 'select down' },
     });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));
@@ -618,7 +661,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
 
   it('still removes orphan slots when the schedule row is already gone', async () => {
     const db = mockSupabase({
-      scheduleSlots: [{ id: 'slot-g', status: 'pending' }],
+      scheduleSlots: [slotRow('slot-g', 'pending')],
     });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=88888888-8888-4888-8888-888888888888'));
     expect(res.status).toBe(200);
@@ -627,7 +670,7 @@ describe('DELETE /api/schedule cancels unpublished slots', () => {
 
   it('reports a schedule-row delete failure after the slots are already gone', async () => {
     const db = mockSupabase({
-      scheduleSlots: [{ id: 'slot-g', status: 'pending' }],
+      scheduleSlots: [slotRow('slot-g', 'pending')],
       remove: { error: { message: 'schedule delete down' } },
     });
     const res = await DELETE(new Request('http://localhost/api/schedule?id=11111111-1111-4111-8111-111111111111'));

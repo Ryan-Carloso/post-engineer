@@ -5,7 +5,7 @@ vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 
 import { logger } from '@/lib/logger';
 import { blankOutcome } from '@/lib/publisher/outcomes';
-import { discardSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
+import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { SLOT_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
 const THUMBNAIL_ID = 'thumb-1';
@@ -158,7 +158,7 @@ describe('thumbnailNotices', () => {
   });
 });
 
-describe('discardSlotThumbnail', () => {
+describe('claimSlotThumbnail', () => {
   const NOW_DATE = new Date('2026-11-27T12:00:00.000Z');
   const thumbnail = { media: null, unavailable: false, uploadId: THUMBNAIL_ID, cleanup: THUMBNAIL_CLEANUP };
 
@@ -166,45 +166,27 @@ describe('discardSlotThumbnail', () => {
     vi.clearAllMocks();
   });
 
-  it('removes the stored file first and then marks the upload consumed', async () => {
-    const order: string[] = [];
-    const store = makeStore({
-      removeStorageObject: vi.fn(async () => {
-        order.push('remove');
-        return true;
-      }),
-      claimVideoUpload: vi.fn(async () => {
-        order.push('claim');
-        return readyUpload({ id: THUMBNAIL_ID, status: 'consumed' });
-      }),
-    });
-    await discardSlotThumbnail(store, SLOT_ID, thumbnail, NOW_DATE);
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', THUMBNAIL_CLEANUP.path);
+  it('marks the upload consumed so only the post purge decides when the bytes go', async () => {
+    const store = makeStore();
+    await claimSlotThumbnail(store, SLOT_ID, thumbnail, NOW_DATE);
     expect(store.claimVideoUpload).toHaveBeenCalledWith(THUMBNAIL_ID, NOW_DATE);
-    expect(order).toEqual(['remove', 'claim']);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
   });
 
-  it('leaves the upload ready for the sweep when the file could not be removed', async () => {
-    const store = makeStore({ removeStorageObject: vi.fn(async () => false) });
-    await discardSlotThumbnail(store, SLOT_ID, thumbnail, NOW_DATE);
-    expect(store.claimVideoUpload).not.toHaveBeenCalled();
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] slot thumbnail could not be removed', { slotId: SLOT_ID, bucket: 'videos' });
-  });
-
-  it('logs and never throws when the cleanup fails', async () => {
+  it('logs and never throws when the claim fails', async () => {
     const store = makeStore({
-      removeStorageObject: vi.fn(async () => {
-        throw new Error('storage down');
+      claimVideoUpload: vi.fn(async () => {
+        throw new Error('db down');
       }),
     });
-    await expect(discardSlotThumbnail(store, SLOT_ID, thumbnail, NOW_DATE)).resolves.toBeUndefined();
-    expect(logger.warn).toHaveBeenCalledWith('[publisher] slot thumbnail cleanup failed', { slotId: SLOT_ID, reason: 'storage down' });
+    await expect(claimSlotThumbnail(store, SLOT_ID, thumbnail, NOW_DATE)).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledWith('[publisher] slot thumbnail claim failed', { slotId: SLOT_ID, reason: 'db down' });
   });
 
   it('does nothing for a slot that had no thumbnail', async () => {
     const store = makeStore();
-    await discardSlotThumbnail(store, SLOT_ID, { media: null, unavailable: false, uploadId: null, cleanup: null }, NOW_DATE);
-    expect(store.removeStorageObject).not.toHaveBeenCalled();
+    await claimSlotThumbnail(store, SLOT_ID, { media: null, unavailable: false, uploadId: null, cleanup: null }, NOW_DATE);
     expect(store.claimVideoUpload).not.toHaveBeenCalled();
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
   });
 });

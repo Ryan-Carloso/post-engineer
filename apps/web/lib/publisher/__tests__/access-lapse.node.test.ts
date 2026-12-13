@@ -156,13 +156,14 @@ describe('the fired access check of a native slot', () => {
     ]);
   });
 
-  it('expires the slot and frees its media once the item is gone', async () => {
+  it('expires the slot and holds its media for the removal window once the item is gone', async () => {
     const h = build('ready', REMOVED);
 
     await answerFiredSlot(h.deps, SLOT_ID, VERSION);
 
     expect(argumentsOf(h.database.rpc, 'expire_inactive_slot')).toEqual({ p_slot_id: SLOT_ID, p_now: NOW.toISOString() });
-    expect(h.store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(h.store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
+    expect(h.store.removeStorageObject).not.toHaveBeenCalled();
     expect(storedOutcomes(h.store)[0]).toMatchObject({ status: 'failed', code: 'access_lapsed', requiresUser: true });
     expect(storedOutcomes(h.store)[0]?.native?.status).toBe('cancelled');
     expect(h.syncDispatch).toHaveBeenCalledWith(SLOT_ID);
@@ -186,7 +187,7 @@ describe('the fired access check of a native slot', () => {
 
     expect(answer).toEqual({ status: 200, outcome: 'access_lapsed' });
     expect(h.database.rpc.mock.calls.map(([name]) => name)).not.toContain('expire_inactive_slot');
-    expect(h.store.removeStorageObject).not.toHaveBeenCalled();
+    expect(h.store.retainSlotMedia).not.toHaveBeenCalled();
     const outcome = storedOutcomes(h.store)[0];
     expect(outcome?.status).toBe('scheduled');
     expect(outcome?.nextEventAt).toBe(new Date(NOW.getTime() + 30_000).toISOString());

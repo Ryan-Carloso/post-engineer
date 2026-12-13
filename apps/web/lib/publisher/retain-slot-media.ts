@@ -1,10 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { syncSlotMediaExpiry } from '@/lib/dispatch/media-expiry';
-import { FAILED_MEDIA_RETENTION_MS } from '@/lib/publisher/media-retention';
-
-function failedMediaExpiresAt(now: Date): string {
-  return new Date(now.getTime() + FAILED_MEDIA_RETENTION_MS).toISOString();
-}
+import { failedMediaExpiresAt } from '@/lib/publisher/media-retention';
 
 export async function retainSlotMedia(client: SupabaseClient, slotId: string, now: Date): Promise<void> {
   const { error } = await client.rpc('retain_slot_media', {

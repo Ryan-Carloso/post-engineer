@@ -28,7 +28,9 @@ vi.mock('../publish-held', () => ({ publishHeldSlot: mockPublishHeldSlot }));
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
 vi.mock('@/lib/dispatch/dispatch', () => ({ syncSlotDispatch: vi.fn(async () => 'scheduled') }));
 vi.mock('@/lib/native/seed-wiring', () => ({ seedNativeSlot: vi.fn(async () => 'seeded') }));
-const mockUpdateUpload = vi.hoisted(() => vi.fn(async () => true));
+const mockUpdateUpload = vi.hoisted(() =>
+  vi.fn(async (_id: string, _status: string, _patch: { expires_at?: string }) => true),
+);
 vi.mock('@/lib/videos/signed-upload', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/videos/signed-upload')>();
   return { ...actual, createSupabaseVideoUploadStore: () => ({ updateUpload: mockUpdateUpload }) };
@@ -45,7 +47,7 @@ import { seedNativeSlot } from '@/lib/native/seed-wiring';
 
 const USER_ID = 'user-1';
 const SLOT_ID = '872827cb-6345-45b8-8153-60924092a648';
-const SCHEDULED_UPLOAD_EXPIRY_MS = 24 * 60 * 60 * 1000;
+const UPLOAD_HOLD_MS = 24 * 60 * 60 * 1000;
 
 const futureSlotAt = () => new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
 const awaitingSlot = {
@@ -413,7 +415,7 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     expect(mockPublishHeldSlot).not.toHaveBeenCalled();
   });
 
-  it('extends the video upload expiry to the slot time plus 24 hours', async () => {
+  it('holds the video upload for 24 hours from the approval, never from the slot time', async () => {
     const slotAt = futureSlotAt();
     mockOwnedClients({
       slot: { ...awaitingSlot, slot_at: slotAt },
@@ -421,12 +423,15 @@ describe('POST /api/schedule/slots/[slotId]/approve', () => {
     });
     mockSession();
 
+    const before = Date.now();
     const response = await postApprove(SLOT_ID);
 
     expect(response.status).toBe(200);
-    expect(mockUpdateUpload).toHaveBeenCalledWith('upload-1', 'ready', {
-      expires_at: new Date(Date.parse(slotAt) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
-    });
+    const held = mockUpdateUpload.mock.calls.at(-1)?.[2]?.expires_at;
+    const heldAt = Date.parse(String(held));
+    expect(heldAt).toBeGreaterThanOrEqual(before + UPLOAD_HOLD_MS);
+    expect(heldAt).toBeLessThanOrEqual(Date.now() + UPLOAD_HOLD_MS);
+    expect(heldAt).not.toBe(Date.parse(slotAt) + UPLOAD_HOLD_MS);
   });
 
   it('returns 409 when the video upload is already consumed', async () => {
