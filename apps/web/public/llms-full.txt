@@ -6,8 +6,7 @@
 > brand or character. Post Engineer does not generate media: bring the file
 > from your own tool. Publishing is free during the closed beta; request access on Discord.
 > Post Engineer is open source under the Apache-2.0 license
-> (https://github.com/Ryan-Carloso/post-engineer): self-host it on your own
-> VPS or use the hosted platform.
+> (https://github.com/Ryan-Carloso/post-engineer).
 
 ## Platform
 
@@ -229,12 +228,6 @@ The same API key works everywhere.
   returns 401.
 - MCP Registry: io.github.Ryan-Carloso/post-engineer (npm post-engineer-mcp),
   configured with POST_ENGINEER_API_KEY.
-
-================================================================================
-SELF-HOSTING
-================================================================================
-
-See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.
 === END api-documentation.txt ===
 
 ## MCP tools

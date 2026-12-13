@@ -91,19 +91,7 @@ describe('sync-contracts stale generated files', () => {
   });
 });
 
-describe('Docker install layers run the contracts sync', () => {
-  it('copies the sync script and its shared source before pnpm install in both images', () => {
-    for (const dockerfilePath of [join(repoRoot, 'apps', 'web', 'Dockerfile'), join(repoRoot, 'apps', 'mcp', 'Dockerfile')]) {
-      const dockerfile = readFileSync(dockerfilePath, 'utf8');
-      const installAt = dockerfile.indexOf('RUN pnpm install');
-      expect(installAt).toBeGreaterThan(0);
-      expect(dockerfile.indexOf('COPY scripts/sync-contracts.mjs scripts/')).toBeGreaterThan(-1);
-      expect(dockerfile.indexOf('COPY scripts/sync-contracts.mjs scripts/')).toBeLessThan(installAt);
-      expect(dockerfile.indexOf('COPY shared/contracts shared/contracts')).toBeGreaterThan(-1);
-      expect(dockerfile.indexOf('COPY shared/contracts shared/contracts')).toBeLessThan(installAt);
-    }
-  });
-
+describe('the contracts sync runs before every build', () => {
   it('runs the sync before the Nx web build in the root build script', () => {
     const pkg = JSON.parse(readFileSync(join(repoRoot, 'package.json'), 'utf8')) as {
       scripts: { build: string };

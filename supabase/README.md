@@ -4,13 +4,11 @@ Numbered, append-only migration files live in `supabase/migrations/`.
 Apply them in **numeric order** (lowest number first). The `NNN_` prefix is
 the order — you never need to guess or read docs to know what comes next.
 
-Self-hosted installs apply [`self-hosted.sql`](self-hosted.sql) after this
-chain. It is not a migration and it is not in `supabase/migrations/`, so the
-hosted production database never runs it. It redefines
-`public.admit_beta_seat()` so every current and future profile is entitled
-(`access_until` of `2099-01-01`), including rows that were revoked. The
-self-host migrate container applies it after `supabase db push`. See
-[docs/SELF_HOSTING.md](../docs/SELF_HOSTING.md).
+Local development applies [`local-entitlement.sql`](local-entitlement.sql) after this
+chain (`pnpm dev:setup`). It is not a migration and it is not in
+`supabase/migrations/`, so the hosted production database never runs it. It
+redefines `public.admit_beta_seat()` so every local profile is entitled
+(`access_until` of `2099-01-01`), including rows that were revoked.
 
 | #   | File                                        | What it does                                        |
 | --- | ------------------------------------------- | --------------------------------------------------- |
@@ -172,11 +170,10 @@ manually. After a PR merges to `main`:
    after a newer one (plain `db push` would refuse those even though the
    SQL is idempotent). Without this flag a pending out-of-order migration
    fails every subsequent deploy until the flag is added.
-3. The web app itself is deployed to our own VPS
-   (`apps/web/docker-compose.yml`, via `deploy.sh` on the host) — migrations
-   land first, then the host is redeployed.
+3. The web app deploys to Vercel from `main` — migrations land first, then
+   the app is built and promoted.
 
-**Self-hosters / local:** for each file, in order: Supabase Dashboard →
+**Local / manual:** for each file, in order: Supabase Dashboard →
 SQL Editor → New query → paste the file → run — or, from the repo root,
 `supabase db push --db-url "<connection-string>"` (reads
 `supabase/migrations/`). See each file's header for prerequisites and
@@ -254,8 +251,7 @@ builds these paths, and the tests pin the shape per writer.
   one (a deploy that went out before its migration), and
   `apps/web/lib/__tests__/schema-expectations-gen.node.test.ts` fails when the
   committed `lib/schema-expectations.gen.ts` is stale.
-- Update the table above. It is the single migration list:
-  `docs/SELF_HOSTING.md` links here instead of duplicating it.
+- Update the table above. It is the single migration list.
 
 ## Pipeline secrets (repo settings → Secrets and variables → Actions)
 

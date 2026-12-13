@@ -292,8 +292,8 @@ function successMessage({ wroteEnv, appliedSql }) {
     ? 'Wrote apps/web/.env with mode 0600.'
     : 'Left existing apps/web/.env unchanged. Move it aside and run pnpm dev:setup again to regenerate it.';
   const sqlLine = appliedSql
-    ? 'Applied supabase/self-hosted.sql to the local database container.'
-    : 'supabase/self-hosted.sql is absent, so no entitlement SQL was applied.';
+    ? 'Applied supabase/local-entitlement.sql to the local database container.'
+    : 'supabase/local-entitlement.sql is absent, so no entitlement SQL was applied.';
   return [
     'Local Supabase is up and migrations are applied.',
     sqlLine,
@@ -391,7 +391,7 @@ function realDeps() {
     configPath: path.join(repoRoot, 'apps/web/cypress/supabase/config.toml'),
     cypressDir: path.join(repoRoot, 'apps/web/cypress'),
     envPath: path.join(repoRoot, 'apps/web/.env'),
-    sqlPath: path.join(repoRoot, 'supabase/self-hosted.sql'),
+    sqlPath: path.join(repoRoot, 'supabase/local-entitlement.sql'),
     mcpPackagePath: path.join(repoRoot, 'apps/mcp/package.json'),
     run,
     exists: existsSync,

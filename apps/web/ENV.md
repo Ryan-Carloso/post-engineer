@@ -1,8 +1,7 @@
 # Web environment variables
 
-Copy `.env.example` to `.env`, or let `pnpm dev:setup` (local) or `./setup.sh`
-(self-host) write it. The descriptions live here, not in `.env.example`: Docker
-Compose reads `KEY= # note` as the value `# note`.
+Copy `.env.example` to `.env`, or let `pnpm dev:setup` write it. The
+descriptions live here, not in `.env.example`.
 
 | Variable | Notes |
 | --- | --- |

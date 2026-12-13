@@ -102,7 +102,6 @@ describe('workflow hygiene', () => {
         'rate-limits.yml',
         'release-mcp.yml',
         'route-validation.yml',
-        'self-host.yml',
         'sonarjs.yml',
         'stale-cleanup.yml',
         'workflow-quality.yml',
