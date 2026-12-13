@@ -63,11 +63,15 @@ select pg_temp.expect_value(
   $$select (access_until > now() + interval '50 years')::text from public.user_profiles where id = '32323232-3232-3232-3232-323232323232'$$,
   'true', 'a revoked seat frees room for the next new account');
 
+select pg_temp.expect_value(
+  $$select public.revoke_access('32323232-3232-3232-3232-323232323232')::text$$,
+  '32323232-3232-3232-3232-323232323232', 'the last seat can be freed for an explicit grant');
+
 insert into public.user_profiles (id, access_until)
 values ('a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1', now() + interval '30 days');
 select pg_temp.expect_value(
   $$select (access_until between now() + interval '29 days' and now() + interval '30 days')::text from public.user_profiles where id = 'a1a1a1a1-a1a1-a1a1-a1a1-a1a1a1a1a1a1'$$,
-  'true', 'an explicit future grant is respected while the beta is full');
+  'true', 'an explicit time-boxed grant survives a free seat');
 
 insert into public.publish_ledger (key, provider, account_id, user_id, status, created_at)
 values

@@ -60,6 +60,15 @@ select pg_temp.expect_value(
   $$select public.beta_seats_taken()::text$$,
   '29', 'a revoke frees the seat for the next account');
 
+insert into public.user_profiles (id, access_until)
+values ('99999999-9999-9999-9999-999999999999', now() + interval '30 days');
+select pg_temp.expect_value(
+  $$select (access_until between now() + interval '29 days' and now() + interval '30 days')::text from public.user_profiles where id = '99999999-9999-9999-9999-999999999999'$$,
+  'true', 'an explicit time-boxed grant survives a free seat');
+select pg_temp.expect_value(
+  $$select public.revoke_access('99999999-9999-9999-9999-999999999999')::text$$,
+  '99999999-9999-9999-9999-999999999999', 'the explicit grant can be revoked');
+
 insert into public.user_profiles (id)
 values ('eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee');
 select pg_temp.expect_value(

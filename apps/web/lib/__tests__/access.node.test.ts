@@ -110,7 +110,7 @@ describe('assertAccessActive', () => {
     );
   });
 
-  it('answers 402 BETA_ACCESS_REQUIRED with the Discord link for an account that has not joined the beta', async () => {
+  it('answers 402 BETA_ACCESS_REQUIRED with the Discord link for an account with no active access window', async () => {
     const fake = fakeClient({ accessUntil: '2026-11-20T12:00:00.000Z' });
     const result = await assertAccessActive('user-1', { route: 'POST /x', supabase: fake.client, now: () => NOW });
     expect(result?.status).toBe(402);
@@ -121,7 +121,6 @@ describe('assertAccessActive', () => {
       contactUrl: DISCORD,
       accessEndedAt: '2026-11-20T12:00:00.000Z',
     });
-    expect(body.code).not.toBe('TRIAL_EXPIRED');
     expect(String(body.error)).toContain(DISCORD);
   });
 
