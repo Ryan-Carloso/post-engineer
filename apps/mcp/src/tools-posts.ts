@@ -14,6 +14,7 @@ import {
 } from './limits.js';
 import { resolvePersonaRef } from './refs.js';
 import { presentPostList, presentPostRange } from './response-shape.js';
+import { presentSlotDetail } from './slot-detail-present.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -23,7 +24,7 @@ export const GetPostShape = {
     .string()
     .min(1, 'slotId is required')
     .describe(
-      'The slot id of the post: slotId from posts (action: list), or one from publish_video (action: publish_existing). Accepted under its old names id and postId.',
+      'The slot id of the post: slotId from posts (action: list), or one from publish_video (action: publish_existing). Also accepted as id; postId is a pipeline post, not a slot.',
     ),
 };
 
@@ -41,7 +42,7 @@ const queryPersona = metricsFilter
 /** What the caller sends: a persona name or id (resolved to its id before the API is called), or the sentinel. */
 const personaRef = metricsFilter
   .optional()
-  .describe(`Optional persona filter: a persona name or id (personas (action: list) shows both), or ${METRICS_NONE} for posts with no persona.`);
+  .describe(`Optional persona filter: a persona name or id, or ${METRICS_NONE} for posts with no persona.`);
 
 export const GetPostMetricsShape = {
   window: z
@@ -170,7 +171,7 @@ export async function handleGetPost(
   client: PostEngineerClient,
   args: z.infer<typeof GetPostSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPost(client, args.slotId), 'getting post');
+  return handleLibraryCall(() => getPost(client, args.slotId).then(presentSlotDetail), 'getting post');
 }
 
 export async function handleGetPostMetrics(

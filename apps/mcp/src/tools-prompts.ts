@@ -74,8 +74,8 @@ const GetPromptDescription =
 
 export const GetPromptShape = {
   slug: SlugField,
-  persona: z.string().min(1).optional().describe('Optional persona for this run, by name or id (personas (action: list) shows both).'),
-  account: z.string().min(1).optional().describe('Optional account for this run, by name or id (accounts (action: list) shows both).'),
+  persona: z.string().min(1).optional().describe('Optional persona for this run, by name or id.'),
+  account: z.string().min(1).optional().describe('Optional account for this run, by name or id.'),
   topic: z
     .string()
     .min(1)

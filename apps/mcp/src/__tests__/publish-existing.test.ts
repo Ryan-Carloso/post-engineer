@@ -355,7 +355,7 @@ describe('publish_existing tool handler', () => {
   it('asks where to publish when the persona has no bound accounts and none are given', async () => {
     const none = fakeClient(async () => SCHEDULED_REPLY);
     const unbound = await handlePublishExisting(none.client, args({ accounts: undefined, personaId: PERSONA_ID }));
-    expect(textOf(unbound)).toContain('the persona has no bound publishing accounts');
+    expect(textOf(unbound)).toContain('the persona has no account bound to it');
     expect(none.request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
   });
 

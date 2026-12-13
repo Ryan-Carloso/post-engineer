@@ -24,7 +24,7 @@ const ACCOUNTS = z
 
 /** What the caller sends: the persona and its accounts by name or id, like every other tool. */
 export const PublishVideoDirectShape = {
-  persona: PERSONA_REF.describe('The persona this post goes out under, by name or id (personas (action: list) shows both). Target accounts must be bound to this persona.'),
+  persona: PERSONA_REF.describe('The persona this post goes out under, by name or id. Target accounts must be bound to this persona.'),
   provider: z
     .enum(SOCIAL_PROVIDERS)
     .describe('The social platform to publish the video to.'),

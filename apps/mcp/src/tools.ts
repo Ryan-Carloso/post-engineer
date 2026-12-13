@@ -134,7 +134,14 @@ export async function handleCancelSchedule(
   client: PostEngineerClient,
   args: z.infer<typeof CancelScheduleSchema>
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.cancelSchedule(args.scheduleId), 'cancelling schedule', 'Schedule cancelled successfully');
+  return handleLibraryCall(
+    () => client.cancelSchedule(args.scheduleId),
+    'cancelling schedule',
+    (result) =>
+      result.cancelledSlotIds.length === 0
+        ? 'Schedule cancelled, but it had no unpublished slot left: a post already publishing or published is not recalled'
+        : `Schedule cancelled: ${result.cancelledSlotIds.length} unpublished slot(s) removed`,
+  );
 }
 
 export async function handleGetSlot(

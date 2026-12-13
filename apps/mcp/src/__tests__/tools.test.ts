@@ -356,7 +356,7 @@ describe('MCP Tool Handlers', () => {
     const response = await handleCancelSchedule(mockClient, { scheduleId: 'sched-1' });
 
     expect(mockClient.cancelSchedule).toHaveBeenCalledWith('sched-1');
-    expect(textOf(response)).toContain('cancelled successfully');
+    expect(textOf(response)).toContain('Schedule cancelled');
   });
 
 

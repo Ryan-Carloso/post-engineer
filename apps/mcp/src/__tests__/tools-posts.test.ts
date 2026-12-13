@@ -207,7 +207,10 @@ describe('get_post / get_post_metrics handlers', () => {
     const request = vi.fn().mockResolvedValue(SLOT_DETAIL);
     const result = await handleGetPost(fakeClient(request), { slotId: 'g-1' });
     expect(result.isError).toBeFalsy();
-    expect(JSON.parse(textOf(result))).toEqual(SLOT_DETAIL);
+    const detail = JSON.parse(textOf(result));
+    expect(detail.slot.slotId).toBe(SLOT_DETAIL.slot.id);
+    expect(detail.slot).not.toHaveProperty('id');
+    expect(detail.schedule.scheduleId).toBe(SLOT_DETAIL.schedule.id);
   });
 
   it('handleGetPost maps failures to an error response', async () => {

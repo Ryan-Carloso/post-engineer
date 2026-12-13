@@ -22,7 +22,7 @@ const ACCOUNTS_READ_SPECS = {
 const ACCOUNTS_WRITE_SPECS = {
   connect: ConnectAccountShape,
   disconnect: {
-    account: z.string().min(1, 'account is required').describe('The account to disconnect, by name or id (accounts (action: list) shows both).'),
+    account: z.string().min(1, 'account is required').describe('The account to disconnect, by name or id.'),
     provider: PROVIDERS.optional().describe('Narrow a name that exists on several networks.'),
   },
   set_persona_publishing: personaRefShape(SetPersonaPublishingAccountsShape),
