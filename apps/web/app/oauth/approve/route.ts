@@ -5,6 +5,34 @@ import { getOAuthKeys } from '@/lib/oauth/keys';
 import { verifyConsentRequest, mintAuthorizationCode } from '@/lib/oauth/tokens';
 import { clientRedirectUrl, REDIRECT_URI_NOT_ALLOWED } from '@/lib/oauth/redirect-uri';
 
+const HTML_ESCAPES: Record<string, string> = {
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;',
+};
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => HTML_ESCAPES[character] ?? character);
+}
+
+function clientRedirectDocument(url: URL): NextResponse {
+  const target = escapeHtml(url.toString());
+  const body = [
+    '<!doctype html><html lang="pt-BR"><head><meta charset="utf-8">',
+    `<meta http-equiv="refresh" content="0;url=${target}">`,
+    `<title>Redirecionando</title></head><body><p><a href="${target}">Continuar</a></p></body></html>`,
+  ].join('');
+  return new NextResponse(body, {
+    status: 200,
+    headers: {
+      'content-type': 'text/html; charset=utf-8',
+      'cache-control': 'no-store',
+    },
+  });
+}
+
 function redirectToClient(
   redirectUri: string,
   params: Record<string, string | undefined>,
@@ -13,7 +41,7 @@ function redirectToClient(
   if (url === null) {
     return NextResponse.json({ error: REDIRECT_URI_NOT_ALLOWED }, { status: 400 });
   }
-  return NextResponse.redirect(url);
+  return clientRedirectDocument(url);
 }
 
 export async function POST(request: Request): Promise<NextResponse> {

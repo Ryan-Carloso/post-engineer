@@ -48,6 +48,13 @@ describe('next.config headers', () => {
     expect(frameSrc).toEqual(["'self'", ...EMBED_FRAME_ORIGINS]);
   });
 
+  it('keeps form-action on this origin only', async () => {
+    const headers = await headersFor({ NODE_ENV: 'production', CYPRESS_COVERAGE: undefined });
+    const csp = headers.find((h) => h.key === 'Content-Security-Policy')?.value ?? '';
+    const formAction = /form-action ([^;]+);/.exec(csp)?.[1]?.split(' ') ?? [];
+    expect(formAction).toEqual(["'self'"]);
+  });
+
   it('builds frame-src from the shared embed origins instead of a second list', () => {
     const source = readFileSync(join(findRepoRoot(import.meta.url), 'apps/web/next.config.ts'), 'utf8');
     expect(source).toContain('from "./lib/embed-frame-origins"');
