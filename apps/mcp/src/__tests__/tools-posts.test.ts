@@ -482,7 +482,8 @@ describe('insights (action: retention_curve) resolves the post from its slotId',
     const result = await handleGetYouTubeRetentionCurve(clientFor([]), { slotId: 'slot-1' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('no YouTube metrics row for slotId "slot-1"');
-    expect(textOf(result)).toContain('externalId and accountId');
+    expect(textOf(result)).toContain('pass account and video instead');
+    expect(textOf(result)).toContain('externalId of that youtube row');
   });
 
   it('takes slotId, or account and video, and refuses a half pair', () => {

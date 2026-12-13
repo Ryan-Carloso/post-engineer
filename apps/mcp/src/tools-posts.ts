@@ -197,7 +197,7 @@ export async function handleGetYouTubeRetentionCurve(
       const row = metrics.rows.find((entry) => entry.postId === args.slotId && entry.provider === 'youtube');
       if (row === undefined) {
         throw new Error(
-          `no YouTube metrics row for slotId "${args.slotId}": insights (action: post_metrics) lists each row with its externalId and accountId, and retention_curve takes those two`,
+          `no YouTube metrics row for slotId "${args.slotId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
         );
       }
       account = account ?? row.accountId;
