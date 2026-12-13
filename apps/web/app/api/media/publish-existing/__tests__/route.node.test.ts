@@ -1110,6 +1110,7 @@ describe('POST /api/media/publish-existing', () => {
     const { store } = mockUploadStore({ uploadRow: uploadRow() });
     authAs(null, true, 'approval');
 
+    const before = Date.now();
     const response = await POST(
       jsonRequest({
         media: { kind: 'upload', uploadId: UPLOAD_ID },
@@ -1144,7 +1145,7 @@ describe('POST /api/media/publish-existing', () => {
     const heldAt = Date.parse(
       (vi.mocked(store.updateUpload).mock.calls.at(-1)?.[2] as { expires_at: string }).expires_at,
     );
-    expect(heldAt).toBeGreaterThan(Date.parse(String(insertedSlot.slot_at)));
+    expect(heldAt).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
     expect(heldAt).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
@@ -1194,7 +1195,7 @@ describe('POST /api/media/publish-existing', () => {
     const heldAt = Date.parse(
       (vi.mocked(store.updateUpload).mock.calls.at(-1)?.[2] as { expires_at: string }).expires_at,
     );
-    expect(heldAt).toBeGreaterThan(Date.parse(String(insertedSlot.slot_at)));
+    expect(heldAt).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
     expect(heldAt).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
