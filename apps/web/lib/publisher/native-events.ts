@@ -254,6 +254,8 @@ async function confirmOutcome(outcome: ScheduledOutcome, input: NativeEventsInpu
   if (reading.value.status === 'published') {
     publishConfirmed(outcome, reading.value.url);
     input.track?.('video_native_confirmed', nativeHandoffProperties(input.slot, outcome, reading.value.url));
+    // Durable before the comment call: a killed run reloads this row and does not post again.
+    await input.persist({ publish_outcomes: input.slot.outcomes });
     await deliverNativeFirstComment(outcome, input);
     return;
   }

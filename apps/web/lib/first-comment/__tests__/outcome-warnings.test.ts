@@ -24,7 +24,7 @@ describe('commentWarningsFromOutcomes', () => {
     ).toEqual([{ provider: 'youtube', accountId: 'yt-1', code: 'FIRST_COMMENT_FAILED' }]);
   });
 
-  it('ignores outcomes that are not published or carry no list', () => {
+  it('ignores outcomes that are neither published nor scheduled, and ones that carry no list', () => {
     expect(
       commentWarningsFromOutcomes([
         { provider: 'youtube', accountId: 'a', status: 'failed', warnings: ['FIRST_COMMENT_FAILED'] },
