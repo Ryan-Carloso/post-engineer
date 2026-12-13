@@ -34,7 +34,7 @@
         },
         {
           "name": "POST_ENGINEER_API_URL",
-          "description": "Override the API base URL (staging or self-hosted). Defaults to production.",
+          "description": "Override the API base URL (staging or a custom deployment). Defaults to production.",
           "isRequired": false,
           "isSecret": false,
           "format": "string"

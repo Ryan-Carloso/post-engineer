@@ -8,9 +8,8 @@ export const pricingContactStrings = {
       pricingWhatsappCta: 'Message us on WhatsApp',
       pricingDiscordCta: 'Join the Discord',
       pricingEmailCta: 'Email us',
-      pricingGithubTitle: 'Prefer to self-host?',
-      pricingGithubText:
-        'Post Engineer is open source. You can run it yourself from GitHub, free.',
+      pricingGithubTitle: 'Open source',
+      pricingGithubText: 'Post Engineer is open source on GitHub.',
       pricingGithubCta: 'View on GitHub',
       pricingWhatsappBeta:
         "Hi! I'd like to join the Post Engineer beta.",
@@ -24,9 +23,8 @@ export const pricingContactStrings = {
       pricingWhatsappCta: 'Chamar no WhatsApp',
       pricingDiscordCta: 'Entrar no Discord',
       pricingEmailCta: 'Enviar e-mail',
-      pricingGithubTitle: 'Prefere rodar você mesmo?',
-      pricingGithubText:
-        'O Post Engineer é open source. Você pode rodar ele por conta própria no GitHub, de graça.',
+      pricingGithubTitle: 'Open source',
+      pricingGithubText: 'O Post Engineer é open source no GitHub.',
       pricingGithubCta: 'Ver no GitHub',
       pricingWhatsappBeta:
         'Olá! Quero entrar no beta do Post Engineer.',

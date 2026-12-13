@@ -3,10 +3,7 @@
 Public MCP (Model Context Protocol) server for [Post Engineer](https://post-engineer.com/). It lets AI agents (Claude, Cursor, Codex, and OpenCode) upload media you made elsewhere, publish it now or schedule it, measure the posts and compare prompts on your Post Engineer account. Post Engineer does not generate video.
 
 Post Engineer is open source under the Apache License, Version 2.0 (see
-[LICENSE](../../LICENSE) in the repo root). You can self-host the whole
-platform on your own VPS (see
-[docs/SELF_HOSTING.md](../../docs/SELF_HOSTING.md)) instead of using the
-hosted platform.
+[LICENSE](../../LICENSE) in the repo root).
 
 ## What is https://post-engineer.com/?
 
@@ -57,21 +54,6 @@ throughout) so annotation-aware clients can auto-approve reads and confirm
 writes. Annotations are per tool, so a tool with a destructive action is
 destructive for all its actions. The stdio package above
 remains fully supported for local agents.
-
-### Deployment (remote HTTP service)
-
-The repo ships the deploy unit but does not deploy it:
-`apps/mcp/docker-compose.yml` (service `mcp`, container
-`post-engineer-mcp`) publishes only `127.0.0.1:8081` on the host behind
-the Caddy edge proxy, requires `MCP_OAUTH_ISSUER` and `MCP_RESOURCE`
-at startup (compose refuses to start without them, and the server
-refuses a non-loopback bind without OAuth), and health-checks
-`GET /health`. `apps/mcp/Dockerfile` builds the image from the
-monorepo root. The public route is `https://post-engineer.com/mcp`;
-see the Caddy example in
-[docs/SELF_HOSTING.md](../../docs/SELF_HOSTING.md). Run it with
-`MCP_OAUTH_ISSUER=<issuer> MCP_RESOURCE=https://post-engineer.com/mcp docker compose up -d --build`
-from `apps/mcp/`.
 
 ### Telemetry
 
@@ -158,7 +140,7 @@ pnpm build
 pnpm start
 ```
 
-Set your API key locally (defaults to the production API; override with `POST_ENGINEER_API_URL` for staging/self-hosted):
+Set your API key locally (defaults to the production API; override with `POST_ENGINEER_API_URL` for staging or a custom deployment):
 
 ```bash
 export POST_ENGINEER_API_KEY="<MY_API_KEY>"

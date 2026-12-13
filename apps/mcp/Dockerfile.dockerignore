@@ -1,6 +1,0 @@
-**/node_modules
-**/.next
-.git
-**/coverage
-**/.stryker-tmp
-apps/web

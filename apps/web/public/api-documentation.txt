@@ -177,8 +177,3 @@ The same API key works everywhere.
 - MCP Registry: io.github.Ryan-Carloso/post-engineer (npm post-engineer-mcp),
   configured with POST_ENGINEER_API_KEY.
 
-================================================================================
-SELF-HOSTING
-================================================================================
-
-See docs/SELF_HOSTING.md in https://github.com/Ryan-Carloso/post-engineer.

@@ -9,7 +9,7 @@ const wakeup = {
 } as unknown as NodeJS.ProcessEnv;
 
 describe('publish dispatch config', () => {
-  it('defaults to the interval scheduler so self-hosting keeps working', () => {
+  it('defaults to the interval scheduler', () => {
     expect(publishDispatchMode({} as NodeJS.ProcessEnv)).toBe('interval');
     expect(dispatchEnvProblems({} as NodeJS.ProcessEnv)).toEqual([]);
   });

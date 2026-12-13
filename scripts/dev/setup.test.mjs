@@ -388,13 +388,13 @@ describe('env file', () => {
   });
 });
 
-describe('self-hosted SQL and local storage', () => {
+describe('local entitlement SQL and local storage', () => {
   it('applies SQL only through the local database container', async () => {
     const calls = [];
     const applied = await applySelfHostedSql({
       exists: () => true,
       readText: () => 'select 1;\n',
-      sqlPath: '/repo/supabase/self-hosted.sql',
+      sqlPath: '/repo/supabase/local-entitlement.sql',
       projectId: 'post-engineer-e2e',
       run: async (cmd, args, options) => {
         calls.push({ cmd, args, input: options.input });
@@ -569,16 +569,16 @@ describe('runSetup', () => {
       configPath: '/repo/apps/web/cypress/supabase/config.toml',
       cypressDir: '/repo/apps/web/cypress',
       envPath,
-      sqlPath: '/repo/supabase/self-hosted.sql',
+      sqlPath: '/repo/supabase/local-entitlement.sql',
       mcpPackagePath: '/repo/apps/mcp/package.json',
       exists: (file) => {
         if (file === envPath) return envText !== null || statExists(envPath);
-        return file.endsWith('self-hosted.sql') && sql !== null;
+        return file.endsWith('local-entitlement.sql') && sql !== null;
       },
       readFile: (file) => {
         if (file === envPath) return readFileSync(envPath, 'utf8');
         if (file.endsWith('config.toml')) return CONFIG;
-        if (file.endsWith('self-hosted.sql')) return sql ?? '';
+        if (file.endsWith('local-entitlement.sql')) return sql ?? '';
         if (file.endsWith('package.json')) return '{"version":"1.52.0"}\n';
         throw new Error(file);
       },
@@ -614,7 +614,7 @@ describe('runSetup', () => {
       assert.equal(result.ok, true);
       assert.match(result.message, new RegExp(`Local email: ${DEV_USER_EMAIL}`));
       assert.match(result.message, new RegExp(`Local password: ${DEV_USER_PASSWORD}`));
-      assert.match(result.message, /Applied supabase\/self-hosted.sql/);
+      assert.match(result.message, /Applied supabase\/local-entitlement.sql/);
       assert.equal(statSync(base.envPath).mode & 0o777, 0o600);
       const values = parseEnvFile(readFileSync(base.envPath, 'utf8'));
       assert.equal(values.NEXT_PUBLIC_SUPABASE_URL, 'http://127.0.0.1:54321');

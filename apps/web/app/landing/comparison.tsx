@@ -35,7 +35,6 @@ export function LandingComparison(): ReactNode {
     { label: t('landing.comparisonFanvue'), values: [yes, no, no, no, no] },
     { label: t('landing.comparisonTikTokX'), values: [no, yes, yes, yes, yes] },
     { label: t('landing.comparisonOpenSource'), values: ['Apache 2.0', 'AGPL-3.0', no, no, no] },
-    { label: t('landing.comparisonSelfHost'), values: [yes, yes, no, no, no] },
   ];
   return (
     <section id="compare" className="scroll-mt-24 bg-card py-20">

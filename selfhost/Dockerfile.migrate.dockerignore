@@ -1,7 +1,0 @@
-*
-!supabase/
-!supabase/**
-!selfhost/
-!selfhost/**
-**/.env
-**/.env.*
