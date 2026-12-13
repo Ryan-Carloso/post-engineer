@@ -86,14 +86,6 @@ export function generateOauthPrivateKeyPem() {
   return pem;
 }
 
-export function readMcpVersion(packageJsonText) {
-  const parsed = JSON.parse(packageJsonText);
-  if (typeof parsed.version !== 'string' || !/^\d+\.\d+\.\d+$/.test(parsed.version)) {
-    throw new Error('apps/mcp/package.json version must be MAJOR.MINOR.PATCH.');
-  }
-  return parsed.version;
-}
-
 export function renderLocalEnv(fields) {
   const rows = [
     ['NEXT_PUBLIC_SUPABASE_URL', fields.apiUrl],
@@ -103,7 +95,6 @@ export function renderLocalEnv(fields) {
     ['MCP_OAUTH_PRIVATE_KEY_PEM', fields.pem],
     ['NEXT_PUBLIC_APP_URL', 'http://localhost:3434'],
     ['MCP_RESOURCE', 'http://localhost:3434/mcp'],
-    ['REQUIRED_MCP_VERSION', fields.mcpVersion],
     ['SELF_HOSTED', 'true'],
     ['NEXT_PUBLIC_PASSWORD_LOGIN', 'true'],
     ['R2_ENDPOINT', S3_ENDPOINT],
@@ -280,7 +271,6 @@ export async function runSetup(deps) {
       serviceRoleKey: status.serviceRoleKey,
       tokenKey: deps.generateTokenKey(),
       pem: deps.generateOauthPrivateKeyPem(),
-      mcpVersion: readMcpVersion(deps.readFile(deps.mcpPackagePath)),
     }));
   }
   await ensureDevUser({ fetch: deps.fetch, url: status.apiUrl, serviceKey: status.serviceRoleKey });
@@ -292,8 +282,8 @@ function successMessage({ wroteEnv, appliedSql }) {
     ? 'Wrote apps/web/.env with mode 0600.'
     : 'Left existing apps/web/.env unchanged. Move it aside and run pnpm dev:setup again to regenerate it.';
   const sqlLine = appliedSql
-    ? 'Applied supabase/self-hosted.sql to the local database container.'
-    : 'supabase/self-hosted.sql is absent, so no entitlement SQL was applied.';
+    ? 'Applied supabase/local-entitlement.sql to the local database container.'
+    : 'supabase/local-entitlement.sql is absent, so no entitlement SQL was applied.';
   return [
     'Local Supabase is up and migrations are applied.',
     sqlLine,
@@ -391,8 +381,7 @@ function realDeps() {
     configPath: path.join(repoRoot, 'apps/web/cypress/supabase/config.toml'),
     cypressDir: path.join(repoRoot, 'apps/web/cypress'),
     envPath: path.join(repoRoot, 'apps/web/.env'),
-    sqlPath: path.join(repoRoot, 'supabase/self-hosted.sql'),
-    mcpPackagePath: path.join(repoRoot, 'apps/mcp/package.json'),
+    sqlPath: path.join(repoRoot, 'supabase/local-entitlement.sql'),
     run,
     exists: existsSync,
     readFile: (file) => readFileSync(file, 'utf8'),

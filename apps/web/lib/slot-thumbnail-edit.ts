@@ -3,7 +3,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isUuid } from '@/lib/schedule-slot-id';
 import type { YoutubeThumbnail } from '@/lib/upload/youtube-thumbnail';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { VideoUploadError, createSupabaseVideoUploadStore, type VideoUploadRow } from '@/lib/videos/signed-upload';
 import { THUMBNAIL_INVALID_CODE, readThumbnailUpload, thumbnailRowIssue } from '@/lib/videos/thumbnail-upload';
 import { assertThumbnailNotScheduled } from '@/lib/videos/upload-slot-reference';
@@ -57,8 +57,8 @@ export async function readSlotThumbnail(
   }
 }
 
-export function keepSlotThumbnail(uploadId: string, slotAt: string): Promise<boolean> {
+export function keepSlotThumbnail(uploadId: string, now: Date): Promise<boolean> {
   return createSupabaseVideoUploadStore().updateUpload(uploadId, 'ready', {
-    expires_at: new Date(Math.max(Date.parse(slotAt), Date.now()) + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+    expires_at: uploadHoldUntil(now),
   });
 }

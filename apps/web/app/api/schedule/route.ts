@@ -14,7 +14,7 @@ import { logger } from '@/lib/logger';
 import { scrubSecrets } from '@/lib/scrub';
 import { parseCancelScheduleQuery } from '@/lib/contracts/schedule';
 import { isUuid } from '@/lib/schedule-slot-id';
-import { removeCancelledMediaImages } from './cancel-media-cleanup';
+import { removeCancelledMedia } from './cancel-media-cleanup';
 import { cancelNativeOnSchedule } from '@/lib/native/sync-actions';
 import { syncSlotsDispatch } from '@/lib/dispatch/dispatch';
 import {
@@ -105,6 +105,16 @@ function readCancelSlots(slotData: unknown, scheduleId: string, userId: string):
   return seen.filter((slot) => isCancellableStatus(slot.status));
 }
 
+function remainingSlotIds(rows: unknown): Set<string> {
+  const ids = new Set<string>();
+  for (const raw of Array.isArray(rows) ? rows : []) {
+    if (typeof raw !== 'object' || raw === null) continue;
+    const id = (raw as Record<string, unknown>).id;
+    if (typeof id === 'string') ids.add(id);
+  }
+  return ids;
+}
+
 async function deleteHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -130,7 +140,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   const { data: slotData, error: slotsError } = await supabase
     .from('scheduled_posts')
-    .select('id, status, media_kind, media_ref')
+    .select('id, status, schedule_id, slot_at, media_kind, media_ref, thumbnail_upload_id')
     .eq('schedule_id', scheduleId)
     .eq('user_id', user.id);
   if (slotsError) {
@@ -160,7 +170,7 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
 
   const { data: remainingData, error: remainingError } = await supabase
     .from('scheduled_posts')
-    .select('id, status, media_kind, media_ref')
+    .select('id, status, media_kind, media_ref, thumbnail_upload_id')
     .eq('schedule_id', scheduleId)
     .eq('user_id', user.id);
   if (remainingError) {
@@ -176,14 +186,10 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
       { cause: remainingError },
     );
   }
-  const remainingIds = new Set<string>();
-  for (const raw of remainingData ?? []) {
-    const slot = narrowCancelSlot(raw);
-    if (slot) remainingIds.add(slot.id);
-  }
+  const remainingIds = remainingSlotIds(remainingData);
   const removed = cancellable.filter((slot) => !remainingIds.has(slot.id));
 
-  await removeCancelledMediaImages(createSupabaseServiceClient(), removed, user.id);
+  await removeCancelledMedia(createSupabaseServiceClient(), removed, user.id);
 
   const { error: deleteError } = await service
     .from('schedules')

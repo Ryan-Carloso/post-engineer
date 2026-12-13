@@ -99,6 +99,20 @@ describe('parseAuthorizeRequest', () => {
     );
   });
 
+  it('accepts the MCP endpoint URL as the resource', async () => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    const result = await parseAuthorizeRequest(authorizeUrl({ resource: `${getMcpResource()}/mcp` }), {} as never);
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.params.resource).toBe(getMcpResource());
+  });
+
+  it('rejects a resource that only starts with the MCP endpoint URL', async () => {
+    vi.mocked(resolveClient).mockResolvedValue(CLIENT);
+    const result = await parseAuthorizeRequest(authorizeUrl({ resource: `${getMcpResource()}/mcp/extra` }), {} as never);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toBe('invalid_target');
+  });
+
   it('redirects validation errors back to the client', async () => {
     vi.mocked(resolveClient).mockResolvedValue(CLIENT);
     const cases: Array<[Record<string, string>, string]> = [

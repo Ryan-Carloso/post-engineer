@@ -2,9 +2,6 @@
   "apps/mcp/src/__tests__/client.test.ts": {
     "sonarjs/parameterized-tests": 1
   },
-  "apps/mcp/src/__tests__/deploy-surface.test.ts": {
-    "sonarjs/super-linear-regex": 1
-  },
   "apps/mcp/src/__tests__/experiments-description-sync.test.ts": {
     "sonarjs/super-linear-regex": 1
   },

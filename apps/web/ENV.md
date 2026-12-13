@@ -1,8 +1,7 @@
 # Web environment variables
 
-Copy `.env.example` to `.env`, or let `pnpm dev:setup` (local) or `./setup.sh`
-(self-host) write it. The descriptions live here, not in `.env.example`: Docker
-Compose reads `KEY= # note` as the value `# note`.
+Copy `.env.example` to `.env`, or let `pnpm dev:setup` write it. The
+descriptions live here, not in `.env.example`.
 
 | Variable | Notes |
 | --- | --- |
@@ -25,7 +24,6 @@ Compose reads `KEY= # note` as the value `# note`.
 | `TOKEN_ENCRYPTION_KEY` | Required. AES-256 key, 32 bytes encoded as base64. pnpm dev:setup generates one. |
 | `NEXT_PUBLIC_APP_URL` | Required. Public origin of this app. Local setup writes http://localhost:3434. |
 | `MCP_RESOURCE` | Required. OAuth resource identifier for the MCP server. Local setup writes http://localhost:3434/mcp. |
-| `REQUIRED_MCP_VERSION` | Required. MAJOR.MINOR.PATCH of post-engineer-mcp this server accepts. pnpm dev:setup copies apps/mcp/package.json. |
 | `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. |
 | `NEXT_PUBLIC_PASSWORD_LOGIN` | Optional. true shows email and password login. pnpm dev:setup sets true. Leave unset on the hosted product. |
 | `NEXT_PUBLIC_AUTH_RELAY_URL` | Optional. localhost now returns to itself after Google or GitHub sign-in. If your Supabase project does not allow the localhost callback, set `https://post-engineer.com/auth/callback` to relay through the hosted site, as before. |

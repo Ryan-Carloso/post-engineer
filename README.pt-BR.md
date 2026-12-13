@@ -15,7 +15,8 @@ tenta de novo uma conta que falhou e mede o desempenho de cada post. Personas
 agrupam as contas de publicação de uma marca ou personagem. Gerencie tudo pelo
 painel web, controle programaticamente via API, ou deixe seu agente de IA operar
 pelo servidor MCP — tudo neste único monorepo. O Post Engineer não gera mídia.
-O beta fechado é grátis, com acesso liberado pelo Discord.
+O beta é grátis: as 30 primeiras contas entram automaticamente no cadastro, com
+até 200 posts por mês. Esgotadas as vagas, peça uma no Discord.
 
 > Prefere a versão hospedada? A mesma plataforma roda em
 > [post-engineer.com](https://post-engineer.com) — você pode pular a
@@ -60,7 +61,7 @@ uploads, tokens OAuth (criptografados em repouso) e chaves de API.
 ## Pré-requisitos
 
 - **Node.js** 20+ e **pnpm** 10 (`npm install -g pnpm` ou via corepack)
-- **Docker** (desenvolvimento local, e uma VPS com o plugin Compose para self-host)
+- **Docker** (desenvolvimento local)
 
 ## Desenvolvimento local
 
@@ -74,18 +75,7 @@ Essa é a instalação local inteira: Node 20+, pnpm 10 e Docker. `pnpm dev:setu
 sobe um Supabase e um armazenamento S3 (SeaweedFS) locais, grava `apps/web/.env` e cria um usuário de
 teste. O painel fica em http://localhost:3434.
 
-## Self-hosting
-
-Numa VPS com Docker, um domínio, um projeto Supabase hospedado e um bucket R2:
-
-```bash
-./setup.sh
-```
-
-O script imprime o comando Docker Compose que constrói e sobe a stack. O guia
-curto está em [docs/SELF_HOSTING.md](docs/SELF_HOSTING.md). No projeto
-Supabase, adicione `https://SEU_DOMINIO/auth/callback` à lista de redirects da
-Authentication para o login com Google e GitHub voltar ao seu domínio.
+## Verificações
 
 ```bash
 pnpm test
@@ -132,7 +122,7 @@ Gere `<MY_API_KEY>` em
 [post-engineer.com/recipes](https://post-engineer.com/recipes). A tag
 `@latest` é importante: o `npx` reutiliza a cópia em cache sem verificar
 atualizações. Para apontar
-o servidor para sua própria instância self-hosted, defina
+o servidor para outra implantação, defina
 `POST_ENGINEER_API_URL` (veja [apps/mcp/README.md](apps/mcp/README.md) para a
 lista completa de tools, dicas de timeout no OpenCode e desenvolvimento local).
 
@@ -145,7 +135,7 @@ lista completa de tools, dicas de timeout no OpenCode e desenvolvimento local).
 | App Instagram (Meta) | Para publicar no Instagram | OAuth client id/secret | developers.facebook.com |
 | App LinkedIn | Para publicar no LinkedIn | OAuth client id/secret | developer.linkedin.com |
 | `TOKEN_ENCRYPTION_KEY` | **Sim** | Criptografa tokens OAuth em repouso | Gere você mesmo (`openssl rand -base64 32`) |
-| `MCP_OAUTH_PRIVATE_KEY_PEM` | Para OAuth do servidor MCP | Assina tokens MCP | Gere você mesmo (PKCS8 P-256; o `./setup.sh` faz isso) |
+| `MCP_OAUTH_PRIVATE_KEY_PEM` | Para OAuth do servidor MCP | Assina tokens MCP | Gere você mesmo (PKCS8 P-256) |
 | Chave de projeto PostHog (`NEXT_PUBLIC_POSTHOG_KEY`) | Opcional | Rastreamento de erros + analytics de produto | Configurações do projeto PostHog |
 | Webhook do Discord | Opcional | Notificações do agendador de publicação | Configurações do canal do Discord |
 | `ZAI_API_KEY` | Somente CI | Workflow de code-review com IA | Não é dependência de runtime |

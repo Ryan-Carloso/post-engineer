@@ -1,18 +1,11 @@
 import { NextResponse } from 'next/server';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-import { apiErrorResponse } from '@/lib/api-error';
 import { attachCreationTotal } from '@/lib/creation-totals';
-import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
-import { logger } from '@/lib/logger';
-import { scheduleAccountColumns } from './account-columns';
-import { discardStagedImage, rollbackSlotInsert, slotMediaColumns, stageSlotMedia } from './slot-media';
-import {
-  SCHEDULE_PK_CONSTRAINT,
-  violatedConstraint,
-} from './constraint-violations';
+import { rollbackSlotInsert, slotMediaColumns } from './slot-media';
 import type { PublishExistingContext } from './context';
 import { buildSlotRows } from './slot-rows';
+import { insertScheduleRow } from './schedule-row';
 import { loadReplaySlots } from './replay';
 import { warningsField } from './warnings-field';
 import { publishExistingContextFailure } from './plan-validation';
@@ -68,44 +61,18 @@ export async function replayAsapHold(
 export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: string, kind: AsapSlotKind = 'hold'): Promise<NextResponse> {
   const planFailure = publishExistingContextFailure(ctx);
   if (planFailure !== null) return planFailure;
-  const { supabase, userId, input, accountIds } = ctx;
-  const route = ctx.route;
+  const { supabase, userId, input } = ctx;
   const slotAtISO = new Date().toISOString();
   const slotTime = slotAtISO.slice(11, 16);
 
-  const staged = await stageSlotMedia(ctx, slotAtISO);
+  const staged = await insertScheduleRow(
+    ctx,
+    scheduleId,
+    { times: [slotTime], timezone: 'UTC', publishMode: 'asap' },
+    () => replayAsapHold(supabase, scheduleId, userId, ctx.route, ctx.copyWarning, kind),
+  );
   if ('error' in staged) return staged.error;
   const media = staged.media;
-
-  const { error: scheduleError } = await supabase.from('schedules').insert({
-    id: scheduleId,
-    user_id: userId,
-    persona_id: input.personaId,
-    providers: input.publishing.providers,
-    ...scheduleAccountColumns(accountIds),
-    pinterest_board_id: input.publishing.pinterestBoardId,
-    days_of_week: null,
-    start_hour: null,
-    end_hour: null,
-    posts_per_day: 1,
-    times: [slotTime],
-    timezone: 'UTC',
-    scheduled_at: null,
-    active: true,
-    publish_mode: 'asap',
-  });
-  if (scheduleError) {
-    await discardStagedImage(supabase, media, scheduleId, userId);
-    if (violatedConstraint(scheduleError) === SCHEDULE_PK_CONSTRAINT) {
-      const replay = await replayAsapHold(supabase, scheduleId, userId, route, ctx.copyWarning, kind);
-      if (replay !== null) return replay;
-    }
-    logger.error('[publish-existing] schedule insert failed', scheduleError, { scheduleId, userId });
-    return apiErrorResponse(500, formatErrorMessage(ERROR_CODES.INTERNAL_ERROR), {
-      route,
-      code: ERROR_CODES.INTERNAL_ERROR,
-    });
-  }
 
   const rows = buildSlotRows({
     slots: [{ slotAtISO, dayIndex: 0, timeIndex: 0 }],

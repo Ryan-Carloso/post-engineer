@@ -2,7 +2,7 @@ import 'server-only';
 
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { syncMediaExpiry } from '@/lib/dispatch/media-expiry';
-import { listLiveUploadSlotTimes } from '@/lib/videos/scheduled-upload-slots';
+import { listLiveUploadIds } from '@/lib/videos/scheduled-upload-slots';
 import type { VideoUploadRow, VideoUploadStore } from '@/lib/videos/signed-upload';
 
 interface QueryError {
@@ -69,8 +69,8 @@ export function createSupabaseVideoUploadStore(): VideoUploadStore {
       const { error } = await table().delete().eq('id', id);
       if (error !== null) throw new Error(`Failed to remove the video upload: ${error.message}`);
     },
-    async listLiveSlotTimes(uploadIds) {
-      return listLiveUploadSlotTimes(supabase, uploadIds);
+    async listLiveUploadIds(uploadIds) {
+      return listLiveUploadIds(supabase, uploadIds);
     },
     async listExpired(now, limit, onlyId) {
       const expired = table()

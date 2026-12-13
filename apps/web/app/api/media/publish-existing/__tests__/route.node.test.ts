@@ -1130,6 +1130,7 @@ describe('POST /api/media/publish-existing', () => {
     const { store } = mockUploadStore({ uploadRow: uploadRow() });
     authAs(null, true, true);
 
+    const before = Date.now();
     const response = await POST(
       jsonRequest({
         media: { kind: 'upload', uploadId: UPLOAD_ID },
@@ -1159,8 +1160,13 @@ describe('POST /api/media/publish-existing', () => {
     expect(insertedSlot.media_ref).toBe(UPLOAD_ID);
     expect(insertedTimes[0]).toBe(String(insertedSlot.slot_at).slice(11, 16));
     expect(store.updateUpload).toHaveBeenCalledWith(UPLOAD_ID, 'ready', {
-      expires_at: new Date(Date.parse(String(insertedSlot.slot_at)) + 24 * 60 * 60 * 1000).toISOString(),
+      expires_at: expect.any(String),
     });
+    const heldAt = Date.parse(
+      (vi.mocked(store.updateUpload).mock.calls.at(-1)?.[2] as { expires_at: string }).expires_at,
+    );
+    expect(heldAt).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
+    expect(heldAt).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();
     expect(client.__rpcCalls).toHaveLength(0);
@@ -1204,8 +1210,13 @@ describe('POST /api/media/publish-existing', () => {
     expect(Date.parse(String(insertedSlot.slot_at))).toBeGreaterThanOrEqual(before - 1000);
     expect(Date.parse(String(insertedSlot.slot_at))).toBeLessThanOrEqual(Date.now());
     expect(store.updateUpload).toHaveBeenCalledWith(UPLOAD_ID, 'ready', {
-      expires_at: new Date(Date.parse(String(insertedSlot.slot_at)) + 24 * 60 * 60 * 1000).toISOString(),
+      expires_at: expect.any(String),
     });
+    const heldAt = Date.parse(
+      (vi.mocked(store.updateUpload).mock.calls.at(-1)?.[2] as { expires_at: string }).expires_at,
+    );
+    expect(heldAt).toBeGreaterThanOrEqual(before + 24 * 60 * 60 * 1000);
+    expect(heldAt).toBeLessThanOrEqual(Date.now() + 24 * 60 * 60 * 1000);
     expect(syncSlotDispatch).toHaveBeenCalledWith('slot-1');
     expect(vi.mocked(dispatchPublish)).not.toHaveBeenCalled();
     expect(vi.mocked(claimUploadForPublish)).not.toHaveBeenCalled();

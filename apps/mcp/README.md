@@ -3,10 +3,7 @@
 Public MCP (Model Context Protocol) server for [Post Engineer](https://post-engineer.com/). It lets AI agents (Claude, Cursor, Codex, and OpenCode) upload media you made elsewhere, publish it now or schedule it, measure the posts and compare prompts on your Post Engineer account. Post Engineer does not generate video.
 
 Post Engineer is open source under the Apache License, Version 2.0 (see
-[LICENSE](../../LICENSE) in the repo root). You can self-host the whole
-platform on your own VPS (see
-[docs/SELF_HOSTING.md](../../docs/SELF_HOSTING.md)) instead of using the
-hosted platform.
+[LICENSE](../../LICENSE) in the repo root).
 
 ## What is https://post-engineer.com/?
 
@@ -17,7 +14,7 @@ hosted platform.
 - Connect YouTube / Instagram / LinkedIn / Threads / Facebook Pages / Bluesky / 3Speak / Rumble / Fanvue / Pinterest / Telegram accounts.
 - Upload finished videos and images, publish them now or schedule them.
 - Measure the posts and compare prompts.
-- Publishing is free during the closed beta: until your account is admitted (request access on Discord), scheduling and publishing are blocked (reading stays).
+- Publishing is free in the beta: the first 30 accounts are admitted automatically when they sign up, up to 200 posts per month. Once the 30 seats are taken, scheduling and publishing are blocked (reading stays); join the Discord for the next seat.
 - Generate and manage API keys at [https://post-engineer.com/recipes](https://post-engineer.com/recipes).
 
 ## Requirements
@@ -57,21 +54,6 @@ throughout) so annotation-aware clients can auto-approve reads and confirm
 writes. Annotations are per tool, so a tool with a destructive action is
 destructive for all its actions. The stdio package above
 remains fully supported for local agents.
-
-### Deployment (remote HTTP service)
-
-The repo ships the deploy unit but does not deploy it:
-`apps/mcp/docker-compose.yml` (service `mcp`, container
-`post-engineer-mcp`) publishes only `127.0.0.1:8081` on the host behind
-the Caddy edge proxy, requires `MCP_OAUTH_ISSUER` and `MCP_RESOURCE`
-at startup (compose refuses to start without them, and the server
-refuses a non-loopback bind without OAuth), and health-checks
-`GET /health`. `apps/mcp/Dockerfile` builds the image from the
-monorepo root. The public route is `https://post-engineer.com/mcp`;
-see the Caddy example in
-[docs/SELF_HOSTING.md](../../docs/SELF_HOSTING.md). Run it with
-`MCP_OAUTH_ISSUER=<issuer> MCP_RESOURCE=https://post-engineer.com/mcp docker compose up -d --build`
-from `apps/mcp/`.
 
 ### Telemetry
 
@@ -125,8 +107,6 @@ Replace `<MY_API_KEY>` with the key you generated on https://post-engineer.com/r
 
 > The `@latest` tag matters: `npx` caches the package on first run and reuses the cached copy on later runs without checking for updates. Without `@latest` you can stay stuck on an old version (e.g. pre-1.12.0 tools that no longer exist server-side) with no error telling you why.
 
-> **The server accepts exactly one MCP version.** Every release of this package ships together with the server that expects it, and any other version gets HTTP 426 `MCP_VERSION_MISMATCH` on every call, with the exact version to install (for example `npx -y post-engineer-mcp@1.52.560`). A long-running agent keeps the version it started with, so restart the MCP when you see that error; with `@latest` the restart picks up the right version. Versions are `MAJOR.MINOR.PR`: the patch number is the pull request that last changed this package.
-
 ### OpenCode
 
 OpenCode uses `mcp` instead of `mcpServers`, `command` as one array, and `environment` instead of `env`. Its local MCP tool-discovery timeout defaults to 5 seconds, which can be too short while `npx` downloads the package on the first launch. Set a longer timeout:
@@ -158,7 +138,7 @@ pnpm build
 pnpm start
 ```
 
-Set your API key locally (defaults to the production API; override with `POST_ENGINEER_API_URL` for staging/self-hosted):
+Set your API key locally (defaults to the production API; override with `POST_ENGINEER_API_URL` for staging or a custom deployment):
 
 ```bash
 export POST_ENGINEER_API_KEY="<MY_API_KEY>"
@@ -203,9 +183,9 @@ The server offers **14 intent tools**, not one tool per API endpoint. A tool is 
 
 Actions that read a file from the disk (`publish_video` `from_file`, a local `imagePath` and a persona `avatarPath`) exist only on the stdio server: a path served over HTTP would resolve on the server's host. Over HTTP a video or an image goes through the signed upload of `publish_video`.
 
-### Closed beta access
+### Beta access
 
-An account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
+The first 30 accounts are admitted automatically when they sign up, so an account with an active access window can use every action. While it has none (never admitted, revoked, or an ended grant), the actions that publish or schedule (`publish_video`) fail with `BETA_ACCESS_REQUIRED`, and the error names the Discord invite; reading (posts, insights, experiments, personas, prompts) keeps working.
 
 ### Names instead of ids
 

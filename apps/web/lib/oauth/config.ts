@@ -10,6 +10,14 @@ export function getMcpResource(): string {
   return resource.replace(/\/+$/, '');
 }
 
+export function resourceMatches(requested: string | null): requested is string {
+  if (!requested) return false;
+  let normalized = requested.trim();
+  while (normalized.endsWith('/')) normalized = normalized.slice(0, -1);
+  const resource = getMcpResource();
+  return normalized === resource || normalized === `${resource}/mcp`;
+}
+
 export function getIssuer(): string {
   const appUrl = process.env.NEXT_PUBLIC_APP_URL;
   if (!appUrl) {

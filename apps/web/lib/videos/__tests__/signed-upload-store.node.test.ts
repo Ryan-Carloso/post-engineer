@@ -182,10 +182,10 @@ describe('createSupabaseVideoUploadStore', () => {
     expect(client.inList).toHaveBeenCalledWith('status', ['pending', 'ready']);
   });
 
-  it('answers an empty live-slot lookup without querying', async () => {
+  it('answers an empty live-post lookup without querying', async () => {
     const client = installClient({});
-    const times = await createSupabaseVideoUploadStore().listLiveSlotTimes([]);
-    expect(times.size).toBe(0);
+    const live = await createSupabaseVideoUploadStore().listLiveUploadIds([]);
+    expect(live.size).toBe(0);
     expect(client.from).not.toHaveBeenCalled();
   });
 

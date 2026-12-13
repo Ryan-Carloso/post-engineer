@@ -534,7 +534,9 @@ describe('PATCH /api/schedule/slots/[slotId]', () => {
     expect(syncNativeOnEdit).toHaveBeenCalledWith('PATCH /api/schedule/slots', 'slot-1', USER_ID, { thumbnail });
     const updateCall = client.calls.find((call) => call.op === 'update');
     expect(updateCall?.args?.[0]).toEqual({ thumbnail_upload_id: 'thumb-1' });
-    expect(keepSlotThumbnail).toHaveBeenCalledWith('thumb-1', '2099-01-01T00:00:00.000Z');
+    const heldFrom = vi.mocked(keepSlotThumbnail).mock.calls.at(-1)?.[1];
+    expect(heldFrom).toBeInstanceOf(Date);
+    expect(Math.abs((heldFrom as Date).getTime() - Date.now())).toBeLessThan(60_000);
     expect(syncSlotMediaExpiry).toHaveBeenCalledWith('slot-1');
   });
 

@@ -6,7 +6,7 @@ import { runPublishDue, type RunDueDeps } from '@/lib/publisher/run-due';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { ExpiredSlot } from '@/lib/publisher/store-types';
 import type { PublishSlot } from '@/lib/publisher/types';
-import { NOW, SLOT_ID, USER_ID, UPLOAD_ID, makeSlot, makeStore, readyUpload } from './helpers';
+import { NOW, SLOT_ID, USER_ID, UPLOAD_ID, makeSlot, makeStore } from './helpers';
 
 function slotNamed(id: string): PublishSlot {
   return makeSlot({ id });
@@ -70,32 +70,36 @@ describe('runPublishDue', () => {
     expect(store.claimNextSlot).toHaveBeenCalledTimes(1);
   });
 
-  it('expires inactive slots first and removes their media', async () => {
+  it('expires inactive slots first and holds their media for the removal window instead of deleting it', async () => {
     const expired: ExpiredSlot = { id: SLOT_ID, userId: USER_ID, mediaKind: 'upload', mediaRef: UPLOAD_ID };
     const { deps, store } = build();
     vi.mocked(store.expireInactiveReadySlots).mockResolvedValue([expired]);
-    vi.mocked(store.getVideoUpload).mockResolvedValue(readyUpload());
     const report = await runPublishDue(deps);
     expect(report.expired).toBe(1);
-    expect(store.removeStorageObject).toHaveBeenCalledWith('videos', `${USER_ID}/${UPLOAD_ID}.mp4`);
+    expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
+    expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(vi.mocked(store.expireInactiveReadySlots).mock.invocationCallOrder[0]).toBeLessThan(
       vi.mocked(store.claimNextSlot).mock.invocationCallOrder[0]!,
     );
   });
 
-  it('a media cleanup failure for one expired slot is logged and does not stop the tick', async () => {
+  it('a media hold failure for one expired slot is logged and does not stop the tick', async () => {
     const { deps, store, logger } = build({}, [slotNamed('a')]);
     vi.mocked(store.expireInactiveReadySlots).mockResolvedValue([{ id: 'x', userId: USER_ID, mediaKind: 'image', mediaRef: `scheduled-media/${USER_ID}/p.png` }]);
-    vi.mocked(store.removeStorageObject).mockRejectedValue(new Error('bucket error'));
+    vi.mocked(store.retainSlotMedia).mockRejectedValue(new Error('bucket error'));
     const report = await runPublishDue(deps);
     expect(report).toMatchObject({ expired: 1, claimed: 1, published: 1 });
-    expect(logger.error).toHaveBeenCalledWith('[publisher] expired slot media cleanup failed', expect.any(Error), { slotId: 'x' });
+    expect(logger.error).toHaveBeenCalledWith(
+      '[publisher] expired slot media could not be held for its removal window',
+      expect.any(Error),
+      { slotId: 'x' },
+    );
   });
 
-  it('a connection failure while cleaning expired media stops the tick', async () => {
+  it('a connection failure while holding expired media stops the tick', async () => {
     const { deps, store } = build();
     vi.mocked(store.expireInactiveReadySlots).mockResolvedValue([{ id: 'x', userId: USER_ID, mediaKind: 'image', mediaRef: `scheduled-media/${USER_ID}/p.png` }]);
-    vi.mocked(store.removeStorageObject).mockRejectedValue(new TypeError('fetch failed'));
+    vi.mocked(store.retainSlotMedia).mockRejectedValue(new TypeError('fetch failed'));
     await expect(runPublishDue(deps)).rejects.toThrow('fetch failed');
     expect(store.claimNextSlot).not.toHaveBeenCalled();
   });

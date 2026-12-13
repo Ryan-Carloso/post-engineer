@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { getMcpResource, normalizeScope } from './config';
+import { getMcpResource, normalizeScope, resourceMatches } from './config';
 import { resolveClient, type ResolvedOAuthClient } from './resolve-client';
 import { clientRedirectUrl, redirectUriAllowed, REDIRECT_URI_NOT_ALLOWED } from './redirect-uri';
 
@@ -70,11 +70,9 @@ export async function parseAuthorizeRequest(
   }
 
   const resource = params.get('resource');
-  const expectedResource = getMcpResource();
-  if (resource !== expectedResource) {
-    return fail('invalid_target', `resource must be ${expectedResource}.`);
+  if (!resourceMatches(resource)) {
+    return fail('invalid_target', `resource must be ${getMcpResource()}.`);
   }
-
   const scope = normalizeScope(params.get('scope'));
   if (!scope) {
     return fail('invalid_scope', 'Unsupported scope requested.');
@@ -86,7 +84,7 @@ export async function parseAuthorizeRequest(
 
   return {
     ok: true,
-    params: { clientId, redirectUri, scope, resource, state, codeChallenge },
+    params: { clientId, redirectUri, scope, resource: getMcpResource(), state, codeChallenge },
     client,
   };
 }

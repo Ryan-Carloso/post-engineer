@@ -407,6 +407,14 @@ describe('app/login/page — password login', () => {
     expect(screen.queryByLabelText('login.emailLabel')).not.toBeInTheDocument();
   });
 
+  it('keeps the email form behind a collapsed disclosure', () => {
+    vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
+    render(<Login />, { wrapper: createWrapper() });
+    const summary = screen.getByText('login.passwordToggle');
+    expect(summary.tagName).toBe('SUMMARY');
+    expect(summary.closest('details')).not.toHaveAttribute('open');
+  });
+
   it('signs in with the password and follows a safe next path', async () => {
     vi.stubEnv('NEXT_PUBLIC_PASSWORD_LOGIN', 'true');
     mockNextParam = '/oauth/authorize?x=1';

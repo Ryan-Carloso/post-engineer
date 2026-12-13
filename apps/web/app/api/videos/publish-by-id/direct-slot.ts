@@ -5,7 +5,7 @@ import { ValidationError } from '@/lib/errors';
 import { logger } from '@/lib/logger';
 import { PublishPlanError } from '@/lib/publisher/plan';
 import { SOCIAL_PROVIDERS, type SocialProvider } from '@/lib/providers/registry';
-import { SCHEDULED_UPLOAD_EXPIRY_MS } from '@/lib/videos/upload-expiry';
+import { uploadHoldUntil } from '@/lib/videos/upload-expiry';
 import { UPLOAD_SLOT_REFERENCE_INDEX, uploadAlreadyScheduledError } from '@/lib/videos/upload-slot-reference';
 import type { PublishUploadedInput } from '@/lib/videos/publish-uploaded';
 import {
@@ -183,7 +183,7 @@ export async function queueDirectPublish(
   const row = await loadPublishableUpload(deps, userId, input, now);
   const slotAt = now.toISOString();
   const extended = await deps.store.updateUpload(row.id, 'ready', {
-    expires_at: new Date(now.getTime() + SCHEDULED_UPLOAD_EXPIRY_MS).toISOString(),
+    expires_at: uploadHoldUntil(now),
   });
   if (!extended) {
     throw new VideoUploadError('This video upload was already used to publish.', 409, 'VIDEO_UPLOAD_CONSUMED');

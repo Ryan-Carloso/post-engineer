@@ -54,7 +54,7 @@ async function readSlotAlarms(deps: AlarmDeps, slotId: string, after: Date | nul
   const slot = data as SlotMediaRow | null;
   if (slot === null) return 'none';
   const results: AlarmSyncResult[] = [];
-  if (slot.media_kind === 'image') {
+  if (slot.media_expires_at !== null) {
     results.push(await setMediaAlarm(deps, 'slot_image', slotId, slot.media_expires_at, after));
   }
   for (const uploadId of [slot.media_kind === 'upload' ? slot.media_ref : null, slot.thumbnail_upload_id]) {
