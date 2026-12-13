@@ -36,18 +36,20 @@ vi.mock('@/lib/videos/signed-upload', () => {
     createSupabaseVideoUploadStore: vi.fn(() => ({})),
   };
 });
+const pipelineRow = vi.hoisted(() => ({ value: null as unknown }));
+
 vi.mock('@/lib/supabase/service', () => {
   const personaRow = {
     select: () => ({ eq: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { id: '33333333-3333-4333-8333-333333333333' }, error: null }) }) }) }),
   };
   const pipelines = {
-    select: () => ({
-      eq: () => ({
-        eq: () => ({
-          order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: null, error: null }) }) }),
-        }),
-      }),
-    }),
+    select: () => {
+      const chain = {
+        eq: () => chain,
+        order: () => ({ limit: () => ({ maybeSingle: async () => ({ data: pipelineRow.value, error: null }) }) }),
+      };
+      return chain;
+    },
   };
   const accounts = { select: () => ({ eq: async () => ({ data: [{ provider: 'instagram', provider_account_id: 'ig-1' }], error: null }) }) };
   const tables: Record<string, unknown> = { personas: personaRow, persona_pipelines: pipelines };
@@ -106,6 +108,7 @@ function jsonRequest(body: Record<string, unknown>): Request {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  pipelineRow.value = null;
   vi.mocked(requireSupabaseSession).mockResolvedValue({
     auth: { userId: 'user-uuid-1', accessToken: 'token' },
     error: null,
@@ -210,6 +213,43 @@ describe('POST /api/videos/publish-by-id', () => {
     expect(response.status).toBe(403);
     expect(((await response.json()) as Record<string, unknown>).error).toBe('API key is required.');
     expect(vi.mocked(queueDirectPublish)).not.toHaveBeenCalled();
+  });
+
+  it('holds publishing when the default graph carries a gate above the schedule node', async () => {
+    pipelineRow.value = {
+      nodes: [
+        { id: 'ideas', type: 'ideas' },
+        { id: 'approve', type: 'human_approval' },
+        { id: 'cut', type: 'edit' },
+        { id: 'schedule', type: 'schedule' },
+      ],
+      edges: [
+        { source: 'ideas', target: 'approve', kind: 'forward' },
+        { source: 'approve', target: 'cut', kind: 'forward' },
+        { source: 'cut', target: 'schedule', kind: 'forward' },
+      ],
+    };
+    const response = await POST(
+      jsonRequest({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' }),
+    );
+    expect(response.status).toBe(403);
+    expect(((await response.json()) as Record<string, unknown>).code).toBe('PIPELINE_GATE_OWNER_ONLY');
+    expect(vi.mocked(queueDirectPublish)).not.toHaveBeenCalled();
+  });
+
+  it('publishes directly when the default graph has no gate above the schedule node', async () => {
+    pipelineRow.value = {
+      nodes: [
+        { id: 'ideas', type: 'ideas' },
+        { id: 'schedule', type: 'schedule' },
+      ],
+      edges: [{ source: 'ideas', target: 'schedule', kind: 'forward' }],
+    };
+    const response = await POST(
+      jsonRequest({ uploadId: UPLOAD_ID, provider: 'instagram', accountIds: ['ig-1'], caption: 'hi' }),
+    );
+    expect(response.status).toBe(200);
+    expect(vi.mocked(queueDirectPublish)).toHaveBeenCalledTimes(1);
   });
 
   it('rejects a body that is not JSON', async () => {

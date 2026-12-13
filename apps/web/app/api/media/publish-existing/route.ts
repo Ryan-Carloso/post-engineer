@@ -8,7 +8,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishApprovalMode, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -235,6 +235,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
+  const approvalMode = await resolvePublishApprovalMode(supabase, auth.userId, personaId, gate.approvalMode);
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
@@ -278,7 +279,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     description: input.description,
     excludeScheduleId: idem.scheduleId,
   });
-  const replay = await replayExisting(supabase, input, gate.approvalMode, idem.scheduleId, userId, reconnectWarning, copyWarning);
+  const replay = await replayExisting(supabase, input, approvalMode, idem.scheduleId, userId, reconnectWarning, copyWarning);
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;

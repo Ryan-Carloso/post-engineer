@@ -146,17 +146,40 @@ interface GraphRow {
   edges: unknown;
 }
 
+function reachesSchedule(gate: string, targets: Set<string>, bySource: Map<string, string[]>): boolean {
+  const queue = [gate];
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const current = queue.shift() as string;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    for (const next of bySource.get(current) ?? []) {
+      if (targets.has(next)) return true;
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
 function hasGateBeforeSchedule(row: GraphRow): boolean {
   const { nodes, edges } = row;
   if (!Array.isArray(nodes) || !Array.isArray(edges)) return false;
-  const isType = (id: unknown, type: string): boolean =>
-    nodes.some((node) => typeof node === 'object' && node !== null && (node as { id?: unknown }).id === id && (node as { type?: unknown }).type === type);
-  return edges.some((edge) => {
-    if (typeof edge !== 'object' || edge === null) return false;
+  const nodeType = (node: unknown, type: string): string | null => {
+    if (typeof node !== 'object' || node === null) return null;
+    const { id, type: nodeTypeValue } = node as { id?: unknown; type?: unknown };
+    return typeof id === 'string' && nodeTypeValue === type ? id : null;
+  };
+  const gates = nodes.map((node) => nodeType(node, 'human_approval')).filter((id): id is string => id !== null);
+  const schedules = new Set(nodes.map((node) => nodeType(node, 'schedule')).filter((id): id is string => id !== null));
+  if (gates.length === 0 || schedules.size === 0) return false;
+  const bySource = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (typeof edge !== 'object' || edge === null) continue;
     const { source, target, kind } = edge as { source?: unknown; target?: unknown; kind?: unknown };
-    if (kind !== 'forward' || !isType(target, 'schedule')) return false;
-    return isType(source, 'human_approval');
-  });
+    if (kind !== 'forward' || typeof source !== 'string' || typeof target !== 'string') continue;
+    bySource.set(source, [...(bySource.get(source) ?? []), target]);
+  }
+  return gates.some((gate) => reachesSchedule(gate, schedules, bySource));
 }
 
 export async function pipelineHoldsPublish(supabase: SupabaseClient, userId: string, personaId: string): Promise<boolean> {
@@ -165,11 +188,23 @@ export async function pipelineHoldsPublish(supabase: SupabaseClient, userId: str
     .select('nodes, edges')
     .eq('user_id', userId)
     .eq('persona_id', personaId)
+    .eq('is_default', true)
     .order('version', { ascending: false })
     .limit(1)
     .maybeSingle();
   if (error || data === null) return false;
   return hasGateBeforeSchedule(data as GraphRow);
+}
+
+export async function resolvePublishApprovalMode(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string | null,
+  gateMode: ApprovalMode,
+): Promise<ApprovalMode> {
+  if (personaId === null) return gateMode;
+  const holds = await pipelineHoldsPublish(supabase, userId, personaId);
+  return holds ? 'approval' : gateMode;
 }
 
 export async function validateDirectPersonaBinding(

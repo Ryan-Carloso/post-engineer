@@ -77,6 +77,8 @@ function fakeSupabase(events: string[]) {
     builder.select = vi.fn(() => builder);
     builder.eq = vi.fn(() => builder);
     builder.in = vi.fn(() => builder);
+    builder.order = vi.fn(() => builder);
+    builder.limit = vi.fn(() => builder);
     builder.maybeSingle = vi.fn(async () => ({ data: { ai_label: false }, error: null }));
     const rows: Record<string, unknown[]> = {
       personas: [{ id: PERSONA_ID, user_id: USER_ID }],
