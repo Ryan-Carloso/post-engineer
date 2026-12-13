@@ -319,3 +319,36 @@ describe('requireSupabaseSession with OAuth access tokens', () => {
     expect(result.error?.status).toBe(401);
   });
 });
+
+describe('requireSupabaseSession with an x-mcp-version header', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    noteMcpToolCaller.mockClear();
+  });
+
+  afterAll(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('authenticates an MCP request with any version while REQUIRED_MCP_VERSION is unset', async () => {
+    vi.stubEnv('REQUIRED_MCP_VERSION', undefined);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({} as unknown as SupabaseClient);
+    vi.spyOn(apiKeysModule, 'resolveApiKey').mockResolvedValue({
+      userId: 'user-api-key-123',
+      keyId: 'key-1',
+      personaIds: null,
+      approvalMode: 'approval',
+    });
+    const request = new Request('http://localhost:3434/api/prompts', {
+      headers: {
+        authorization: 'Bearer pe_live_1234567890abcdef1234567890abcdef',
+        'x-mcp-version': '0.0.1',
+      },
+    });
+
+    const result = await requireSupabaseSession(request);
+    expect(result.error).toBeNull();
+    expect(result.auth?.userId).toBe('user-api-key-123');
+    expect(result.auth?.isApiKey).toBe(true);
+  });
+});
