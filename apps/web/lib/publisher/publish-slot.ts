@@ -207,9 +207,17 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     return false;
   }
 
-  const nativeHandoff = slot.schedule.providers.some((provider) => nativePlanOf(slot, provider, now) !== null);
+  const nativePlan = deps.native === undefined
+    ? undefined
+    : slot.schedule.providers.map((provider) => nativePlanOf(slot, provider, now)).find((plan) => plan !== null);
   const awaitingNative = slot.outcomes.some((outcome) => outcome.native?.status === 'scheduled');
-  if (!resumed && !nativeHandoff && !awaitingNative) deps.track('video_publish_started', publishTrackingContext(slot));
+  if (!resumed && !awaitingNative) {
+    const context = publishTrackingContext(slot);
+    deps.track(
+      'video_publish_started',
+      nativePlan === undefined ? context : { ...context, native: true, publishAt: nativePlan.publishAt.toISOString() },
+    );
+  }
   if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') {
     await failSlotPermanently(deps, slot, 'slot has no uploaded media');
     return false;
