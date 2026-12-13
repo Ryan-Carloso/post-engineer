@@ -300,7 +300,6 @@ describe('the confirm check after a native publish', () => {
   });
 
   it('posts the deferred comment when a confirmed video still owes it', async () => {
-    const postComment = vi.fn(async () => undefined);
     const held = scheduled({
       status: 'published',
       pendingFirstComment: 'Link in bio',
@@ -311,8 +310,13 @@ describe('the confirm check after a native publish', () => {
     const { deps, store, slot } = build({
       now: CONFIRM_FIRE,
       outcomes: [held],
-      adapter: adapter({ postComment }),
     });
+    const postComment = vi.fn(async () => {
+      expect(lastOutcomes(store)[0]).toMatchObject({ firstCommentState: 'posting' });
+    });
+    const native = deps.native;
+    if (native === undefined) throw new Error('native deps missing');
+    deps.native = { ...native, adapter: () => adapter({ postComment }).adapter };
 
     await publishSlot(deps, slot);
 

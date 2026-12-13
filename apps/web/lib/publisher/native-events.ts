@@ -309,6 +309,7 @@ function settleAccessCheck(outcome: ScheduledOutcome): void {
 async function resumePendingComments(input: NativeEventsInput): Promise<void> {
   for (const outcome of input.slot.outcomes) {
     if (!commentResumeDue(outcome, input.now)) continue;
+    await holdCommentUntilPosted(outcome, input);
     await deliverNativeFirstComment(outcome, input);
     releaseCommentHold(outcome);
   }
