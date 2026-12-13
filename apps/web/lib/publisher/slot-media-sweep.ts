@@ -6,7 +6,7 @@ import { removeMedia } from '@/lib/storage/media-store';
 
 const SLOT_MEDIA_SWEEP_LIMIT = 50;
 
-const PURGEABLE_STATUSES = ['published', 'failed', 'cancelled'] as const;
+const PURGEABLE_STATUSES = ['published', 'failed', 'cancelled', 'expired'] as const;
 
 interface ExpiringRow {
   id: string;
@@ -40,7 +40,7 @@ async function removeUploadObject(supabase: SupabaseClient, uploadId: string, us
   const row: Record<string, unknown> = { ...data };
   const path = safeStoragePath(row);
   if (path === null) return true;
-  if (typeof row.user_id === 'string' && userId !== null && row.user_id !== userId) return true;
+  if (userId === null || row.user_id !== userId) return true;
   const { error: removeError } = await createVideoUploadStorage(supabase).remove([path]);
   if (removeError === null) return true;
   logger.error('[scheduler/slot-media-sweep] stored upload could not be removed', removeError, { uploadId });

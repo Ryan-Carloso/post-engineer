@@ -38,17 +38,18 @@ const THUMBNAIL_PATH = `${USER}/direct-uploads/th-1.jpg`;
 interface Row {
   id: string;
   user_id: string | null;
+  status: string;
   media_kind: string | null;
   media_ref: string | null;
   thumbnail_upload_id: string | null;
 }
 
-function row(id: string, ref = `scheduled-media/${USER}/${id}.jpg`): Row {
-  return { id, user_id: USER, media_kind: 'image', media_ref: ref, thumbnail_upload_id: null };
+function row(id: string, ref = `scheduled-media/${USER}/${id}.jpg`, status = 'published'): Row {
+  return { id, user_id: USER, status, media_kind: 'image', media_ref: ref, thumbnail_upload_id: null };
 }
 
-function uploadRow(id: string, thumbnailUploadId: string | null = null): Row {
-  return { id, user_id: USER, media_kind: 'upload', media_ref: 'up-1', thumbnail_upload_id: thumbnailUploadId };
+function uploadRow(id: string, thumbnailUploadId: string | null = null, status = 'published'): Row {
+  return { id, user_id: USER, status, media_kind: 'upload', media_ref: 'up-1', thumbnail_upload_id: thumbnailUploadId };
 }
 
 interface UploadRecord {
@@ -70,6 +71,11 @@ function fakeClient(rows: Row[], options: Options = {}) {
     { id: 'up-1', user_id: USER, storage_path: UPLOAD_PATH },
     { id: 'th-1', user_id: USER, storage_path: THUMBNAIL_PATH },
   ];
+  const listedStatuses = () => {
+    const statusFilter = calls.find(([method, args]) => method === 'in' && args[0] === 'status');
+    return statusFilter === undefined ? [] : (statusFilter[1][1] as string[]);
+  };
+  const matchesStatus = (candidate: Row) => listedStatuses().includes(candidate.status);
   const selectChain = {
     eq: (...args: unknown[]) => (calls.push(['eq', args]), selectChain),
     in: (...args: unknown[]) => (calls.push(['in', args]), selectChain),
@@ -77,12 +83,15 @@ function fakeClient(rows: Row[], options: Options = {}) {
     order: (...args: unknown[]) => (calls.push(['order', args]), selectChain),
     maybeSingle: async () => {
       const idFilter = calls.find(([method, args]) => method === 'eq' && args[0] === 'id');
-      const match = rows.find((candidate) => idFilter !== undefined && candidate.id === idFilter[1][1]);
+      const match = rows.find(
+        (candidate) => idFilter !== undefined && candidate.id === idFilter[1][1] && matchesStatus(candidate),
+      );
       return { data: options.listError === undefined ? (match ?? null) : null, error: options.listError ?? null };
     },
     limit: async (count: number) => {
       calls.push(['limit', [count]]);
-      return { data: options.listError === undefined ? rows.slice(0, count) : null, error: options.listError ?? null };
+      const listed = rows.filter(matchesStatus);
+      return { data: options.listError === undefined ? listed.slice(0, count) : null, error: options.listError ?? null };
     },
   };
   let lastUploadId: string | null = null;
@@ -138,7 +147,7 @@ describe('sweepExpiredSlotMedia', () => {
     expect(imageRemove).toHaveBeenCalledTimes(SLOT_MEDIA_SWEEP_LIMIT);
     expect(calls).toEqual(
       expect.arrayContaining([
-        ['in', ['status', ['published', 'failed', 'cancelled']]],
+        ['in', ['status', ['published', 'failed', 'cancelled', 'expired']]],
         ['lte', ['media_expires_at', NOW.toISOString()]],
         ['order', ['media_expires_at', { ascending: true }]],
         ['order', ['id', { ascending: true }]],
@@ -180,6 +189,24 @@ describe('sweepExpiredSlotMedia', () => {
     expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
     expect(uploadStorageCalls).toEqual([]);
     expect(updates).toEqual([{ media_expires_at: null }]);
+  });
+
+  it('leaves an upload untouched when the post has no owner to compare against', async () => {
+    const ownerless = { ...uploadRow('s1'), user_id: null };
+    const { client, updates } = fakeClient([ownerless]);
+
+    expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(1);
+    expect(uploadStorageCalls).toEqual([]);
+    expect(updates).toEqual([{ media_expires_at: null }]);
+  });
+
+  it('purges the media of a slot whose access lapsed, not only published or cancelled ones', async () => {
+    const { client, updates } = fakeClient([row('s1', undefined, 'expired'), uploadRow('s2', null, 'expired')]);
+
+    expect(await sweepExpiredSlotMedia(client as never, NOW)).toBe(2);
+    expect(imageRemove).toHaveBeenCalledWith('uploads', [`scheduled-media/${USER}/s1.jpg`]);
+    expect(uploadStorageCalls).toEqual([[UPLOAD_PATH]]);
+    expect(updates).toEqual([{ media_expires_at: null }, { media_expires_at: null }]);
   });
 
   it('keeps the post for the next tick when an upload lookup fails', async () => {
@@ -256,7 +283,7 @@ describe('expireSlotMedia', () => {
 
     expect(calls).toEqual(
       expect.arrayContaining([
-        ['in', ['status', ['published', 'failed', 'cancelled']]],
+        ['in', ['status', ['published', 'failed', 'cancelled', 'expired']]],
         ['lte', ['media_expires_at', NOW.toISOString()]],
         ['eq', ['id', 's1']],
       ]),
