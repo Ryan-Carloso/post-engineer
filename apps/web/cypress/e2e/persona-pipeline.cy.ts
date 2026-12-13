@@ -101,6 +101,10 @@ describe('Persona — pipeline', () => {
     visitPersona();
     visible('[data-testid="persona-kit-step-pipeline"]').click();
     cy.wait('@getPipeline');
+    visible('[data-testid="pipeline-canvas"]').scrollIntoView();
+    if (Cypress.env('captureUiScreenshots')) {
+      cy.screenshot('persona-pipeline--graph', { capture: 'viewport', overwrite: true });
+    }
     visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Ideias').should('be.visible');
       cy.contains('Aprovação humana').should('be.visible');
