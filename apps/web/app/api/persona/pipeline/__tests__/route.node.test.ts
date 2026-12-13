@@ -157,6 +157,137 @@ describe('persona pipeline routes', () => {
     );
   });
 
+  it('answers 500 when the pipeline row cannot be read', async () => {
+    setup({ pipeline: { data: null, error: { code: 'XX000', message: 'db down' } } });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'Failed to load the pipeline.' });
+  });
+
+  it('answers 500 when the stored graph no longer parses', async () => {
+    setup({
+      pipeline: { data: { version: 2, nodes: 'nope', edges: [], slug: 'default', name: 'Pipeline', is_default: true }, error: null },
+    });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'The stored pipeline graph is invalid.' });
+  });
+
+  it('answers 500 when the counts fail after the graph was read', async () => {
+    setup({ rpc: () => ({ data: null, error: { code: 'XX000', message: 'db down' } }) });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'Failed to load the pipeline.' });
+  });
+
+  it('answers 404 for a slug the persona never saved', async () => {
+    setup({ pipeline: { data: null, error: null } });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}&pipeline=promo`));
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PIPELINE_NOT_FOUND' });
+  });
+
+  it('answers 500 when a save returns no row', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    setup({ rpc: () => ({ data: [], error: null }) });
+    const response = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, ...graph }));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'Failed to save the pipeline.' });
+  });
+
+  it('answers 404 for an item that is gone and 500 when the item read fails', async () => {
+    setup({ item: { data: null, error: null } });
+    const missing = await submit(jsonRequest('http://localhost/api/pipeline/submit', { itemId: ITEM_ID, items: [{ text: 'the cut' }] }));
+    expect(missing.status).toBe(404);
+    await expect(missing.json()).resolves.toMatchObject({ code: 'PIPELINE_ITEM_NOT_FOUND' });
+
+    setup({ item: { data: null, error: { code: 'XX000', message: 'db down' } } });
+    const failed = await reject(jsonRequest('http://localhost/api/pipeline/reject', { itemId: ITEM_ID, comment: 'cut it' }));
+    expect(failed.status).toBe(500);
+    await expect(failed.json()).resolves.toMatchObject({ error: 'Failed to load the pipeline item.' });
+  });
+
+  it('answers 500 when the pipeline request returns nothing', async () => {
+    setup({ rpc: () => ({ data: [], error: null }) });
+    const response = await enqueue(jsonRequest('http://localhost/api/pipeline/items', { personaId: PERSONA_ID, item: { text: 'an idea' } }));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'The pipeline request returned nothing.' });
+  });
+
+  it('answers 500 when the fallback read for the default slug fails', async () => {
+    setup({
+      pipeline: { data: null, error: null },
+      pipelineFallback: { data: null, error: { code: 'XX000', message: 'db down' } },
+    });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'Failed to load the pipeline.' });
+  });
+
+  it('maps the rpc error codes to their statuses', async () => {
+    const { rpc } = setup({ rpc: () => ({ data: null, error: { code: 'PT400', message: 'bad move' } }) });
+    const bad = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    expect(bad.status).toBe(400);
+
+    rpc.mockResolvedValueOnce({ data: null, error: { code: 'PT404', message: 'gone' } });
+    const gone = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    expect(gone.status).toBe(404);
+    await expect(gone.json()).resolves.toMatchObject({ code: 'PIPELINE_ITEM_NOT_FOUND' });
+
+    rpc.mockResolvedValueOnce({ data: null, error: { code: 'ZZ000', message: 'boom' } });
+    const failed = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    expect(failed.status).toBe(500);
+    await expect(failed.json()).resolves.toMatchObject({ error: 'The pipeline request failed.' });
+  });
+
+  it('answers 500 when the rpc returns an item row it cannot read', async () => {
+    setup({ rpc: () => ({ data: [{ id: ITEM_ID }], error: null }) });
+    const response = await claim(jsonRequest('http://localhost/api/pipeline/claim', { personaId: PERSONA_ID, nodeId: 'ideas' }));
+    expect(response.status).toBe(500);
+    await expect(response.json()).resolves.toMatchObject({ error: 'The pipeline request returned an unreadable item.' });
+  });
+
+  it('keeps only the count rows it can read', async () => {
+    setup({
+      rpc: () => ({
+        data: [
+          { node_id: 'ideas', total: 2, status: 'ready' },
+          { junk: true },
+          { node_id: 'edit', total: 1, status: 'weird' },
+        ],
+        error: null,
+      }),
+    });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ counts: { ideas: { ready: 2, claimed: 0 } } });
+  });
+
+  it('refuses a decision on an item outside the key', async () => {
+    const { rpc } = setup({
+      auth: { isApiKey: true, personaIds: [OTHER_PERSONA_ID] },
+      item: { data: { persona_id: PERSONA_ID }, error: null },
+    });
+    const response = await decide(jsonRequest('http://localhost/api/pipeline/decide', { itemId: ITEM_ID, decision: 'approve' }));
+    expect(response.status).toBe(403);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 when the persona belongs to somebody else', async () => {
+    setup({ persona: { data: null, error: null } });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PERSONA_NOT_FOUND' });
+  });
+
+  it('answers 404 when the save reports an unknown persona', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    setup({ rpc: () => ({ data: null, error: { code: 'PT404', message: 'persona not found' } }) });
+    const response = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, ...graph }));
+    expect(response.status).toBe(404);
+    await expect(response.json()).resolves.toMatchObject({ code: 'PERSONA_NOT_FOUND' });
+  });
+
   it('rejects a forward cycle before saving', async () => {
     const { rpc } = setup();
     const graph = defaultPersonaPipelineGraph();
