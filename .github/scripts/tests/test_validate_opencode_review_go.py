@@ -1,4 +1,4 @@
-"""The review workflow validator must reject a Modal secret that loses its protection."""
+"""The review workflow validator must reject a Go secret that loses its protection."""
 
 import importlib.util
 from pathlib import Path
@@ -25,13 +25,13 @@ def test_the_committed_workflow_passes():
 @pytest.mark.parametrize(
     ("original", "broken", "expected"),
     [
-        ('echo "::add-mask::${MODAL_LLM_URL}"', "true", "masks every provider secret in logs"),
-        ('echo "::add-mask::${MODAL_LLM_API_KEY}"', "true", "masks every provider secret in logs"),
+        ('echo "::add-mask::${OPENCODE_GO_API_KEY}"', "true", "masks every provider secret in logs"),
         ('echo "::add-mask::${OPENCODE_ZEN_API_KEY}"', "true", "masks every provider secret in logs"),
-        ('key_var = "MODAL_LLM_API_KEY"', 'key_var = "OPENROUTER_API_KEY"', "providers map to their own key variable"),
-        (") + modal_vars:", "):", "scrubs every provider secret from review.md"),
-        ('modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")', "modal_vars = ()", "scrubs every provider secret from review.md"),
-        ("Run Vibe review (primary)", "Run Vibe review", "vibe is the primary reviewer with a pinned CLI and price cap"),
+        ('key_var = "OPENCODE_GO_API_KEY"', 'key_var = "OPENROUTER_API_KEY"', "providers map to their own key variable"),
+        ('"OPENCODE_GO_API_KEY"):', '):', "scrubs every provider secret from review.md"),
+        ("REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
+        ('export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"', "true", "opencode go primary gets the head start only with its own key"),
+        ('{"reasoningEffort": "high"}', '{"reasoningEffort": "low"}', "the go primary model thinks high"),
     ],
 )
 def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):

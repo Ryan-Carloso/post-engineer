@@ -16,6 +16,7 @@ export interface SeedableSlot {
   mediaKind: string | null;
   mediaStored: boolean;
   outcomes: readonly unknown[];
+  privacy?: string | null;
 }
 
 export interface SeedOutcomesInput {
@@ -103,7 +104,7 @@ function plansNative(slot: SeedableSlot, account: SeedAccount, now: Date): boole
   if (!isNativeNetwork(account.provider)) return false;
   const slotAt = new Date(slot.slotAt);
   if (Number.isNaN(slotAt.getTime())) return false;
-  return planNative({ provider: account.provider, mediaKind: slot.mediaKind, slotAt, now }) === 'native';
+  return planNative({ provider: account.provider, mediaKind: slot.mediaKind, slotAt, now, privacy: slot.privacy ?? null }) === 'native';
 }
 
 function placeholderFor(

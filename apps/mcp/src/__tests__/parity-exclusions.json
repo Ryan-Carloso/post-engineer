@@ -84,6 +84,18 @@
     },
     "POST /api/schedule/slots/[slotId]/reject": {
       "kind": "bearer-rejected"
+    },
+    "POST /api/bluesky-connect": {
+      "kind": "web-only"
+    },
+    "POST /api/threespeak-connect": {
+      "kind": "web-only"
+    },
+    "POST /api/rumble-connect": {
+      "kind": "web-only"
+    },
+    "POST /api/telegram-connect": {
+      "kind": "web-only"
     }
   }
 }

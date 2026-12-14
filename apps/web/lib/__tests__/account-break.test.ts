@@ -33,6 +33,17 @@ describe('classifyAccountBreak', () => {
     expect(classifyAccountBreak(wrapped)).toBeNull();
   });
 
+  it('treats a suspended account and missing scopes as their own classes', () => {
+    const suspended = new Error(
+      'The YouTube account of the authenticated user is suspended. In case the authenticated user is acting on behalf of another Google account, then this error refers to the latter.',
+    ) as Error & { code: number };
+    suspended.code = 403;
+    expect(classifyAccountBreak(suspended)).toBe('account_suspended');
+    const scopes = new Error('Request had insufficient authentication scopes.') as Error & { code: number };
+    scopes.code = 403;
+    expect(classifyAccountBreak(scopes)).toBe('insufficient_scopes');
+  });
+
   it('ignores 403, 500, and ordinary failures', () => {
     expect(classifyAccountBreak({ response: { status: 403 } })).toBeNull();
     expect(classifyAccountBreak({ response: { status: 500 } })).toBeNull();

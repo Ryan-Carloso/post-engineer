@@ -11,30 +11,6 @@
       "action": "list"
     }
   ],
-  "POST /api/bluesky-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
-  "POST /api/threespeak-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
-  "POST /api/rumble-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
-  "POST /api/telegram-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
   "GET /api/persona/identity-card": [
     {
       "tool": "persona_media",

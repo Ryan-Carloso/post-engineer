@@ -59,6 +59,7 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingInputPlanFailure } from './plan-validation';
+import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -113,6 +114,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   }
   await seedNativeSlots(toSlotSummaries(inserted).map((row) => row.id));
   await syncSlotsDispatch(toSlotSummaries(inserted).map((row) => row.id));
+  if (ctx.holdsAtGate) await mailApprovalWaiting(userId, toSlotSummaries(inserted)[0], input.title);
   trackApiEvent('publish_existing_scheduled', {
     userId,
     scheduleId,

@@ -116,7 +116,7 @@ export const operationSchemas = {
     response: success({}),
   },
   'PATCH /api/schedule/slots/[slotId]': {
-    description: 'Send title, firstComment or both. firstComment is posted as a comment on the post right after it publishes (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook and Telegram; other networks skip it); null or an empty string removes it.',
+    description: 'Send title, firstComment or both. firstComment is posted as a comment on the post right after it publishes (YouTube, Instagram, Bluesky, LinkedIn, Threads and Telegram; other networks skip it); null or an empty string removes it.',
     request: object({ title: { type: 'string', minLength: 1 }, firstComment: { type: 'string', nullable: true, maxLength: 1000 } }),
     response: success({ title: str, firstComment: { type: 'string', nullable: true } }),
   },
@@ -206,36 +206,6 @@ export const operationSchemas = {
     request: object({ provider: { type: 'string', enum: [...OAUTH_CONNECT_PROVIDERS] } }, ['provider']),
     response: success({ auth_url: { type: 'string', format: 'uri', description: 'https URL to open in a browser.' } }),
   },
-  'POST /api/bluesky-connect': {
-    request: object({ handle: str, appPassword: str }, ['handle', 'appPassword']),
-    response: success({ accountId: str, did: str }),
-    extraResponses: { 422: 'Bluesky rejected the handle or app password (code BLUESKY_CREDENTIAL_REJECTED).' },
-  },
-  'POST /api/threespeak-connect': {
-    request: object({ username: str, postingKey: str }, ['username', 'postingKey']),
-    response: success({ accountId: str, username: str }),
-    extraResponses: { 422: '3Speak rejected the username or posting key (code THREESPEAK_CREDENTIAL_REJECTED).' },
-  },
-  'POST /api/rumble-connect': {
-    request: object({ channelId: str, accessToken: str }, ['channelId', 'accessToken']),
-    response: success({ accountId: str, channelId: str }),
-  },
-  'POST /api/telegram-connect': {
-    request: object(
-      {
-        botToken: { type: 'string', description: 'Bot token issued by @BotFather.' },
-        chatId: { type: 'string', description: 'Public @username or numeric chat ID of the channel or group.' },
-        chatType: { type: 'string', enum: ['channel', 'group'], description: 'The destination kind; checked against the real chat.' },
-      },
-      ['botToken', 'chatId', 'chatType'],
-    ),
-    response: success({ accountId: str, chatId: str, chatType: { type: 'string', enum: ['channel', 'group', 'supergroup'] }, title: str }),
-    extraResponses: {
-      403: 'The bot is not in the chat or cannot post there (code TELEGRAM_BOT_NOT_MEMBER or TELEGRAM_BOT_CANNOT_POST).',
-      404: 'Telegram could not find the chat (code TELEGRAM_CHAT_NOT_FOUND).',
-      422: 'Telegram rejected the bot token (code TELEGRAM_TOKEN_REJECTED).',
-    },
-  },
   'POST /api/media/publish-existing': {
     request: object(
       {
@@ -277,7 +247,7 @@ export const operationSchemas = {
           type: 'string',
           minLength: 1,
           maxLength: 1000,
-          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
+          description: 'Required when publishing.providers includes a network with a comment API (YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram): 400 with field "firstComment" when it is missing or blank. Networks that take no comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook) skip it, so it is optional when only they are selected. Posted as a comment on the new post of each network that has a comment API; a failed comment never fails the post: the account result carries a warnings code. It cannot be pinned.',
         },
         thumbnailUploadId: {
           type: 'string',

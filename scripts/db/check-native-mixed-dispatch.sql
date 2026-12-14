@@ -23,7 +23,8 @@ as $$
     'remoteId', p_remote_id,
     'publishAt', p_publish_at,
     'syncedVersion', 1,
-    'status', p_status
+    'status', p_status,
+    'privacy', 'public'
   );
 $$;
 

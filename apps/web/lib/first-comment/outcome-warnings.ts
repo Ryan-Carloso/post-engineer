@@ -6,6 +6,8 @@ export interface FirstCommentOutcomeWarning {
   code: FirstCommentWarningCode;
 }
 
+const VISIBLE_COMMENT_STATUSES = new Set(['published', 'scheduled']);
+
 export function commentWarningsFromOutcomes(raw: unknown): FirstCommentOutcomeWarning[] {
   if (!Array.isArray(raw)) return [];
   const found: FirstCommentOutcomeWarning[] = [];
@@ -13,7 +15,7 @@ export function commentWarningsFromOutcomes(raw: unknown): FirstCommentOutcomeWa
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const row: Record<string, unknown> = { ...item };
-    if (row.status !== 'published' || !Array.isArray(row.warnings)) continue;
+    if (!VISIBLE_COMMENT_STATUSES.has(String(row.status)) || !Array.isArray(row.warnings)) continue;
     const provider = typeof row.provider === 'string' ? row.provider : '';
     const accountId = typeof row.accountId === 'string' ? row.accountId : '';
     for (const code of row.warnings) {

@@ -48,32 +48,23 @@ describe('accounts tool-contract equivalence', () => {
     expect(empty.ok).toBe(false);
   });
 
-  it('connect rejects a blank credential on both sides', () => {
-    const cases: Array<{ tool: unknown; contract: unknown }> = [
-      { tool: { provider: 'bluesky', handle: '   ', appPassword: 'x' }, contract: { handle: '   ', appPassword: 'x' } },
-      { tool: { provider: 'bluesky', handle: 'x', appPassword: '   ' }, contract: { handle: 'x', appPassword: '   ' } },
-      { tool: { provider: '3speak', username: '   ', postingKey: 'x' }, contract: { username: '   ', postingKey: 'x' } },
-      { tool: { provider: '3speak', username: 'x', postingKey: '   ' }, contract: { username: 'x', postingKey: '   ' } },
-      { tool: { provider: 'rumble', channelId: '   ', accessToken: 'x' }, contract: { channelId: '   ', accessToken: 'x' } },
-      { tool: { provider: 'rumble', channelId: 'x', accessToken: '   ' }, contract: { channelId: 'x', accessToken: '   ' } },
-      { tool: { provider: 'telegram', botToken: '   ', chatId: '-1001', chatType: 'channel' }, contract: { botToken: '   ', chatId: '-1001', chatType: 'channel' } },
-      { tool: { provider: 'telegram', botToken: '123:abc', chatId: '   ', chatType: 'group' }, contract: { botToken: '123:abc', chatId: '   ', chatType: 'group' } },
+  it('connect carries no credential fields on the tool side', () => {
+    const direct: Array<{ provider: string; extra: Record<string, string> }> = [
+      { provider: 'bluesky', extra: { handle: 'user.bsky.social', appPassword: 'secret' } },
+      { provider: '3speak', extra: { username: 'alice', postingKey: '5Kkey' } },
+      { provider: 'rumble', extra: { channelId: 'chan-1', accessToken: 'a'.repeat(40) } },
+      { provider: 'telegram', extra: { botToken: '123:abc', chatId: '-1001', chatType: 'channel' } },
     ];
-    const contracts = [BlueskyConnectBodySchema, BlueskyConnectBodySchema, ThreespeakConnectBodySchema, ThreespeakConnectBodySchema, RumbleConnectBodySchema, RumbleConnectBodySchema, TelegramConnectBodySchema, TelegramConnectBodySchema];
-    for (const [index, { tool, contract }] of cases.entries()) {
-      expect(ConnectAccountSchema.safeParse(tool).success).toBe(false);
-      expect(contracts[index]?.safeParse(contract).success).toBe(false);
+    for (const { provider, extra } of direct) {
+      expect(ConnectAccountSchema.parse({ provider, ...extra })).toEqual({ provider });
     }
   });
 
-  it('connect accepts a valid credential pair on both sides', () => {
-    expect(ConnectAccountSchema.safeParse({ provider: 'bluesky', handle: 'user.bsky.social', appPassword: 'secret' }).success).toBe(true);
+  it('connect contracts still validate the direct-provider credential bodies', () => {
+    expect(BlueskyConnectBodySchema.safeParse({ handle: '   ', appPassword: 'x' }).success).toBe(false);
     expect(BlueskyConnectBodySchema.safeParse({ handle: 'user.bsky.social', appPassword: 'secret' }).success).toBe(true);
-    expect(ConnectAccountSchema.safeParse({ provider: '3speak', username: 'alice', postingKey: '5Kkey' }).success).toBe(true);
     expect(ThreespeakConnectBodySchema.safeParse({ username: 'alice', postingKey: '5Kkey' }).success).toBe(true);
-    expect(ConnectAccountSchema.safeParse({ provider: 'rumble', channelId: 'chan-1', accessToken: 'a'.repeat(40) }).success).toBe(true);
     expect(RumbleConnectBodySchema.safeParse({ channelId: 'chan-1', accessToken: 'a'.repeat(40) }).success).toBe(true);
-    expect(ConnectAccountSchema.safeParse({ provider: 'telegram', botToken: '123:abc', chatId: '-1001', chatType: 'channel' }).success).toBe(true);
     expect(TelegramConnectBodySchema.safeParse({ botToken: '123:abc', chatId: '-1001', chatType: 'channel' }).success).toBe(true);
   });
 

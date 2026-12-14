@@ -37,6 +37,15 @@ afterEach(() => {
 });
 
 describe('runActivityHookWith', () => {
+  it('alerts and re-arms when ready or publishing slots have no alarm', async () => {
+    const track = vi.fn();
+    const h = harness({}, { track });
+    const report = await runActivityHookWith(h.deps, USER);
+    expect(track).toHaveBeenCalledWith('dispatch_alarm_missing', { user_id: USER, slot_count: 2 });
+    expect(report.slots).toBe(2);
+    expect(h.deps.syncSlots).toHaveBeenCalledWith(['slot-1', 'slot-2']);
+  });
+
   it('does nothing beyond the claim when another run holds the hour', async () => {
     const h = harness({ claim: vi.fn(async () => false) });
     const report = await runActivityHookWith(h.deps, USER);

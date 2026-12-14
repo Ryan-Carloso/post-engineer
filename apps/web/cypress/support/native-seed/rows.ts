@@ -147,6 +147,7 @@ function outcomeOf(account: SeedAccount, publishAt: string, now: Date, attempts 
       publishAt,
       syncedVersion: 1,
       status: 'scheduled',
+      ...(account.provider === 'youtube' ? { privacy: 'public' } : {}),
     },
   };
 }

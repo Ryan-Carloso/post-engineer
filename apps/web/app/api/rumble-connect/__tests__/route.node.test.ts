@@ -8,6 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
+vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -30,6 +31,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { encryptTokens } from '@/lib/token-crypto';
 import { applyRateLimit } from '@/lib/rate-limit';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { NextResponse } from 'next/server';
 import { RumbleConnectResponseSchema } from '@/lib/contracts/accounts';
 
@@ -231,6 +233,7 @@ describe('POST /api/rumble-connect', () => {
     const res = await POST(formRequest({ channelId: 'chan-1', accessToken: TOKEN }));
     expect(res.status).toBe(500);
     expect(await res.json()).toMatchObject({ success: false, error: 'Could not save the Rumble account.' });
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('rumble', 'connect', { message: 'check violation' }, USER_ID);
   });
 
   it('returns the rate-limit response instead of connecting', async () => {

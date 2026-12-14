@@ -7,9 +7,9 @@ Guards the design decisions of the OpenCode review workflow:
   --standalone flag), no third-party wrapper
 - static model chain in REVIEW_MODELS: OpenCode free models that resolve
   on the Zen endpoint, 12 minutes per attempt
-- the job always runs (free OpenCode models need no secret); each paid tier
-  is skipped when its key is missing (secret gating via step outputs); only a
-  half-configured Modal pair fails it
+- the job always runs (free OpenCode models need no secret); the OpenCode Go
+  primary runs only when OPENCODE_GO_API_KEY is set (secret gating via step
+  outputs) and its absence is logged by secret name, never faked
 - the primary model is never beaten by a reserve
 - one review race, no second model pass
 - both keys masked in logs and scrubbed from review.md before the comment
@@ -89,15 +89,21 @@ def main() -> int:
     )
     check(
         "providers map to their own key variable",
-        '''if base_url == "https://opencode.ai/zen/v1":
+        '''if base_url == "https://opencode.ai/zen/go/v1":
+                  key_var = "OPENCODE_GO_API_KEY"''' in text
+        and '''elif base_url == "https://opencode.ai/zen/v1":
                   key_var = "OPENCODE_ZEN_API_KEY"''' in text
-        and '''elif base_url == "{env:MODAL_LLM_URL}/v1":
-                  key_var = "MODAL_LLM_API_KEY"''' in text
         and '''else:
                   key_var = "OPENROUTER_API_KEY"''' in text,
         "each provider must map to its own key variable",
     )
     check("OpenCode Zen endpoint configured", "https://opencode.ai/zen/v1" in text)
+    check("OpenCode Go endpoint configured", "https://opencode.ai/zen/go/v1" in text)
+    check(
+        "no Mistral or Modal reviewer remains",
+        not any(x in text.lower() for x in ("mistral", "vibe", "modal")),
+        "the reviewer is OpenCode Go primary plus the free race",
+    )
     check(
         "OPENCODE_ZEN_API_KEY masked and scrubbed",
         "::add-mask::${OPENCODE_ZEN_API_KEY}" in text
@@ -175,9 +181,14 @@ def main() -> int:
     )
     check(
         "the primary model gets a bounded head start",
-        "REVIEW_PRIMARY_MODEL: modal/qwen4-35b" in text
+        "REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash" in text
         and 'head_start="${REVIEW_HEAD_START_SECONDS:-480}"' in race
         and 'first_timeout="${REVIEW_FIRST_TIMEOUT:-20m}"' in race,
+    )
+    check(
+        "the go primary model thinks high",
+        'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
+        "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
     check(
         "a reserve never beats the primary model",
@@ -249,10 +260,6 @@ def main() -> int:
         "verify-review-grounding.py" in text,
     )
     check(
-        "modal health probed before the primary review model runs",
-        "review-modal-health.py" in text,
-    )
-    check(
         "grounding receives the changed-file list",
         "review.md review.verified.md --context pr-context.md --files pr-files.txt" in text,
     )
@@ -309,7 +316,7 @@ def main() -> int:
     )
     check(
         "per-tier key outputs recorded",
-        "has_mistral_key=" in text
+        "has_opencode_go_key=" in text
         and "has_zai_key=" in text
         and "has_openrouter_key=" in text
         and "has_opencode_key=" in text,
@@ -322,26 +329,21 @@ def main() -> int:
     )
 
 
-    _, _, vibe_tail = text.partition("Run Vibe review (primary)")
-    vibe_step = vibe_tail.split("\n      - name:", 1)[0]
-    vibe_checks = [
-        ("vibe is the primary reviewer with a pinned CLI and price cap",
-         bool(vibe_tail) and all(x in vibe_step for x in ("mistral-vibe==3.2.1",
-             "--model deepseek-v4-1-flash-1017", "--max-price 0.50", "--thinking max",
-             "--max-turns 5", "--time-limit 600",
-             "--enabled-tools read_file", "extract-vibe-review.py"))),
-        ("opencode race is only the fallback when vibe did not produce a review",
-         "steps.vibe.outputs.vibe_ok != 'true'" in text
-         and bool(vibe_tail) and "Run OpenCode review (parallel race)" in vibe_tail),
-        ("vibe reviews the full diff, never incremental-only",
-         "PR diff (full, lockfiles/generated/images omitted)" in text and "cat pr.diff" in text),
+    race_step = text.split("Run OpenCode review (parallel race)", 1)[1].split("\n      - name:", 1)[0]
+    go_checks = [
+        ("opencode go primary gets the head start only with its own key",
+         'if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then' in race_step
+         and 'export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"' in race_step),
+        ("missing go key is logged by secret name and claims no go review",
+         "OPENCODE_GO_API_KEY secret is not set" in text
+         and "No OpenCode Go review will be claimed" in race_step),
+        ("review runs the full diff, never incremental-only",
+         "git diff --patch" in text and "pr.diff" in race_step),
         ("model diff omits images",
          all("':(exclude,glob)**/*%s'" % e in text
              for e in (".png", ".jpg", ".jpeg", ".gif", ".webp", ".ico"))),
-        ("vibe review posting is not gated on fallback keys",
-         text.count("has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok") >= 3),
     ]
-    for name, ok in vibe_checks:
+    for name, ok in go_checks:
         check(name, ok)
     check("review marker defined", "<!-- opencode-review -->" in text)
     check(
@@ -363,9 +365,9 @@ def main() -> int:
         "masks every provider secret in logs",
         all(
             "::add-mask::${%s}" % name in text
-            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MODAL_LLM_URL", "MODAL_LLM_API_KEY", "MISTRAL_API_KEY")
+            for name in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY")
         ),
-        "every provider key and the Modal URL must be masked",
+        "every provider key must be masked",
     )
     check(
         "masking happens before any LLM output is logged",
@@ -381,8 +383,7 @@ def main() -> int:
     )
     check(
         "scrubs every provider secret from review.md",
-        'modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")' in text
-        and 'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MISTRAL_API_KEY") + modal_vars:' in text,
+        'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY"):' in text,
         "the scrub step must iterate over every provider secret env var",
     )
 

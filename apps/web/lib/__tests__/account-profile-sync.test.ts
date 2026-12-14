@@ -17,6 +17,7 @@ vi.mock('@/lib/owner-alert-mail', () => ({ notifyAccountBreak: vi.fn(() => Promi
 
 import {
   credentialFailureHeld,
+  isCredentialSyncFailure,
   profileSyncPending,
   recordProfileSyncFailure,
   ACCOUNT_PROFILE_SYNC_MAX_AGE_MS,
@@ -781,6 +782,13 @@ describe('credentialFailureHeld', () => {
     expect(held({ profileSyncFailedAt: minutesAgo(10), profileSyncFailedReason: 'unauthorized' })).toBe(true);
     expect(held({ profileSyncFailedAt: minutesAgo(10), profileSyncFailedReason: 'token_undecryptable' })).toBe(true);
     expect(held({ profileSyncFailedAt: minutesAgo(10), profileSyncFailedReason: 'TokenDecryptError' })).toBe(true);
+    expect(held({ profileSyncFailedAt: minutesAgo(10), profileSyncFailedReason: 'account_suspended' })).toBe(true);
+    expect(held({ profileSyncFailedAt: minutesAgo(10), profileSyncFailedReason: 'insufficient_scopes' })).toBe(true);
+  });
+
+  it('classifies suspended and scope-broken sync failures as credential failures', () => {
+    expect(isCredentialSyncFailure(new Error('The YouTube account of the authenticated user is suspended.'))).toBe(true);
+    expect(isCredentialSyncFailure(new Error('Request had insufficient authentication scopes.'))).toBe(true);
   });
 
   it('does not hold a transient reason, an expired marker, or an unparseable one', () => {

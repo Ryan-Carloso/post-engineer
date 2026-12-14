@@ -8,6 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn(()
 vi.mock('@/lib/logger', () => ({ logger: { generateLogId: vi.fn(() => 'log-1'), logOAuthError: vi.fn(), error: vi.fn() } }));
 vi.mock('@/lib/oauth-connect', () => ({ resolveOAuthCallbackAuth: vi.fn() }));
 vi.mock('@/lib/social-accounts', () => ({ upsertSocialAccount: vi.fn() }));
+vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetched: vi.fn(), reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/threads', () => ({
   buildThreadsAuthorizationUrl: vi.fn(() => 'https://threads.net/oauth/authorize?x=1'),
   exchangeThreadsCodeForToken: vi.fn(),
@@ -28,6 +29,7 @@ import { upsertSocialAccount } from '@/lib/social-accounts';
 import { buildThreadsAuthorizationUrl, exchangeThreadsCodeForToken, fetchThreadsProfile } from '@/lib/threads';
 import { logger } from '@/lib/logger';
 import { markApiErrorReported } from '@/lib/api-error-reporting';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 const START = 'https://app.example/api/threads-auth/start';
 const CALLBACK = 'https://app.example/api/threads-auth/callback';
@@ -118,5 +120,6 @@ describe('GET /api/threads-auth/callback', () => {
     const failed = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
     expect(failed.type).toBe('threads-oauth-error');
     expect(JSON.stringify(failed)).not.toContain('upstream detail');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('threads', 'connect', expect.any(Error), 'user-1');
   });
 });

@@ -33,7 +33,7 @@ export interface YouTubeUploadContext {
 }
 
 export function youtubeInsertBody(metadata: YouTubeVideoMetadata, publishAt?: string): YouTubeVideoMetadata {
-  if (publishAt === undefined) return metadata;
+  if (publishAt === undefined || metadata.status.privacyStatus !== 'public') return metadata;
   return { ...metadata, status: { ...metadata.status, privacyStatus: 'private', publishAt } };
 }
 

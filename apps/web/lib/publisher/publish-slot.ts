@@ -26,7 +26,7 @@ import {
   nextEventAtOf,
 } from '@/lib/publisher/outcomes';
 import { isSeededOutcome } from '@/lib/native/seed';
-import { nativeWaiting } from '@/lib/publisher/native-accounts';
+import { nativePlanOf, nativeWaiting } from '@/lib/publisher/native-accounts';
 import type { RenewLedger } from '@/lib/publisher/round-ledger';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { PublishPlanError, validatePublishPlan } from '@/lib/publisher/plan';
@@ -37,11 +37,12 @@ import {
   type PublishWait,
   type SlotMedia,
 } from '@/lib/publisher/publish-accounts';
+import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
-import type { PublishFailedMail, PublishFailure, PublishPartialMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
+import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
 import {
   partialPublishMessage,
   slotFailedMessage,
@@ -56,6 +57,7 @@ export interface PublishSlotDeps {
   track: (event: string, properties: Record<string, unknown>) => void;
   discord: (message: string) => Promise<unknown>;
   mailFailed: (mail: PublishFailedMail) => Promise<void>;
+  mailRetrying: (mail: PublishRetryingMail) => Promise<void>;
   mailPartial: (mail: PublishPartialMail) => Promise<void>;
   mailThumbnail: (mail: ThumbnailMail) => Promise<void>;
   newLogId: () => string;
@@ -103,16 +105,9 @@ export async function failSlotPermanently(
       reason,
       persona: slot.schedule.personaName,
       failures: failedOutcomes(options.outcomes),
+      attempt: options.attempts ?? slot.attempts,
     }),
   );
-}
-
-async function keepMediaForRetry(deps: PublishSlotDeps, slotId: string): Promise<void> {
-  try {
-    await deps.store.retainSlotMedia(slotId, deps.clock());
-  } catch (error) {
-    logger.error('[publisher] failed slot media could not be kept for a retry', error, { slotId });
-  }
 }
 
 function soonestRetry(outcomes: AccountOutcome[], now: Date): string {
@@ -207,7 +202,16 @@ export async function publishSlot(deps: PublishSlotDeps, slot: PublishSlot): Pro
     return false;
   }
 
-  if (!resumed) deps.track('video_publish_started', publishTrackingContext(slot));
+  const nativePlan = deps.native === undefined
+    ? undefined
+    : slot.schedule.providers.map((provider) => nativePlanOf(slot, provider, now)).find((plan) => plan !== null);
+  if (!resumed) {
+    const context = publishTrackingContext(slot);
+    deps.track(
+      'video_publish_started',
+      nativePlan === undefined ? context : { ...context, native: true, publishAt: nativePlan.publishAt.toISOString() },
+    );
+  }
   if (slot.mediaKind !== 'upload' && slot.mediaKind !== 'image') {
     await failSlotPermanently(deps, slot, 'slot has no uploaded media');
     return false;
@@ -396,6 +400,7 @@ async function publishResolvedSlot(
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
 
+  const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true && outcome.status !== 'published');
   const syncDispatch = deps.syncDispatch;
   const result = await publishSlotAccounts({
     slot,
@@ -412,6 +417,7 @@ async function publishResolvedSlot(
     ...(deps.native === undefined ? {} : { native: deps.native }),
     ...(syncDispatch === undefined ? {} : { syncAlarm: () => syncDispatch(slot.id) }),
     ...(deps.renewLedger === undefined ? {} : { renewLedger: deps.renewLedger }),
+    track: deps.track,
   });
 
   await reportAccountResults(deps, slot, result);
@@ -441,6 +447,7 @@ async function publishResolvedSlot(
     return true;
   }
 
+  if (await scheduleDayRetry(deps, slot, result, dayRetryUsed)) return false;
   const reason = scrubErrorText(result.failureReason, 200);
   await failSlotPermanently(deps, slot, `publish failed after ${result.maxAttempts} attempts: ${reason}`, {
     attempts: result.maxAttempts,

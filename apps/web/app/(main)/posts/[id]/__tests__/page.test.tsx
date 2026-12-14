@@ -1173,7 +1173,7 @@ describe('PostDetailPage — first comment', () => {
     await user.click(screen.getByTestId('detail-header-edit'));
     expect(screen.getByRole('textbox', { name: 'posts.firstCommentLabel' })).toHaveValue('');
     expect(mockT).toHaveBeenCalledWith('posts.firstCommentHint', {
-      networks: 'YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook, Telegram',
+      networks: 'YouTube, Instagram, Bluesky, LinkedIn, Threads, Telegram',
       max: 1000,
     });
   });

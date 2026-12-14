@@ -51,7 +51,7 @@ describe('attemptFirstComment', () => {
 
   it('passes the text to the network function and adds no warning on success', async () => {
     const run = vi.fn(async () => 'posted' as const);
-    expect(await attemptFirstComment({ provider: 'facebook', accountId: 'a', text: 'Hello' }, run)).toEqual({});
+    expect(await attemptFirstComment({ provider: 'instagram', accountId: 'a', text: 'Hello' }, run)).toEqual({});
     expect(run).toHaveBeenCalledWith('Hello');
   });
 
@@ -59,11 +59,11 @@ describe('attemptFirstComment', () => {
     const run = vi.fn(async () => {
       throw new FirstCommentError('FACEBOOK_COMMENT_FAILED: boom https://x.test/?access_token=SECRET123&a=1', 500);
     });
-    const result = await attemptFirstComment({ provider: 'facebook', accountId: 'page-1', text: 'Hello' }, run);
+    const result = await attemptFirstComment({ provider: 'instagram', accountId: 'page-1', text: 'Hello' }, run);
     expect(result).toEqual({ warnings: ['FIRST_COMMENT_FAILED'] });
     const [message, metadata] = vi.mocked(logger.warn).mock.calls[0];
     expect(message).toContain('the post stays published');
-    expect(metadata).toMatchObject({ provider: 'facebook', accountId: 'page-1', code: 'FIRST_COMMENT_FAILED' });
+    expect(metadata).toMatchObject({ provider: 'instagram', accountId: 'page-1', code: 'FIRST_COMMENT_FAILED' });
     expect(JSON.stringify(metadata)).not.toContain('SECRET123');
   });
 
@@ -100,7 +100,7 @@ describe('classifyFirstCommentError', () => {
     ['instagram', new FirstCommentError('x', 400, { providerCode: 190 })],
     ['linkedin', new FirstCommentError('x', 403)],
     ['instagram', new FirstCommentError('x', 400, { providerCode: 10 })],
-    ['facebook', new FirstCommentError('x', 400, { providerCode: 200 })],
+    ['instagram', new FirstCommentError('x', 400, { providerCode: 200 })],
     ['threads', new FirstCommentError('x', 400, { reason: 'PERMISSION_DENIED' })],
   ] as const)('%s: a permission failure asks the user to reconnect', (provider, error) => {
     expect(classifyFirstCommentError(provider, error)).toBe('FIRST_COMMENT_RECONNECT_REQUIRED');
@@ -108,7 +108,7 @@ describe('classifyFirstCommentError', () => {
 
   it.each([
     ['linkedin', new FirstCommentError('x', 500)],
-    ['facebook', new FirstCommentError('x', 400, { providerCode: 100 })],
+    ['threads', new FirstCommentError('x', 400, { providerCode: 100 })],
     ['youtube', new FirstCommentError('x', 403, { reason: 'forbidden' })],
     ['youtube', new FirstCommentError('x', 403)],
     ['bluesky', new TypeError('fetch failed')],
@@ -135,7 +135,7 @@ describe('exceedsFirstCommentLimit', () => {
   });
 
   it('keeps every network at or above the shared limit except the three short ones', () => {
-    for (const provider of ['youtube', 'instagram', 'facebook', 'telegram'] as const) {
+    for (const provider of ['youtube', 'instagram', 'telegram'] as const) {
       expect(exceedsFirstCommentLimit(provider, 'x'.repeat(FIRST_COMMENT_MAX_LENGTH))).toBe(false);
     }
   });
