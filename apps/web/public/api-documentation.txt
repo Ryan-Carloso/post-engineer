@@ -104,6 +104,7 @@ DELETE /api/account                                           disconnect account
 POST   /api/account/connect-url                               connect account (OAuth URL)
 GET    /api/schedule                                          list schedules
 DELETE /api/schedule                                          cancel schedule
+GET    /api/schedule/cancel-preview                           preview a schedule cancel
 GET    /api/schedule/status                                   list posts
 GET    /api/tool-config                                       get tool configuration
 PUT    /api/tool-config                                       save tool configuration

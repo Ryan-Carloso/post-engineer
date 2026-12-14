@@ -111,6 +111,21 @@ export const operationSchemas = {
     query: [{ name: 'id', required: true }],
     response: success({ cancelledSlotIds: strArray }),
   },
+  'GET /api/schedule/cancel-preview': {
+    query: [{ name: 'id', required: true, description: 'The schedule to preview.' }],
+    description: 'What DELETE /api/schedule (cancel) would remove, before it happens: the counts, the unpublished posts, and the persona. The same call with a confirmToken on the MCP tool cancels.',
+    response: success({
+      schedule: object({
+        id: str,
+        persona: { type: 'object', nullable: true, properties: fields(str, ['id', 'name']) },
+        providers: strArray,
+        publishMode: { type: 'string', enum: ['scheduled', 'asap'] },
+      }),
+      counts: object(fields(int, ['cancellable', 'publishing', 'published', 'failed', 'expired', 'total'])),
+      posts: { type: 'array', items: object({ id: str, publishAt: str, status: str, title: { type: 'string', nullable: true } }) },
+      postsTotal: int,
+    }),
+  },
   'GET /api/schedule/slots/[slotId]': {
     description: `slotId is the slot id returned by publish-existing. The slot post detail fields are returned at the top level next to success.`,
     response: success({}),
