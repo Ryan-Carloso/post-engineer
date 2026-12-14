@@ -32,10 +32,12 @@ const PIPELINE_STAGE_CSS = `
   background: transparent;
 }
 [data-testid="pipeline-stage"] .react-flow__handle {
-  width: 8px;
-  height: 8px;
-  border: 1px solid #0c1122;
-  background: #60a5fa;
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #60a5fa;
+  border-radius: 2px;
+  background: #0b0f1e;
+  rotate: 45deg;
 }
 [data-testid="pipeline-stage"] .react-flow__node {
   cursor: grab;

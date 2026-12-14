@@ -86,7 +86,7 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
         data-step={step}
       >
         <PersonaKitHeader persona={editingPersona} personas={personasQuery.data ?? []} step={step} progress={progress} />
-        <PersonaKitSteps personaId={personaId} step={step} progress={progress} />
+        {step !== 'pipeline' ? <PersonaKitSteps personaId={personaId} step={step} progress={progress} /> : null}
         <div hidden={step !== 'identidade'} className="space-y-5">
           <section className="space-y-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
             <PersonaNameField />
@@ -160,7 +160,7 @@ function PersonaKitHeader({
         <span aria-hidden="true">←</span>
         {t('personaKit.back')}
       </Link>
-      <header className={step === 'pipeline' ? 'overflow-hidden rounded-t-2xl border-x border-t border-line bg-card' : 'overflow-hidden rounded-2xl border border-line bg-card shadow-sm'}>
+      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
         {step === 'pipeline' ? null : (
           <div
             aria-hidden="true"
@@ -181,6 +181,11 @@ function PersonaKitHeader({
               {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
             </p>
           </div>
+          {step === 'pipeline' ? (
+            <div className="ml-auto min-w-0">
+              <PersonaKitSteps personaId={persona.id} step={step} progress={progress} inline />
+            </div>
+          ) : null}
           {personas.length > 1 ? (
             <div className="w-full sm:w-56 sm:self-end">
               <SelectField
@@ -199,14 +204,14 @@ function PersonaKitHeader({
   );
 }
 
-function PersonaKitSteps({ personaId, step, progress }: { personaId: string; step: PersonaKitStep; progress: KitProgress }) {
+function PersonaKitSteps({ personaId, step, progress, inline = false }: { personaId: string; step: PersonaKitStep; progress: KitProgress; inline?: boolean }) {
   const { t } = useI18n();
   return (
     <nav
       aria-label={t('personaKit.stepsLabel')}
-      className={step === 'pipeline' ? '@container sticky top-0 z-10 -mt-5' : '@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur'}
+      className={inline ? '@container min-w-0' : '@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur'}
     >
-      <ol className={step === 'pipeline' ? 'grid grid-cols-3 gap-1 rounded-b-2xl border border-t-0 border-line bg-card p-1 @3xl:grid-cols-6' : 'grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6'}>
+      <ol className={inline ? 'flex flex-wrap items-center justify-end gap-1' : 'grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6'}>
         {PERSONA_KIT_STEPS.map((item, index) => {
           const active = item === step;
           return (
@@ -217,9 +222,13 @@ function PersonaKitSteps({ personaId, step, progress }: { personaId: string; ste
                 data-testid={`persona-kit-step-${item}`}
                 data-state={progress[item]}
                 className={
-                  active
-                    ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
-                    : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
+                  inline
+                    ? active
+                      ? 'flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0b1220] shadow-sm'
+                      : 'flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] text-muted-text hover:bg-muted hover:text-ink'
+                    : active
+                      ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
+                      : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
                 }
               >
                 <span aria-hidden="true" className="text-xs tabular-nums opacity-70">{index + 1}</span>

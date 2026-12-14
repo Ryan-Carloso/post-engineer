@@ -13,11 +13,11 @@ function pipelineGraph() {
   return {
     nodes: [
       { id: 'ideas', type: 'ideas', position: { x: 0, y: 40 }, config: config('Ideator', { instructions: '10 ganchos por dia · “5 ganchos de sono” · drive.google.com/…/ideias', ...daily('09:00') }) },
-      { id: 'approve-idea', type: 'human_approval', position: { x: 340, y: 40 }, config: config('Human') },
-      { id: 'generate', type: 'generate', position: { x: 680, y: 40 }, config: config('Generator', { instructions: 'corta · legenda · exporta · drive.google.com/…/v2.mp4', routine: { kind: 'queue' } }) },
-      { id: 'edit', type: 'edit', position: { x: 680, y: 260 }, config: config('Editor', { captions: true, instructions: '2 rascunhos · 1 reescrito · “Rotina de sono em 3 passos”' }) },
-      { id: 'approve-cut', type: 'human_approval', position: { x: 340, y: 260 }, config: config('Human', { rejectTargetId: 'edit', maxLoops: 3 }) },
-      { id: 'schedule', type: 'schedule', position: { x: 0, y: 260 }, config: config('Publisher', { instructions: 'agenda · legenda · YouTube · buffer.com/…/fila', ...daily('18:00') }) },
+      { id: 'approve-idea', type: 'human_approval', position: { x: 460, y: 40 }, config: config('Human') },
+      { id: 'generate', type: 'generate', position: { x: 920, y: 40 }, config: config('Generator', { instructions: 'corta · legenda · exporta · drive.google.com/…/v2.mp4', routine: { kind: 'queue' } }) },
+      { id: 'edit', type: 'edit', position: { x: 920, y: 310 }, config: config('Editor', { captions: true, instructions: '2 rascunhos · 1 reescrito · “Rotina de sono em 3 passos”' }) },
+      { id: 'approve-cut', type: 'human_approval', position: { x: 460, y: 310 }, config: config('Human', { rejectTargetId: 'edit', maxLoops: 3 }) },
+      { id: 'schedule', type: 'schedule', position: { x: 0, y: 310 }, config: config('Publisher', { instructions: 'agenda · legenda · YouTube · buffer.com/…/fila', ...daily('18:00') }) },
     ],
     edges: [
       { id: 'ideas-approve-idea', source: 'ideas', target: 'approve-idea', kind: 'forward' },
