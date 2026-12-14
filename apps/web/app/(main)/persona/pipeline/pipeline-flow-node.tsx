@@ -117,17 +117,19 @@ function StepHeader({ id, data }: { id: string; data: PipelineFlowData }) {
 
 function GateHeader({ data }: { data: PipelineFlowData }) {
   return (
-    <div className="flex items-start gap-2 px-4 pt-3">
-      <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-[#a98427] bg-[#2a1f05] text-[#fbbf24]">
-        <Check className="size-3.5" aria-hidden />
-      </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-semibold text-[#fbbf24]">{data.gateLabel ?? data.title}</p>
-        <p className="truncate text-[10px] leading-4 text-[#7c89ad]">{data.title}</p>
+    <div className="px-4 pt-3">
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-[#a98427] bg-[#2a1f05] text-[#fbbf24]">
+          <Check className="size-3.5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-[#fbbf24]">{data.gateLabel ?? data.title}</p>
+        </div>
+        {data.gateApproveLabel === undefined ? null : (
+          <GatePill label={data.gateApproveLabel} />
+        )}
       </div>
-      {data.gateApproveLabel === undefined ? null : (
-        <GatePill label={data.gateApproveLabel} />
-      )}
+      <p className="mt-0.5 truncate text-[10px] leading-4 text-[#7c89ad]">{data.title}</p>
     </div>
   );
 }
