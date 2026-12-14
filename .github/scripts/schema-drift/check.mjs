@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 
-import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,10 +9,11 @@ const root = join(HERE, '..', '..', '..');
 
 export const EXPECTATIONS_PATH = 'apps/web/lib/schema-expectations.gen.ts';
 export const MISSING_MESSAGE = '[schema-drift] database is behind the code: apply the pending supabase migrations';
+export const COLUMNS_SQL = "select table_name || '.' || column_name as entry from information_schema.columns where table_schema = 'public'";
 
 const ENTRY = /^\s{2}([a-z0-9_]+): \[(.*)\],$/;
 const VALUE = /'([^']*)'/g;
-const COLUMNS_SQL = "select table_name || '.' || column_name from information_schema.columns where table_schema = 'public'";
+const QUERY_TIMEOUT_MS = 30_000;
 
 export function parseExpectations(text) {
   const expected = {};
@@ -48,29 +48,49 @@ export function describeDrift(missing) {
     .join(', ');
 }
 
-export function psqlFailureMessage(error) {
-  const stderr = String(error.stderr ?? '')
-    .trim()
-    .split('\n')[0]
-    .trim();
-  return stderr === '' ? `[schema-drift] psql failed: ${String(error.code ?? 'unknown')}` : `[schema-drift] psql failed: ${stderr}`;
+export function parseColumnRows(payload) {
+  if (!Array.isArray(payload)) {
+    throw new Error('[schema-drift] unexpected Management API response: expected an array of column rows');
+  }
+  return payload.map((row) => {
+    if (row === null || typeof row !== 'object' || typeof row.entry !== 'string') {
+      throw new Error('[schema-drift] unexpected Management API response: every row must carry a string entry');
+    }
+    return row.entry;
+  });
 }
 
-export function psqlColumns({ host, password }) {
-  let output;
+function scrubbedDetail(text, accessToken) {
+  const firstLine = text.trim().split('\n')[0].trim();
+  const scrubbed = accessToken === '' ? firstLine : firstLine.split(accessToken).join('[redacted]');
+  return scrubbed.slice(0, 200);
+}
+
+export async function managementApiColumns({ projectRef, accessToken, fetchImpl = fetch }) {
+  let response;
   try {
-    output = execFileSync('psql', ['-v', 'ON_ERROR_STOP=1', '-t', '-A', '-c', COLUMNS_SQL], {
-      encoding: 'utf8',
-      maxBuffer: 16 * 1024 * 1024,
-      env: { ...process.env, PGHOST: host, PGPORT: '5432', PGUSER: 'postgres', PGDATABASE: 'postgres', PGPASSWORD: password },
+    response = await fetchImpl(`https://api.supabase.com/v1/projects/${encodeURIComponent(projectRef)}/database/query/read-only`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ query: COLUMNS_SQL }),
+      signal: AbortSignal.timeout(QUERY_TIMEOUT_MS),
     });
   } catch (error) {
-    throw new Error(psqlFailureMessage(error));
+    const detail = scrubbedDetail(error instanceof Error ? error.message : String(error), accessToken);
+    throw new Error(`[schema-drift] Management API query failed: ${detail}`);
   }
-  return output
-    .split('\n')
-    .map((line) => line.trim())
-    .filter((line) => line !== '');
+  const body = await response.text();
+  if (!response.ok) {
+    const detail = scrubbedDetail(body, accessToken);
+    throw new Error(`[schema-drift] Management API query failed: HTTP ${response.status}${detail === '' ? '' : `: ${detail}`}`);
+  }
+  let payload;
+  try {
+    payload = JSON.parse(body);
+  } catch {
+    throw new Error('[schema-drift] Management API query failed: response is not valid JSON');
+  }
+  return parseColumnRows(payload);
 }
 
 export function checkSchema({ expectationsText, columns }) {
@@ -78,17 +98,17 @@ export function checkSchema({ expectationsText, columns }) {
   return missingColumns(expected, new Set(columns));
 }
 
-function main() {
-  const host = process.env.SUPABASE_DB_HOST;
-  const password = process.env.SUPABASE_DB_PASSWORD;
-  if (host === undefined || host === '' || password === undefined || password === '') {
-    console.error('SUPABASE_DB_HOST and SUPABASE_DB_PASSWORD are required to check the production schema');
+async function main() {
+  const projectRef = process.env.SUPABASE_PROJECT_ID;
+  const accessToken = process.env.SUPABASE_ACCESS_TOKEN;
+  if (projectRef === undefined || projectRef === '' || accessToken === undefined || accessToken === '') {
+    console.error('SUPABASE_PROJECT_ID and SUPABASE_ACCESS_TOKEN are required to check the production schema');
     process.exitCode = 1;
     return;
   }
   let columns;
   try {
-    columns = psqlColumns({ host, password });
+    columns = await managementApiColumns({ projectRef, accessToken });
   } catch (error) {
     console.error(error instanceof Error ? error.message : String(error));
     process.exitCode = 1;
@@ -107,4 +127,4 @@ function main() {
   process.exitCode = 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

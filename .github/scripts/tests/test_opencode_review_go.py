@@ -166,7 +166,7 @@ def test_the_go_model_goes_first_and_is_not_part_of_the_fallback_race():
 
 def race_head_start_block() -> str:
     run = step("Run OpenCode review (parallel race)")["run"]
-    return run[run.index('if [ -n "${OPENCODE_GO_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
+    return run[run.index('if [ -n "${OPENCODE_GO_API_KEY:-}" ]') : run.index("diff_bytes=")]
 
 
 def test_go_model_gets_head_start_when_key_is_set():

@@ -42,15 +42,15 @@ export async function listItemsForOwner(
 function presentGateItems(rows: unknown, now: number): PipelineGateItem[] {
   if (!Array.isArray(rows)) return [];
   const items: PipelineGateItem[] = [];
-  const presented = presentPipelineItems(rows);
-  for (let index = 0; index < presented.length; index += 1) {
-    const item = presented[index];
-    const row = rows[index];
-    if (item === undefined || typeof row !== 'object' || row === null) continue;
-    const label = (row as Record<string, unknown>).node_label;
+  for (const row of rows) {
+    if (typeof row !== 'object' || row === null) continue;
+    const item = presentPipelineItems([row])[0];
+    if (item === undefined) continue;
+    const { node_label: label, pipeline_slug: pipelineSlug } = row as Record<string, unknown>;
     const createdAt = Date.parse(item.createdAt);
     items.push({
       ...item,
+      pipelineSlug: typeof pipelineSlug === 'string' ? pipelineSlug : null,
       nodeLabel: typeof label === 'string' ? label : null,
       overdue: Number.isFinite(createdAt) && now - createdAt > GATE_OVERDUE_MS,
     });
