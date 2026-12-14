@@ -869,7 +869,7 @@ describe('POST /api/media/publish-existing', () => {
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBeNull();
   });
 
-  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const)(
+  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const)(
     'answers 400 naming firstComment when %s is selected without one',
     async (provider) => {
       const response = await POST(
@@ -897,6 +897,7 @@ describe('POST /api/media/publish-existing', () => {
     { provider: '3speak', account: 'sp-1', extra: {} },
     { provider: 'rumble', account: 'rb-1', extra: {} },
     { provider: 'fanvue', account: 'fv-1', extra: {} },
+    { provider: 'facebook', account: 'fb-1', extra: {} },
   ] as const)('publishes to $provider without a first comment', async ({ provider, account, extra }) => {
     const client = fakeSupabase({ socialRows: [{ provider, provider_account_id: account }] });
     vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);

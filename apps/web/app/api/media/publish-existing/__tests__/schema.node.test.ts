@@ -266,7 +266,7 @@ describe('first comment', () => {
     },
   );
 
-  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const)(
+  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const)(
     'rejects a post to %s without a first comment, naming the field',
     (provider) => {
       const parsed = parsePublishExistingBody({
@@ -304,6 +304,7 @@ describe('first comment', () => {
     { providers: ['3speak'], accounts: { '3speak': ['sp-1'] }, extra: {} },
     { providers: ['rumble'], accounts: { rumble: ['rb-1'] }, extra: {} },
     { providers: ['fanvue'], accounts: { fanvue: ['fv-1'] }, extra: {} },
+    { providers: ['facebook'], accounts: { facebook: ['fb-1'] }, extra: {} },
     {
       providers: ['pinterest', '3speak', 'rumble', 'fanvue'],
       accounts: { pinterest: ['pin-1'], '3speak': ['sp-1'], rumble: ['rb-1'], fanvue: ['fv-1'] },
