@@ -1,7 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 import type { AccountNeedsReconnectWarning } from '@/lib/account-needs-reconnect';
-import type { ApprovalMode } from '@/lib/api-keys';
 import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings';
 import type { VideoUploadRow } from '@/lib/videos/signed-upload';
 import type { Provider } from './providers-validation';
@@ -11,7 +10,7 @@ import type { HeldPublishExistingRequest, ImageContentType, PublishExistingReque
 
 export interface PublishExistingContext {
   aiLabel: boolean;
-  approvalMode: ApprovalMode;
+  holdsAtGate: boolean;
   route: string;
   supabase: SupabaseClient;
   userId: string;

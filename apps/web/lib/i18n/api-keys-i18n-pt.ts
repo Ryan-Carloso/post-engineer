@@ -41,12 +41,8 @@ export const apiKeysI18nPt = {
   namePlaceholder: 'Ex.: Integração CheckTheFilings',
   personasHelp:
     'A chave pode fazer tudo nas personas marcadas, ou ative todas as personas para acessar todas, inclusive as que você criar depois.',
-  approvalModeTitle: 'Precisa da minha aprovação',
-  approvalModeHint: 'A chave faz tudo nas personas dela, mas nada publica até você aprovar aqui.',
-  autopilotWarning: 'O agente publica nessas personas sem passar por você.',
+  pipelineGateHint: 'A chave faz tudo nas personas dela. Só a pipeline decide onde publicar espera você: um passo de aprovação antes de agendar segura o post aqui.',
   createSubmit: 'Criar key →',
   personaAi: 'Marca vídeos como conteúdo de IA.',
   personaStandard: 'Publica sem rótulo de IA.',
-  accessManual: 'com aprovação',
-  accessAutomatic: 'automático',
 } as const;

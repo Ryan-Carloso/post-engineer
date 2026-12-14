@@ -35,7 +35,7 @@ async function postHandler(request: Request, context: { params: Promise<{ id: st
   if (lookup.kind === 'error') return scriptInternalError(ROUTE, lookup.cause);
   if (lookup.kind === 'missing') return scriptNotFound(ROUTE);
   if (body.value.decision === 'approve' && !caller.canApprove) {
-    return apiErrorResponse(403, 'Only the owner approves scripts: approve it on the site, or use an API key in yolo mode.', {
+    return apiErrorResponse(403, 'Only the owner approves scripts: approve it on the site.', {
       route: ROUTE,
       code: ERROR_CODES.SCRIPT_APPROVAL_OWNER_ONLY,
       field: 'decision',

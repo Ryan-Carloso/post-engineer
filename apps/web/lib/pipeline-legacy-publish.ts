@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { ApprovalMode } from '@/lib/api-keys';
+import { PIPELINE_DEFAULT_SLUG } from '@/lib/contracts/persona-pipeline';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { getPersonaDefaultAccounts } from '@/lib/persona-publishing-accounts';
 import type { PipelineAuth } from '@/lib/pipeline-caller';
@@ -7,11 +7,11 @@ import { pipelineCaller } from '@/lib/pipeline-caller';
 import type { SocialProvider } from '@/lib/providers/registry';
 
 export type LegacyPublishGate =
-  | { ok: true; approvalMode: ApprovalMode }
+  | { ok: true }
   | { ok: false; failure: { status: 400 | 403 | 404 | 500; error: string; code?: string; personaId?: string; field?: string } };
 
 export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string | null): LegacyPublishGate {
-  if (auth.isApiKey !== true) return { ok: true, approvalMode: 'yolo' };
+  if (auth.isApiKey !== true) return { ok: true };
   const caller = pipelineCaller(auth);
   if (!caller.ok) {
     const status = caller.failure.status === 403 ? 403 : 500;
@@ -39,7 +39,7 @@ export function resolveLegacyPublishGate(auth: PipelineAuth, personaId?: string 
       failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
     };
   }
-  return { ok: true, approvalMode: caller.value.approvalMode };
+  return { ok: true };
 }
 
 export async function resolveDirectPublishGate(
@@ -139,6 +139,84 @@ export function gateFailureExtra(
   if (failure.code !== undefined) extra.code = failure.code;
   if (failure.personaId !== undefined) extra.personaId = failure.personaId;
   return extra;
+}
+
+interface GraphRow {
+  nodes: unknown;
+  edges: unknown;
+}
+
+function reachesSchedule(gate: string, targets: Set<string>, bySource: Map<string, string[]>): boolean {
+  const queue = [gate];
+  const seen = new Set<string>();
+  while (queue.length > 0) {
+    const current = queue.shift() as string;
+    if (seen.has(current)) continue;
+    seen.add(current);
+    const nextSteps = bySource.get(current);
+    if (nextSteps === undefined) continue;
+    for (const next of nextSteps) {
+      if (targets.has(next)) return true;
+      queue.push(next);
+    }
+  }
+  return false;
+}
+
+function hasGateBeforeSchedule(row: GraphRow): boolean {
+  const { nodes, edges } = row;
+  if (!Array.isArray(nodes) || !Array.isArray(edges)) return false;
+  const nodeType = (node: unknown, type: string): string | null => {
+    if (typeof node !== 'object' || node === null) return null;
+    const { id, type: nodeTypeValue } = node as { id?: unknown; type?: unknown };
+    return typeof id === 'string' && nodeTypeValue === type ? id : null;
+  };
+  const gates = nodes.map((node) => nodeType(node, 'human_approval')).filter((id): id is string => id !== null);
+  const schedules = new Set(nodes.map((node) => nodeType(node, 'schedule')).filter((id): id is string => id !== null));
+  if (gates.length === 0 || schedules.size === 0) return false;
+  const bySource = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (typeof edge !== 'object' || edge === null) continue;
+    const { source, target, kind } = edge as { source?: unknown; target?: unknown; kind?: unknown };
+    if (kind !== 'forward' || typeof source !== 'string' || typeof target !== 'string') continue;
+    const previous = bySource.get(source);
+    bySource.set(source, previous === undefined ? [target] : [...previous, target]);
+  }
+  return gates.some((gate) => reachesSchedule(gate, schedules, bySource));
+}
+
+export async function pipelineHoldsPublish(supabase: SupabaseClient, userId: string, personaId: string): Promise<boolean> {
+  const { data, error } = await supabase
+    .from('persona_pipelines')
+    .select('nodes, edges')
+    .eq('user_id', userId)
+    .eq('persona_id', personaId)
+    .eq('is_default', true)
+    .order('version', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (error) throw error;
+  if (data !== null) return hasGateBeforeSchedule(data as GraphRow);
+  const fallback = await supabase
+    .from('persona_pipelines')
+    .select('nodes, edges')
+    .eq('user_id', userId)
+    .eq('persona_id', personaId)
+    .eq('slug', PIPELINE_DEFAULT_SLUG)
+    .order('version', { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (fallback.error) throw fallback.error;
+  return fallback.data === null ? false : hasGateBeforeSchedule(fallback.data as GraphRow);
+}
+
+export async function resolvePublishHold(
+  supabase: SupabaseClient,
+  userId: string,
+  personaId: string | null,
+): Promise<boolean> {
+  if (personaId === null) return false;
+  return pipelineHoldsPublish(supabase, userId, personaId);
 }
 
 export async function validateDirectPersonaBinding(

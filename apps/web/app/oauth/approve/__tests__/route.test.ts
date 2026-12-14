@@ -79,6 +79,10 @@ describe('POST /oauth/approve', () => {
     expect(approvedBody).toContain('&amp;state=xyz');
     expect(approvedBody).not.toContain('&state=xyz');
 
+    const issued = decodeURIComponent((approvedBody.match(/[?&]code=([^&"]+)/) as string[])[1]);
+    expect(issued).not.toContain('.');
+    expect(Buffer.from(issued, 'base64').toString('utf8').split('.')).toHaveLength(3);
+
     const denied = await POST(approveForm(await consentToken(), 'deny'));
     expect(denied.status).toBe(200);
     expect(denied.headers.get('location')).toBeNull();

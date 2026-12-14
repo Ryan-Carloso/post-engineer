@@ -4,7 +4,7 @@ import { createSupabaseServerClient } from '@/lib/supabase/server';
 import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
-import { reportProfileFetched } from '@/lib/account-profile-telemetry';
+import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'threads', 'Threads authorization was not completed.');
@@ -54,6 +54,7 @@ async function getHandler(request: NextRequest) {
     });
   } catch (connectError) {
     logger.error('[threads-auth/callback] connect failed', connectError);
+    await reportProfileFetchFailed('threads', 'connect', connectError, callbackAuth.userId);
     return oauthPopupResponse('threads-oauth-error', { error: 'Failed to connect the Threads account.' });
   }
 }

@@ -80,6 +80,7 @@ function build(input: { now: Date; outcomes: AccountOutcome[]; publish?: ReturnT
     mailFailed: vi.fn(async () => undefined),
     mailPartial: vi.fn(async () => undefined),
     mailThumbnail: vi.fn(async () => undefined),
+    mailRetrying: vi.fn(async () => undefined),
     newLogId: () => 'log-1',
     leaseSeconds: ATTEMPT_LEASE_SECONDS,
     native,
@@ -183,6 +184,7 @@ describe('a post that is native on YouTube and published by the alarm on Instagr
       mailFailed: vi.fn(async () => undefined),
       mailPartial: vi.fn(async () => undefined),
       mailThumbnail: vi.fn(async () => undefined),
+      mailRetrying: vi.fn(async () => undefined),
       newLogId: () => 'log-1',
       leaseSeconds: ATTEMPT_LEASE_SECONDS,
       native: {

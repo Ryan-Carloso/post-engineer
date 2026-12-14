@@ -12,7 +12,7 @@ import { createNativeSeedStore, seedNativeSlot, seedNativeSlots } from '@/lib/na
 const SLOT_ID = uuid(1);
 const SCHEDULE_ID = uuid(2);
 const UPLOAD_ID = uuid(3);
-const SLOT_AT = '2026-12-14T12:00:00.000Z';
+const SLOT_AT = new Date(Date.now() + 48 * 60 * 60 * 1000).toISOString();
 
 type Row = Record<string, unknown>;
 

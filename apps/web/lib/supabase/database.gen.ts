@@ -215,6 +215,10 @@ export interface Database {
         output: Json | null;
         created_at: string;
         updated_at: string;
+        pipeline_id: string;
+        parent_item_id: string | null;
+        claim_token: string | null;
+        legacy_post_id: string | null;
         };
         Insert: {
         id?: string;
@@ -229,6 +233,10 @@ export interface Database {
         output?: Json | null;
         created_at?: string;
         updated_at?: string;
+        pipeline_id: string;
+        parent_item_id?: string | null;
+        claim_token?: string | null;
+        legacy_post_id?: string | null;
         };
         Update: {
         id?: string;
@@ -243,6 +251,10 @@ export interface Database {
         output?: Json | null;
         created_at?: string;
         updated_at?: string;
+        pipeline_id?: string;
+        parent_item_id?: string | null;
+        claim_token?: string | null;
+        legacy_post_id?: string | null;
         };
         Relationships: [];
       };
@@ -255,6 +267,9 @@ export interface Database {
         nodes: Json;
         edges: Json;
         created_at: string;
+        slug: string;
+        name: string;
+        is_default: boolean;
         };
         Insert: {
         id?: string;
@@ -264,6 +279,9 @@ export interface Database {
         nodes: Json;
         edges: Json;
         created_at?: string;
+        slug?: string;
+        name?: string;
+        is_default?: boolean;
         };
         Update: {
         id?: string;
@@ -273,6 +291,9 @@ export interface Database {
         nodes?: Json;
         edges?: Json;
         created_at?: string;
+        slug?: string;
+        name?: string;
+        is_default?: boolean;
         };
         Relationships: [];
       };
@@ -670,8 +691,6 @@ export interface Database {
         youtube_tags: string[] | null;
         youtube_privacy: 'public' | 'private' | 'unlisted' | null;
         media_expires_at: string | null;
-        pipeline_status: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
-        pipeline_error: string | null;
         script: string | null;
         rejected_reason: string | null;
         created_by_api_key_id: string | null;
@@ -707,8 +726,6 @@ export interface Database {
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
-        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
-        pipeline_error?: string | null;
         script?: string | null;
         rejected_reason?: string | null;
         created_by_api_key_id?: string | null;
@@ -744,8 +761,6 @@ export interface Database {
         youtube_tags?: string[] | null;
         youtube_privacy?: 'public' | 'private' | 'unlisted' | null;
         media_expires_at?: string | null;
-        pipeline_status?: 'prompt' | 'prompt_failed' | 'script_awaiting_approval' | 'video_generating' | 'video_awaiting_approval' | 'scheduled' | 'rejected' | null;
-        pipeline_error?: string | null;
         script?: string | null;
         rejected_reason?: string | null;
         created_by_api_key_id?: string | null;
@@ -944,7 +959,6 @@ export interface Database {
         last_used_at: string | null;
         revoked_at: string | null;
         persona_ids: string[] | null;
-        approval_mode: 'yolo' | 'approval';
         };
         Insert: {
         id?: string;
@@ -956,7 +970,6 @@ export interface Database {
         last_used_at?: string | null;
         revoked_at?: string | null;
         persona_ids?: string[] | null;
-        approval_mode?: 'yolo' | 'approval';
         };
         Update: {
         id?: string;
@@ -968,7 +981,6 @@ export interface Database {
         last_used_at?: string | null;
         revoked_at?: string | null;
         persona_ids?: string[] | null;
-        approval_mode?: 'yolo' | 'approval';
         };
         Relationships: [];
       };

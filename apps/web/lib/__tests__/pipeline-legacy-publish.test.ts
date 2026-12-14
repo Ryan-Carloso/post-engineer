@@ -10,20 +10,17 @@ const KEY_ID = 'key-1';
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
 
 describe('resolveLegacyPublishGate', () => {
-  it('lets a web session publish as yolo', () => {
-    expect(resolveLegacyPublishGate({ userId: 'user-1' })).toEqual({ ok: true, approvalMode: 'yolo' });
+  it('lets a web session publish', () => {
+    expect(resolveLegacyPublishGate({ userId: 'user-1' })).toEqual({ ok: true });
   });
 
-  it('lets a yolo key publish directly', () => {
+  it('lets a key with a persona scope through the gate', () => {
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'yolo' }),
-    ).toEqual({ ok: true, approvalMode: 'yolo' });
-  });
-
-  it('holds an approval key, which publishes through the pipeline instead', () => {
+      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID] }),
+    ).toEqual({ ok: true });
     expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'approval' }),
-    ).toEqual({ ok: true, approvalMode: 'approval' });
+      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null }),
+    ).toEqual({ ok: true });
   });
 
   it('rejects an API key call without a key id', () => {
@@ -31,59 +28,19 @@ describe('resolveLegacyPublishGate', () => {
       ok: false,
       failure: { status: 403, error: 'API key is required.' },
     });
-  });
-
-  it('defaults an API key to approval when the mode is missing', () => {
-    expect(resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null })).toEqual({
-      ok: true,
-      approvalMode: 'approval',
-    });
-  });
-
-  it.each(['yolo', 'approval'] as const)('denies a %s key with an empty persona list', (approvalMode) => {
-    expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [], approvalMode }),
-    ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' } });
-  });
-
-  it('holds a scoped approval key for approval', () => {
-    expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'approval' }),
-    ).toEqual({ ok: true, approvalMode: 'approval' });
-  });
-
-  it('treats a non-string key id as missing', () => {
     expect(
       resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: 7 as unknown as string }),
     ).toEqual({ ok: false, failure: { status: 403, error: 'API key is required.' } });
   });
 
+  it('denies a key with an empty persona list', () => {
+    expect(
+      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [] }),
+    ).toEqual({ ok: false, failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' } });
+  });
+
   it('ignores the key fields on a web session', () => {
-    expect(
-      resolveLegacyPublishGate({ userId: 'user-1', personaIds: [PERSONA_ID], approvalMode: 'approval' }),
-    ).toEqual({ ok: true, approvalMode: 'yolo' });
-  });
-
-  it('keeps the approval default for a key with a persona scope', () => {
-    expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID] }),
-    ).toEqual({ ok: true, approvalMode: 'approval' });
-  });
-
-  it('lets an unrestricted approval key through the gate and keeps its mode', () => {
-    expect(
-      resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'approval' }),
-    ).toEqual({ ok: true, approvalMode: 'approval' });
-  });
-
-  it('never fails a key that carries an id and a persona scope', () => {
-    for (const personaIds of [null, [PERSONA_ID]]) {
-      for (const approvalMode of ['yolo', 'approval'] as const) {
-        expect(
-          resolveLegacyPublishGate({ userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds, approvalMode }),
-        ).toEqual({ ok: true, approvalMode });
-      }
-    }
+    expect(resolveLegacyPublishGate({ userId: 'user-1', personaIds: [PERSONA_ID] })).toEqual({ ok: true });
   });
 });
 
@@ -91,7 +48,7 @@ describe('resolveLegacyPublishGate persona scope', () => {
   it('denies a persona outside the key scope', () => {
     expect(
       resolveLegacyPublishGate(
-        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' },
+        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID]},
         '22222222-2222-4222-8222-222222222222',
       ),
     ).toEqual({
@@ -108,16 +65,16 @@ describe('resolveLegacyPublishGate persona scope', () => {
   it('allows a persona inside the key scope and an unrestricted key', () => {
     expect(
       resolveLegacyPublishGate(
-        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' },
+        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID]},
         PERSONA_ID,
       ),
-    ).toEqual({ ok: true, approvalMode: 'yolo' });
+    ).toEqual({ ok: true});
     expect(
       resolveLegacyPublishGate(
-        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null, approvalMode: 'yolo' },
+        { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: null},
         PERSONA_ID,
       ),
-    ).toEqual({ ok: true, approvalMode: 'yolo' });
+    ).toEqual({ ok: true});
   });
 });
 
@@ -156,10 +113,10 @@ describe('resolveDirectPublishGate', () => {
     } as never;
   }
 
-  const scoped = { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID], approvalMode: 'yolo' as const };
+  const scoped = { userId: 'user-1', isApiKey: true, keyId: KEY_ID, personaIds: [PERSONA_ID]};
 
   it('denies an approval key scoped to no persona on every publish gate', async () => {
-    const emptyApproval = { ...scoped, personaIds: [], approvalMode: 'approval' as const };
+    const emptyApproval = { ...scoped, personaIds: []};
     const failure = {
       ok: false,
       failure: { status: 403, error: 'API key has no persona permissions.', code: 'PERSONA_SCOPE_DENIED' },
@@ -217,14 +174,14 @@ describe('resolveDirectPublishGate', () => {
         'youtube',
         ['UC1'],
       ),
-    ).resolves.toEqual({ ok: true, approvalMode: 'yolo' });
+    ).resolves.toEqual({ ok: true});
   });
 
   it('allows an unrestricted key without reading persona bindings', async () => {
     const supabase = { from: () => { throw new Error('must not query'); } } as never;
     await expect(
       resolveDirectPublishGate(supabase, { ...scoped, personaIds: null }, 'youtube', ['UC2']),
-    ).resolves.toEqual({ ok: true, approvalMode: 'yolo' });
+    ).resolves.toEqual({ ok: true});
   });
 
   it('fails closed when persona bindings cannot be read', async () => {

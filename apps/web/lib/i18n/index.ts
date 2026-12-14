@@ -32,6 +32,7 @@ import { notFoundStrings } from './not-found-i18n';
 import { accessStrings } from './access-i18n';
 import { videoScriptsStrings } from './video-scripts-i18n';
 import { pipelineStrings } from './pipeline-i18n';
+import { pipelineGateStrings } from './pipeline-gate-i18n';
 import type { Locale } from './types';
 
 export const ptDictionary = {
@@ -43,7 +44,7 @@ export const ptDictionary = {
   experiments: experimentsStrings.pt.experiments,
   postPrompt: experimentsStrings.pt.postPrompt,
   accounts: { ...basePtDictionary.accounts, ...threadsStrings.pt.accounts, ...facebookStrings.pt.accounts, ...pinterestStrings.pt.accounts, ...fanvueStrings.pt.accounts, ...rumbleStrings.pt.accounts, ...telegramStrings.pt.accounts },
-  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts, ...pipelineStrings.pt.posts },
+  posts: { ...basePtDictionary.posts, ...postsCalendarStrings.pt.posts, ...approvalReviewStrings.pt.posts, ...pipelineStrings.pt.posts, ...pipelineGateStrings.pt.posts },
   composer: postComposerStrings.pt.composer,
   personas: { ...basePtDictionary.personas, ...personaLayoutHintStrings.pt.personas, ...personaBoundAccountsStrings.pt.personas },
   landing: { ...basePtDictionary.landing, ...pricingContactStrings.pt.landing },
@@ -70,7 +71,7 @@ export const enDictionary = {
   experiments: experimentsStrings.en.experiments,
   postPrompt: experimentsStrings.en.postPrompt,
   accounts: { ...baseEnDictionary.accounts, ...threadsStrings.en.accounts, ...facebookStrings.en.accounts, ...pinterestStrings.en.accounts, ...fanvueStrings.en.accounts, ...rumbleStrings.en.accounts, ...telegramStrings.en.accounts },
-  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts, ...pipelineStrings.en.posts },
+  posts: { ...baseEnDictionary.posts, ...postsCalendarStrings.en.posts, ...approvalReviewStrings.en.posts, ...pipelineStrings.en.posts, ...pipelineGateStrings.en.posts },
   composer: postComposerStrings.en.composer,
   personas: { ...baseEnDictionary.personas, ...personaLayoutHintStrings.en.personas, ...personaBoundAccountsStrings.en.personas },
   landing: { ...baseEnDictionary.landing, ...pricingContactStrings.en.landing },
@@ -115,6 +116,7 @@ type NotFoundKeys = typeof notFoundStrings.en;
 type AccessKeys = typeof accessStrings.en;
 type VideoScriptsKeys = typeof videoScriptsStrings.en;
 type PipelineKeys = typeof pipelineStrings.en;
+type PipelineGateKeys = typeof pipelineGateStrings.en;
 export type Dictionary = BaseDictionary & {
   [Section in keyof GithubStarKeys]: {
     [Key in keyof GithubStarKeys[Section]]: string;
@@ -222,6 +224,10 @@ export type Dictionary = BaseDictionary & {
 } & {
   [Section in keyof ThemeKeys]: {
     [Key in keyof ThemeKeys[Section]]: string;
+  };
+} & {
+  [Section in keyof PipelineGateKeys]: {
+    [Key in keyof PipelineGateKeys[Section]]: string;
   };
 };
 

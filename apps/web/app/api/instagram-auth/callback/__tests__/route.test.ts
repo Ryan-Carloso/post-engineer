@@ -16,6 +16,10 @@ vi.mock('@/lib/logger', () => ({
     generateLogId: vi.fn(() => 'test-log-id'),
   },
 }));
+vi.mock('@/lib/account-profile-telemetry', () => ({
+  reportProfileFetched: vi.fn(),
+  reportProfileFetchFailed: vi.fn(),
+}));
 vi.mock('@/lib/social-accounts', () => ({
   upsertSocialAccount: vi.fn(),
   touchSocialAccount: vi.fn(),
@@ -43,6 +47,7 @@ import { decodeOAuthState, verifyOAuthNonce, oauthPopupResponse } from '@/lib/oa
 import { upsertSocialAccount } from '@/lib/social-accounts';
 import { InstagramService } from '@/lib/instagram';
 import { logger } from '@/lib/logger';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 const user = { id: 'user-1' };
 
@@ -203,8 +208,10 @@ describe('/api/instagram-auth/callback', () => {
   it('returns error popup when token exchange fails', async () => {
     sessionMock(true);
     serviceKeyMock(true);
-    exchangeCodeForLongLivedToken.mockRejectedValue(new Error('bad code'));
+    const failure = new Error('bad code');
+    exchangeCodeForLongLivedToken.mockRejectedValue(failure);
     await GET(makeRequest('?code=c&state=s'));
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('instagram', 'connect', failure, 'user-1');
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'instagram-oauth-error',
       expect.objectContaining({ error: 'Failed to obtain Instagram token: bad code' }),
@@ -297,8 +304,10 @@ describe('/api/instagram-auth/callback', () => {
       followersCount: 5,
       mediaCount: 2,
     });
-    vi.mocked(upsertSocialAccount).mockRejectedValue(new Error('db down'));
+    const failure = new Error('db down');
+    vi.mocked(upsertSocialAccount).mockRejectedValue(failure);
     await GET(makeRequest('?code=c&state=s'));
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('instagram', 'connect', failure, 'user-1');
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'instagram-oauth-error',
       expect.objectContaining({ error: 'Failed to save account to database: db down' }),

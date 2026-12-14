@@ -5,18 +5,34 @@ import {
   claimPipelineItem,
   enqueuePipelineItem,
   getPersonaPipeline,
-  rejectPipelineItem,
   savePersonaPipeline,
   submitPipelineItem,
   type PersonaPipelineGraph,
+  type PipelinePayload,
 } from './contracts/persona-pipeline.js';
+
+export interface PipelineTarget {
+  pipeline?: string;
+}
+
+export interface SavePipelineTarget extends PipelineTarget {
+  name?: string;
+  isDefault?: boolean;
+}
+
+export interface EnqueueTarget extends PipelineTarget {
+  item?: PipelinePayload;
+}
 
 export async function readPersonaPipeline(
   client: PostEngineerClient,
   personaId: string,
+  target: PipelineTarget = {},
 ): Promise<ResponseOf<typeof getPersonaPipeline>> {
+  const params = new URLSearchParams({ personaId });
+  if (target.pipeline !== undefined) params.set('pipeline', target.pipeline);
   const raw = await client.request(
-    `/api/persona/pipeline?personaId=${encodeURIComponent(personaId)}`,
+    `/api/persona/pipeline?${params.toString()}`,
     { method: 'GET', headers: client.getHeaders() },
     'read persona pipeline',
   );
@@ -27,10 +43,22 @@ export async function writePersonaPipeline(
   client: PostEngineerClient,
   personaId: string,
   graph: PersonaPipelineGraph,
+  target: SavePipelineTarget = {},
 ): Promise<ResponseOf<typeof savePersonaPipeline>> {
   const raw = await client.request(
     '/api/persona/pipeline',
-    { method: 'PUT', headers: client.getHeaders(), body: JSON.stringify({ personaId, nodes: graph.nodes, edges: graph.edges }) },
+    {
+      method: 'PUT',
+      headers: client.getHeaders(),
+      body: JSON.stringify({
+        personaId,
+        ...(target.pipeline === undefined ? {} : { pipeline: target.pipeline }),
+        ...(target.name === undefined ? {} : { name: target.name }),
+        ...(target.isDefault === undefined ? {} : { isDefault: target.isDefault }),
+        nodes: graph.nodes,
+        edges: graph.edges,
+      }),
+    },
     'save persona pipeline',
   );
   return parseContractResponse(savePersonaPipeline, raw);
@@ -39,11 +67,19 @@ export async function writePersonaPipeline(
 export async function enqueuePersonaPipelineItem(
   client: PostEngineerClient,
   personaId: string,
-  text: string | undefined,
+  target: EnqueueTarget = {},
 ): Promise<ResponseOf<typeof enqueuePipelineItem>> {
   const raw = await client.request(
     '/api/pipeline/items',
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ personaId, ...(text === undefined ? {} : { text }) }) },
+    {
+      method: 'POST',
+      headers: client.getHeaders(),
+      body: JSON.stringify({
+        personaId,
+        ...(target.pipeline === undefined ? {} : { pipeline: target.pipeline }),
+        ...(target.item === undefined ? {} : { item: target.item }),
+      }),
+    },
     'enqueue pipeline item',
   );
   return parseContractResponse(enqueuePipelineItem, raw);
@@ -53,10 +89,15 @@ export async function claimPersonaPipelineItem(
   client: PostEngineerClient,
   personaId: string,
   nodeId: string,
+  pipeline?: string,
 ): Promise<ResponseOf<typeof claimPipelineItem>> {
   const raw = await client.request(
     '/api/pipeline/claim',
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ personaId, nodeId }) },
+    {
+      method: 'POST',
+      headers: client.getHeaders(),
+      body: JSON.stringify({ personaId, nodeId, ...(pipeline === undefined ? {} : { pipeline }) }),
+    },
     'claim pipeline item',
   );
   return parseContractResponse(claimPipelineItem, raw);
@@ -65,25 +106,14 @@ export async function claimPersonaPipelineItem(
 export async function submitPersonaPipelineItem(
   client: PostEngineerClient,
   itemId: string,
-  text: string,
+  claimToken: string,
+  items: PipelinePayload[],
 ): Promise<ResponseOf<typeof submitPipelineItem>> {
   const raw = await client.request(
     '/api/pipeline/submit',
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ itemId, text }) },
+    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ itemId, claimToken, items }) },
     'submit pipeline item',
   );
   return parseContractResponse(submitPipelineItem, raw);
 }
 
-export async function rejectPersonaPipelineItem(
-  client: PostEngineerClient,
-  itemId: string,
-  comment: string,
-): Promise<ResponseOf<typeof rejectPipelineItem>> {
-  const raw = await client.request(
-    '/api/pipeline/reject',
-    { method: 'POST', headers: client.getHeaders(), body: JSON.stringify({ itemId, comment }) },
-    'reject pipeline item',
-  );
-  return parseContractResponse(rejectPipelineItem, raw);
-}

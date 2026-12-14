@@ -1,4 +1,13 @@
-export type AccountBreakClass = 'token_undecryptable' | 'unauthorized' | 'email_not_verified';
+export type AccountBreakClass =
+  | 'token_undecryptable'
+  | 'unauthorized'
+  | 'email_not_verified'
+  | 'account_suspended'
+  | 'insufficient_scopes';
+
+const ACCOUNT_SUSPENDED = /account.*\bsuspended\b|\bsuspended\b.*account/i;
+
+const INSUFFICIENT_SCOPES = /insufficient (authentication )?scopes?|insufficient.*permission/i;
 
 const KEY_MISCONFIG = /TOKEN_ENCRYPTION_KEY (is not defined|must decode to exactly 32 bytes)/;
 
@@ -56,9 +65,15 @@ function errorText(error: unknown): string {
   return '';
 }
 
+export function isServerMisconfig(error: unknown): boolean {
+  return KEY_MISCONFIG.test(errorText(error));
+}
+
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;
+  if (ACCOUNT_SUSPENDED.test(message)) return 'account_suspended';
+  if (INSUFFICIENT_SCOPES.test(message)) return 'insufficient_scopes';
   if (isNamedCode(error, 'BlueskyError', 'email_not_verified')) return 'email_not_verified';
   if (isUnauthorizedError(error)) return 'unauthorized';
   const name = typeof error === 'object' && error !== null ? (error as { name?: unknown }).name : undefined;

@@ -314,7 +314,7 @@ export async function publishHeldSlot(options: {
   };
   const ctx: PublishExistingContext = {
     aiLabel,
-    approvalMode: 'approval',
+    holdsAtGate: true,
     route,
     supabase: serviceClient,
     userId,

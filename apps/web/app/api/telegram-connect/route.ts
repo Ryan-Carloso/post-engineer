@@ -13,6 +13,7 @@ import { TelegramError } from '@/lib/errors';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage, type ErrorCode } from '@/lib/error-codes';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
 
@@ -67,6 +68,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const chat = await getTelegramChat(botToken, chatId);
     if (!kindMatches(expected, chat.chatType)) {
       const actual = expected === 'channel' ? 'group' : 'channel';
+      await reportProfileFetchFailed('telegram', 'connect', new Error(ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH), auth.userId);
       return routeErrorResponse(
         400,
         formatErrorMessage(ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH, { actual, expected }),
@@ -105,6 +107,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       .single();
 
     if (upsertError || !upserted) {
+      await reportProfileFetchFailed('telegram', 'connect', upsertError ?? new Error('Could not save the Telegram account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Telegram account.', 'POST /api/telegram-connect', {
         cause: upsertError,
         metadata: { userId: auth.userId },
@@ -119,6 +122,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       title: chat.title,
     });
   } catch (error) {
+    await reportProfileFetchFailed('telegram', 'connect', error, auth.userId);
     if (error instanceof TelegramError) {
       const code = telegramConnectErrorCode(error.code);
       if (code !== null) {

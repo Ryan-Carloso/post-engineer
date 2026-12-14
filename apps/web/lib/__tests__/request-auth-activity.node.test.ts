@@ -63,7 +63,6 @@ describe('requireSupabaseSession user-activity hook', () => {
       userId: 'user-key',
       keyId: 'key-1',
       personaIds: null,
-      approvalMode: 'approval',
     });
     await requireSupabaseSession(new Request('http://localhost/api/schedule', { headers: { authorization: `Bearer ${API_KEY}` } }));
     expect(onUserActivity).toHaveBeenCalledExactlyOnceWith('user-key');

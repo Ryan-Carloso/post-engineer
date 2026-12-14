@@ -13,6 +13,7 @@ import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { trackApiEvent } from '@/lib/analytics';
+import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 export type AsapSlotKind = 'hold' | 'queue';
 
@@ -40,21 +41,21 @@ export async function replayAsapHold(
   userId: string,
   route: string,
   copyWarning: NearDuplicateCopyWarning | null = null,
-  kind: AsapSlotKind = 'hold',
 ): Promise<NextResponse | null> {
   const loaded = await loadReplaySlots(supabase, scheduleId, userId, route, 'id, slot_at, status');
   if (loaded === null) return null;
   if ('error' in loaded) return loaded.error;
   const first = loaded.rows[0] as { id: unknown; slot_at: unknown; status: unknown };
+  const status = typeof first.status === 'string' ? first.status : 'awaiting_approval';
   return holdResponse(
     {
       id: String(first.id),
       slotAt: String(first.slot_at),
-      status: typeof first.status === 'string' ? first.status : 'awaiting_approval',
+      status,
     },
     true,
     copyWarning,
-    kind,
+    status === 'awaiting_approval' ? 'hold' : 'queue',
   );
 }
 
@@ -69,7 +70,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
     ctx,
     scheduleId,
     { times: [slotTime], timezone: 'UTC', publishMode: 'asap' },
-    () => replayAsapHold(supabase, scheduleId, userId, ctx.route, ctx.copyWarning, kind),
+    () => replayAsapHold(supabase, scheduleId, userId, ctx.route, ctx.copyWarning),
   );
   if ('error' in staged) return staged.error;
   const media = staged.media;
@@ -105,6 +106,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   if (kind === 'queue') {
     trackApiEvent('publish_existing_queued', { userId, mediaKind: input.media.kind, providers: input.publishing.providers });
   }
+  if (kind === 'hold') await mailApprovalWaiting(userId, { id: slotId, slot_at: String(first?.slot_at ?? slotAtISO) }, input.title);
   const response = holdResponse(
     {
       id: slotId,

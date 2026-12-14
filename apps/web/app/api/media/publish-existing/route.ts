@@ -8,7 +8,7 @@ import { trackApiEvent } from '@/lib/analytics';
 import { ERROR_CODES, formatErrorMessage } from '@/lib/error-codes';
 import { PUBLISH_EXISTING_NAMESPACE, resolveIdempotency } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
-import { gateFailureExtra, resolvePublishExistingGate } from '@/lib/pipeline-legacy-publish';
+import { gateFailureExtra, resolvePublishExistingGate, resolvePublishHold } from '@/lib/pipeline-legacy-publish';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { assertAccessActive } from '@/lib/access';
@@ -59,6 +59,7 @@ import { validatePublishScript } from './script-validation';
 import { nearDuplicateCopyWarning } from './near-duplicate-copy';
 import { warningsField } from './warnings-field';
 import { publishExistingInputPlanFailure } from './plan-validation';
+import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 const ROUTE = 'POST /api/media/publish-existing';
 
@@ -101,7 +102,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
     scriptId: input.scriptId,
   }).map((row) => ({
     ...row,
-    status: ctx.approvalMode === 'approval' ? 'awaiting_approval' : 'ready',
+    status: ctx.holdsAtGate ? 'awaiting_approval' : 'ready',
     ...slotMediaColumns(media),
   }));
   const { data: inserted, error: slotsError } = await supabase
@@ -113,6 +114,7 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   }
   await seedNativeSlots(toSlotSummaries(inserted).map((row) => row.id));
   await syncSlotsDispatch(toSlotSummaries(inserted).map((row) => row.id));
+  if (ctx.holdsAtGate) await mailApprovalWaiting(userId, toSlotSummaries(inserted)[0], input.title);
   trackApiEvent('publish_existing_scheduled', {
     userId,
     scheduleId,
@@ -131,16 +133,15 @@ async function scheduleExistingMedia(ctx: PublishExistingContext): Promise<NextR
   return response;
 }
 
-function asapSlotKind(input: PublishExistingContext['input'], approvalMode: PublishExistingContext['approvalMode']): AsapSlotKind | null {
+function asapSlotKind(input: PublishExistingContext['input'], holdsAtGate: boolean): AsapSlotKind | null {
   if (input.publishing.mode !== 'asap') return null;
-  if (approvalMode === 'approval') return 'hold';
+  if (holdsAtGate) return 'hold';
   return isWakeupDispatch() ? 'queue' : null;
 }
 
 async function replayExisting(
   supabase: PublishExistingContext['supabase'],
   input: PublishExistingContext['input'],
-  approvalMode: PublishExistingContext['approvalMode'],
   scheduleId: string,
   userId: string,
   reconnectWarning: PublishExistingContext['reconnectWarning'],
@@ -149,11 +150,7 @@ async function replayExisting(
   if (input.publishing.mode === 'scheduled') {
     return replaySchedule(supabase, scheduleId, userId, ROUTE, reconnectWarning, copyWarning);
   }
-  const kind = asapSlotKind(input, approvalMode);
-  if (kind !== null) {
-    return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning, kind);
-  }
-  return null;
+  return replayAsapHold(supabase, scheduleId, userId, ROUTE, copyWarning);
 }
 
 async function postHandler(request: Request): Promise<NextResponse> {
@@ -205,6 +202,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       extra: gateFailureExtra(gate.failure),
     });
   }
+  const holdsAtGate = await resolvePublishHold(supabase, auth.userId, personaId);
   if (input.promptVersionId !== undefined) {
     const version = await checkPromptVersion(supabase, {
       versionId: input.promptVersionId,
@@ -248,14 +246,14 @@ async function postHandler(request: Request): Promise<NextResponse> {
     description: input.description,
     excludeScheduleId: idem.scheduleId,
   });
-  const replay = await replayExisting(supabase, input, gate.approvalMode, idem.scheduleId, userId, reconnectWarning, copyWarning);
+  const replay = await replayExisting(supabase, input, idem.scheduleId, userId, reconnectWarning, copyWarning);
   if (replay !== null) return replay;
   if (resolved instanceof NextResponse) return resolved;
   const { accountIds } = resolved;
   const planFailure = publishExistingInputPlanFailure(input, userId, personaId, accountIds, ROUTE);
   if (planFailure !== null) return planFailure;
 
-  const slotKind = asapSlotKind(input, gate.approvalMode);
+  const slotKind = asapSlotKind(input, holdsAtGate);
   let ledger: AsapLedger | null = null;
   if (input.publishing.mode === 'asap' && idem.clientSupplied && slotKind === null) {
     try {
@@ -295,7 +293,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     aiLabel = personaRow?.ai_label === true;
   }
 
-  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, approvalMode: gate.approvalMode, ...verified, logId, startTime };
+  const ctx: PublishExistingContext = { route: ROUTE, supabase, userId, request, input, accountIds, reconnectWarning, copyWarning, aiLabel, holdsAtGate, ...verified, logId, startTime };
   if (input.publishing.mode === 'scheduled') {
     return scheduleExistingMedia(ctx);
   }

@@ -54,7 +54,6 @@ describe('/api/api-keys endpoints', () => {
           name: 'OpenCode CLI',
           key_prefix: 'pe_live_abc12345...',
           persona_ids: null,
-          approval_mode: 'yolo',
           created_at: '2026-09-18T10:00:00.000Z',
           last_used_at: null,
           revoked_at: null,
@@ -64,7 +63,6 @@ describe('/api/api-keys endpoints', () => {
           name: 'Scoped Agent',
           key_prefix: 'pe_live_def67890...',
           persona_ids: ['11111111-1111-4111-8111-111111111111'],
-          approval_mode: 'approval',
           created_at: '2026-09-18T10:00:00.000Z',
           last_used_at: null,
           revoked_at: null,
@@ -90,9 +88,7 @@ describe('/api/api-keys endpoints', () => {
       expect(data.keys).toHaveLength(2);
       expect(data.keys[0].name).toBe('OpenCode CLI');
       expect(data.keys[0].personaIds).toBeNull();
-      expect(data.keys[0].approvalMode).toBe('yolo');
       expect(data.keys[1].personaIds).toEqual(['11111111-1111-4111-8111-111111111111']);
-      expect(data.keys[1].approvalMode).toBe('approval');
     });
   });
 
@@ -109,7 +105,6 @@ describe('/api/api-keys endpoints', () => {
               name: 'My Custom Agent',
               key_prefix: 'pe_live_12345678...',
               persona_ids: ownedIds.length > 0 ? ownedIds : null,
-              approval_mode: (insert.mock.calls[0]?.[0] as { approval_mode?: string } | undefined)?.approval_mode ?? 'approval',
               created_at: '2026-09-18T10:00:00.000Z',
             },
             error: null,
@@ -165,7 +160,6 @@ describe('/api/api-keys endpoints', () => {
                     name: 'My Custom Agent',
                     key_prefix: 'pe_live_12345678...',
                     persona_ids: null,
-                    approval_mode: 'approval',
                     created_at: '2026-09-18T10:00:00.000Z',
                   },
                   error: null,
@@ -215,30 +209,7 @@ describe('/api/api-keys endpoints', () => {
       );
     });
 
-    it('creates an approval-mode key when approvalMode is approval', async () => {
-      vi.mocked(requireSupabaseSession).mockResolvedValue({
-        auth: { userId: 'user-1', accessToken: 'token' },
-        error: null,
-      });
-      const { insert } = mockSupabaseForCreate([]);
-
-      const request = new Request('http://localhost:3434/api/api-keys', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Approval Agent', personaIds: null, approvalMode: 'approval' }),
-      });
-
-      const response = await POST(request);
-      expect(response.status).toBe(201);
-      const data = await response.json();
-      expect(data.success).toBe(true);
-      expect(data.approvalMode).toBe('approval');
-      expect(insert).toHaveBeenCalledWith(
-        expect.objectContaining({ approval_mode: 'approval' }),
-      );
-    });
-
-    it('defaults the mode to approval when approvalMode is absent', async () => {
+    it('creates a key that stores the persona scope and no mode', async () => {
       vi.mocked(requireSupabaseSession).mockResolvedValue({
         auth: { userId: 'user-1', accessToken: 'token' },
         error: null,
@@ -253,28 +224,26 @@ describe('/api/api-keys endpoints', () => {
 
       const response = await POST(request);
       expect(response.status).toBe(201);
-      expect(insert).toHaveBeenCalledWith(
-        expect.objectContaining({ approval_mode: 'approval' }),
-      );
+      expect(insert).toHaveBeenCalledWith(expect.objectContaining({ persona_ids: null }));
+      expect(insert.mock.calls[0]?.[0]).not.toHaveProperty('approval_mode');
     });
 
-    it('rejects an unknown approvalMode', async () => {
+    it('ignores an approvalMode a deployed client still sends', async () => {
       vi.mocked(requireSupabaseSession).mockResolvedValue({
         auth: { userId: 'user-1', accessToken: 'token' },
         error: null,
       });
-      mockSupabaseForCreate([]);
+      const { insert } = mockSupabaseForCreate([]);
 
       const request = new Request('http://localhost:3434/api/api-keys', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: 'Weird Agent', approvalMode: 'sometimes' }),
+        body: JSON.stringify({ name: 'Old Client Agent', personaIds: null, approvalMode: 'sometimes' }),
       });
 
       const response = await POST(request);
-      expect(response.status).toBe(400);
-      const data = await response.json();
-      expect(data.success).toBe(false);
+      expect(response.status).toBe(201);
+      expect(insert.mock.calls[0]?.[0]).not.toHaveProperty('approval_mode');
     });
 
     it('rejects personaIds from another user', async () => {
@@ -366,7 +335,6 @@ describe('/api/api-keys endpoints', () => {
               name: 'Legacy Key',
               key_prefix: 'pe_live_12345678...',
               persona_ids: null,
-              approval_mode: 'yolo',
               created_at: '2026-09-18T10:00:00.000Z',
             },
             error: null,
@@ -463,7 +431,7 @@ describe('/api/api-keys endpoints', () => {
         JSON.stringify({ name: 'Scoped Agent', personas: [{ personaId: PERSONA_A, scopes: ['publish'], requiresApproval: false }] }),
       );
       expect(response.status).toBe(400);
-      expect((await response.json()).error).toBe('Send personaIds and approvalMode instead of personas.');
+      expect((await response.json()).error).toBe('Send personaIds instead of personas.');
       expect(insert).not.toHaveBeenCalled();
     });
   });
@@ -771,7 +739,6 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
       name: 'Agent',
       key_prefix: 'pe_live_12345678...',
       persona_ids: null,
-      approval_mode: 'approval',
       created_at: '2026-09-18T10:00:00.000Z',
       ...options.data,
     };
@@ -826,19 +793,11 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({ name: 'Agent' }));
   });
 
-  it('creates a yolo key that publishes without approval', async () => {
-    const { insert } = createStore({ data: { approval_mode: 'yolo' } });
-    const response = await create({ name: 'Yolo', personaIds: null, approvalMode: 'yolo' });
-    expect(response.status).toBe(201);
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'yolo' }));
-    expect((await response.json()).approvalMode).toBe('yolo');
-  });
-
-  it('treats a null approvalMode as approval', async () => {
+  it('creates a key without storing a publishing mode', async () => {
     const { insert } = createStore();
-    const response = await create({ name: 'Agent', personaIds: null, approvalMode: null });
+    const response = await create({ name: 'Agent', personaIds: null });
     expect(response.status).toBe(201);
-    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ approval_mode: 'approval' }));
+    expect(insert.mock.calls[0]?.[0]).not.toHaveProperty('approval_mode');
   });
 
   it('rejects a create body without personaIds instead of widening to every persona', async () => {
@@ -909,7 +868,7 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
       from: vi.fn(() => ({
         select: () => ({
           eq: () => ({
-            order: async () => ({ data: [{ id: 'key-1', name: 'Agent', key_prefix: 'pe_live_1...', persona_ids: 'oops', approval_mode: 'sometimes', created_at: '2026-09-18T10:00:00.000Z', last_used_at: null, revoked_at: null }], error: null }),
+            order: async () => ({ data: [{ id: 'key-1', name: 'Agent', key_prefix: 'pe_live_1...', persona_ids: 'oops', created_at: '2026-09-18T10:00:00.000Z', last_used_at: null, revoked_at: null }], error: null }),
           }),
         }),
       })),
@@ -920,7 +879,6 @@ describe('POST /api/api-keys persona scope and approval mode', () => {
     expect(data.success).toBe(true);
     expect(data.keys).toHaveLength(1);
     expect(data.keys[0].personaIds).toEqual([]);
-    expect(data.keys[0].approvalMode).toBe('approval');
   });
 
   it('scopes the list query to the signed-in user', async () => {

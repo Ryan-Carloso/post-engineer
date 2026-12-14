@@ -1,0 +1,42 @@
+"""The review workflow validator must reject a Go secret that loses its protection."""
+
+import importlib.util
+from pathlib import Path
+
+import pytest
+
+SCRIPTS = Path(__file__).resolve().parents[1]
+WORKFLOW = SCRIPTS.parent / "workflows" / "opencode-review.yml"
+
+
+def failures(workflow: Path) -> list[str]:
+    spec = importlib.util.spec_from_file_location("validator", SCRIPTS / "validate-opencode-review.py")
+    validator = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(validator)
+    validator.WORKFLOW = workflow
+    validator.main()
+    return validator.FAILURES
+
+
+def test_the_committed_workflow_passes():
+    assert failures(WORKFLOW) == []
+
+
+@pytest.mark.parametrize(
+    ("original", "broken", "expected"),
+    [
+        ('echo "::add-mask::${OPENCODE_GO_API_KEY}"', "true", "masks every provider secret in logs"),
+        ('echo "::add-mask::${OPENCODE_ZEN_API_KEY}"', "true", "masks every provider secret in logs"),
+        ('key_var = "OPENCODE_GO_API_KEY"', 'key_var = "OPENROUTER_API_KEY"', "providers map to their own key variable"),
+        ('"OPENCODE_GO_API_KEY"):', '):', "scrubs every provider secret from review.md"),
+        ("REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash", "REVIEW_PRIMARY_MODEL: modal/qwen4-35b", "the primary model gets a bounded head start"),
+        ('export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"', "true", "opencode go primary gets the head start only with its own key"),
+        ('{"reasoningEffort": "high"}', '{"reasoningEffort": "low"}', "the go primary model thinks high"),
+    ],
+)
+def test_a_weakened_workflow_is_rejected(tmp_path, original, broken, expected):
+    text = WORKFLOW.read_text()
+    assert original in text
+    mutated = tmp_path / "opencode-review.yml"
+    mutated.write_text(text.replace(original, broken))
+    assert expected in failures(mutated)

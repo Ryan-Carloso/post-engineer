@@ -11,30 +11,6 @@
       "action": "list"
     }
   ],
-  "POST /api/bluesky-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
-  "POST /api/threespeak-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
-  "POST /api/rumble-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
-  "POST /api/telegram-connect": [
-    {
-      "tool": "accounts",
-      "action": "connect"
-    }
-  ],
   "GET /api/persona/identity-card": [
     {
       "tool": "persona_media",
@@ -319,24 +295,6 @@
       "action": "next"
     }
   ],
-  "GET /api/pipeline/posts": [
-    {
-      "tool": "pipeline_posts",
-      "action": "list"
-    }
-  ],
-  "POST /api/pipeline/posts": [
-    {
-      "tool": "pipeline_posts",
-      "action": "create"
-    }
-  ],
-  "PATCH /api/pipeline/posts/[id]": [
-    {
-      "tool": "pipeline_posts",
-      "action": "update_status"
-    }
-  ],
   "GET /api/persona/bible": [
     {
       "tool": "persona_bible",
@@ -383,6 +341,10 @@
     {
       "tool": "personas",
       "action": "get_pipeline"
+    },
+    {
+      "tool": "pipeline_posts",
+      "action": "queue"
     }
   ],
   "PUT /api/persona/pipeline": [
@@ -407,12 +369,6 @@
     {
       "tool": "pipeline_posts",
       "action": "submit"
-    }
-  ],
-  "POST /api/pipeline/reject": [
-    {
-      "tool": "pipeline_posts",
-      "action": "reject"
     }
   ],
   "POST /api/schedule/slots/[slotId]/replace-media": [

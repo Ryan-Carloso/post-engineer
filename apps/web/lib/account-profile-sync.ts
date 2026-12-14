@@ -60,6 +60,8 @@ const CREDENTIAL_FAILURE_REASONS: ReadonlySet<string> = new Set([
   'unauthorized',
   'token_undecryptable',
   'TokenDecryptError',
+  'account_suspended',
+  'insufficient_scopes',
 ]);
 
 export function isCredentialSyncFailure(error: unknown): boolean {
