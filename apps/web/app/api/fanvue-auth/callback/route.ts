@@ -5,8 +5,6 @@ import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
-import { notifyConnectFailed } from '@/lib/owner-alert-mail';
-import { runAfterResponse } from '@/lib/after-response';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'fanvue', 'Fanvue authorization was not completed.');
@@ -66,10 +64,7 @@ async function getHandler(request: NextRequest) {
       },
     });
   } catch (connectError) {
-    reportProfileFetchFailed('fanvue', 'connect', connectError);
-    await runAfterResponse('connect failure mail', () =>
-      notifyConnectFailed({ userId: callbackAuth.userId, provider: 'fanvue', error: connectError }),
-    );
+    await reportProfileFetchFailed('fanvue', 'connect', connectError, callbackAuth.userId);
     logger.error('[fanvue-auth/callback] connect failed', connectError);
     return oauthPopupResponse('fanvue-oauth-error', { error: 'Failed to connect the Fanvue account.' });
   }

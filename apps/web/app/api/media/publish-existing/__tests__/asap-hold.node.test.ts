@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+vi.mock('@/lib/publisher/owner-mail', () => ({ mailApprovalWaiting: vi.fn(async () => undefined) }));
 vi.mock('@/lib/creation-totals', () => ({
   attachCreationTotal: vi.fn(async () => undefined),
 }));
@@ -25,6 +26,7 @@ vi.mock('@/lib/videos/signed-upload', () => {
 
 import { replayAsapHold, scheduleAsapHold } from '../asap-hold';
 import { attachCreationTotal } from '@/lib/creation-totals';
+import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 import { createSupabaseVideoUploadStore } from '@/lib/videos/signed-upload';
 import type { PublishExistingContext } from '../context';
 
@@ -321,6 +323,11 @@ describe('scheduleAsapHold', () => {
 
     expect(response.status).toBe(200);
     expect((client.__insertedSlots[0] as Record<string, unknown>).first_comment).toBe('Link in bio');
+    expect(mailApprovalWaiting).toHaveBeenCalledWith(
+      USER_ID,
+      expect.objectContaining({ id: expect.any(String), slot_at: expect.any(String) }),
+      'Hold video',
+    );
     expect(attachCreationTotal).toHaveBeenCalledWith(
       response,
       client,

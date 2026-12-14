@@ -1,3 +1,4 @@
+import { runAfterResponse } from '@/lib/after-response';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/contracts/providers';
 import type { ThumbnailWarningCode } from '@/lib/contracts/thumbnail';
@@ -313,6 +314,17 @@ export interface ApprovalWaitingMail {
   title: string;
   persona: string | null;
   slotAt?: string | null;
+}
+
+export async function mailApprovalWaiting(
+  userId: string,
+  slot: { id: string; slot_at: string } | undefined,
+  title: string,
+): Promise<void> {
+  if (slot === undefined) return;
+  await runAfterResponse('approval waiting mail', () =>
+    notifyApprovalWaiting({ userId, slotId: slot.id, title, persona: null, slotAt: slot.slot_at }),
+  );
 }
 
 export async function notifyApprovalWaiting(mail: ApprovalWaitingMail, deps?: OwnerMailDeps): Promise<void> {

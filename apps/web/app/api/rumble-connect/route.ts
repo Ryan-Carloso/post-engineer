@@ -7,8 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
-import { notifyConnectFailed } from '@/lib/owner-alert-mail';
-import { runAfterResponse } from '@/lib/after-response';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; channelId: string; accessToken: string }
@@ -80,9 +79,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({ success: true, accountId: upserted.id, channelId });
   } catch (error) {
-    await runAfterResponse('connect failure mail', () =>
-      notifyConnectFailed({ userId: auth.userId, provider: 'rumble', error }),
-    );
+    await reportProfileFetchFailed('rumble', 'connect', error, auth.userId);
     return routeErrorResponse(500, 'Could not connect the Rumble account.', 'POST /api/rumble-connect', {
       cause: error,
       metadata: { userId: auth.userId },

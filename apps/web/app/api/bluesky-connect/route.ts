@@ -10,8 +10,6 @@ import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-r
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
 import { fetchBlueskyPublicProfile } from '@/lib/bluesky-profile';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
-import { notifyConnectFailed } from '@/lib/owner-alert-mail';
-import { runAfterResponse } from '@/lib/after-response';
 import { logger } from '@/lib/logger';
 
 async function readBlueskyProfileMetadata(did: string): Promise<Record<string, unknown>> {
@@ -98,9 +96,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({ success: true, accountId: upserted.id, did });
   } catch (error) {
-    await runAfterResponse('connect failure mail', () =>
-      notifyConnectFailed({ userId: auth.userId, provider: 'bluesky', error }),
-    );
+    await reportProfileFetchFailed('bluesky', 'connect', error, auth.userId);
     const isInvalidCredentials =
       (error instanceof BlueskyError && error.code === 'invalid_credentials') ||
       (error instanceof Error && error.name === 'BlueskyError' && /Invalid Bluesky/i.test(error.message));

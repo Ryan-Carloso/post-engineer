@@ -183,7 +183,7 @@ describe('GET /api/facebook-auth/callback', () => {
     vi.mocked(exchangeFacebookCodeForToken).mockRejectedValue(upstream);
     const failed = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
     expect(failed).toEqual({ type: 'facebook-oauth-error', data: { error: 'Failed to connect the Facebook Page.' } });
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith('facebook', 'connect', upstream);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('facebook', 'connect', upstream, 'user-1');
     expect(logger.error).toHaveBeenCalledWith('[facebook-auth/callback] connect failed', upstream);
   });
 });
