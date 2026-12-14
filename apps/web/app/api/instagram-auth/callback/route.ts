@@ -126,6 +126,7 @@ async function getHandler(request: NextRequest) {
   } catch (tokenErr) {
     const err = tokenErr instanceof Error ? tokenErr : new Error(String(tokenErr));
     logger.error('[instagram-callback] token exchange failed', err, { logId, stateRef });
+    await reportProfileFetchFailed('instagram', 'connect', err, userId);
     const msg = err.message;
     return oauthPopupResponse('instagram-oauth-error', {
       error: `Failed to obtain Instagram token: ${msg}`,
@@ -199,6 +200,7 @@ async function getHandler(request: NextRequest) {
       igUserId: profile.userdId,
       username: profile.username,
     });
+    await reportProfileFetchFailed('instagram', 'connect', err, userId);
     const msg = err.message;
     return oauthPopupResponse('instagram-oauth-error', {
       error: `Failed to save account to database: ${msg}`,

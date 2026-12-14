@@ -211,6 +211,24 @@ describe('reportAccountUnauthorized', () => {
     expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
   });
 
+  it('marks insufficient scopes for reconnect and mails a suspension without marking it', () => {
+    reportAccountUnauthorized('youtube', 'UC123', 'user-1', new Error('Request had insufficient authentication scopes.'));
+    expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'youtube', 'UC123');
+    expect(notifyAccountBreak).toHaveBeenCalledTimes(1);
+
+    markAccountNeedsReconnect.mockClear();
+    vi.mocked(notifyAccountBreak).mockClear();
+    const suspended = new Error('The YouTube account of the authenticated user is suspended.');
+    reportAccountUnauthorized('youtube', 'UC123', 'user-1', suspended);
+    expect(markAccountNeedsReconnect).not.toHaveBeenCalled();
+    expect(notifyAccountBreak).toHaveBeenCalledWith({
+      userId: 'user-1',
+      provider: 'youtube',
+      accountId: 'UC123',
+      error: suspended,
+    });
+  });
+
   it('marks a locally missing or expired credential that never reached the provider', () => {
     rememberDeadCredential('bluesky', 'did:plc:1', 'user-1');
     expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', 'bluesky', 'did:plc:1');

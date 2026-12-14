@@ -260,6 +260,12 @@ describe('/api/google-oauth/callback', () => {
     sessionMock(true);
     vi.mocked(createGoogleOAuth2Client).mockRejectedValue(new Error('token fail'));
     await GET(makeRequest('?code=c&state=s'));
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'youtube',
+      'connect',
+      expect.objectContaining({ message: 'token fail' }),
+      'user-1',
+    );
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'youtube-oauth-error',
       expect.objectContaining({ error: 'token fail' }),

@@ -112,6 +112,7 @@ async function getHandler(request: NextRequest) {
       },
     });
   } catch (error) {
+    await reportProfileFetchFailed('youtube', 'connect', error, userId);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     logger.error('[youtube-oauth] callback failed', error);
     return oauthPopupResponse('youtube-oauth-error', { error: errorMessage });

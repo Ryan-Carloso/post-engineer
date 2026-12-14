@@ -30,6 +30,10 @@ vi.mock('@/lib/linkedin', async (importOriginal) => {
   };
 });
 
+vi.mock('@/lib/account-profile-telemetry', () => ({
+  reportProfileFetched: vi.fn(),
+  reportProfileFetchFailed: vi.fn(),
+}));
 vi.mock('@/lib/social-accounts', () => ({
   upsertSocialAccount: vi.fn(),
   touchSocialAccount: vi.fn(),
@@ -48,6 +52,7 @@ import {
   fetchLinkedInAdminOrganizations,
 } from '@/lib/linkedin';
 import { upsertSocialAccount } from '@/lib/social-accounts';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 const USER_ID = 'user-uuid-1';
 
@@ -163,6 +168,25 @@ describe('GET /api/linkedin-auth/callback', () => {
     const res = await callbackGET(new Request(url) as never);
     const body = (await res.json()) as { popup: string; error?: string };
     expect(body.popup).toBe('linkedin-oauth-error');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'linkedin',
+      'connect',
+      expect.objectContaining({ message: 'LINKEDIN_TOKEN_FAILED: code expired' }),
+      USER_ID,
+    );
+  });
+
+  it('failing account save reports the connect failure with the owner id', async () => {
+    vi.mocked(exchangeLinkedInCodeForToken).mockResolvedValueOnce({ access_token: 'at-1', expires_in: 5_184_000 });
+    vi.mocked(fetchLinkedInMemberProfile).mockResolvedValueOnce({ id: 'member-123', name: 'Ryan C', picture: null });
+    vi.mocked(fetchLinkedInAdminOrganizations).mockResolvedValueOnce([]);
+    const failure = new Error('db down');
+    vi.mocked(upsertSocialAccount).mockRejectedValueOnce(failure);
+    const url = 'http://localhost/api/linkedin-auth/callback?code=code-1&state=state-xyz';
+    const res = await callbackGET(new Request(url) as never);
+    const body = (await res.json()) as { popup: string };
+    expect(body.popup).toBe('linkedin-oauth-error');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('linkedin', 'connect', failure, USER_ID);
   });
 
   function connectUrlState(ownerId: string): { store: FakeOAuthStateStore; hash: string } {

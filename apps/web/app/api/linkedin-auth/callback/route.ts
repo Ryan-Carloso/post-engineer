@@ -50,6 +50,7 @@ async function getHandler(request: NextRequest) {
   } catch (tokenErr) {
     const msg = tokenErr instanceof Error ? tokenErr.message : String(tokenErr);
     logger.error('[linkedin-auth/callback] token exchange failed', tokenErr);
+    await reportProfileFetchFailed('linkedin', 'connect', tokenErr, userId);
     return oauthPopupResponse('linkedin-oauth-error', {
       error: `Failed to obtain LinkedIn token: ${msg}`,
     });
@@ -128,6 +129,7 @@ async function getHandler(request: NextRequest) {
   } catch (dbErr) {
     const msg = dbErr instanceof Error ? dbErr.message : String(dbErr);
     logger.error('[linkedin-auth/callback] account save failed', dbErr);
+    await reportProfileFetchFailed('linkedin', 'connect', dbErr, userId);
     return oauthPopupResponse('linkedin-oauth-error', {
       error: `Failed to save account to database: ${msg}`,
     });
