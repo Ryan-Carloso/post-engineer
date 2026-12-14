@@ -6,10 +6,9 @@ duration total and per chunk, diff bytes/lines/files, chunk count, model,
 thinking, verdict, findings by severity, failure class, PR number, head.
 No diff content, no secrets.
 
-Destination choice: CI has no real PostHog project key (only dummy keys in
-test workflows), so metrics land in the summary + artifact instead of
-inventing a secret path. If a publishable project key is added later, POST
-the same JSON to PostHog `/capture/` as `opencode_review_completed`.
+Destination: job summary + artifact only. PostHog is for the product, not
+CI — reviewer metrics never go there. Dashboard/tool choice (GitHub API
+history, Grafana/exporter, or an own space) is a separate decision.
 
 Chunk sizing: `max(ceil(lines/600), ceil(files/15), ceil(bytes/50000))`,
 clamped 1..10. Bands: small (<=600 lines, <=15 files) 1 chunk; medium
@@ -44,24 +43,4 @@ Rounds-to-APPROVE per PR comes from the review comments:
 ```bash
 gh api "repos/Ryan-Carloso/post-engineer/issues/<PR>/comments?per_page=100" \
   --jq '[.[] | select(.body | contains("<!-- opencode-review -->"))] | length'
-```
-
-Once events reach PostHog, the same cuts in HogQL:
-
-```sql
-SELECT
-  multiIf(
-    toInt(properties.diff_lines) <= 600, 'small',
-    toInt(properties.diff_lines) <= 1800, 'medium',
-    toInt(properties.diff_lines) <= 3600, 'large',
-    'giant'
-  ) AS band,
-  count() AS runs,
-  median(toFloat(properties.duration_seconds)) AS median_duration,
-  countIf(properties.failure_class IS NOT NULL) / count() AS timeout_rate,
-  avg(toInt(properties.findings_total)) AS findings_per_pr
-FROM events
-WHERE event = 'opencode_review_completed'
-  AND timestamp > now() - INTERVAL 30 DAY
-GROUP BY band
 ```
