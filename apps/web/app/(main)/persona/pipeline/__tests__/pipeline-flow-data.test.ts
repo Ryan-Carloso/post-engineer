@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   defaultPersonaPipelineGraph,
+  parsePersonaPipelineGraph,
   type PersonaPipelineGraph,
   type PipelineNode,
   type PipelineNodeType,
@@ -110,16 +111,21 @@ describe('buildPipelineFlowEdges', () => {
     expect(labels['generate-edit']).toBe('sobe o vídeo');
   });
 
-  it('labels the edge leaving the schedule step with the review queue count', () => {
+  it('labels the edge entering the review step with its queue count on a graph that parses', () => {
     const graph = defaultPersonaPipelineGraph();
+    const withoutScheduleEdge = graph.edges.filter((edge) => edge.id !== 'approve-cut-schedule');
     const withReview = {
       ...graph,
       nodes: [...graph.nodes, { ...graph.nodes[graph.nodes.length - 1], id: 'review', type: 'review' as PipelineNodeType, position: { x: 880, y: 220 } }],
-      edges: [...graph.edges, { id: 'schedule-review', source: 'schedule', target: 'review', kind: 'forward' as const }],
+      edges: [
+        ...withoutScheduleEdge,
+        { id: 'approve-cut-review', source: 'approve-cut', target: 'review', kind: 'forward' as const },
+        { id: 'review-schedule', source: 'review', target: 'schedule', kind: 'forward' as const },
+      ],
     };
+    expect(parsePersonaPipelineGraph(withReview).ok).toBe(true);
     const edges = buildPipelineFlowEdges(withReview, { review: { ready: 2, claimed: 0 } }, t);
-    const edge = edges.find((entry) => entry.id === 'schedule-review');
-    expect(edge?.data?.label).toBe('2 p/ revisão');
+    expect(edges.find((entry) => entry.id === 'approve-cut-review')?.data?.label).toBe('2 p/ revisão');
   });
 });
 

@@ -211,6 +211,7 @@ interface ForwardLabel {
 
 function forwardLabel(
   source: PipelineNode | undefined,
+  target: PipelineNode | undefined,
   targetReady: number,
   sourceReady: number,
   t: PipelineTranslate,
@@ -218,7 +219,7 @@ function forwardLabel(
   if (source !== undefined && source.type === 'generate') {
     return { label: t('personaPipeline.edgeUpload'), tone: 'flow' };
   }
-  if (source !== undefined && source.type === 'schedule' && targetReady > 0) {
+  if (target !== undefined && target.type === 'review' && targetReady > 0) {
     return { label: t('personaPipeline.edgeReviewQueue', { count: String(targetReady) }), tone: 'flow' };
   }
   if (source !== undefined && source.type === 'ideas' && sourceReady > 0 && targetReady > 0) {
@@ -258,6 +259,7 @@ export function buildPipelineFlowEdges(
     }
     const label = forwardLabel(
       nodeById.get(edge.source),
+      nodeById.get(edge.target),
       counts[edge.target]?.ready ?? 0,
       counts[edge.source]?.ready ?? 0,
       t,

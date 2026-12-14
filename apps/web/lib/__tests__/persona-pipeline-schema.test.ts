@@ -200,6 +200,28 @@ describe('parsePersonaPipelineGraph', () => {
     expect(issueOf(value)).toBe('invalid');
   });
 
+  it('accepts an integer node size in bounds and rejects out-of-range or fractional sizes', () => {
+    const sized = graph();
+    const first = sized.nodes[0];
+    if (first === undefined) throw new Error('missing nodes');
+    first.size = { width: 320, height: 180 };
+    expect(parseBoth(sized).ok).toBe(true);
+    const badSizes = [
+      { width: 199, height: 180 },
+      { width: 561, height: 180 },
+      { width: 320, height: 89 },
+      { width: 320, height: 721 },
+      { width: 320.5, height: 180 },
+    ];
+    for (const size of badSizes) {
+      const value = graph();
+      const node = value.nodes[0];
+      if (node === undefined) throw new Error('missing nodes');
+      node.size = size;
+      expect(issueOf(value)).toBe('invalid');
+    }
+  });
+
   it('rejects a reject cycle whose target is not earlier on the forward path', () => {
     const value = graph();
     const approval = value.nodes.find((node) => node.id === 'approve-idea');

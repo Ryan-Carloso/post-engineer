@@ -80,6 +80,7 @@ function mockPersona(options: { failSave: boolean }): void {
     id,
     personaId: PERSONA_ID,
     pipelineId: 'pipeline',
+    pipelineSlug: 'default',
     parentItemId: null,
     pipelineVersion: 1,
     nodeId,
