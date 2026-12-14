@@ -31,7 +31,7 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
   },
   script: {
     border: 'border-[rgba(52,211,153,0.45)]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.5)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.22)]',
     fill: 'bg-[#08201a]',
   },
   human_approval: {
@@ -46,12 +46,12 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
   },
   review: {
     border: 'border-[rgba(34,211,238,0.45)]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(34,211,238,0.5)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(34,211,238,0.22)]',
     fill: 'bg-[#07202b]',
   },
   edit: {
     border: 'border-[rgba(251,146,60,0.6)]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(251,146,60,0.5)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(251,146,60,0.25)]',
     fill: 'bg-[#2a1608]',
   },
   custom: {

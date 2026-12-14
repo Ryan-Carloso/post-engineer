@@ -162,9 +162,11 @@ describe('Persona — pipeline', () => {
     visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Roteirista').should('be.visible');
       cy.get('[data-testid="pipeline-save"]').should('be.enabled');
+      cy.get('[data-testid="pipeline-node-script"]').click();
       cy.get('[data-testid="pipeline-node-remove-script"]').click();
       cy.get('[data-testid="pipeline-node-script"]').should('not.exist');
       cy.get('[data-testid="pipeline-save"]').should('be.enabled');
+      cy.get('[data-testid="pipeline-node-schedule"]').click();
       cy.get('[data-testid="pipeline-node-remove-schedule"]').click();
       cy.get('[data-testid="pipeline-save"]').should('be.disabled');
       cy.contains('O pipeline precisa terminar em um agendamento.').scrollIntoView().should('be.visible');

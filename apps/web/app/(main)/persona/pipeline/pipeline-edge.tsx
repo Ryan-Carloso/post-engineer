@@ -39,7 +39,7 @@ export function PipelineEdge({
             className="nodrag nopan"
             style={{
               position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${labelX + offsetX}px, ${labelY + offsetY}px)`,
+              transform: `translate(-50%, -50%) translate(${labelX + offsetX + (reject ? 36 : 0)}px, ${labelY + offsetY}px)`,
               background: '#0b1322',
               border: `1px solid ${reject ? '#5b2a2a' : '#26324a'}`,
               color: reject ? '#f87171' : '#cbd6e6',

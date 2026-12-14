@@ -45,7 +45,7 @@ interface PipelineFlowData extends Record<string, unknown> {
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
 const ROUND_BUTTON =
-  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] opacity-25 transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
+  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
 
 function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
   return (
@@ -251,7 +251,7 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       ) : null}
       {data.onResize === undefined ? null : (
         <NodeResizeControl
-          className="nodrag opacity-25 transition-opacity group-hover:opacity-100"
+          className="nodrag opacity-0 transition-opacity group-hover:opacity-100"
           minWidth={200}
           maxWidth={560}
           minHeight={90}
