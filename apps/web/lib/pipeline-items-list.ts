@@ -47,10 +47,11 @@ function presentGateItems(rows: unknown, now: number): PipelineGateItem[] {
     const item = presented[index];
     const row = rows[index];
     if (item === undefined || typeof row !== 'object' || row === null) continue;
-    const label = (row as Record<string, unknown>).node_label;
+    const { node_label: label, pipeline_slug: pipelineSlug } = row as Record<string, unknown>;
     const createdAt = Date.parse(item.createdAt);
     items.push({
       ...item,
+      pipelineSlug: typeof pipelineSlug === 'string' ? pipelineSlug : null,
       nodeLabel: typeof label === 'string' ? label : null,
       overdue: Number.isFinite(createdAt) && now - createdAt > GATE_OVERDUE_MS,
     });

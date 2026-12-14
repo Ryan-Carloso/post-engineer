@@ -21,6 +21,7 @@ function gateItem(overrides: Partial<PipelineGateItem> = {}): PipelineGateItem {
     id: '33333333-3333-4333-8333-333333333333',
     personaId: PERSONA,
     pipelineId: '22222222-2222-4222-8222-222222222222',
+    pipelineSlug: 'default',
     parentItemId: null,
     pipelineVersion: 2,
     nodeId: 'gate',
@@ -142,6 +143,19 @@ describe('GateInbox', () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[0]).getByTestId('gate-queue-count')).toHaveTextContent('2');
     expect(within(rows[1]).getByTestId('gate-queue-count')).toHaveTextContent('1');
+  });
+
+  it('merges pipeline versions of the same step but splits different pipelines', async () => {
+    renderInbox([
+      gateItem({ id: '44444444-4444-4444-8444-444444444444', nodeLabel: 'Ideia', pipelineId: '88888888-8888-4888-8888-888888888888' }),
+      gateItem({ id: '66666666-6666-4666-8666-666666666666', nodeLabel: 'Ideia' }),
+      gateItem({ id: '55555555-5555-4555-8555-555555555555', nodeLabel: 'Ideia', pipelineSlug: 'promo' }),
+    ]);
+
+    const queue = await screen.findByTestId('gate-queue');
+    const rows = within(queue).getAllByTestId('gate-queue-row');
+    expect(rows).toHaveLength(2);
+    expect(rows.map((row) => within(row).getByTestId('gate-queue-count').textContent)).toEqual(['2', '1']);
   });
 
   it('breaks queue count ties by label and falls back for unnamed steps', async () => {

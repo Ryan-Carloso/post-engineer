@@ -328,10 +328,8 @@ function withLoopCaps(graph: PersonaPipelineGraph): PersonaPipelineGraph {
 }
 
 function legacySingleSchedule(graph: PersonaPipelineGraph): boolean {
-  if (graph.nodes.length !== 1 || graph.edges.length !== 0) return false;
-  return graph.nodes[0]?.type === 'schedule';
+  return graph.nodes.length === 1 && graph.edges.length === 0 && graph.nodes[0]?.type === 'schedule';
 }
-
 export function parsePersonaPipelineGraph(value: unknown, allowLegacySingleSchedule = false): ParsedPipelineGraph {
   const json = JSON.stringify(value);
   if (json !== undefined && new TextEncoder().encode(json).length > PIPELINE_GRAPH_MAX_BYTES) {
@@ -339,9 +337,7 @@ export function parsePersonaPipelineGraph(value: unknown, allowLegacySingleSched
   }
   const parsed = PersonaPipelineGraphSchema.safeParse(value);
   if (!parsed.success) return zodIssue(parsed.error);
-  if (allowLegacySingleSchedule && legacySingleSchedule(parsed.data)) {
-    return { ok: true, value: withLoopCaps(parsed.data) };
-  }
+  if (allowLegacySingleSchedule && legacySingleSchedule(parsed.data)) return { ok: true, value: withLoopCaps(parsed.data) };
   const issue = structuralIssue(parsed.data);
   if (issue !== null) return graphError(issue);
   return { ok: true, value: withLoopCaps(parsed.data) };
@@ -421,7 +417,6 @@ const pipelineQueue = z.object({
 
 export const GetPersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
-  pipelineId: z.string().uuid().nullable().optional(),
   pipeline: PipelineSlugSchema,
   name: z.string(),
   isDefault: z.boolean(),
@@ -434,7 +429,6 @@ export const GetPersonaPipelineResponseSchema = z.object({
 
 export const SavePersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
-  pipelineId: z.string().uuid().nullable().optional(),
   pipeline: PipelineSlugSchema,
   name: z.string(),
   isDefault: z.boolean(),

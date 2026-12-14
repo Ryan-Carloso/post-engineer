@@ -86,6 +86,7 @@ function itemRow(overrides: Row = {}): Row {
     id: '33333333-3333-4333-8333-333333333333',
     persona_id: PERSONA,
     pipeline_id: PIPELINE,
+    pipeline_slug: 'default',
     parent_item_id: null,
     pipeline_version: 2,
     node_id: 'node-review',
@@ -213,6 +214,7 @@ describe('listGateItemsForOwner', () => {
     expect(body.items[0]).toMatchObject({
       id: '33333333-3333-4333-8333-333333333333',
       personaId: PERSONA,
+      pipelineSlug: 'default',
       nodeId: 'node-gate',
       nodeLabel: 'Revisão do dono',
       overdue: true,
@@ -221,13 +223,14 @@ describe('listGateItemsForOwner', () => {
   });
 
   it('marks an item younger than a day as not overdue', async () => {
-    makeGateSupabase([itemRow({ node_id: 'node-gate', node_label: null, created_at: '2026-01-01T12:00:00.000Z' })]);
+    makeGateSupabase([itemRow({ node_id: 'node-gate', node_label: null, pipeline_slug: undefined, created_at: '2026-01-01T12:00:00.000Z' })]);
 
     const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
     const body = await response.json();
 
     expect(body.items[0].overdue).toBe(false);
     expect(body.items[0].nodeLabel).toBeNull();
+    expect(body.items[0].pipelineSlug).toBeNull();
   });
 
   it('answers nothing when no item waits at a gate', async () => {

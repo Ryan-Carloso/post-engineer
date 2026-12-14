@@ -9,7 +9,7 @@ const QUERY_KEY = 'persona-pipeline';
 
 interface PipelineGraphState {
   version: number | null;
-  pipelineId: string | null;
+  pipelineSlug: string;
   graph: PersonaPipelineGraph;
   counts: Record<string, { ready: number; claimed: number }>;
 }
@@ -30,7 +30,7 @@ async function fetchPersonaPipeline(personaId: string): Promise<PipelineLoadResu
     ok: true,
     value: {
       version: parsed.data.version,
-      pipelineId: parsed.data.pipelineId ?? null,
+      pipelineSlug: parsed.data.pipeline,
       graph: { nodes: parsed.data.nodes, edges: parsed.data.edges },
       counts: parsed.data.counts,
     },
@@ -47,7 +47,7 @@ async function savePersonaPipeline(personaId: string, graph: PersonaPipelineGrap
   if (!response.ok) return { ok: false };
   const parsed = SavePersonaPipelineResponseSchema.safeParse(body);
   if (!parsed.success) return { ok: false };
-  return { ok: true, value: { version: parsed.data.version, pipelineId: parsed.data.pipelineId ?? null, graph: { nodes: parsed.data.nodes, edges: parsed.data.edges }, counts: {} } };
+  return { ok: true, value: { version: parsed.data.version, pipelineSlug: parsed.data.pipeline, graph: { nodes: parsed.data.nodes, edges: parsed.data.edges }, counts: {} } };
 }
 
 export function usePersonaPipelineQuery(personaId: string | null) {

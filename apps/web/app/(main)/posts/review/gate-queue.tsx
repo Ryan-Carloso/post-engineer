@@ -12,7 +12,7 @@ interface GateQueueEntry {
 }
 
 function entryKey(item: PipelineGateItem): string {
-  return `${item.personaId}:${item.pipelineId}:${item.nodeId}`;
+  return `${item.personaId}:${item.pipelineSlug}:${item.nodeId}`;
 }
 
 function queueEntries(items: PipelineGateItem[], fallbackLabel: string): GateQueueEntry[] {
