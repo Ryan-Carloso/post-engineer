@@ -6,7 +6,7 @@ describe('failureSummary', () => {
     const text = failureSummary([
       null,
       'nope',
-      { code: 'token_expired', notice: 'reconnect' },
+      { code: 'token_expired', requiresUser: true, notice: 'reconnect' },
       { code: 'upload_limit', notice: '' },
       { code: 'upload_limit', notice: 3 },
       { code: 'upload_limit', notice: 'YouTube hit an upload limit.' },
@@ -15,14 +15,20 @@ describe('failureSummary', () => {
     expect(text).toBe(' YouTube hit an upload limit. Rumble did not publish.');
   });
 
-  it('quotes a publish_unknown failure, which never reaches the account notices', () => {
+  it('skips a publish_unknown failure that already reached the account notices', () => {
     expect(
-      failureSummary([{ code: 'publish_unknown', notice: 'YouTube may or may not have published.' }]),
+      failureSummary([{ code: 'publish_unknown', requiresUser: true, notice: 'YouTube may or may not have published.' }]),
+    ).toBe('');
+  });
+
+  it('quotes a publish_unknown failure that never reached the account notices', () => {
+    expect(
+      failureSummary([{ code: 'publish_unknown', requiresUser: false, notice: 'YouTube may or may not have published.' }]),
     ).toBe(' YouTube may or may not have published.');
   });
 
   it('returns nothing when every failure was skipped', () => {
     expect(failureSummary([])).toBe('');
-    expect(failureSummary([{ code: 'disconnected', notice: 'reconnect' }])).toBe('');
+    expect(failureSummary([{ code: 'disconnected', requiresUser: true, notice: 'reconnect' }])).toBe('');
   });
 });

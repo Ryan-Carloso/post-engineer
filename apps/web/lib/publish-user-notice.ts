@@ -93,6 +93,28 @@ function publishedLateFailure(row: Record<string, unknown>): PublishProviderFail
   };
 }
 
+interface PresentedFailure {
+  key: string;
+  userNotice: PublishUserNotice | null;
+  failure: PublishProviderFailure;
+}
+
+function presentedFailure(row: Record<string, unknown>): PresentedFailure | null {
+  const retryingUploadLimit = row.status === 'retrying' && row.code === 'upload_limit';
+  if (row.status !== 'failed' && !retryingUploadLimit) return null;
+  const provider = textOf(row.provider);
+  const accountId = textOf(row.accountId);
+  const code = textOf(row.code);
+  const notice = redactUploadSessionUrls(failureNotice(provider, code, textOf(row.notice)));
+  const requiresUser = presentedRequiresUser(code, row.requiresUser);
+  const userNotice =
+    requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
+  const detail = redactUploadSessionUrls(textOf(row.error));
+  const failure: PublishProviderFailure = { provider, accountId, code, requiresUser, notice };
+  if (detail !== '') failure.detail = detail;
+  return { key: `${provider}:${accountId}:${code}`, userNotice, failure };
+}
+
 export function noticesFromOutcomes(raw: unknown): {
   userNotices: PublishUserNotice[];
   providerFailures: PublishProviderFailure[];
@@ -109,22 +131,11 @@ export function noticesFromOutcomes(raw: unknown): {
       providerFailures.push(late);
       continue;
     }
-    if (row.status !== 'failed') continue;
-    const provider = textOf(row.provider);
-    const accountId = textOf(row.accountId);
-    const code = textOf(row.code);
-    const key = `${provider}:${accountId}:${code}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const notice = redactUploadSessionUrls(failureNotice(provider, code, textOf(row.notice)));
-    const requiresUser = presentedRequiresUser(code, row.requiresUser);
-    if (requiresUser && isUserActionCode(code)) {
-      userNotices.push({ provider, accountId, code, requiresUser: true, notice });
-    }
-    const detail = redactUploadSessionUrls(textOf(row.error));
-    const failure: PublishProviderFailure = { provider, accountId, code, requiresUser, notice };
-    if (detail !== '') failure.detail = detail;
-    providerFailures.push(failure);
+    const presented = presentedFailure(row);
+    if (presented === null || seen.has(presented.key)) continue;
+    seen.add(presented.key);
+    if (presented.userNotice !== null) userNotices.push(presented.userNotice);
+    providerFailures.push(presented.failure);
   }
   return { userNotices, providerFailures };
 }

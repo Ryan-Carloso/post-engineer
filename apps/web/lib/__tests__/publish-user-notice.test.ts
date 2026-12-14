@@ -104,6 +104,32 @@ describe('noticesFromOutcomes', () => {
     expect(content.providerFailures[0]?.notice).toContain('Only you can fix it');
   });
 
+  it('surfaces a retrying upload limit while the slot is still publishing', () => {
+    const presented = presentPublishRow({
+      id: 'slot-1',
+      status: 'publishing',
+      publish_outcomes: [
+        {
+          provider: 'youtube',
+          accountId: 'c1',
+          status: 'retrying',
+          code: 'upload_limit',
+          requiresUser: false,
+          notice: null,
+          error: 'YouTube upload session failed (HTTP 400: uploadLimitExceeded)',
+        },
+        { provider: 'bluesky', accountId: 'b1', status: 'retrying', code: 'transient', requiresUser: false, notice: null },
+      ],
+    });
+    expect(presented.userNotices).toBeUndefined();
+    expect(presented.providerFailures).toEqual([
+      expect.objectContaining({ provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false }),
+    ]);
+    const failures = presented.providerFailures as { notice: string }[];
+    expect(failures[0]?.notice).toContain('upload or rate limit');
+    expect(failures[0]?.notice).not.toContain('finished');
+  });
+
   it('lists a spent retry without the user-action sentence', () => {
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'youtube', accountId: 'chan-1', status: 'failed', code: 'retries_exhausted', requiresUser: false, notice: '' },

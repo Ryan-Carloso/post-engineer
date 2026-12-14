@@ -182,7 +182,7 @@ describe('publishSlot', () => {
       slotId: SLOT_ID,
       title: 'Porto in one minute',
       persona: 'Maya',
-      failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'bad media' }],
+      failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }],
     });
   });
 
@@ -220,7 +220,7 @@ describe('publishSlot', () => {
       expect.objectContaining({
         userId: USER_ID,
         slotId: SLOT_ID,
-        failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'bad media' }],
+        failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }],
       }),
     );
     expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('❌ Slot failed — persona: Maya | title: Porto in one minute | reason: all providers failed: youtube: bad media'));
@@ -273,6 +273,12 @@ describe('publishSlot', () => {
     expect(deps.discord).toHaveBeenCalledWith(expect.not.stringContaining('uploadLimitExceeded'));
     expect(deps.mailFailed).toHaveBeenCalledWith(expect.not.objectContaining({
       reason: expect.stringContaining('uploadLimitExceeded'),
+    }));
+    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({
+      failures: [expect.objectContaining({ reason: expect.not.stringContaining('uploadLimitExceeded') })],
+    }));
+    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({
+      failures: [expect.objectContaining({ reason: expect.stringContaining('upload or rate limit') })],
     }));
     expect(events.at(-1)?.[1]).toMatchObject({ error_code: 'upload_limit', provider_error: limit, retryable: false });
   });
@@ -769,7 +775,7 @@ describe('failSlotPermanently', () => {
     await failSlotPermanently(deps, makeSlot(), 'done', { attempts: 2, emitFailedEvent: false, outcomes: [outcome] });
     expect(events).toEqual([]);
     expect(store.updates[0]).toMatchObject({ publish_attempts: 2, publish_outcomes: [expect.objectContaining({ accountId: 'yt-1' })] });
-    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'nope' }] }));
+    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }] }));
   });
 
   it('never mails before the slot is stored as failed', async () => {
@@ -787,8 +793,12 @@ describe('failedOutcomes', () => {
   it('keeps only failed outcomes and tolerates a missing list', () => {
     const failed = { ...blankOutcome('youtube', 'a', 'v', 1), status: 'failed', error: 'x' };
     const retrying = blankOutcome('youtube', 'b', 'v', 1);
-    expect(failedOutcomes([failed, retrying])).toEqual([{ provider: 'youtube', accountId: 'a', reason: 'x' }]);
+    expect(failedOutcomes([failed, retrying])).toEqual([
+      { provider: 'youtube', accountId: 'a', reason: 'YouTube did not publish.' },
+    ]);
     expect(failedOutcomes(undefined)).toEqual([]);
-    expect(failedOutcomes([{ ...failed, error: null }])[0]!.reason).toBe('');
+    expect(failedOutcomes([{ ...failed, error: null }])[0]!.reason).toBe('YouTube did not publish.');
+    const noticed = { ...failed, code: 'upload_limit', notice: 'YouTube hit an upload limit.', error: 'HTTP 400: uploadLimitExceeded' };
+    expect(failedOutcomes([noticed])[0]!.reason).toBe('YouTube hit an upload limit.');
   });
 });

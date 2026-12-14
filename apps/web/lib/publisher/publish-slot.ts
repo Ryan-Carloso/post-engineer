@@ -39,6 +39,7 @@ import {
   type SlotMedia,
 } from '@/lib/publisher/publish-accounts';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
+import { providerFailureNotice } from '@/lib/publish-user-notice';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
@@ -78,7 +79,11 @@ interface FailOptions {
 export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishFailure[] {
   return (outcomes ?? [])
     .filter((outcome) => outcome.status === 'failed')
-    .map((outcome) => ({ provider: outcome.provider, accountId: outcome.accountId, reason: outcome.error ?? '' }));
+    .map((outcome) => ({
+      provider: outcome.provider,
+      accountId: outcome.accountId,
+      reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? ''),
+    }));
 }
 
 export async function failSlotPermanently(
