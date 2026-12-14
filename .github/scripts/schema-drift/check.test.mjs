@@ -62,6 +62,14 @@ describe('managementApiColumns', () => {
     assert.ok(!error.message.includes(accessToken));
   });
 
+  it('never prints a token prefix when the token straddles the detail cutoff', async () => {
+    const prefix = 'x'.repeat(190);
+    const { fetchImpl } = fetchReturning(401, `${prefix} ${accessToken} tail`);
+    const error = await managementApiColumns({ projectRef: 'projectref', accessToken, fetchImpl }).catch((caught) => caught);
+    assert.ok(error instanceof Error);
+    assert.ok(!error.message.includes(accessToken.slice(0, 8)));
+  });
+
   it('fails fast when the request itself fails', async () => {
     const fetchImpl = async () => {
       throw new Error('fetch failed');

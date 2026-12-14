@@ -61,8 +61,9 @@ export function parseColumnRows(payload) {
 }
 
 function scrubbedDetail(text, accessToken) {
-  const firstLine = text.trim().split('\n')[0].trim().slice(0, 200);
-  return accessToken === '' ? firstLine : firstLine.split(accessToken).join('[redacted]');
+  const firstLine = text.trim().split('\n')[0].trim();
+  const scrubbed = accessToken === '' ? firstLine : firstLine.split(accessToken).join('[redacted]');
+  return scrubbed.slice(0, 200);
 }
 
 export async function managementApiColumns({ projectRef, accessToken, fetchImpl = fetch }) {
