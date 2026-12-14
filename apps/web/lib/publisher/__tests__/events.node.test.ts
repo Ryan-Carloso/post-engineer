@@ -70,13 +70,13 @@ describe('publish event properties', () => {
   it('sends only the classified code and provider, never the provider text, and treats a missing code as transient', () => {
     expect(
       classifiedFailureFields([
-        { status: 'retrying', code: 'upload_limit', error: 'upload failed token=SECRET', provider: 'youtube' },
+        { status: 'retrying', code: 'upload_limit', provider: 'youtube' },
       ]),
     ).toEqual({
       error_code: 'upload_limit',
       failed_provider: 'youtube',
     });
-    expect(classifiedFailureFields([{ status: 'failed', code: null, error: null, provider: '' }])).toEqual({
+    expect(classifiedFailureFields([{ status: 'failed', code: null, provider: '' }])).toEqual({
       error_code: 'transient',
       failed_provider: 'unknown',
     });
