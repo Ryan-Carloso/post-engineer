@@ -44,8 +44,6 @@ vi.mock('@xyflow/react', () => ({
     );
   },
   Background: () => null,
-  Controls: () => <div data-testid="pipeline-zoom" />,
-  MiniMap: () => <div data-testid="pipeline-minimap" />,
   Handle: () => null,
   Position: { Left: 'left', Right: 'right' },
   BackgroundVariant: { Dots: 'dots' },

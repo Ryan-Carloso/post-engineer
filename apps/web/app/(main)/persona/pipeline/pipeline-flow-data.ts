@@ -80,11 +80,11 @@ function parkedSummary(nodeId: string, context: FlowBuildContext): ParkedGate {
   let count = 0;
   for (const item of context.gateItems) {
     if (item.personaId !== context.personaId || item.pipelineSlug !== context.pipelineSlug || item.nodeId !== nodeId) continue;
+    count += 1;
     const text = gatePayloadView(item.output).text;
     if (text === null) continue;
     const line = firstLine(text);
     if (line === undefined) continue;
-    count += 1;
     if (lines.length < GATE_LINE_LIMIT) lines.push({ key: item.id, text: line, mark: 'check' });
   }
   return { lines, count };

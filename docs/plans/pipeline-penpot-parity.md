@@ -52,7 +52,7 @@ Lido pelo MCP do Executor (`tools.penpot.getFile` / `getPage`), não pelo browse
 ## Testes
 
 - Unitários (RTL): fullscreen/`Esc`, menu do cabeçalho adiciona passo, gate com pill, pill de aresta com contagem, grelha, fila do gate e estados de decisão; sem paleta nem pill de aprovações.
-- Cypress `persona-pipeline.cy.ts` continua a correr: testids e textos existentes preservados.
+- Cypress `persona-pipeline.cy.ts` continua a correr: as asserções foram atualizadas para os novos rótulos e textos dos passos.
 - `pnpm exec vitest run`, `tsc --noEmit` e `eslint` em `apps/web`.
 
 ## Fora de escopo

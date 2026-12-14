@@ -25,7 +25,6 @@ vi.mock('@xyflow/react', () => ({
     return <div data-testid="flow">{props.children}</div>;
   },
   Background: ({ gap, size }: { gap: number; size: number }) => <div data-testid="pipeline-dots" data-gap={gap} data-size={size} />,
-  MiniMap: () => <div data-testid="pipeline-minimap" />,
   Handle: () => null,
   NodeResizeControl: () => null,
   BaseEdge: () => null,

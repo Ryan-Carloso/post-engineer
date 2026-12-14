@@ -233,6 +233,29 @@ describe('listGateItemsForOwner', () => {
     expect(body.items[0].pipelineSlug).toBeNull();
   });
 
+  it('pairs gate metadata with its own row when an unreadable row comes first', async () => {
+    makeGateSupabase([
+      { junk: true },
+      itemRow({
+        node_id: 'node-gate',
+        node_label: 'Revisão do dono',
+        pipeline_slug: 'promo',
+        created_at: '2026-01-01T12:00:00.000Z',
+      }),
+    ]);
+
+    const response = await listGateItemsForOwner('user-1', 50, ROUTE, NOW);
+    const body = await response.json();
+
+    expect(body.items).toHaveLength(1);
+    expect(body.items[0]).toMatchObject({
+      id: '33333333-3333-4333-8333-333333333333',
+      pipelineSlug: 'promo',
+      nodeLabel: 'Revisão do dono',
+      overdue: false,
+    });
+  });
+
   it('answers nothing when no item waits at a gate', async () => {
     makeGateSupabase([]);
 

@@ -167,10 +167,10 @@ describe('buildPipelineFlowNodes', () => {
     expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
   });
 
-  it('leaves the gate without lines when parked items have no readable text', () => {
+  it('counts parked items without readable text in the gate summary', () => {
     const gate = flowNodes({}, [gateItem({ output: {} })]).find((node) => node.id === 'approve-cut');
     expect(gate?.data.gateLines).toBeUndefined();
-    expect(gate?.data.gateSummary).toBeUndefined();
+    expect(gate?.data.gateSummary).toBe('1 aguardando decisão');
   });
 });
 
@@ -434,7 +434,7 @@ describe('parked gate lines', () => {
     expect(gate.gateLines).toEqual([
       { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'com espaços', mark: 'check' },
     ]);
-    expect(gate.gateSummary).toBe('1 aguardando decisão');
+    expect(gate.gateSummary).toBe('3 aguardando decisão');
   });
 
   it('ignores items parked on another persona at the same gate id', () => {
