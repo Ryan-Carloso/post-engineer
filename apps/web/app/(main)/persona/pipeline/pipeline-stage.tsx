@@ -172,10 +172,10 @@ export function PipelineStage({
                 aria-label={`${viewFreeLabel} / ${viewGridLabel}`}
                 title={`${viewFreeLabel} / ${viewGridLabel}`}
                 onClick={() => onViewModeChange(viewMode === 'grid' ? 'free' : 'grid')}
-                className="inline-flex items-center gap-0.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 p-0.5 text-[10px] font-semibold text-[#7c89ad]"
+                className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[#2a3850] bg-[#0c1122]/80 p-0.5 text-[11px] font-semibold text-[#8fa0bd]"
               >
-                <span className={cn('rounded-full px-2 py-1', viewMode === 'free' && 'bg-[#1c2b49] text-[#f8fafc]')}>{viewFreeLabel}</span>
-                <span className={cn('rounded-full px-2 py-1', viewMode === 'grid' && 'bg-[#1c2b49] text-[#f8fafc]')}>{viewGridLabel}</span>
+                <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1.5', viewMode === 'free' && 'bg-[#26365a] text-[#f8fafc]')}>{viewFreeLabel}</span>
+                <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1.5', viewMode === 'grid' && 'bg-[#26365a] text-[#f8fafc]')}>{viewGridLabel}</span>
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
