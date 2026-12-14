@@ -11,6 +11,8 @@ import { sessionUserId } from '@/lib/oauth/session-user';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
+import { runAfterResponse } from '@/lib/after-response';
 import { INSTAGRAM_USERNAME_FALLBACK } from '@/lib/providers/registry';
 
 async function getHandler(request: NextRequest) {
@@ -149,6 +151,9 @@ async function getHandler(request: NextRequest) {
     const err = profileErr instanceof Error ? profileErr : new Error(String(profileErr));
     logger.error('[instagram-callback] profile fetch failed', err, { logId, stateRef });
     reportProfileFetchFailed('instagram', 'connect', err);
+    await runAfterResponse('connect failure mail', () =>
+      notifyConnectFailed({ userId, provider: 'instagram', error: err }),
+    );
     const msg = err.message;
     return oauthPopupResponse('instagram-oauth-error', {
       error: `Failed to fetch Instagram profile: ${msg}`,

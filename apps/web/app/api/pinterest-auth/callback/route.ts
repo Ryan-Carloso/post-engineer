@@ -5,6 +5,8 @@ import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
+import { runAfterResponse } from '@/lib/after-response';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'pinterest', 'Pinterest authorization was not completed.');
@@ -56,6 +58,9 @@ async function getHandler(request: NextRequest) {
     });
   } catch (connectError) {
     reportProfileFetchFailed('pinterest', 'connect', connectError);
+    await runAfterResponse('connect failure mail', () =>
+      notifyConnectFailed({ userId: callbackAuth.userId, provider: 'pinterest', error: connectError }),
+    );
     logger.error('[pinterest-auth/callback] connect failed', connectError);
     return oauthPopupResponse('pinterest-oauth-error', { error: 'Failed to connect the Pinterest account.' });
   }

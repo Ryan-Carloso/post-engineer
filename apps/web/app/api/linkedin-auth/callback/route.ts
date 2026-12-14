@@ -7,6 +7,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
+import { runAfterResponse } from '@/lib/after-response';
 
 async function getHandler(request: NextRequest) {
   const { searchParams } = new URL(request.url);
@@ -69,6 +71,9 @@ async function getHandler(request: NextRequest) {
     const msg = profileErr instanceof Error ? profileErr.message : String(profileErr);
     logger.error('[linkedin-auth/callback] profile fetch failed', profileErr);
     reportProfileFetchFailed('linkedin', 'connect', profileErr);
+    await runAfterResponse('connect failure mail', () =>
+      notifyConnectFailed({ userId, provider: 'linkedin', error: profileErr }),
+    );
     return oauthPopupResponse('linkedin-oauth-error', {
       error: `Failed to fetch LinkedIn profile: ${msg}`,
     });

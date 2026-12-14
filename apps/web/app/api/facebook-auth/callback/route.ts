@@ -5,6 +5,8 @@ import { readSocialCallback } from '@/lib/oauth/social-callback';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
+import { runAfterResponse } from '@/lib/after-response';
 
 async function getHandler(request: NextRequest) {
   const callbackAuth = await readSocialCallback(request, 'facebook', 'Facebook authorization was not completed.');
@@ -63,6 +65,9 @@ async function getHandler(request: NextRequest) {
     });
   } catch (connectError) {
     reportProfileFetchFailed('facebook', 'connect', connectError);
+    await runAfterResponse('connect failure mail', () =>
+      notifyConnectFailed({ userId: callbackAuth.userId, provider: 'facebook', error: connectError }),
+    );
     logger.error('[facebook-auth/callback] connect failed', connectError);
     return oauthPopupResponse('facebook-oauth-error', { error: 'Failed to connect the Facebook Page.' });
   }

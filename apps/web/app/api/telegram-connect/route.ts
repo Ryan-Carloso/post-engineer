@@ -13,6 +13,8 @@ import { TelegramError } from '@/lib/errors';
 import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage, formatErrorMessage, type ErrorCode } from '@/lib/error-codes';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
+import { runAfterResponse } from '@/lib/after-response';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
 
@@ -119,6 +121,9 @@ async function postHandler(request: Request): Promise<NextResponse> {
       title: chat.title,
     });
   } catch (error) {
+    await runAfterResponse('connect failure mail', () =>
+      notifyConnectFailed({ userId: auth.userId, provider: 'telegram', error }),
+    );
     if (error instanceof TelegramError) {
       const code = telegramConnectErrorCode(error.code);
       if (code !== null) {

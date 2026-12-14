@@ -11,6 +11,8 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { logger } from '@/lib/logger';
 import { withApiErrorReporting } from '@/lib/api-error-reporting';
 import { reportProfileFetched, reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
+import { runAfterResponse } from '@/lib/after-response';
 import { YOUTUBE_CHANNEL_NAME_FALLBACK } from '@/lib/providers/registry';
 import { resetYouTubeRetentionWindows } from '@/lib/metrics/reset-retention';
 
@@ -54,6 +56,9 @@ async function getHandler(request: NextRequest) {
     } catch (channelError) {
       logger.error('[youtube-oauth] channel read failed', channelError);
       reportProfileFetchFailed('youtube', 'connect', channelError);
+      await runAfterResponse('connect failure mail', () =>
+        notifyConnectFailed({ userId, provider: 'youtube', error: channelError }),
+      );
       return oauthPopupResponse('youtube-oauth-error', {
         error: 'Could not read your YouTube channel. Please try again.',
       });
@@ -61,6 +66,9 @@ async function getHandler(request: NextRequest) {
     if (channel === null) {
       logger.warn('[youtube-oauth] Google account has no YouTube channel', { userId });
       reportProfileFetchFailed('youtube', 'connect', new Error('YOUTUBE_NO_CHANNEL: no channel'));
+      await runAfterResponse('connect failure mail', () =>
+        notifyConnectFailed({ userId, provider: 'youtube', error: new Error('YOUTUBE_NO_CHANNEL: no channel') }),
+      );
       return oauthPopupResponse('youtube-oauth-error', {
         error: 'This Google account has no YouTube channel. Create one on YouTube, then connect again.',
       });
