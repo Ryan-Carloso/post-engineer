@@ -27,17 +27,18 @@ export function personaPipelineOperationSchemas({ success, object, str, int }) {
     },
   };
   const pipelineMeta = { pipeline: slug, name: str, isDefault: bool };
+  const pipelineId = { type: 'string', format: 'uuid', nullable: true };
   return {
     'GET /api/persona/pipeline': {
-      description: 'The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node; queue totals them and carries the oldest ready timestamp.',
+      description: 'The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. pipelineId is null until the pipeline is saved. counts are ready and claimed items at each node; queue totals them and carries the oldest ready timestamp.',
       query: [{ name: 'personaId', required: true }, { name: 'pipeline', required: false }],
-      response: success({ ...pipelineMeta, version: { type: 'integer', nullable: true }, ...graph, counts, queue }),
+      response: success({ ...pipelineMeta, pipelineId, version: { type: 'integer', nullable: true }, ...graph, counts, queue }),
       extraResponses: { 403: 'This API key cannot access this persona.', 404: 'Pipeline not found.' },
     },
     'PUT /api/persona/pipeline': {
       description: 'Replace one pipeline graph. Invalid graphs (no single start, no schedule, a dangling edge, a forward cycle, a custom step without a label, or a reject loop without a cap) are refused. Items already in flight keep the version they started on. An API key cannot remove or demote a gated default pipeline; only the owner session can.',
       request: object({ personaId: str, ...pipelineMeta, ...graph }, ['personaId', 'nodes', 'edges']),
-      response: success({ ...pipelineMeta, version: int, ...graph }),
+      response: success({ ...pipelineMeta, pipelineId, version: int, ...graph }),
       extraResponses: { 400: 'The graph is invalid.', 403: 'This API key cannot access this persona, or the save would remove the owner gate.', 404: 'Persona not found.' },
     },
     'POST /api/pipeline/items': {

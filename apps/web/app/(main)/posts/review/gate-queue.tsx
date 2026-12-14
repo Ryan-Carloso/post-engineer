@@ -29,9 +29,9 @@ function queueEntries(items: PipelineGateItem[], fallbackLabel: string): GateQue
   return [...entries.values()].sort((left, right) => right.count - left.count || left.label.localeCompare(right.label));
 }
 
-export function GateQueue({ items, fallbackLabel }: { items: PipelineGateItem[]; fallbackLabel: string }) {
+export function GateQueue({ items }: { items: PipelineGateItem[] }) {
   const { t } = useI18n();
-  const entries = queueEntries(items, fallbackLabel);
+  const entries = queueEntries(items, t('posts.gateNodeFallback'));
   if (entries.length === 0) return null;
   return (
     <aside

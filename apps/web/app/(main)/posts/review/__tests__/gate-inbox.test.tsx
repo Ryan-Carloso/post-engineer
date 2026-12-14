@@ -160,7 +160,7 @@ describe('GateInbox', () => {
     expect(within(rows[0]).getByTestId('gate-queue-count')).toHaveTextContent('2');
     expect(rows[0].querySelector('span')).toHaveClass('bg-[#fbbf24]');
     expect(within(rows[1]).getByText('Zeta')).toBeInTheDocument();
-    expect(within(rows[2]).getByText('Persona')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('posts.gateNodeFallback')).toBeInTheDocument();
     expect(within(rows[2]).getByTestId('gate-queue-count')).toHaveTextContent('1');
   });
 

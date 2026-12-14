@@ -421,6 +421,7 @@ const pipelineQueue = z.object({
 
 export const GetPersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
+  pipelineId: z.string().uuid().nullable().optional(),
   pipeline: PipelineSlugSchema,
   name: z.string(),
   isDefault: z.boolean(),
@@ -433,6 +434,7 @@ export const GetPersonaPipelineResponseSchema = z.object({
 
 export const SavePersonaPipelineResponseSchema = z.object({
   success: z.literal(true),
+  pipelineId: z.string().uuid().nullable().optional(),
   pipeline: PipelineSlugSchema,
   name: z.string(),
   isDefault: z.boolean(),

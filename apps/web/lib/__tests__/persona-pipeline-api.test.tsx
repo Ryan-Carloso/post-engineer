@@ -6,6 +6,7 @@ import { defaultPersonaPipelineGraph } from '@/lib/contracts/persona-pipeline';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation } from '@/lib/persona-pipeline-api';
 
 const PERSONA_ID = '11111111-1111-4111-8111-111111111111';
+const PIPELINE_ID = '44444444-4444-4444-8444-444444444444';
 
 function wrapper() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -25,14 +26,14 @@ describe('persona pipeline client', () => {
     const graph = defaultPersonaPipelineGraph();
     const fetchMock = vi.fn(async (url: string) => {
       expect(url).toBe(`/api/persona/pipeline?personaId=${PERSONA_ID}`);
-      return jsonResponse({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 1, claimed: 0 } } });
+      return jsonResponse({ success: true, pipelineId: PIPELINE_ID, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 1, claimed: 0 } } });
     });
     vi.stubGlobal('fetch', fetchMock);
     const { result } = renderHook(() => usePersonaPipelineQuery(PERSONA_ID), { wrapper: wrapper() });
     await waitFor(() => expect(result.current.isSuccess).toBe(true));
     expect(result.current.data).toEqual({
       ok: true,
-      value: { version: 2, graph: { nodes: graph.nodes, edges: graph.edges }, counts: { ideas: { ready: 1, claimed: 0 } } },
+      value: { version: 2, pipelineId: PIPELINE_ID, graph: { nodes: graph.nodes, edges: graph.edges }, counts: { ideas: { ready: 1, claimed: 0 } } },
     });
 
     fetchMock.mockResolvedValueOnce(jsonResponse({ success: false }, false));
@@ -61,9 +62,9 @@ describe('persona pipeline client', () => {
         expect(url).toBe('/api/persona/pipeline');
         expect(init.headers).toEqual({ 'content-type': 'application/json' });
         expect(JSON.parse(String(init.body))).toEqual({ personaId: PERSONA_ID, nodes: graph.nodes, edges: graph.edges });
-        return jsonResponse({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 5, nodes: graph.nodes, edges: graph.edges });
+        return jsonResponse({ success: true, pipelineId: PIPELINE_ID, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 5, nodes: graph.nodes, edges: graph.edges });
       }
-      return jsonResponse({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 4, claimed: 1 } } });
+      return jsonResponse({ success: true, pipelineId: PIPELINE_ID, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: graph.nodes, edges: graph.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 4, claimed: 1 } } });
     });
     vi.stubGlobal('fetch', fetchMock);
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -75,7 +76,7 @@ describe('persona pipeline client', () => {
     await waitFor(() => expect(loaded.result.current.isSuccess).toBe(true));
     const saved = renderHook(() => useSavePersonaPipelineMutation(PERSONA_ID), { wrapper: QueryWrapper });
     const result = await saved.result.current.mutateAsync(graph);
-    expect(result).toEqual({ ok: true, value: { version: 5, graph: { nodes: graph.nodes, edges: graph.edges }, counts: {} } });
+    expect(result).toEqual({ ok: true, value: { version: 5, pipelineId: PIPELINE_ID, graph: { nodes: graph.nodes, edges: graph.edges }, counts: {} } });
     await waitFor(() => {
       const current = client.getQueryData(['persona-pipeline', PERSONA_ID]) as { ok: true; value: { counts: unknown; version: number } };
       expect(current.value.version).toBe(5);

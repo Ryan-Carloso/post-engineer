@@ -126,6 +126,7 @@ describe('persona pipeline routes', () => {
     expect(response.status).toBe(200);
     const body = await response.json();
     expect(body.version).toBeNull();
+    expect(body.pipelineId).toBeNull();
     expect(body.nodes).toEqual(defaultPersonaPipelineGraph().nodes);
     expect(body.counts).toEqual({});
     expect(applyRateLimit).toHaveBeenCalledWith(
@@ -191,13 +192,13 @@ describe('persona pipeline routes', () => {
     if (schedule === undefined) throw new Error('missing schedule');
     setup({
       pipeline: {
-        data: { version: 2, nodes: [schedule], edges: [], slug: 'default', name: 'Pipeline', is_default: true },
+        data: { id: PIPELINE_ID, version: 2, nodes: [schedule], edges: [], slug: 'default', name: 'Pipeline', is_default: true },
         error: null,
       },
     });
     const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
     expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toMatchObject({ success: true, version: 2, nodes: [schedule], edges: [] });
+    await expect(response.json()).resolves.toMatchObject({ success: true, pipelineId: PIPELINE_ID, version: 2, nodes: [schedule], edges: [] });
   });
 
   it('refuses to save a single-schedule pipeline', async () => {
@@ -374,14 +375,14 @@ describe('persona pipeline routes', () => {
     if (approval === undefined) throw new Error('missing approval');
     delete approval.config.maxLoops;
     const { rpc } = setup({
-      rpc: () => ({ data: [{ version: 4 }], error: null }),
+      rpc: () => ({ data: [{ pipeline_id: PIPELINE_ID, version: 4 }], error: null }),
     });
     const response = await PUT(jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, nodes: graph.nodes, edges: graph.edges }));
     expect(response.status).toBe(200);
     expect(applyRateLimit).toHaveBeenCalledWith(expect.any(Request), RATE_LIMITS.pipelineWrite, USER_ID);
     const args = rpc.mock.calls[0]?.[1] as { p_nodes: Array<{ id: string; config: { maxLoops?: number } }> };
     expect(args.p_nodes.find((node) => node.id === 'approve-cut')?.config.maxLoops).toBe(3);
-    await expect(response.json()).resolves.toMatchObject({ success: true, version: 4 });
+    await expect(response.json()).resolves.toMatchObject({ success: true, pipelineId: PIPELINE_ID, version: 4 });
   });
 
   it('claims the next item and returns nothing when the node is empty', async () => {

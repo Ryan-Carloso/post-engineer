@@ -88,6 +88,7 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
       key={personaId}
       initial={query.data.value.graph}
       version={query.data.value.version}
+      pipelineId={query.data.value.pipelineId}
       counts={query.data.value.counts}
       personaId={personaId}
       personaName={personaName}
@@ -108,6 +109,7 @@ export function PersonaPipelineEditor({ personaId }: { personaId: string | null 
 function PipelineForm({
   initial,
   version,
+  pipelineId,
   counts,
   personaId,
   personaName,
@@ -119,6 +121,7 @@ function PipelineForm({
 }: {
   initial: PersonaPipelineGraph;
   version: number | null;
+  pipelineId: string | null;
   counts: Record<string, { ready: number; claimed: number }>;
   personaId: string;
   personaName: string | undefined;
@@ -157,6 +160,7 @@ function PipelineForm({
   const flowNodes = buildPipelineFlowNodes({
     graph,
     personaId,
+    pipelineId,
     counts,
     gateItems,
     selectedId,

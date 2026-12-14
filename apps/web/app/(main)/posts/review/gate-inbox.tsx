@@ -126,7 +126,7 @@ function GateBody({
         onDecide={onDecide}
         busy={busy}
       />
-      <GateQueue items={gate.data} fallbackLabel={personaFallback} />
+      <GateQueue items={gate.data} />
     </div>
   );
 }

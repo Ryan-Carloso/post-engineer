@@ -65,6 +65,7 @@ function countsByNode(rows: unknown): Record<string, NodeQueueCounts> {
 }
 
 interface StoredPipeline {
+  id: unknown;
   version: unknown;
   nodes: unknown;
   edges: unknown;
@@ -73,7 +74,7 @@ interface StoredPipeline {
   is_default: unknown;
 }
 
-const PIPELINE_COLUMNS = 'version, nodes, edges, slug, name, is_default';
+const PIPELINE_COLUMNS = 'id, version, nodes, edges, slug, name, is_default';
 
 function pipelineQuery(caller: PipelineCaller, personaId: string) {
   return createSupabaseServiceClient()
@@ -111,7 +112,7 @@ async function loadStoredPipeline(
   return (fallback.data as StoredPipeline | null) ?? null;
 }
 
-function storedGraph(row: StoredPipeline, route: string): { version: number; graph: PersonaPipelineGraph } | NextResponse {
+function storedGraph(row: StoredPipeline, route: string): { version: number; graph: PersonaPipelineGraph; pipelineId: string | null } | NextResponse {
   const parsed = parsePersonaPipelineGraph({ nodes: row.nodes, edges: row.edges }, true);
   if (!parsed.ok || typeof row.version !== 'number') {
     return apiErrorResponse(500, 'The stored pipeline graph is invalid.', {
@@ -120,7 +121,7 @@ function storedGraph(row: StoredPipeline, route: string): { version: number; gra
       cause: parsed.ok ? undefined : new Error(parsed.error),
     });
   }
-  return { version: row.version, graph: parsed.value };
+  return { version: row.version, graph: parsed.value, pipelineId: typeof row.id === 'string' ? row.id : null };
 }
 
 export async function readPipeline(
@@ -153,6 +154,7 @@ export async function readPipeline(
   const graph = loaded?.graph ?? defaultPersonaPipelineGraph();
   return NextResponse.json({
     success: true,
+    pipelineId: loaded?.pipelineId ?? null,
     pipeline: typeof stored?.slug === 'string' ? stored.slug : target.slug ?? PIPELINE_DEFAULT_SLUG,
     name: typeof stored?.name === 'string' ? stored.name : target.name ?? 'Pipeline',
     isDefault: typeof stored?.is_default === 'boolean' ? stored.is_default : target.isDefault ?? true,
@@ -189,6 +191,7 @@ export async function savePipeline(
   }
   return NextResponse.json({
     success: true,
+    pipelineId: typeof row.pipeline_id === 'string' ? row.pipeline_id : null,
     pipeline: typeof row.slug === 'string' ? row.slug : target.slug ?? PIPELINE_DEFAULT_SLUG,
     name: typeof row.name === 'string' ? row.name : target.name ?? 'Pipeline',
     isDefault: typeof row.is_default === 'boolean' ? row.is_default : target.isDefault ?? false,
