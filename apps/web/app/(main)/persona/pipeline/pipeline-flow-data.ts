@@ -137,14 +137,14 @@ function usedSides(graph: PersonaPipelineGraph): Map<string, { source: Set<strin
   return sides;
 }
 
-function sourceSideFor(handle: string): string {
+function sourceSideFor(handle: string | undefined): string {
   if (handle === 'bottom') return 'bottom';
   if (handle === 'top') return 'top';
   if (handle === 'left') return 'left';
   return 'right';
 }
 
-function targetSideFor(handle: string): string {
+function targetSideFor(handle: string | undefined): string {
   if (handle === 'top') return 'top';
   if (handle === 'bottom') return 'bottom';
   if (handle === 'right') return 'right';
