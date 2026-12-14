@@ -25,10 +25,17 @@ describe('publish code sync (scheduler ↔ upload route)', () => {
   });
 
   it('maps every retryable upload status to a transient failure the scheduler retries', () => {
+    expect(TRANSIENT_HTTP_STATUSES.has(429)).toBe(false);
     for (const status of TRANSIENT_HTTP_STATUSES) {
       const classified = classifyUploadAccountError({ status });
       expect(classified.errorCode).toBe('transient');
       expect(classifyFailure(classified.errorCode)).toEqual({ code: 'transient', requiresUser: false });
     }
+  });
+
+  it('maps HTTP 429 to an upload limit the scheduler retries later', () => {
+    const classified = classifyUploadAccountError({ status: 429 });
+    expect(classified.errorCode).toBe('upload_limit');
+    expect(classifyFailure(classified.errorCode)).toEqual({ code: 'upload_limit', requiresUser: false });
   });
 });

@@ -24,7 +24,7 @@ export function PublishAccountNotices({
 }
 
 function noticeText(
-  t: (key: 'posts.userNoticeEmail' | 'posts.userNoticeReconnect', vars: { provider: string }) => string,
+  t: (key: 'posts.userNoticeEmail' | 'posts.userNoticeReconnect' | 'posts.userNoticeUnknown', vars: { provider: string }) => string,
   notice: PublishUserNotice,
 ): string {
   const provider = providerLabel(notice.provider);
@@ -32,5 +32,6 @@ function noticeText(
   if (notice.code === 'token_expired' || notice.code === 'token_missing' || notice.code === 'disconnected') {
     return t('posts.userNoticeReconnect', { provider });
   }
+  if (notice.code === 'publish_unknown') return t('posts.userNoticeUnknown', { provider });
   return notice.notice;
 }

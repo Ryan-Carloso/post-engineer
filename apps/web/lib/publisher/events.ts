@@ -41,11 +41,24 @@ export function publishTrackingContext(slot: PublishSlot): Record<string, unknow
 }
 
 export function providerFailedProperties(slot: PublishSlot, failure: ProviderFailure): Record<string, unknown> {
-  return {
+  const properties: Record<string, unknown> = {
     ...publishTrackingContext(slot),
     provider: failure.provider === '' ? 'unknown' : failure.provider,
     status_code: failure.status,
-    reason: nonEmptyErrorReason(failure.message, 'Error', 200),
+    reason: failure.code !== undefined && failure.code !== '' ? failure.code : 'Error',
+  };
+  if (failure.code !== undefined && failure.code !== '') properties.error_code = failure.code;
+  return properties;
+}
+
+export function classifiedFailureFields(
+  outcomes: readonly { status: string; code: string | null; provider: string }[],
+): Record<string, unknown> {
+  const first = outcomes.find((outcome) => outcome.status === 'failed' || outcome.status === 'retrying');
+  if (first === undefined) return {};
+  return {
+    error_code: first.code === null || first.code === '' ? 'transient' : first.code,
+    failed_provider: first.provider === '' ? 'unknown' : first.provider,
   };
 }
 
@@ -65,9 +78,8 @@ export function partialFailureProperties(
   slot: PublishSlot,
   failedProviders: string[],
   publishedProviders: string[],
-  firstError: string,
 ): Record<string, unknown> {
-  const why = firstError !== '' ? firstError : failedProviders.join(',') || 'partial_failure';
+  const why = failedProviders.join(',') || 'partial_failure';
   return {
     ...publishTrackingContext(slot),
     failed_providers: failedProviders,

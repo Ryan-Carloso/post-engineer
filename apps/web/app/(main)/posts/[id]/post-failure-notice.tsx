@@ -13,7 +13,8 @@ import { resolveMediaContentType } from '@/lib/post-composer/compose';
 import { uploadMediaFile } from '@/lib/post-composer/request';
 import { useI18n } from '@/lib/i18n/provider';
 import { FAILED_MEDIA_RETENTION_DAYS } from '@/lib/publisher/media-retention';
-import type { PublishUserNotice } from '@/lib/publish-user-notice';
+import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
+import { providerLabel, type PublishProviderFailure, type PublishUserNotice } from '@/lib/publish-user-notice';
 import { NEW_POST_HREF } from '../day-section';
 import { PublishAccountNotices } from '../publish-user-notice';
 
@@ -108,30 +109,93 @@ function failureHeadline(
   return 'posts.retryPartial';
 }
 
+function failureCopy(
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept', vars?: Record<string, string | number>) => string,
+  failure: PublishProviderFailure,
+): string {
+  const provider = providerLabel(failure.provider);
+  if (failure.code === 'published_late') return t('posts.publishedLate', { provider });
+  if (failure.code === 'upload_limit') {
+    const finished = failure.status !== 'retrying';
+    return t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider });
+  }
+  if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
+  if (failure.code === 'retries_exhausted') return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
+  if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
+  if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
+  if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
+  return t('posts.failureUnknown', { provider });
+}
+
+function visibleFailures(
+  failures: readonly PublishProviderFailure[] | undefined,
+  notices: readonly PublishUserNotice[] | undefined,
+): PublishProviderFailure[] {
+  const seen = new Set<string>();
+  if (notices !== undefined) {
+    for (const notice of notices) seen.add(`${notice.provider}:${notice.accountId}:${notice.code}`);
+  }
+  if (failures === undefined) return [];
+  return failures.filter(
+    (failure) => failure.code !== 'published_late' && !seen.has(`${failure.provider}:${failure.accountId}:${failure.code}`),
+  );
+}
+
 export function PostFailureNotice({
   slotId,
   status,
   error,
   retry,
   userNotices,
+  providerFailures,
 }: {
   slotId: string;
   status: string;
   error?: string | null;
   retry: SlotRetry;
   userNotices?: readonly PublishUserNotice[];
+  providerFailures?: readonly PublishProviderFailure[];
 }) {
   const { t } = useI18n();
   const retryMutation = useRetrySlotMutation();
   const failed = status === 'failed';
   const expired = status === 'expired';
   const partial = status === 'published' && retry !== null;
-  const hasError = typeof error === 'string' && error.length > 0;
   const canEdit = failed || expired;
   const headline = failureHeadline(status);
+  const failures = visibleFailures(providerFailures, userNotices);
+  const late = providerFailures === undefined ? [] : providerFailures.filter((failure) => failure.code === 'published_late');
+  const allFailures = providerFailures === undefined ? [] : providerFailures;
+  const detailLines = allFailures.flatMap((failure) =>
+    failure.detail === undefined || failure.detail === '' ? [] : [failure.detail],
+  );
+  const detailText = [typeof error === 'string' && error.length > 0 ? error : '', ...detailLines]
+    .filter((line) => line !== '')
+    .join('\n\n');
+  const hasError = detailText !== '';
 
   return (
     <>
+      {late.map((failure) => (
+        <p
+          key={`${failure.provider}:${failure.accountId}:published_late`}
+          className="mt-4 text-sm text-ink-soft"
+          role="status"
+          data-testid="published-late"
+        >
+          {failureCopy(t, failure)}
+        </p>
+      ))}
+      {failures.map((failure) => (
+        <p
+          key={`${failure.provider}:${failure.accountId}:${failure.code}`}
+          className="mt-2 text-sm text-destructive"
+          role="alert"
+          data-testid="provider-failure"
+        >
+          {failureCopy(t, failure)}
+        </p>
+      ))}
       {(failed || expired || partial) && (
         <div
           data-post-failure
@@ -148,7 +212,7 @@ export function PostFailureNotice({
                 {t('posts.cardDetails')}
               </summary>
               <p className="mt-2 font-mono text-xs leading-relaxed wrap-break-word whitespace-pre-wrap text-ink-soft">
-                {error}
+                {detailText}
               </p>
             </details>
           )}

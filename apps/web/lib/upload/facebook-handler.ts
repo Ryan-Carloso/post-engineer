@@ -26,7 +26,7 @@ export interface FacebookUploadResponse {
 }
 
 function rejected(error: string): FacebookUploadResponse {
-  return { success: false, results: [accountFailure('', error, 'publish_rejected')] };
+  return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
 interface FacebookScheduleInput {

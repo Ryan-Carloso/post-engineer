@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, ThreadsError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, RumbleError, ThreadsError, ValidationError } from '@/lib/errors';
+import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
 function httpError(message: string, status: number): Error {
@@ -17,8 +18,22 @@ describe('classifyUploadAccountError', () => {
 
   it('maps other typed Bluesky codes', () => {
     expect(classifyUploadAccountError(new BlueskyError('invalid_credentials', 'bad app password')).errorCode).toBe('token_expired');
-    expect(classifyUploadAccountError(new BlueskyError('rate_limited', 'slow down')).errorCode).toBe('transient');
+    expect(classifyUploadAccountError(new BlueskyError('rate_limited', 'slow down')).errorCode).toBe('upload_limit');
     expect(classifyUploadAccountError(new BlueskyError('post_failed', 'boom')).errorCode).toBe('transient');
+  });
+
+  it('maps a dead 3Speak posting key to token_expired', () => {
+    expect(classifyUploadAccountError(new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.')).errorCode).toBe('token_expired');
+    expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');
+  });
+
+  it('maps local validation to content_rejected and a dead Rumble token to token_expired', () => {
+    expect(classifyUploadAccountError(new ValidationError('No video file was sent')).errorCode).toBe('content_rejected');
+    expect(classifyUploadAccountError(new ValidationError('FILE_TOO_LARGE')).errorCode).toBe('content_rejected');
+    expect(
+      classifyUploadAccountError(new RumbleError('invalid_token', 'RUMBLE_PUBLISH_FAILED: invalid access token', 200)).errorCode,
+    ).toBe('token_expired');
+    expect(classifyUploadAccountError(new RumbleError('upload_failed', 'Rumble upload failed', 503)).errorCode).toBe('transient');
   });
 
   it('maps a removed account and auth errors to user codes', () => {
@@ -39,13 +54,21 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new FacebookError('no permission', 403, 100)).errorCode).toBe('publish_rejected');
   });
 
-  it('classifies by HTTP status, never by the message text', () => {
+  it('uses the HTTP status, and a known provider reason in the message when one is there', () => {
     expect(classifyUploadAccountError(httpError('Media ID not found', 400)).errorCode).toBe('publish_rejected');
     expect(classifyUploadAccountError(httpError('credential service unavailable', 503)).errorCode).toBe('transient');
-    expect(classifyUploadAccountError(httpError('upload URL expired', 429)).errorCode).toBe('transient');
+    expect(classifyUploadAccountError(httpError('upload URL expired', 429)).errorCode).toBe('upload_limit');
     expect(classifyUploadAccountError(httpError('Unauthorized', 401)).errorCode).toBe('token_expired');
     expect(classifyUploadAccountError(httpError('Forbidden', 403)).errorCode).toBe('publish_rejected');
     expect(classifyUploadAccountError(httpError('odd', 302)).errorCode).toBe('transient');
+    expect(
+      classifyUploadAccountError(
+        httpError(
+          'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)',
+          400,
+        ),
+      ).errorCode,
+    ).toBe('upload_limit');
   });
 
   it('treats a network error or unknown throw as transient', () => {
@@ -61,6 +84,7 @@ describe('classifyUploadAccountError', () => {
       error: 'Bluesky credential not found',
       errorCode: 'token_missing',
     });
-    expect(accountFailure('', 'Caption is required', 'publish_rejected').errorCode).toBe('publish_rejected');
+    expect(accountFailure('', 'Caption is required', 'publish_rejected').errorCode).toBe('content_rejected');
+    expect(accountFailure('', 'bad media', 'publish_rejected').errorCode).toBe('publish_rejected');
   });
 });

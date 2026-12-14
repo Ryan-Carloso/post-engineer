@@ -5,6 +5,7 @@ export const SLOT_FAILED = 'failed';
 
 export const MAX_PUBLISH_ATTEMPTS = 3;
 export const PUBLISH_RETRY_DELAY_SECONDS = [30, 120, 600] as const;
+export const UPLOAD_LIMIT_RETRY_DELAY_SECONDS = [6 * 60 * 60, 19 * 60 * 60] as const;
 export const PUBLISH_IN_PROGRESS_DELAYS_SECONDS = [60, 120, 240, 480, 960] as const;
 export const ATTEMPT_LEASE_SECONDS = 30 * 60;
 export const BINDING_RETRY_DELAY_SECONDS = 60;

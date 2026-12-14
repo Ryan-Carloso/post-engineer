@@ -639,7 +639,7 @@ describe('slot tools', () => {
         ...FULL_SLOT_DETAIL.slot,
         status: 'publishing',
         userNotices: [{ provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: true, notice }],
-        providerFailures: [{ provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: false, notice }],
+        providerFailures: [{ provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', status: 'failed', requiresUser: false, notice }],
       },
     });
 
@@ -647,6 +647,38 @@ describe('slot tools', () => {
     expect(text).toContain(notice);
     expect(text).toContain('Do not retry');
     expect(text).toContain('Only the user can fix this account');
+  });
+
+  it('handleGetSlot names an untitled slot when the title is missing', async () => {
+    const { handleGetSlot } = await import('../tools.js');
+    vi.mocked(mockClient.getSlot).mockResolvedValue({
+      ...FULL_SLOT_DETAIL,
+      slot: { ...FULL_SLOT_DETAIL.slot, title: null },
+    });
+
+    const text = textOf(await handleGetSlot(mockClient, { postId: 'slot-1' }));
+    expect(text).toContain('(untitled)');
+  });
+
+  it('handleGetSlot quotes a provider failure that is not an account reconnect', async () => {
+    const { handleGetSlot } = await import('../tools.js');
+    const notice = 'YouTube did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.';
+    vi.mocked(mockClient.getSlot).mockResolvedValue({
+      ...FULL_SLOT_DETAIL,
+      slot: {
+        ...FULL_SLOT_DETAIL.slot,
+        status: 'failed',
+        error: 'publish failed after 3 attempts: all providers failed: youtube: uploadLimitExceeded',
+        userNotices: [],
+        providerFailures: [{ provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'failed', requiresUser: false, notice }],
+      },
+    });
+
+    const text = textOf(await handleGetSlot(mockClient, { postId: 'slot-1' }));
+    expect(text).toContain(notice);
+    expect(text).toContain('"code":"upload_limit"');
+    expect(text).toContain('uploadLimitExceeded');
+    expect(text).not.toContain('Do not retry');
   });
 
   it('handleGetSlot surfaces API errors with the structured contract', async () => {

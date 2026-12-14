@@ -70,23 +70,23 @@ export async function handleBlueskyUpload(
   const dids = getAccountIdsFromFormData(formData, 'did');
   const firstComment = readFirstCommentField(formData);
   if (!firstComment.ok) {
-    return { success: false, results: [accountFailure('', firstComment.error, 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', firstComment.error, 'content_rejected')] };
   }
   const captionRaw = formData.get('caption');
   const rawFile = formData.get('video');
 
   if (dids.length === 0) {
-    return { success: false, results: [accountFailure('', 'At least one Bluesky did is required', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'At least one Bluesky did is required', 'content_rejected')] };
   }
   if (typeof captionRaw !== 'string' || captionRaw.trim() === '') {
-    return { success: false, results: [accountFailure('', 'Caption is required', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'Caption is required', 'content_rejected')] };
   }
   if (!(rawFile instanceof File)) {
-    return { success: false, results: [accountFailure('', 'A video or image file is required', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'A video or image file is required', 'content_rejected')] };
   }
 
   if (rawFile.size > BLUESKY_VIDEO_MAX_BYTES) {
-    return { success: false, results: [accountFailure('', 'Bluesky video limit is 100MB.', 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', 'Bluesky video limit is 100MB.', 'content_rejected')] };
   }
 
   const buffer = Buffer.from(await rawFile.arrayBuffer());
@@ -95,7 +95,7 @@ export async function handleBlueskyUpload(
   if (image !== null && image.buffer.length > BLUESKY_IMAGE_MAX_BYTES) {
     return {
       success: false,
-      results: [accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'publish_rejected')],
+      results: [accountFailure('', 'Image exceeds the Bluesky 1 MB limit', 'content_rejected')],
     };
   }
   const validation = image !== null ? { ok: true as const } : validateVideoForBluesky({
@@ -104,7 +104,7 @@ export async function handleBlueskyUpload(
     mimeType: rawFile.type || 'video/mp4',
   });
   if (!validation.ok) {
-    return { success: false, results: [accountFailure('', validation.reason, 'publish_rejected')] };
+    return { success: false, results: [accountFailure('', validation.reason, 'content_rejected')] };
   }
 
   const caption = truncateBlueskyCaption(captionRaw.trim());

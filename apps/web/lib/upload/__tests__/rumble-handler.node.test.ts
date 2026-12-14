@@ -83,7 +83,7 @@ describe('handleRumbleUpload', () => {
     const result = await handleRumbleUpload(formData(overrides), 'user-1');
     expect(result.success).toBe(false);
     expect(result.results[0].error).toContain(message);
-    expect(result.results[0].errorCode).toBe('publish_rejected');
+    expect(result.results[0].errorCode).toBe('content_rejected');
     expect(uploadRumbleVideo).not.toHaveBeenCalled();
   });
 

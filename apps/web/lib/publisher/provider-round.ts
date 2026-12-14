@@ -1,6 +1,3 @@
-import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
-import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
-import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
@@ -35,6 +32,7 @@ import {
 } from '@/lib/publisher/outcomes';
 import { PublishPlanError, buildProviderPlan, type ProviderPlan } from '@/lib/publisher/plan';
 import { callProvider, deadlineExpired, type CallDeadlineExpired } from '@/lib/publisher/provider-call';
+import { publishedLateNotice } from '@/lib/publish-user-notice';
 import { diagnosticOf, errorMessageOf } from '@/lib/publisher/scrub-error';
 import type { ResolvedThumbnail } from '@/lib/publisher/thumbnail';
 import { attemptsOf, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
@@ -46,10 +44,11 @@ import type {
   PublishWait,
   SlotMedia,
 } from '@/lib/publisher/publish-accounts';
-import { parsePendingRemote, PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import { accountIdsFor, addOutcomeWarning, buildForm, processingRemote } from '@/lib/publisher/provider-round-form';
+export { providerOrder, URL_INGEST_PROVIDERS } from '@/lib/publisher/provider-round-form';
 import type { PendingUpload } from '@/lib/upload/resumable/hop';
 
-export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
 
 
 interface StartAttemptsInput {
@@ -88,6 +87,7 @@ interface TargetContext {
   native: NativeUploadTarget | undefined;
   now: Date;
   deadlineCut: boolean;
+  publishedLate: boolean;
   firstComment: string | null;
   privacy: string | null;
   slot: PublishSlot;
@@ -111,6 +111,10 @@ function completeTarget(
     if (outcome.native?.status === 'scheduled') {
       context.track?.('video_native_scheduled', nativeHandoffProperties(context.slot, outcome));
     }
+  }
+  if (context.publishedLate && outcome.status === 'published') {
+    addOutcomeWarning(outcome, 'published_late');
+    outcome.notice = publishedLateNotice(outcome.provider);
   }
   if (context.provider === 'youtube' && context.thumbnailUnavailable) addOutcomeWarning(outcome, 'THUMBNAIL_FAILED');
 }
@@ -165,6 +169,7 @@ function settleResponse(
   now: Date,
   native: NativeUploadTarget | undefined,
   deadlineCut: boolean,
+  publishedLate: boolean,
   round: Pick<ProviderRound, 'slot' | 'track'>,
 ): void {
   const targets = targetsFromResults(startedIds, response.results);
@@ -177,6 +182,7 @@ function settleResponse(
     now,
     parked,
     deadlineCut,
+    publishedLate,
     firstComment: round.slot.firstComment,
     privacy: round.slot.youtubePrivacy ?? null,
     slot: round.slot,
@@ -191,50 +197,6 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
   if (prior.dayRetryUsed === true) outcome.dayRetryUsed = true;
-}
-
-export function providerOrder(providers: string[], budgeted: boolean): string[] {
-  if (!budgeted) return providers;
-  const long = (provider: string): boolean => (RESUMABLE_UPLOAD_PROVIDERS as readonly string[]).includes(provider);
-  return [...providers.filter((p) => !long(p)), ...providers.filter(long)];
-}
-
-function accountIdsFor(provider: string, slot: PublishSlot): string[] {
-  const ids = isSocialProvider(provider) ? slot.schedule.accountIds[provider] : [];
-  return ids.length > 0 ? ids : [''];
-}
-
-function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
-  const form = new FormData();
-  for (const [name, value] of plan.fields) form.append(name, value);
-  appendFirstComment(form, plan.provider, firstComment);
-  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
-    form.append('storedMediaPath', media.storageRef.path);
-    form.append('storedMediaBucket', media.storageRef.bucket);
-    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
-  } else {
-    if (media.bytes === null) {
-      throw new Error(`media bytes are required to publish to ${plan.provider}`);
-    }
-    const fileField = plan.provider === 'instagram' ? 'file' : 'video';
-    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
-  }
-  if (plan.provider === 'youtube' && thumbnail !== null) {
-    if (thumbnail.bytes === null) {
-      throw new Error('thumbnail bytes are required to publish to youtube');
-    }
-    form.append(THUMBNAIL_FIELD, new File([thumbnail.bytes], thumbnail.name, { type: thumbnail.contentType }));
-  }
-  return form;
-}
-
-function processingRemote(source: Record<string, unknown>): ReturnType<typeof parsePendingRemote> {
-  return source.errorCode === PUBLISH_PROCESSING_CODE ? parsePendingRemote(source.pendingRemote) : null;
-}
-
-function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
-  const warnings = outcome.warnings === undefined ? [] : outcome.warnings;
-  if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
 interface PendingQuery {
@@ -254,6 +216,9 @@ function pendingAccounts(query: PendingQuery): string[] {
     if (isTerminal(prior)) return false;
     if (prior !== undefined && isScheduledNative(prior)) return false;
     if (query.nativePlan !== null) return isDue(prior, query.now);
+    if (query.provider === 'youtube' && prior !== undefined && prior.status === 'retrying' && isDue(prior, query.now)) {
+      return true;
+    }
     if (!alarmDue(query.slot, query.now)) return false;
     return isDue(prior, query.now);
   });
@@ -266,6 +231,28 @@ function nativeTargetFor(slot: PublishSlot, nativePlan: NativePlan | null): Nati
     network: nativePlan.network,
     publishAt: nativePlan.publishAt,
     slotAt: slotAt === null ? null : slotAt.toISOString(),
+  };
+}
+
+function youtubeVideo(slot: PublishSlot): boolean {
+  return slot.mediaKind === 'upload' || slot.mediaKind === 'video';
+}
+
+function youtubeRetrySchedule(
+  slot: PublishSlot,
+  started: AccountOutcome[],
+  now: Date,
+  nativePlan: NativePlan | null,
+): { target: NativeUploadTarget | undefined; publishedLate: boolean } {
+  const retry = started.some((item) => attemptsOf(item) > 1);
+  const slotAt = slotAtOf(slot);
+  if (!retry || slotAt === null || !youtubeVideo(slot)) {
+    return { target: nativeTargetFor(slot, nativePlan), publishedLate: false };
+  }
+  if (slotAt.getTime() <= now.getTime()) return { target: undefined, publishedLate: true };
+  return {
+    target: { network: 'youtube', publishAt: slotAt, slotAt: slotAt.toISOString() },
+    publishedLate: false,
   };
 }
 
@@ -377,7 +364,7 @@ async function noteCallFailure(
   }
   const message = errorMessageOf(error);
   for (const outcome of started) failOutcome(outcome, message, null, round.clock());
-  round.result.providerFailures.push({ provider, status: null, message });
+  round.result.providerFailures.push({ provider, status: null, message: '', code: started[0]?.code ?? 'transient' });
   round.noteError(message);
   logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
   await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
@@ -411,7 +398,10 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
   if (plan === null) return;
 
   const form = buildForm(plan, media, slot.firstComment, round.thumbnail.media);
-  const nativeTarget = nativeTargetFor(slot, nativePlan);
+  const schedule = provider === 'youtube'
+    ? youtubeRetrySchedule(slot, started, clock(), nativePlan)
+    : { target: nativeTargetFor(slot, nativePlan), publishedLate: false };
+  const nativeTarget = schedule.target;
   if (nativeTarget !== undefined) form.append('publishAt', nativeTarget.publishAt.toISOString());
   let publishResult: PublishContentResult | CallDeadlineExpired;
   try {
@@ -433,7 +423,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
 
   if (!publishResult.ok) {
     for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
-    round.result.providerFailures.push({ provider, status: publishResult.status, message: publishResult.error });
+    round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
     round.noteError(publishResult.error);
     logger.warn('[publisher] provider publish rejected', {
       slotId: slot.id,
@@ -451,12 +441,27 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       clock(),
       nativeTarget,
       round.wait !== undefined && round.wait.signal.aborted,
+      schedule.publishedLate,
       round,
     );
+    noteSettledFailures(round, provider, started);
     rememberLedgerClaims(started, publishResult.ledgerClaims);
   }
   await round.persistOutcomes(slot.outcomes, { publish_attempts: maxAttemptsOf(slot.outcomes) });
   await renewParkedClaims(started, round.renewLedger, clock());
+}
+
+const PARKED_CODES = new Set(['publish_in_progress', 'upload_pending', PUBLISH_PROCESSING_CODE]);
+
+function noteSettledFailures(round: ProviderRound, provider: string, started: AccountOutcome[]): void {
+  for (const outcome of started) {
+    if (outcome.status !== 'failed' && outcome.status !== 'retrying') continue;
+    const code = outcome.code;
+    if (code === null || code === '' || PARKED_CODES.has(code)) continue;
+    const message = outcome.error;
+    if (message === null || message === '') continue;
+    round.result.providerFailures.push({ provider, status: null, message: '', code });
+  }
 }
 
 export function maxAttemptsOf(outcomes: AccountOutcome[]): number {

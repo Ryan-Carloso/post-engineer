@@ -29,7 +29,7 @@ export interface TelegramUploadResponse {
 }
 
 function rejected(error: string): TelegramUploadResponse {
-  return { success: false, results: [accountFailure('', error, 'publish_rejected')] };
+  return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
 type MediaKind = 'video' | 'photo' | 'audio';
