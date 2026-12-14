@@ -204,6 +204,19 @@ function PersonaKitHeader({
   );
 }
 
+function stepLinkClass(inline: boolean, active: boolean): string {
+  if (inline && active) {
+    return 'flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0b1220] shadow-sm';
+  }
+  if (inline) {
+    return 'flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] text-muted-text hover:bg-muted hover:text-ink';
+  }
+  if (active) {
+    return 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm';
+  }
+  return 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm';
+}
+
 function PersonaKitSteps({ personaId, step, progress, inline = false }: { personaId: string; step: PersonaKitStep; progress: KitProgress; inline?: boolean }) {
   const { t } = useI18n();
   return (
@@ -221,15 +234,7 @@ function PersonaKitSteps({ personaId, step, progress, inline = false }: { person
                 aria-current={active ? 'step' : undefined}
                 data-testid={`persona-kit-step-${item}`}
                 data-state={progress[item]}
-                className={
-                  inline
-                    ? active
-                      ? 'flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0b1220] shadow-sm'
-                      : 'flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] text-muted-text hover:bg-muted hover:text-ink'
-                    : active
-                      ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
-                      : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
-                }
+                className={stepLinkClass(inline, active)}
               >
                 <span aria-hidden="true" className="text-xs tabular-nums opacity-70">{index + 1}</span>
                 <span className="truncate">{t(STEP_LABEL_KEYS[item])}</span>

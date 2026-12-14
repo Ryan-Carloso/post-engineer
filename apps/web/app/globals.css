@@ -261,9 +261,6 @@ html {
   color-scheme: dark;
 }
 
-/* Pipeline step: one black background for the whole shell (sidebar, persona
-   header, tabs, page). Scoped CSS vars flip every token-based surface/text
-   inside the shell without touching the theme of other routes. */
 [data-app-shell="pipeline"] {
   color-scheme: dark;
   --background: #070914;

@@ -18,7 +18,10 @@ const templates: Partial<Record<TranslationKey, string>> = {
 function t(key: TranslationKey, vars?: Record<string, string | number>): string {
   const template = templates[key];
   if (template === undefined) return key;
-  return template.replace(/\{(\w+)\}/g, (_match, name: string) => String(vars?.[name] ?? ''));
+  return template.replace(/\{(\w+)\}/g, (_match, name: string) => {
+    const value = vars?.[name];
+    return value === undefined ? '' : String(value);
+  });
 }
 
 function gateItem(overrides: Partial<PipelineGateItem>): PipelineGateItem {

@@ -178,7 +178,7 @@ function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate
 function NodeFooter({ data }: { data: PipelineFlowData }) {
   return (
     <div className="flex items-center justify-between gap-2 border-t border-[#1a2438] px-4 py-2">
-      <span className="min-w-0 truncate text-xs text-[#a5b3c9]">{data.routineLabel ?? ''}</span>
+      <span className="min-w-0 truncate text-xs text-[#a5b3c9]">{data.routineLabel}</span>
       <div className="flex shrink-0 items-center gap-1.5 text-xs">
         {data.claimed > 0 ? (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
@@ -195,6 +195,46 @@ function NodeUnderButtons({ id, data }: { id: string; data: PipelineFlowData }) 
     <>
       {data.onAddBefore ? <AddStepButton id={id} side="before" label={`${data.addBeforeLabel}: ${data.title}`} onPick={data.onAddBefore} /> : null}
       {data.onAddAfter ? <AddStepButton id={id} side="after" label={`${data.addAfterLabel}: ${data.title}`} onPick={data.onAddAfter} /> : null}
+    </>
+  );
+}
+
+function TargetHandles({ data }: { data: PipelineFlowNode['data'] }) {
+  const color = PIPELINE_NODE_HEX[data.nodeType];
+  return (
+    <>
+      {data.targetSides === undefined || data.targetSides.includes('left') ? (
+        <Handle type="target" position={Position.Left} style={{ borderColor: color }} />
+      ) : null}
+      {data.targetSides?.includes('top') ? (
+        <Handle id="top" type="target" position={Position.Top} style={{ borderColor: color }} />
+      ) : null}
+      {data.targetSides?.includes('bottom') ? (
+        <Handle id="bottom" type="target" position={Position.Bottom} style={{ borderColor: color }} />
+      ) : null}
+      {data.targetSides?.includes('right') ? (
+        <Handle id="right" type="target" position={Position.Right} style={{ borderColor: color }} />
+      ) : null}
+    </>
+  );
+}
+
+function SourceHandles({ data }: { data: PipelineFlowNode['data'] }) {
+  const color = PIPELINE_NODE_HEX[data.nodeType];
+  return (
+    <>
+      {data.sourceSides === undefined || data.sourceSides.includes('right') ? (
+        <Handle type="source" position={Position.Right} style={{ borderColor: color }} />
+      ) : null}
+      {data.sourceSides?.includes('bottom') ? (
+        <Handle id="bottom" type="source" position={Position.Bottom} style={{ borderColor: color }} />
+      ) : null}
+      {data.sourceSides?.includes('top') ? (
+        <Handle id="top" type="source" position={Position.Top} style={{ borderColor: color }} />
+      ) : null}
+      {data.sourceSides?.includes('left') ? (
+        <Handle id="left" type="source" position={Position.Left} style={{ borderColor: color }} />
+      ) : null}
     </>
   );
 }
@@ -219,34 +259,12 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
         selected === true && 'ring-2 ring-accent [&_.nodrag]:opacity-100',
       )}
     >
-      {data.targetSides === undefined || data.targetSides.includes('left') ? (
-        <Handle type="target" position={Position.Left} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
-      {data.targetSides?.includes('top') ? (
-        <Handle id="top" type="target" position={Position.Top} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
-      {data.targetSides?.includes('bottom') ? (
-        <Handle id="bottom" type="target" position={Position.Bottom} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
-      {data.targetSides?.includes('right') ? (
-        <Handle id="right" type="target" position={Position.Right} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
+      <TargetHandles data={data} />
       <RemoveButton id={id} data={data} />
       {gate ? <GateHeader data={data} /> : <StepHeader id={id} data={data} />}
       <NodeBody id={id} data={data} gate={gate} />
       <NodeFooter data={data} />
-      {data.sourceSides === undefined || data.sourceSides.includes('right') ? (
-        <Handle type="source" position={Position.Right} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
-      {data.sourceSides?.includes('bottom') ? (
-        <Handle id="bottom" type="source" position={Position.Bottom} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
-      {data.sourceSides?.includes('top') ? (
-        <Handle id="top" type="source" position={Position.Top} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
-      {data.sourceSides?.includes('left') ? (
-        <Handle id="left" type="source" position={Position.Left} style={{ borderColor: PIPELINE_NODE_HEX[data.nodeType] }} />
-      ) : null}
+      <SourceHandles data={data} />
       {data.onResize === undefined ? null : (
         <NodeResizeControl
           className="nodrag opacity-0 transition-opacity group-hover:opacity-100"

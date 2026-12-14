@@ -131,14 +131,24 @@ function usedSides(graph: PersonaPipelineGraph): Map<string, { source: Set<strin
   };
   for (const edge of graph.edges) {
     const handles = routedHandles(byId.get(edge.source), byId.get(edge.target));
-    entry(edge.source).source.add(
-      handles.sourceHandle === 'bottom' ? 'bottom' : handles.sourceHandle === 'top' ? 'top' : handles.sourceHandle === 'left' ? 'left' : 'right',
-    );
-    entry(edge.target).target.add(
-      handles.targetHandle === 'top' ? 'top' : handles.targetHandle === 'bottom' ? 'bottom' : handles.targetHandle === 'right' ? 'right' : 'left',
-    );
+    entry(edge.source).source.add(sourceSideFor(handles.sourceHandle));
+    entry(edge.target).target.add(targetSideFor(handles.targetHandle));
   }
   return sides;
+}
+
+function sourceSideFor(handle: string): string {
+  if (handle === 'bottom') return 'bottom';
+  if (handle === 'top') return 'top';
+  if (handle === 'left') return 'left';
+  return 'right';
+}
+
+function targetSideFor(handle: string): string {
+  if (handle === 'top') return 'top';
+  if (handle === 'bottom') return 'bottom';
+  if (handle === 'right') return 'right';
+  return 'left';
 }
 
 function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: NodeLookups): PipelineFlowNode['data'] {
@@ -147,6 +157,7 @@ function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: No
   const scheduled = outgoing !== undefined
     && outgoing.some((target) => lookups.nodeById.get(target)?.type === 'schedule');
   const instructions = node.config.instructions?.trim();
+  const nodeSides = lookups.sides.get(node.id);
   return {
     removeLabel: t('personaPipeline.removeNode'),
     onRemove: context.pending ? undefined : () => context.onRemove(node.id),
@@ -165,8 +176,8 @@ function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: No
     routineLabel: routineLabel(node, t),
     width: node.size?.width,
     height: node.size?.height,
-    sourceSides: lookups.sides.get(node.id) === undefined ? undefined : [...lookups.sides.get(node.id)?.source ?? []],
-    targetSides: lookups.sides.get(node.id) === undefined ? undefined : [...lookups.sides.get(node.id)?.target ?? []],
+    sourceSides: nodeSides === undefined ? undefined : [...nodeSides.source],
+    targetSides: nodeSides === undefined ? undefined : [...nodeSides.target],
     onResize: context.onResize === undefined || context.pending
       ? undefined
       : (width: number, height: number) => context.onResize?.(node.id, { width, height }),

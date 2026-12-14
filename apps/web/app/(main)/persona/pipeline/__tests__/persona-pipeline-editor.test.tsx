@@ -24,7 +24,7 @@ vi.mock('@xyflow/react', () => ({
     onNodesChange?: (changes: Array<{ type: string; id: string; position: { x: number; y: number } }>) => void;
     children?: ReactNode;
   }) => {
-    capturedEdges.current = edges ?? [];
+    capturedEdges.current = edges === undefined ? [] : edges;
     return (
       <div data-testid="pipeline-flow">
         {nodes?.map((node) => (

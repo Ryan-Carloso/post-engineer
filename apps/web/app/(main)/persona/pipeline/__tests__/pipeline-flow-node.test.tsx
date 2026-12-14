@@ -8,7 +8,10 @@ import { PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from '../pipeline-node-meta'
 vi.mock('@/lib/i18n/provider', () => ({ useI18n: () => ({ locale: 'en', t: (key: string) => key }) }));
 
 vi.mock('@xyflow/react', () => ({
-  Handle: ({ type, position, id }: { type: string; position: string; id?: string }) => <span data-testid={`handle-${type}${id ? `-${id}` : ''}`} data-position={position} />,
+  Handle: ({ type, position, id }: { type: string; position: string; id?: string }) => {
+    const testId = 'handle-' + type + (id === undefined ? '' : '-' + id);
+    return <span data-testid={testId} data-position={position} />;
+  },
   Position: { Left: 'left', Right: 'right' },
   NodeResizeControl: () => null,
   BaseEdge: () => null,
