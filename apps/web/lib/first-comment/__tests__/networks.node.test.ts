@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { postBlueskyFirstComment } from '../bluesky';
-import { postFacebookFirstComment } from '../facebook';
 import { FirstCommentError } from '../http';
 import { postInstagramFirstComment } from '../instagram';
 import { postLinkedInFirstComment } from '../linkedin';
@@ -83,26 +82,6 @@ describe('postInstagramFirstComment', () => {
   it('fails when the answer has no comment id', async () => {
     fetchMock.mockResolvedValueOnce(reply(200, {}));
     await expect(postInstagramFirstComment({ accessToken: 't', mediaId: 'm', text: 'x' })).rejects.toThrow('missing id');
-  });
-});
-
-describe('postFacebookFirstComment', () => {
-  it('posts the message on the Page post with the Page token', async () => {
-    fetchMock.mockResolvedValueOnce(reply(200, { id: '111_222' }));
-    const id = await postFacebookFirstComment({ pageAccessToken: 'page-tok', postId: '111_222', text: 'Hello' });
-    expect(id).toBe('111_222');
-    const { url, init } = lastCall();
-    expect(url).toBe('https://graph.facebook.com/v23.0/111_222/comments');
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer page-tok');
-    expect(new URLSearchParams(String(init.body)).get('message')).toBe('Hello');
-  });
-
-  it('throws on a Graph error', async () => {
-    fetchMock.mockResolvedValueOnce(reply(403, { error: { message: '(#200) Requires pages_manage_engagement', code: 200 } }));
-    await expect(postFacebookFirstComment({ pageAccessToken: 't', postId: 'p', text: 'x' })).rejects.toMatchObject({
-      statusCode: 403,
-      providerCode: 200,
-    });
   });
 });
 
@@ -237,15 +216,6 @@ describe('every first comment carries the invocation deadline', () => {
     for (const signal of signals) expect(signal.aborted).toBe(true);
   });
 
-  it('Facebook', async () => {
-    fetchMock.mockResolvedValue(reply(200, { id: 'c1' }));
-    const call = new AbortController();
-    await postFacebookFirstComment({ pageAccessToken: 't', postId: 'p', text: 'x', signal: call.signal });
-    const signal = signalOf(0);
-    call.abort();
-    expect(signal.aborted).toBe(true);
-  });
-
   it('LinkedIn', async () => {
     fetchMock.mockResolvedValue(reply(200, { commentUrn: 'urn:li:comment:1' }));
     const call = new AbortController();
@@ -274,6 +244,6 @@ describe('every first comment carries the invocation deadline', () => {
 describe('transport failures', () => {
   it('describes a non-JSON error body by its status', async () => {
     fetchMock.mockResolvedValueOnce(new Response('<html>bad gateway</html>', { status: 502 }));
-    await expect(postFacebookFirstComment({ pageAccessToken: 't', postId: 'p', text: 'x' })).rejects.toThrow('status 502');
+    await expect(postInstagramFirstComment({ accessToken: 't', mediaId: 'm', text: 'x' })).rejects.toThrow('status 502');
   });
 });
