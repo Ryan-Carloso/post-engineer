@@ -93,7 +93,7 @@ describe('noticesFromOutcomes', () => {
       requiresUser: false,
     });
     expect(upload.providerFailures[0]?.notice).toContain('upload or rate limit');
-    expect(upload.providerFailures[0]?.notice).not.toContain('finished');
+    expect(upload.providerFailures[0]?.notice).toContain('Automatic retries are finished');
     expect(upload.providerFailures[0]?.detail).toContain('uploadLimitExceeded');
 
     const content = noticesFromOutcomes([
@@ -128,6 +128,63 @@ describe('noticesFromOutcomes', () => {
     const failures = presented.providerFailures as { notice: string }[];
     expect(failures[0]?.notice).toContain('upload or rate limit');
     expect(failures[0]?.notice).not.toContain('finished');
+  });
+
+  it('keys the upload-limit notice on the outcome status, not a stored waiting sentence', () => {
+    const waiting = 'YouTube did not publish because the account hit an upload or rate limit. This usually clears on its own.';
+    const failed = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'upload_limit', requiresUser: false, notice: waiting },
+    ]);
+    expect(failed.providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    const retrying = noticesFromOutcomes([
+      {
+        provider: 'youtube',
+        accountId: 'c1',
+        status: 'retrying',
+        code: 'upload_limit',
+        requiresUser: false,
+        notice: `${waiting} Automatic retries are finished; schedule the post again later.`,
+      },
+    ]);
+    expect(retrying.providerFailures[0]?.notice).not.toContain('finished');
+  });
+
+  it('scrubs secrets from the provider failure detail and the slot error', () => {
+    const presented = presentPublishRow({
+      id: 'slot-1',
+      status: 'failed',
+      error: 'failed token=sekrit123',
+      publish_outcomes: [
+        {
+          provider: 'youtube',
+          accountId: 'c1',
+          status: 'failed',
+          code: 'publish_rejected',
+          requiresUser: false,
+          notice: '',
+          error: 'HTTP 401 Bearer abc123 token=sekrit123 api_key=key456',
+        },
+      ],
+    });
+    const failures = presented.providerFailures as { detail?: string }[];
+    expect(failures[0]?.detail).not.toContain('abc123');
+    expect(failures[0]?.detail).not.toContain('sekrit123');
+    expect(failures[0]?.detail).not.toContain('key456');
+    expect(String(presented.error)).not.toContain('sekrit123');
+  });
+
+  it('lists one published-late note per account when a slot has several videos', () => {
+    const late = (video: string) => ({
+      provider: 'youtube',
+      accountId: 'c1',
+      video,
+      status: 'published',
+      warnings: ['published_late'],
+      notice: '',
+    });
+    const { providerFailures } = noticesFromOutcomes([late('v1.mp4'), late('v2.mp4')]);
+    expect(providerFailures).toHaveLength(1);
+    expect(providerFailures[0]).toMatchObject({ code: 'published_late', status: 'published' });
   });
 
   it('lists a spent retry without the user-action sentence', () => {

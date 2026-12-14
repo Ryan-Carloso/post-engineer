@@ -1,6 +1,6 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
-import { redactUploadSessionUrls } from '@/lib/scrub';
+import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { isUserAccountErrorCode, type UserAccountErrorCode } from '@/lib/upload/account-error-codes';
 
 type PublishUserNoticeCode = UserAccountErrorCode | TerminalUserActionCode;
@@ -56,10 +56,10 @@ export function publishedLateNotice(provider: string): string {
   );
 }
 
-export function providerFailureNotice(provider: string, code: string): string {
+export function providerFailureNotice(provider: string, code: string, exhausted = false): string {
   const label = providerLabel(provider);
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
-  if (code === 'upload_limit') return uploadLimitNotice(provider, false);
+  if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
   if (code === 'published_late') return publishedLateNotice(provider);
   if (code === 'content_rejected') {
     return (
@@ -70,9 +70,10 @@ export function providerFailureNotice(provider: string, code: string): string {
   return `${label} did not publish.`;
 }
 
-function failureNotice(provider: string, code: string, stored: string): string {
+function failureNotice(provider: string, code: string, stored: string, exhausted = false): string {
+  if (code === 'upload_limit') return providerFailureNotice(provider, code, exhausted);
   if (stored) return stored;
-  return providerFailureNotice(provider, code);
+  return providerFailureNotice(provider, code, exhausted);
 }
 
 function presentedRequiresUser(code: string, stored: unknown): boolean {
@@ -91,7 +92,7 @@ function publishedLateFailure(row: Record<string, unknown>): PublishProviderFail
     code: 'published_late',
     status: 'published',
     requiresUser: false,
-    notice: redactUploadSessionUrls(failureNotice(provider, 'published_late', textOf(row.notice))),
+    notice: scrubSecretValues(failureNotice(provider, 'published_late', textOf(row.notice))),
   };
 }
 
@@ -107,11 +108,11 @@ function presentedFailure(row: Record<string, unknown>): PresentedFailure | null
   const provider = textOf(row.provider);
   const accountId = textOf(row.accountId);
   const code = textOf(row.code);
-  const notice = redactUploadSessionUrls(failureNotice(provider, code, textOf(row.notice)));
+  const notice = scrubSecretValues(failureNotice(provider, code, textOf(row.notice), row.status === 'failed'));
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
-  const detail = redactUploadSessionUrls(textOf(row.error));
+  const detail = scrubSecretValues(textOf(row.error));
   const failure: PublishProviderFailure = { provider, accountId, code, status: retryingUploadLimit ? 'retrying' : 'failed', requiresUser, notice };
   if (detail !== '') failure.detail = detail;
   return { key: `${provider}:${accountId}:${code}`, userNotice, failure };
@@ -130,7 +131,11 @@ export function noticesFromOutcomes(raw: unknown): {
     const row: Record<string, unknown> = { ...item };
     const late = publishedLateFailure(row);
     if (late !== null) {
-      providerFailures.push(late);
+      const key = `${late.provider}:${late.accountId}:${late.code}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        providerFailures.push(late);
+      }
       continue;
     }
     const presented = presentedFailure(row);
@@ -144,7 +149,7 @@ export function noticesFromOutcomes(raw: unknown): {
 
 export function presentPublishRow(row: Record<string, unknown>): Record<string, unknown> {
   const { publish_outcomes: outcomes, ...rest } = row;
-  if (typeof rest.error === 'string') rest.error = redactUploadSessionUrls(rest.error);
+  if (typeof rest.error === 'string') rest.error = scrubSecretValues(rest.error);
   const { userNotices, providerFailures } = noticesFromOutcomes(outcomes);
   if (userNotices.length > 0) rest.userNotices = userNotices;
   if (providerFailures.length > 0) rest.providerFailures = providerFailures;

@@ -82,7 +82,7 @@ export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishF
     .map((outcome) => ({
       provider: outcome.provider,
       accountId: outcome.accountId,
-      reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? ''),
+      reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? '', true),
     }));
 }
 

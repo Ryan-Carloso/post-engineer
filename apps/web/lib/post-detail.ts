@@ -6,7 +6,7 @@ import { noticesFromOutcomes, type PublishProviderFailure, type PublishUserNotic
 import { isPersonaAllowed, isScopedApiKey, type PersonaScopeContext } from './api-keys';
 import { logger } from './logger';
 import { postUrlFor } from './post-url';
-import { redactUploadSessionUrls } from './scrub';
+import { scrubSecretValues } from './scrub-error-text';
 import { readPostPromptFacts } from './prompt-versions';
 import type { PostDailyMetric, PostMetricsWindow, PostPromptFacts, PostScriptFacts, SlotMedia } from './slot-detail';
 import { createSupabaseServiceClient } from './supabase/service';
@@ -197,7 +197,7 @@ export async function getSlotPost(
       status: row.status,
       title: row.title,
       description: row.description,
-      error: row.error === null ? null : redactUploadSessionUrls(row.error),
+      error: row.error === null ? null : scrubSecretValues(row.error),
       publishedAt: row.published_at,
       postUrl: postUrlFor(row.id),
       media,
