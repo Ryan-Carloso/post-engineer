@@ -192,6 +192,19 @@ function forwardLabel(
   return { label: t('personaPipeline.flowDirect'), tone: 'flow' };
 }
 
+function routedHandles(
+  source: PipelineNode | undefined,
+  target: PipelineNode | undefined,
+): { sourceHandle?: string; targetHandle?: string } {
+  if (source === undefined || target === undefined) return {};
+  const dy = target.position.y - source.position.y;
+  const dx = target.position.x - source.position.x;
+  if (Math.abs(dy) <= Math.abs(dx)) return {};
+  return dy > 0
+    ? { sourceHandle: 'bottom', targetHandle: 'top' }
+    : { sourceHandle: 'top', targetHandle: 'bottom' };
+}
+
 export function buildPipelineFlowEdges(
   graph: PersonaPipelineGraph,
   counts: Record<string, { ready: number; claimed: number }>,
@@ -199,8 +212,9 @@ export function buildPipelineFlowEdges(
 ): Edge[] {
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node] as const));
   return graph.edges.map((edge) => {
+    const handles = routedHandles(nodeById.get(edge.source), nodeById.get(edge.target));
     if (edge.kind !== 'forward') {
-      return { id: edge.id, source: edge.source, target: edge.target, data: { kind: edge.kind, sourceType: nodeById.get(edge.source)?.type } };
+      return { id: edge.id, source: edge.source, target: edge.target, ...handles, data: { kind: edge.kind, sourceType: nodeById.get(edge.source)?.type } };
     }
     const label = forwardLabel(
       nodeById.get(edge.source),
@@ -212,6 +226,7 @@ export function buildPipelineFlowEdges(
       id: edge.id,
       source: edge.source,
       target: edge.target,
+      ...handles,
       data: { kind: edge.kind, label: label.label, tone: label.tone, sourceType: nodeById.get(edge.source)?.type },
     };
   });

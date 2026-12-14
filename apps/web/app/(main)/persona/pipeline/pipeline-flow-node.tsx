@@ -208,11 +208,15 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       )}
     >
       <Handle type="target" position={Position.Left} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      <Handle id="top" type="target" position={Position.Top} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      <Handle id="bottom" type="target" position={Position.Bottom} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
       <RemoveButton id={id} data={data} />
       {gate ? <GateHeader data={data} /> : <StepHeader id={id} data={data} />}
       <NodeBody id={id} data={data} gate={gate} />
       <NodeFooter data={data} />
       <Handle type="source" position={Position.Right} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      <Handle id="bottom" type="source" position={Position.Bottom} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      <Handle id="top" type="source" position={Position.Top} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
       {data.onResize === undefined ? null : (
         <NodeResizeControl
           minWidth={200}
