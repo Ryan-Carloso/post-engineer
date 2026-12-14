@@ -191,8 +191,10 @@ describe('noticesFromOutcomes', () => {
     const base = { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'access_lapsed', requiresUser: true, notice: 'stored' };
     const removed = noticesFromOutcomes([{ ...base, native: { status: 'cancelled' } }]);
     expect(removed.providerFailures[0]?.code).toBe('access_lapsed_removed');
+    expect(removed.providerFailures[0]?.requiresUser).toBe(true);
     const kept = noticesFromOutcomes([{ ...base, native: { status: 'out_of_sync' } }]);
     expect(kept.providerFailures[0]?.code).toBe('access_lapsed_kept');
+    expect(kept.providerFailures[0]?.requiresUser).toBe(true);
   });
 
   it('lists a spent retry without the user-action sentence', () => {

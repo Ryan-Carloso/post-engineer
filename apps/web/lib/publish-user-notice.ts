@@ -90,6 +90,7 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 
 function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'content_rejected') return true;
+  if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
 }
 
