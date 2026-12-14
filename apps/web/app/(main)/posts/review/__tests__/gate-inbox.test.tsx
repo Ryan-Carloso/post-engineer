@@ -130,6 +130,26 @@ describe('GateInbox', () => {
     expect(within(queue).getByText('posts.gateQueueHintMulti')).toBeInTheDocument();
   });
 
+  it('breaks queue count ties by label and falls back for unnamed steps', async () => {
+    renderInbox([
+      gateItem({ nodeId: 'zeta', nodeLabel: 'Zeta' }),
+      gateItem({ id: '44444444-4444-4444-8444-444444444444', nodeId: 'zeta', nodeLabel: 'Zeta' }),
+      gateItem({ id: '55555555-5555-4555-8555-555555555555', nodeId: 'alpha', nodeLabel: 'Alpha' }),
+      gateItem({ id: '66666666-6666-4666-8666-666666666666', nodeId: 'alpha', nodeLabel: 'Alpha' }),
+      gateItem({ id: '77777777-7777-4777-8777-777777777777', nodeId: 'anon', nodeLabel: null }),
+    ]);
+
+    const queue = await screen.findByTestId('gate-queue');
+    const rows = within(queue).getAllByTestId('gate-queue-row');
+    expect(rows).toHaveLength(3);
+    expect(within(rows[0]).getByText('Alpha')).toBeInTheDocument();
+    expect(within(rows[0]).getByTestId('gate-queue-count')).toHaveTextContent('2');
+    expect(rows[0].querySelector('span')).toHaveClass('bg-[#fbbf24]');
+    expect(within(rows[1]).getByText('Zeta')).toBeInTheDocument();
+    expect(within(rows[2]).getByText('Persona')).toBeInTheDocument();
+    expect(within(rows[2]).getByTestId('gate-queue-count')).toHaveTextContent('1');
+  });
+
   it('confirms an approval on the card as soon as the API answers', async () => {
     renderInbox([gateItem()]);
     fireEvent.click(await screen.findByTestId('gate-approve'));

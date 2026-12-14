@@ -374,8 +374,12 @@ describe('PersonaPipelineEditor', () => {
     const toggle = await screen.findByTestId('pipeline-view-toggle');
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
     expect(toggle).toHaveTextContent(enDictionary.personaPipeline.viewGrid);
+    expect(screen.getByText(enDictionary.personaPipeline.viewGrid)).toHaveClass('bg-[#26365a]');
+    expect(screen.getByText(enDictionary.personaPipeline.viewFree)).not.toHaveClass('bg-[#26365a]');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByText(enDictionary.personaPipeline.viewFree)).toHaveClass('bg-[#26365a]');
+    expect(screen.getByText(enDictionary.personaPipeline.viewGrid)).not.toHaveClass('bg-[#26365a]');
     fireEvent.click(toggle);
     expect(toggle).toHaveAttribute('aria-pressed', 'true');
   });

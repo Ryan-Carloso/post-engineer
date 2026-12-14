@@ -1,5 +1,13 @@
-import { describe, expect, it } from 'vitest';
-import { defaultPersonaPipelineGraph, type PipelineNodeType } from '@/lib/contracts/persona-pipeline';
+import { describe, expect, it, vi } from 'vitest';
+import {
+  defaultPersonaPipelineGraph,
+  type PersonaPipelineGraph,
+  type PipelineNode,
+  type PipelineNodeType,
+} from '@/lib/contracts/persona-pipeline';
+
+type PipelineEdge = PersonaPipelineGraph['edges'][number];
+type PipelineNodeConfig = PipelineNode['config'];
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { buildPipelineFlowEdges, buildPipelineFlowNodes } from '../pipeline-flow-data';
 import type { TranslationKey } from '@/lib/i18n';
@@ -13,6 +21,17 @@ const templates: Partial<Record<TranslationKey, string>> = {
   'personaPipeline.gateSummaryOk': '{approved} aprovadas',
   'personaPipeline.gateSummaryMixed': '{approved} aprovadas · {rejected} apagadas',
   'personaPipeline.gateRejectHint': '✓ segue · ✕ apaga',
+  'personaPipeline.routineQueue': 'na fila',
+  'personaPipeline.routineDaily': 'diária {time}',
+  'personaPipeline.ready': '{count} prontos',
+  'personaPipeline.claimed': '{count} em curso',
+  'personaPipeline.gate': 'gate',
+  'personaPipeline.gateApprove': 'aprovar',
+  'personaPipeline.gateApproveSchedule': 'aprovar · agendar',
+  'personaPipeline.external': 'externo',
+  'personaPipeline.removeNode': 'remover',
+  'personaPipeline.addBefore': 'antes',
+  'personaPipeline.addAfter': 'depois',
 };
 
 function t(key: TranslationKey, vars?: Record<string, string | number>): string {
@@ -132,5 +151,394 @@ describe('buildPipelineFlowNodes', () => {
     expect(gate?.data.gateLines).toBeUndefined();
     expect(gate?.data.gateSummary).toBeUndefined();
     expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
+  });
+});
+
+function makeNode(
+  id: string,
+  type: PipelineNodeType,
+  x: number,
+  y: number,
+  extra: Partial<PipelineNodeConfig> = {},
+  size?: PipelineNode['size'],
+): PipelineNode {
+  return {
+    id,
+    type,
+    position: { x, y },
+    ...(size === undefined ? {} : { size }),
+    config: { botRole: 'Bot', tool: '', claimLeaseMinutes: 15, captions: false, ...extra },
+  };
+}
+
+function makeGraph(nodes: PipelineNode[], edges: PipelineEdge[]): PersonaPipelineGraph {
+  return { nodes, edges };
+}
+
+function fwd(source: string, target: string): PipelineEdge {
+  return { id: `${source}-${target}`, source, target, kind: 'forward' };
+}
+
+interface FlowOverrides {
+  counts?: Record<string, { ready: number; claimed: number }>;
+  gateItems?: readonly PipelineGateItem[];
+  selectedId?: string | null;
+  pending?: boolean;
+  hasPrevious?: (id: string) => boolean;
+  onRemove?: (id: string) => void;
+  onAddBefore?: (id: string, type: PipelineNodeType) => void;
+  onAddAfter?: (id: string, type: PipelineNodeType) => void;
+  onResize?: (id: string, size: { width: number; height: number }) => void;
+}
+
+function nodesIn(graph: PersonaPipelineGraph, overrides: FlowOverrides = {}) {
+  return buildPipelineFlowNodes({
+    graph,
+    counts: overrides.counts ?? {},
+    gateItems: overrides.gateItems ?? [],
+    selectedId: overrides.selectedId ?? null,
+    pending: overrides.pending ?? false,
+    t,
+    hasPrevious: overrides.hasPrevious ?? (() => true),
+    onRemove: overrides.onRemove ?? (() => undefined),
+    onAddBefore: overrides.onAddBefore ?? (() => undefined),
+    onAddAfter: overrides.onAddAfter ?? (() => undefined),
+    ...(overrides.onResize === undefined ? {} : { onResize: overrides.onResize }),
+  });
+}
+
+function dataOf(nodes: ReturnType<typeof nodesIn>, id: string) {
+  const found = nodes.find((node) => node.id === id);
+  if (found === undefined) throw new Error(`missing node ${id}`);
+  return found.data;
+}
+
+describe('routine labels', () => {
+  it('renders queue, daily and missing routines distinctly', () => {
+    const graph = makeGraph([
+      makeNode('q', 'ideas', 0, 0, { routine: { kind: 'queue' } }),
+      makeNode('d', 'ideas', 400, 0, { routine: { kind: 'daily', at: '09:30' } }),
+      makeNode('n', 'ideas', 800, 0),
+    ], []);
+    const nodes = nodesIn(graph);
+    expect(dataOf(nodes, 'q').routineLabel).toBe('na fila');
+    expect(dataOf(nodes, 'd').routineLabel).toBe('diária 09:30');
+    expect(dataOf(nodes, 'n').routineLabel).toBeUndefined();
+  });
+});
+
+describe('gate fields', () => {
+  it('labels approve by whether the gate feeds the schedule step', () => {
+    const graph = defaultPersonaPipelineGraph();
+    const nodes = nodesIn(graph);
+    expect(dataOf(nodes, 'approve-idea').gateApproveLabel).toBe('aprovar');
+    expect(dataOf(nodes, 'approve-cut').gateApproveLabel).toBe('aprovar · agendar');
+    expect(dataOf(nodes, 'approve-idea').gateScheduled).toBe(false);
+    expect(dataOf(nodes, 'approve-cut').gateScheduled).toBe(true);
+    expect(dataOf(nodes, 'approve-cut').gateLabel).toBe('gate');
+  });
+
+  it('leaves gate fields off plain steps', () => {
+    const nodes = nodesIn(defaultPersonaPipelineGraph());
+    const ideas = dataOf(nodes, 'ideas');
+    expect(ideas.gateLabel).toBeUndefined();
+    expect(ideas.gateApproveLabel).toBeUndefined();
+    expect(ideas.gateScheduled).toBeUndefined();
+    expect(ideas.gateLines).toBeUndefined();
+  });
+
+  it('does not count a reject edge to the schedule step as scheduled', () => {
+    const graph = makeGraph([
+      makeNode('gate', 'human_approval', 0, 0),
+      makeNode('pub', 'schedule', 400, 0),
+    ], [{ id: 'gate-pub-reject', source: 'gate', target: 'pub', kind: 'reject' }]);
+    expect(dataOf(nodesIn(graph), 'gate').gateScheduled).toBe(false);
+    expect(dataOf(nodesIn(graph), 'gate').gateApproveLabel).toBe('aprovar');
+  });
+
+  it('finds the schedule step behind a second forward target', () => {
+    const graph = makeGraph([
+      makeNode('gate', 'human_approval', 0, 0),
+      makeNode('gen', 'generate', 400, 0),
+      makeNode('pub', 'schedule', 800, 0),
+    ], [fwd('gate', 'gen'), fwd('gate', 'pub')]);
+    expect(dataOf(nodesIn(graph), 'gate').gateScheduled).toBe(true);
+  });
+});
+
+describe('add-step affordances', () => {
+  const graph = makeGraph([
+    makeNode('first', 'ideas', 0, 0),
+    makeNode('mid', 'generate', 400, 0),
+    makeNode('pub', 'schedule', 800, 0),
+  ], [fwd('first', 'mid'), fwd('mid', 'pub')]);
+
+  it('offers add-after on every step except the schedule step', () => {
+    const nodes = nodesIn(graph);
+    expect(dataOf(nodes, 'first').onAddAfter).toBeTypeOf('function');
+    expect(dataOf(nodes, 'mid').onAddAfter).toBeTypeOf('function');
+    expect(dataOf(nodes, 'pub').onAddAfter).toBeUndefined();
+    expect(dataOf(nodes, 'mid').addAfterLabel).toBe('depois');
+  });
+
+  it('offers add-before everywhere when no step has a previous one', () => {
+    const nodes = nodesIn(graph, { hasPrevious: () => false });
+    expect(dataOf(nodes, 'pub').onAddBefore).toBeTypeOf('function');
+    expect(dataOf(nodes, 'mid').onAddBefore).toBeTypeOf('function');
+    expect(dataOf(nodes, 'first').onAddBefore).toBeTypeOf('function');
+  });
+
+  it('offers add-before past the first step only on the schedule step', () => {
+    const nodes = nodesIn(graph, { hasPrevious: () => true });
+    expect(dataOf(nodes, 'first').onAddBefore).toBeUndefined();
+    expect(dataOf(nodes, 'mid').onAddBefore).toBeUndefined();
+    expect(dataOf(nodes, 'pub').onAddBefore).toBeTypeOf('function');
+    expect(dataOf(nodes, 'mid').addBeforeLabel).toBe('antes');
+  });
+
+  it('wires the callbacks with the node id and chosen type', () => {
+    const onAddBefore = vi.fn();
+    const onAddAfter = vi.fn();
+    const nodes = nodesIn(graph, { onAddBefore, onAddAfter });
+    dataOf(nodes, 'mid').onAddAfter?.('edit');
+    expect(onAddAfter).toHaveBeenCalledWith('mid', 'edit');
+    dataOf(nodes, 'pub').onAddBefore?.('script');
+    expect(onAddBefore).toHaveBeenCalledWith('pub', 'script');
+  });
+
+  it('hides every affordance while a save is pending', () => {
+    const nodes = nodesIn(graph, { pending: true, onResize: () => undefined });
+    const mid = dataOf(nodes, 'mid');
+    expect(mid.onAddAfter).toBeUndefined();
+    expect(mid.onAddBefore).toBeUndefined();
+    expect(mid.onRemove).toBeUndefined();
+    expect(mid.onResize).toBeUndefined();
+  });
+});
+
+describe('node data basics', () => {
+  it('calls remove with the node id and labels the actions', () => {
+    const onRemove = vi.fn();
+    const nodes = nodesIn(defaultPersonaPipelineGraph(), { onRemove });
+    const ideas = dataOf(nodes, 'ideas');
+    expect(ideas.removeLabel).toBe('remover');
+    expect(ideas.addBeforeLabel).toBe('antes');
+    ideas.onRemove?.();
+    expect(onRemove).toHaveBeenCalledWith('ideas');
+  });
+
+  it('formats ready and claimed counts, defaulting missing counts to zero', () => {
+    const nodes = nodesIn(defaultPersonaPipelineGraph(), {
+      counts: { ideas: { ready: 7, claimed: 2 } },
+    });
+    const ideas = dataOf(nodes, 'ideas');
+    expect(ideas.readyLabel).toBe('7 prontos');
+    expect(ideas.claimedLabel).toBe('2 em curso');
+    expect(ideas.claimed).toBe(2);
+    const generate = dataOf(nodes, 'generate');
+    expect(generate.readyLabel).toBe('0 prontos');
+    expect(generate.claimedLabel).toBe('0 em curso');
+    expect(generate.claimed).toBe(0);
+  });
+
+  it('marks only the selected node and keeps the flow type and position', () => {
+    const graph = defaultPersonaPipelineGraph();
+    const nodes = nodesIn(graph, { selectedId: 'generate' });
+    for (const node of nodes) {
+      expect(node.type).toBe('pipeline');
+      expect(node.selected).toBe(node.id === 'generate');
+      expect(node.position).toEqual(graph.nodes.find((entry) => entry.id === node.id)?.position);
+    }
+  });
+
+  it('trims instructions and drops blank ones', () => {
+    const graph = makeGraph([
+      makeNode('a', 'ideas', 0, 0, { instructions: '  texto  ' }),
+      makeNode('b', 'ideas', 400, 0, { instructions: '   ' }),
+      makeNode('c', 'ideas', 800, 0),
+    ], []);
+    const nodes = nodesIn(graph);
+    expect(dataOf(nodes, 'a').instructions).toBe('texto');
+    expect(dataOf(nodes, 'b').instructions).toBeUndefined();
+    expect(dataOf(nodes, 'c').instructions).toBeUndefined();
+  });
+
+  it('passes the saved size through and leaves it off otherwise', () => {
+    const graph = makeGraph([
+      makeNode('a', 'ideas', 0, 0, {}, { width: 300, height: 200 }),
+      makeNode('b', 'ideas', 400, 0),
+    ], []);
+    const nodes = nodesIn(graph);
+    expect(dataOf(nodes, 'a').width).toBe(300);
+    expect(dataOf(nodes, 'a').height).toBe(200);
+    expect(dataOf(nodes, 'b').width).toBeUndefined();
+    expect(dataOf(nodes, 'b').height).toBeUndefined();
+  });
+
+  it('labels only review nodes as external', () => {
+    const graph = makeGraph([
+      makeNode('up', 'review', 0, 0),
+      makeNode('plain', 'ideas', 400, 0),
+    ], []);
+    const nodes = nodesIn(graph);
+    expect(dataOf(nodes, 'up').externalLabel).toBe('externo');
+    expect(dataOf(nodes, 'plain').externalLabel).toBeUndefined();
+  });
+
+  it('forwards resize end events to the resize callback', () => {
+    const onResize = vi.fn();
+    const nodes = nodesIn(defaultPersonaPipelineGraph(), { onResize });
+    const ideas = dataOf(nodes, 'ideas');
+    expect(ideas.onResize).toBeTypeOf('function');
+    ideas.onResize?.(450, 300);
+    expect(onResize).toHaveBeenCalledWith('ideas', { width: 450, height: 300 });
+  });
+
+  it('leaves resize off when no callback is provided', () => {
+    const nodes = nodesIn(defaultPersonaPipelineGraph());
+    expect(dataOf(nodes, 'ideas').onResize).toBeUndefined();
+  });
+});
+
+describe('parked gate lines', () => {
+  it('skips items without text, with a blank first line, or parked at another gate', () => {
+    const items = [
+      gateItem({ id: 'aaaaaaaa-0001-4111-8111-111111111111', output: {} }),
+      gateItem({ id: 'aaaaaaaa-0002-4111-8111-111111111111', output: { text: '\nsegunda linha' } }),
+      gateItem({ id: 'aaaaaaaa-0003-4111-8111-111111111111', output: { text: '  com espaços  \nresto' } }),
+      gateItem({ id: 'aaaaaaaa-0004-4111-8111-111111111111', nodeId: 'approve-idea', output: { text: 'outro gate' } }),
+    ];
+    const gate = dataOf(flowNodes({}, items), 'approve-cut');
+    expect(gate.gateLines).toEqual([
+      { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'com espaços', mark: 'check' },
+    ]);
+    expect(gate.gateSummary).toBe('1 aprovadas');
+  });
+
+  it('tallies a gate where everything was sent back', () => {
+    const items = [1, 2].map((index) => gateItem({
+      id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
+      output: { text: `Item ${index}` },
+      rejectComments: [{ comment: 'não' }],
+    }));
+    const gate = dataOf(flowNodes({}, items), 'approve-cut');
+    expect(gate.gateSummary).toBe('0 aprovadas · 2 apagadas');
+    expect(gate.gateLines?.map((line) => line.mark)).toEqual(['cross', 'cross']);
+  });
+});
+
+describe('routed handles and used sides', () => {
+  const graph = makeGraph([
+    makeNode('left', 'ideas', 0, 300),
+    makeNode('mid', 'generate', 400, 300),
+    makeNode('top', 'edit', 400, 0),
+    makeNode('back', 'schedule', 800, 300),
+  ], [
+    fwd('left', 'mid'),
+    fwd('mid', 'top'),
+    fwd('top', 'back'),
+    fwd('back', 'left'),
+    { id: 'mid-left-back', source: 'mid', target: 'left', kind: 'reject' },
+  ]);
+
+  it('routes horizontal, vertical and backward edges to the right handles', () => {
+    const edges = buildPipelineFlowEdges(graph, {}, t);
+    const byId = new Map(edges.map((edge) => [edge.id, edge]));
+    expect(byId.get('left-mid')?.sourceHandle).toBeUndefined();
+    expect(byId.get('left-mid')?.targetHandle).toBeUndefined();
+    expect(byId.get('mid-top')).toMatchObject({ sourceHandle: 'top', targetHandle: 'bottom' });
+    expect(byId.get('top-back')?.sourceHandle).toBeUndefined();
+    expect(byId.get('back-left')).toMatchObject({ sourceHandle: 'left', targetHandle: 'right' });
+  });
+
+  it('records every used side per node', () => {
+    const nodes = nodesIn(graph);
+    expect(new Set(dataOf(nodes, 'mid').sourceSides)).toEqual(new Set(['top', 'left']));
+    expect(new Set(dataOf(nodes, 'mid').targetSides)).toEqual(new Set(['left']));
+    expect(new Set(dataOf(nodes, 'left').sourceSides)).toEqual(new Set(['right']));
+    expect(new Set(dataOf(nodes, 'left').targetSides)).toEqual(new Set(['right']));
+    expect(new Set(dataOf(nodes, 'top').targetSides)).toEqual(new Set(['bottom']));
+    expect(new Set(dataOf(nodes, 'back').targetSides)).toEqual(new Set(['left']));
+  });
+
+  it('leaves sides undefined on an isolated node', () => {
+    const lonely = nodesIn(makeGraph([makeNode('solo', 'ideas', 0, 0)], []));
+    expect(dataOf(lonely, 'solo').sourceSides).toBeUndefined();
+    expect(dataOf(lonely, 'solo').targetSides).toBeUndefined();
+  });
+
+  it('does not route edges whose endpoints are missing', () => {
+    const broken = makeGraph([makeNode('a', 'ideas', 0, 0)], [
+      fwd('a', 'ghost'),
+      fwd('ghost', 'a'),
+    ]);
+    const edges = buildPipelineFlowEdges(broken, {}, t);
+    for (const edge of edges) {
+      expect(edge.sourceHandle).toBeUndefined();
+      expect(edge.targetHandle).toBeUndefined();
+      expect(edge.data?.sourceType).toBe(edge.source === 'a' ? 'ideas' : undefined);
+    }
+  });
+
+  it('keeps diagonal ties on the horizontal routing', () => {
+    const diagonal = makeGraph([
+      makeNode('a', 'ideas', 0, 0),
+      makeNode('b', 'edit', 200, 200),
+    ], [fwd('a', 'b')]);
+    const [edge] = buildPipelineFlowEdges(diagonal, {}, t);
+    expect(edge?.sourceHandle).toBeUndefined();
+    expect(edge?.targetHandle).toBeUndefined();
+  });
+});
+
+describe('forward edge labels', () => {
+  function labelsOn(graph: PersonaPipelineGraph, counts: Record<string, { ready: number; claimed: number }>) {
+    return new Map(buildPipelineFlowEdges(graph, counts, t).map((edge) => [edge.id, edge]));
+  }
+
+  it('keeps the reject edge free of label and tone', () => {
+    const edges = labelsOn(defaultPersonaPipelineGraph(), {});
+    const reject = edges.get('approve-cut-edit-reject');
+    expect(reject?.data).toEqual({ kind: 'reject', sourceType: 'human_approval' });
+  });
+
+  it('labels plain edges with the source queue under the enter tone', () => {
+    const edges = labelsOn(defaultPersonaPipelineGraph(), { 'approve-idea': { ready: 3, claimed: 0 } });
+    expect(edges.get('approve-idea-generate')?.data).toMatchObject({ label: '3 entram', tone: 'enter' });
+  });
+
+  it('leaves the label off when the source has nothing ready', () => {
+    const edges = labelsOn(defaultPersonaPipelineGraph(), {});
+    expect(edges.get('approve-idea-generate')?.data?.label).toBeUndefined();
+    expect(edges.get('approve-idea-generate')?.data?.tone).toBe('flow');
+  });
+
+  it('does not use the ratio pill when ideas has nothing ready', () => {
+    const edges = labelsOn(defaultPersonaPipelineGraph(), { 'approve-idea': { ready: 3, claimed: 0 } });
+    expect(edges.get('ideas-approve-idea')?.data?.label).toBeUndefined();
+  });
+
+  it('uses the upload label from generate even with empty queues', () => {
+    const edges = labelsOn(defaultPersonaPipelineGraph(), {});
+    expect(edges.get('generate-edit')?.data).toMatchObject({ label: 'sobe o vídeo', tone: 'flow' });
+  });
+
+  it('falls back to the enter count when a schedule edge has no review queue', () => {
+    const graph = makeGraph([
+      makeNode('pub', 'schedule', 0, 0),
+      makeNode('rev', 'review', 400, 0),
+    ], [fwd('pub', 'rev')]);
+    const edges = labelsOn(graph, { pub: { ready: 5, claimed: 0 } });
+    expect(edges.get('pub-rev')?.data).toMatchObject({ label: '5 entram', tone: 'enter' });
+  });
+
+  it('leaves a schedule edge unlabelled when both queues are empty', () => {
+    const graph = makeGraph([
+      makeNode('pub', 'schedule', 0, 0),
+      makeNode('rev', 'review', 400, 0),
+    ], [fwd('pub', 'rev')]);
+    const edges = labelsOn(graph, {});
+    expect(edges.get('pub-rev')?.data?.label).toBeUndefined();
+    expect(edges.get('pub-rev')?.data?.tone).toBe('flow');
   });
 });

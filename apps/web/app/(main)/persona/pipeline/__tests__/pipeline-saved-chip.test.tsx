@@ -37,4 +37,11 @@ describe('PipelineSavedChip', () => {
     });
     expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved · 1min ago');
   });
+
+  it('clamps a future save time to zero seconds', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date('2026-01-01T00:00:00.000Z'));
+    render(<PipelineSavedChip savedAt={Date.now() + 30_000} label={(seconds) => `s=${seconds}`} />);
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('s=0');
+  });
 });
