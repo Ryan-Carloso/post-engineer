@@ -49,7 +49,7 @@ export function accountFailure(
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
 }
 
-function codeForError(error: unknown, message: string): UploadAccountErrorCode {
+function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof AccountNotFoundError) return 'disconnected';
   if (error instanceof AuthError) {
     return error.authType === 'account_not_found' ? 'disconnected' : 'token_expired';
@@ -59,10 +59,20 @@ function codeForError(error: unknown, message: string): UploadAccountErrorCode {
     if (error.code === 'invalid_credentials') return 'token_expired';
     if (error.code === 'rate_limited') return 'upload_limit';
   }
+  return providerTypedErrorCode(error);
+}
+
+function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof ValidationError) return 'content_rejected';
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';
+  return null;
+}
+
+function codeForError(error: unknown, message: string): UploadAccountErrorCode {
+  const typed = typedErrorCode(error);
+  if (typed !== null) return typed;
   return classifyProviderError({
     message,
     status: httpStatusOf(error),
