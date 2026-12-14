@@ -144,7 +144,7 @@ export function PipelineStage({
         'relative overflow-hidden text-[#f8fafc]',
         fullscreen
           ? 'fixed inset-0 z-80 h-dvh w-screen rounded-none'
-          : 'h-[clamp(560px,70vh,840px)] rounded-3xl border border-[#22304d] shadow-[0_30px_80px_-44px_rgba(0,0,0,0.8)]',
+          : 'h-[clamp(560px,70vh,840px)] rounded-none border-0 shadow-none',
       )}
     >
       <style>{PIPELINE_STAGE_CSS}</style>

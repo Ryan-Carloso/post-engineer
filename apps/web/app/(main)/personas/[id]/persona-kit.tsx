@@ -80,7 +80,11 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   return (
     <FormProvider {...methods}>
       <PersonaFormSync />
-      <div className="space-y-5" data-testid="persona-kit" data-step={step}>
+      <div
+        className={step === 'pipeline' ? 'space-y-5 bg-[#070914] px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10' : 'space-y-5'}
+        data-testid="persona-kit"
+        data-step={step}
+      >
         <PersonaKitHeader persona={editingPersona} personas={personasQuery.data ?? []} step={step} progress={progress} />
         <PersonaKitSteps personaId={personaId} step={step} progress={progress} />
         <div hidden={step !== 'identidade'} className="space-y-5">
@@ -97,7 +101,11 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
         </div>
         {FORM_STEPS.has(step) ? <PersonaKitSave personaId={personaId} step={step} /> : null}
         {step === 'personalidade' ? <PersonaBibleSection key={personaId} personaId={personaId} /> : null}
-        {step === 'pipeline' ? <PersonaPipelineEditor personaId={personaId} /> : null}
+        {step === 'pipeline' ? (
+          <div className="-mx-4 sm:-mx-6 md:-mx-8 lg:-mx-10">
+            <PersonaPipelineEditor personaId={personaId} />
+          </div>
+        ) : null}
         {step === 'roteiros' ? <PersonaKitRoteiros key={personaId} personaId={personaId} /> : null}
         {step === 'resultados' ? <MetricsDashboard key={personaId} personaId={personaId} /> : null}
         {children}

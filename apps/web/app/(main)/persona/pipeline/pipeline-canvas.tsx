@@ -29,7 +29,7 @@ const REJECT_STROKE = '#f87171';
 const FLOW_LABEL = '#6ee7aa';
 const ENTER_LABEL = '#8cb4ff';
 const LABEL_BG = '#0c1122';
-const FIT_PADDING = { top: 96, left: 208, right: 32, bottom: 72 };
+const FIT_PADDING = { top: 96, left: 48, right: 48, bottom: 72 };
 const CONFIG_PANEL_WIDTH = 336;
 const ZOOM_CONTROL = 'grid size-6 place-items-center rounded-full text-[#a8b6dc] transition-colors hover:bg-[#152340] hover:text-[#f8fafc]';
 
