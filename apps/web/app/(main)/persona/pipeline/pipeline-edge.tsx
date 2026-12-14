@@ -18,18 +18,22 @@ export function PipelineEdge({
   selected,
 }: EdgeProps) {
   const reject = data?.kind === 'reject';
-  const lift = reject ? 34 : 0;
-  const [edgePath, labelX, labelY] = getBezierPath({
+  const [bezierPath, labelX, labelY] = getBezierPath({
     sourceX,
-    sourceY: sourceY + lift,
+    sourceY,
     sourcePosition,
     targetX,
-    targetY: targetY + lift,
+    targetY,
     targetPosition,
   });
-  const horizontal = Math.abs(sourceY - targetY) < 40;
+  const horizontal = Math.abs(targetX - sourceX) >= Math.abs(targetY - sourceY);
+  const bow = reject && horizontal ? 30 : 0;
+  const edgePath =
+    bow === 0
+      ? bezierPath
+      : `M ${sourceX},${sourceY} C ${sourceX + (targetX - sourceX) * 0.35},${sourceY + bow} ${targetX - (targetX - sourceX) * 0.35},${targetY + bow} ${targetX},${targetY}`;
   const offsetX = horizontal ? 0 : LABEL_LIFT_PX;
-  const offsetY = horizontal ? -LABEL_LIFT_PX : 0;
+  const offsetY = (horizontal ? -LABEL_LIFT_PX : 0) + (bow === 0 ? 0 : bow * 0.55);
   return (
     <>
       <BaseEdge id={id} path={edgePath} style={style} />

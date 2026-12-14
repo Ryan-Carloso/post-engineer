@@ -169,15 +169,15 @@ function PersonaKitHeader({
             style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
           />
         )}
-        <div className={step === 'pipeline' ? 'flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6' : '-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6'}>
+        <div className={step === 'pipeline' ? 'flex flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6' : '-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6'}>
           <span className="rounded-full border-4 border-card bg-card">
-            <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={64} />
+            <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={step === 'pipeline' ? 40 : 64} />
           </span>
           <div className={step === 'pipeline' ? 'min-w-0 flex-1' : 'min-w-0 flex-1 pt-11'}>
-            <h1 className="truncate text-xl font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
+            <h1 className={step === 'pipeline' ? 'truncate text-base font-semibold tracking-tight text-ink' : 'truncate text-xl font-semibold tracking-tight text-ink'} data-testid="persona-kit-name">
               {persona.name}
             </h1>
-            <p className="text-sm text-muted-text" data-testid="persona-kit-progress">
+            <p className={step === 'pipeline' ? 'text-xs text-muted-text' : 'text-sm text-muted-text'} data-testid="persona-kit-progress">
               {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
             </p>
           </div>

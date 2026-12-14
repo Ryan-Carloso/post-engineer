@@ -31,12 +31,12 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
   },
   script: {
     border: 'border-[rgba(52,211,153,0.45)]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.22)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.12)]',
     fill: 'bg-[#08201a]',
   },
   human_approval: {
     border: 'border-[rgba(234,179,8,0.45)]',
-    glow: 'shadow-[0_0_0_1px_rgba(234,179,8,0.08),0_14px_36px_-20px_rgba(234,179,8,0.18)]',
+    glow: 'shadow-[0_0_0_1px_rgba(234,179,8,0.08),0_14px_36px_-20px_rgba(234,179,8,0.10)]',
     fill: 'bg-[linear-gradient(180deg,rgba(58,44,10,0.72),#120e05_70%)]',
   },
   generate: {
@@ -46,12 +46,12 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
   },
   review: {
     border: 'border-[rgba(34,211,238,0.45)]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(34,211,238,0.22)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(34,211,238,0.12)]',
     fill: 'bg-[#07202b]',
   },
   edit: {
     border: 'border-[rgba(251,146,60,0.6)]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(251,146,60,0.25)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(251,146,60,0.14)]',
     fill: 'bg-[#2a1608]',
   },
   custom: {
