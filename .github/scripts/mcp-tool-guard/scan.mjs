@@ -5,11 +5,11 @@ import { fileURLToPath } from 'node:url';
 const require = createRequire(fileURLToPath(new URL('../../../apps/web/package.json', import.meta.url)));
 const ts = require('typescript');
 
-export const SCAN_ROOTS = ['apps', 'shared'];
-export const SOURCE_FILE = /\.(ts|tsx|mts|cts)$/;
-export const NOT_PRODUCTION = /(^|\/)(__tests__|node_modules|dist|coverage)\/|\.test\.(ts|tsx)$|\.spec\.(ts|tsx)$|(^|\/)database\.gen\.ts$/;
+const SCAN_ROOTS = ['apps', 'shared'];
+const SOURCE_FILE = /\.(ts|tsx|mts|cts)$/;
+const NOT_PRODUCTION = /(^|\/)(__tests__|node_modules|dist|coverage)\/|\.test\.(ts|tsx)$|\.spec\.(ts|tsx)$|(^|\/)database\.gen\.ts$/;
 
-export const REGISTRATIONS = {
+const REGISTRATIONS = {
   registerTool: { name: 0, options: 1 },
   tool: { name: 0, options: 1 },
   registerActionTool: { name: 1, annotations: 4, plumbing: 'registerActionTool' },

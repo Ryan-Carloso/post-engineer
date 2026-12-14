@@ -18,7 +18,7 @@ function withIdNamed<TRest extends Record<string, unknown>>(
   return id === undefined ? { ...rest } : { ...rest, [name]: id };
 }
 
-export function presentPostRow<TEntry extends { id?: unknown }>(entry: TEntry): Record<string, unknown> {
+function presentPostRow<TEntry extends { id?: unknown }>(entry: TEntry): Record<string, unknown> {
   const row = withIdNamed(camelizeKeys(entry) as Record<string, unknown> & { id?: unknown }, 'postId');
   if ('slotAt' in row) {
     const { slotAt, ...rest } = row;
@@ -52,7 +52,7 @@ const SCHEDULE_ACCOUNT_KEYS: readonly (readonly [provider: string, key: string])
   ['telegram', 'telegramAccountIds'],
 ];
 
-export function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
+function presentSchedule<TSchedule extends { id?: unknown; slots?: unknown }>(
   schedule: TSchedule,
 ): Record<string, unknown> {
   const entry = withIdNamed(camelizeKeys(schedule) as Record<string, unknown> & { id?: unknown }, 'scheduleId');

@@ -132,7 +132,7 @@ interface PostMetricsView {
   coverage: Array<{ postId: string }>;
 }
 
-export function presentPostMetrics<TResponse extends PostMetricsView>(
+function presentPostMetrics<TResponse extends PostMetricsView>(
   response: TResponse,
   postId: string | undefined,
   limit: number | undefined,

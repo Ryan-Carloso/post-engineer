@@ -34,7 +34,7 @@ function listedText(preview: CancelPreview): string {
   return `\n${lines.join('\n')}`;
 }
 
-export function previewText(preview: CancelPreview, confirmToken: string, note: string): string {
+function previewText(preview: CancelPreview, confirmToken: string, note: string): string {
   const { schedule, counts } = preview;
   const owner = schedule.persona === null ? 'no persona' : `persona "${schedule.persona.name}"`;
   const nothing = counts.cancellable === 0;

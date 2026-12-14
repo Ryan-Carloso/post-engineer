@@ -63,7 +63,7 @@ function countStatuses(posts: PreviewPost[]) {
   };
 }
 
-type Loaded<T> = { kind: 'ok'; value: T } | { kind: 'response'; response: NextResponse };
+type Loaded<T> = { kind: 'ok'; payload: T } | { kind: 'response'; response: NextResponse };
 
 async function loadSchedule(supabase: SupabaseClient, scheduleId: string, userId: string): Promise<Loaded<ScheduleRow>> {
   const { data, error } = await supabase
@@ -78,7 +78,7 @@ async function loadSchedule(supabase: SupabaseClient, scheduleId: string, userId
   }
   const schedule = narrowSchedule(data);
   if (schedule === null) return { kind: 'response', response: apiErrorResponse(404, 'Schedule not found.', { route: ROUTE }) };
-  return { kind: 'ok', value: schedule };
+  return { kind: 'ok', payload: schedule };
 }
 
 async function loadPersona(
@@ -109,7 +109,7 @@ async function loadPosts(supabase: SupabaseClient, scheduleId: string, userId: s
     const post = narrowPost(raw);
     if (post !== null) posts.push(post);
   }
-  return { kind: 'ok', value: posts };
+  return { kind: 'ok', payload: posts };
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -129,22 +129,22 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const schedule = await loadSchedule(supabase, scheduleId, auth.userId);
   if (schedule.kind === 'response') return schedule.response;
-  if (schedule.value.persona_id !== null && !isPersonaAllowed(auth.personaIds, schedule.value.persona_id)) {
+  if (schedule.payload.persona_id !== null && !isPersonaAllowed(auth.personaIds, schedule.payload.persona_id)) {
     return apiErrorResponse(403, 'This API key does not have access to this schedule.', { route: ROUTE });
   }
 
   const posts = await loadPosts(supabase, scheduleId, auth.userId);
   if (posts.kind === 'response') return posts.response;
 
-  const counts = countStatuses(posts.value);
-  const cancellable = posts.value.filter((post) => isCancellableStatus(post.status));
+  const counts = countStatuses(posts.payload);
+  const cancellable = posts.payload.filter((post) => isCancellableStatus(post.status));
   return NextResponse.json({
     success: true,
     schedule: {
       id: scheduleId,
-      persona: await loadPersona(supabase, schedule.value.persona_id, auth.userId),
-      providers: schedule.value.providers,
-      publishMode: schedule.value.publishMode,
+      persona: await loadPersona(supabase, schedule.payload.persona_id, auth.userId),
+      providers: schedule.payload.providers,
+      publishMode: schedule.payload.publishMode,
     },
     counts,
     posts: cancellable.slice(0, CANCEL_PREVIEW_POSTS_LIMIT),

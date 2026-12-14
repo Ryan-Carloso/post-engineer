@@ -29,7 +29,7 @@ const config: KnipConfig = {
     'apps/web': {
       entry: ['scripts/*.{mjs,js}', 'scripts/backfill-dispatch.ts', 'cypress/e2e/**/*.cy.ts', 'cypress/supabase/seed-native.mjs'],
       project: ['**/*.{ts,tsx,mjs,js,cjs,css}'],
-      ignoreDependencies: ['eslint-config-next', 'babel-plugin-istanbul'],
+      ignoreDependencies: ['babel-plugin-istanbul'],
     },
     'apps/mcp': {
       entry: ['scripts/*.mjs'],
