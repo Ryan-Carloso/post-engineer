@@ -42,11 +42,11 @@ function gateItem(overrides: Partial<PipelineGateItem>): PipelineGateItem {
   };
 }
 
-function edgeLabels(counts: Record<string, { ready: number; claimed: number }>): Record<string, string> {
+function edgeLabels(counts: Record<string, { ready: number; claimed: number }>): Record<string, string | undefined> {
   const graph = defaultPersonaPipelineGraph();
-  const labels: Record<string, string> = {};
+  const labels: Record<string, string | undefined> = {};
   for (const edge of buildPipelineFlowEdges(graph, counts, t)) {
-    labels[edge.id] = String(edge.data?.label);
+    labels[edge.id] = edge.data?.label as string | undefined;
   }
   return labels;
 }
@@ -73,7 +73,7 @@ describe('buildPipelineFlowEdges', () => {
   it('keeps the plain enter count when the target step has no queue of its own', () => {
     const labels = edgeLabels({ ideas: { ready: 5, claimed: 0 } });
     expect(labels['ideas-approve-idea']).toBe('5 entram');
-    expect(labels['approve-idea-generate']).toBe('flui →');
+    expect(labels['approve-idea-generate']).toBeUndefined();
   });
 
   it('adds the ratio pill on the edge leaving ideas only when both steps count items', () => {

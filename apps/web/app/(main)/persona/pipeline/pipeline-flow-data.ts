@@ -191,7 +191,7 @@ export function buildPipelineFlowNodes(context: FlowBuildContext): PipelineFlowN
 }
 
 interface ForwardLabel {
-  label: string;
+  label?: string;
   tone: 'flow' | 'enter';
 }
 
@@ -213,7 +213,7 @@ function forwardLabel(
   if (sourceReady > 0) {
     return { label: t('personaPipeline.enterCount', { count: String(sourceReady) }), tone: 'enter' };
   }
-  return { label: t('personaPipeline.flowDirect'), tone: 'flow' };
+  return { tone: 'flow' };
 }
 
 function routedHandles(

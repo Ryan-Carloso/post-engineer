@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Background, BackgroundVariant, MiniMap, ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
+import { Background, BackgroundVariant, ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { Minus, Plus } from 'lucide-react';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
@@ -148,7 +148,6 @@ export function PipelineCanvas({
         proOptions={{ hideAttribution: true }}
       >
         {showGrid ? <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#16204a" /> : null}
-        <MiniMap pannable zoomable nodeColor={(node) => { const t = node.data?.nodeType; return typeof t === 'string' && t in PIPELINE_NODE_HEX ? PIPELINE_NODE_HEX[t as keyof typeof PIPELINE_NODE_HEX] : '#2a3850'; }} maskColor="rgba(7,9,20,0.66)" style={{ width: 132, height: 88 }} />
       </ReactFlow>
       <div
         data-testid="pipeline-zoom-controls"

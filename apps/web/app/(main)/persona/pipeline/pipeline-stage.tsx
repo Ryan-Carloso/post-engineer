@@ -31,14 +31,6 @@ const PIPELINE_STAGE_CSS = `
 [data-testid="pipeline-stage"] .react-flow__renderer {
   background: transparent;
 }
-[data-testid="pipeline-stage"] .react-flow__minimap {
-  border: 1px solid #2a3850;
-  border-radius: 12px;
-  background: #0c1122;
-}
-[data-testid="pipeline-stage"] .react-flow__minimap-mask {
-  fill: rgba(7, 9, 20, 0.66);
-}
 [data-testid="pipeline-stage"] .react-flow__handle {
   width: 8px;
   height: 8px;

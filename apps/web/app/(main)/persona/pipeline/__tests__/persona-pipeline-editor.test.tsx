@@ -105,14 +105,13 @@ describe('PersonaPipelineEditor', () => {
     );
   });
 
-  it('shows every node type, the minimap and a valid default graph', async () => {
+  it('shows every node type and a valid default graph', async () => {
     renderEditor();
     fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
     expect(screen.getByTestId('pipeline-add-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
     expect(screen.getByTestId('pipeline-add-review')).toHaveTextContent(enDictionary.personaPipeline.nodeReview);
     expect(screen.getAllByRole('menuitem')).toHaveLength(8);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
-    expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-zoom-controls')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
     expect(screen.getByTestId('pipeline-version')).toHaveTextContent(enDictionary.personaPipeline.unsaved);
@@ -361,12 +360,12 @@ describe('PersonaPipelineEditor', () => {
     expect(await screen.findByRole('button', { name: 'script' })).toBeInTheDocument();
   });
 
-  it('labels edges with the ready count or the direct flow', async () => {
+  it('labels edges with the ready count only', async () => {
     renderEditor();
     await screen.findByTestId('pipeline-save');
     const label = (id: string) => capturedEdges.current.find((edge) => edge.id === id)?.label;
     expect(label('ideas-approve-idea')).toBe('5 enter');
-    expect(label('approve-idea-generate')).toBe(enDictionary.personaPipeline.flowDirect);
+    expect(label('approve-idea-generate')).toBeUndefined();
     expect(label('approve-cut-edit-reject')).toBe(enDictionary.personaPipeline.rejectEdge.replace('{count}', '3'));
   });
 
