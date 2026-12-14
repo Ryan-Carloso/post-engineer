@@ -30,7 +30,7 @@ const FORWARD_STROKE = '#3f6fb5';
 const REJECT_STROKE = '#f87171';
 const LABEL_FILL = '#cbd6e6';
 const LABEL_BG = '#0b1322';
-const FIT_PADDING = { top: 96, left: 48, right: 48, bottom: 72 };
+const FIT_PADDING = { top: 80, left: 28, right: 28, bottom: 48 };
 const CONFIG_PANEL_WIDTH = 336;
 const ZOOM_CONTROL =
   'grid min-h-0 w-7 place-items-center text-[#a8b6dc] transition-colors hover:bg-[#16203a] hover:text-white';
@@ -74,7 +74,7 @@ export function PipelineCanvas({
   }, [fitKey, configOpen]);
   const styled: Edge[] = edges.map((edge) => {
     const selected = edge.id === selectedEdgeId;
-    const width = selected ? 3 : 2;
+    const width = selected ? 3.5 : 2.25;
     if (edge.data?.kind === 'reject') {
       return {
         ...edge,

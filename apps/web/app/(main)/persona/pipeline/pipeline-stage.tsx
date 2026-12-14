@@ -139,7 +139,7 @@ export function PipelineStage({
         'relative overflow-hidden text-[#f8fafc]',
         fullscreen
           ? 'fixed inset-0 z-80 h-dvh w-screen rounded-none'
-          : 'h-[clamp(560px,70vh,840px)] rounded-none border-0 shadow-none',
+          : 'h-[clamp(560px,calc(100dvh-220px),920px)] rounded-none border-0 shadow-none',
       )}
     >
       <style>{PIPELINE_STAGE_CSS}</style>
@@ -177,7 +177,7 @@ export function PipelineStage({
               </button>
             </div>
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] text-[#a8b6dc]">
+              <span className="inline-flex items-center gap-1.5 px-1 text-[10px] text-[#a8b6dc]">
                 <span aria-hidden className={cn('size-1.5 rounded-full', saved ? 'bg-[#22c55e]' : 'bg-[#fbbf24]')} />
                 <span data-testid="pipeline-version">{versionLabel}</span>
               </span>

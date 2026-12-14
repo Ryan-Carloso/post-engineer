@@ -153,7 +153,7 @@ function GateItems({ id, lines }: { id: string; lines: readonly PipelineGateLine
 function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate: boolean }) {
   return (
     <div className="space-y-1.5 px-4 pt-2 pb-3">
-      {data.instructions === undefined ? null : <p className="line-clamp-3 text-[11.5px] leading-[18px] text-[#b6c2d4]">{data.instructions}</p>}
+      {data.instructions === undefined ? null : <p className="line-clamp-4 text-[11.5px] leading-[18px] text-[#b6c2d4]">{data.instructions}</p>}
       {gate && data.gateSummary !== undefined ? (
         <p data-testid={`pipeline-node-gate-summary-${id}`} className="text-[11px] text-[#dbe4f6]">{data.gateSummary}</p>
       ) : null}
