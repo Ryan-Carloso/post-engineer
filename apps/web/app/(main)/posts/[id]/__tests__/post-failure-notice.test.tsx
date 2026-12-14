@@ -282,6 +282,33 @@ describe('PostFailureNotice', () => {
     expect(screen.queryByText(raw)).toBeNull();
   });
 
+  it('keeps the scrubbed detail of an account-action failure in the details disclosure', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error={null}
+        retry="available"
+        userNotices={[{ provider: 'youtube', accountId: 'c1', code: 'token_expired', notice: 'raw', requiresUser: true }]}
+        providerFailures={[
+          {
+            provider: 'youtube',
+            accountId: 'c1',
+            code: 'token_expired',
+            status: 'failed',
+            requiresUser: true,
+            notice: 'raw',
+            detail: 'HTTP 401 invalid credentials',
+          },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('posts.userNoticeReconnect:{"provider":"YouTube"}')).toBeInTheDocument();
+    const details = document.querySelector('[data-post-failure] details');
+    expect(details).toHaveTextContent('HTTP 401 invalid credentials');
+  });
+
   it('translates every classified failure code and never leaks the raw English notice', () => {
     const cases: Array<[string, string]> = [
       ['content_rejected', 'posts.failureContentRejected:{"provider":"YouTube"}'],
