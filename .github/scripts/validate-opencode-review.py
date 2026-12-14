@@ -11,7 +11,7 @@ Guards the design decisions of the OpenCode review workflow:
   primary runs only when OPENCODE_GO_API_KEY is set (secret gating via step
   outputs) and its absence is logged by secret name, never faked
 - the primary model is never beaten by a reserve
-- one review race, no second model pass
+- one review race, or parallel primary chunks on large diffs, no second pass
 - both keys masked in logs and scrubbed from review.md before the comment
   is posted
 - a new PR comment per push, never updated in place (header carries head SHA)
@@ -42,6 +42,7 @@ def check(name: str, condition: bool, detail: str = "") -> None:
 def main() -> int:
     text = WORKFLOW.read_text()
     race = RACE_SCRIPT.read_text()
+    chunked = (Path(__file__).resolve().parent / "review-chunked.sh").read_text()
     doc = yaml.safe_load(text)
 
     triggers = doc.get(True, {}).get("pull_request", {}).get("types", [])
@@ -69,12 +70,15 @@ def main() -> int:
     )
     check("the race script uses `opencode run`", "opencode run" in race)
     check(
-        "every opencode run goes through the race script",
+        "opencode runs only inside the guarded review scripts",
         "opencode run" not in "\n".join(
             line for line in text.splitlines() if not line.lstrip().startswith("#")
         )
-        and text.count(".github/scripts/review-race.sh .github/review/") == 1,
-        "the review must race, a single hung model stalls the job",
+        and text.count(".github/scripts/review-race.sh .github/review/") == 1
+        and "--agent reviewer" in chunked
+        and "< /dev/null" in chunked
+        and "Falling back to default agent" in chunked,
+        "every opencode invocation must go through a guarded script",
     )
     check(
         "does not use a `--standalone` flag",
@@ -188,10 +192,10 @@ def main() -> int:
         'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
-    chunked = (Path(__file__).resolve().parent / "review-chunked.sh").read_text()
     check("large diffs review in parallel chunks, never a partial verdict",
           '[ "$diff_bytes" -gt 60000 ]' in text and "--target-bytes 50000 --max-chunks 4" in chunked
-          and "no partial verdict will be posted" in chunked and "review-chunks.py merge" in chunked)
+          and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
+          and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check(
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
@@ -328,7 +332,6 @@ def main() -> int:
         '"${ZAI_API_KEY:-}"' in text and '"${OPENROUTER_API_KEY:-}"' in text,
         "the attempt list must be built from the keys actually present",
     )
-
     race_step = text.split("Run OpenCode review (parallel race)", 1)[1].split("\n      - name:", 1)[0]
     go_checks = [
         ("opencode go primary gets the head start only with its own key",
@@ -359,7 +362,6 @@ def main() -> int:
         "review header carries the head SHA",
         "github.event.pull_request.head.sha" in text,
     )
-
     check("secret scrub step exists", "Scrub secrets from review output" in text)
     check(
         "masks every provider secret in logs",
@@ -386,7 +388,6 @@ def main() -> int:
         'for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY"):' in text,
         "the scrub step must iterate over every provider secret env var",
     )
-
     check("concurrency cancels superseded runs", "cancel-in-progress: true" in text)
     perms = doc["jobs"]["review"].get("permissions", {})
     check(
@@ -396,7 +397,6 @@ def main() -> int:
         and perms.get("pull-requests") == "write",
         f"permissions={perms}",
     )
-
     check("removes .env* before review", "-name '.env*'" in text)
 
     check("PR diff built locally, not via gh pr diff", "gh pr diff" not in text)
