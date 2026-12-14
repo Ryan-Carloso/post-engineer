@@ -37,6 +37,7 @@ import {
   type PublishWait,
   type SlotMedia,
 } from '@/lib/publisher/publish-accounts';
+import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
@@ -107,61 +108,6 @@ export async function failSlotPermanently(
       attempt: options.attempts ?? slot.attempts,
     }),
   );
-}
-
-const DAY_RETRY_DELAY_MS = 24 * 60 * 60 * 1000;
-
-async function scheduleDayRetry(
-  deps: PublishSlotDeps,
-  slot: PublishSlot,
-  result: AccountPublishResult,
-  dayRetryUsed: boolean,
-): Promise<boolean> {
-  if (dayRetryUsed || result.outcomes.length === 0) return false;
-  const exhausted = result.outcomes.filter((outcome) => outcome.status === 'failed' && outcome.code === 'retries_exhausted');
-  if (exhausted.length === 0) return false;
-  if (result.outcomes.some((outcome) => outcome.status !== 'failed' || outcome.requiresUser)) return false;
-  const failures = failedOutcomes(result.outcomes);
-  const retryAt = new Date(deps.clock().getTime() + DAY_RETRY_DELAY_MS).toISOString();
-  for (const outcome of exhausted) {
-    outcome.status = 'retrying';
-    outcome.code = 'transient';
-    outcome.attempts = MAX_PUBLISH_ATTEMPTS - 1;
-    outcome.retryAt = retryAt;
-    outcome.dayRetryUsed = true;
-    outcome.notice = null;
-  }
-  await deps.store.updateSlot(slot.id, {
-    status: SLOT_PUBLISHING,
-    publish_not_before: retryAt,
-    publish_outcomes: result.outcomes,
-    publish_attempts: result.maxAttempts,
-  });
-  await keepMediaForRetry(deps, slot.id);
-  deps.track(
-    'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
-  );
-  await runAfterResponse('owner retry mail', () =>
-    deps.mailRetrying({
-      userId: slot.userId,
-      slotId: slot.id,
-      title: slot.title ?? '',
-      reason: scrubErrorText(result.failureReason, 200),
-      persona: slot.schedule.personaName,
-      failures,
-      retryAt,
-    }),
-  );
-  return true;
-}
-
-async function keepMediaForRetry(deps: PublishSlotDeps, slotId: string): Promise<void> {
-  try {
-    await deps.store.retainSlotMedia(slotId, deps.clock());
-  } catch (error) {
-    logger.error('[publisher] failed slot media could not be kept for a retry', error, { slotId });
-  }
 }
 
 function soonestRetry(outcomes: AccountOutcome[], now: Date): string {
