@@ -35,7 +35,7 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
     fill: 'bg-[#08201a]',
   },
   human_approval: {
-    border: 'border-[rgba(234,179,8,0.55)]',
+    border: 'border-[rgba(234,179,8,0.45)]',
     glow: 'shadow-[0_0_0_1px_rgba(234,179,8,0.08),0_14px_36px_-20px_rgba(234,179,8,0.18)]',
     fill: 'bg-[#1a1405]',
   },

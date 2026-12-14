@@ -217,7 +217,7 @@ export function PipelineStage({
                 data-testid="pipeline-save"
                 disabled={!validationOk || pending}
                 onClick={onSave}
-                className="inline-flex min-h-8 items-center rounded-full bg-[#2563eb] px-4 text-[11px] font-semibold text-white transition-colors hover:bg-[#3b82f6] disabled:cursor-not-allowed disabled:opacity-50"
+                className="inline-flex min-h-8 items-center rounded-full border border-[#2c4a86] bg-[#16203a] px-4 text-[11px] font-semibold text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {pending ? savingLabel : saveLabel}
               </button>

@@ -17,15 +17,16 @@ export function PipelineEdge({
   data,
   selected,
 }: EdgeProps) {
+  const reject = data?.kind === 'reject';
+  const lift = reject ? 18 : 0;
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
-    sourceY,
+    sourceY: sourceY + lift,
     sourcePosition,
     targetX,
-    targetY,
+    targetY: targetY + lift,
     targetPosition,
   });
-  const reject = data?.kind === 'reject';
   const horizontal = Math.abs(sourceY - targetY) < 40;
   const offsetX = horizontal ? 0 : LABEL_LIFT_PX;
   const offsetY = horizontal ? -LABEL_LIFT_PX : 0;

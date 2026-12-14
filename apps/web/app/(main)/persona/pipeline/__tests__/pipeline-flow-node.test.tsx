@@ -148,7 +148,7 @@ describe('PipelineFlowCard', () => {
     );
     const card = screen.getByTestId('pipeline-node-human_approval');
     expect(card).toHaveAttribute('data-gate', 'true');
-    expect(card.className).toContain('border-[rgba(234,179,8,0.55)]');
+    expect(card.className).toContain('border-[rgba(234,179,8,0.45)]');
     expect(screen.getByText('gate')).toBeInTheDocument();
     expect(screen.getByText('approve')).toBeInTheDocument();
     expect(screen.getByText('rejects → Ideas')).toBeInTheDocument();
