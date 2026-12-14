@@ -47,7 +47,7 @@ export const GetPostMetricsShape = {
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  postId: metricsFilter.regex(UUID, 'postId must be a UUID').optional().describe('Only this post (postId from posts (action: list) or posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same postId.'),
+  postId: metricsFilter.regex(UUID, 'postId must be a UUID').optional().describe('Only this post (postId from posts (action: list)): its rows, live count and coverage. Omit for every post.'),
   persona: personaRef,
   account: metricsFilter
     .optional()
