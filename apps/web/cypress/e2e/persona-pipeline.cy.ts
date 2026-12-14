@@ -9,14 +9,15 @@ function pipelineGraph() {
     captions: false,
     ...extra,
   });
+  const daily = (at: string) => ({ routine: { kind: 'daily', at } });
   return {
     nodes: [
-      { id: 'ideas', type: 'ideas', position: { x: 0, y: 40 }, config: config('Ideator') },
+      { id: 'ideas', type: 'ideas', position: { x: 0, y: 40 }, config: config('Ideator', { instructions: '10 ganchos por dia · “5 ganchos de sono” · drive.google.com/…/ideias', ...daily('09:00') }) },
       { id: 'approve-idea', type: 'human_approval', position: { x: 340, y: 40 }, config: config('Human') },
-      { id: 'generate', type: 'generate', position: { x: 680, y: 40 }, config: config('Generator') },
-      { id: 'edit', type: 'edit', position: { x: 680, y: 260 }, config: config('Editor', { captions: true }) },
+      { id: 'generate', type: 'generate', position: { x: 680, y: 40 }, config: config('Generator', { instructions: 'corta · legenda · exporta · drive.google.com/…/v2.mp4', routine: { kind: 'queue' } }) },
+      { id: 'edit', type: 'edit', position: { x: 680, y: 260 }, config: config('Editor', { captions: true, instructions: '2 rascunhos · 1 reescrito · “Rotina de sono em 3 passos”' }) },
       { id: 'approve-cut', type: 'human_approval', position: { x: 340, y: 260 }, config: config('Human', { rejectTargetId: 'edit', maxLoops: 3 }) },
-      { id: 'schedule', type: 'schedule', position: { x: 0, y: 260 }, config: config('Publisher') },
+      { id: 'schedule', type: 'schedule', position: { x: 0, y: 260 }, config: config('Publisher', { instructions: 'agenda · legenda · YouTube · buffer.com/…/fila', ...daily('18:00') }) },
     ],
     edges: [
       { id: 'ideas-approve-idea', source: 'ideas', target: 'approve-idea', kind: 'forward' },
@@ -64,10 +65,47 @@ function mockPersona(options: { failSave: boolean }): void {
       version: null,
       nodes: graph.nodes,
       edges: graph.edges,
-      counts: {},
+      counts: {
+        ideas: { ready: 10, claimed: 0 },
+        'approve-idea': { ready: 3, claimed: 0 },
+        generate: { ready: 2, claimed: 0 },
+        edit: { ready: 3, claimed: 0 },
+        'approve-cut': { ready: 1, claimed: 0 },
+        schedule: { ready: 1, claimed: 0 },
+      },
       queue: { ready: 0, claimed: 0, oldestReadyAt: null },
     },
   }).as('getPipeline');
+  const gateItem = (id: string, nodeId: string, text: string, rejected = false) => ({
+    id,
+    personaId: PERSONA_ID,
+    pipelineId: 'pipeline',
+    parentItemId: null,
+    pipelineVersion: 1,
+    nodeId,
+    status: 'ready',
+    claimExpiresAt: null,
+    claimToken: null,
+    loopCount: 0,
+    rejectComments: rejected ? ['genérico demais'] : [],
+    output: { text },
+    createdAt: new Date().toISOString(),
+    nodeLabel: null,
+    overdue: false,
+  });
+  cy.intercept('GET', '/api/pipeline/items?gate=1', {
+    statusCode: 200,
+    body: {
+      success: true,
+      items: [
+        gateItem('gate-idea-1', 'approve-idea', 'Rotina de sono em 3 passos'),
+        gateItem('gate-idea-2', 'approve-idea', 'Café da manhã proteico'),
+        gateItem('gate-idea-3', 'approve-idea', 'Gancho genérico', true),
+        gateItem('gate-cut-1', 'approve-cut', 'v1 · 08:00 · 32s'),
+        gateItem('gate-cut-2', 'approve-cut', 'v2 · 09:00 · 32s'),
+      ],
+    },
+  });
   cy.intercept('PUT', '/api/persona/pipeline', (request) => {
     if (options.failSave) {
       request.reply({ statusCode: 500, body: { success: false, error: 'boom' } });
