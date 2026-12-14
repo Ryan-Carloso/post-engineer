@@ -91,20 +91,73 @@ describe('parsePersonaPipelineGraph', () => {
   it('rejects a forward cycle', () => {
     const value = graph();
     value.edges = [
-      { id: 'out', source: 'ideas', target: 'edit', kind: 'forward' },
-      { id: 'back', source: 'edit', target: 'ideas', kind: 'forward' },
+      { id: 'out-1', source: 'ideas', target: 'approve-idea', kind: 'forward' },
+      { id: 'out-2', source: 'approve-idea', target: 'generate', kind: 'forward' },
+      { id: 'out-3', source: 'generate', target: 'edit', kind: 'forward' },
+      { id: 'out-4', source: 'edit', target: 'approve-cut', kind: 'forward' },
+      { id: 'out-5', source: 'approve-cut', target: 'schedule', kind: 'forward' },
+      { id: 'back', source: 'schedule', target: 'ideas', kind: 'forward' },
     ];
     expect(issueOf(value)).toBe('forward_cycle');
   });
 
   it('rejects two starts and a graph with no schedule', () => {
     const value = graph();
-    value.edges = value.edges.filter((edge) => edge.source !== 'ideas');
+    value.edges = [
+      { id: 'keep-1', source: 'ideas', target: 'approve-idea', kind: 'forward' },
+      { id: 'keep-2', source: 'generate', target: 'edit', kind: 'forward' },
+      { id: 'keep-3', source: 'edit', target: 'approve-cut', kind: 'forward' },
+      { id: 'keep-4', source: 'approve-cut', target: 'schedule', kind: 'forward' },
+    ];
     expect(issueOf(value)).toBe('start_count');
     const noSchedule = graph();
     noSchedule.nodes = noSchedule.nodes.filter((node) => node.type !== 'schedule');
     noSchedule.edges = noSchedule.edges.filter((edge) => edge.target !== 'schedule' && edge.source !== 'schedule');
     expect(issueOf(noSchedule)).toBe('schedule_missing');
+  });
+
+  it('rejects a pipeline with fewer than two nodes', () => {
+    const value = graph();
+    const schedule = value.nodes.find((node) => node.type === 'schedule');
+    if (schedule === undefined) throw new Error('missing schedule');
+    value.nodes = [schedule];
+    value.edges = [];
+    expect(issueOf(value)).toBe('min_nodes');
+  });
+
+  it('reads a legacy single-schedule pipeline but still refuses new saves of it', () => {
+    const value = graph();
+    const schedule = value.nodes.find((node) => node.type === 'schedule');
+    if (schedule === undefined) throw new Error('missing schedule');
+    value.nodes = [schedule];
+    value.edges = [];
+    expect(issueOf(value)).toBe('min_nodes');
+    const legacy = shared.parsePersonaPipelineGraph(value, true);
+    expect(legacy.ok).toBe(true);
+    expect(parsePersonaPipelineGraph(value, true)).toEqual(legacy);
+
+    const oneIdea = graph();
+    const ideas = oneIdea.nodes.find((node) => node.type === 'ideas');
+    if (ideas === undefined) throw new Error('missing ideas');
+    oneIdea.nodes = [ideas];
+    oneIdea.edges = [];
+    expect(shared.parsePersonaPipelineGraph(oneIdea, true).ok).toBe(false);
+
+    const twoSchedules = structuredClone(value);
+    twoSchedules.nodes.push({ ...structuredClone(schedule), id: 'schedule-2' });
+    expect(shared.parsePersonaPipelineGraph(twoSchedules, true).ok).toBe(false);
+
+    const scheduleWithEdge = structuredClone(value);
+    scheduleWithEdge.edges = [{ id: 'schedule-self', source: 'schedule', target: 'schedule', kind: 'forward' }];
+    expect(shared.parsePersonaPipelineGraph(scheduleWithEdge, true).ok).toBe(false);
+  });
+
+  it('rejects a node that is not wired to anything', () => {
+    const value = graph();
+    const edit = value.nodes.find((node) => node.id === 'edit');
+    if (edit === undefined) throw new Error('missing edit');
+    value.nodes.push({ ...structuredClone(edit), id: 'loose' });
+    expect(issueOf(value)).toBe('orphan_node');
   });
 
   it('rejects a dangling edge and a reject target on an edit node', () => {
@@ -145,6 +198,28 @@ describe('parsePersonaPipelineGraph', () => {
     if (first === undefined || second === undefined) throw new Error('missing nodes');
     second.id = first.id;
     expect(issueOf(value)).toBe('invalid');
+  });
+
+  it('accepts an integer node size in bounds and rejects out-of-range or fractional sizes', () => {
+    const sized = graph();
+    const first = sized.nodes[0];
+    if (first === undefined) throw new Error('missing nodes');
+    first.size = { width: 320, height: 180 };
+    expect(parseBoth(sized).ok).toBe(true);
+    const badSizes = [
+      { width: 199, height: 180 },
+      { width: 561, height: 180 },
+      { width: 320, height: 89 },
+      { width: 320, height: 721 },
+      { width: 320.5, height: 180 },
+    ];
+    for (const size of badSizes) {
+      const value = graph();
+      const node = value.nodes[0];
+      if (node === undefined) throw new Error('missing nodes');
+      node.size = size;
+      expect(issueOf(value)).toBe('invalid');
+    }
   });
 
   it('rejects a reject cycle whose target is not earlier on the forward path', () => {

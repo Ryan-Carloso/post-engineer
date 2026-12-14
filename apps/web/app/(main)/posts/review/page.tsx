@@ -16,9 +16,7 @@ export default function ReviewPage() {
       <div className="mx-auto max-w-6xl pb-24 md:pb-0">
         <PageHeader title={t('posts.reviewTitle')} description={t('posts.reviewSubtitle')} className="mb-6" />
         <ReviewDeck joins={joins} />
-        <div className="mx-auto w-full max-w-2xl">
-          <GateInbox personaNameById={joins.personaNameById} personaFallback={t('posts.personaFallback')} />
-        </div>
+        <GateInbox personaNameById={joins.personaNameById} personaFallback={t('posts.personaFallback')} />
       </div>
     </BoneyardSkeleton>
   );

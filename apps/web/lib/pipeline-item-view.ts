@@ -25,6 +25,7 @@ export interface PipelineItemView {
 }
 
 export interface PipelineGateItem extends PipelineItemView {
+  pipelineSlug: string | null;
   nodeLabel: string | null;
   overdue: boolean;
 }

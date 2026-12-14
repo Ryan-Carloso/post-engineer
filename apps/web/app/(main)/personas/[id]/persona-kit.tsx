@@ -80,9 +80,13 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
   return (
     <FormProvider {...methods}>
       <PersonaFormSync />
-      <div className="space-y-5" data-testid="persona-kit" data-step={step}>
+      <div
+        className={step === 'pipeline' ? 'space-y-5 bg-[#070914] px-4 pt-4 pb-20 sm:px-6 md:px-8 md:pt-8 md:pb-10 lg:px-10' : 'space-y-5'}
+        data-testid="persona-kit"
+        data-step={step}
+      >
         <PersonaKitHeader persona={editingPersona} personas={personasQuery.data ?? []} step={step} progress={progress} />
-        <PersonaKitSteps personaId={personaId} step={step} progress={progress} />
+        {step !== 'pipeline' ? <PersonaKitSteps personaId={personaId} step={step} progress={progress} /> : null}
         <div hidden={step !== 'identidade'} className="space-y-5">
           <section className="space-y-6 rounded-2xl border border-line bg-card p-5 shadow-sm sm:p-6">
             <PersonaNameField />
@@ -97,7 +101,11 @@ export function PersonaKit({ personaId, children }: { personaId: string; childre
         </div>
         {FORM_STEPS.has(step) ? <PersonaKitSave personaId={personaId} step={step} /> : null}
         {step === 'personalidade' ? <PersonaBibleSection key={personaId} personaId={personaId} /> : null}
-        {step === 'pipeline' ? <PersonaPipelineEditor personaId={personaId} /> : null}
+        {step === 'pipeline' ? (
+          <div className="-mx-4 sm:-mx-6 md:-mx-8 lg:-mx-10">
+            <PersonaPipelineEditor personaId={personaId} />
+          </div>
+        ) : null}
         {step === 'roteiros' ? <PersonaKitRoteiros key={personaId} personaId={personaId} /> : null}
         {step === 'resultados' ? <MetricsDashboard key={personaId} personaId={personaId} /> : null}
         {children}
@@ -120,7 +128,7 @@ function usePersonaKitProgress(personaId: string, hasPhoto: boolean | null) {
     hasBible: bible.isSuccess ? bible.data.bible !== null && !isPersonaBibleEmpty(bible.data.bible) : null,
     linkedPrompts: null,
     pipelineValid: pipelineData?.ok
-      ? pipelineData.value.version !== null && parsePersonaPipelineGraph(pipelineData.value.graph).ok
+      ? pipelineData.value.version !== null && parsePersonaPipelineGraph(pipelineData.value.graph, true).ok
       : null,
     boundAccounts: accountsLoaded && loadedAccounts ? totalBoundAccounts(loadedAccounts) : null,
     publishedPosts: null,
@@ -152,25 +160,32 @@ function PersonaKitHeader({
         <span aria-hidden="true">←</span>
         {t('personaKit.back')}
       </Link>
-      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-        <div
-          aria-hidden="true"
-          data-testid="persona-kit-cover"
-          className="h-20 sm:h-24"
-          style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
-        />
-        <div className="-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6">
+      <header className={step === 'pipeline' ? '' : 'overflow-hidden rounded-2xl border border-line bg-card shadow-sm'}>
+        {step === 'pipeline' ? null : (
+          <div
+            aria-hidden="true"
+            data-testid="persona-kit-cover"
+            className="h-20 sm:h-24"
+            style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
+          />
+        )}
+        <div className={step === 'pipeline' ? 'flex flex-wrap items-center gap-3 px-4 py-2.5 sm:px-6' : '-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6'}>
           <span className="rounded-full border-4 border-card bg-card">
-            <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={64} />
+            <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={step === 'pipeline' ? 40 : 64} />
           </span>
-          <div className="min-w-0 flex-1 pt-11">
-            <h1 className="truncate text-xl font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
+          <div className={step === 'pipeline' ? 'min-w-0 flex-1' : 'min-w-0 flex-1 pt-11'}>
+            <h1 className={step === 'pipeline' ? 'truncate text-base font-semibold tracking-tight text-ink' : 'truncate text-xl font-semibold tracking-tight text-ink'} data-testid="persona-kit-name">
               {persona.name}
             </h1>
-            <p className="text-sm text-muted-text" data-testid="persona-kit-progress">
+            <p className={step === 'pipeline' ? 'text-xs text-muted-text' : 'text-sm text-muted-text'} data-testid="persona-kit-progress">
               {t('personaKit.progress', { done: String(done), total: String(PERSONA_KIT_STEPS.length) })}
             </p>
           </div>
+          {step === 'pipeline' ? (
+            <div className="ml-auto w-full shrink-0 lg:w-auto">
+              <PersonaKitSteps personaId={persona.id} step={step} progress={progress} inline />
+            </div>
+          ) : null}
           {personas.length > 1 ? (
             <div className="w-full sm:w-56 sm:self-end">
               <SelectField
@@ -189,14 +204,27 @@ function PersonaKitHeader({
   );
 }
 
-function PersonaKitSteps({ personaId, step, progress }: { personaId: string; step: PersonaKitStep; progress: KitProgress }) {
+function stepLinkClass(inline: boolean, active: boolean): string {
+  if (inline && active) {
+    return 'flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0b1220] shadow-sm';
+  }
+  if (inline) {
+    return 'flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] text-muted-text hover:bg-muted hover:text-ink';
+  }
+  if (active) {
+    return 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm';
+  }
+  return 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm';
+}
+
+function PersonaKitSteps({ personaId, step, progress, inline = false }: { personaId: string; step: PersonaKitStep; progress: KitProgress; inline?: boolean }) {
   const { t } = useI18n();
   return (
     <nav
       aria-label={t('personaKit.stepsLabel')}
-      className="@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur"
+      className={inline ? '@container min-w-0' : '@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur'}
     >
-      <ol className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6">
+      <ol className={inline ? 'flex flex-wrap items-center justify-end gap-1 lg:flex-nowrap' : 'grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6'}>
         {PERSONA_KIT_STEPS.map((item, index) => {
           const active = item === step;
           return (
@@ -206,11 +234,7 @@ function PersonaKitSteps({ personaId, step, progress }: { personaId: string; ste
                 aria-current={active ? 'step' : undefined}
                 data-testid={`persona-kit-step-${item}`}
                 data-state={progress[item]}
-                className={
-                  active
-                    ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-accent px-1 text-[13px] font-semibold text-on-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
-                    : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
-                }
+                className={stepLinkClass(inline, active)}
               >
                 <span aria-hidden="true" className="text-xs tabular-nums opacity-70">{index + 1}</span>
                 <span className="truncate">{t(STEP_LABEL_KEYS[item])}</span>

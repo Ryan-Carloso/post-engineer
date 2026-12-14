@@ -10,6 +10,7 @@ export default function WhatsAppFloatingButton(): ReactNode {
   const href = whatsappUrl(t('pricing.whatsappHelp'));
   return (
     <a
+      data-whatsapp-float=""
       href={href}
       target="_blank"
       rel="noreferrer"
