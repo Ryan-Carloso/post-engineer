@@ -29,11 +29,11 @@ export interface ActionRouting {
   movedActions?: MovedActions;
 }
 
-export const FIELD_SYNONYMS: readonly (readonly string[])[] = [['persona', 'personaId'], ['accounts', 'accountIds']];
+const FIELD_SYNONYMS: readonly (readonly string[])[] = [['persona', 'personaId'], ['accounts', 'accountIds']];
 
 export const SLOT_ID_SYNONYMS: readonly (readonly string[])[] = [['postId', 'slotId', 'id']];
 
-export interface SurfaceAction {
+interface SurfaceAction {
   name: string;
   fields: readonly string[];
   required: readonly string[];
