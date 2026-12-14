@@ -38,6 +38,8 @@ interface PipelineFlowData extends Record<string, unknown> {
   width?: number;
   height?: number;
   onResize?: (width: number, height: number) => void;
+  sourceSides?: readonly string[];
+  targetSides?: readonly string[];
 }
 
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
@@ -207,16 +209,28 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
         selected === true && 'ring-2 ring-accent',
       )}
     >
-      <Handle type="target" position={Position.Left} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
-      <Handle id="top" type="target" position={Position.Top} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
-      <Handle id="bottom" type="target" position={Position.Bottom} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      {data.targetSides === undefined || data.targetSides.includes('left') ? (
+        <Handle type="target" position={Position.Left} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      ) : null}
+      {data.targetSides?.includes('top') ? (
+        <Handle id="top" type="target" position={Position.Top} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      ) : null}
+      {data.targetSides?.includes('bottom') ? (
+        <Handle id="bottom" type="target" position={Position.Bottom} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      ) : null}
       <RemoveButton id={id} data={data} />
       {gate ? <GateHeader data={data} /> : <StepHeader id={id} data={data} />}
       <NodeBody id={id} data={data} gate={gate} />
       <NodeFooter data={data} />
-      <Handle type="source" position={Position.Right} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
-      <Handle id="bottom" type="source" position={Position.Bottom} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
-      <Handle id="top" type="source" position={Position.Top} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      {data.sourceSides === undefined || data.sourceSides.includes('right') ? (
+        <Handle type="source" position={Position.Right} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      ) : null}
+      {data.sourceSides?.includes('bottom') ? (
+        <Handle id="bottom" type="source" position={Position.Bottom} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      ) : null}
+      {data.sourceSides?.includes('top') ? (
+        <Handle id="top" type="source" position={Position.Top} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      ) : null}
       {data.onResize === undefined ? null : (
         <NodeResizeControl
           minWidth={200}

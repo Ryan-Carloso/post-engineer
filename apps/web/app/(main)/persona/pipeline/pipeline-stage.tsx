@@ -235,7 +235,7 @@ export function PipelineStage({
       </header>
       <div
         data-testid="pipeline-legend"
-        className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-center text-[10px] text-[#7c89ad]"
+        className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pr-44 text-center text-[10px] text-[#7c89ad]"
       >
         <span>{legendDirect}</span>
         <span>{legendDrive}</span>

@@ -96,6 +96,7 @@ function gateSummary(lines: readonly PipelineGateLine[] | undefined, t: Pipeline
 interface NodeLookups {
   nodeById: Map<string, PipelineNode>;
   targets: Map<string, string[]>;
+  sides: Map<string, { source: Set<string>; target: Set<string> }>;
 }
 
 interface GateFields {
@@ -118,6 +119,22 @@ function gateFields(node: PipelineNode, context: FlowBuildContext, scheduled: bo
     gateSummary: gateSummary(lines, context.t),
     gateLines: lines,
   };
+}
+
+function usedSides(graph: PersonaPipelineGraph): Map<string, { source: Set<string>; target: Set<string> }> {
+  const byId = new Map(graph.nodes.map((n) => [n.id, n] as const));
+  const sides = new Map<string, { source: Set<string>; target: Set<string> }>();
+  const entry = (id: string) => {
+    const found = sides.get(id) ?? { source: new Set<string>(), target: new Set<string>() };
+    sides.set(id, found);
+    return found;
+  };
+  for (const edge of graph.edges) {
+    const handles = routedHandles(byId.get(edge.source), byId.get(edge.target));
+    entry(edge.source).source.add(handles.sourceHandle === 'bottom' ? 'bottom' : handles.sourceHandle === 'top' ? 'top' : 'right');
+    entry(edge.target).target.add(handles.targetHandle === 'top' ? 'top' : handles.targetHandle === 'bottom' ? 'bottom' : 'left');
+  }
+  return sides;
 }
 
 function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: NodeLookups): PipelineFlowNode['data'] {
@@ -144,6 +161,8 @@ function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: No
     routineLabel: routineLabel(node, t),
     width: node.size?.width,
     height: node.size?.height,
+    sourceSides: lookups.sides.get(node.id) === undefined ? undefined : [...lookups.sides.get(node.id)?.source ?? []],
+    targetSides: lookups.sides.get(node.id) === undefined ? undefined : [...lookups.sides.get(node.id)?.target ?? []],
     onResize: context.onResize === undefined || context.pending
       ? undefined
       : (width: number, height: number) => context.onResize?.(node.id, { width, height }),
@@ -156,6 +175,7 @@ export function buildPipelineFlowNodes(context: FlowBuildContext): PipelineFlowN
   const lookups: NodeLookups = {
     nodeById: new Map(graph.nodes.map((node) => [node.id, node] as const)),
     targets: forwardTargets(graph),
+    sides: usedSides(graph),
   };
   return graph.nodes.map((node) => ({
     id: node.id,
