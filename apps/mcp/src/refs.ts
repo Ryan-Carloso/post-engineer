@@ -90,17 +90,21 @@ const ACCOUNT_ID_FIELDS: Record<SocialProvider, string> = {
   telegram: 'providerAccountId',
 };
 
-function accountOf(entry: unknown): { provider: string; id: string; names: string[]; label: string } | null {
+function accountOf(entry: unknown): { provider: string; id: string; aliases: string[]; names: string[]; label: string } | null {
   const item = record(entry);
   const provider = text(item?.provider);
   if (item === null || provider === null) return null;
   const id = text(item[isSocialProvider(provider) ? ACCOUNT_ID_FIELDS[provider] : 'providerAccountId']);
   if (id === null) return null;
+  const aliases = [item.recordId, item.accountId].flatMap((value) => {
+    const alias = text(value);
+    return alias === null || alias === id ? [] : [alias];
+  });
   const names = [item.channelName, item.username, item.name, item.handle, item.displayName, item.accountName].flatMap((name) => {
     const value = text(name);
     return value === null ? [] : [value];
   });
-  return { provider, id, names, label: names[0] ?? id };
+  return { provider, id, aliases, names, label: names[0] ?? id };
 }
 
 async function resolveAccount(listAccounts: Listing, ref: string, provider?: string): Promise<RefOutcome<ResolvedAccount>> {
@@ -120,7 +124,7 @@ async function resolveAccount(listAccounts: Listing, ref: string, provider?: str
     const account = accountOf(entry);
     return account === null || (provider !== undefined && account.provider !== provider) ? [] : [account];
   });
-  const byId = all.filter((account) => account.id === wanted);
+  const byId = all.filter((account) => account.id === wanted || account.aliases.includes(wanted));
   const matches = byId.length > 0 ? byId : all.filter((account) => account.names.some((name) => normalize(name) === normalize(wanted)));
   if (matches.length === 0) return fail(`No account matches "${wanted}"${provider === undefined ? '' : ` on ${provider}`}. Call accounts (action: list) to see the names and ids.`);
   if (matches.length > 1) {

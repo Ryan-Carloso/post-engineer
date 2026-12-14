@@ -80,7 +80,7 @@ describe('resolvePersonaRef', () => {
 
 const ACCOUNTS = {
   accounts: [
-    { provider: 'youtube', channelId: 'UC123', channelName: 'Maria Cooks' },
+    { provider: 'youtube', channelId: 'UC123', channelName: 'Maria Cooks', recordId: 'rec-yt-1' },
     { provider: 'instagram', igUserId: '1784', username: 'maria.cooks', name: 'Maria' },
     { provider: 'bluesky', did: 'did:plc:abc', handle: 'maria.bsky.social', displayName: 'Maria B' },
     { provider: 'linkedin', providerAccountId: 'li-1', accountName: 'Maria Silva' },
@@ -93,6 +93,16 @@ describe('resolveAccountRef', () => {
     expect(await resolveAccountRef(c, 'UC123')).toEqual({ kind: 'ok', value: { provider: 'youtube', id: 'UC123', label: 'Maria Cooks' } });
     expect(await resolveAccountRef(c, 'did:plc:abc')).toMatchObject({ kind: 'ok', value: { provider: 'bluesky', id: 'did:plc:abc' } });
     expect(await resolveAccountRef(c, '1784')).toMatchObject({ kind: 'ok', value: { provider: 'instagram', id: '1784' } });
+  });
+
+  it('resolves the accountId the list returns (the record id) to the provider id', async () => {
+    const { client: c } = client({ accounts: ACCOUNTS });
+    expect(await resolveAccountRef(c, 'rec-yt-1')).toEqual({
+      kind: 'ok', value: { provider: 'youtube', id: 'UC123', label: 'Maria Cooks' },
+    });
+    const listed = { accounts: [{ provider: 'youtube', channelId: 'UC123', channelName: 'Maria Cooks', accountId: 'rec-yt-1' }] };
+    const { client: listedClient } = client({ accounts: listed });
+    expect(await resolveAccountRef(listedClient, 'rec-yt-1')).toMatchObject({ kind: 'ok', value: { id: 'UC123' } });
   });
 
   it('matches a channel name, username, handle (with or without @) or display name, exactly', async () => {
