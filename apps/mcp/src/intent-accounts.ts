@@ -7,7 +7,6 @@ import { personaRefShape, resolveAccountRef, withPersona } from './refs.js';
 import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { DisconnectAccountShape, handleDisconnectAccount, handleListSocialAccounts } from './tools.js';
-import { jsonText, type McpToolResponse } from './tools-call.js';
 import { GetPersonaPublishingAccountsShape, SetPersonaPublishingAccountsShape, handleGetPersonaPublishingAccounts, handleSetPersonaPublishingAccounts } from './tools-publishing-accounts.js';
 import { handleListPinterestBoards } from './tools-pinterest.js';
 
@@ -29,29 +28,13 @@ const ACCOUNTS_WRITE_SPECS = {
 };
 
 const AccountsReadDescription = actionDescription(
-  'Your connected social accounts, read-only. list: every account with the ids and names to publish with. get_persona_publishing: the accounts a persona publishes to by default. list_boards: the boards of a Pinterest account. To connect (it never takes a credential here), disconnect or rebind publishing accounts, use accounts_write.',
+  'Your connected social accounts, read-only. list: every account with the ids and names to publish with, plus each channel avatar as an image. get_persona_publishing: the accounts a persona publishes to. list_boards: the boards of a Pinterest account. To connect, disconnect or rebind publishing accounts, use accounts_write.',
   ACCOUNTS_READ_SPECS,
 );
 
-function filterByProvider(response: McpToolResponse, provider: string | undefined): McpToolResponse {
-  if (provider === undefined || response.isError === true) return response;
-  const [first] = response.content;
-  if (first?.type !== 'text') return response;
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(first.text);
-  } catch {
-    return response;
-  }
-  const accounts = typeof parsed === 'object' && parsed !== null ? (parsed as { accounts?: unknown }).accounts : undefined;
-  if (!Array.isArray(accounts)) return response;
-  const kept = accounts.filter((entry) => typeof entry === 'object' && entry !== null && (entry as { provider?: unknown }).provider === provider);
-  return { ...response, content: [{ type: 'text', text: jsonText({ ...(parsed as object), accounts: kept }) }] };
-}
-
 export function registerAccountTools(server: McpServer, client: PostEngineerClient, session: RecipeSession): void {
   registerActionTool(server, 'accounts', AccountsReadDescription, ACCOUNTS_READ_SPECS, titled(READ_ONLY, 'Read social accounts'), {
-    list: withRecipeNudge(session, 'accounts_list', async (args) => filterByProvider(await handleListSocialAccounts(client), args.provider)),
+    list: withRecipeNudge(session, 'accounts_list', async (args) => handleListSocialAccounts(client, { provider: args.provider })),
     get_persona_publishing: (args) => withPersona(client, args, (resolved) => handleGetPersonaPublishingAccounts(client, resolved)),
     list_boards: async (args) => {
       const outcome = await resolveAccountRef(client, args.account, 'pinterest');

@@ -9,7 +9,7 @@ import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { schedulerStartedMessage, sendDiscord } from '@/lib/publisher/discord';
 import { trackPublishEvent } from '@/lib/publisher/events';
 import { createOutageTracker, isConnectionFailure } from '@/lib/publisher/outage';
-import { notifyPublishFailed, notifyPublishPartial, notifyThumbnailNotApplied } from '@/lib/publisher/owner-mail';
+import { notifyPublishFailed, notifyPublishPartial, notifyPublishRetrying, notifyThumbnailNotApplied } from '@/lib/publisher/owner-mail';
 import { failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { runPublishDue } from '@/lib/publisher/run-due';
 import { createNativePublisherDeps } from '@/lib/publisher/native-wiring';
@@ -29,6 +29,7 @@ export function createPublishSlotDeps(clock: () => Date = () => new Date()): Pub
     mailFailed: (mail) => notifyPublishFailed(mail),
     mailPartial: (mail) => notifyPublishPartial(mail),
     mailThumbnail: (mail) => notifyThumbnailNotApplied(mail),
+    mailRetrying: (mail) => notifyPublishRetrying(mail),
     newLogId: () => logger.generateLogId(),
     onPublished: (userId) => syncMetricsAlarm(userId),
     leaseSeconds: ATTEMPT_LEASE_SECONDS,

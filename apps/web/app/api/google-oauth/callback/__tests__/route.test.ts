@@ -231,7 +231,7 @@ describe('/api/google-oauth/callback', () => {
     await GET(makeRequest('?code=c&state=s'));
     expect(upsertSocialAccount).not.toHaveBeenCalled();
     expect(logger.error).toHaveBeenCalledWith('[youtube-oauth] channel read failed', failure);
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith('youtube', 'connect', failure);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('youtube', 'connect', failure, 'user-1');
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'youtube-oauth-error',
       { error: 'Could not read your YouTube channel. Please try again.' },
@@ -248,6 +248,7 @@ describe('/api/google-oauth/callback', () => {
       'youtube',
       'connect',
       expect.objectContaining({ message: 'YOUTUBE_NO_CHANNEL: no channel' }),
+      'user-1',
     );
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'youtube-oauth-error',
@@ -259,6 +260,12 @@ describe('/api/google-oauth/callback', () => {
     sessionMock(true);
     vi.mocked(createGoogleOAuth2Client).mockRejectedValue(new Error('token fail'));
     await GET(makeRequest('?code=c&state=s'));
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'youtube',
+      'connect',
+      expect.objectContaining({ message: 'token fail' }),
+      'user-1',
+    );
     expect(oauthPopupResponse).toHaveBeenCalledWith(
       'youtube-oauth-error',
       expect.objectContaining({ error: 'token fail' }),

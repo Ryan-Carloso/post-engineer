@@ -13,7 +13,6 @@ import { COMMENT_PROVIDERS, SOCIAL_PROVIDERS, isCommentProvider } from '@/lib/co
 import { FIRST_COMMENT_MAX } from '@/lib/first-comment/limits';
 import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { THREADS_SCOPES } from '@/lib/threads';
-import { FACEBOOK_SCOPES } from '@/lib/facebook';
 import { GOOGLE_OAUTH_SCOPES } from '@/lib/youtube';
 
 const root = findRepoRoot(import.meta.url);
@@ -75,7 +74,7 @@ describe('comment networks', () => {
     for (const provider of COMMENT_PROVIDERS) expect(SOCIAL_PROVIDERS).toContain(provider);
   });
 
-  it.each(['pinterest', 'rumble', 'fanvue', '3speak'])('leaves %s out, it has no comment API on this path', (provider) => {
+  it.each(['pinterest', 'rumble', 'fanvue', '3speak', 'facebook'])('leaves %s out of the comment networks', (provider) => {
     expect(isCommentProvider(provider)).toBe(false);
   });
 
@@ -103,9 +102,8 @@ describe('the wire field the publisher sends', () => {
 });
 
 describe('scopes the comment calls need', () => {
-  it('requests YouTube force-ssl, Facebook pages_manage_engagement and Threads threads_manage_replies', () => {
+  it('requests YouTube force-ssl and Threads threads_manage_replies', () => {
     expect(GOOGLE_OAUTH_SCOPES).toContain('https://www.googleapis.com/auth/youtube.force-ssl');
-    expect(FACEBOOK_SCOPES).toContain('pages_manage_engagement');
     expect(THREADS_SCOPES).toContain('threads_manage_replies');
   });
 });

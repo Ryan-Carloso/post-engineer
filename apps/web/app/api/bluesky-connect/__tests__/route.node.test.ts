@@ -141,7 +141,7 @@ describe('POST /api/bluesky-connect', () => {
     });
   });
 
-  it('still connects without profile metadata when the profile read fails, and reports it', async () => {
+  it('still connects without profile metadata when the profile read fails, reporting telemetry only with no connect-failed mail', async () => {
     const { upserted } = mockSupabase();
     vi.mocked(loginToBluesky).mockResolvedValueOnce({ did: 'did:plc:me', handle: 'eu.bsky.social' });
     const failure = new Error('BLUESKY_PROFILE_FAILED: status 502');
@@ -176,6 +176,7 @@ describe('POST /api/bluesky-connect', () => {
     const res = await POST(formRequest({ handle: 'wrong.bsky.social', appPassword: 'wrong' }));
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ success: false, code: 'BLUESKY_CREDENTIAL_REJECTED' });
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('bluesky', 'connect', expect.any(Error), USER_ID);
   });
 
   it('connects: validates credential, encrypts password and saves social_accounts', async () => {
@@ -226,6 +227,7 @@ describe('POST /api/bluesky-connect', () => {
 
     const res = await POST(formRequest({ handle: 'eu.bsky.social', appPassword: 'app-pass-1' }));
     expect(res.status).toBe(500);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('bluesky', 'connect', { message: 'check violation' }, USER_ID);
   });
 
   it('error message never contains the app password', async () => {

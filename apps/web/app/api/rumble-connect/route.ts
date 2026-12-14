@@ -7,6 +7,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { routeErrorResponse } from '@/lib/api-error';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; channelId: string; accessToken: string }
@@ -70,6 +71,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       .single();
 
     if (upsertError || !upserted) {
+      await reportProfileFetchFailed('rumble', 'connect', upsertError ?? new Error('Could not save the Rumble account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Rumble account.', 'POST /api/rumble-connect', {
         cause: upsertError,
         metadata: { userId: auth.userId },
@@ -78,6 +80,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({ success: true, accountId: upserted.id, channelId });
   } catch (error) {
+    await reportProfileFetchFailed('rumble', 'connect', error, auth.userId);
     return routeErrorResponse(500, 'Could not connect the Rumble account.', 'POST /api/rumble-connect', {
       cause: error,
       metadata: { userId: auth.userId },

@@ -9,7 +9,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  REVIEW_PRIMARY_MODEL: modal/qwen4-35b
+  REVIEW_PRIMARY_MODEL: opencode-go/deepseek-v4.1-flash
   REVIEW_MODELS: ${{ vars.REVIEW_MODELS || 'opencode/deepseek-v4.1-flash-free,opencode/flint-v1.1-free,opencode/nemotron-3.5-lightning-free,openrouter/nvidia/nemotron-3-ultra-550b-a55b:free' }}
 
 jobs:
@@ -31,16 +31,14 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
-          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
         run: |
           set -euo pipefail
-          if [ -z "${MISTRAL_API_KEY:-}" ]; then
-            echo "has_mistral_key=false" >> "$GITHUB_OUTPUT"
-            echo "MISTRAL_API_KEY is not set. Review will use the OpenCode free race."
+          if [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
+            echo "has_opencode_go_key=false" >> "$GITHUB_OUTPUT"
+            echo "OPENCODE_GO_API_KEY secret is not set. Add it in repo Settings > Secrets and variables > Actions to enable the OpenCode Go primary reviewer; review will use the free race only."
           else
-            echo "has_mistral_key=true" >> "$GITHUB_OUTPUT"
+            echo "has_opencode_go_key=true" >> "$GITHUB_OUTPUT"
           fi
           if [ -z "${ZAI_API_KEY:-}" ]; then
             echo "has_zai_key=false" >> "$GITHUB_OUTPUT"
@@ -57,41 +55,27 @@ jobs:
           else
             echo "has_opencode_key=true" >> "$GITHUB_OUTPUT"
           fi
-          if [ -n "${MODAL_LLM_URL:-}" ] && [ -n "${MODAL_LLM_API_KEY:-}" ]; then
-            echo "has_modal_key=true" >> "$GITHUB_OUTPUT"
-          elif [ -z "${MODAL_LLM_URL:-}" ] && [ -z "${MODAL_LLM_API_KEY:-}" ]; then
-            echo "has_modal_key=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Set both MODAL_LLM_URL and MODAL_LLM_API_KEY, or neither." >&2
-            exit 1
-          fi
           echo "has_key=true" >> "$GITHUB_OUTPUT"
-          if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${MODAL_LLM_API_KEY:-}" ]; then
+          if [ -z "${ZAI_API_KEY:-}" ] && [ -z "${OPENROUTER_API_KEY:-}" ] && [ -z "${OPENCODE_ZEN_API_KEY:-}" ] && [ -z "${OPENCODE_GO_API_KEY:-}" ]; then
             echo "No paid provider key is set. Review will use free models only."
           fi
 
       - name: Mask provider secrets
-        if: steps.check.outputs.has_mistral_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true' || steps.check.outputs.has_modal_key == 'true'
+        if: steps.check.outputs.has_opencode_go_key == 'true' || steps.check.outputs.has_zai_key == 'true' || steps.check.outputs.has_openrouter_key == 'true' || steps.check.outputs.has_opencode_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
-          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
         run: |
           set -euo pipefail
-          if [ -n "${MISTRAL_API_KEY:-}" ]; then
-            echo "::add-mask::${MISTRAL_API_KEY}"
+          if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
+            echo "::add-mask::${OPENCODE_GO_API_KEY}"
           fi
           echo "::add-mask::${ZAI_API_KEY}"
           echo "::add-mask::${OPENROUTER_API_KEY}"
           if [ -n "${OPENCODE_ZEN_API_KEY:-}" ]; then
             echo "::add-mask::${OPENCODE_ZEN_API_KEY}"
-          fi
-          if [ -n "${MODAL_LLM_API_KEY:-}" ]; then
-            echo "::add-mask::${MODAL_LLM_URL}"
-            echo "::add-mask::${MODAL_LLM_API_KEY}"
           fi
 
       - name: Install OpenCode (pinned release)
@@ -120,8 +104,7 @@ jobs:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
-          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
         run: |
           set -euo pipefail
           cfg="${RUNNER_TEMP}/opencode-review"
@@ -155,14 +138,13 @@ jobs:
                   "https://opencode.ai/zen/v1",
                   "OPENCODE_ZEN_API_KEY",
               ),
-              "modal": (
-                  "Modal",
-                  "{env:MODAL_LLM_URL}/v1",
-                  "MODAL_LLM_API_KEY",
+              "opencode-go": (
+                  "OpenCode Go",
+                  "https://opencode.ai/zen/go/v1",
+                  "OPENCODE_GO_API_KEY",
               ),
           }
-          limits = {"modal": {"context": 262144, "output": 32768}}
-          model_options = {"modal": {"reasoningEffort": "low"}}
+          model_options = {"opencode-go": {"reasoningEffort": "high"}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")
@@ -179,16 +161,15 @@ jobs:
                   },
                   "models": {model: {"name": model} for model in sorted(models)},
               }
-              if provider in limits:
+              if provider in model_options:
                   for entry in providers[provider]["models"].values():
-                      entry["limit"] = limits[provider]
                       entry["options"] = model_options[provider]
           for provider in providers.values():
               base_url = provider["options"]["baseURL"]
-              if base_url == "https://opencode.ai/zen/v1":
+              if base_url == "https://opencode.ai/zen/go/v1":
+                  key_var = "OPENCODE_GO_API_KEY"
+              elif base_url == "https://opencode.ai/zen/v1":
                   key_var = "OPENCODE_ZEN_API_KEY"
-              elif base_url == "{env:MODAL_LLM_URL}/v1":
-                  key_var = "MODAL_LLM_API_KEY"
               else:
                   key_var = "OPENROUTER_API_KEY"
               provider["options"]["apiKey"] = "{env:%s}" % key_var
@@ -311,75 +292,14 @@ jobs:
             --extra mechanical-checks.md heuristics.md \
             > pr-context.md
 
-      - name: Run Vibe review (primary)
-        id: vibe
-        if: steps.check.outputs.has_mistral_key == 'true'
-        continue-on-error: true
-        timeout-minutes: 35
-        env:
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          set -euo pipefail
-          echo "vibe_ok=false" >> "$GITHUB_OUTPUT"
-          python3 -m pip install --quiet "mistral-vibe==3.2.1"
-          {
-            cat .github/review/review-prompt.md
-            echo
-            echo "## Review checklist"
-            echo
-            cat .github/review/review-checklist.md
-            echo
-            echo "## PR context"
-            echo
-            cat pr-context.md
-            echo
-            echo "## PR diff (full, lockfiles/generated/images omitted)"
-            echo
-            echo '```diff'
-            cat pr.diff
-            echo '```'
-            echo
-            echo "Answer directly from the diff above. Do not use tools."
-          } > vibe-prompt.md
-          printf '%s\n' "You are a code reviewer. You have no tools available in this session and must not attempt any tool call. Answer directly in text from the prompt content only." > vibe-system.md
-          vibe_status=1
-          for attempt in 1 2 3; do
-            if timeout 660 vibe --prompt-file vibe-prompt.md --system-prompt-file vibe-system.md \
-              --model deepseek-v4-1-flash-1017 \
-              --max-price 0.50 \
-              --max-turns 5 \
-              --thinking max \
-              --time-limit 600 \
-              --enabled-tools read_file \
-              --output json > vibe.json 2> vibe-stderr.txt \
-              && python3 .github/scripts/extract-vibe-review.py vibe.json review.md; then
-              vibe_status=0
-              break
-            fi
-            echo "vibe attempt $attempt failed; stderr tail:" >&2
-            tail -c 2000 vibe-stderr.txt >&2 || true
-            sleep 30
-          done
-          [ "$vibe_status" = "0" ]
-          cp review.md review-raw.md
-          cp vibe-stderr.txt review-stderr.txt
-          cat > review-meta.env <<EOF
-          REVIEW_MODEL=mistral/deepseek-v4-1-flash-1017
-          REVIEW_FREE=false
-          EOF
-          echo "vibe_ok=true" >> "$GITHUB_OUTPUT"
-          wc -c review.md
-
       - name: Run OpenCode review (parallel race)
         id: review
-        if: steps.check.outputs.has_key == 'true' && steps.vibe.outputs.vibe_ok != 'true'
+        if: steps.check.outputs.has_key == 'true'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
-          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
           PR_TITLE: ${{ github.event.pull_request.title }}
         run: |
@@ -387,12 +307,10 @@ jobs:
           is_free() {
             [[ "$1" == *-free || "$1" == *:free ]]
           }
-          if [ -n "${MODAL_LLM_API_KEY:-}" ] && [ -n "${MODAL_LLM_URL:-}" ]; then
-            if python3 .github/scripts/review-modal-health.py; then
-              export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
-            else
-              echo "Modal LLM unavailable (workspace disabled or endpoint down); racing free models only." >&2
-            fi
+          if [ -n "${OPENCODE_GO_API_KEY:-}" ]; then
+            export REVIEW_FIRST_MODEL="$REVIEW_PRIMARY_MODEL"
+          else
+            echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
           .github/scripts/review-race.sh .github/review/review-prompt.md \
             "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
@@ -414,7 +332,7 @@ jobs:
 
       - name: Verify review grounding
         id: grounding
-        if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
+        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         run: |
           set -euo pipefail
           set +e
@@ -426,20 +344,17 @@ jobs:
 
       - name: Scrub secrets from review output
         id: scrub
-        if: always() && ((steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'))
+        if: always() && steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         env:
           ZAI_API_KEY: ${{ secrets.ZAI_API_KEY }}
           OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
           OPENCODE_ZEN_API_KEY: ${{ secrets.OPENCODE_ZEN_API_KEY }}
-          MODAL_LLM_URL: ${{ secrets.MODAL_LLM_URL }}
-          MODAL_LLM_API_KEY: ${{ secrets.MODAL_LLM_API_KEY }}
-          MISTRAL_API_KEY: ${{ secrets.MISTRAL_API_KEY }}
+          OPENCODE_GO_API_KEY: ${{ secrets.OPENCODE_GO_API_KEY }}
         run: |
           set -euo pipefail
           python3 - <<'EOF'
           import glob
           import os
-          modal_vars = ("MODAL_LLM_URL", "MODAL_LLM_API_KEY")
           files = (
               "review.verified.md",
               "mechanical-checks.md",
@@ -447,8 +362,6 @@ jobs:
               "review.md",
               "review-raw.md",
               "review-stderr.txt",
-              "vibe.json",
-              "vibe-stderr.txt",
           )
           files += tuple(
               sorted(
@@ -461,7 +374,7 @@ jobs:
                   continue
               text = open(path, encoding="utf-8").read()
               scrubbed = False
-              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "MISTRAL_API_KEY") + modal_vars:
+              for var in ("ZAI_API_KEY", "OPENROUTER_API_KEY", "OPENCODE_ZEN_API_KEY", "OPENCODE_GO_API_KEY"):
                   key = os.environ.get(var, "")
                   if key and key in text:
                       text = text.replace(key, "***REDACTED***")
@@ -488,11 +401,9 @@ jobs:
             review-stderr.txt
             attempt-*.md
             attempt-*.stderr.txt
-            vibe.json
-            vibe-stderr.txt
 
       - name: Post review as a new PR comment
-        if: (steps.check.outputs.has_mistral_key == 'true' && steps.vibe.outputs.vibe_ok == 'true') || (steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success')
+        if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'
         env:
           GH_TOKEN: ${{ github.token }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
@@ -533,7 +444,7 @@ jobs:
         run: |
           set -euo pipefail
           fail=0
-          if [ "${VIBE_OK}" != "true" ] && [ "${{ steps.review.outcome }}" != "success" ]; then
+          if [ "${{ steps.review.outcome }}" != "success" ]; then
             echo "No model produced a review." >&2
             fail=1
           fi
@@ -545,11 +456,10 @@ jobs:
             echo "Review grounding could not match any finding — see the unverified section in the posted comment. Treat this PR as NOT reviewed." >&2
             fail=1
           fi
-          if [ ! -f review.verified.md ] && { [ "${{ steps.review.outcome }}" = "success" ] || [ "${VIBE_OK}" = "true" ]; }; then
+          if [ ! -f review.verified.md ] && [ "${{ steps.review.outcome }}" = "success" ]; then
             echo "No verified review was produced." >&2
             fail=1
           fi
           exit "$fail"
         env:
           STEPS_MECHANICAL_OUTPUTS_STATUS: ${{ steps.mechanical.outputs.status }}
-          VIBE_OK: ${{ steps.vibe.outputs.vibe_ok }}

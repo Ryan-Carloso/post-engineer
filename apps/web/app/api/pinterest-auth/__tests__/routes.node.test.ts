@@ -177,7 +177,7 @@ describe('GET /api/pinterest-auth/callback', () => {
     const body = (await res.json()) as { type: string; data: { error: string } };
     expect(body.type).toBe('pinterest-oauth-error');
     expect(body.data.error).toBe('Failed to connect the Pinterest account.');
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith('pinterest', 'connect', expect.any(Error));
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('pinterest', 'connect', expect.any(Error), 'user-1');
     expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
 });

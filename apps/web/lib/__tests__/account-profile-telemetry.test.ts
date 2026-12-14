@@ -1,6 +1,10 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 vi.mock('@/lib/analytics', () => ({ trackApiEvent: vi.fn() }));
+vi.mock('@/lib/owner-alert-mail', () => ({ notifyConnectFailed: vi.fn(async () => undefined) }));
+vi.mock('@/lib/after-response', () => ({
+  runAfterResponse: vi.fn(async (_label: string, work: () => Promise<unknown>) => work()),
+}));
 
 import {
   ACCOUNT_PROFILE_FETCHED_EVENT,
@@ -11,9 +15,13 @@ import {
   reportProfileFetchFailed,
 } from '@/lib/account-profile-telemetry';
 import { trackApiEvent } from '@/lib/analytics';
+import { notifyConnectFailed } from '@/lib/owner-alert-mail';
 
 describe('account profile telemetry', () => {
-  beforeEach(() => vi.mocked(trackApiEvent).mockReset());
+  beforeEach(() => {
+    vi.mocked(trackApiEvent).mockReset();
+    vi.mocked(notifyConnectFailed).mockClear();
+  });
 
   it('pictureHost returns the hostname, null, or invalid_url', () => {
     expect(pictureHost('https://yt3.googleusercontent.com/a.jpg')).toBe('yt3.googleusercontent.com');
@@ -69,5 +77,14 @@ describe('account profile telemetry', () => {
   it('reports a null status when the error carries none', () => {
     reportProfileFetchFailed('bluesky', 'connect', new Error('x'));
     expect(vi.mocked(trackApiEvent).mock.calls[0][1]).toMatchObject({ error_status: null, error_code: 'Error' });
+  });
+
+  it('emails the owner on a connect failure with a user id, never on sync', async () => {
+    const failure = new Error('suspended');
+    await reportProfileFetchFailed('youtube', 'connect', failure, 'user-1');
+    expect(notifyConnectFailed).toHaveBeenCalledWith({ userId: 'user-1', provider: 'youtube', error: failure });
+    await reportProfileFetchFailed('youtube', 'sync', failure, 'user-1');
+    await reportProfileFetchFailed('youtube', 'connect', failure);
+    expect(notifyConnectFailed).toHaveBeenCalledTimes(1);
   });
 });

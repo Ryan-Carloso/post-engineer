@@ -16,6 +16,7 @@ export interface AccountOutcome {
   error: string | null;
   retryAt: string | null;
   inProgressWaitSeconds?: number;
+  dayRetryUsed?: boolean;
   videoUrl?: string;
   permalink?: string;
   postId?: string;
@@ -92,6 +93,7 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   if (native !== null) outcome.native = native;
   const ledgerClaim = parseLedgerClaim(item.ledgerClaim);
   if (ledgerClaim !== null) outcome.ledgerClaim = ledgerClaim;
+  if (item.dayRetryUsed === true) outcome.dayRetryUsed = true;
   const nextEventAt = item.nextEventAt;
   if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
 }

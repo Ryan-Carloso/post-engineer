@@ -13,6 +13,7 @@ import type { NearDuplicateCopyWarning } from '@/lib/contracts/schedule-warnings
 import { syncSlotDispatch } from '@/lib/dispatch/dispatch';
 import { seedNativeSlot } from '@/lib/native/seed-wiring';
 import { trackApiEvent } from '@/lib/analytics';
+import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 export type AsapSlotKind = 'hold' | 'queue';
 
@@ -105,6 +106,7 @@ export async function scheduleAsapHold(ctx: PublishExistingContext, scheduleId: 
   if (kind === 'queue') {
     trackApiEvent('publish_existing_queued', { userId, mediaKind: input.media.kind, providers: input.publishing.providers });
   }
+  if (kind === 'hold') await mailApprovalWaiting(userId, { id: slotId, slot_at: String(first?.slot_at ?? slotAtISO) }, input.title);
   const response = holdResponse(
     {
       id: slotId,

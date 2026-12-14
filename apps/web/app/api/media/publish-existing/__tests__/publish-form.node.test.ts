@@ -104,7 +104,7 @@ describe('buildExistingMediaForm', () => {
     expect(entries).toContainEqual(['rumbleAccountIds', 'acc-1']);
   });
 
-  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const)(
+  it.each(['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const)(
     'sends the first comment to %s',
     (provider) => {
       const form = buildExistingMediaForm(provider, { ...BASE_FIELDS, firstComment: 'Link in bio' }, Buffer.from([1, 2]), 'video/mp4');
@@ -112,7 +112,7 @@ describe('buildExistingMediaForm', () => {
     },
   );
 
-  it.each(['pinterest', '3speak', 'rumble', 'fanvue'] as const)('leaves the first comment out for %s, which has no comment API', (provider) => {
+  it.each(['pinterest', '3speak', 'rumble', 'fanvue', 'facebook'] as const)('leaves the first comment out for %s', (provider) => {
     const form = buildExistingMediaForm(provider, { ...BASE_FIELDS, firstComment: 'Link in bio' }, Buffer.from([1, 2]), 'video/mp4');
     expect(form.has('firstComment')).toBe(false);
   });

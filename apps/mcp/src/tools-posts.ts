@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { PostEngineerClient } from './client.js';
 import { getLast24hMetrics, getPost, getPostMetrics, getYouTubeRetentionCurve, listPostsInRange } from './client-posts.js';
+import { postImageSources } from './image-sources.js';
 import { ListPostsSchema } from './schedule-shapes.js';
 import {
   METRICS_COVERAGE_DEFAULT,
@@ -156,7 +157,17 @@ export async function handleGetPost(
   client: PostEngineerClient,
   args: z.infer<typeof GetPostSchema>,
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => getPost(client, args.postId).then(presentSlotDetail), 'getting post');
+  let raw: Awaited<ReturnType<typeof getPost>> | undefined;
+  return handleLibraryCall(
+    async () => {
+      raw = await getPost(client, args.postId);
+      return presentSlotDetail(raw);
+    },
+    'getting post',
+    undefined,
+    () => (raw === undefined ? [] : postImageSources(raw)),
+    { baseUrl: client.baseUrl, maxImages: 2 },
+  );
 }
 
 export async function handleGetPostMetrics(

@@ -16,6 +16,7 @@ async function getHandler(request: NextRequest) {
   const codeVerifier = callbackAuth.codeVerifier;
   if (codeVerifier === undefined || codeVerifier === '') {
     logger.error('[fanvue-auth/callback] PKCE code verifier missing for this flow');
+    await reportProfileFetchFailed('fanvue', 'connect', new Error('FANVUE_PKCE_VERIFIER_MISSING: PKCE code verifier missing'), callbackAuth.userId);
     return oauthPopupResponse('fanvue-oauth-error', { error: 'Fanvue authorization could not be completed. Please try connecting again.' });
   }
 
@@ -64,7 +65,7 @@ async function getHandler(request: NextRequest) {
       },
     });
   } catch (connectError) {
-    reportProfileFetchFailed('fanvue', 'connect', connectError);
+    await reportProfileFetchFailed('fanvue', 'connect', connectError, callbackAuth.userId);
     logger.error('[fanvue-auth/callback] connect failed', connectError);
     return oauthPopupResponse('fanvue-oauth-error', { error: 'Failed to connect the Fanvue account.' });
   }

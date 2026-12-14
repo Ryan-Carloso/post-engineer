@@ -53,14 +53,14 @@ async function getHandler(request: NextRequest) {
       channel = await fetchYouTubeChannel(oauth2Client, { mine: true });
     } catch (channelError) {
       logger.error('[youtube-oauth] channel read failed', channelError);
-      reportProfileFetchFailed('youtube', 'connect', channelError);
+      await reportProfileFetchFailed('youtube', 'connect', channelError, userId);
       return oauthPopupResponse('youtube-oauth-error', {
         error: 'Could not read your YouTube channel. Please try again.',
       });
     }
     if (channel === null) {
       logger.warn('[youtube-oauth] Google account has no YouTube channel', { userId });
-      reportProfileFetchFailed('youtube', 'connect', new Error('YOUTUBE_NO_CHANNEL: no channel'));
+      await reportProfileFetchFailed('youtube', 'connect', new Error('YOUTUBE_NO_CHANNEL: no channel'), userId);
       return oauthPopupResponse('youtube-oauth-error', {
         error: 'This Google account has no YouTube channel. Create one on YouTube, then connect again.',
       });
@@ -112,6 +112,7 @@ async function getHandler(request: NextRequest) {
       },
     });
   } catch (error) {
+    await reportProfileFetchFailed('youtube', 'connect', error, userId);
     const errorMessage = error instanceof Error ? error.message : 'Unknown error';
     logger.error('[youtube-oauth] callback failed', error);
     return oauthPopupResponse('youtube-oauth-error', { error: errorMessage });

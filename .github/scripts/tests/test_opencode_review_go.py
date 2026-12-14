@@ -1,7 +1,7 @@
-"""Behaviour of the Modal provider in opencode-review.yml.
+"""Behaviour of the OpenCode Go provider in opencode-review.yml.
 
 The workflow's own shell and Python blocks are extracted and executed, so
-these tests fail when the YAML stops wiring the Modal secrets through.
+these tests fail when the YAML stops wiring the Go secret through.
 """
 
 from __future__ import annotations
@@ -17,8 +17,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[3]
 WORKFLOW = ROOT / ".github" / "workflows" / "opencode-review.yml"
-MODAL_URL = "https://example--serve.modal.run"
-MODAL_KEY = "modal-test-value"
+GO_KEY = "go-test-value"
 
 
 def workflow() -> dict:
@@ -61,43 +60,44 @@ def check_keys(tmp_path: Path, **values: str) -> tuple[subprocess.CompletedProce
     return result, output.read_text()
 
 
-def test_modal_provider_reads_url_and_key_from_env_with_the_served_context(tmp_path):
+def test_go_provider_reads_its_key_from_env(tmp_path):
     providers = configure(
         tmp_path,
         REVIEW_MODELS="opencode/c",
-        REVIEW_PRIMARY_MODEL="modal/qwen4-35b",
-        MODAL_LLM_URL=MODAL_URL,
-        MODAL_LLM_API_KEY=MODAL_KEY,
+        REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash",
+        OPENCODE_GO_API_KEY=GO_KEY,
     )
-    assert providers["modal"]["options"] == {
-        "baseURL": "{env:MODAL_LLM_URL}/v1",
-        "apiKey": "{env:MODAL_LLM_API_KEY}",
+    assert providers["opencode-go"]["options"] == {
+        "baseURL": "https://opencode.ai/zen/go/v1",
+        "apiKey": "{env:OPENCODE_GO_API_KEY}",
     }
-    assert providers["modal"]["models"]["qwen4-35b"]["limit"] == {
-        "context": 262144,
-        "output": 32768,
+    assert providers["opencode-go"]["models"]["deepseek-v4.1-flash"] == {
+        "name": "deepseek-v4.1-flash",
+        "options": {"reasoningEffort": "high"},
     }
-    assert providers["modal"]["models"]["qwen4-35b"]["options"] == {"reasoningEffort": "low"}
 
 
-def test_modal_provider_is_left_out_without_its_key(tmp_path):
+def test_go_provider_is_left_out_without_its_key(tmp_path):
     providers = configure(
-        tmp_path, REVIEW_MODELS="modal/qwen4-35b,openrouter/a/b", OPENROUTER_API_KEY="x"
+        tmp_path,
+        REVIEW_MODELS="opencode-go/deepseek-v4.1-flash,openrouter/a/b",
+        REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash",
+        OPENROUTER_API_KEY="x",
     )
     assert list(providers) == ["openrouter"]
 
 
-def test_other_providers_keep_their_own_key_next_to_modal(tmp_path):
+def test_other_providers_keep_their_own_key_next_to_go(tmp_path):
     providers = configure(
         tmp_path,
-        REVIEW_MODELS="modal/qwen4-35b,openrouter/a/b,opencode/c",
-        MODAL_LLM_URL=MODAL_URL,
-        MODAL_LLM_API_KEY=MODAL_KEY,
+        REVIEW_MODELS="opencode-go/deepseek-v4.1-flash,openrouter/a/b,opencode/c",
+        REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash",
+        OPENCODE_GO_API_KEY=GO_KEY,
         OPENROUTER_API_KEY="x",
         OPENCODE_ZEN_API_KEY="y",
     )
     assert {name: p["options"]["apiKey"] for name, p in providers.items()} == {
-        "modal": "{env:MODAL_LLM_API_KEY}",
+        "opencode-go": "{env:OPENCODE_GO_API_KEY}",
         "openrouter": "{env:OPENROUTER_API_KEY}",
         "opencode": "{env:OPENCODE_ZEN_API_KEY}",
     }
@@ -107,34 +107,34 @@ def test_other_providers_keep_their_own_key_next_to_modal(tmp_path):
 @pytest.mark.parametrize(
     ("values", "expected"),
     [
-        ({"MODAL_LLM_URL": MODAL_URL, "MODAL_LLM_API_KEY": MODAL_KEY}, "has_modal_key=true"),
-        ({}, "has_modal_key=false"),
+        ({"OPENCODE_GO_API_KEY": GO_KEY}, "has_opencode_go_key=true"),
+        ({}, "has_opencode_go_key=false"),
     ],
 )
-def test_check_step_records_whether_modal_is_configured(tmp_path, values, expected):
+def test_check_step_records_whether_go_is_configured(tmp_path, values, expected):
     result, output = check_keys(tmp_path, **values)
     assert result.returncode == 0
     assert expected in output.splitlines()
 
 
-@pytest.mark.parametrize("present", ["MODAL_LLM_URL", "MODAL_LLM_API_KEY"])
-def test_check_step_fails_when_only_one_modal_secret_is_set(tmp_path, present):
-    result, _ = check_keys(tmp_path, **{present: MODAL_KEY})
-    assert result.returncode == 1
-    assert "Set both MODAL_LLM_URL and MODAL_LLM_API_KEY, or neither." in result.stderr
+def test_missing_go_key_is_logged_by_secret_name(tmp_path):
+    result, _ = check_keys(tmp_path)
+    assert result.returncode == 0
+    assert "OPENCODE_GO_API_KEY secret is not set" in result.stdout
+    assert "free race only" in result.stdout
 
 
-def test_scrub_step_redacts_the_modal_url_and_key(tmp_path):
+def test_scrub_step_redacts_the_go_key(tmp_path):
     review = tmp_path / "review.verified.md"
-    review.write_text(f"call {MODAL_URL}/v1 with {MODAL_KEY}")
+    review.write_text(f"call with {GO_KEY}")
     subprocess.run(
         [sys.executable, "-c", heredoc("Scrub secrets from review output")],
-        env=clean_env(MODAL_LLM_URL=MODAL_URL, MODAL_LLM_API_KEY=MODAL_KEY),
+        env=clean_env(OPENCODE_GO_API_KEY=GO_KEY),
         cwd=tmp_path,
         check=True,
         capture_output=True,
     )
-    assert review.read_text() == "call ***REDACTED***/v1 with ***REDACTED***"
+    assert review.read_text() == "call with ***REDACTED***"
 
 
 @pytest.mark.parametrize(
@@ -147,49 +147,57 @@ def test_scrub_step_redacts_the_modal_url_and_key(tmp_path):
         "Scrub secrets from review output",
     ],
 )
-def test_every_step_that_needs_the_modal_secrets_receives_them(name):
+def test_every_step_that_needs_the_go_secret_receives_it(name):
     env = step(name)["env"]
-    assert env["MODAL_LLM_URL"] == "${{ secrets.MODAL_LLM_URL }}"
-    assert env["MODAL_LLM_API_KEY"] == "${{ secrets.MODAL_LLM_API_KEY }}"
+    assert env["OPENCODE_GO_API_KEY"] == "${{ secrets.OPENCODE_GO_API_KEY }}"
 
 
-def test_modal_secrets_are_masked_when_configured():
+def test_go_secret_is_masked_when_configured():
     mask = step("Mask provider secrets")
-    assert "steps.check.outputs.has_modal_key == 'true'" in mask["if"]
-    assert "::add-mask::${MODAL_LLM_URL}" in mask["run"]
-    assert "::add-mask::${MODAL_LLM_API_KEY}" in mask["run"]
+    assert "steps.check.outputs.has_opencode_go_key == 'true'" in mask["if"]
+    assert "::add-mask::${OPENCODE_GO_API_KEY}" in mask["run"]
 
 
-def test_the_modal_model_goes_first_and_is_not_part_of_the_fallback_race():
+def test_the_go_model_goes_first_and_is_not_part_of_the_fallback_race():
     env = workflow()["env"]
-    assert env["REVIEW_PRIMARY_MODEL"] == "modal/qwen4-35b"
-    assert "modal/" not in env["REVIEW_MODELS"]
+    assert env["REVIEW_PRIMARY_MODEL"] == "opencode-go/deepseek-v4.1-flash"
+    assert "opencode-go/" not in env["REVIEW_MODELS"]
 
 
-def test_pass_one_skips_head_start_when_only_half_the_modal_pair_is_set():
+def race_head_start_block() -> str:
     run = step("Run OpenCode review (parallel race)")["run"]
-    block = run[run.index('if [ -n "${MODAL_LLM_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
+    return run[run.index('if [ -n "${OPENCODE_GO_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
+
+
+def test_go_model_gets_head_start_when_key_is_set():
     result = subprocess.run(
-        ["bash", "-c", f'set -euo pipefail\n{block}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
-        env=clean_env(REVIEW_PRIMARY_MODEL="own/model", MODAL_LLM_API_KEY=MODAL_KEY),
+        ["bash", "-c", f'set -euo pipefail\n{race_head_start_block()}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
+        env=clean_env(REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash", OPENCODE_GO_API_KEY=GO_KEY),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert result.stdout.splitlines()[-1] == "first=opencode-go/deepseek-v4.1-flash"
+
+
+def test_no_head_start_and_no_go_claim_when_key_is_missing():
+    result = subprocess.run(
+        ["bash", "-c", f'set -euo pipefail\n{race_head_start_block()}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
+        env=clean_env(REVIEW_PRIMARY_MODEL="opencode-go/deepseek-v4.1-flash"),
         capture_output=True,
         text=True,
         check=True,
     )
     assert result.stdout.splitlines()[-1] == "first="
+    assert "OPENCODE_GO_API_KEY secret is not set" in result.stderr
+    assert "No OpenCode Go review will be claimed" in result.stderr
 
 
-def test_pass_one_skips_head_start_when_modal_is_not_configured():
-    run = step("Run OpenCode review (parallel race)")["run"]
-    block = run[run.index('if [ -n "${MODAL_LLM_API_KEY:-}" ]') : run.index(".github/scripts/review-race.sh")]
-    result = subprocess.run(
-        ["bash", "-c", f'set -euo pipefail\n{block}\necho "first=${{REVIEW_FIRST_MODEL:-}}"'],
-        env=clean_env(REVIEW_PRIMARY_MODEL="own/model"),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    assert result.stdout.splitlines()[-1] == "first="
+def test_no_mistral_or_modal_reviewer_remains():
+    text = WORKFLOW.read_text().lower()
+    assert "mistral" not in text
+    assert "vibe" not in text
+    assert "modal" not in text
 
 
 def test_the_review_is_a_single_race_with_no_second_pass():

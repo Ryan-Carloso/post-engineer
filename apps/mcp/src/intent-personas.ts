@@ -5,6 +5,7 @@ import type { PostEngineerClient } from './client.js';
 import { getPersonaPublishingAccounts } from './client-publishing-accounts.js';
 import { MalformedContractResponseError } from './contract-response.js';
 import { handlePersonaDelete } from './persona-delete.js';
+import { personaImageSource } from './image-sources.js';
 import { GetCardShape, RenderPromptShape, handleGetPersonaCard, handleRenderPersonaPrompt } from './persona-card-actions.js';
 import { UpdatePersonaShape, handleUpdatePersona } from './persona-update.js';
 import { PERSONA_REF, personaRefShape, withPersona } from './refs.js';
@@ -57,18 +58,27 @@ function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_WRITE_S
 }
 
 async function getPersona(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
-  return handleLibraryCall(async () => {
-    const [listing, publishing] = await Promise.all([
-      client.listPersonas(),
-      getPersonaPublishingAccounts(client, args.personaId).catch((error) => {
-        if (error instanceof MalformedContractResponseError) return undefined;
-        throw error;
-      }),
-    ]);
-    const persona = listing.personas.find((entry) => entry.id === args.personaId);
-    if (persona === undefined) throw new Error(`No persona with id ${args.personaId}. Call personas with action "list" to see them.`);
-    return { persona, boundAccounts: publishing?.defaults ?? null };
-  }, 'getting persona');
+  return handleLibraryCall(
+    async () => {
+      const [listing, publishing] = await Promise.all([
+        client.listPersonas(),
+        getPersonaPublishingAccounts(client, args.personaId).catch((error) => {
+          if (error instanceof MalformedContractResponseError) return undefined;
+          throw error;
+        }),
+      ]);
+      const persona = listing.personas.find((entry) => entry.id === args.personaId);
+      if (persona === undefined) throw new Error(`No persona with id ${args.personaId}. Call personas with action "list" to see them.`);
+      return { persona, boundAccounts: publishing?.defaults ?? null };
+    },
+    'getting persona',
+    undefined,
+    (result) => {
+      const source = personaImageSource(result.persona);
+      return source === null ? [] : [source];
+    },
+    { baseUrl: client.baseUrl, maxImages: 1 },
+  );
 }
 
 export function registerPersonaTools(server: McpServer, client: PostEngineerClient, session: RecipeSession, remote: boolean): void {
@@ -77,7 +87,7 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
     server,
     'personas',
     actionDescription(
-      `Your personas, read-only. list: names and ids. get: one persona with its bound publishing accounts. get_pipeline: one pipeline with ready and claimed items per node and a queue summary. To create, change or delete a persona, or to replace its pipeline graph, use personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
+      `Your personas, read-only. list: names and ids, with up to ten photos as images. get: one persona with its bound accounts and photo. get_pipeline: one pipeline with ready and claimed items per node and a queue summary. Create, change, delete or set its pipeline with personas_write. ${POINTER_PERSONA_ACCOUNTS} ${POINTER_IMAGES}`,
       PERSONAS_READ_SPECS,
     ),
     PERSONAS_READ_SPECS,
