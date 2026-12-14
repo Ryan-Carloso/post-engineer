@@ -41,7 +41,7 @@ import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/li
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
-import type { PublishFailedMail, PublishFailure, PublishPartialMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
+import type { PublishFailedMail, PublishFailure, PublishPartialMail, PublishRetryingMail, ThumbnailMail } from '@/lib/publisher/owner-mail';
 import {
   partialPublishMessage,
   slotFailedMessage,
@@ -56,6 +56,7 @@ export interface PublishSlotDeps {
   track: (event: string, properties: Record<string, unknown>) => void;
   discord: (message: string) => Promise<unknown>;
   mailFailed: (mail: PublishFailedMail) => Promise<void>;
+  mailRetrying: (mail: PublishRetryingMail) => Promise<void>;
   mailPartial: (mail: PublishPartialMail) => Promise<void>;
   mailThumbnail: (mail: ThumbnailMail) => Promise<void>;
   newLogId: () => string;
@@ -103,8 +104,56 @@ export async function failSlotPermanently(
       reason,
       persona: slot.schedule.personaName,
       failures: failedOutcomes(options.outcomes),
+      attempt: options.attempts ?? slot.attempts,
     }),
   );
+}
+
+const DAY_RETRY_DELAY_MS = 24 * 60 * 60 * 1000;
+
+async function scheduleDayRetry(
+  deps: PublishSlotDeps,
+  slot: PublishSlot,
+  result: AccountPublishResult,
+  dayRetryUsed: boolean,
+): Promise<boolean> {
+  if (dayRetryUsed || result.outcomes.length === 0) return false;
+  const exhausted = result.outcomes.filter((outcome) => outcome.status === 'failed' && outcome.code === 'retries_exhausted');
+  if (exhausted.length === 0) return false;
+  if (result.outcomes.some((outcome) => outcome.status !== 'failed' || outcome.requiresUser)) return false;
+  const failures = failedOutcomes(result.outcomes);
+  const retryAt = new Date(deps.clock().getTime() + DAY_RETRY_DELAY_MS).toISOString();
+  for (const outcome of exhausted) {
+    outcome.status = 'retrying';
+    outcome.code = 'transient';
+    outcome.attempts = MAX_PUBLISH_ATTEMPTS - 1;
+    outcome.retryAt = retryAt;
+    outcome.dayRetryUsed = true;
+    outcome.notice = null;
+  }
+  await deps.store.updateSlot(slot.id, {
+    status: SLOT_PUBLISHING,
+    publish_not_before: retryAt,
+    publish_outcomes: result.outcomes,
+    publish_attempts: result.maxAttempts,
+  });
+  await keepMediaForRetry(deps, slot.id);
+  deps.track(
+    'video_publish_failed',
+    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+  );
+  await runAfterResponse('owner retry mail', () =>
+    deps.mailRetrying({
+      userId: slot.userId,
+      slotId: slot.id,
+      title: slot.title ?? '',
+      reason: scrubErrorText(result.failureReason, 200),
+      persona: slot.schedule.personaName,
+      failures,
+      retryAt,
+    }),
+  );
+  return true;
 }
 
 async function keepMediaForRetry(deps: PublishSlotDeps, slotId: string): Promise<void> {
@@ -396,6 +445,7 @@ async function publishResolvedSlot(
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
 
+  const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true);
   const syncDispatch = deps.syncDispatch;
   const result = await publishSlotAccounts({
     slot,
@@ -441,6 +491,7 @@ async function publishResolvedSlot(
     return true;
   }
 
+  if (await scheduleDayRetry(deps, slot, result, dayRetryUsed)) return false;
   const reason = scrubErrorText(result.failureReason, 200);
   await failSlotPermanently(deps, slot, `publish failed after ${result.maxAttempts} attempts: ${reason}`, {
     attempts: result.maxAttempts,
