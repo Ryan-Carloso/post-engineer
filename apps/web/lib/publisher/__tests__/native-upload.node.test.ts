@@ -96,6 +96,55 @@ describe('the native upload step', () => {
     });
     expect(result.anyPublished).toBe(false);
     expect(result.anyRetrying).toBe(false);
+    expect(result.outcomes[0]?.native).toMatchObject({ privacy: 'public' });
+  });
+
+  it('stores the first comment for later and emits the native hand-off', async () => {
+    const events: Array<[string, Record<string, unknown>]> = [];
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: true, videoId: 'vid-9', videoUrl: 'https://www.youtube.com/watch?v=vid-9' }]),
+    );
+    const slot = slotFor('youtube', ['yt-1'], { firstComment: 'Link in bio' });
+    const persisted: Array<{ outcomes: AccountOutcome[] }> = [];
+    await publishSlotAccounts({
+      slot,
+      media: MEDIA,
+      title: 'Porto in one minute',
+      description: 'A short guide',
+      publish,
+      persistOutcomes: async (outcomes) => {
+        persisted.push({ outcomes: JSON.parse(JSON.stringify(outcomes)) });
+      },
+      clock: () => NOW,
+      logId: 'log-1',
+      leaseSeconds: ATTEMPT_LEASE_SECONDS,
+      native: nativeDeps(),
+      track: (event, properties) => {
+        events.push([event, properties]);
+      },
+    });
+    expect(events.map(([name]) => name)).toEqual(['video_native_scheduled']);
+    expect(events[0]?.[1]).toMatchObject({
+      videoId: 'vid-9',
+      remoteUrl: 'https://www.youtube.com/watch?v=vid-9',
+      publishAt: SLOT_AT.toISOString(),
+      privacy: 'public',
+    });
+    expect(persisted.at(-1)?.outcomes[0]).toMatchObject({
+      pendingFirstComment: 'Link in bio',
+      firstCommentState: 'pending',
+    });
+  });
+
+  it('does not hand a private or unlisted YouTube video to publishAt', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: true, videoId: 'vid-9', videoUrl: 'https://www.youtube.com/watch?v=vid-9' }]),
+    );
+    for (const privacy of ['private', 'unlisted'] as const) {
+      const result = await setup(slotFor('youtube', ['yt-1'], { youtubePrivacy: privacy }), publish).run();
+      expect(publish).not.toHaveBeenCalled();
+      expect(result.outcomes).toEqual([]);
+    }
   });
 
   it('schedules a Facebook video through the stored reference and stores the post id', async () => {

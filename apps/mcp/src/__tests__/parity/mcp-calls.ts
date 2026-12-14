@@ -96,19 +96,63 @@ function unitOf(node: ts.Node): Unit {
   return unit;
 }
 
-function actionHandlers(callback: ts.Expression): Array<{ action: string; node: ts.Node }> | null {
-  if (!ts.isCallExpression(callback) || !ts.isIdentifier(callback.expression) || callback.expression.text !== 'byAction') return null;
-  const map = callback.arguments[0];
+function propertyName(prop: ts.ObjectLiteralElementLike): string | null {
+  if (prop.name === undefined) return null;
+  if (ts.isIdentifier(prop.name)) return prop.name.text;
+  if (ts.isStringLiteral(prop.name)) return prop.name.text;
+  return null;
+}
+
+function handlerNode(prop: ts.ObjectLiteralElementLike): ts.Node | null {
+  if (ts.isPropertyAssignment(prop)) return prop.initializer;
+  if (ts.isShorthandPropertyAssignment(prop)) return prop.name;
+  if (ts.isMethodDeclaration(prop) && prop.body !== undefined) return prop.body;
+  return null;
+}
+
+function actionHandlers(handlers: ts.Expression): Array<{ action: string; node: ts.Node }> | null {
+  const map = ts.isCallExpression(handlers) && ts.isIdentifier(handlers.expression) && handlers.expression.text === 'byAction'
+    ? handlers.arguments[0]
+    : handlers;
   if (map === undefined || !ts.isObjectLiteralExpression(map)) return null;
   const actions: Array<{ action: string; node: ts.Node }> = [];
   for (const prop of map.properties) {
-    const name = prop.name === undefined ? null : ts.isIdentifier(prop.name) ? prop.name.text : ts.isStringLiteral(prop.name) ? prop.name.text : null;
-    if (name === null) continue;
-    if (ts.isPropertyAssignment(prop)) actions.push({ action: name, node: prop.initializer });
-    else if (ts.isShorthandPropertyAssignment(prop)) actions.push({ action: name, node: prop.name });
-    else if (ts.isMethodDeclaration(prop) && prop.body !== undefined) actions.push({ action: name, node: prop.body });
+    const action = propertyName(prop);
+    const node = handlerNode(prop);
+    if (action === null || node === null) continue;
+    actions.push({ action, node });
   }
   return actions;
+}
+
+interface ToolRegistration {
+  tool: string;
+  handlers: ts.Expression;
+}
+
+function toolRegistrationOf(node: ts.Node): ToolRegistration | null {
+  if (!ts.isCallExpression(node)) return null;
+  if (
+    ts.isPropertyAccessExpression(node.expression) &&
+    node.expression.name.text === 'tool' &&
+    ts.isIdentifier(node.expression.expression) &&
+    node.expression.expression.text === 'server' &&
+    node.arguments.length > 0
+  ) {
+    const tool = staticText(node.arguments[0]);
+    return tool === null ? null : { tool, handlers: node.arguments[node.arguments.length - 1] };
+  }
+  if (
+    ts.isIdentifier(node.expression) &&
+    node.expression.text === 'registerActionTool' &&
+    node.arguments.length >= 6 &&
+    ts.isIdentifier(node.arguments[0]) &&
+    node.arguments[0].text === 'server'
+  ) {
+    const tool = staticText(node.arguments[1]);
+    return tool === null ? null : { tool, handlers: node.arguments[5] };
+  }
+  return null;
 }
 
 export function buildMcpCallGraph(files: ReadonlyArray<{ file: string; text: string }>): McpCallGraph {
@@ -135,21 +179,11 @@ export function buildMcpCallGraph(files: ReadonlyArray<{ file: string; text: str
       } else if (ts.isMethodDeclaration(node) && ts.isIdentifier(node.name) && node.body !== undefined) {
         add(methods, node.name.text, node.body);
       }
-      if (
-        ts.isCallExpression(node) &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        node.expression.name.text === 'tool' &&
-        ts.isIdentifier(node.expression.expression) &&
-        node.expression.expression.text === 'server' &&
-        node.arguments.length > 0
-      ) {
-        const tool = staticText(node.arguments[0]);
-        if (tool === null) return;
-        const callback = node.arguments[node.arguments.length - 1];
-        const actions = actionHandlers(callback);
-        if (actions === null) registrations.push({ tool, node: callback });
-        else actionRegistrations.push({ tool, actions });
-      }
+      const registration = toolRegistrationOf(node);
+      if (registration === null) return;
+      const actions = actionHandlers(registration.handlers);
+      if (actions === null) registrations.push({ tool: registration.tool, node: registration.handlers });
+      else actionRegistrations.push({ tool: registration.tool, actions });
     });
   }
 

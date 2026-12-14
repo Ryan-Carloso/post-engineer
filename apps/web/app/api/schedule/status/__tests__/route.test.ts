@@ -656,6 +656,7 @@ describe('GET query contracts', () => {
       kind: 'image',
       url: 'https://example.com/signed.jpg',
       contentType: 'image/jpeg',
+      uploadId: null,
     });
     expect(body.upcoming[0].media_kind).toBeUndefined();
     expect(body.upcoming[0].media_ref).toBeUndefined();

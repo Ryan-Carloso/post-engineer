@@ -1,5 +1,5 @@
 {
-  "accounts.connect": [
+  "accounts_write.connect": [
     {
       "args": {
         "action": "connect",
@@ -40,7 +40,7 @@
       }
     }
   ],
-  "accounts.disconnect": [
+  "accounts_write.disconnect": [
     {
       "args": {
         "action": "disconnect",
@@ -122,7 +122,7 @@
       }
     }
   ],
-  "accounts.set_persona_publishing": [
+  "accounts_write.set_persona_publishing": [
     {
       "args": {
         "action": "set_persona_publishing",
@@ -198,7 +198,7 @@
       }
     }
   ],
-  "personas.create": [
+  "personas_write.create": [
     {
       "args": {
         "action": "create",
@@ -223,7 +223,7 @@
       }
     }
   ],
-  "personas.delete": [
+  "personas_write.delete": [
     {
       "args": {
         "action": "delete",
@@ -275,7 +275,7 @@
       }
     }
   ],
-  "personas.update": [
+  "personas_write.update": [
     {
       "args": {
         "action": "update",
@@ -306,7 +306,7 @@
       }
     }
   ],
-  "prompts.create": [
+  "prompts_write.create": [
     {
       "args": {
         "action": "create",
@@ -316,7 +316,7 @@
       }
     }
   ],
-  "prompts.update": [
+  "prompts_write.update": [
     {
       "args": {
         "action": "update",
@@ -325,7 +325,7 @@
       }
     }
   ],
-  "prompts.delete": [
+  "prompts_write.delete": [
     {
       "args": {
         "action": "delete",
@@ -350,7 +350,7 @@
       }
     }
   ],
-  "prompts.restore": [
+  "prompts_write.restore": [
     {
       "args": {
         "action": "restore",
@@ -380,7 +380,7 @@
       }
     }
   ],
-  "prompts.link_personas": [
+  "prompts_write.link_personas": [
     {
       "args": {
         "action": "link_personas",
@@ -422,7 +422,7 @@
     {
       "args": {
         "action": "complete_upload",
-        "uploadId": "u1"
+        "uploadId": "11111111-1111-4111-8111-111111111111"
       }
     }
   ],
@@ -440,9 +440,6 @@
       "args": {
         "action": "from_file",
         "provider": "youtube",
-        "accountIds": [
-          "UC1"
-        ],
         "title": "T",
         "description": "D",
         "tags": [
@@ -450,8 +447,28 @@
         ],
         "privacyStatus": "public",
         "videoPath": "{{tmp:video.mp4}}",
-        "personaId": "33333333-3333-4333-8333-333333333333",
-        "firstComment": "First!"
+        "firstComment": "First!",
+        "persona": "33333333-3333-4333-8333-333333333333",
+        "accounts": [
+          "UC1"
+        ]
+      },
+      "responses": {
+        "GET /api/account": {
+          "authenticated": true,
+          "refreshPending": false,
+          "accounts": [
+            {
+              "provider": "youtube",
+              "recordId": "rec-1",
+              "channelId": "UC1",
+              "channelName": "Maria Cooks",
+              "connectedAt": 1700000000000,
+              "lastUsed": 1700000000000
+            }
+          ],
+          "message": "Accounts retrieved from Supabase"
+        }
       }
     }
   ],
@@ -513,34 +530,88 @@
       "args": {
         "action": "publish_upload",
         "provider": "youtube",
-        "accountIds": [
-          "UC1"
-        ],
         "title": "T",
         "description": "D",
         "tags": [
           "a"
         ],
         "privacyStatus": "public",
-        "uploadId": "u1",
-        "personaId": "33333333-3333-4333-8333-333333333333",
-        "firstComment": "First!"
+        "uploadId": "11111111-1111-4111-8111-111111111111",
+        "firstComment": "First!",
+        "persona": "33333333-3333-4333-8333-333333333333",
+        "accounts": [
+          "UC1"
+        ]
+      },
+      "responses": {
+        "GET /api/account": {
+          "authenticated": true,
+          "refreshPending": false,
+          "accounts": [
+            {
+              "provider": "youtube",
+              "recordId": "rec-1",
+              "channelId": "UC1",
+              "channelName": "Maria Cooks",
+              "connectedAt": 1700000000000,
+              "lastUsed": 1700000000000
+            }
+          ],
+          "message": "Accounts retrieved from Supabase"
+        }
       }
     }
   ],
-  "schedules.cancel": [
+  "schedules_write.cancel": [
     {
       "args": {
         "action": "cancel",
-        "scheduleId": "s1"
+        "scheduleId": "s1",
+        "confirmToken": "e3308a224093dba7"
+      },
+      "responses": {
+        "GET /api/schedule/cancel-preview": {
+          "success": true,
+          "schedule": {
+            "id": "s1",
+            "persona": null,
+            "providers": [
+              "youtube"
+            ],
+            "publishMode": "scheduled"
+          },
+          "counts": {
+            "cancellable": 1,
+            "publishing": 0,
+            "published": 1,
+            "failed": 0,
+            "expired": 0,
+            "total": 2
+          },
+          "posts": [
+            {
+              "id": "p1",
+              "status": "ready",
+              "title": "Launch day",
+              "publishAt": "2026-12-11T10:00:00.000Z"
+            }
+          ],
+          "postsTotal": 1
+        },
+        "DELETE /api/schedule": {
+          "success": true,
+          "cancelledSlotIds": [
+            "p1"
+          ]
+        }
       }
     }
   ],
-  "schedules.delete_slot": [
+  "schedules_write.delete_slot": [
     {
       "args": {
         "action": "delete_slot",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
@@ -548,7 +619,7 @@
     {
       "args": {
         "action": "get_slot",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
@@ -559,27 +630,27 @@
       }
     }
   ],
-  "schedules.retry_dispatch": [
+  "schedules_write.retry_dispatch": [
     {
       "args": {
         "action": "retry_dispatch",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
-  "schedules.retry_slot": [
+  "schedules_write.retry_slot": [
     {
       "args": {
         "action": "retry_slot",
-        "slotId": "sl1"
+        "postId": "sl1"
       }
     }
   ],
-  "schedules.update_slot_title": [
+  "schedules_write.update_slot_title": [
     {
       "args": {
         "action": "update_slot_title",
-        "slotId": "sl1",
+        "postId": "sl1",
         "title": "New"
       }
     }
@@ -591,7 +662,7 @@
       }
     }
   ],
-  "tool_config.save": [
+  "tool_config_write.save": [
     {
       "args": {
         "action": "save",
@@ -606,7 +677,7 @@
       }
     }
   ],
-  "scripts.create": [
+  "scripts_write.create": [
     {
       "args": {
         "action": "create",
@@ -648,7 +719,7 @@
       }
     }
   ],
-  "scripts.review": [
+  "scripts_write.review": [
     {
       "args": {
         "action": "review",
@@ -658,14 +729,14 @@
       }
     }
   ],
-  "scripts.next": [
+  "scripts_write.next": [
     {
       "args": {
         "action": "next"
       }
     }
   ],
-  "scripts.release": [
+  "scripts_write.release": [
     {
       "args": {
         "action": "release",
@@ -691,7 +762,7 @@
       }
     }
   ],
-  "personas.set_pipeline": [
+  "personas_write.set_pipeline": [
     {
       "args": {
         "action": "set_pipeline",
@@ -801,7 +872,7 @@
       }
     }
   ],
-  "pipeline_posts.enqueue": [
+  "pipeline_posts_write.enqueue": [
     {
       "args": {
         "action": "enqueue",
@@ -816,7 +887,7 @@
       }
     }
   ],
-  "pipeline_posts.claim": [
+  "pipeline_posts_write.claim": [
     {
       "args": {
         "action": "claim",
@@ -826,7 +897,7 @@
       }
     }
   ],
-  "pipeline_posts.submit": [
+  "pipeline_posts_write.submit": [
     {
       "args": {
         "action": "submit",
@@ -849,7 +920,7 @@
       }
     }
   ],
-  "persona_bible.set": [
+  "persona_bible_write.set": [
     {
       "args": {
         "action": "set",
@@ -882,7 +953,7 @@
       }
     }
   ],
-  "persona_memory.add": [
+  "persona_memory_write.add": [
     {
       "args": {
         "action": "add",
@@ -894,7 +965,7 @@
       }
     }
   ],
-  "persona_memory.update": [
+  "persona_memory_write.update": [
     {
       "args": {
         "action": "update",
@@ -903,7 +974,7 @@
       }
     }
   ],
-  "persona_memory.delete": [
+  "persona_memory_write.delete": [
     {
       "args": {
         "action": "delete",
@@ -911,20 +982,20 @@
       }
     }
   ],
-  "schedules.replace_media": [
+  "schedules_write.replace_media": [
     {
       "args": {
         "action": "replace_media",
-        "slotId": "sl1",
+        "postId": "sl1",
         "uploadId": "22222222-2222-4222-8222-222222222222"
       }
     }
   ],
-  "schedules.resync_native": [
+  "schedules_write.resync_native": [
     {
       "args": {
         "action": "resync_native",
-        "slotId": "sl1",
+        "postId": "sl1",
         "provider": "youtube",
         "accountId": "acct-yt"
       }

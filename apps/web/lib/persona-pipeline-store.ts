@@ -112,7 +112,7 @@ async function loadStoredPipeline(
 }
 
 function storedGraph(row: StoredPipeline, route: string): { version: number; graph: PersonaPipelineGraph } | NextResponse {
-  const parsed = parsePersonaPipelineGraph({ nodes: row.nodes, edges: row.edges });
+  const parsed = parsePersonaPipelineGraph({ nodes: row.nodes, edges: row.edges }, true);
   if (!parsed.ok || typeof row.version !== 'number') {
     return apiErrorResponse(500, 'The stored pipeline graph is invalid.', {
       route,

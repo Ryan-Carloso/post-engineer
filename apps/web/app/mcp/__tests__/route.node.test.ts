@@ -232,7 +232,7 @@ describe('POST /mcp', () => {
     expect(fetchMock).toHaveBeenCalledOnce();
     const listResult = (await readSseJson(list)) as { result?: Record<string, unknown> };
     const names = toolNames(listResult.result ?? {});
-    expect(names).toHaveLength(14);
+    expect(names).toHaveLength(23);
     expect(names).toContain('personas');
     expect(names).toContain('scripts');
     expect(names).toContain('tool_config');
@@ -240,9 +240,11 @@ describe('POST /mcp', () => {
     expect(names).not.toContain('generate_video');
     expect(names).toContain('publish_video');
     expect(toolActions(listResult.result ?? {}, 'publish_video')).toEqual(['create_upload', 'complete_upload', 'publish_upload', 'publish_existing']);
-    expect(toolActions(listResult.result ?? {}, 'scripts')).toEqual(['create', 'list', 'get', 'review', 'next', 'release']);
+    expect(toolActions(listResult.result ?? {}, 'scripts')).toEqual(['list', 'get']);
+    expect(toolActions(listResult.result ?? {}, 'scripts_write')).toEqual(['create', 'review', 'next', 'release']);
     expect(toolActions(listResult.result ?? {}, 'persona_media')).toEqual(['get_card', 'render_prompt']);
-    expect(toolActions(listResult.result ?? {}, 'persona_memory')).toEqual(['context', 'list', 'add', 'update', 'delete']);
+    expect(toolActions(listResult.result ?? {}, 'persona_memory')).toEqual(['context', 'list']);
+    expect(toolActions(listResult.result ?? {}, 'persona_memory_write')).toEqual(['add', 'update', 'delete']);
     expect(toolActions(listResult.result ?? {}, 'publish_video')).not.toContain('from_file');
   });
 

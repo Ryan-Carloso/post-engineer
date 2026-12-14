@@ -4,6 +4,7 @@ import {
   addPipelineNode,
   connectPipelineNodes,
   removePipelineNode,
+  resizePipelineNode,
   setPipelineRejectTarget,
   updatePipelineNode,
 } from '@/lib/persona-pipeline-edit';
@@ -65,5 +66,15 @@ describe('persona pipeline edits', () => {
     expect(connected.edges.at(-1)).toEqual({ id: 'ideas-edit', source: 'ideas', target: 'edit', kind: 'forward' });
     expect(connectPipelineNodes(connected, 'ideas', 'edit').edges).toHaveLength(connected.edges.length);
     expect(connectPipelineNodes(graph(), 'ideas', 'ideas')).toEqual(graph());
+  });
+
+  it('clamps and rounds a resized node into the schema bounds and leaves the others untouched', () => {
+    const clamped = resizePipelineNode(graph(), 'ideas', { width: 199.6, height: 900.4 });
+    expect(clamped.nodes.find((node) => node.id === 'ideas')?.size).toEqual({ width: 200, height: 720 });
+    expect(clamped.nodes.find((node) => node.id === 'generate')?.size).toBeUndefined();
+    const rounded = resizePipelineNode(graph(), 'generate', { width: 321.4, height: 180.6 });
+    expect(rounded.nodes.find((node) => node.id === 'generate')?.size).toEqual({ width: 321, height: 181 });
+    const tooSmall = resizePipelineNode(graph(), 'edit', { width: 520, height: 40 });
+    expect(tooSmall.nodes.find((node) => node.id === 'edit')?.size).toEqual({ width: 520, height: 90 });
   });
 });

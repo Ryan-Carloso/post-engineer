@@ -31,6 +31,10 @@ alone is not enough:
 
 Work through `review-checklist.md` section by section before writing output.
 
+Budget your exploration: the diff and the changed production files come
+first. Conclude with a verdict instead of exploring exhaustively — a review
+that times out with no verdict helps nobody.
+
 ## What to report
 
 A finding exists only when at least one of these is true:

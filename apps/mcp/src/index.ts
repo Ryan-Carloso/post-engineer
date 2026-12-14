@@ -16,7 +16,8 @@ import { registerPersonaMemoryTools } from './intent-persona-memory.js';
 import { registerToolConfigTools } from './intent-tool-config.js';
 import { parseHttpTransportOptions, serveHttpTransport } from './http-transport.js';
 import { parseHttpAuthOptions } from './http-auth.js';
-import { SERVER_INSTRUCTIONS, formatPromptCatalog, registerPromptTools, type McpTransportKind } from './tools-prompts.js';
+import { SERVER_INSTRUCTIONS } from './server-instructions.js';
+import { formatPromptCatalog, registerPromptTools, type McpTransportKind } from './tools-prompts.js';
 import { listPrompts } from './client-prompts.js';
 
 const { default: pkg } = await import('../package.json', { with: { type: 'json' } });
@@ -123,7 +124,7 @@ export function isMainModule(): boolean {
   }
 }
 
-export async function main() {
+export async function main(): Promise<void> {
   const httpOptions = parseHttpTransportOptions(process.argv.slice(2), process.env);
   if (httpOptions !== null) {
     const authOptions = parseHttpAuthOptions(process.env);

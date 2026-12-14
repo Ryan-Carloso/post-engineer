@@ -69,7 +69,7 @@ describe('handleMcpWebRequest', () => {
 
       expect(httpNames).toEqual(memoryNames);
       expect(stdioNames).toEqual(httpNames);
-      expect(httpNames).toHaveLength(14);
+      expect(httpNames).toHaveLength(23);
       expect(httpNames).toContain('prompts');
       expect(httpNames).toContain('publish_video');
       const actionsOf = (name: string): string[] =>
@@ -85,7 +85,7 @@ describe('handleMcpWebRequest', () => {
       if (block === undefined || block.type !== 'text' || typeof block.text !== 'string') {
         throw new Error('expected a text content block');
       }
-      expect(block.text).toContain('"personas": []');
+      expect(block.text).toContain('"personas":[]');
       expect(vi.mocked(client.listPersonas)).toHaveBeenCalledTimes(1);
     } finally {
       await mcpClient.close();

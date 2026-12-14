@@ -223,4 +223,46 @@ describe('PersonaKit', () => {
     render(<PersonaKit personaId="missing" />);
     expect(screen.getByTestId('persona-kit-not-found')).toHaveTextContent('personaKit.notFound');
   });
+
+  it('dresses the header and steps for a regular step', () => {
+    const { container } = render(<PersonaKit personaId="p-1" />);
+    expect(screen.getByTestId('persona-kit-cover')).toHaveClass('h-20');
+    expect(container.querySelector('header')).toHaveClass('rounded-2xl', 'border', 'bg-card');
+    expect(screen.getByTestId('persona-kit-name')).toHaveClass('text-xl');
+    expect(screen.getByTestId('persona-kit-progress')).toHaveClass('text-sm');
+    const nav = container.querySelector('nav');
+    expect(nav).toHaveClass('sticky');
+    expect(nav?.querySelector('ol')).toHaveClass('rounded-xl', 'grid-cols-3');
+    expect(screen.getByTestId('persona-kit-step-identidade')).toHaveClass('min-h-11', 'bg-white');
+    expect(screen.getByTestId('persona-kit-step-contas')).toHaveClass('hover:bg-muted');
+    expect(screen.getByTestId('persona-kit-step-contas')).not.toHaveClass('bg-white');
+    expect(container.querySelector('[data-step="identidade"]')).not.toHaveClass('bg-[#070914]');
+  });
+
+  it('flattens the header and inlines the steps on the pipeline step', () => {
+    navigation.segment = 'pipeline';
+    const { container } = render(<PersonaKit personaId="p-1" />);
+    expect(screen.queryByTestId('persona-kit-cover')).not.toBeInTheDocument();
+    const header = container.querySelector('header');
+    expect(header?.className).toBe('');
+    expect(header?.firstElementChild).toHaveClass('py-2.5');
+    expect(header?.firstElementChild).not.toHaveClass('-mt-9');
+    expect(screen.getByTestId('persona-kit-name')).toHaveClass('text-base');
+    expect(screen.getByTestId('persona-kit-progress')).toHaveClass('text-xs');
+    const nav = container.querySelector('nav');
+    expect(nav).toHaveClass('@container', 'min-w-0');
+    expect(nav).not.toHaveClass('sticky');
+    expect(nav?.querySelector('ol')).toHaveClass('lg:flex-nowrap');
+    expect(screen.getByTestId('persona-kit-step-pipeline')).toHaveClass('rounded-full', 'bg-white', 'px-2.5');
+    expect(screen.getByTestId('persona-kit-step-pipeline')).not.toHaveClass('min-h-11');
+    expect(screen.getByTestId('persona-kit-step-identidade')).toHaveClass('hover:bg-muted');
+    expect(screen.getByTestId('persona-kit-step-identidade')).not.toHaveClass('bg-white');
+    expect(container.querySelector('[data-step="pipeline"]')).toHaveClass('bg-[#070914]');
+  });
+
+  it('hides the persona switcher when there is only one persona', () => {
+    queries.personas = { isError: false, isPending: false, isFetching: false, data: [PERSONA], refetch: vi.fn() };
+    render(<PersonaKit personaId="p-1" />);
+    expect(screen.queryByTestId('persona-kit-switch')).not.toBeInTheDocument();
+  });
 });

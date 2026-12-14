@@ -1,7 +1,7 @@
 {
   "POST /api/account/connect-url": [
     {
-      "tool": "accounts",
+      "tool": "accounts_write",
       "action": "connect"
     }
   ],
@@ -31,23 +31,23 @@
   ],
   "POST /api/persona": [
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "create"
     }
   ],
   "PATCH /api/persona": [
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "update"
     }
   ],
   "POST /api/persona/photo-upload-url": [
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "update"
     },
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "create"
     }
   ],
@@ -95,7 +95,7 @@
   ],
   "DELETE /api/schedule": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "cancel"
     }
   ],
@@ -107,19 +107,19 @@
   ],
   "PATCH /api/schedule/slots/[slotId]": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "update_slot_title"
     }
   ],
   "DELETE /api/schedule/slots/[slotId]": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "delete_slot"
     }
   ],
   "POST /api/schedule/slots/[slotId]/retry": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "retry_slot"
     }
   ],
@@ -131,7 +131,7 @@
   ],
   "GET /api/persona/delete-preview": [
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "delete"
     }
   ],
@@ -143,7 +143,7 @@
   ],
   "PUT /api/persona/publishing-accounts": [
     {
-      "tool": "accounts",
+      "tool": "accounts_write",
       "action": "set_persona_publishing"
     }
   ],
@@ -155,19 +155,19 @@
   ],
   "PUT /api/tool-config": [
     {
-      "tool": "tool_config",
+      "tool": "tool_config_write",
       "action": "save"
     }
   ],
   "DELETE /api/persona": [
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "delete"
     }
   ],
   "DELETE /api/account": [
     {
-      "tool": "accounts",
+      "tool": "accounts_write",
       "action": "disconnect"
     }
   ],
@@ -207,19 +207,19 @@
   ],
   "POST /api/prompts": [
     {
-      "tool": "prompts",
+      "tool": "prompts_write",
       "action": "create"
     }
   ],
   "PATCH /api/prompts/[slug]": [
     {
-      "tool": "prompts",
+      "tool": "prompts_write",
       "action": "update"
     }
   ],
   "DELETE /api/prompts/[slug]": [
     {
-      "tool": "prompts",
+      "tool": "prompts_write",
       "action": "delete"
     }
   ],
@@ -237,7 +237,7 @@
   ],
   "POST /api/prompts/[slug]/versions/[version]/restore": [
     {
-      "tool": "prompts",
+      "tool": "prompts_write",
       "action": "restore"
     }
   ],
@@ -249,7 +249,7 @@
   ],
   "PUT /api/prompts/[slug]/personas": [
     {
-      "tool": "prompts",
+      "tool": "prompts_write",
       "action": "link_personas"
     }
   ],
@@ -267,7 +267,7 @@
   ],
   "POST /api/scripts": [
     {
-      "tool": "scripts",
+      "tool": "scripts_write",
       "action": "create"
     }
   ],
@@ -279,19 +279,19 @@
   ],
   "POST /api/scripts/[id]/review": [
     {
-      "tool": "scripts",
+      "tool": "scripts_write",
       "action": "review"
     }
   ],
   "POST /api/scripts/[id]/release": [
     {
-      "tool": "scripts",
+      "tool": "scripts_write",
       "action": "release"
     }
   ],
   "POST /api/scripts/claim": [
     {
-      "tool": "scripts",
+      "tool": "scripts_write",
       "action": "next"
     }
   ],
@@ -303,7 +303,7 @@
   ],
   "PUT /api/persona/bible": [
     {
-      "tool": "persona_bible",
+      "tool": "persona_bible_write",
       "action": "set"
     }
   ],
@@ -321,19 +321,19 @@
   ],
   "POST /api/persona/memory": [
     {
-      "tool": "persona_memory",
+      "tool": "persona_memory_write",
       "action": "add"
     }
   ],
   "PATCH /api/persona/memory/[id]": [
     {
-      "tool": "persona_memory",
+      "tool": "persona_memory_write",
       "action": "update"
     }
   ],
   "DELETE /api/persona/memory/[id]": [
     {
-      "tool": "persona_memory",
+      "tool": "persona_memory_write",
       "action": "delete"
     }
   ],
@@ -349,44 +349,50 @@
   ],
   "PUT /api/persona/pipeline": [
     {
-      "tool": "personas",
+      "tool": "personas_write",
       "action": "set_pipeline"
     }
   ],
   "POST /api/pipeline/items": [
     {
-      "tool": "pipeline_posts",
+      "tool": "pipeline_posts_write",
       "action": "enqueue"
     }
   ],
   "POST /api/pipeline/claim": [
     {
-      "tool": "pipeline_posts",
+      "tool": "pipeline_posts_write",
       "action": "claim"
     }
   ],
   "POST /api/pipeline/submit": [
     {
-      "tool": "pipeline_posts",
+      "tool": "pipeline_posts_write",
       "action": "submit"
     }
   ],
   "POST /api/schedule/slots/[slotId]/replace-media": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "replace_media"
     }
   ],
   "POST /api/schedule/slots/[slotId]/dispatch": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "retry_dispatch"
     }
   ],
   "POST /api/schedule/slots/[slotId]/native/resync": [
     {
-      "tool": "schedules",
+      "tool": "schedules_write",
       "action": "resync_native"
+    }
+  ],
+  "GET /api/schedule/cancel-preview": [
+    {
+      "tool": "schedules_write",
+      "action": "cancel"
     }
   ]
 }

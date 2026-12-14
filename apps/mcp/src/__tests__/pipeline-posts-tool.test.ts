@@ -37,13 +37,13 @@ function actionEnum(tool: { inputSchema: { properties?: Record<string, unknown> 
   return Array.isArray(values) && values.every((entry) => typeof entry === 'string') ? values : [];
 }
 
-describe('pipeline_posts surface', () => {
-  it('offers only the pipeline queue actions', async () => {
+describe('pipeline_posts_write surface', () => {
+  it('offers only the pipeline write actions', async () => {
     const mcp = await connect({} as unknown as PostEngineerClient);
     try {
       const { tools } = await mcp.listTools();
-      const tool = tools.find((entry) => entry.name === 'pipeline_posts');
-      expect(actionEnum(tool)).toEqual(['enqueue', 'claim', 'submit', 'queue']);
+      const tool = tools.find((entry) => entry.name === 'pipeline_posts_write');
+      expect(actionEnum(tool)).toEqual(['enqueue', 'claim', 'submit']);
       expect(advertisedField(tool, 'items')).toBeDefined();
       expect(advertisedField(tool, 'item')).toBeDefined();
       expect(advertisedField(tool, 'pipeline')).toBeDefined();
@@ -54,13 +54,13 @@ describe('pipeline_posts surface', () => {
   });
 });
 
-describe('pipeline_posts submit text alias', () => {
+describe('pipeline_posts_write submit text alias', () => {
   it('submits the deprecated text field as one payload', async () => {
     const request = vi.fn(async () => ({ success: true, item: null }));
     const mcp = await connect({ request, getHeaders: () => ({}) } as unknown as PostEngineerClient);
     try {
       const called = await mcp.callTool({
-        name: 'pipeline_posts',
+        name: 'pipeline_posts_write',
         arguments: { action: 'submit', itemId: ITEM_ID, claimToken: CLAIM_TOKEN, text: 'the cut' },
       });
       expect(called.isError).toBeFalsy();
@@ -78,7 +78,7 @@ describe('pipeline_posts submit text alias', () => {
     const request = vi.fn();
     const mcp = await connect({ request, getHeaders: () => ({}) } as unknown as PostEngineerClient);
     try {
-      const called = await mcp.callTool({ name: 'pipeline_posts', arguments: { action: 'submit', itemId: ITEM_ID, claimToken: CLAIM_TOKEN } });
+      const called = await mcp.callTool({ name: 'pipeline_posts_write', arguments: { action: 'submit', itemId: ITEM_ID, claimToken: CLAIM_TOKEN } });
       expect(called.isError).toBe(true);
       expect(request).not.toHaveBeenCalled();
     } finally {
@@ -90,7 +90,7 @@ describe('pipeline_posts submit text alias', () => {
     const mcp = await connect({ request, getHeaders: () => ({}) } as unknown as PostEngineerClient);
     try {
       const called = await mcp.callTool({
-        name: 'pipeline_posts',
+        name: 'pipeline_posts_write',
         arguments: { action: 'submit', itemId: ITEM_ID, claimToken: CLAIM_TOKEN, items: [{ text: 'a' }], text: 'b' },
       });
       expect(called.isError).toBe(true);
@@ -105,7 +105,7 @@ describe('pipeline_posts submit text alias', () => {
     const mcp = await connect({ request, getHeaders: () => ({}) } as unknown as PostEngineerClient);
     try {
       const called = await mcp.callTool({
-        name: 'pipeline_posts',
+        name: 'pipeline_posts_write',
         arguments: {
           action: 'enqueue',
           persona: '11111111-1111-4111-8111-111111111111',

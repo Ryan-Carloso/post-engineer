@@ -1,0 +1,236 @@
+'use client';
+
+import { useEffect, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { PipelineSavedChip } from './pipeline-saved-chip';
+
+export type PipelineViewMode = 'free' | 'grid';
+
+const PIPELINE_STAGE_CSS = `
+[data-testid="pipeline-stage"] {
+  background-color: #070914;
+  background-image:
+    radial-gradient(900px 520px at 82% -8%, rgba(56, 88, 180, 0.24), transparent 65%),
+    radial-gradient(720px 460px at 12% 6%, rgba(35, 60, 140, 0.2), transparent 62%),
+    radial-gradient(640px 420px at 58% 108%, rgba(38, 120, 110, 0.14), transparent 62%),
+    radial-gradient(1.4px 1.4px at 12% 22%, rgba(255, 255, 255, 0.55), transparent 100%),
+    radial-gradient(1.2px 1.2px at 26% 64%, rgba(255, 255, 255, 0.4), transparent 100%),
+    radial-gradient(1.6px 1.6px at 38% 14%, rgba(255, 255, 255, 0.5), transparent 100%),
+    radial-gradient(1px 1px at 46% 82%, rgba(255, 255, 255, 0.35), transparent 100%),
+    radial-gradient(1.3px 1.3px at 58% 34%, rgba(255, 255, 255, 0.45), transparent 100%),
+    radial-gradient(1.1px 1.1px at 67% 72%, rgba(255, 255, 255, 0.3), transparent 100%),
+    radial-gradient(1.5px 1.5px at 74% 18%, rgba(255, 255, 255, 0.5), transparent 100%),
+    radial-gradient(1px 1px at 86% 54%, rgba(255, 255, 255, 0.35), transparent 100%),
+    radial-gradient(1.4px 1.4px at 92% 86%, rgba(255, 255, 255, 0.42), transparent 100%),
+    linear-gradient(180deg, #070914 0%, #060812 100%);
+  background-repeat: no-repeat;
+}
+[data-testid="pipeline-stage"] .react-flow__pane,
+[data-testid="pipeline-stage"] .react-flow__renderer {
+  background: transparent;
+}
+[data-testid="pipeline-stage"] .react-flow__handle {
+  width: 9px;
+  height: 9px;
+  border: 1.5px solid #60a5fa;
+  border-radius: 2px;
+  background: #0b0f1e;
+  rotate: 45deg;
+}
+[data-testid="pipeline-stage"] .react-flow__node {
+  cursor: grab;
+}
+[data-testid="pipeline-stage"] .react-flow__edge-path {
+  stroke-linecap: round;
+}
+[data-testid="pipeline-stage"] .react-flow__attribution {
+  display: none;
+}
+[data-testid="pipeline-stage"] .react-flow__edgelabel-renderer {
+  z-index: 30 !important;
+}
+body:has([data-testid="pipeline-stage"][data-fullscreen="true"]) .z-50 {
+  z-index: 120 !important;
+}
+`;
+
+interface PipelineStageProps {
+  title: string;
+  subtitle: string;
+  backHref: string;
+  backLabel: string;
+  versionLabel: string;
+  saved: boolean;
+  savedAt: number | null;
+  savedLabel: (seconds: number) => string;
+  savedMessage: string;
+  saveError: string | null;
+  validationOk: boolean;
+  validationMessage: string;
+  saveLabel: string;
+  savingLabel: string;
+  pending: boolean;
+  onSave: () => void;
+  personaSelector: ReactNode;
+  fullscreenLabel: string;
+  exitFullscreenLabel: string;
+  viewFreeLabel: string;
+  viewGridLabel: string;
+  viewMode: PipelineViewMode;
+  onViewModeChange: (mode: PipelineViewMode) => void;
+  addMenu: ReactNode;
+  legendDirect: string;
+  legendDrive: string;
+  children: ReactNode;
+}
+
+export function PipelineStage({
+  title,
+  subtitle,
+  backHref,
+  backLabel,
+  versionLabel,
+  saved,
+  savedAt,
+  savedLabel,
+  savedMessage,
+  saveError,
+  validationOk,
+  validationMessage,
+  saveLabel,
+  savingLabel,
+  pending,
+  onSave,
+  personaSelector,
+  fullscreenLabel,
+  exitFullscreenLabel,
+  viewFreeLabel,
+  viewGridLabel,
+  viewMode,
+  onViewModeChange,
+  addMenu,
+  legendDirect,
+  legendDrive,
+  children,
+}: PipelineStageProps) {
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFullscreen(false);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [fullscreen]);
+
+  const fullscreenActionLabel = fullscreen ? exitFullscreenLabel : fullscreenLabel;
+
+  return (
+    <div
+      data-testid="pipeline-stage"
+      data-fullscreen={fullscreen ? 'true' : 'false'}
+      className={cn(
+        'relative overflow-hidden text-[#f8fafc]',
+        fullscreen
+          ? 'fixed inset-0 z-80 h-dvh w-screen rounded-none'
+          : 'h-[clamp(560px,calc(100dvh-220px),920px)] rounded-none border-0 shadow-none',
+      )}
+    >
+      <style>{PIPELINE_STAGE_CSS}</style>
+      <div className="absolute inset-0">{children}</div>
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-linear-to-b from-[#070914] via-[#070914]/85 to-transparent px-4 pt-3 pb-8 sm:px-5">
+        <div className="pointer-events-auto">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+              <Link
+                href={backHref}
+                data-testid="pipeline-back"
+                aria-label={backLabel}
+                title={backLabel}
+                className="grid size-7 shrink-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
+              >
+                <ChevronLeft className="size-4" aria-hidden />
+              </Link>
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold text-[#f8fafc]" data-testid="pipeline-title">{title}</p>
+                <p className="text-xs leading-4 text-[#a8b6dc]">{subtitle}</p>
+              </div>
+              {personaSelector}
+              {addMenu}
+              <button
+                type="button"
+                data-testid="pipeline-view-toggle"
+                aria-pressed={viewMode === 'grid'}
+                aria-label={`${viewFreeLabel} / ${viewGridLabel}`}
+                title={`${viewFreeLabel} / ${viewGridLabel}`}
+                onClick={() => onViewModeChange(viewMode === 'grid' ? 'free' : 'grid')}
+                className="inline-flex shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full border border-[#2a3850] bg-[#0c1122]/80 p-0.5 text-[11px] font-semibold text-[#8fa0bd]"
+              >
+                <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1.5', viewMode === 'free' && 'bg-[#26365a] text-[#f8fafc]')}>{viewFreeLabel}</span>
+                <span className={cn('whitespace-nowrap rounded-full px-2.5 py-1.5', viewMode === 'grid' && 'bg-[#26365a] text-[#f8fafc]')}>{viewGridLabel}</span>
+              </button>
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 px-1 text-[10px] text-[#a8b6dc]">
+                <span aria-hidden className={cn('size-1.5 rounded-full', saved ? 'bg-[#22c55e]' : 'bg-[#fbbf24]')} />
+                <span data-testid="pipeline-version">{versionLabel}</span>
+              </span>
+              {saved && savedAt !== null ? <PipelineSavedChip key={savedAt} savedAt={savedAt} label={savedLabel} /> : null}
+              <p
+                role="status"
+                data-testid="pipeline-validation"
+                title={validationMessage}
+                className={cn('whitespace-nowrap text-[11px]', validationOk ? 'text-[#7c89ad]' : 'text-[#f87171]')}
+              >
+                {validationMessage}
+              </p>
+              {saved ? (
+                <p role="status" data-testid="pipeline-saved" className="text-[11px] font-medium text-[#6ee7aa]">
+                  {savedMessage}
+                </p>
+              ) : null}
+              {saveError !== null ? (
+                <p role="alert" className="whitespace-nowrap text-[11px] text-[#f87171]">{saveError}</p>
+              ) : null}
+              <button
+                type="button"
+                data-testid="pipeline-save"
+                disabled={!validationOk || pending}
+                onClick={onSave}
+                className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-[#2c4a86] bg-[#16203a] px-4 text-[11px] font-semibold text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {pending ? savingLabel : saveLabel}
+              </button>
+              <button
+                type="button"
+                data-testid="pipeline-fullscreen-toggle"
+                aria-pressed={fullscreen}
+                aria-label={fullscreenActionLabel}
+                title={fullscreenActionLabel}
+                onClick={() => setFullscreen((current) => !current)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] font-medium text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
+              >
+                {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+      <div
+        data-testid="pipeline-legend"
+        className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pr-44 text-center text-[11px] text-[#8fa0bd]"
+      >
+        <span>{legendDirect}</span>
+        <span>{legendDrive}</span>
+      </div>
+    </div>
+  );
+}

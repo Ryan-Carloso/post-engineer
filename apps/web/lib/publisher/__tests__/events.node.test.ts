@@ -13,6 +13,7 @@ import {
   partialFailureProperties,
   providerFailedProperties,
   publishFailedProperties,
+  nativeHandoffProperties,
   publishTrackingContext,
   trackPublishEvent,
 } from '@/lib/publisher/events';
@@ -43,6 +44,21 @@ describe('publish event properties', () => {
       user_id: 'user-1',
       schedule_id: 'schedule-1',
       persona_id: 'persona-1',
+    });
+  });
+
+  it('names the video, the url, the publish time and the privacy of a native hand-off', () => {
+    const slot = makeSlot({ youtubePrivacy: 'public' });
+    expect(nativeHandoffProperties(slot, {
+      provider: 'youtube',
+      native: { remoteId: 'vid-9', remoteUrl: 'https://www.youtube.com/watch?v=vid-9', publishAt: '2026-12-15T15:00:00.000Z', privacy: 'public' },
+    })).toMatchObject({
+      slotId: 'slot-1',
+      provider: 'youtube',
+      videoId: 'vid-9',
+      remoteUrl: 'https://www.youtube.com/watch?v=vid-9',
+      publishAt: '2026-12-15T15:00:00.000Z',
+      privacy: 'public',
     });
   });
 

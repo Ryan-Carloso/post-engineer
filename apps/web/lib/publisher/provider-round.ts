@@ -12,6 +12,7 @@ import {
   type RenewLedger,
 } from '@/lib/publisher/round-ledger';
 import { settleSeededOutcomes } from '@/lib/native/seed';
+import { nativeHandoffProperties } from '@/lib/publisher/events';
 import { alarmDue, applyNativeUpload, nativePlanOf, slotAtOf, type NativePlan } from '@/lib/publisher/native-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { isScheduledNative } from '@/lib/publisher/native-events';
@@ -89,6 +90,10 @@ interface TargetContext {
   now: Date;
   deadlineCut: boolean;
   publishedLate: boolean;
+  firstComment: string | null;
+  privacy: string | null;
+  slot: PublishSlot;
+  track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
 function completeTarget(
@@ -97,7 +102,18 @@ function completeTarget(
   context: TargetContext,
 ): void {
   if (context.native === undefined) publishOutcome(outcome, target.source);
-  else applyNativeUpload(outcome, { ...context.native, now: context.now, source: target.source });
+  else {
+    applyNativeUpload(outcome, {
+      ...context.native,
+      now: context.now,
+      source: target.source,
+      firstComment: context.firstComment,
+      privacy: context.privacy,
+    });
+    if (outcome.native?.status === 'scheduled') {
+      context.track?.('video_native_scheduled', nativeHandoffProperties(context.slot, outcome));
+    }
+  }
   if (context.publishedLate && outcome.status === 'published') {
     addOutcomeWarning(outcome, 'published_late');
     outcome.notice = publishedLateNotice(outcome.provider);
@@ -156,11 +172,24 @@ function settleResponse(
   native: NativeUploadTarget | undefined,
   deadlineCut: boolean,
   publishedLate: boolean,
+  round: Pick<ProviderRound, 'slot' | 'track'>,
 ): void {
   const targets = targetsFromResults(startedIds, response.results);
   const parked = new Map<string, PendingUpload>();
   if (response.pending !== undefined) for (const item of response.pending) parked.set(item.accountId, item);
-  const context: SettleContext = { provider, thumbnailUnavailable, native, now, parked, deadlineCut, publishedLate };
+  const context: SettleContext = {
+    provider,
+    thumbnailUnavailable,
+    native,
+    now,
+    parked,
+    deadlineCut,
+    publishedLate,
+    firstComment: round.slot.firstComment,
+    privacy: round.slot.youtubePrivacy ?? null,
+    slot: round.slot,
+    ...(round.track === undefined ? {} : { track: round.track }),
+  };
   for (const outcome of started) settleOutcome(outcome, targets.get(outcome.accountId), context);
 }
 
@@ -294,6 +323,7 @@ export interface ProviderRound {
   leaseSeconds: number;
   syncAlarm?: () => Promise<unknown>;
   renewLedger?: RenewLedger;
+  track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
 async function planOrFail(round: ProviderRound, provider: string, started: AccountOutcome[]): Promise<ProviderPlan | null> {
@@ -458,6 +488,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
       nativeTarget,
       round.wait !== undefined && round.wait.signal.aborted,
       schedule.publishedLate,
+      round,
     );
     noteSettledFailures(round, provider, started);
     rememberLedgerClaims(started, publishResult.ledgerClaims);

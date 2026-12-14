@@ -185,6 +185,33 @@ describe('persona pipeline routes', () => {
     await expect(response.json()).resolves.toMatchObject({ error: 'The stored pipeline graph is invalid.' });
   });
 
+  it('loads a legacy single-schedule stored graph', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const schedule = graph.nodes.find((node) => node.type === 'schedule');
+    if (schedule === undefined) throw new Error('missing schedule');
+    setup({
+      pipeline: {
+        data: { version: 2, nodes: [schedule], edges: [], slug: 'default', name: 'Pipeline', is_default: true },
+        error: null,
+      },
+    });
+    const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    await expect(response.json()).resolves.toMatchObject({ success: true, version: 2, nodes: [schedule], edges: [] });
+  });
+
+  it('refuses to save a single-schedule pipeline', async () => {
+    const graph = defaultPersonaPipelineGraph();
+    const schedule = graph.nodes.find((node) => node.type === 'schedule');
+    if (schedule === undefined) throw new Error('missing schedule');
+    setup();
+    const response = await PUT(
+      jsonRequest('http://localhost/api/persona/pipeline', { personaId: PERSONA_ID, nodes: [schedule], edges: [] }),
+    );
+    expect(response.status).toBe(400);
+    await expect(response.json()).resolves.toMatchObject({ error: 'graph: min_nodes' });
+  });
+
   it('answers 500 when the counts fail after the graph was read', async () => {
     setup({ rpc: () => ({ data: null, error: { code: 'XX000', message: 'db down' } }) });
     const response = await GET(new Request(`http://localhost/api/persona/pipeline?personaId=${PERSONA_ID}`));

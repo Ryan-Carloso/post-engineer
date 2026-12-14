@@ -5,9 +5,6 @@
   "apps/mcp/src/__tests__/experiments-description-sync.test.ts": {
     "sonarjs/super-linear-regex": 1
   },
-  "apps/mcp/src/__tests__/index.test.ts": {
-    "sonarjs/no-all-duplicated-branches": 1
-  },
   "apps/mcp/src/__tests__/parity-verifier.test.ts": {
     "sonarjs/no-nested-conditional": 1,
     "sonarjs/prefer-specific-assertions": 4
@@ -20,7 +17,7 @@
   },
   "apps/mcp/src/__tests__/parity/mcp-calls.ts": {
     "sonarjs/bitwise-operators": 1,
-    "sonarjs/no-nested-conditional": 3
+    "sonarjs/no-nested-conditional": 1
   },
   "apps/mcp/src/__tests__/server-instructions.test.ts": {
     "sonarjs/super-linear-regex": 1
@@ -43,9 +40,6 @@
   "apps/mcp/src/refs.ts": {
     "sonarjs/no-nested-template-literals": 1,
     "sonarjs/no-redundant-optional": 1
-  },
-  "apps/mcp/src/tools-prompts.ts": {
-    "sonarjs/no-nested-template-literals": 1
   },
   "apps/mcp/src/tools-publish-existing.ts": {
     "sonarjs/no-nested-conditional": 1,

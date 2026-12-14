@@ -20,7 +20,7 @@ function collectFiles(dir: string): string[] {
 }
 
 const toolNames = collectFiles(srcDir)
-  .map((file) => [...readFileSync(file, 'utf8').matchAll(/server\.tool\(\s*'([a-z_]+)'/g)].map((m) => m[1]))
+  .map((file) => [...readFileSync(file, 'utf8').matchAll(/registerActionTool\(\s*server,\s*'([a-z_]+)'/g)].map((m) => m[1]))
   .flat();
 
 const docFiles: Array<{ path: string; label: string }> = [

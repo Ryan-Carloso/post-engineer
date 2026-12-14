@@ -14,6 +14,18 @@ export const DESTRUCTIVE: ToolAnnotations = {
   openWorldHint: true,
 };
 
+export const READ_ONLY_LOCAL: ToolAnnotations = { ...READ_ONLY, openWorldHint: false };
+
+export const DESTRUCTIVE_LOCAL: ToolAnnotations = { ...DESTRUCTIVE, openWorldHint: false };
+
+export const DESTRUCTIVE_LOCAL_IDEMPOTENT: ToolAnnotations = { ...DESTRUCTIVE, idempotentHint: true, openWorldHint: false };
+
 export function titled(annotations: ToolAnnotations, title: string): ToolAnnotations {
   return { ...annotations, title };
+}
+
+const VERB_NAMED_WRITE_TOOLS: readonly string[] = ['publish_video'];
+
+export function writesByName(name: string): boolean {
+  return name.endsWith('_write') || VERB_NAMED_WRITE_TOOLS.includes(name);
 }

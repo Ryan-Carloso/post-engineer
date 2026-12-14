@@ -2,210 +2,65 @@
 
 import { useState } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
-import { AlertCircle, Check, Clock, Inbox, Link2, X } from 'lucide-react';
+import { AlertCircle, Inbox } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useMounted } from '@/hooks/use-mounted';
 import { useI18n } from '@/lib/i18n/provider';
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
-import {
-  gatePayloadView,
-  usePipelineGateDecision,
-  usePipelineGateQuery,
-  type GateDecisionInput,
-} from '@/lib/pipeline-gate';
+import { usePipelineGateDecision, usePipelineGateQuery, type GateDecisionInput } from '@/lib/pipeline-gate';
+import { GateItemCard, type GateDecisionFeedback } from './gate-item-card';
+import { GateQueue } from './gate-queue';
 
-function GateWaiting({ item }: { item: PipelineGateItem }) {
-  const { t, locale } = useI18n();
-  const date = new Date(item.createdAt);
-  const when = Number.isNaN(date.getTime()) ? null : date.toLocaleDateString(locale);
-  return (
-    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-      <span data-testid="gate-node" className="rounded-full bg-event-yellow/20 px-2 py-0.5 font-semibold text-ink">
-        {item.nodeLabel ?? t('posts.gateNodeFallback')}
-      </span>
-      {when !== null && <span>{t('posts.gateWaiting', { date: when })}</span>}
-      {item.overdue && (
-        <span
-          data-testid="gate-overdue"
-          className="inline-flex items-center gap-1 rounded-full bg-destructive-soft px-2 py-0.5 font-semibold text-destructive"
-        >
-          <Clock className="size-3" aria-hidden />
-          {t('posts.gateOverdue')}
-        </span>
-      )}
-    </div>
-  );
-}
-
-function safeExternalUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    return url.protocol === 'http:' || url.protocol === 'https:' ? url.toString() : null;
-  } catch {
-    return null;
+function nodeNames(items: PipelineGateItem[]): string[] {
+  const names = new Set<string>();
+  for (const item of items) {
+    if (item.nodeLabel !== null) names.add(item.nodeLabel);
   }
+  return [...names];
 }
 
-function GatePayload({ output }: { output: unknown }) {
-  const payload = gatePayloadView(output);
-  const links = [...payload.links, ...payload.media]
-    .map(safeExternalUrl)
-    .filter((link): link is string => link !== null);
-  if (payload.text === null && links.length === 0) return null;
-  return (
-    <div className="space-y-2">
-      {payload.text !== null && (
-        <p data-testid="gate-payload-text" className="text-sm whitespace-pre-wrap text-ink">
-          {payload.text}
-        </p>
-      )}
-      {links.length > 0 && (
-        <ul className="space-y-1">
-          {links.map((link) => (
-            <li key={link}>
-              <a
-                href={link}
-                target="_blank"
-                rel="noreferrer"
-                data-testid="gate-payload-link"
-                className="inline-flex items-center gap-1 text-xs font-semibold text-primary underline"
-              >
-                <Link2 className="size-3" aria-hidden />
-                {link}
-              </a>
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
-}
-
-function GateDecision({
-  item,
-  onDecide,
-  busy,
-}: {
-  item: PipelineGateItem;
-  onDecide: (input: GateDecisionInput) => void;
-  busy: boolean;
-}) {
-  const { t } = useI18n();
-  const [rejecting, setRejecting] = useState(false);
-  const [comment, setComment] = useState('');
-  if (rejecting) {
-    return (
-      <div className="space-y-2">
-        <textarea
-          data-testid="gate-comment"
-          value={comment}
-          onChange={(event) => setComment(event.target.value)}
-          placeholder={t('posts.gateComment')}
-          aria-label={t('posts.gateComment')}
-          rows={2}
-          maxLength={1000}
-          className="w-full rounded-xl border border-line bg-card px-3 py-2 text-sm text-ink"
-        />
-        <div className="flex gap-2">
-          <Button
-            type="button"
-            size="sm"
-            data-testid="gate-confirm-reject"
-            disabled={busy || comment.trim().length === 0}
-            className="bg-destructive text-white hover:bg-destructive/90"
-            onClick={() => onDecide({ itemId: item.id, nodeId: item.nodeId, decision: 'reject', comment: comment.trim() })}
-          >
-            <X className="size-4" aria-hidden />
-            {t('posts.gateConfirmReject')}
-          </Button>
-          <Button type="button" size="sm" variant="outline" data-testid="gate-cancel" onClick={() => setRejecting(false)}>
-            {t('posts.gateCancel')}
-          </Button>
-        </div>
-      </div>
-    );
-  }
-  return (
-    <div className="flex gap-2">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        data-testid="gate-reject"
-        disabled={busy}
-        className="border-destructive/40 text-destructive hover:bg-destructive-soft hover:text-destructive"
-        onClick={() => setRejecting(true)}
-      >
-        <X className="size-4" aria-hidden />
-        {t('posts.gateReject')}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        data-testid="gate-approve"
-        disabled={busy}
-        className="bg-success text-white hover:bg-success/90"
-        onClick={() => onDecide({ itemId: item.id, nodeId: item.nodeId, decision: 'approve' })}
-      >
-        <Check className="size-4" aria-hidden />
-        {t('posts.gateApprove')}
-      </Button>
-    </div>
-  );
-}
-
-function GateRow({
-  item,
-  personaName,
-  onDecide,
-  busy,
-}: {
-  item: PipelineGateItem;
-  personaName: string;
-  onDecide: (input: GateDecisionInput) => void;
-  busy: boolean;
-}) {
-  return (
-    <li data-testid="gate-item" className="space-y-3 rounded-2xl border border-line bg-card p-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-semibold text-ink">{personaName}</p>
-        <GateWaiting item={item} />
-      </div>
-      <GatePayload output={item.output} />
-      <GateDecision item={item} onDecide={onDecide} busy={busy} />
-    </li>
-  );
+function feedbackFor(
+  feedbackByItem: Partial<Record<string, GateDecisionFeedback>>,
+  item: PipelineGateItem,
+): GateDecisionFeedback | null {
+  const feedback = feedbackByItem[item.id];
+  if (feedback === undefined) return null;
+  if (feedback.nodeId !== item.nodeId || feedback.loopCount !== item.loopCount) return null;
+  return feedback;
 }
 
 function GateItems({
   items,
   personaNameById,
   personaFallback,
+  feedbackByItem,
   onDecide,
   busy,
 }: {
   items: PipelineGateItem[];
   personaNameById: Map<string, string>;
   personaFallback: string;
+  feedbackByItem: Partial<Record<string, GateDecisionFeedback>>;
   onDecide: (input: GateDecisionInput) => void;
   busy: boolean;
 }) {
   const { t } = useI18n();
   if (items.length === 0) {
     return (
-      <p data-testid="gate-empty" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
-        <Inbox className="size-4" aria-hidden />
+      <p data-testid="gate-empty" className="inline-flex items-center gap-2 text-sm text-[#a3a3a3]">
+        <Inbox className="size-4" aria-hidden="true" />
         {t('posts.gateEmpty')}
       </p>
     );
   }
   return (
-    <ul className="space-y-3">
+    <ul className="space-y-4">
       {items.map((item) => (
-        <GateRow
+        <GateItemCard
           key={item.id}
           item={item}
           personaName={personaNameById.get(item.personaId) ?? personaFallback}
+          feedback={feedbackFor(feedbackByItem, item)}
           onDecide={onDecide}
           busy={busy}
         />
@@ -217,12 +72,18 @@ function GateItems({
 function GateFailure({ onRetry }: { onRetry: () => void }) {
   const { t } = useI18n();
   return (
-    <div data-testid="gate-load-error" className="space-y-2 rounded-2xl border border-line bg-card p-4">
-      <p className="inline-flex items-center gap-2 text-sm text-destructive">
-        <AlertCircle className="size-4" aria-hidden />
+    <div data-testid="gate-load-error" className="space-y-2 rounded-2xl border border-[#262626] bg-[#0f0f0f] p-5">
+      <p className="inline-flex items-center gap-2 text-sm text-[#f87171]">
+        <AlertCircle className="size-4" aria-hidden="true" />
         {t('posts.gateLoadError')}
       </p>
-      <Button type="button" size="sm" variant="outline" data-testid="gate-retry" onClick={onRetry}>
+      <Button
+        type="button"
+        variant="outline"
+        data-testid="gate-retry"
+        className="min-h-11 rounded-full border-[#333333] bg-[#262626] px-5 font-semibold text-[#f5f5f5] hover:bg-[#333333] hover:text-[#f5f5f5]"
+        onClick={onRetry}
+      >
         {t('posts.gateRetry')}
       </Button>
     </div>
@@ -232,8 +93,8 @@ function GateFailure({ onRetry }: { onRetry: () => void }) {
 function GateSkeleton() {
   return (
     <div aria-busy="true" data-testid="gate-loading" className="space-y-2">
-      <div className="skeleton-shimmer h-20 w-full rounded-2xl" />
-      <div className="skeleton-shimmer h-20 w-full rounded-2xl" />
+      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
+      <div className="skeleton-shimmer h-28 w-full rounded-2xl" />
     </div>
   );
 }
@@ -242,18 +103,32 @@ function GateBody({
   gate,
   personaNameById,
   personaFallback,
+  feedbackByItem,
   onDecide,
   busy,
 }: {
   gate: UseQueryResult<PipelineGateItem[], Error>;
   personaNameById: Map<string, string>;
   personaFallback: string;
+  feedbackByItem: Partial<Record<string, GateDecisionFeedback>>;
   onDecide: (input: GateDecisionInput) => void;
   busy: boolean;
 }) {
   if (gate.isError) return <GateFailure onRetry={() => void gate.refetch()} />;
   if (gate.data === undefined) return <GateSkeleton />;
-  return <GateItems items={gate.data} personaNameById={personaNameById} personaFallback={personaFallback} onDecide={onDecide} busy={busy} />;
+  return (
+    <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <GateItems
+        items={gate.data}
+        personaNameById={personaNameById}
+        personaFallback={personaFallback}
+        feedbackByItem={feedbackByItem}
+        onDecide={onDecide}
+        busy={busy}
+      />
+      <GateQueue items={gate.data} />
+    </div>
+  );
 }
 
 export function GateInbox({
@@ -267,19 +142,46 @@ export function GateInbox({
   const mounted = useMounted();
   const gate = usePipelineGateQuery();
   const decision = usePipelineGateDecision();
+  const [feedbackByItem, setFeedbackByItem] = useState<Partial<Record<string, GateDecisionFeedback>>>({});
   const busy = decision.isPending;
+  const items = gate.data;
   const onDecide = (input: GateDecisionInput) => {
-    decision.mutate(input);
+    const loopCount = items?.find((entry) => entry.id === input.itemId)?.loopCount ?? 0;
+    decision.mutate(input, {
+      onSuccess: () => {
+        setFeedbackByItem((current) => ({
+          ...current,
+          [input.itemId]: {
+            decision: input.decision,
+            comment: input.comment ?? null,
+            nodeId: input.nodeId,
+            loopCount,
+          },
+        }));
+      },
+    });
   };
+  const names = items === undefined ? [] : nodeNames(items);
 
   return (
-    <section data-testid="gate-inbox" className="mt-10">
-      <header className="mb-3">
-        <h2 className="text-lg font-semibold text-ink">{t('posts.gateTitle')}</h2>
-        <p className="text-sm text-muted-foreground">{t('posts.gateSubtitle')}</p>
+    <section
+      data-testid="gate-inbox"
+      aria-labelledby="gate-inbox-title"
+      className="mt-10 rounded-2xl border border-[#262626] bg-[#0b0b0b] p-5 sm:p-6"
+    >
+      <header className="mb-5">
+        <h2 id="gate-inbox-title" data-testid="gate-title" className="text-2xl font-semibold text-[#f5f5f5]">
+          {t('posts.gateTitle')}
+          {mounted && names.length > 0 && <span className="text-[#a3a3a3]"> — {names.join(' · ')}</span>}
+        </h2>
+        {mounted && items !== undefined && (
+          <p data-testid="gate-count" className="mt-1 text-sm text-[#a3a3a3]">
+            {t('posts.gateItemsCount', { count: items.length })}
+          </p>
+        )}
       </header>
       {decision.isError && (
-        <p role="alert" data-testid="gate-error" className="mb-3 rounded-lg bg-destructive-soft px-3 py-2 text-sm text-destructive">
+        <p role="alert" data-testid="gate-error" className="mb-4 rounded-xl bg-[#f87171]/15 px-3 py-2 text-sm text-[#f87171]">
           {t('posts.gateError')}
         </p>
       )}
@@ -288,6 +190,7 @@ export function GateInbox({
           gate={gate}
           personaNameById={personaNameById}
           personaFallback={personaFallback}
+          feedbackByItem={feedbackByItem}
           onDecide={onDecide}
           busy={busy}
         />

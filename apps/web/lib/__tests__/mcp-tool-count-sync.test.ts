@@ -26,7 +26,9 @@ describe('the MCP tool count is the same everywhere it is quoted', () => {
     const sourceDir = 'apps/mcp/src';
     const registered = readdirSync(join(root, sourceDir))
       .filter((file) => file.endsWith('.ts'))
-      .flatMap((file) => [...read(`${sourceDir}/${file}`).matchAll(/server\.tool\(\s*'([a-z_]+)'/g)].map((match) => match[1]));
+      .flatMap((file) => [
+        ...read(`${sourceDir}/${file}`).matchAll(/(?:server\.tool\(\s*|registerActionTool\(\s*server\s*,\s*)'([a-z_]+)'/g),
+      ].map((match) => match[1]));
     const llms = read('apps/web/public/llms.txt');
     expect(registered.length).toBe(registeredCount);
     expect(registered.filter((name) => !llms.includes(`\`${name}\``))).toEqual([]);

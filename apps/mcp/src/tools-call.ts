@@ -5,6 +5,10 @@ import { buildImageBlocks, type ImageSource } from './image-content.js';
 
 export type McpToolResponse = CallToolResult;
 
+export function jsonText(value: unknown): string {
+  return JSON.stringify(value);
+}
+
 export interface LibraryImageOptions {
   baseUrl?: string;
   maxImages?: number;
@@ -20,9 +24,7 @@ export async function handleLibraryCall<Result>(
   try {
     const result = await clientCall();
     const prefix = typeof successPrefix === 'function' ? successPrefix(result) : successPrefix;
-    const text = prefix
-      ? `${prefix}: ${JSON.stringify(result, null, 2)}`
-      : JSON.stringify(result, null, 2);
+    const text = prefix ? `${prefix}: ${jsonText(result)}` : jsonText(result);
     const content: CallToolResult['content'] = [{ type: 'text', text }];
     if (images !== undefined) {
       const blocks = await Promise.resolve(result)

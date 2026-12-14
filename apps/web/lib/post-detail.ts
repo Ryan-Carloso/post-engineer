@@ -15,7 +15,7 @@ import { readLivePostMetrics, readPostMetrics, type LivePostMetrics } from './po
 import type { LiveCountView } from './metrics/metrics-query';
 import { slotRetryState, type SlotRetryState } from './publisher/media-retention';
 import { readNativeAccounts } from './post-detail-native';
-import { slotDispatchState } from './post-detail-dispatch';
+import { nativeYouTubePublishAt, slotDispatchState } from './post-detail-dispatch';
 import type { NativeAccountSummary } from './native/accounts';
 
 export function personaScopeOf(auth: PersonaScopeContext): readonly string[] | null {
@@ -126,7 +126,7 @@ export async function getSlotPost(
 ): Promise<SlotPostDetail | null> {
   const { data: slot, error: slotError } = await supabase
     .from('scheduled_posts')
-    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_set_at')
+    .select('id, schedule_id, slot_at, status, title, description, error, published_at, publish_outcomes, prompt_version_id, media_kind, media_ref, media_content_type, first_comment, media_expires_at, thumbnail_upload_id, script_id, dispatch_at, dispatch_set_at')
     .eq('id', slotId)
     .eq('user_id', userId)
     .single();
@@ -152,6 +152,7 @@ export async function getSlotPost(
     first_comment: string | null;
     thumbnail_upload_id: string | null;
     script_id: string | null;
+    dispatch_at: string | null;
     dispatch_set_at: string | null;
   };
 
@@ -208,7 +209,12 @@ export async function getSlotPost(
       firstComment: row.first_comment ?? null,
       commentWarnings: commentWarningsFromOutcomes(row.publish_outcomes),
       retry: slotRetryState(row.status, row.publish_outcomes, row.media_expires_at, new Date()),
-      dispatch: slotDispatchState({ status: row.status, dispatchSetAt: row.dispatch_set_at }),
+      dispatch: slotDispatchState({
+        status: row.status,
+        dispatchSetAt: row.dispatch_set_at,
+        dispatchAt: row.dispatch_at,
+        nativeYouTubeAt: nativeYouTubePublishAt(row.publish_outcomes),
+      }),
     },
     schedule: buildScheduleDetail(scheduleRow),
     persona: personaRow,

@@ -33,7 +33,7 @@ export interface RunnablePrompt {
 
 export function recipeRunText({ prompt, source, verified, versionId }: RunnablePrompt): string {
   const body = source === 'community' && !verified ? `${COMMUNITY_PROMPT_NOTICE}\n\n${prompt}` : prompt;
-  return `${body}\n\nWhen you schedule a post written from this prompt with scripts (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${versionId}", so experiments (action: results) can compare this prompt.`;
+  return `${body}\n\nWhen you schedule a post written from this prompt with scripts_write (action: create) or publish_video (action: publish_existing, mode scheduled), pass promptVersionId: "${versionId}", so experiments (action: results) can compare this prompt.`;
 }
 
 export function isRecipeSlug(value: unknown): value is string {
@@ -45,6 +45,7 @@ export class RecipeSession {
   private recipesListed = false;
   private lastRecipeFetched: string | null = null;
   private lastNudge: RecipeNudgeSurface | null = null;
+  private nudgeShown = false;
 
   constructor(readonly transport: McpTransportKind) {}
 
@@ -54,6 +55,11 @@ export class RecipeSession {
 
   recordNudgeShown(surface: RecipeNudgeSurface): void {
     this.lastNudge = surface;
+    this.nudgeShown = true;
+  }
+
+  nudgeAlreadyShown(): boolean {
+    return this.nudgeShown;
   }
 
   recordRecipesListed(): void {
@@ -81,10 +87,6 @@ export class RecipeSession {
   }
 }
 
-function withExtraText(response: McpToolResponse, text: string): McpToolResponse {
-  return { ...response, content: [...response.content, { type: 'text', text }] };
-}
-
 export function withRecipeNudge<TArgs>(
   session: RecipeSession,
   surface: RecipeNudgeSurface,
@@ -92,10 +94,9 @@ export function withRecipeNudge<TArgs>(
 ): (args: TArgs) => Promise<McpToolResponse> {
   return async (args: TArgs): Promise<McpToolResponse> => {
     const response = await session.run(undefined, () => handler(args));
-    if (response.isError === true || session.knowsRecipes()) {
-      return response;
+    if (response.isError !== true && !session.knowsRecipes() && !session.nudgeAlreadyShown()) {
+      session.recordNudgeShown(surface);
     }
-    session.recordNudgeShown(surface);
-    return withExtraText(response, RECIPE_NUDGE_TEXT);
+    return response;
   };
 }

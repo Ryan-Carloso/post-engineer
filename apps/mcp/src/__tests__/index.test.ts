@@ -4,7 +4,17 @@ import { InMemoryTransport } from '@modelcontextprotocol/sdk/inMemory.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { createPostEngineerMcpServer, isMainModule } from '../index.js';
+import { cancelToken } from '../schedule-cancel.js';
 import type { PostEngineerClient } from '../client.js';
+
+const CANCEL_PREVIEW = {
+  success: true as const,
+  schedule: { id: 's1', persona: null, providers: ['youtube'], publishMode: 'scheduled' as const },
+  counts: { cancellable: 1, publishing: 0, published: 0, failed: 0, expired: 0, total: 1 },
+  posts: [{ id: 'post-1', publishAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'T' }],
+  postsTotal: 1,
+};
+const CANCEL_TOKEN = cancelToken('s1', CANCEL_PREVIEW);
 
 vi.mock('../analytics.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('../analytics.js')>();
@@ -18,20 +28,29 @@ vi.mock('../analytics.js', async (importOriginal) => {
 });
 
 const ACTIONS: Record<string, string[]> = {
-  personas: ['list', 'get', 'create', 'update', 'delete', 'get_pipeline', 'set_pipeline'],
+  personas: ['list', 'get', 'get_pipeline'],
+  personas_write: ['create', 'update', 'delete', 'set_pipeline'],
   persona_media: ['get_card', 'render_prompt'],
-  persona_bible: ['get', 'set'],
-  persona_memory: ['context', 'list', 'add', 'update', 'delete'],
-  accounts: ['list', 'connect', 'disconnect', 'get_persona_publishing', 'set_persona_publishing', 'list_boards'],
-  tool_config: ['get', 'save'],
-  schedules: ['list', 'cancel', 'get_slot', 'update_slot_title', 'delete_slot', 'retry_slot', 'retry_dispatch', 'replace_media', 'resync_native'],
+  persona_bible: ['get'],
+  persona_bible_write: ['set'],
+  persona_memory: ['context', 'list'],
+  persona_memory_write: ['add', 'update', 'delete'],
+  accounts: ['list', 'get_persona_publishing', 'list_boards'],
+  accounts_write: ['connect', 'disconnect', 'set_persona_publishing'],
+  tool_config: ['get'],
+  tool_config_write: ['save'],
+  schedules: ['list', 'get_slot'],
+  schedules_write: ['cancel', 'update_slot_title', 'delete_slot', 'retry_slot', 'retry_dispatch', 'replace_media', 'resync_native'],
   posts: ['list', 'get'],
   insights: ['post_metrics', 'last_day', 'retention_curve'],
-  scripts: ['create', 'list', 'get', 'review', 'next', 'release'],
+  scripts: ['list', 'get'],
+  scripts_write: ['create', 'review', 'next', 'release'],
   experiments: ['results'],
-  prompts: ['list', 'get', 'create', 'update', 'delete', 'versions', 'restore', 'personas', 'link_personas'],
+  prompts: ['list', 'get', 'versions', 'personas'],
+  prompts_write: ['create', 'update', 'delete', 'restore', 'link_personas'],
   publish_video: ['from_file', 'create_upload', 'complete_upload', 'publish_upload', 'publish_existing'],
-  pipeline_posts: ['enqueue', 'claim', 'submit', 'queue'],
+  pipeline_posts: ['queue'],
+  pipeline_posts_write: ['enqueue', 'claim', 'submit'],
 };
 const EXPECTED_TOOLS = Object.keys(ACTIONS).sort();
 
@@ -56,7 +75,7 @@ function actionsOf(tool: Tool | undefined): string[] {
 }
 
 describe('createPostEngineerMcpServer', () => {
-  it.each(['stdio', 'http'] as const)('registers exactly the 14 intent tools on the %s server', async (transport) => {
+  it.each(['stdio', 'http'] as const)('registers exactly the 23 intent tools on the %s server', async (transport) => {
     expect([...(await listTools(transport)).keys()].sort()).toEqual(EXPECTED_TOOLS);
   });
 
@@ -73,11 +92,12 @@ describe('createPostEngineerMcpServer', () => {
 });
 
 describe('action tools advertise one flat schema', () => {
-  it.each(Object.entries(ACTIONS))('%s offers its actions on the stdio server and takes only `action` as required', async (name, actions) => {
+  it.each(Object.entries(ACTIONS))('%s offers its actions on the stdio server and requires only `action` when there is a choice', async (name, actions) => {
     const tool = (await listTools('stdio')).get(name);
     expect(actionsOf(tool)).toEqual(actions);
-    expect(tool?.inputSchema.required).toEqual(['action']);
-    expect(Object.keys(tool?.inputSchema.properties ?? {}).length).toBeGreaterThan(1 + (actions.length === 0 ? 0 : 0));
+    const readerDefault = actions.includes('list') || actions.includes('get');
+    expect(tool?.inputSchema.required ?? []).toEqual(actions.length === 1 || readerDefault ? [] : ['action']);
+    expect(Object.keys(tool?.inputSchema.properties ?? {}).length).toBeGreaterThanOrEqual(1);
   });
 
   it('keeps tools without field shared actions honest: every action name is lowercase snake_case', () => {
@@ -115,9 +135,10 @@ describe('action tools advertise one flat schema', () => {
 
   it('names the required fields of each action in the description, so a flat schema stays usable', async () => {
     const tools = await listTools('stdio');
-    expect(tools.get('personas')?.description).toContain('create (');
-    expect(tools.get('personas')?.description).toContain('delete (persona)');
-    expect(tools.get('accounts')?.description).toContain('disconnect (account)');
+    expect(tools.get('personas')?.description).toContain('get (persona)');
+    expect(tools.get('personas_write')?.description).toContain('create (');
+    expect(tools.get('personas_write')?.description).toContain('delete (persona');
+    expect(tools.get('accounts_write')?.description).toContain('disconnect (account)');
   });
 
   it('keeps the whole tools/list payload at least 35% below the 102,160 bytes of the 56 endpoint-mirror tools', async () => {
@@ -165,6 +186,7 @@ describe('every action runs its handler against the client', () => {
     listSocialAccounts: vi.fn(),
     listSchedules: vi.fn(),
     cancelSchedule: vi.fn(),
+    getCancelSchedulePreview: vi.fn(),
     getSlot: vi.fn(),
     updateSlotTitle: vi.fn(),
     deleteSlot: vi.fn(),
@@ -173,6 +195,7 @@ describe('every action runs its handler against the client', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(mockClient.getCancelSchedulePreview).mockResolvedValue(CANCEL_PREVIEW);
   });
 
   async function call(name: string, args: Record<string, unknown>) {
@@ -190,10 +213,10 @@ describe('every action runs its handler against the client', () => {
   const CASES: Array<[string, Record<string, unknown>, keyof PostEngineerClient, unknown]> = [
     ['personas', { action: 'list' }, 'listPersonas', { personas: [] }],
     ['accounts', { action: 'list' }, 'listSocialAccounts', { accounts: [] }],
-    ['accounts', { action: 'disconnect', account: 'did:plc:x', provider: 'bluesky' }, 'disconnectAccount', { success: true }],
+    ['accounts_write', { action: 'disconnect', account: 'did:plc:x', provider: 'bluesky' }, 'disconnectAccount', { success: true }],
     ['schedules', { action: 'list' }, 'listSchedules', { success: true, schedules: [] }],
-    ['schedules', { action: 'cancel', scheduleId: 's1' }, 'cancelSchedule', { success: true, cancelledSlotIds: [] }],
-    ['schedules', { action: 'get_slot', slotId: 's1' }, 'getSlot', {
+    ['schedules_write', { action: 'cancel', scheduleId: 's1', confirmToken: CANCEL_TOKEN }, 'cancelSchedule', { success: true, cancelledSlotIds: [] }],
+    ['schedules', { action: 'get_slot', postId: 's1' }, 'getSlot', {
       success: true,
       slot: {
         id: 's1', scheduleId: 'sched-1', slotAt: '2026-10-10T20:00:00Z', status: 'ready',
@@ -209,12 +232,12 @@ describe('every action runs its handler against the client', () => {
       },
       persona: null,
     }],
-    ['schedules', { action: 'update_slot_title', slotId: 's1', title: 'T' }, 'updateSlotTitle', { success: true, title: 'T' }],
-    ['schedules', { action: 'delete_slot', slotId: 's1' }, 'deleteSlot', { success: true }],
+    ['schedules_write', { action: 'update_slot_title', postId: 's1', title: 'T' }, 'updateSlotTitle', { success: true, title: 'T' }],
+    ['schedules_write', { action: 'delete_slot', postId: 's1' }, 'deleteSlot', { success: true }],
   ];
 
   it.each(CASES)('%s %j calls %s', async (name, args, method, payload) => {
-    if (name === 'accounts' && args.action === 'disconnect') {
+    if (name === 'accounts_write' && args.action === 'disconnect') {
       vi.mocked(mockClient.listSocialAccounts).mockResolvedValue({ authenticated: true, refreshPending: false, accounts: [{ provider: 'bluesky', recordId: 'rec-1', did: 'did:plc:x', handle: 'a.bsky.social', connectedAt: 1700000000000, lastUsed: 1700000000000 }], message: 'ok' });
     }
     vi.mocked(mockClient[method] as ReturnType<typeof vi.fn>).mockResolvedValue(payload);
@@ -242,6 +265,6 @@ describe('every action runs its handler against the client', () => {
     });
     const result = await call('accounts', { action: 'list', provider: 'bluesky' });
     const text = (result.content as Array<{ text: string }>)[0].text;
-    expect(JSON.parse(text).accounts).toEqual([{ provider: 'bluesky', recordId: 'rec-2', did: 'd1', handle: 'b.bsky.social', connectedAt: 1700000000000, lastUsed: 1700000000000 }]);
+    expect(JSON.parse(text).accounts).toEqual([{ accountId: 'rec-2', provider: 'bluesky', recordId: 'rec-2', did: 'd1', handle: 'b.bsky.social', connectedAt: 1700000000000, lastUsed: 1700000000000 }]);
   });
 });
