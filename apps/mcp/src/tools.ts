@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { presentScheduleList } from './response-shape.js';
 import { noticeSummary } from './publish-notices.js';
 import { queuedPublishText } from './queued-publish.js';
 import {
@@ -10,6 +11,7 @@ import {
   GetSlotShape,
   ListPostsSchema,
   ListPostsShape,
+  ListSchedulesSchema,
   ListSchedulesShape,
   RetrySlotDispatchSchema,
   RetrySlotDispatchShape,
@@ -56,6 +58,7 @@ import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 import { getErrorMessage, ApiError } from './errors.js';
 import { CreatePersonaSchema } from './persona-create.js';
 import { presentSlotDetail } from './slot-detail-present.js';
+import { jsonText } from './tools-call.js';
 export { CreatePersonaShape, CreatePersonaSchema } from './persona-create.js';
 
 export type { McpToolResponse } from './tools-call.js';
@@ -93,13 +96,19 @@ export async function handleListSocialAccounts(
   return handleLibraryCall(
     async () => {
       const listing = await client.listSocialAccounts();
-      const resolved = listing.refreshPending
+      const fresh = listing.refreshPending
         ? await client.listSocialAccounts({ refresh: true }).catch(() => listing)
         : listing;
-      if (options.provider === undefined) return resolved;
+      const kept =
+        options.provider === undefined
+          ? fresh.accounts
+          : fresh.accounts.filter((account) => account.provider === options.provider);
       return {
-        ...resolved,
-        accounts: resolved.accounts.filter((account) => account.provider === options.provider),
+        ...fresh,
+        accounts: kept.map((account) => ({
+          accountId: (account as { recordId?: string }).recordId ?? (account as { id?: string }).id ?? '',
+          ...account,
+        })),
       };
     },
     'listing social accounts',
@@ -110,31 +119,54 @@ export async function handleListSocialAccounts(
 }
 
 export async function handleListSchedules(
-  client: PostEngineerClient
+  client: PostEngineerClient,
+  args: unknown = {},
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.listSchedules(), 'listing schedules');
+  const parsed = ListSchedulesSchema.safeParse(args);
+  if (!parsed.success) {
+    const message = parsed.error.issues.map((issue) => issue.message).join('; ');
+    return { content: [{ type: 'text', text: `Error listing schedules: ${message}` }], isError: true };
+  }
+  const wanted = parsed.data.persona;
+  return handleLibraryCall(async () => {
+    const personas =
+      typeof client.listPersonas === 'function' ? Promise.resolve(client.listPersonas()).catch(() => null) : null;
+    const [raw, personaListing] = await Promise.all([client.listSchedules(), personas]);
+    const names = new Map((personaListing?.personas ?? []).map((persona) => [persona.id, persona.name]));
+    const listing = presentScheduleList(raw) as unknown as Record<string, unknown> & { schedules?: Record<string, unknown>[] };
+    for (const schedule of listing.schedules ?? []) {
+      const personaId = schedule.personaId;
+      const name = typeof personaId === 'string' ? names.get(personaId) : undefined;
+      if (name !== undefined) schedule.persona = name;
+    }
+    listing.schedulesTotal = (listing.schedules ?? []).length;
+    if (wanted === undefined) return listing;
+    const match = [...names].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
+    if (match === undefined) {
+      throw new Error(
+        `unknown persona "${wanted}". personas (action: list) shows them: ${[...names.values()].join(', ') || 'none yet'}.`,
+      );
+    }
+    const kept = (listing.schedules ?? []).filter((schedule) => schedule.personaId === match[0]);
+    return { ...listing, schedules: kept, persona: match[1], personaId: match[0], schedulesTotal: kept.length };
+  }, 'listing schedules');
 }
 
-export async function handleCancelSchedule(
-  client: PostEngineerClient,
-  args: z.infer<typeof CancelScheduleSchema>
-): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.cancelSchedule(args.scheduleId), 'cancelling schedule', 'Schedule cancelled successfully');
-}
+export { handleCancelSchedule } from './schedule-cancel.js';
 
 export async function handleGetSlot(
   client: PostEngineerClient,
   args: z.infer<typeof GetSlotSchema>
 ): Promise<McpToolResponse> {
   try {
-    const presented = presentSlotDetail(await client.getSlot(args.slotId));
-    const slot = presented.slot;
-    const humanSummary = `Slot ${slot.id}: "${slot.title ?? '(untitled)'}" — ${slot.status}, scheduled for ${slot.slotAt}.${noticeSummary(slot.userNotices)}`;
+    const presented = presentSlotDetail(await client.getSlot(args.postId));
+    const post = presented.post;
+    const humanSummary = `Post ${post.postId}: "${post.title ?? '(untitled)'}" — ${post.status}, publishing at ${post.publishAt}.${noticeSummary(post.userNotices)}`;
     return {
       content: [
         {
           type: 'text',
-          text: `${humanSummary}\n${JSON.stringify(presented, null, 2)}`,
+          text: `${humanSummary}\n${jsonText(presented)}`,
         },
       ],
     };
@@ -144,7 +176,7 @@ export async function handleGetSlot(
         content: [
           {
             type: 'text',
-            text: `Error getting slot: ${JSON.stringify({
+            text: `Error getting post: ${JSON.stringify({
               code: error.code,
               message: sanitizeEngineError(getErrorMessage(error)),
               field: error.field,
@@ -158,7 +190,7 @@ export async function handleGetSlot(
       content: [
         {
           type: 'text',
-          text: `Error getting slot: ${getErrorMessage(error)}`,
+          text: `Error getting post: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -173,12 +205,12 @@ export async function handleUpdateSlotTitle(
   const parsed = UpdateSlotTitleSchema.safeParse(args);
   if (!parsed.success) {
     return {
-      content: [{ type: 'text', text: `Error updating slot title: ${parsed.error.issues.map((issue) => issue.message).join('; ')}` }],
+      content: [{ type: 'text', text: `Error updating post: ${parsed.error.issues.map((issue) => issue.message).join('; ')}` }],
       isError: true,
     };
   }
   try {
-    const result = await client.updateSlotTitle(args.slotId, args.title, args.firstComment);
+    const result = await client.updateSlotTitle(args.postId, args.title, args.firstComment);
     const title = result.title ?? args.title;
     const firstComment = result.firstComment ?? args.firstComment;
     const changed = [
@@ -189,7 +221,7 @@ export async function handleUpdateSlotTitle(
       content: [
         {
           type: 'text',
-          text: `Slot ${args.slotId} ${changed}.\n${JSON.stringify(
+          text: `Post ${args.postId} ${changed}.\n${JSON.stringify(
             {
               success: true,
               ...(args.title === undefined ? {} : { title }),
@@ -207,7 +239,7 @@ export async function handleUpdateSlotTitle(
         content: [
           {
             type: 'text',
-            text: `Error updating slot title: ${JSON.stringify({
+            text: `Error updating post: ${JSON.stringify({
               code: error.code,
               message: sanitizeEngineError(getErrorMessage(error)),
               field: error.field,
@@ -221,7 +253,7 @@ export async function handleUpdateSlotTitle(
       content: [
         {
           type: 'text',
-          text: `Error updating slot title: ${getErrorMessage(error)}`,
+          text: `Error updating post: ${getErrorMessage(error)}`,
         },
       ],
       isError: true,
@@ -234,9 +266,9 @@ export async function handleDeleteSlot(
   args: z.infer<typeof DeleteSlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.deleteSlot(args.slotId),
-    'deleting slot',
-    `Slot ${args.slotId} deleted`
+    () => client.deleteSlot(args.postId),
+    'deleting post',
+    `Post ${args.postId} deleted`
   );
 }
 
@@ -245,9 +277,9 @@ export async function handleRetrySlot(
   args: z.infer<typeof RetrySlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.retrySlot(args.slotId),
-    'retrying slot',
-    `Slot ${args.slotId} queued for a retry: the accounts that failed publish again shortly`
+    () => client.retrySlot(args.postId),
+    'retrying post',
+    `Post ${args.postId} queued for a retry: the accounts that failed publish again shortly`
   );
 }
 
@@ -256,9 +288,9 @@ export async function handleRetrySlotDispatch(
   args: z.infer<typeof RetrySlotDispatchSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.retrySlotDispatch(args.slotId),
+    () => client.retrySlotDispatch(args.postId),
     'setting the wake-up',
-    `Slot ${args.slotId} is scheduled again: its wake-up is set`
+    `Post ${args.postId} is scheduled again: its wake-up is set`
   );
 }
 
@@ -267,9 +299,9 @@ export async function handleReplaceSlotMedia(
   args: z.infer<typeof ReplaceSlotMediaSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.replaceSlotMedia(args.slotId, args.uploadId),
-    'replacing slot media',
-    `Slot ${args.slotId} now uses the new upload and is queued again as ready`
+    () => client.replaceSlotMedia(args.postId, args.uploadId),
+    'replacing post media',
+    `Post ${args.postId} now uses the new upload and is queued again as ready`
   );
 }
 
@@ -278,9 +310,9 @@ export async function handleResyncNativeSlot(
   args: z.infer<typeof ResyncNativeSlotSchema>
 ): Promise<McpToolResponse> {
   return handleLibraryCall(
-    () => client.resyncNativeSlot(args.slotId, args.provider, args.accountId),
+    () => client.resyncNativeSlot(args.postId, args.provider, args.accountId),
     'rescheduling the post on the network',
-    `Slot ${args.slotId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
+    `Post ${args.postId}: the ${args.provider} item was removed and the post uploads again with the current title, text and time`
   );
 }
 

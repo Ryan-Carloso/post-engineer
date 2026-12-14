@@ -355,7 +355,7 @@ describe('publish_existing tool handler', () => {
   it('asks where to publish when the persona has no bound accounts and none are given', async () => {
     const none = fakeClient(async () => SCHEDULED_REPLY);
     const unbound = await handlePublishExisting(none.client, args({ accounts: undefined, personaId: PERSONA_ID }));
-    expect(textOf(unbound)).toContain('the persona has no bound publishing accounts');
+    expect(textOf(unbound)).toContain('the persona has no account bound to it');
     expect(none.request.mock.calls.some(([path]) => path === '/api/media/publish-existing')).toBe(false);
   });
 
@@ -371,7 +371,7 @@ describe('publish_existing tool handler', () => {
   it('summarizes a schedule, and notes a replay', async () => {
     const { client } = fakeClient(async () => SCHEDULED_REPLY);
     const text = textOf(await handlePublishExisting(client, args()));
-    expect(text).toContain('Scheduled existing upload.\nSchedule sched-1.\n- slot slot-1 at 2026-12-01T20:00:00.000Z (ready)');
+    expect(text).toContain('Scheduled existing upload.\nSchedule sched-1.\n- postId slot-1 at 2026-12-01T20:00:00.000Z (ready)');
     expect(text).toContain('"scheduleId":"sched-1"');
     const replay = fakeClient(async () => ({ ...SCHEDULED_REPLY, replayed: true }));
     expect(textOf(await handlePublishExisting(replay.client, args()))).toContain('(replayed: the same request was already scheduled)');
@@ -386,7 +386,7 @@ describe('publish_existing tool handler', () => {
     }));
     const text = textOf(await handlePublishExisting(client, args({ mode: 'asap', publishAt: undefined })));
     expect(text).toContain(
-      'Held existing upload for approval.\nSlot slot-9 at 2026-12-01T20:00:00.000Z (awaiting_approval)',
+      'Held existing upload for approval.\nPost slot-9 at 2026-12-01T20:00:00.000Z (awaiting_approval)',
     );
     expect(text).toContain('"held":true');
     expect(text).not.toContain('Published existing');
@@ -453,7 +453,7 @@ describe('publish_existing tool handler', () => {
       throw new Error('boom');
     });
     const plainText = textOf(await handlePublishExisting(plain.client, args()));
-    expect(plainText).toBe('Error publishing existing media: boom');
+    expect(plainText).toMatch(/^Error publishing existing media: boom\. Retry with idempotencyKey "[0-9a-f-]{36}" to get the original result instead of publishing again\.$/);
   });
 
   it('reports schema problems by field without calling the API', async () => {

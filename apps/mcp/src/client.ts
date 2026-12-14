@@ -24,6 +24,7 @@ import {
 } from './contracts/accounts.js';
 import {
   cancelSchedule as cancelScheduleContract,
+  getCancelSchedulePreview as getCancelSchedulePreviewContract,
   deleteSlot as deleteSlotContract,
   retrySlot as retrySlotContract,
   retrySlotDispatch as retrySlotDispatchContract,
@@ -220,6 +221,15 @@ export class PostEngineerClient {
       'cancel schedule'
     );
     return parseContractResponse(cancelScheduleContract, raw);
+  }
+
+  async getCancelSchedulePreview(scheduleId: string): Promise<ResponseOf<typeof getCancelSchedulePreviewContract>> {
+    const raw = await this.request(
+      `/api/schedule/cancel-preview?id=${encodeURIComponent(scheduleId)}`,
+      { method: 'GET', headers: this.getHeaders() },
+      'preview the schedule cancel'
+    );
+    return parseContractResponse(getCancelSchedulePreviewContract, raw);
   }
 
   async getSlot(slotId: string): Promise<ResponseOf<typeof getSlotContract>> {

@@ -42,7 +42,7 @@ function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio'
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
       try {
-        const result = await client.callTool({ name: 'persona_bible', arguments: args });
+        const result = await client.callTool({ name: args.action === 'set' ? 'persona_bible_write' : 'persona_bible', arguments: args });
         const content = result.content as Array<{ type: string; text?: string }>;
         return { isError: result.isError === true, text: content.map((part) => part.text ?? '').join('\n') };
       } finally {
@@ -115,9 +115,12 @@ describe('persona_bible tool', () => {
     await Promise.all([server.connect(b), client.connect(a)]);
     try {
       const { tools } = await client.listTools();
-      const description = tools.find((tool) => tool.name === 'persona_bible')?.description ?? '';
-      expect(description).toContain('REPLACES the whole bible');
-      expect(description).toContain('call get first');
+      const write = tools.find((tool) => tool.name === 'persona_bible_write')?.description ?? '';
+      const read = tools.find((tool) => tool.name === 'persona_bible')?.description ?? '';
+      expect(write).toContain('REPLACES the whole bible');
+      expect(write).toContain('call persona_bible (action: get) first');
+      expect(read).toContain('To write the bible, use persona_bible_write');
+      expect(read).not.toContain('REPLACES');
     } finally {
       await client.close();
     }

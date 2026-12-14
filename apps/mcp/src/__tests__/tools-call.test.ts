@@ -13,9 +13,9 @@ describe('handleLibraryCall', () => {
 
   it('accepts a fixed success prefix and a prefix function', async () => {
     const fixed = await handleLibraryCall(async () => ({ ok: true }), 'reading', 'Loaded');
-    expect(fixed.content[0]).toEqual({ type: 'text', text: 'Loaded: {\n  "ok": true\n}' });
+    expect(fixed.content[0]).toEqual({ type: 'text', text: 'Loaded: {"ok":true}' });
     const computed = await handleLibraryCall(async () => ({ ok: true }), 'reading', () => 'Loaded');
-    expect(computed.content[0]).toEqual({ type: 'text', text: 'Loaded: {\n  "ok": true\n}' });
+    expect(computed.content[0]).toEqual({ type: 'text', text: 'Loaded: {"ok":true}' });
   });
 
   it('keeps the read successful when the image extractor throws', async () => {
@@ -28,6 +28,6 @@ describe('handleLibraryCall', () => {
       },
     );
     expect(response.isError).toBeUndefined();
-    expect(response.content).toEqual([{ type: 'text', text: '{\n  "ok": true\n}' }]);
+    expect(response.content).toEqual([{ type: 'text', text: '{"ok":true}' }]);
   });
 });

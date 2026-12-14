@@ -7,6 +7,7 @@ import {
   GetYouTubeRetentionCurveSchema,
   handleGetPost,
   handleGetPostMetrics,
+  handleListPosts,
   handleGetYouTubeRetentionCurve,
 } from '../tools-posts.js';
 import { createPostEngineerMcpServer } from '../index.js';
@@ -204,14 +205,17 @@ describe('GetPostMetricsSchema', () => {
 describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPost returns the unified detail', async () => {
     const request = vi.fn().mockResolvedValue(SLOT_DETAIL);
-    const result = await handleGetPost(fakeClient(request), { id: 'g-1' });
+    const result = await handleGetPost(fakeClient(request), { postId: 'g-1' });
     expect(result.isError).toBeFalsy();
-    expect(JSON.parse(textOf(result))).toEqual(SLOT_DETAIL);
+    const detail = JSON.parse(textOf(result));
+    expect(detail.post.postId).toBe(SLOT_DETAIL.slot.id);
+    expect(detail.post).not.toHaveProperty('id');
+    expect(detail.schedule.scheduleId).toBe(SLOT_DETAIL.schedule.id);
   });
 
   it('handleGetPost maps failures to an error response', async () => {
     const request = vi.fn().mockRejectedValue(new Error('Post not found.'));
-    const result = await handleGetPost(fakeClient(request), { id: 'missing' });
+    const result = await handleGetPost(fakeClient(request), { postId: 'missing' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toBe('Error getting post: Post not found.');
   });
@@ -219,7 +223,13 @@ describe('get_post / get_post_metrics handlers', () => {
   it('handleGetPostMetrics returns rows and truncated', async () => {
     const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
     const result = await handleGetPostMetrics(fakeClient(request), { window: '3d' });
-    expect(JSON.parse(textOf(result))).toEqual(METRICS_RESPONSE);
+    expect(JSON.parse(textOf(result))).toEqual({
+      ...METRICS_RESPONSE,
+      rows: METRICS_RESPONSE.rows,
+      live: METRICS_RESPONSE.live,
+      rowsTotal: METRICS_RESPONSE.rows.length,
+      coverageTotal: METRICS_RESPONSE.coverage.length,
+    });
   });
 
   it('handleGetPostMetrics maps failures to an error response', async () => {
@@ -268,9 +278,9 @@ describe('get_youtube_retention_curve', () => {
   it('handleGetYouTubeRetentionCurve returns the points and maps failures to an error response', async () => {
     const ok = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockResolvedValue(RETENTION_RESPONSE)), { account: 'UC1', video: 'v1' });
     expect(ok.isError).toBeFalsy();
-    expect(textOf(ok)).toContain('"ratio": 0.01');
-    expect(textOf(ok)).toContain('"atSeconds": 21');
-    expect(textOf(ok)).toContain('"phase": "middle"');
+    expect(textOf(ok)).toContain('"ratio":0.01');
+    expect(textOf(ok)).toContain('"atSeconds":21');
+    expect(textOf(ok)).toContain('"phase":"middle"');
     const failed = await handleGetYouTubeRetentionCurve(fakeClient(vi.fn().mockRejectedValue(new Error('403 YOUTUBE_ANALYTICS_SCOPE_MISSING'))), { account: 'UC1', video: 'v1' });
     expect(failed.isError).toBe(true);
     expect(textOf(failed)).toContain('getting YouTube retention curve');
@@ -328,11 +338,156 @@ describe('registered posts and insights tools', () => {
     expect(request).not.toHaveBeenCalled();
   });
 
-  it('get_post_metrics rejects a bad persona before any request', async () => {
+  it('get_post_metrics rejects a persona that matches nothing before the metrics request', async () => {
     const request = vi.fn();
-    const result = await callTool('insights', { action: 'post_metrics', window: '7d', persona: 'nope' }, request);
+    const client = { ...fakeClient(request), listPersonas: vi.fn().mockResolvedValue({ personas: [{ id: PERSONA, name: 'Maria' }] }) } as unknown as PostEngineerClient;
+    const server = createPostEngineerMcpServer(client);
+    const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
+    const mcp = new Client({ name: 'test-client', version: '0.0.0' });
+    await Promise.all([server.connect(serverTransport), mcp.connect(clientTransport)]);
+    try {
+      const result = await mcp.callTool({ name: 'insights', arguments: { action: 'post_metrics', window: '7d', persona: 'nope' } });
+      expect(result.isError).toBe(true);
+      expect(((result.content as Array<{ text: string }>)[0]!).text).toContain('No persona named "nope"');
+    } finally {
+      await mcp.close();
+    }
+    expect(request.mock.calls.map((call) => String(call[0])).some((url) => url.startsWith('/api/metrics'))).toBe(false);
+  });
+
+  it('get_post_metrics resolves a persona name to its id and keeps the none sentinel and a uuid as they are', async () => {
+    const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
+    const client = { ...fakeClient(request), listPersonas: vi.fn().mockResolvedValue({ personas: [{ id: PERSONA, name: 'Maria' }] }) } as unknown as PostEngineerClient;
+    const byName = await handleGetPostMetrics(client, { window: '7d', persona: 'Maria' });
+    expect(byName.isError).toBeFalsy();
+    const calls = request.mock.calls.map((call) => call[0]);
+    expect(calls.some((url: string) => url === `/api/metrics?window=7d&persona=${PERSONA}`)).toBe(true);
+    const sentinel = await handleGetPostMetrics(fakeClient(request), { window: '7d', persona: '^@none' });
+    expect(sentinel.isError).toBeFalsy();
+    const uuid = await handleGetPostMetrics(fakeClient(request), { window: '7d', persona: PERSONA });
+    expect(uuid.isError).toBeFalsy();
+  });
+
+  it('get_post_metrics keeps one post and no more rows than asked for, and says how many matched', async () => {
+    const other = { ...METRICS_ROW, postId: 'p-2' };
+    const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
+    const request = vi.fn().mockResolvedValue(response);
+    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: 'p-2' })));
+    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
+    expect(one.rowsTotal).toBe(1);
+    expect(one.coverageTotal).toBe(0);
+    const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));
+    expect(limited.rows).toHaveLength(2);
+    expect(limited.rowsTotal).toBe(3);
+  });
+});
+
+describe('posts (action: list) names the persona and filters by it', () => {
+  const row = (id: string, scheduleId: string) => ({
+    id,
+    slot_at: '2026-12-20T10:00:00.000Z',
+    schedule_id: scheduleId,
+    status: 'pending',
+    pipeline_status: null,
+    title: 't',
+    description: null,
+    error: null,
+    published_at: null,
+    postUrl: null,
+    media: null,
+    userNotices: [],
+    providerFailures: [],
+  });
+
+  function listClient(): PostEngineerClient {
+    return {
+      listPosts: vi.fn().mockResolvedValue({
+        success: true,
+        upcoming: [row('slot-1', 'sch-1')],
+        recent: [row('slot-2', 'sch-2')],
+        hasAnyPost: true,
+        awaitingCount: 1,
+      }),
+      listSchedules: vi.fn().mockResolvedValue({
+        success: true,
+        schedules: [
+          { id: 'sch-1', persona_id: 'per-1' },
+          { id: 'sch-2', persona_id: 'per-2' },
+        ],
+      }),
+      listPersonas: vi.fn().mockResolvedValue({
+        authenticated: true,
+        personas: [
+          { id: 'per-1', name: 'Ana' },
+          { id: 'per-2', name: 'Bia' },
+        ],
+      }),
+      getHeaders: vi.fn().mockReturnValue(HEADERS),
+    } as unknown as PostEngineerClient;
+  }
+
+  it('puts the persona on every row, so the answer explains itself', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list' })));
+    expect(listed.upcoming[0]).toMatchObject({ postId: 'slot-1', scheduleId: 'sch-1', persona: 'Ana', personaId: 'per-1' });
+    expect(listed.recent[0]).toMatchObject({ postId: 'slot-2', persona: 'Bia', personaId: 'per-2' });
+  });
+
+  it('keeps only that persona when the filter is given by name, ignoring case', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'ana' })));
+    expect(listed.upcoming).toHaveLength(1);
+    expect(listed.recent).toHaveLength(0);
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1 });
+  });
+
+  it('accepts the persona id too', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'per-2' })));
+    expect(listed.upcoming).toHaveLength(0);
+    expect(listed.recent).toHaveLength(1);
+  });
+
+  it('fails with the names it knows when the persona does not exist', async () => {
+    const result = await handleListPosts(listClient(), { action: 'list', persona: 'Zoe' });
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('persona must be a uuid or ^@none');
-    expect(request).not.toHaveBeenCalled();
+    expect(textOf(result)).toContain('unknown persona "Zoe"');
+    expect(textOf(result)).toContain('Ana, Bia');
+  });
+});
+
+describe('insights (action: retention_curve) resolves the post from its postId', () => {
+  const YOUTUBE_ROW = { ...METRICS_ROW, postId: 'slot-1' };
+
+  const metricsWith = (rows: unknown[]) => ({ ...METRICS_RESPONSE, rows, live: [] });
+
+  const clientFor = (rows: unknown[]) =>
+    fakeClient(
+      vi.fn(async (path: string) =>
+        String(path).startsWith('/api/metrics/retention-curve') ? RETENTION_RESPONSE : metricsWith(rows),
+      ),
+    );
+
+  it('reads account and video from the metrics row, so the caller sends one field', async () => {
+    const request = vi.fn(async (path: string) =>
+      String(path).startsWith('/api/metrics/retention-curve') ? RETENTION_RESPONSE : metricsWith([YOUTUBE_ROW]),
+    );
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { postId: 'slot-1' });
+    expect(result.isError).toBeFalsy();
+    const curve = request.mock.calls.map(([path]) => String(path)).find((path) => path.startsWith('/api/metrics/retention-curve'));
+    expect(curve).toContain('account=UC-1');
+    expect(curve).toContain('video=vid_1');
+  });
+
+  it('names the fix when the post has no YouTube metrics row', async () => {
+    const result = await handleGetYouTubeRetentionCurve(clientFor([]), { postId: 'slot-1' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('no YouTube metrics row for postId "slot-1"');
+    expect(textOf(result)).toContain('pass account and video instead');
+    expect(textOf(result)).toContain('externalId of that youtube row');
+  });
+
+  it('takes postId, or account and video, and refuses a half pair', () => {
+    expect(GetYouTubeRetentionCurveSchema.safeParse({}).success).toBe(false);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1', video: 'abc-_9' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1' }).success).toBe(false);
   });
 });

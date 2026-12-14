@@ -40,7 +40,7 @@ describe('presentSlotDetail', () => {
       persona: null,
     };
     const presented = presentSlotDetail(detail as never);
-    expect(presented.slot.status).toBe('expired');
-    expect(presented.slot.publishedAt).toBeNull();
+    expect(presented.post.status).toBe('expired');
+    expect(presented.post.publishedAt).toBeNull();
   });
 });

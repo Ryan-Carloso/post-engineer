@@ -358,7 +358,7 @@ describe('PostEngineerClient', () => {
         JSON.stringify({
           success: true,
           cancelledSlotIds: ['slot-1'],
-          refunds: [{ slotId: 'slot-1', refunded: true, alreadyRefunded: false, reason: 'not_generated' }],
+          refunds: [{ postId: 'slot-1', refunded: true, alreadyRefunded: false, reason: 'not_generated' }],
           batchDiscountWithheld: 0,
         }),
     });
@@ -1247,7 +1247,7 @@ describe('PostEngineerClient request timeouts', () => {
 describe('publishVideoDirect', () => {
   const PERSONA_ID = '33333333-3333-4333-8333-333333333333';
   const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
-  const SLOT_ID = '44444444-4444-4444-8444-444444444444';
+  const POST_ID = '44444444-4444-4444-8444-444444444444';
   const SIGNED_URL = 'https://bucket.example/direct-uploads/clip.mp4?X-Amz-Signature=secret';
   let client: PostEngineerClient;
   const baseUrl = 'https://post-engineer.com';
@@ -1274,7 +1274,7 @@ describe('publishVideoDirect', () => {
       }
       if (target.endsWith('/api/videos/publish-by-id')) {
         const body = JSON.parse(String(init?.body)) as { provider: string };
-        return reply({ success: true, status: 'queued', provider: body.provider, slot: { id: SLOT_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' }, logId: 'log-1' });
+        return reply({ success: true, status: 'queued', provider: body.provider, slot: { id: POST_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' }, logId: 'log-1' });
       }
       return reply({ error: 'unexpected' }, 500);
     }) as unknown as typeof fetch;
@@ -1349,7 +1349,7 @@ describe('publishVideoDirect', () => {
       success: true,
       status: 'queued',
       provider: 'youtube',
-      slot: { id: SLOT_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
+      slot: { id: POST_ID, slotAt: '2026-12-11T10:00:00.000Z', status: 'ready' },
       logId: 'log-1',
     });
   });

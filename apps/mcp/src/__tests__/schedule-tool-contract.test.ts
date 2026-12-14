@@ -111,7 +111,7 @@ describe('update slot title: tool schema vs the shared contract', () => {
     { title: '', toolAccepts: false, contractAccepts: false, requireTitleThrows: true },
     { title: '   ', toolAccepts: true, contractAccepts: false, requireTitleThrows: true },
   ])('title "$title": tool accepts $toolAccepts, contract accepts $contractAccepts', ({ title, toolAccepts, contractAccepts, requireTitleThrows }) => {
-    expect(UpdateSlotTitleSchema.safeParse({ slotId: 'slot-1', title }).success).toBe(toolAccepts);
+    expect(UpdateSlotTitleSchema.safeParse({ postId: 'slot-1', title }).success).toBe(toolAccepts);
     expect(UpdateSlotBodySchema.safeParse({ title }).success).toBe(contractAccepts);
     if (requireTitleThrows) {
       expect(() => requireTitle(title)).toThrow('title must be a non-empty string.');
@@ -127,9 +127,9 @@ describe('update slot title: tool schema vs the shared contract', () => {
   });
 });
 
-describe('get/delete slot: tool schema rejects an empty slotId', () => {
-  it.each([GetSlotSchema, DeleteSlotSchema])('schema rejects an empty slotId and accepts a real one', (schema) => {
-    expect(schema.safeParse({ slotId: '' }).success).toBe(false);
-    expect(schema.safeParse({ slotId: 'slot-1' }).success).toBe(true);
+describe('get/delete slot: tool schema rejects an empty postId', () => {
+  it.each([GetSlotSchema, DeleteSlotSchema])('schema rejects an empty postId and accepts a real one', (schema) => {
+    expect(schema.safeParse({ postId: '' }).success).toBe(false);
+    expect(schema.safeParse({ postId: 'slot-1' }).success).toBe(true);
   });
 });

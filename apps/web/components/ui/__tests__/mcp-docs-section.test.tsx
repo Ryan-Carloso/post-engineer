@@ -67,7 +67,7 @@ describe('McpDocsSection', () => {
     expect(within(tools).getByText('Available tools').closest('summary')).not.toBeNull();
   });
 
-  it('renders the tools grid with the 14 intent tools and the actions of each', () => {
+  it('renders the tools grid with the 23 tools and the actions of each', () => {
     render(<McpDocsSection />);
 
     const grid = screen.getByTestId('mcp-tools-grid');
@@ -76,34 +76,52 @@ describe('McpDocsSection', () => {
     expect(ids).toEqual([
       'publish_video',
       'personas',
+      'personas_write',
       'persona_media',
       'persona_bible',
+      'persona_bible_write',
       'persona_memory',
+      'persona_memory_write',
       'accounts',
+      'accounts_write',
       'tool_config',
+      'tool_config_write',
       'schedules',
+      'schedules_write',
       'posts',
       'insights',
       'scripts',
+      'scripts_write',
       'experiments',
       'prompts',
+      'prompts_write',
       'pipeline_posts',
+      'pipeline_posts_write',
     ]);
     const ACTIONS: Record<string, string> = {
       publish_video: 'from_file · create_upload · complete_upload · publish_upload · publish_existing',
-      personas: 'list · get · create · update · delete · get_pipeline · set_pipeline',
+      personas: 'list · get · get_pipeline',
+      personas_write: 'create · update · delete · set_pipeline',
       persona_media: 'get_card · render_prompt',
-      persona_bible: 'get · set',
-      persona_memory: 'context · list · add · update · delete',
-      accounts: 'list · connect · disconnect · get_persona_publishing · set_persona_publishing · list_boards',
-      tool_config: 'get · save',
-      schedules: 'list · cancel · get_slot · update_slot_title · delete_slot · retry_slot',
+      persona_bible: 'get',
+      persona_bible_write: 'set',
+      persona_memory: 'context · list',
+      persona_memory_write: 'add · update · delete',
+      accounts: 'list · get_persona_publishing · list_boards',
+      accounts_write: 'connect · disconnect · set_persona_publishing',
+      tool_config: 'get',
+      tool_config_write: 'save',
+      schedules: 'list · get_slot',
+      schedules_write: 'cancel · update_slot_title · delete_slot · retry_slot · retry_dispatch · replace_media · resync_native',
       posts: 'list · get',
       insights: 'post_metrics · last_day · retention_curve',
-      scripts: 'create · list · get · review · next · release',
+      scripts: 'list · get',
+      scripts_write: 'create · review · next · release',
       experiments: 'results',
-      prompts: 'list · get · create · update · delete · versions · restore',
-      pipeline_posts: 'enqueue · claim · submit · queue',
+      prompts: 'list · get · versions · personas',
+      prompts_write: 'create · update · delete · restore · link_personas',
+      pipeline_posts: 'queue',
+      pipeline_posts_write: 'enqueue · claim · submit',
     };
     for (const [tool, actions] of Object.entries(ACTIONS)) {
       const card = [...grid.querySelectorAll('p.font-bold')].find((p) => p.textContent === tool)?.parentElement;
@@ -123,6 +141,15 @@ describe('McpDocsSection', () => {
       'apiKeys.toolDescExperiments',
       'apiKeys.toolDescPrompts',
       'apiKeys.toolDescPipelinePosts',
+      'apiKeys.toolDescPersonasWrite',
+      'apiKeys.toolDescPersonaBibleWrite',
+      'apiKeys.toolDescPersonaMemoryWrite',
+      'apiKeys.toolDescAccountsWrite',
+      'apiKeys.toolDescToolConfigWrite',
+      'apiKeys.toolDescSchedulesWrite',
+      'apiKeys.toolDescScriptsWrite',
+      'apiKeys.toolDescPromptsWrite',
+      'apiKeys.toolDescPipelinePostsWrite',
     ]) {
       expect(within(grid).getByText(descKey)).toBeInTheDocument();
     }

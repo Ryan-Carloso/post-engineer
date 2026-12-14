@@ -122,23 +122,23 @@ describe('persona pipeline MCP actions', () => {
     vi.unstubAllGlobals();
   });
 
-  it('claims the next item at a node through pipeline_posts', async () => {
+  it('claims the next item at a node through pipeline_posts_write', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/claim': ITEM_BODY, ...PERSONA_LIST });
-    const result = await call('pipeline_posts', { action: 'claim', persona: PERSONA, nodeId: 'ideas' });
+    const result = await call('pipeline_posts_write', { action: 'claim', persona: PERSONA, nodeId: 'ideas' });
     expect(result.isError).toBe(false);
     expect(seen.some((entry) => entry.method === 'POST' && entry.path === '/api/pipeline/claim' && (entry.body as { nodeId?: string }).nodeId === 'ideas')).toBe(true);
   });
 
   it('sends the pipeline slug with a claim', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/claim': ITEM_BODY, ...PERSONA_LIST });
-    const result = await call('pipeline_posts', { action: 'claim', persona: PERSONA, nodeId: 'ideas', pipeline: 'promo' });
+    const result = await call('pipeline_posts_write', { action: 'claim', persona: PERSONA, nodeId: 'ideas', pipeline: 'promo' });
     expect(result.isError).toBe(false);
     expect(seen.find((entry) => entry.path === '/api/pipeline/claim')?.body).toEqual({ personaId: PERSONA, nodeId: 'ideas', pipeline: 'promo' });
   });
 
   it('enqueues a payload on the pipeline by slug', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/items': ITEM_BODY, ...PERSONA_LIST });
-    const result = await call('pipeline_posts', {
+    const result = await call('pipeline_posts_write', {
       action: 'enqueue',
       persona: PERSONA,
       pipeline: 'promo',
@@ -154,7 +154,7 @@ describe('persona pipeline MCP actions', () => {
 
   it('enqueues an empty item when no payload is given', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/items': ITEM_BODY, ...PERSONA_LIST });
-    const result = await call('pipeline_posts', { action: 'enqueue', persona: PERSONA });
+    const result = await call('pipeline_posts_write', { action: 'enqueue', persona: PERSONA });
     expect(result.isError).toBe(false);
     expect(seen.find((entry) => entry.path === '/api/pipeline/items')?.body).toEqual({ personaId: PERSONA });
   });
@@ -162,14 +162,14 @@ describe('persona pipeline MCP actions', () => {
   it('submits every payload of items[] so they fan out', async () => {
     const { call, seen } = setup({ 'POST /api/pipeline/submit': ITEM_BODY });
     const items = [{ text: 'Cut one' }, { text: 'Cut two', media: [{ url: 'https://cdn.example.test/cut.mp4', kind: 'video' }] }];
-    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666', items });
+    const result = await call('pipeline_posts_write', { action: 'submit', itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666', items });
     expect(result.isError).toBe(false);
     expect(seen.find((entry) => entry.path === '/api/pipeline/submit')?.body).toEqual({ itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666', items });
   });
 
   it('rejects a submit that omits the items before calling the API', async () => {
     const { call, seen } = setup({});
-    const result = await call('pipeline_posts', { action: 'submit', itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666' });
+    const result = await call('pipeline_posts_write', { action: 'submit', itemId: ITEM, claimToken: '66666666-6666-4666-8666-666666666666' });
     expect(result.isError).toBe(true);
     expect(result.text).toContain('items');
     expect(seen).toEqual([]);
@@ -199,7 +199,7 @@ describe('persona pipeline MCP actions', () => {
 
   it('saves a pipeline with its slug, name and isDefault', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/pipeline': PIPELINE_BODY, ...PERSONA_LIST });
-    const result = await call('personas', {
+    const result = await call('personas_write', {
       action: 'set_pipeline',
       persona: PERSONA,
       pipeline: 'promo',
@@ -220,7 +220,7 @@ describe('persona pipeline MCP actions', () => {
 
   it('accepts the review and custom node types and rejects an unknown one', async () => {
     const { call, seen } = setup({ 'PUT /api/persona/pipeline': PIPELINE_BODY, ...PERSONA_LIST });
-    const accepted = await call('personas', {
+    const accepted = await call('personas_write', {
       action: 'set_pipeline',
       persona: PERSONA,
       nodes: PIPELINE_GRAPH.nodes,
@@ -230,7 +230,7 @@ describe('persona pipeline MCP actions', () => {
     expect(seen.find((entry) => entry.method === 'PUT')?.body).toMatchObject({ nodes: PIPELINE_GRAPH.nodes });
 
     const unknown = PIPELINE_GRAPH.nodes.map((node) => (node.id === 'review' ? { ...node, type: 'storyboard' } : node));
-    const result = await call('personas', {
+    const result = await call('personas_write', {
       action: 'set_pipeline',
       persona: PERSONA,
       nodes: unknown,

@@ -156,6 +156,7 @@ DELETE /api/account                                           disconnect account
 POST   /api/account/connect-url                               connect account (OAuth URL)
 GET    /api/schedule                                          list schedules
 DELETE /api/schedule                                          cancel schedule
+GET    /api/schedule/cancel-preview                           preview a schedule cancel
 GET    /api/schedule/status                                   list posts
 GET    /api/tool-config                                       get tool configuration
 PUT    /api/tool-config                                       save tool configuration
@@ -225,22 +226,31 @@ The same API key works everywhere.
 
 ## MCP tools
 
-14 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
+23 intent tools; each takes an `action`. Personas and accounts are given by name or id. Every tool and every action is listed below.
 
-- `personas` — List, read, create, update and delete personas (avatar, language, niche). Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `list`, `get`, `create`, `update`, `delete`, `get_pipeline`, `set_pipeline`.
+- `personas` — Your personas, read-only: list them, read one with its bound publishing accounts, and read one of its pipelines with the queue at each node. Actions: `list`, `get`, `get_pipeline`.
+- `personas_write` — Create, update and delete personas (avatar, language, niche) and save a pipeline graph. Writes are previewed first, then confirmed. Personas are given by name or id. Actions: `create`, `update`, `delete`, `set_pipeline`.
 - `persona_media` — A persona's identity card and the image prompts rendered from it, for your own image tool. Actions: `get_card`, `render_prompt`.
-- `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`, `set`.
-- `persona_memory` — Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, then add what you learned or the user decided. Actions: `context`, `list`, `add`, `update`, `delete`.
-- `accounts` — List, connect and disconnect social accounts, read or set which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `connect`, `disconnect`, `get_persona_publishing`, `set_persona_publishing`, `list_boards`.
-- `schedules` — List scheduled posts, cancel a schedule, read a slot, change a slot title, delete a slot or retry a failed one. Actions: `list`, `cancel`, `get_slot`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`.
-- `posts` — List published posts and read one. Actions: `list`, `get`.
+- `persona_bible` — Who a persona is (summary, backstory, audience, tone, values, catchphrases, what to avoid, pillars, example hooks): read it before you write for the persona. Actions: `get`.
+- `persona_bible_write` — Write the persona bible: the reference every writer reads before writing for the persona. Actions: `set`.
+- `persona_memory` — Shared memory of a persona: context (bible, newest memories, recent posts with metrics) before you write, and the memories themselves. Actions: `context`, `list`.
+- `persona_memory_write` — Add what you learned or the user decided to a persona's shared memory, change it, or delete it. Actions: `add`, `update`, `delete`.
+- `accounts` — List social accounts, read which accounts a persona publishes to, and list Pinterest boards. Accounts are given by name or id. Actions: `list`, `get_persona_publishing`, `list_boards`.
+- `accounts_write` — Connect and disconnect social accounts and set which accounts a persona publishes to. Actions: `connect`, `disconnect`, `set_persona_publishing`.
+- `tool_config` — Read the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`.
+- `tool_config_write` — Save the search tool and the licensed stock sources. Keys are stored encrypted and never returned. Actions: `save`.
+- `schedules` — Your publishing schedules, read-only: the recurring rule of each one, and one post of a schedule by postId. Actions: `list`, `get_slot`.
+- `schedules_write` — Change a post: cancel a schedule (it previews what would be removed and returns the token the confirmed call needs), retitle, delete, retry, replace the media or resync it on the network. Actions: `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native`.
+- `posts` — Your published and scheduled posts, read-only: list them with their status, links and media, or read one in full with its metrics. Actions: `list`, `get`.
 - `insights` — Post metrics, the last-24-hours metrics and the YouTube retention curve. Actions: `post_metrics`, `last_day`, `retention_curve`.
-- `scripts` — Video scripts between a prompt and a video: save a draft for a persona with its outfit, approve or reject it, take the next approved script to make the video, or give it back. Actions: `create`, `list`, `get`, `review`, `next`, `release`.
+- `scripts` — Video scripts between a prompt and a video, read-only: list them and read one with its sources and scene. Actions: `list`, `get`.
+- `scripts_write` — Save a script draft for a persona with its outfit and sources, review it, take the next approved script to make the video, or give it back. Actions: `create`, `review`, `next`, `release`.
 - `experiments` — Compare your prompts inside each publishing account: per account, each prompt version with its results. Actions: `results`.
 - `publish_video` — Publish a finished video or image you made elsewhere, directly or through a staged upload, now or at a scheduled time. Actions: `from_file`, `create_upload`, `complete_upload`, `publish_upload`, `publish_existing`.
-- `prompts` — The prompt library: list and read prompts, and create, update, delete and restore your own, with version history. The owner links a prompt to personas that use it; a public prompt never shows who uses it. Actions: `list`, `get`, `create`, `update`, `delete`, `versions`, `restore`, `personas`, `link_personas`.
-- `tool_config` — Read and save the search tool and the licensed stock sources. Keys are stored encrypted and only their presence and last 4 characters are ever returned. Actions: `get`, `save`.
-- `pipeline_posts` — The persona pipeline queue: an agent enqueues, claims and submits items on that persona's pipeline graph; a human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`, `queue`.
+- `prompts` — The prompt library, read-only: list and read prompts, read their version history, and see which personas use one. Actions: `list`, `get`, `versions`, `personas`.
+- `prompts_write` — Write your own prompts: create, update, delete and restore versions, and link a prompt to personas. A public prompt never shows who uses it. Actions: `create`, `update`, `delete`, `restore`, `link_personas`.
+- `pipeline_posts` — The persona pipeline queue, read-only: what waits on a pipeline (ready and claimed totals, oldest ready time) without claiming it. Actions: `queue`.
+- `pipeline_posts_write` — Work the persona pipeline: enqueue an item, claim the next one at a node and submit it. A human approval gate is decided by the owner on the site. A missing persona permission returns 403 and nothing moves. Actions: `enqueue`, `claim`, `submit`.
 - Prompts: `/daily-news` (daily news becomes a post), `/github-prs` (GitHub PRs become posts), `/full-setup` (full setup becomes posts).
 
 ## More

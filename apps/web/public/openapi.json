@@ -49,8 +49,8 @@
   "paths": {
     "/api/account/connect-url": {
       "post": {
-        "operationId": "post_accounts_connect",
-        "summary": "accounts connect",
+        "operationId": "post_accounts_write_connect",
+        "summary": "accounts write connect",
         "tags": [
           "account"
         ],
@@ -237,8 +237,8 @@
         }
       },
       "delete": {
-        "operationId": "delete_accounts_disconnect",
-        "summary": "accounts disconnect",
+        "operationId": "delete_accounts_write_disconnect",
+        "summary": "accounts write disconnect",
         "tags": [
           "account"
         ],
@@ -1062,8 +1062,8 @@
     },
     "/api/persona": {
       "post": {
-        "operationId": "post_personas_create",
-        "summary": "personas create",
+        "operationId": "post_personas_write_create",
+        "summary": "personas write create",
         "tags": [
           "persona"
         ],
@@ -1172,8 +1172,8 @@
         }
       },
       "patch": {
-        "operationId": "patch_personas_update",
-        "summary": "personas update",
+        "operationId": "patch_personas_write_update",
+        "summary": "personas write update",
         "tags": [
           "persona"
         ],
@@ -1286,8 +1286,8 @@
         ]
       },
       "delete": {
-        "operationId": "delete_personas_delete",
-        "summary": "personas delete",
+        "operationId": "delete_personas_write_delete",
+        "summary": "personas write delete",
         "tags": [
           "persona"
         ],
@@ -1373,8 +1373,8 @@
     },
     "/api/persona/photo-upload-url": {
       "post": {
-        "operationId": "post_personas_update",
-        "summary": "personas update",
+        "operationId": "post_personas_write_update",
+        "summary": "personas write update",
         "tags": [
           "persona"
         ],
@@ -2729,8 +2729,8 @@
         }
       },
       "delete": {
-        "operationId": "delete_schedules_cancel",
-        "summary": "schedules cancel",
+        "operationId": "delete_schedules_write_cancel",
+        "summary": "schedules write cancel",
         "tags": [
           "schedule"
         ],
@@ -2908,8 +2908,8 @@
         "description": "slotId is the slot id returned by publish-existing. The slot post detail fields are returned at the top level next to success."
       },
       "patch": {
-        "operationId": "patch_schedules_update_slot_title",
-        "summary": "schedules update slot title",
+        "operationId": "patch_schedules_write_update_slot_title",
+        "summary": "schedules write update slot title",
         "tags": [
           "schedule"
         ],
@@ -3022,8 +3022,8 @@
         "description": "Send title, firstComment or both. firstComment is posted as a comment on the post right after it publishes (YouTube, Instagram, Bluesky, LinkedIn, Threads and Telegram; other networks skip it); null or an empty string removes it."
       },
       "delete": {
-        "operationId": "delete_schedules_delete_slot",
-        "summary": "schedules delete slot",
+        "operationId": "delete_schedules_write_delete_slot",
+        "summary": "schedules write delete slot",
         "tags": [
           "schedule"
         ],
@@ -3109,8 +3109,8 @@
     },
     "/api/schedule/slots/{slotId}/retry": {
       "post": {
-        "operationId": "post_schedules_retry_slot",
-        "summary": "schedules retry slot",
+        "operationId": "post_schedules_write_retry_slot",
+        "summary": "schedules write retry slot",
         "tags": [
           "schedule"
         ],
@@ -3352,8 +3352,8 @@
     },
     "/api/persona/delete-preview": {
       "get": {
-        "operationId": "get_personas_delete",
-        "summary": "personas delete",
+        "operationId": "get_personas_write_delete",
+        "summary": "personas write delete",
         "tags": [
           "persona"
         ],
@@ -3556,8 +3556,8 @@
         ]
       },
       "put": {
-        "operationId": "put_accounts_set_persona_publishing",
-        "summary": "accounts set persona publishing",
+        "operationId": "put_accounts_write_set_persona_publishing",
+        "summary": "accounts write set persona publishing",
         "tags": [
           "persona"
         ],
@@ -3829,8 +3829,8 @@
         }
       },
       "put": {
-        "operationId": "put_tool_config_save",
-        "summary": "tool config save",
+        "operationId": "put_tool_config_write_save",
+        "summary": "tool config write save",
         "tags": [
           "tool-config"
         ],
@@ -4779,8 +4779,8 @@
         ]
       },
       "post": {
-        "operationId": "post_prompts_create",
-        "summary": "prompts create",
+        "operationId": "post_prompts_write_create",
+        "summary": "prompts write create",
         "tags": [
           "prompts"
         ],
@@ -5113,8 +5113,8 @@
         ]
       },
       "patch": {
-        "operationId": "patch_prompts_update",
-        "summary": "prompts update",
+        "operationId": "patch_prompts_write_update",
+        "summary": "prompts write update",
         "tags": [
           "prompts"
         ],
@@ -5308,8 +5308,8 @@
         ]
       },
       "delete": {
-        "operationId": "delete_prompts_delete",
-        "summary": "prompts delete",
+        "operationId": "delete_prompts_write_delete",
+        "summary": "prompts write delete",
         "tags": [
           "prompts"
         ],
@@ -5724,8 +5724,8 @@
     },
     "/api/prompts/{slug}/versions/{version}/restore": {
       "post": {
-        "operationId": "post_prompts_restore",
-        "summary": "prompts restore",
+        "operationId": "post_prompts_write_restore",
+        "summary": "prompts write restore",
         "tags": [
           "prompts"
         ],
@@ -6043,8 +6043,8 @@
         "description": "Owner-only. Lists every persona of the caller with linked: true when it uses this prompt. A public prompt never exposes this list."
       },
       "put": {
-        "operationId": "put_prompts_link_personas",
-        "summary": "prompts link personas",
+        "operationId": "put_prompts_write_link_personas",
+        "summary": "prompts write link personas",
         "tags": [
           "prompts"
         ],
@@ -6711,8 +6711,8 @@
         "description": "Lists your video scripts, newest first, at most 100 (truncated says when there are more). Optional query: status, personaId."
       },
       "post": {
-        "operationId": "post_scripts_create",
-        "summary": "scripts create",
+        "operationId": "post_scripts_write_create",
+        "summary": "scripts write create",
         "tags": [
           "scripts"
         ],
@@ -7419,8 +7419,8 @@
     },
     "/api/scripts/{id}/review": {
       "post": {
-        "operationId": "post_scripts_review",
-        "summary": "scripts review",
+        "operationId": "post_scripts_write_review",
+        "summary": "scripts write review",
         "tags": [
           "scripts"
         ],
@@ -7730,8 +7730,8 @@
     },
     "/api/scripts/{id}/release": {
       "post": {
-        "operationId": "post_scripts_release",
-        "summary": "scripts release",
+        "operationId": "post_scripts_write_release",
+        "summary": "scripts write release",
         "tags": [
           "scripts"
         ],
@@ -8031,8 +8031,8 @@
     },
     "/api/scripts/claim": {
       "post": {
-        "operationId": "post_scripts_next",
-        "summary": "scripts next",
+        "operationId": "post_scripts_write_next",
+        "summary": "scripts write next",
         "tags": [
           "scripts"
         ],
@@ -8520,8 +8520,8 @@
         "description": "Reads the bible of one persona. It is never part of the persona list."
       },
       "put": {
-        "operationId": "put_persona_bible_set",
-        "summary": "persona bible set",
+        "operationId": "put_persona_bible_write_set",
+        "summary": "persona bible write set",
         "tags": [
           "persona"
         ],
@@ -9201,8 +9201,8 @@
         "description": "Lists the shared memories of one persona, pinned first, then newest first."
       },
       "post": {
-        "operationId": "post_persona_memory_add",
-        "summary": "persona memory add",
+        "operationId": "post_persona_memory_write_add",
+        "summary": "persona memory write add",
         "tags": [
           "persona"
         ],
@@ -9390,8 +9390,8 @@
     },
     "/api/persona/memory/{id}": {
       "patch": {
-        "operationId": "patch_persona_memory_update",
-        "summary": "persona memory update",
+        "operationId": "patch_persona_memory_write_update",
+        "summary": "persona memory write update",
         "tags": [
           "persona"
         ],
@@ -9563,8 +9563,8 @@
         "description": "Changes the kind, content or pinned flag of one memory. Send at least one of them."
       },
       "delete": {
-        "operationId": "delete_persona_memory_delete",
-        "summary": "persona memory delete",
+        "operationId": "delete_persona_memory_write_delete",
+        "summary": "persona memory write delete",
         "tags": [
           "persona"
         ],
@@ -9827,8 +9827,8 @@
         "description": "The pipeline graph of one persona. version is null and the body is the default template until the first save; a slug the persona never saved answers 404. counts are ready and claimed items at each node; queue totals them and carries the oldest ready timestamp."
       },
       "put": {
-        "operationId": "put_personas_set_pipeline",
-        "summary": "personas set pipeline",
+        "operationId": "put_personas_write_set_pipeline",
+        "summary": "personas write set pipeline",
         "tags": [
           "persona"
         ],
@@ -9990,8 +9990,8 @@
     },
     "/api/pipeline/items": {
       "post": {
-        "operationId": "post_pipeline_posts_enqueue",
-        "summary": "pipeline posts enqueue",
+        "operationId": "post_pipeline_posts_write_enqueue",
+        "summary": "pipeline posts write enqueue",
         "tags": [
           "pipeline"
         ],
@@ -10150,8 +10150,8 @@
     },
     "/api/pipeline/claim": {
       "post": {
-        "operationId": "post_pipeline_posts_claim",
-        "summary": "pipeline posts claim",
+        "operationId": "post_pipeline_posts_write_claim",
+        "summary": "pipeline posts write claim",
         "tags": [
           "pipeline"
         ],
@@ -10280,8 +10280,8 @@
     },
     "/api/pipeline/submit": {
       "post": {
-        "operationId": "post_pipeline_posts_submit",
-        "summary": "pipeline posts submit",
+        "operationId": "post_pipeline_posts_write_submit",
+        "summary": "pipeline posts write submit",
         "tags": [
           "pipeline"
         ],
@@ -10455,8 +10455,8 @@
     },
     "/api/schedule/slots/{slotId}/replace-media": {
       "post": {
-        "operationId": "post_schedules_replace_media",
-        "summary": "schedules replace media",
+        "operationId": "post_schedules_write_replace_media",
+        "summary": "schedules write replace media",
         "tags": [
           "schedule"
         ],
@@ -10575,8 +10575,8 @@
     },
     "/api/schedule/slots/{slotId}/dispatch": {
       "post": {
-        "operationId": "post_schedules_retry_dispatch",
-        "summary": "schedules retry dispatch",
+        "operationId": "post_schedules_write_retry_dispatch",
+        "summary": "schedules write retry dispatch",
         "tags": [
           "schedule"
         ],
@@ -10689,8 +10689,8 @@
     },
     "/api/schedule/slots/{slotId}/native/resync": {
       "post": {
-        "operationId": "post_schedules_resync_native",
-        "summary": "schedules resync native",
+        "operationId": "post_schedules_write_resync_native",
+        "summary": "schedules write resync native",
         "tags": [
           "schedule"
         ],
@@ -10816,6 +10816,175 @@
           }
         ],
         "description": "Removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, so an account the network refused to edit publishes with the data on the site. Only an account that has an item on that network can be resynced."
+      }
+    },
+    "/api/schedule/cancel-preview": {
+      "get": {
+        "operationId": "get_schedules_write_cancel",
+        "summary": "schedules write cancel",
+        "tags": [
+          "schedule"
+        ],
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "schedule": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string"
+                        },
+                        "persona": {
+                          "type": "object",
+                          "nullable": true,
+                          "properties": {
+                            "id": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            }
+                          }
+                        },
+                        "providers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "publishMode": {
+                          "type": "string",
+                          "enum": [
+                            "scheduled",
+                            "asap"
+                          ]
+                        }
+                      }
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "cancellable": {
+                          "type": "integer"
+                        },
+                        "publishing": {
+                          "type": "integer"
+                        },
+                        "published": {
+                          "type": "integer"
+                        },
+                        "failed": {
+                          "type": "integer"
+                        },
+                        "expired": {
+                          "type": "integer"
+                        },
+                        "total": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "posts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "publishAt": {
+                            "type": "string"
+                          },
+                          "status": {
+                            "type": "string"
+                          },
+                          "title": {
+                            "type": "string",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    },
+                    "postsTotal": {
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "success"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Missing or invalid API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Resource not found.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Rate limited.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "description": "The schedule to preview.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "description": "What DELETE /api/schedule (cancel) would remove, before it happens: the counts, the unpublished posts, and the persona. The same call with a confirmToken on the MCP tool cancels."
       }
     }
   }

@@ -93,6 +93,8 @@ describe('workflow hygiene', () => {
         'file-size.yml',
         'frontend-ci.yml',
         'main-ci-alert.yml',
+        'mcp-surface.yml',
+        'mcp-tool-guard.yml',
         'mutation.yml',
         'no-masking.yml',
         'opencode-review.yml',

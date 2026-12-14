@@ -44,6 +44,7 @@ table['GET /api/prompts/[slug]/versions/[version]'] = 'prompt_version_fetched';
 table['GET /api/schedule'] = 'schedule_fetched';
 table['GET /api/schedule/slots/[slotId]'] = 'schedule_slot_fetched';
 table['GET /api/schedule/status'] = 'schedule_status_fetched';
+table['GET /api/schedule/cancel-preview'] = 'schedule_cancel_previewed';
 table['GET /api/tool-config'] = 'tool_config_fetched';
 table['GET /api/version'] = 'version_fetched';
 table['PATCH /api/api-keys/[id]'] = 'api_key_updated';
