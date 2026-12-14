@@ -369,16 +369,39 @@ describe('registered posts and insights tools', () => {
   });
 
   it('get_post_metrics keeps one post and no more rows than asked for, and says how many matched', async () => {
-    const other = { ...METRICS_ROW, postId: 'p-2' };
+    const wanted = '22222222-3333-4444-8555-666666666666';
+    const other = { ...METRICS_ROW, postId: wanted };
     const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
     const request = vi.fn().mockResolvedValue(response);
-    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: 'p-2' })));
-    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
+    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: wanted })));
+    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual([wanted]);
     expect(one.rowsTotal).toBe(1);
     expect(one.coverageTotal).toBe(0);
     const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));
     expect(limited.rows).toHaveLength(2);
     expect(limited.rowsTotal).toBe(3);
+  });
+});
+
+describe('insights postId reaches the metrics API, so the cap cannot hide the post', () => {
+  const POST = '22222222-3333-4444-8555-666666666666';
+
+  it('post_metrics sends the post filter to the API instead of filtering after the cap', async () => {
+    const request = vi.fn().mockResolvedValue({ ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: POST }] });
+    const result = await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: POST });
+    expect(result.isError).toBeFalsy();
+    expect(request.mock.calls.map((call) => String(call[0]))).toContain(`/api/metrics?window=3d&post=${POST}`);
+  });
+
+  it('retention_curve looks the post up through the post filter', async () => {
+    const request = vi.fn(async (path: string) =>
+      String(path).startsWith('/api/metrics/retention-curve')
+        ? RETENTION_RESPONSE
+        : { ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: POST }], live: [] },
+    );
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { postId: POST });
+    expect(result.isError).toBeFalsy();
+    expect(request.mock.calls.map(([path]) => String(path))).toContain(`/api/metrics?window=28d&post=${POST}`);
   });
 });
 
@@ -501,7 +524,7 @@ describe('insights (action: retention_curve) resolves the post from its postId',
 
   it('takes postId, or account and video, and refuses a half pair', () => {
     expect(GetYouTubeRetentionCurveSchema.safeParse({}).success).toBe(false);
-    expect(GetYouTubeRetentionCurveSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ postId: '22222222-3333-4444-8555-666666666666' }).success).toBe(true);
     expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1', video: 'abc-_9' }).success).toBe(true);
     expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1' }).success).toBe(false);
   });

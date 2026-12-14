@@ -18,6 +18,7 @@ export interface PostMetricsQuery {
   persona?: string;
   account?: string;
   provider?: SocialProvider;
+  postId?: string;
 }
 
 export async function getPost(client: PostEngineerClient, id: string): Promise<ResponseOf<typeof getPostContract>> {
@@ -38,6 +39,7 @@ export async function getPostMetrics(
     personaId: query.persona ?? null,
     accountId: query.account ?? null,
     provider: query.provider ?? null,
+    postId: query.postId ?? null,
   });
   const raw = await client.request(
     `/api/metrics?${params.toString()}`,

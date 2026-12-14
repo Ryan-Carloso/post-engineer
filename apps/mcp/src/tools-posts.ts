@@ -47,7 +47,7 @@ export const GetPostMetricsShape = {
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  postId: metricsFilter.optional().describe('Only this post (postId from posts (action: list) or posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same postId.'),
+  postId: metricsFilter.regex(UUID, 'postId must be a UUID').optional().describe('Only this post (postId from posts (action: list) or posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same postId.'),
   persona: personaRef,
   account: metricsFilter
     .optional()
@@ -67,6 +67,7 @@ export const GetPostMetricsSchema = z.object({
   persona: queryPersona,
   account: GetPostMetricsShape.account,
   provider: GetPostMetricsShape.provider,
+  postId: GetPostMetricsShape.postId,
 });
 
 export const GetLast24hMetricsShape = {
@@ -84,7 +85,7 @@ export const GetLast24hMetricsSchema = z.object({
 export const GetYouTubeRetentionCurveShape = {
   postId: z
     .string()
-    .min(1)
+    .regex(UUID, 'postId must be a UUID')
     .optional()
     .describe('The post whose curve you want: the server reads its account and video from the metrics row, so no second call is needed. Pass this, or both account and video.'),
   account: metricsFilter
@@ -189,7 +190,7 @@ export async function handleGetYouTubeRetentionCurve(
   return handleLibraryCall(async () => {
     let { account, video } = args;
     if (args.postId !== undefined && (account === undefined || video === undefined)) {
-      const metrics = await getPostMetrics(client, { window: '28d' });
+      const metrics = await getPostMetrics(client, { window: '28d', postId: args.postId });
       const row = metrics.rows.find((entry) => entry.postId === args.postId && entry.provider === 'youtube');
       if (row === undefined) {
         throw new Error(

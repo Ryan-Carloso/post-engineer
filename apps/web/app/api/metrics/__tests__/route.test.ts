@@ -124,6 +124,27 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['limit', METRICS_ROW_LIMIT]);
   });
 
+  it('filters rows, coverage and live counts by the named post before any cap', async () => {
+    const postId = '22222222-3333-4444-8555-666666666666';
+    const { calls, invocations } = mockQuery({ data: [], error: null });
+    const response = await get(`?window=28d&post=${postId}`);
+    expect(response.status).toBe(200);
+    expect(calls).toContainEqual(['eq', 'post_id', postId]);
+    const coverageRead = invocations.find(
+      (inv) => inv.table === 'scheduled_posts' && inv.calls.some((call) => call[0] === 'eq' && call[1] === 'id'),
+    );
+    expect(coverageRead?.calls).toContainEqual(['eq', 'id', postId]);
+    expect(liveCountsFor).toHaveBeenCalledWith(
+      expect.anything(), 'user-1', { personaId: null, personaIds: null, postId }, { provider: null, accountId: null },
+    );
+  });
+
+  it('rejects a post filter that is not a uuid', async () => {
+    mockQuery({ data: [], error: null });
+    const response = await get('?window=3d&post=post-1');
+    expect(response.status).toBe(400);
+  });
+
   it('adds the live counts for the same persona, network and account filters', async () => {
     const live = [{
       postId: 'post-1', personaId: PERSONA, provider: 'youtube', accountId: 'yt', externalId: 'v1',

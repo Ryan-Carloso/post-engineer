@@ -61,6 +61,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   else if (query.personaId !== null) select = select.eq('persona_id', query.personaId);
   if (query.accountId !== null) select = select.eq('account_id', query.accountId);
   if (query.provider !== null) select = select.eq('provider', query.provider);
+  if (query.postId !== null) select = select.eq('post_id', query.postId);
 
   const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date(), {
     personaIds: scopedPersonaIds,
@@ -151,7 +152,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const live = await liveCountsFor(
     supabase,
     auth.userId,
-    { personaId: query.personaId, personaIds: scopedPersonaIds },
+    {
+      personaId: query.personaId,
+      personaIds: scopedPersonaIds,
+      ...(query.postId !== null ? { postId: query.postId } : {}),
+    },
     { provider: query.provider, accountId: query.accountId },
   );
 

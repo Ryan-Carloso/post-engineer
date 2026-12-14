@@ -45,13 +45,14 @@ export function isReadableMetricsWindow(value: unknown): value is ReadableMetric
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const LAST_24H_FILTERS = new Set(['persona', 'account', 'provider']);
-const KNOWN_PARAMS = new Set(['window', 'persona', 'account', 'provider']);
+const KNOWN_PARAMS = new Set(['window', 'persona', 'account', 'provider', 'post']);
 
 export interface MetricsQuery {
   window: ReadableMetricsWindow;
   personaId: string | null;
   accountId: string | null;
   provider: SocialProvider | null;
+  postId: string | null;
 }
 
 type MetricsParseResult = { ok: true; query: MetricsQuery } | { ok: false; error: string };
@@ -74,7 +75,8 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   const persona = readOptional(params, 'persona');
   const account = readOptional(params, 'account');
   const provider = readOptional(params, 'provider');
-  for (const value of [window, persona, account, provider]) {
+  const post = readOptional(params, 'post');
+  for (const value of [window, persona, account, provider, post]) {
     if (typeof value === 'object' && value !== null) return { ok: false, error: value.error };
   }
   if (!isReadableMetricsWindow(window)) return { ok: false, error: 'window must be 3d, 7d or 28d.' };
@@ -84,6 +86,9 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
   if (typeof provider === 'string' && !isSocialProvider(provider)) {
     return { ok: false, error: 'Unknown provider.' };
   }
+  if (typeof post === 'string' && !UUID.test(post)) {
+    return { ok: false, error: 'post must be a uuid.' };
+  }
   return {
     ok: true,
     query: {
@@ -91,6 +96,7 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
       personaId: typeof persona === 'string' ? persona : null,
       accountId: typeof account === 'string' ? account : null,
       provider: typeof provider === 'string' && isSocialProvider(provider) ? provider : null,
+      postId: typeof post === 'string' ? post : null,
     },
   };
 }
@@ -128,6 +134,7 @@ export function metricsSearchParams(query: MetricsQuery): URLSearchParams {
   if (query.personaId !== null) params.set('persona', query.personaId);
   if (query.accountId !== null) params.set('account', query.accountId);
   if (query.provider !== null) params.set('provider', query.provider);
+  if (query.postId !== null) params.set('post', query.postId);
   return params;
 }
 
@@ -150,6 +157,7 @@ const MetricsQueryParamsSchema = z.strictObject({
   persona: z.string().optional(),
   account: z.string().optional(),
   provider: z.string().optional(),
+  post: z.string().optional(),
 });
 
 const Last24hQueryParamsSchema = z.strictObject({

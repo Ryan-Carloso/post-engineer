@@ -73,7 +73,7 @@ describe('sortByViews', () => {
 });
 
 describe('fetchMetrics', () => {
-  const query = { window: '3d' as const, personaId: null, accountId: 'yt', provider: null };
+  const query = { window: '3d' as const, personaId: null, accountId: 'yt', provider: null, postId: null };
 
   it('returns rows on success and sends the filters', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, rows: [view()], truncated: false })));
@@ -167,8 +167,17 @@ describe('fetchMetrics', () => {
 
 describe('parseMetricsQuery / metricsSearchParams', () => {
   it('round-trips a full query', () => {
-    const query = { window: '7d' as const, personaId: METRICS_NONE, accountId: 'a', provider: 'linkedin' as const };
+    const query = {
+      window: '7d' as const, personaId: METRICS_NONE, accountId: 'a', provider: 'linkedin' as const,
+      postId: '11111111-2222-4333-8444-555555555555',
+    };
     expect(parseMetricsQuery(metricsSearchParams(query))).toEqual({ ok: true, query });
+    expect(metricsSearchParams(query).get('post')).toBe(query.postId);
+  });
+
+  it('rejects a post filter that is not a uuid', () => {
+    expect(parseMetricsQuery(new URLSearchParams({ window: '3d', post: 'post-1' })))
+      .toEqual({ ok: false, error: 'post must be a uuid.' });
   });
 
   it('rejects the removed angle filter as an unknown parameter', () => {

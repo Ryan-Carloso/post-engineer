@@ -67,6 +67,7 @@ export function computeCoverage(input: {
   const counts = new Map<SocialProvider, CoverageNetworkCounts>();
   const unknownProviders: string[] = [];
   for (const post of posts) {
+    if (query.postId !== null && post.id !== query.postId) continue;
     const published = Date.parse(post.publishedAt);
     if (Number.isNaN(published)) continue;
     if (published < cutoff) continue;
@@ -153,12 +154,14 @@ export async function fetchCoverage(
 ): Promise<{ items: CoverageItem[]; networks: CoverageNetworkTotal[]; truncated: boolean }> {
   if (isHistoryMetricsWindow(query.window)) return { items: [], networks: [], truncated: false };
   const cutoff = new Date(now.getTime() - METRICS_WINDOW_LOOKBACK_HOURS * 60 * 60 * 1000);
-  const { data: postData, error: postError } = await supabase
+  let postSelect = supabase
     .from('scheduled_posts')
     .select('id, schedule_id, user_id, status, published_at, publish_outcomes')
     .eq('user_id', userId)
     .eq('status', 'published')
-    .gte('published_at', cutoff.toISOString())
+    .gte('published_at', cutoff.toISOString());
+  if (query.postId !== null) postSelect = postSelect.eq('id', query.postId);
+  const { data: postData, error: postError } = await postSelect
     .order('published_at', { ascending: false })
     .order('id', { ascending: true })
     .limit(METRICS_ROW_LIMIT + 1);
