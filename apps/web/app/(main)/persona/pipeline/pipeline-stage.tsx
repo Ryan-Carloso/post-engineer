@@ -54,7 +54,7 @@ const PIPELINE_STAGE_CSS = `
 [data-testid="pipeline-stage"] .react-flow__attribution {
   display: none;
 }
-[data-testid="pipeline-stage"] .react-flow__viewport-portal {
+[data-testid="pipeline-stage"] .react-flow__edgelabel-renderer {
   z-index: 30 !important;
 }
 body:has([data-testid="pipeline-stage"][data-fullscreen="true"]) .z-50 {
