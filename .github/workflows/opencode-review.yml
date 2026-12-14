@@ -312,13 +312,20 @@ jobs:
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
-          .github/scripts/review-race.sh .github/review/review-prompt.md \
-            "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
-            pr.diff pr-context.md .github/review/review-checklist.md
+          diff_bytes=$(wc -c < pr.diff)
+          if [ -n "${OPENCODE_GO_API_KEY:-}" ] && [ "$diff_bytes" -gt 60000 ]; then
+            .github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL" \
+              "PR #$PR_NUMBER review" .github/review/review-prompt.md \
+              pr.diff pr-context.md .github/review/review-checklist.md
+          else
+            .github/scripts/review-race.sh .github/review/review-prompt.md \
+              "PR #$PR_NUMBER review" attempt "$REVIEW_MODELS" \
+              pr.diff pr-context.md .github/review/review-checklist.md
+            cp attempt-winner.md review-raw.md
+            cp attempt-winner.stderr.txt review-stderr.txt
+            cp review-raw.md review.md
+          fi
           chosen=$(cat attempt-winner.txt)
-          cp attempt-winner.md review-raw.md
-          cp attempt-winner.stderr.txt review-stderr.txt
-          cp review-raw.md review.md
           free=false
           if is_free "$chosen"; then
             free=true
@@ -367,6 +374,8 @@ jobs:
               sorted(
                   glob.glob("attempt-*.md")
                   + glob.glob("attempt-*.stderr.txt")
+                  + glob.glob("chunk-*.md")
+                  + glob.glob("chunk-*.stderr.txt")
               )
           )
           for path in files:
@@ -401,6 +410,8 @@ jobs:
             review-stderr.txt
             attempt-*.md
             attempt-*.stderr.txt
+            chunk-*.md
+            chunk-*.stderr.txt
 
       - name: Post review as a new PR comment
         if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'

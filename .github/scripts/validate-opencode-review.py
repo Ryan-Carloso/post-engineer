@@ -190,6 +190,20 @@ def main() -> int:
         'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
+    chunked = (Path(__file__).resolve().parent / "review-chunked.sh").read_text()
+    check(
+        "large diffs review in parallel chunks with the go primary",
+        '[ "$diff_bytes" -gt 60000 ]' in text
+        and ".github/scripts/review-chunked.sh \"$REVIEW_PRIMARY_MODEL\"" in text
+        and "--target-bytes 50000 --max-chunks 4" in chunked
+        and "timeout 12m opencode run" in chunked,
+        "a single 150KB review timed out at the 20m cap on PR #1034",
+    )
+    check(
+        "chunked review never posts a partial verdict",
+        "no partial verdict will be posted" in chunked
+        and "review-chunks.py merge" in chunked,
+    )
     check(
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
