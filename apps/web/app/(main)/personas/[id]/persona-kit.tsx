@@ -160,7 +160,7 @@ function PersonaKitHeader({
         <span aria-hidden="true">←</span>
         {t('personaKit.back')}
       </Link>
-      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <header className={step === 'pipeline' ? 'overflow-hidden rounded-t-2xl border-x border-t border-line bg-card' : 'overflow-hidden rounded-2xl border border-line bg-card shadow-sm'}>
         {step === 'pipeline' ? null : (
           <div
             aria-hidden="true"
@@ -204,9 +204,9 @@ function PersonaKitSteps({ personaId, step, progress }: { personaId: string; ste
   return (
     <nav
       aria-label={t('personaKit.stepsLabel')}
-      className="@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur"
+      className={step === 'pipeline' ? '@container sticky top-0 z-10 -mt-5' : '@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur'}
     >
-      <ol className="grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6">
+      <ol className={step === 'pipeline' ? 'grid grid-cols-3 gap-1 rounded-b-2xl border border-t-0 border-line bg-card p-1 @3xl:grid-cols-6' : 'grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6'}>
         {PERSONA_KIT_STEPS.map((item, index) => {
           const active = item === step;
           return (

@@ -74,7 +74,7 @@ export function PipelineCanvas({
   }, [fitKey, configOpen]);
   const styled: Edge[] = edges.map((edge) => {
     const selected = edge.id === selectedEdgeId;
-    const width = selected ? 3.5 : 2.25;
+    const width = selected ? 2.5 : 1.75;
     if (edge.data?.kind === 'reject') {
       return {
         ...edge,
