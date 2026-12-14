@@ -6,6 +6,8 @@ import { R2_MEDIA_BUCKET } from './storage/r2';
 import { signVideoUploadReadUrl } from './videos/upload-storage';
 import { displayMediaKind } from './slot-detail';
 
+type SlotMediaWithUpload = SlotMedia & { uploadId: string | null };
+
 const SIGNED_URL_TTL_SECONDS = 60 * 60;
 const PREVIEW_STATUSES = new Set(['ready', 'publishing', 'awaiting_approval', 'failed']);
 const THUMBNAIL_STATUSES = new Set([...PREVIEW_STATUSES, 'published']);
@@ -131,7 +133,7 @@ function prepareSlotMedia(
   }
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return { slotId, row, media: null, uploadId: null, imageRef: null };
-  const media: SlotMedia = {
+  const media: SlotMediaWithUpload = {
     kind,
     url: null,
     contentType: row.media_content_type ?? null,
@@ -164,7 +166,7 @@ export async function resolveSlotMedia(
   if (storageKind === null || typeof row.media_ref !== 'string' || row.media_ref.length === 0) return null;
   const kind = displayMediaKind(storageKind, row.media_content_type);
   if (kind === null) return null;
-  const media: SlotMedia = {
+  const media: SlotMediaWithUpload = {
     kind,
     url: null,
     contentType: row.media_content_type ?? null,
