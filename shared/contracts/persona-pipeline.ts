@@ -14,7 +14,7 @@ export const PIPELINE_NODE_TYPES = [
 const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
 export const PIPELINE_DEFAULT_MAX_LOOPS = 3;
-export const PIPELINE_MIN_NODES = 2;
+const PIPELINE_MIN_NODES = 2;
 export const PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES = 15;
 const PIPELINE_CLAIM_LEASE_MAX_MINUTES = 1440;
 const PIPELINE_MAX_NODES = 24;
@@ -265,9 +265,9 @@ function structuralIssue(graph: PersonaPipelineGraph): PipelineGraphIssue | null
     wired.add(edge.source);
     wired.add(edge.target);
   }
-  if (nodeIds.some((id) => !wired.has(id))) return 'orphan_node';
   const { forwardOut, forwardIn } = directed(graph.edges);
   if (forwardCycle(nodeIds, forwardOut)) return 'forward_cycle';
+  if (nodeIds.some((id) => !wired.has(id))) return 'orphan_node';
   for (const id of nodeIds) {
     if ((forwardOut.get(id) ?? []).length > 1 || (forwardIn.get(id) ?? []).length > 1) return 'parallel_branch';
   }
