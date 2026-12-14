@@ -110,3 +110,19 @@ def test_chunked_script_fails_without_partial_verdict(tmp_path):
     assert result.returncode != 0
     assert not (work / "review.md").exists()
     assert not (work / "attempt-winner.txt").exists()
+
+def test_split_exact_chunk_count_files_actually_splits():
+    diff = "".join(file_diff(f"f{i}.ts", 40000) for i in range(2))
+    parts = chunks.split_diff(diff, target_bytes=50000, max_chunks=4)
+    assert len(parts) == 2
+    assert "".join(parts) == diff
+
+
+def test_merge_moves_refuted_lines_after_findings():
+    merged = chunks.merge_reviews(
+        [
+            "Refuted: heuristic does not apply\n\nVerdict: APPROVE\n",
+            "### MAJOR: broken\n\nVerdict: REQUEST_CHANGES\n",
+        ]
+    )
+    assert merged.index("### MAJOR: broken") < merged.index("Refuted:")

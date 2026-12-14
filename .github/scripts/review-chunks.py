@@ -33,7 +33,7 @@ def split_diff(text: str, target_bytes: int, max_chunks: int) -> list[str]:
         if (
             current_bytes > len(preamble.encode())
             and current_bytes + size > goal
-            and remaining_files >= remaining_parts
+            and remaining_files >= remaining_parts - 1
             and len(parts) < count - 1
         ):
             parts.append(current)
@@ -48,6 +48,7 @@ def split_diff(text: str, target_bytes: int, max_chunks: int) -> list[str]:
 def merge_reviews(reviews: list[str]) -> str:
     verdicts = []
     bodies = []
+    refuted = []
     for index, review in enumerate(reviews, start=1):
         match = VERDICT.search(review)
         if match is None:
@@ -55,10 +56,14 @@ def merge_reviews(reviews: list[str]) -> str:
         verdicts.append(match.group(1))
         body = VERDICT.sub("", review).strip()
         body = re.sub(r"(?m)^No material findings\.\s*$", "", body)
-        body = re.sub(r"(?m)^##\s+OpenCode review\b.*$", "", body).strip()
+        body = re.sub(r"(?m)^##\s+OpenCode review\b.*$", "", body)
+        refuted.extend(re.findall(r"(?m)^Refuted:.*$", body))
+        body = re.sub(r"(?m)^Refuted:.*$", "", body).strip()
         bodies.append(f"## Chunk {index} of {len(reviews)}\n\n{body}".rstrip())
     verdict = "REQUEST_CHANGES" if "REQUEST_CHANGES" in verdicts else "APPROVE"
     tail = "No material findings.\n\n" if verdict == "APPROVE" else ""
+    if refuted:
+        tail += "\n".join(refuted) + "\n\n"
     return "\n\n".join(bodies) + f"\n\n{tail}Verdict: {verdict}\n"
 
 
