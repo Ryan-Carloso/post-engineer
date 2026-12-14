@@ -156,9 +156,9 @@ export function GateInbox({
       <header className="mb-5">
         <h2 id="gate-inbox-title" data-testid="gate-title" className="text-2xl font-semibold text-[#f5f5f5]">
           {t('posts.gateTitle')}
-          {names.length > 0 && <span className="text-[#a3a3a3]"> — {names.join(' · ')}</span>}
+          {mounted && names.length > 0 && <span className="text-[#a3a3a3]"> — {names.join(' · ')}</span>}
         </h2>
-        {items !== undefined && (
+        {mounted && items !== undefined && (
           <p data-testid="gate-count" className="mt-1 text-sm text-[#a3a3a3]">
             {t('posts.gateItemsCount', { count: items.length })}
           </p>
