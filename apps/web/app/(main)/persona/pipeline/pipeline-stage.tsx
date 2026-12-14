@@ -186,7 +186,7 @@ export function PipelineStage({
                 role="status"
                 data-testid="pipeline-validation"
                 title={validationMessage}
-                className={cn('max-w-64 truncate text-[11px]', validationOk ? 'text-[#7c89ad]' : 'text-[#f87171]')}
+                className={cn('whitespace-nowrap text-[11px]', validationOk ? 'text-[#7c89ad]' : 'text-[#f87171]')}
               >
                 {validationMessage}
               </p>
@@ -196,7 +196,7 @@ export function PipelineStage({
                 </p>
               ) : null}
               {saveError !== null ? (
-                <p role="alert" className="max-w-56 truncate text-[11px] text-[#f87171]">{saveError}</p>
+                <p role="alert" className="whitespace-nowrap text-[11px] text-[#f87171]">{saveError}</p>
               ) : null}
               <button
                 type="button"

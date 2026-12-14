@@ -18,7 +18,7 @@ export function PipelineEdge({
   selected,
 }: EdgeProps) {
   const reject = data?.kind === 'reject';
-  const lift = reject ? 26 : 0;
+  const lift = reject ? 34 : 0;
   const [edgePath, labelX, labelY] = getBezierPath({
     sourceX,
     sourceY: sourceY + lift,
