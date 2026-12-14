@@ -11,7 +11,7 @@ const RESEND_URL = 'https://api.resend.com/emails';
 const ACCOUNT_WINDOW_DAYS = 7;
 const USER_AGENT = 'post-engineer/owner-alert';
 
-export type AccountAlertKind = AccountBreakClass | 'connect_failed';
+type AccountAlertKind = AccountBreakClass | 'connect_failed';
 
 const BREAK_COPY: Record<AccountAlertKind, string> = {
   token_undecryptable: 'The saved login is corrupted and cannot be read.',
@@ -226,7 +226,7 @@ export async function notifyConnectFailed(notice: ConnectFailedNotice, deps?: Ow
     {
       userId: notice.userId,
       provider: notice.provider,
-      accountId: notice.accountId ?? '',
+      accountId: notice.accountId === undefined ? '' : notice.accountId,
       accountName: notice.accountName ?? null,
       error: notice.error,
     },

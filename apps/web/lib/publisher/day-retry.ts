@@ -44,7 +44,7 @@ export async function scheduleDayRetry(
     deps.mailRetrying({
       userId: slot.userId,
       slotId: slot.id,
-      title: slot.title ?? '',
+      title: slot.title === null ? '' : slot.title,
       reason: scrubErrorText(result.failureReason, 200),
       persona: slot.schedule.personaName,
       failures,
