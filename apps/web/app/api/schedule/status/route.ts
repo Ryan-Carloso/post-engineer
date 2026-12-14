@@ -18,8 +18,9 @@ import { mergeBySlotAt, presentPublishRows, USER_NOTICE_OUTCOME_FILTER } from '@
 import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
+const MEDIA_SELECT = 'media_kind, media_ref, media_content_type, media_expires_at';
 const RESULT_SELECT =
-  'id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes';
+  `id, slot_at, status, title, error, published_at, schedule_id, publish_outcomes, ${MEDIA_SELECT}`;
 
 function withPostUrl<T extends { id?: unknown }>(slots: T[]): (T & { postUrl: string | null })[] {
   return slots.map((slot) => ({
@@ -28,29 +29,37 @@ function withPostUrl<T extends { id?: unknown }>(slots: T[]): (T & { postUrl: st
   }));
 }
 
-async function withAwaitingMedia(
+async function withMedia(
   rows: Record<string, unknown>[],
-  service: SupabaseClient,
+  serviceOf: () => SupabaseClient,
   userId: string,
 ): Promise<Record<string, unknown>[]> {
-  const media = await resolveSlotMediaBatch(
-    service,
-    userId,
-    rows.map((row) => ({
-      slotId: typeof row.id === 'string' ? row.id : '',
-      row: {
-        media_kind: typeof row.media_kind === 'string' ? row.media_kind : null,
-        media_ref: typeof row.media_ref === 'string' ? row.media_ref : null,
-        media_content_type: typeof row.media_content_type === 'string' ? row.media_content_type : null,
-        status: typeof row.status === 'string' ? row.status : '',
-      },
-    })),
+  const hasMedia = rows.some(
+    (row) => typeof row.media_kind === 'string' && typeof row.media_ref === 'string' && row.media_ref !== '',
   );
+  const media = hasMedia
+    ? await resolveSlotMediaBatch(
+      serviceOf(),
+      userId,
+      rows.map((row) => ({
+        slotId: typeof row.id === 'string' ? row.id : '',
+        row: {
+          media_kind: typeof row.media_kind === 'string' ? row.media_kind : null,
+          media_ref: typeof row.media_ref === 'string' ? row.media_ref : null,
+          media_content_type: typeof row.media_content_type === 'string' ? row.media_content_type : null,
+          media_expires_at: typeof row.media_expires_at === 'string' ? row.media_expires_at : null,
+          status: typeof row.status === 'string' ? row.status : '',
+        },
+      })),
+    )
+    : rows.map(() => null);
   return rows.map((row, index) => {
-    const { media_kind, media_ref, media_content_type, ...rest } = row;
+    const { media_kind, media_ref, media_content_type, media_expires_at, ...rest } = row;
     return {
       ...rest,
-      description: typeof row.description === 'string' ? row.description : null,
+      ...('description' in row
+        ? { description: typeof row.description === 'string' ? row.description : null }
+        : {}),
       media: media[index] ?? null,
     };
   });
@@ -119,7 +128,13 @@ async function getHandler(request: Request): Promise<NextResponse> {
     }
     const rows = data ?? [];
     const truncated = rows.length > RANGE_MAX_SLOTS;
-    const slots = withPostUrl(presentPublishRows(rows.slice(0, RANGE_MAX_SLOTS)));
+    const slots = withPostUrl(
+      await withMedia(
+        presentPublishRows(rows.slice(0, RANGE_MAX_SLOTS)),
+        () => (auth.isApiKey === true || auth.isOAuth === true ? supabase : createSupabaseServiceClient()),
+        userId,
+      ),
+    );
     return NextResponse.json({ success: true, slots, truncated });
   }
 
@@ -130,14 +145,14 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   let upcomingQuery = supabase
     .from('scheduled_posts')
-    .select('id, slot_at, status, title, error, published_at, schedule_id')
+    .select(`id, slot_at, status, title, error, published_at, schedule_id, ${MEDIA_SELECT}`)
     .eq('user_id', userId)
     .in('status', ['ready'])
     .gte('slot_at', nowIso)
     .order('slot_at', { ascending: true });
   let awaitingQuery = supabase
     .from('scheduled_posts')
-    .select('id, slot_at, status, title, description, error, published_at, schedule_id, media_kind, media_ref, media_content_type')
+    .select(`id, slot_at, status, title, description, error, published_at, schedule_id, ${MEDIA_SELECT}`)
     .eq('user_id', userId)
     .in('status', ['awaiting_approval'])
     .order('slot_at', { ascending: true });
@@ -192,28 +207,28 @@ async function getHandler(request: Request): Promise<NextResponse> {
       { status: 500 },
     );
   }
-  const presentedAwaiting = presentPublishRows(awaiting.data ?? []);
-  const awaitingRows =
-    presentedAwaiting.length === 0
-      ? presentedAwaiting
-      : await withAwaitingMedia(
-        presentedAwaiting,
-        auth.isApiKey === true || auth.isOAuth === true ? supabase : createSupabaseServiceClient(),
-        userId,
-      );
+  const awaitingRows = presentPublishRows(awaiting.data ?? []);
+  const serviceOf = () =>
+    auth.isApiKey === true || auth.isOAuth === true ? supabase : createSupabaseServiceClient();
   const upcomingEnriched = withPostUrl(
-    mergeBySlotAt(
+    await withMedia(
       mergeBySlotAt(
-        presentPublishRows(publishing.data),
-        presentPublishRows(upcoming.data ?? []),
-        limit,
+        mergeBySlotAt(
+          presentPublishRows(publishing.data),
+          presentPublishRows(upcoming.data ?? []),
+          limit,
+        ),
+        awaitingRows,
+        limit + awaitingRows.length,
       ),
-      awaitingRows,
-      limit + awaitingRows.length,
+      serviceOf,
+      userId,
     ),
   );
   const awaitingCount = awaitingCountResult.count ?? (awaiting.data ?? []).length;
-  const recentEnriched = withPostUrl(presentPublishRows(recent.data));
+  const recentEnriched = withPostUrl(
+    await withMedia(presentPublishRows(recent.data), serviceOf, userId),
+  );
 
   return NextResponse.json({
     success: true,
