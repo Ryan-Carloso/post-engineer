@@ -62,29 +62,36 @@ def test_migrate_job_checks_the_schema_against_the_code_after_pushing(workflow):
     assert push < check, "the drift check must run after the migrations are applied"
 
 
-def test_schema_drift_check_runs_the_committed_script_with_the_database_host(workflow):
+def test_schema_drift_check_runs_the_committed_script_with_the_management_api_token(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
     assert "node .github/scripts/schema-drift/check.mjs" in check["run"]
-    assert 'export SUPABASE_DB_HOST="db.${SUPABASE_PROJECT_ID}.supabase.co"' in check["run"]
-    assert "SUPABASE_DB_PASSWORD" in check["env"]
+    assert "SUPABASE_ACCESS_TOKEN" in check["env"]
     assert "SUPABASE_PROJECT_ID" in check["env"]
+    assert "SUPABASE_DB_PASSWORD" not in check["env"], (
+        "the drift check queries over HTTPS with the access token; "
+        "the database password must not be handed to a step that does not need it"
+    )
+    assert "SUPABASE_DB_HOST" not in check["run"], (
+        "db.<ref>.supabase.co is IPv6-only and GitHub runners have no IPv6 route: "
+        "a direct database connection from the runner can never succeed"
+    )
 
 
-def test_schema_drift_check_never_puts_the_password_in_the_command_line(workflow):
+def test_schema_drift_check_never_puts_the_token_in_the_command_line(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
-    assert "postgresql://" not in check["run"], (
-        "the drift step must not build a DSN: psql repeats its argv in the error it prints, "
-        "and this repository's run logs are public. Pass PGPASSWORD instead."
+    assert "secrets." not in check["run"], (
+        "the token reaches check.mjs through env only; interpolating the secret into "
+        "the shell script puts it in argv and this repository's run logs are public"
     )
+    assert "Bearer" not in check["run"]
+    assert "postgresql://" not in check["run"]
     assert "SUPABASE_DB_URL" not in check["run"]
-    assert "SUPABASE_DB_PASSWORD" not in check["run"], (
-        "the password reaches check.mjs through env only; naming it in the shell invites an echo"
-    )
 
 
-def test_schema_drift_check_installs_the_psql_client_it_shells_out_to(workflow):
+def test_schema_drift_check_needs_no_psql_client(workflow):
     steps = workflow["jobs"]["migrate"]["steps"]
     check = next(step for step in steps if "schema-drift/check.mjs" in step.get("run", ""))
-    assert "apt-get install -y -qq postgresql-client" in check["run"]
+    assert "postgresql-client" not in check["run"]
+    assert "psql" not in check["run"]
