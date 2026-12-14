@@ -103,9 +103,10 @@ describe('the wire field the publisher sends', () => {
 });
 
 describe('scopes the comment calls need', () => {
-  it('requests YouTube force-ssl, Facebook pages_manage_engagement and Threads threads_manage_replies', () => {
+  it('requests YouTube force-ssl, Facebook page posting and Threads threads_manage_replies', () => {
     expect(GOOGLE_OAUTH_SCOPES).toContain('https://www.googleapis.com/auth/youtube.force-ssl');
-    expect(FACEBOOK_SCOPES).toContain('pages_manage_engagement');
+    expect(FACEBOOK_SCOPES).toContain('pages_manage_posts');
+    expect(FACEBOOK_SCOPES).not.toContain('pages_manage_engagement');
     expect(THREADS_SCOPES).toContain('threads_manage_replies');
   });
 });
