@@ -6,17 +6,22 @@ import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 const GATE_DOT = 'bg-[#fbbf24]';
 
 interface GateQueueEntry {
-  nodeId: string;
+  key: string;
   label: string;
   count: number;
+}
+
+function entryKey(item: PipelineGateItem): string {
+  return `${item.personaId}:${item.pipelineId}:${item.nodeId}`;
 }
 
 function queueEntries(items: PipelineGateItem[], fallbackLabel: string): GateQueueEntry[] {
   const entries = new Map<string, GateQueueEntry>();
   for (const item of items) {
-    const entry = entries.get(item.nodeId);
+    const key = entryKey(item);
+    const entry = entries.get(key);
     if (entry === undefined) {
-      entries.set(item.nodeId, { nodeId: item.nodeId, label: item.nodeLabel ?? fallbackLabel, count: 1 });
+      entries.set(key, { key, label: item.nodeLabel ?? fallbackLabel, count: 1 });
     } else {
       entry.count += 1;
     }
@@ -39,7 +44,7 @@ export function GateQueue({ items, fallbackLabel }: { items: PipelineGateItem[];
       </h3>
       <ul className="mt-4 space-y-3">
         {entries.map((entry) => (
-          <li key={entry.nodeId} data-testid="gate-queue-row" className="flex items-center gap-3 text-sm text-[#f5f5f5]">
+          <li key={entry.key} data-testid="gate-queue-row" className="flex items-center gap-3 text-sm text-[#f5f5f5]">
             <span aria-hidden="true" className={`size-2.5 shrink-0 rounded-full ${GATE_DOT}`} />
             <span className="min-w-0 flex-1 truncate">{entry.label}</span>
             <span data-testid="gate-queue-count" className="font-semibold tabular-nums">

@@ -128,7 +128,7 @@ function usePersonaKitProgress(personaId: string, hasPhoto: boolean | null) {
     hasBible: bible.isSuccess ? bible.data.bible !== null && !isPersonaBibleEmpty(bible.data.bible) : null,
     linkedPrompts: null,
     pipelineValid: pipelineData?.ok
-      ? pipelineData.value.version !== null && parsePersonaPipelineGraph(pipelineData.value.graph).ok
+      ? pipelineData.value.version !== null && parsePersonaPipelineGraph(pipelineData.value.graph, true).ok
       : null,
     boundAccounts: accountsLoaded && loadedAccounts ? totalBoundAccounts(loadedAccounts) : null,
     publishedPosts: null,

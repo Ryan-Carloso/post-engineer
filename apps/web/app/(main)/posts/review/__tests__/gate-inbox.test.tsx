@@ -130,6 +130,20 @@ describe('GateInbox', () => {
     expect(within(queue).getByText('posts.gateQueueHintMulti')).toBeInTheDocument();
   });
 
+  it('keeps queue rows apart when two personas park items on the same node id', async () => {
+    renderInbox([
+      gateItem({ nodeId: 'approve-idea', nodeLabel: 'Ideia', personaId: '77777777-7777-4777-8777-777777777777' }),
+      gateItem({ id: '44444444-4444-4444-8444-444444444444', nodeId: 'approve-idea', nodeLabel: 'Ideia' }),
+      gateItem({ id: '55555555-5555-4555-8555-555555555555', nodeId: 'approve-idea', nodeLabel: 'Ideia' }),
+    ]);
+
+    const queue = await screen.findByTestId('gate-queue');
+    const rows = within(queue).getAllByTestId('gate-queue-row');
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByTestId('gate-queue-count')).toHaveTextContent('2');
+    expect(within(rows[1]).getByTestId('gate-queue-count')).toHaveTextContent('1');
+  });
+
   it('breaks queue count ties by label and falls back for unnamed steps', async () => {
     renderInbox([
       gateItem({ nodeId: 'zeta', nodeLabel: 'Zeta' }),

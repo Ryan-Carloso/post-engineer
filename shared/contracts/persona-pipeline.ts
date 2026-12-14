@@ -327,13 +327,21 @@ function withLoopCaps(graph: PersonaPipelineGraph): PersonaPipelineGraph {
   };
 }
 
-export function parsePersonaPipelineGraph(value: unknown): ParsedPipelineGraph {
+function legacySingleSchedule(graph: PersonaPipelineGraph): boolean {
+  if (graph.nodes.length !== 1 || graph.edges.length !== 0) return false;
+  return graph.nodes[0]?.type === 'schedule';
+}
+
+export function parsePersonaPipelineGraph(value: unknown, allowLegacySingleSchedule = false): ParsedPipelineGraph {
   const json = JSON.stringify(value);
   if (json !== undefined && new TextEncoder().encode(json).length > PIPELINE_GRAPH_MAX_BYTES) {
     return graphError('invalid');
   }
   const parsed = PersonaPipelineGraphSchema.safeParse(value);
   if (!parsed.success) return zodIssue(parsed.error);
+  if (allowLegacySingleSchedule && legacySingleSchedule(parsed.data)) {
+    return { ok: true, value: withLoopCaps(parsed.data) };
+  }
   const issue = structuralIssue(parsed.data);
   if (issue !== null) return graphError(issue);
   return { ok: true, value: withLoopCaps(parsed.data) };

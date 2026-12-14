@@ -69,29 +69,34 @@ function firstLine(text: string): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-function parkedLines(nodeId: string, context: FlowBuildContext): PipelineGateLine[] | undefined {
+interface ParkedGate {
+  lines: PipelineGateLine[];
+  approved: number;
+  rejected: number;
+}
+
+function parkedSummary(nodeId: string, context: FlowBuildContext): ParkedGate {
   const lines: PipelineGateLine[] = [];
+  let approved = 0;
+  let rejected = 0;
   for (const item of context.gateItems) {
     if (item.personaId !== context.personaId || item.nodeId !== nodeId) continue;
-    if (lines.length >= GATE_LINE_LIMIT) break;
     const text = gatePayloadView(item.output).text;
     if (text === null) continue;
     const line = firstLine(text);
     if (line === undefined) continue;
-    lines.push({ key: item.id, text: line, mark: item.rejectComments.length > 0 ? 'cross' : 'check' });
+    const mark = item.rejectComments.length > 0 ? 'cross' : 'check';
+    if (mark === 'check') approved += 1;
+    else rejected += 1;
+    if (lines.length < GATE_LINE_LIMIT) lines.push({ key: item.id, text: line, mark });
   }
-  return lines.length === 0 ? undefined : lines;
+  return { lines, approved, rejected };
 }
 
-function gateSummary(lines: readonly PipelineGateLine[] | undefined, t: PipelineTranslate): string | undefined {
-  if (lines === undefined) return undefined;
-  let approved = 0;
-  for (const line of lines) {
-    if (line.mark === 'check') approved += 1;
-  }
-  const rejected = lines.length - approved;
-  if (rejected === 0) return t('personaPipeline.gateSummaryOk', { approved });
-  return t('personaPipeline.gateSummaryMixed', { approved, rejected });
+function gateSummary(parked: ParkedGate, t: PipelineTranslate): string | undefined {
+  if (parked.lines.length === 0) return undefined;
+  if (parked.rejected === 0) return t('personaPipeline.gateSummaryOk', { approved: parked.approved });
+  return t('personaPipeline.gateSummaryMixed', { approved: parked.approved, rejected: parked.rejected });
 }
 
 interface NodeLookups {
@@ -111,13 +116,14 @@ interface GateFields {
 
 function gateFields(node: PipelineNode, context: FlowBuildContext, scheduled: boolean): GateFields {
   if (node.type !== 'human_approval') return {};
-  const lines = parkedLines(node.id, context);
+  const parked = parkedSummary(node.id, context);
+  const lines = parked.lines.length === 0 ? undefined : parked.lines;
   return {
     gateLabel: context.t('personaPipeline.gate'),
     gateApproveLabel: gateApproveLabel(scheduled, context.t),
     gateScheduled: scheduled,
     gateRejectHint: context.t('personaPipeline.gateRejectHint'),
-    gateSummary: gateSummary(lines, context.t),
+    gateSummary: gateSummary(parked, context.t),
     gateLines: lines,
   };
 }

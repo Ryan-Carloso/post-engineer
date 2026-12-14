@@ -137,14 +137,26 @@ describe('buildPipelineFlowNodes', () => {
     expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
   });
 
-  it('caps the parked lines and keeps a plain tally when nothing was sent back', () => {
+  it('caps the parked lines but tallies every parked item', () => {
     const items = [1, 2, 3, 4].map((index) => gateItem({
       id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
       output: { text: `Item ${index}` },
     }));
     const gate = flowNodes({}, items).find((node) => node.id === 'approve-cut');
     expect(gate?.data.gateLines).toHaveLength(3);
-    expect(gate?.data.gateSummary).toBe('3 aprovadas');
+    expect(gate?.data.gateSummary).toBe('4 aprovadas');
+  });
+
+  it('tallies rejected items past the line cap', () => {
+    const items = [1, 2, 3, 4, 5].map((index) => gateItem({
+      id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
+      output: { text: `Item ${index}` },
+      rejectComments: index > 3 ? [{ comment: 'não' }] : [],
+    }));
+    const gate = flowNodes({}, items).find((node) => node.id === 'approve-cut');
+    expect(gate?.data.gateLines).toHaveLength(3);
+    expect(gate?.data.gateLines?.every((line) => line.mark === 'check')).toBe(true);
+    expect(gate?.data.gateSummary).toBe('3 aprovadas · 2 apagadas');
   });
 
   it('leaves the gate without lines when nothing is parked there', () => {

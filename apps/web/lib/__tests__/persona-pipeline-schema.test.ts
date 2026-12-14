@@ -125,6 +125,33 @@ describe('parsePersonaPipelineGraph', () => {
     expect(issueOf(value)).toBe('min_nodes');
   });
 
+  it('reads a legacy single-schedule pipeline but still refuses new saves of it', () => {
+    const value = graph();
+    const schedule = value.nodes.find((node) => node.type === 'schedule');
+    if (schedule === undefined) throw new Error('missing schedule');
+    value.nodes = [schedule];
+    value.edges = [];
+    expect(issueOf(value)).toBe('min_nodes');
+    const legacy = shared.parsePersonaPipelineGraph(value, true);
+    expect(legacy.ok).toBe(true);
+    expect(parsePersonaPipelineGraph(value, true)).toEqual(legacy);
+
+    const oneIdea = graph();
+    const ideas = oneIdea.nodes.find((node) => node.type === 'ideas');
+    if (ideas === undefined) throw new Error('missing ideas');
+    oneIdea.nodes = [ideas];
+    oneIdea.edges = [];
+    expect(shared.parsePersonaPipelineGraph(oneIdea, true).ok).toBe(false);
+
+    const twoSchedules = structuredClone(value);
+    twoSchedules.nodes.push({ ...structuredClone(schedule), id: 'schedule-2' });
+    expect(shared.parsePersonaPipelineGraph(twoSchedules, true).ok).toBe(false);
+
+    const scheduleWithEdge = structuredClone(value);
+    scheduleWithEdge.edges = [{ id: 'schedule-self', source: 'schedule', target: 'schedule', kind: 'forward' }];
+    expect(shared.parsePersonaPipelineGraph(scheduleWithEdge, true).ok).toBe(false);
+  });
+
   it('rejects a node that is not wired to anything', () => {
     const value = graph();
     const edit = value.nodes.find((node) => node.id === 'edit');
