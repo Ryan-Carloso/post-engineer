@@ -2,7 +2,7 @@ import type { SocialProvider } from '@/lib/contracts/providers';
 import { SOCIAL_PROVIDERS } from '@/lib/contracts/providers';
 import type { UploadAccountErrorCode } from '@/lib/upload/account-error-codes';
 
-export type ProviderErrorClass = 'upload_limit' | 'transient' | 'auth' | 'content_rejected' | 'unknown';
+type ProviderErrorClass = 'upload_limit' | 'transient' | 'auth' | 'content_rejected' | 'unknown';
 
 export interface ClassifiedProviderError {
   code: UploadAccountErrorCode;

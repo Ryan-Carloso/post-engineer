@@ -352,14 +352,7 @@ export const SlotDetail = ({
   const mediaNode = slotMediaNode(slot, publishLinks);
   const dispatchNode = slot.dispatch?.scheduled === false ? <DispatchNotice slotId={slot.id} /> : null;
   const failureNode = (
-    <PostFailureNotice
-      slotId={slot.id}
-      status={slot.status}
-      error={slot.error}
-      retry={slot.retry}
-      userNotices={slot.userNotices}
-      providerFailures={slot.providerFailures}
-    />
+    <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} providerFailures={slot.providerFailures} />
   );
   const descriptionNode = <DescriptionSection description={slot.description} />;
   const firstCommentNode = (

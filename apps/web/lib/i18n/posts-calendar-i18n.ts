@@ -69,6 +69,7 @@ export const postsCalendarStrings = {
         '{provider} recusou esta publicação. O conteúdo ou a mídia precisa de um ajuste. Só você pode corrigir.',
       failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
       failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
+      failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
       cardOpenDetail: 'Abrir publicação: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:
@@ -166,6 +167,7 @@ export const postsCalendarStrings = {
         '{provider} rejected this post. The content or the media needs a change before it can be published. Only you can fix it.',
       failureRejected: '{provider} did not publish. The exact reason was not recognized.',
       failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
+      failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
       cardOpenDetail: 'Open post: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:

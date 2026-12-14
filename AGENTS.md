@@ -26,3 +26,7 @@ The Vibe CI reviewer gets the full diff in its prompt, so it must answer directl
 ## Reviewer gates name their own key
 
 Every step that consumes a reviewer's output gates on that reviewer's own key output (`has_mistral_key` for Vibe), never on a shared/fallback gate like `has_key` — even when the shared gate happens to be always-true today. A validator check named for a property must assert every instance of that property (all image exclusions, not just `.png`), and substring guards scope to the step block they name, never the whole workflow file.
+
+## Provider failure notices render in every slot state
+
+A classified provider failure sentence must render outside any terminal-only (`failed`/`expired`/`partial`) block: an `upload_limit` slot sits in `publishing` for up to 25h of automatic retries and the waiting copy is dead code if it only renders once finished (PR #1034 review). Unknown failure codes fall back to a localized `posts.failureUnknown` sentence, never the raw server-built English notice. The MCP `failureSummary` skip list may only contain codes `noticesFromOutcomes` actually copies into `userNotices`; `publish_unknown` lives only in `providerFailures`, so skipping it drops the sentence entirely.

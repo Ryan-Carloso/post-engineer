@@ -3,7 +3,6 @@ const ACCOUNT_ACTION_CODES = new Set([
   'token_expired',
   'token_missing',
   'disconnected',
-  'publish_unknown',
 ]);
 
 export function failureSummary(providerFailures: unknown[]): string {

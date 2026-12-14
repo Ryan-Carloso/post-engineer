@@ -216,4 +216,99 @@ describe('PostFailureNotice', () => {
     expect(replaceState.mutate).not.toHaveBeenCalled();
     expect(screen.getByText('posts.replaceMediaError')).toBeInTheDocument();
   });
+
+  it('explains a pending upload-limit retry while the slot is still publishing', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry={null}
+        providerFailures={[
+          { provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false, notice: 'raw english' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimit:{"provider":"YouTube"}');
+    expect(screen.queryByText(/failureUploadLimitDone/)).toBeNull();
+    expect(document.querySelector('[data-post-failure]')).toBeNull();
+  });
+
+  it('uses the finished upload-limit copy for expired and partially published slots', () => {
+    const failure = { provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false, notice: 'raw' };
+    const { rerender } = render(
+      <PostFailureNotice slotId="slot-1" status="expired" error={null} retry="media_expired" providerFailures={[failure]} />,
+    );
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimitDone:{"provider":"YouTube"}');
+
+    rerender(<PostFailureNotice slotId="slot-1" status="published" error={null} retry="available" providerFailures={[failure]} />);
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimitDone:{"provider":"YouTube"}');
+  });
+
+  it('translates every classified failure code and never leaks the raw English notice', () => {
+    const cases: Array<[string, string]> = [
+      ['content_rejected', 'posts.failureContentRejected:{"provider":"YouTube"}'],
+      ['publish_rejected', 'posts.failureRejected:{"provider":"YouTube"}'],
+      ['retries_exhausted', 'posts.failureRetriesExhausted:{"provider":"YouTube","attempts":3}'],
+      ['publish_unknown', 'posts.failureUnknown:{"provider":"YouTube"}'],
+      ['something_new', 'posts.failureUnknown:{"provider":"YouTube"}'],
+    ];
+    for (const [code, expected] of cases) {
+      const { unmount } = render(
+        <PostFailureNotice
+          slotId="slot-1"
+          status="failed"
+          error={null}
+          retry="available"
+          providerFailures={[{ provider: 'youtube', accountId: 'c1', code, requiresUser: true, notice: 'YouTube did not publish.' }]}
+        />,
+      );
+      expect(screen.getByTestId('provider-failure')).toHaveTextContent(expected);
+      expect(screen.queryByText('YouTube did not publish.')).toBeNull();
+      unmount();
+    }
+  });
+
+  it('shows a published-late note separately and dedups failures already in the account notices', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="published"
+        error={null}
+        retry={null}
+        userNotices={[{ provider: 'youtube', accountId: 'c1', code: 'token_expired', notice: 'raw', requiresUser: true }]}
+        providerFailures={[
+          { provider: 'youtube', accountId: 'c1', code: 'published_late', requiresUser: false, notice: 'raw late' },
+          { provider: 'youtube', accountId: 'c1', code: 'token_expired', requiresUser: true, notice: 'raw dup' },
+          { provider: 'bluesky', accountId: 'c2', code: 'content_rejected', requiresUser: true, notice: 'raw', detail: 'bluesky detail' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('published-late')).toHaveTextContent('posts.publishedLate:{"provider":"YouTube"}');
+    const failures = screen.getAllByTestId('provider-failure');
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toHaveTextContent('posts.failureContentRejected:{"provider":"Bluesky"}');
+  });
+
+  it('joins the slot error and every failure detail in the collapsed details', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error="slot error"
+        retry="available"
+        providerFailures={[
+          { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', requiresUser: true, notice: 'raw', detail: 'first detail' },
+          { provider: 'bluesky', accountId: 'c2', code: 'publish_rejected', requiresUser: true, notice: 'raw', detail: '' },
+          { provider: 'rumble', accountId: 'c3', code: 'publish_rejected', requiresUser: true, notice: 'raw', detail: 'second detail' },
+        ]}
+      />,
+    );
+
+    const details = document.querySelector('[data-post-failure] details p');
+    expect(details?.textContent).toBe('slot error\n\nfirst detail\n\nsecond detail');
+    expect(screen.getAllByTestId('provider-failure')).toHaveLength(3);
+  });
 });

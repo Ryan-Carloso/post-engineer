@@ -110,7 +110,7 @@ function failureHeadline(
 }
 
 function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.publishedLate', vars?: Record<string, string | number>) => string,
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
   status: string,
 ): string {
@@ -123,7 +123,7 @@ function failureCopy(
   if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
   if (failure.code === 'retries_exhausted') return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
   if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
-  return failure.notice;
+  return t('posts.failureUnknown', { provider });
 }
 
 function visibleFailures(
@@ -182,6 +182,16 @@ export function PostFailureNotice({
           {failureCopy(t, failure, status)}
         </p>
       ))}
+      {failures.map((failure) => (
+        <p
+          key={`${failure.provider}:${failure.accountId}:${failure.code}`}
+          className="mt-2 text-sm text-destructive"
+          role="alert"
+          data-testid="provider-failure"
+        >
+          {failureCopy(t, failure, status)}
+        </p>
+      ))}
       {(failed || expired || partial) && (
         <div
           data-post-failure
@@ -192,16 +202,6 @@ export function PostFailureNotice({
             <span>{t(headline)}</span>
           </p>
           {canEdit && <EditPostButton />}
-          {failures.map((failure) => (
-            <p
-              key={`${failure.provider}:${failure.accountId}:${failure.code}`}
-              className="mt-2 text-sm text-destructive"
-              role="alert"
-              data-testid="provider-failure"
-            >
-              {failureCopy(t, failure, status)}
-            </p>
-          ))}
           {hasError && (
             <details className="mt-2">
               <summary className="cursor-pointer text-xs font-semibold text-destructive underline-offset-4 hover:underline">
