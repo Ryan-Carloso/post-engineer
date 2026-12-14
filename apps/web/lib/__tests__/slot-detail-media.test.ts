@@ -3,11 +3,10 @@ import { narrowSlotFields, narrowSlotMedia } from '../slot-detail';
 
 describe('narrowSlotMedia', () => {
   it('keeps a well-formed upload media payload', () => {
-    expect(narrowSlotMedia({ kind: 'upload', url: 'https://s.test/v.mp4', contentType: 'video/mp4', uploadId: 'up-1' })).toEqual({
+    expect(narrowSlotMedia({ kind: 'upload', url: 'https://s.test/v.mp4', contentType: 'video/mp4' })).toEqual({
       kind: 'upload',
       url: 'https://s.test/v.mp4',
       contentType: 'video/mp4',
-      uploadId: 'up-1',
     });
   });
 
@@ -16,7 +15,6 @@ describe('narrowSlotMedia', () => {
       kind: 'image',
       url: null,
       contentType: null,
-      uploadId: null,
     });
   });
 
@@ -34,7 +32,7 @@ describe('narrowSlotFields', () => {
       media: { kind: 'upload', url: 'https://s.test/v.mp4', contentType: 'video/mp4' },
       publishLinks: 'bad',
     });
-    expect(fields.media).toEqual({ kind: 'upload', url: 'https://s.test/v.mp4', contentType: 'video/mp4', uploadId: null });
+    expect(fields.media).toEqual({ kind: 'upload', url: 'https://s.test/v.mp4', contentType: 'video/mp4' });
     expect(fields.publishLinks).toEqual([]);
   });
 

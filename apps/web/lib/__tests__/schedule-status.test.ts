@@ -26,7 +26,6 @@ describe('mapSlot', () => {
       kind: 'image',
       url: 'https://example.com/signed.jpg',
       contentType: 'image/jpeg',
-      uploadId: null,
     });
   });
 
