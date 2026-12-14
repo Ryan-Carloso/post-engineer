@@ -129,7 +129,7 @@ function GateHeader({ data }: { data: PipelineFlowData }) {
           <GatePill label={data.gateApproveLabel} />
         )}
       </div>
-      <p className="mt-0.5 truncate text-[10px] leading-4 text-[#7c89ad]">{data.title}</p>
+      <p className="mt-0.5 truncate text-[11px] leading-4 text-[#8fa0bd]">{data.title}</p>
     </div>
   );
 }
@@ -171,7 +171,7 @@ function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate
       ) : null}
       {gate && data.gateLines !== undefined ? <GateItems id={id} lines={data.gateLines} /> : null}
       {gate && data.gateRejectHint !== undefined ? (
-        <p className="text-[10px] font-medium text-[#fbbf24]/80">{data.gateRejectHint}</p>
+        <p className="text-[11px] font-medium text-[#fbbf24]/80">{data.gateRejectHint}</p>
       ) : null}
     </div>
   );
@@ -180,8 +180,8 @@ function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate
 function NodeFooter({ data }: { data: PipelineFlowData }) {
   return (
     <div className="flex items-center justify-between gap-2 border-t border-[#1a2438] px-4 py-2">
-      <span className="min-w-0 truncate text-[11px] text-[#93a1b6]">{data.routineLabel ?? ''}</span>
-      <div className="flex shrink-0 items-center gap-1.5 text-[11px]">
+      <span className="min-w-0 truncate text-xs text-[#a5b3c9]">{data.routineLabel ?? ''}</span>
+      <div className="flex shrink-0 items-center gap-1.5 text-xs">
         {data.claimed > 0 ? (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
         ) : null}

@@ -27,7 +27,7 @@ export function PipelineEdge({
     targetPosition,
   });
   const horizontal = Math.abs(targetX - sourceX) >= Math.abs(targetY - sourceY);
-  const bow = reject && horizontal ? 30 : 0;
+  const bow = reject && horizontal ? 46 : 0;
   const edgePath =
     bow === 0
       ? bezierPath
@@ -43,7 +43,7 @@ export function PipelineEdge({
             className="nodrag nopan"
             style={{
               position: 'absolute',
-              transform: `translate(-50%, -50%) translate(${labelX + offsetX + (reject ? 36 : 0)}px, ${labelY + offsetY}px)`,
+              transform: `translate(-50%, -50%) translate(${labelX + offsetX + (reject ? (targetX - sourceX) * 0.16 : 0)}px, ${labelY + offsetY + (reject && horizontal ? bow * 0.3 : 0)}px)`,
               background: '#0b1322',
               border: `1px solid ${reject ? '#5b2a2a' : '#26324a'}`,
               color: reject ? '#f87171' : '#cbd6e6',

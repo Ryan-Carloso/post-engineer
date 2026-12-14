@@ -161,7 +161,7 @@ export function PipelineStage({
               </Link>
               <div className="min-w-0">
                 <p className="truncate text-[15px] font-semibold text-[#f8fafc]" data-testid="pipeline-title">{title}</p>
-                <p className="text-[11px] leading-4 text-[#a8b6dc]">{subtitle}</p>
+                <p className="text-xs leading-4 text-[#a8b6dc]">{subtitle}</p>
               </div>
               {personaSelector}
               {addMenu}
@@ -226,7 +226,7 @@ export function PipelineStage({
       </header>
       <div
         data-testid="pipeline-legend"
-        className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pr-44 text-center text-[10px] text-[#7c89ad]"
+        className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 pr-44 text-center text-[11px] text-[#8fa0bd]"
       >
         <span>{legendDirect}</span>
         <span>{legendDrive}</span>
