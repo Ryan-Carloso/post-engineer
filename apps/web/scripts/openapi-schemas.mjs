@@ -206,36 +206,6 @@ export const operationSchemas = {
     request: object({ provider: { type: 'string', enum: [...OAUTH_CONNECT_PROVIDERS] } }, ['provider']),
     response: success({ auth_url: { type: 'string', format: 'uri', description: 'https URL to open in a browser.' } }),
   },
-  'POST /api/bluesky-connect': {
-    request: object({ handle: str, appPassword: str }, ['handle', 'appPassword']),
-    response: success({ accountId: str, did: str }),
-    extraResponses: { 422: 'Bluesky rejected the handle or app password (code BLUESKY_CREDENTIAL_REJECTED).' },
-  },
-  'POST /api/threespeak-connect': {
-    request: object({ username: str, postingKey: str }, ['username', 'postingKey']),
-    response: success({ accountId: str, username: str }),
-    extraResponses: { 422: '3Speak rejected the username or posting key (code THREESPEAK_CREDENTIAL_REJECTED).' },
-  },
-  'POST /api/rumble-connect': {
-    request: object({ channelId: str, accessToken: str }, ['channelId', 'accessToken']),
-    response: success({ accountId: str, channelId: str }),
-  },
-  'POST /api/telegram-connect': {
-    request: object(
-      {
-        botToken: { type: 'string', description: 'Bot token issued by @BotFather.' },
-        chatId: { type: 'string', description: 'Public @username or numeric chat ID of the channel or group.' },
-        chatType: { type: 'string', enum: ['channel', 'group'], description: 'The destination kind; checked against the real chat.' },
-      },
-      ['botToken', 'chatId', 'chatType'],
-    ),
-    response: success({ accountId: str, chatId: str, chatType: { type: 'string', enum: ['channel', 'group', 'supergroup'] }, title: str }),
-    extraResponses: {
-      403: 'The bot is not in the chat or cannot post there (code TELEGRAM_BOT_NOT_MEMBER or TELEGRAM_BOT_CANNOT_POST).',
-      404: 'Telegram could not find the chat (code TELEGRAM_CHAT_NOT_FOUND).',
-      422: 'Telegram rejected the bot token (code TELEGRAM_TOKEN_REJECTED).',
-    },
-  },
   'POST /api/media/publish-existing': {
     request: object(
       {
@@ -352,35 +322,5 @@ export const operationSchemas = {
       accounts: { type: 'object', additionalProperties: strArray, description: 'Account ids per provider.' },
     }, ['accounts']),
     response: success({ defaults: anyObject }),
-  },
-  'GET /api/pipeline/posts': {
-    description: 'Pipeline posts for the personas this key can access. The server stores them; it does not generate media.',
-    query: [{ name: 'personaId', required: false }, { name: 'provider', required: false, enum: providers }],
-    response: success({
-      posts: { type: 'array', items: anyObject },
-      truncated: { type: 'boolean' },
-    }),
-    extraResponses: { 403: 'The key is not scoped to this persona.' },
-  },
-  'POST /api/pipeline/posts': {
-    description: 'Create a pipeline post in the prompt stage. The key must be scoped to the persona. The description is the required publish copy sent to every network; pinterestBoardId is required when the persona publishes to Pinterest.',
-    request: object({ personaId: str, title: str, description: str, pinterestBoardId: str }, ['personaId', 'title', 'description']),
-    response: success({ post: anyObject }),
-    extraResponses: { 403: 'The key is not scoped to this persona.' },
-  },
-  'PATCH /api/pipeline/posts/[id]': {
-    description: 'Move a pipeline post. A key scoped to another persona returns 403 and the post stays in its current stage.',
-    request: object({
-      status: { type: 'string', enum: ['prompt', 'prompt_failed', 'script_awaiting_approval', 'video_generating', 'video_awaiting_approval', 'scheduled', 'rejected'] },
-      script: str,
-      error: str,
-      reason: str,
-      uploadId: str,
-      thumbnailUploadId: { type: 'string', format: 'uuid', description: 'With video_awaiting_approval: an optional completed JPEG or PNG upload (at most 2 MB), shown as the poster of the video and sent to YouTube as its custom thumbnail when the post publishes.' },
-      publishAt: str,
-      publishNow: { type: 'boolean' },
-    }, ['status']),
-    response: success({ post: anyObject }),
-    extraResponses: { 403: 'The key is not scoped to this persona.', 409: 'That status change is not allowed.' },
   },
 };

@@ -356,3 +356,46 @@ describe('parity verifier: discovery', () => {
     expect(() => readRouteFile('x.ts', text)).toThrow(/plain function/);
   });
 });
+
+const WEB_ONLY: Exclusion = { kind: 'web-only' };
+
+describe('parity verifier: web-only', () => {
+  it('accepts a bearer-capable handler that no MCP tool calls', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireSupabaseSession(request);
+        if (error || !auth) return routeErrorResponse(401, 'Authentication required.', 'POST /api/x');
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    expect(verify('POST /api/x', WEB_ONLY, text)).toEqual([]);
+  });
+
+  it('rejects a handler that still needs a session cookie only', () => {
+    const text = `
+      async function postHandler() {
+        const { auth, error } = await requireSupabaseSession();
+        if (error || !auth) return error;
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    expect(verify('POST /api/x', WEB_ONLY, text)).toContainEqual(
+      expect.stringContaining('requireSupabaseSession(request)'),
+    );
+  });
+
+  it('rejects an endpoint that a mapped tool claims but never calls', () => {
+    const text = `
+      async function postHandler(request: Request) {
+        const { auth, error } = await requireSupabaseSession(request);
+        if (error || !auth) return error;
+        return NextResponse.json({ ok: true });
+      }
+      export const POST = withApiErrorReporting('POST /api/x', postHandler);
+    `;
+    const errors = verify('POST /api/x', WEB_ONLY, text, {}, { 'POST /api/x': ['list_personas'] });
+    expect(errors).toContainEqual(expect.stringContaining('must not be mapped to an MCP tool'));
+  });
+});

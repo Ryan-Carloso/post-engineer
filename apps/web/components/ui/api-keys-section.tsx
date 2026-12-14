@@ -89,7 +89,6 @@ export default function ApiKeysSection({ onKeyCreated }: { onKeyCreated?: () => 
               personasLoadFailed={personasQuery.isError}
               initialName={editing?.name ?? ''}
               initialPersonaIds={editing ? editing.personaIds : []}
-              initialApprovalMode={editing?.approvalMode ?? 'approval'}
               pending={editing ? updateMutation.isPending : createMutation.isPending}
               failed={editing ? updateMutation.isError : createMutation.isError}
               onCancel={close}

@@ -154,19 +154,18 @@ describe('API Keys in the prompts hub — UI & E2E', () => {
     });
     cy.intercept('PATCH', '/api/api-keys/key-1', {
       statusCode: 200,
-      body: { success: true, key: { id: 'key-1', name: 'Production Server', keyPrefix: 'pe_live_prod1234...', personaIds: [], approvalMode: 'approval', createdAt: '2026-09-18T10:00:00.000Z', lastUsedAt: null, revokedAt: null } },
+      body: { success: true, key: { id: 'key-1', name: 'Production Server', keyPrefix: 'pe_live_prod1234...', personaIds: [], createdAt: '2026-09-18T10:00:00.000Z', lastUsedAt: null, revokedAt: null } },
     }).as('updateApiKey');
 
     cy.visit('/recipes');
     cy.get('[data-testid="manage-keys"] summary', { timeout: 15_000 }).scrollIntoView().click();
     cy.get('[data-testid="edit-key-btn-key-1"]').filter(':visible').click();
     cy.get('[data-testid="edit-api-key-form"]').should('be.visible');
-    cy.get('[data-testid="api-key-requires-approval"]').click();
+    cy.get('[data-testid="api-key-pipeline-gate"]').should('be.visible');
     cy.get('[data-testid="save-api-key-btn"]').click();
     cy.wait('@updateApiKey').its('request.body').should('deep.equal', {
       name: 'Production Server',
       personaIds: ['11111111-1111-4111-8111-111111111111'],
-      approvalMode: 'yolo',
     });
   });
 

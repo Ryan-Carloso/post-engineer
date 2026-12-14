@@ -599,19 +599,12 @@
                     "type": "uuid[]",
                     "default": null,
                     "notNull": false
-                },
-                {
-                    "name": "approval_mode",
-                    "type": "text",
-                    "default": "'approval'::text",
-                    "notNull": true
                 }
             ],
             "policies": {
             },
             "constraints": {
-                "user_api_keys_pkey": "PRIMARY KEY (id)",
-                "user_api_keys_approval_mode_check": "CHECK ((approval_mode = ANY (ARRAY['yolo'::text, 'approval'::text])))"
+                "user_api_keys_pkey": "PRIMARY KEY (id)"
             }
         },
         "user_profiles": {
@@ -1224,18 +1217,6 @@
                     "notNull": false
                 },
                 {
-                    "name": "pipeline_status",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
-                    "name": "pipeline_error",
-                    "type": "text",
-                    "default": null,
-                    "notNull": false
-                },
-                {
                     "name": "script",
                     "type": "text",
                     "default": null,
@@ -1310,14 +1291,12 @@
                 "scheduled_posts_media_ref_check": "CHECK (((media_kind IS NULL) OR (media_ref IS NOT NULL)))",
                 "scheduled_posts_media_kind_check": "CHECK (((media_kind IS NULL) OR (media_kind = ANY (ARRAY['upload'::text, 'image'::text]))))",
                 "scheduled_posts_script_length_check": "CHECK (((script IS NULL) OR ((char_length(script) >= 1) AND (char_length(script) <= 20000))))",
-                "scheduled_posts_pipeline_status_check": "CHECK (((pipeline_status IS NULL) OR (pipeline_status = ANY (ARRAY['prompt'::text, 'prompt_failed'::text, 'script_awaiting_approval'::text, 'video_generating'::text, 'video_awaiting_approval'::text, 'scheduled'::text, 'rejected'::text]))))",
                 "scheduled_posts_youtube_privacy_check": "CHECK (((youtube_privacy IS NULL) OR (youtube_privacy = ANY (ARRAY['public'::text, 'private'::text, 'unlisted'::text]))))",
                 "scheduled_posts_prompt_version_id_fkey": "FOREIGN KEY (prompt_version_id) REFERENCES prompt_versions(id) ON DELETE SET NULL",
                 "scheduled_posts_ready_description_check": "CHECK (((status <> ALL (ARRAY['ready'::text, 'awaiting_approval'::text, 'publishing'::text])) OR (char_length(btrim(COALESCE(description, ''::text))) > 0)))",
                 "scheduled_posts_created_by_api_key_id_fkey": "FOREIGN KEY (created_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
                 "scheduled_posts_first_comment_length_check": "CHECK (((first_comment IS NULL) OR ((char_length(first_comment) >= 1) AND (char_length(first_comment) <= 1000))))",
                 "scheduled_posts_updated_by_api_key_id_fkey": "FOREIGN KEY (updated_by_api_key_id) REFERENCES user_api_keys(id) ON DELETE SET NULL",
-                "scheduled_posts_pipeline_error_length_check": "CHECK (((pipeline_error IS NULL) OR ((char_length(pipeline_error) >= 1) AND (char_length(pipeline_error) <= 1000))))",
                 "scheduled_posts_rejected_reason_length_check": "CHECK (((rejected_reason IS NULL) OR ((char_length(rejected_reason) >= 1) AND (char_length(rejected_reason) <= 1000))))"
             }
         },
@@ -1643,6 +1622,24 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "slug",
+                    "type": "text",
+                    "default": "'default'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "name",
+                    "type": "text",
+                    "default": "'Pipeline'::text",
+                    "notNull": true
+                },
+                {
+                    "name": "is_default",
+                    "type": "boolean",
+                    "default": "true",
+                    "notNull": true
                 }
             ],
             "policies": {
@@ -1654,11 +1651,13 @@
             },
             "constraints": {
                 "persona_pipelines_pkey": "PRIMARY KEY (id)",
+                "persona_pipelines_name_check": "CHECK (((char_length(name) >= 1) AND (char_length(name) <= 60)))",
+                "persona_pipelines_slug_check": "CHECK ((slug ~ '^[a-z0-9][a-z0-9-]{0,47}$'::text))",
                 "persona_pipelines_version_check": "CHECK ((version >= 1))",
                 "persona_pipelines_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_pipelines_edges_array_check": "CHECK ((jsonb_typeof(edges) = 'array'::text))",
                 "persona_pipelines_nodes_array_check": "CHECK ((jsonb_typeof(nodes) = 'array'::text))",
-                "persona_pipelines_persona_version_key": "UNIQUE (persona_id, version)"
+                "persona_pipelines_persona_slug_version_key": "UNIQUE (persona_id, slug, version)"
             }
         },
         "post_metrics_done": {
@@ -2082,6 +2081,30 @@
                     "type": "timestamp with time zone",
                     "default": "now()",
                     "notNull": true
+                },
+                {
+                    "name": "pipeline_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": true
+                },
+                {
+                    "name": "parent_item_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "claim_token",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
+                },
+                {
+                    "name": "legacy_post_id",
+                    "type": "uuid",
+                    "default": null,
+                    "notNull": false
                 }
             ],
             "policies": {
@@ -2095,11 +2118,12 @@
                 "persona_pipeline_items_pkey": "PRIMARY KEY (id)",
                 "persona_pipeline_items_status_check": "CHECK ((status = ANY (ARRAY['ready'::text, 'claimed'::text, 'done'::text, 'failed'::text])))",
                 "persona_pipeline_items_node_id_check": "CHECK (((char_length(node_id) >= 1) AND (char_length(node_id) <= 64)))",
-                "persona_pipeline_items_pipeline_fkey": "FOREIGN KEY (persona_id, pipeline_version) REFERENCES persona_pipelines(persona_id, version) ON DELETE CASCADE",
                 "persona_pipeline_items_version_check": "CHECK ((pipeline_version >= 1))",
                 "persona_pipeline_items_persona_id_fkey": "FOREIGN KEY (persona_id) REFERENCES personas(id) ON DELETE CASCADE",
                 "persona_pipeline_items_loop_count_check": "CHECK ((loop_count >= 0))",
+                "persona_pipeline_items_pipeline_id_fkey": "FOREIGN KEY (pipeline_id, persona_id, user_id) REFERENCES persona_pipelines(id, persona_id, user_id) ON DELETE CASCADE",
                 "persona_pipeline_items_output_object_check": "CHECK (((output IS NULL) OR (jsonb_typeof(output) = 'object'::text)))",
+                "persona_pipeline_items_parent_item_id_fkey": "FOREIGN KEY (parent_item_id, persona_id, user_id) REFERENCES persona_pipeline_items(id, persona_id, user_id) ON DELETE SET NULL (parent_item_id)",
                 "persona_pipeline_items_comments_array_check": "CHECK ((jsonb_typeof(reject_comments) = 'array'::text))"
             }
         },

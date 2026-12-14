@@ -653,7 +653,8 @@
       "args": {
         "action": "review",
         "id": "33333333-3333-4333-8333-333333333333",
-        "decision": "approve"
+        "decision": "reject",
+        "note": "Cut the intro"
       }
     }
   ],
@@ -673,34 +674,6 @@
       }
     }
   ],
-  "pipeline_posts.create": [
-    {
-      "args": {
-        "action": "create",
-        "persona": "11111111-1111-4111-8111-111111111111",
-        "title": "Morning routine",
-        "description": "Morning copy"
-      }
-    }
-  ],
-  "pipeline_posts.list": [
-    {
-      "args": {
-        "action": "list",
-        "persona": "11111111-1111-4111-8111-111111111111"
-      }
-    }
-  ],
-  "pipeline_posts.update_status": [
-    {
-      "args": {
-        "action": "update_status",
-        "postId": "33333333-3333-4333-8333-333333333333",
-        "status": "scheduled",
-        "publishAt": "2030-06-01T10:00:00.000Z"
-      }
-    }
-  ],
   "persona_bible.get": [
     {
       "args": {
@@ -713,7 +686,8 @@
     {
       "args": {
         "action": "get_pipeline",
-        "persona": "11111111-1111-4111-8111-111111111111"
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "pipeline": "promo"
       }
     }
   ],
@@ -722,6 +696,9 @@
       "args": {
         "action": "set_pipeline",
         "persona": "11111111-1111-4111-8111-111111111111",
+        "pipeline": "promo",
+        "name": "Promo cut",
+        "isDefault": false,
         "nodes": [
           {
             "id": "ideas",
@@ -738,10 +715,50 @@
             }
           },
           {
+            "id": "review",
+            "type": "review",
+            "position": {
+              "x": 280,
+              "y": 0
+            },
+            "config": {
+              "botRole": "Reviewer",
+              "tool": "",
+              "claimLeaseMinutes": 15,
+              "captions": false,
+              "label": "Hook review",
+              "instructions": "Read the hook and reject anything generic.",
+              "routine": {
+                "kind": "queue"
+              }
+            }
+          },
+          {
+            "id": "grade",
+            "type": "custom",
+            "position": {
+              "x": 560,
+              "y": 0
+            },
+            "config": {
+              "botRole": "Editor",
+              "tool": "",
+              "claimLeaseMinutes": 30,
+              "captions": true,
+              "label": "Colour grade",
+              "instructions": "Match the look of the last video.",
+              "routine": {
+                "kind": "daily",
+                "at": "09:30",
+                "count": 2
+              }
+            }
+          },
+          {
             "id": "schedule",
             "type": "schedule",
             "position": {
-              "x": 280,
+              "x": 840,
               "y": 0
             },
             "config": {
@@ -754,12 +771,33 @@
         ],
         "edges": [
           {
-            "id": "forward",
+            "id": "ideas-review",
             "source": "ideas",
+            "target": "review",
+            "kind": "forward"
+          },
+          {
+            "id": "review-grade",
+            "source": "review",
+            "target": "grade",
+            "kind": "forward"
+          },
+          {
+            "id": "grade-schedule",
+            "source": "grade",
             "target": "schedule",
             "kind": "forward"
           }
         ]
+      }
+    }
+  ],
+  "pipeline_posts.queue": [
+    {
+      "args": {
+        "action": "queue",
+        "persona": "11111111-1111-4111-8111-111111111111",
+        "pipeline": "promo"
       }
     }
   ],
@@ -768,7 +806,13 @@
       "args": {
         "action": "enqueue",
         "persona": "11111111-1111-4111-8111-111111111111",
-        "text": "Morning routine"
+        "pipeline": "promo",
+        "item": {
+          "text": "Morning routine",
+          "links": [
+            "https://drive.google.com/file/d/1morning/view"
+          ]
+        }
       }
     }
   ],
@@ -777,7 +821,8 @@
       "args": {
         "action": "claim",
         "persona": "11111111-1111-4111-8111-111111111111",
-        "nodeId": "ideas"
+        "nodeId": "ideas",
+        "pipeline": "promo"
       }
     }
   ],
@@ -786,16 +831,21 @@
       "args": {
         "action": "submit",
         "itemId": "33333333-3333-4333-8333-333333333333",
-        "text": "The approved cut"
-      }
-    }
-  ],
-  "pipeline_posts.reject": [
-    {
-      "args": {
-        "action": "reject",
-        "itemId": "33333333-3333-4333-8333-333333333333",
-        "comment": "Cut the intro"
+        "items": [
+          {
+            "text": "The approved cut"
+          },
+          {
+            "text": "The short cut",
+            "media": [
+              {
+                "url": "https://cdn.example.test/cut.mp4",
+                "kind": "video"
+              }
+            ]
+          }
+        ],
+        "claimToken": "66666666-6666-4666-8666-666666666666"
       }
     }
   ],
@@ -806,9 +856,9 @@
         "persona": "11111111-1111-4111-8111-111111111111",
         "bible": {
           "version": 1,
-          "summary": "Ana, 29, ex-banc\u00e1ria que ensina finan\u00e7as sem jarg\u00e3o.",
+          "summary": "Ana, 29, ex-bancária que ensina finanças sem jargão.",
           "catchphrases": [
-            "dinheiro parado \u00e9 dinheiro triste"
+            "dinheiro parado é dinheiro triste"
           ]
         }
       }
@@ -838,7 +888,7 @@
         "action": "add",
         "persona": "11111111-1111-4111-8111-111111111111",
         "kind": "learning",
-        "content": "Hooks com n\u00famero no in\u00edcio tiveram o dobro de views.",
+        "content": "Hooks com número no início tiveram o dobro de views.",
         "source": "claude-code",
         "pinned": true
       }

@@ -318,7 +318,7 @@ describe('POST /api/scripts/[id]/review', () => {
   });
 
   it.each([
-    ['an API key in approval mode', { isApiKey: true, approvalMode: 'approval', personaIds: null }],
+    ['an API key', { isApiKey: true, personaIds: null }],
     ['an OAuth MCP connection', { isOAuth: true }],
   ])('refuses an approval from %s without calling the function', async (_label, auth) => {
     signIn(auth);
@@ -329,19 +329,8 @@ describe('POST /api/scripts/[id]/review', () => {
     expect(fake.rpcCalls).toHaveLength(0);
   });
 
-  it('lets an API key in yolo mode approve', async () => {
-    signIn({ isApiKey: true, approvalMode: 'yolo', personaIds: null });
-    const fake = useSupabase({
-      results: { video_scripts: [{ data: row(), error: null }] },
-      rpc: { review_video_script: { data: [row({ status: 'approved' })], error: null } },
-    });
-    const response = await REVIEW(request(`/api/scripts/${SCRIPT}/review`, 'POST', { decision: 'approve' }), params(SCRIPT));
-    expect(response.status).toBe(200);
-    expect(fake.rpcCalls[0]?.args).toMatchObject({ p_decision: 'approve' });
-  });
-
   it('lets an API key in approval mode reject', async () => {
-    signIn({ isApiKey: true, approvalMode: 'approval', personaIds: null });
+    signIn({ isApiKey: true, personaIds: null });
     const fake = useSupabase({
       results: { video_scripts: [{ data: row(), error: null }] },
       rpc: { review_video_script: { data: [row({ status: 'rejected', review_note: 'no source for the claim' })], error: null } },

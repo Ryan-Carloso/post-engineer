@@ -84,19 +84,19 @@ describe('PersonaPipelineEditor', () => {
       vi.fn(async (_url: string, init?: RequestInit) => {
         if (init?.method === 'PUT') {
           const body = JSON.parse(String(init.body)) as { nodes: unknown; edges: unknown };
-          return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+          return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
         }
-        return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 0 } } });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 5, claimed: 0 } } });
       }),
     );
   });
 
-  it('shows the seven node types, the minimap and a valid default graph', async () => {
+  it('shows every node type, the minimap and a valid default graph', async () => {
     renderEditor();
     fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
     expect(screen.getByTestId('pipeline-add-schedule')).toHaveTextContent(enDictionary.personaPipeline.nodeSchedule);
     expect(screen.getByTestId('pipeline-add-review')).toHaveTextContent(enDictionary.personaPipeline.nodeReview);
-    expect(screen.getAllByRole('menuitem')).toHaveLength(7);
+    expect(screen.getAllByRole('menuitem')).toHaveLength(8);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-zoom')).toBeInTheDocument();
@@ -115,10 +115,10 @@ describe('PersonaPipelineEditor', () => {
         if (init?.method === 'PUT') {
           await gate;
           const body = JSON.parse(String(init.body)) as { nodes: unknown[]; edges: unknown };
-          return Response.json({ success: true, version: 3, nodes: body.nodes, edges: body.edges });
+          return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 3, nodes: body.nodes, edges: body.edges });
         }
         const stored = defaultPersonaPipelineGraph();
-        return Response.json({ success: true, version: 1, nodes: stored.nodes, edges: stored.edges, counts: {} });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 1, nodes: stored.nodes, edges: stored.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
       }),
     );
     renderEditor();
@@ -180,7 +180,7 @@ describe('PersonaPipelineEditor', () => {
     vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: RequestInit) => {
       const stored = defaultPersonaPipelineGraph();
       if (init?.method === 'PUT') return Response.json({ success: false }, { status: 500 });
-      return Response.json({ success: true, version: 7, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 7, nodes: stored.nodes, edges: stored.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
     }));
     renderEditor();
     expect(await screen.findByTestId('pipeline-version')).toHaveTextContent('v7');
@@ -200,9 +200,9 @@ describe('PersonaPipelineEditor', () => {
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         bodies.push(body);
-        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
       }
-      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: { ideas: { ready: 5, claimed: 2 } } });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: { ideas: { ready: 5, claimed: 2 } } });
     }));
     renderEditor();
     fireEvent.click(await screen.findByRole('button', { name: 'ideas' }));
@@ -232,9 +232,9 @@ describe('PersonaPipelineEditor', () => {
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         bodies.push(body);
-        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
       }
-      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
     }));
     renderEditor();
     await screen.findByTestId('pipeline-add-step');
@@ -264,9 +264,9 @@ describe('PersonaPipelineEditor', () => {
       if (init?.method === 'PUT') {
         const body = JSON.parse(String(init.body));
         bodies.push(body);
-        return Response.json({ success: true, version: 2, nodes: body.nodes, edges: body.edges });
+        return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: 2, nodes: body.nodes, edges: body.edges });
       }
-      return Response.json({ success: true, version: null, nodes: stored.nodes, edges: stored.edges, counts: {} });
+      return Response.json({ success: true, pipeline: 'default', name: 'Pipeline', isDefault: true, version: null, nodes: stored.nodes, edges: stored.edges, queue: { ready: 0, claimed: 0, oldestReadyAt: null }, counts: {} });
     }));
     renderEditor();
     fireEvent.click(await screen.findByTestId('pipeline-mock-move-ideas'));

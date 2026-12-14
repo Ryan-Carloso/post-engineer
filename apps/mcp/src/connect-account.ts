@@ -1,170 +1,39 @@
 import { z } from 'zod';
 
 import type { PostEngineerClient } from './client.js';
-import { connectTelegramAccount } from './client-telegram.js';
 import { SOCIAL_PROVIDERS, isOAuthConnectProvider, type DirectConnectProvider } from './contracts/providers.js';
 import { getErrorMessage } from './errors.js';
-import { redactSecretFromError } from './secret-redaction.js';
-import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
-
-function nonBlank(message: string) {
-  return z
-    .string()
-    .min(1)
-    .refine((value) => value.trim().length > 0, { message });
-}
 
 export const ConnectAccountShape = {
   provider: z.enum(SOCIAL_PROVIDERS).describe('The social platform to connect'),
-  handle: nonBlank('Bluesky handle is required.').optional().describe('bluesky only: the handle (e.g. user.bsky.social).'),
-  appPassword: nonBlank('Bluesky app password is required.').optional().describe('bluesky only: an app password (Settings > App passwords). Never logged.'),
-  username: nonBlank('Hive username is required.').optional().describe('3speak only: the Hive username.'),
-  postingKey: nonBlank('Hive posting key is required.').optional().describe('3speak only: the Hive posting key (never the owner/active/master key). Never logged.'),
-  channelId: nonBlank('Rumble channel ID is required.').optional().describe('rumble only: the channel ID.'),
-  accessToken: nonBlank('Rumble access token is required.').optional().describe('rumble only: the upload access token (from bd@rumble.com). Never logged.'),
-  botToken: nonBlank('Telegram bot token is required.').optional().describe('telegram only: the @BotFather bot token. Never logged.'),
-  chatId: nonBlank('Telegram chat ID or @username is required.').optional().describe('telegram only: @username or numeric chat ID.'),
-  chatType: z.enum(['channel', 'group']).optional().describe('telegram only: channel or group.'),
 };
 
 export const ConnectAccountSchema = z.object(ConnectAccountShape);
 
 type ConnectAccountArgs = z.infer<typeof ConnectAccountSchema>;
-type DirectConnectHandler = (client: PostEngineerClient, args: ConnectAccountArgs) => Promise<McpToolResponse>;
+
+const ACCOUNTS_PAGE = 'https://post-engineer.com/accounts';
+
+const DIRECT_CONNECT_INSTRUCTIONS: Record<DirectConnectProvider, string> = {
+  bluesky: `Bluesky connects with an app password, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Bluesky, and paste the handle and app password there — the credential is stored encrypted and never passes through this conversation.`,
+  '3speak': `3Speak connects with a Hive posting key, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose 3Speak, and paste the Hive username and posting key there — the credential is stored encrypted and never passes through this conversation.`,
+  rumble: `Rumble connects with a channel ID and an upload access token, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Rumble, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
+  telegram: `Telegram connects with a @BotFather bot token and a chat ID, which this tool never accepts. Open ${ACCOUNTS_PAGE}, choose Telegram, and paste both there — the credential is stored encrypted and never passes through this conversation.`,
+};
 
 export async function handleConnectAccount(
   client: PostEngineerClient,
-  args: z.infer<typeof ConnectAccountSchema>
-): Promise<McpToolResponse> {
-  const DIRECT_CONNECT_HANDLERS: Record<DirectConnectProvider, DirectConnectHandler> = {
-    bluesky: async (client, args) => {
-      if (!args.handle || !args.appPassword) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: 'Error: Bluesky requires both handle and appPassword.',
-            },
-          ],
-          isError: true,
-        };
-      }
-      try {
-        const result = await client.connectBlueskyAccount(args.handle, args.appPassword);
-        const { accountId, did } = result;
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Bluesky account connected successfully: accountId=${accountId} did=${did}`,
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error connecting Bluesky account: ${getErrorMessage(error)}`,
-            },
-          ],
-          isError: true,
-        };
-      }
-    },
-    '3speak': async (client, args) => {
-      if (!args.username || !args.postingKey) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: 'Error: 3Speak requires both username and postingKey.',
-            },
-          ],
-          isError: true,
-        };
-      }
-      try {
-        const result = await client.connectThreespeakAccount(args.username, args.postingKey);
-        const { accountId, username } = result;
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `3Speak account connected successfully: username=${username} accountId=${accountId}`,
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error connecting 3Speak account: ${getErrorMessage(error)}`,
-            },
-          ],
-          isError: true,
-        };
-      }
-    },
-    rumble: (client, args) => {
-      if (!args.channelId || !args.accessToken) {
-        return Promise.resolve({
-          content: [
-            {
-              type: 'text',
-              text: 'Error: Rumble requires both channelId and accessToken.',
-            },
-          ],
-          isError: true,
-        });
-      }
-      const channelId = args.channelId;
-      const accessToken = args.accessToken;
-      return handleLibraryCall(
-        () => client.connectRumbleAccount(channelId, accessToken),
-        'connecting Rumble account',
-        'Rumble account connected successfully',
-      );
-    },
-    telegram: async (client, args) => {
-      if (!args.botToken || !args.chatId || !args.chatType) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: 'Error: Telegram requires botToken, chatId and chatType (channel or group).',
-            },
-          ],
-          isError: true,
-        };
-      }
-      try {
-        const result = await connectTelegramAccount(client, args.botToken, args.chatId, args.chatType);
-        const { accountId, chatId, chatType, title } = result;
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Telegram account connected successfully: chatId=${chatId} chatType=${chatType} title=${title} accountId=${accountId}`,
-            },
-          ],
-        };
-      } catch (error) {
-        return {
-          content: [
-            {
-              type: 'text',
-              text: `Error connecting Telegram account: ${getErrorMessage(redactSecretFromError(error, args.botToken))}`,
-            },
-          ],
-          isError: true,
-        };
-      }
-    },
-  };
+  args: ConnectAccountArgs
+): Promise<{ content: { type: 'text'; text: string }[]; isError?: boolean }> {
   if (!isOAuthConnectProvider(args.provider)) {
-    return DIRECT_CONNECT_HANDLERS[args.provider](client, args);
+    return {
+      content: [
+        {
+          type: 'text',
+          text: `${DIRECT_CONNECT_INSTRUCTIONS[args.provider]}\n\nOnce the account is saved, verify with accounts (action: list).`,
+        },
+      ],
+    };
   }
 
   try {

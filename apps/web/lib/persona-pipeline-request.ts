@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
 import { requireSupabaseSession } from '@/lib/request-auth';
-import { isPersonaAllowed } from '@/lib/api-keys';
+import { isPersonaAllowed, storedPersonaIds } from '@/lib/api-keys';
 import { apiErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES } from '@/lib/error-codes';
 import { isUuid } from '@/lib/schedule-slot-id';
 import { readBoundedText } from '@/lib/oauth/dcr-limits';
-import { PipelineNodeSchema } from '@/lib/contracts/persona-pipeline';
+import { PipelineNameSchema, PipelineNodeSchema, PipelineSlugSchema } from '@/lib/contracts/persona-pipeline';
 
 export interface PipelineCaller {
   userId: string;
@@ -20,7 +20,8 @@ export async function pipelineCaller(request: Request, route: string): Promise<P
   }
   const auth = session.auth;
   const machine = auth.isApiKey === true || auth.isOAuth === true;
-  return { userId: auth.userId, personaIds: auth.personaIds ?? null, machine };
+  const personaIds = auth.isApiKey === true ? storedPersonaIds(auth.personaIds) : null;
+  return { userId: auth.userId, personaIds, machine };
 }
 
 export function requirePersona(caller: PipelineCaller, personaId: unknown, route: string): string | NextResponse {
@@ -46,6 +47,17 @@ export function requireNodeId(value: unknown, route: string): string | NextRespo
     return apiErrorResponse(400, 'nodeId must be a short id.', { route, code: ERROR_CODES.VALIDATION_FAILED, field: 'nodeId' });
   }
   return parsed.data;
+}
+
+export function requireClaimToken(value: unknown, route: string): string | NextResponse {
+  if (typeof value !== 'string' || !isUuid(value)) {
+    return apiErrorResponse(400, 'claimToken must be the token the claim returned.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'claimToken',
+    });
+  }
+  return value;
 }
 
 export function requireItemId(value: unknown, route: string): string | NextResponse {
@@ -76,4 +88,55 @@ export function unknownField(fields: Record<string, unknown>, allowed: readonly 
   const extra = Object.keys(fields).find((key) => !allowed.includes(key));
   if (extra === undefined) return null;
   return apiErrorResponse(400, 'body: unknown field', { route, code: ERROR_CODES.VALIDATION_FAILED, field: extra });
+}
+
+export interface PipelineTarget {
+  slug: string | null;
+  name: string | null;
+  isDefault: boolean | null;
+}
+
+export function parsePipelineTarget(
+  fields: { pipeline?: unknown; name?: unknown; isDefault?: unknown },
+  route: string,
+): PipelineTarget | NextResponse {
+  let slug: string | null = null;
+  if (fields.pipeline !== undefined && fields.pipeline !== null) {
+    const parsed = PipelineSlugSchema.safeParse(fields.pipeline);
+    if (!parsed.success) {
+      return apiErrorResponse(400, 'pipeline must be a short slug.', {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'pipeline',
+      });
+    }
+    slug = parsed.data;
+  }
+  let name: string | null = null;
+  if (fields.name !== undefined) {
+    const parsed = PipelineNameSchema.safeParse(fields.name);
+    if (!parsed.success) {
+      return apiErrorResponse(400, 'name must be 1-60 characters of plain text.', {
+        route,
+        code: ERROR_CODES.VALIDATION_FAILED,
+        field: 'name',
+      });
+    }
+    name = parsed.data;
+  }
+  if (fields.isDefault !== undefined && typeof fields.isDefault !== 'boolean') {
+    return apiErrorResponse(400, 'isDefault must be true or false.', {
+      route,
+      code: ERROR_CODES.VALIDATION_FAILED,
+      field: 'isDefault',
+    });
+  }
+  return { slug, name, isDefault: fields.isDefault === undefined ? null : (fields.isDefault as boolean) };
+}
+
+export function pipelineSlugFromQuery(url: string): string | null | undefined {
+  const raw = new URL(url).searchParams.get('pipeline');
+  if (raw === null) return null;
+  const parsed = PipelineSlugSchema.safeParse(raw);
+  return parsed.success ? parsed.data : undefined;
 }

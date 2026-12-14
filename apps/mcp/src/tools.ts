@@ -50,6 +50,8 @@ export {
   UpdateSlotTitleShape,
 };
 import type { PostEngineerClient } from './client.js';
+import type { PublicAccountItem } from './contracts/accounts.js';
+import { accountImageSources, personaImageSources } from './image-sources.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
 import { getErrorMessage, ApiError } from './errors.js';
 import { CreatePersonaSchema } from './persona-create.js';
@@ -75,17 +77,36 @@ export async function handleCreatePersona(
 export async function handleListPersonas(
   client: PostEngineerClient
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(() => client.listPersonas(), 'listing personas');
+  return handleLibraryCall(
+    () => client.listPersonas(),
+    'listing personas',
+    undefined,
+    (listing) => personaImageSources(listing.personas),
+    { baseUrl: client.baseUrl, maxImages: 10 },
+  );
 }
 
 export async function handleListSocialAccounts(
-  client: PostEngineerClient
+  client: PostEngineerClient,
+  options: { provider?: PublicAccountItem['provider'] } = {},
 ): Promise<McpToolResponse> {
-  return handleLibraryCall(async () => {
-    const listing = await client.listSocialAccounts();
-    if (!listing.refreshPending) return listing;
-    return client.listSocialAccounts({ refresh: true }).catch(() => listing);
-  }, 'listing social accounts');
+  return handleLibraryCall(
+    async () => {
+      const listing = await client.listSocialAccounts();
+      const resolved = listing.refreshPending
+        ? await client.listSocialAccounts({ refresh: true }).catch(() => listing)
+        : listing;
+      if (options.provider === undefined) return resolved;
+      return {
+        ...resolved,
+        accounts: resolved.accounts.filter((account) => account.provider === options.provider),
+      };
+    },
+    'listing social accounts',
+    undefined,
+    (listing) => accountImageSources(listing.accounts),
+    { baseUrl: client.baseUrl, maxImages: 20 },
+  );
 }
 
 export async function handleListSchedules(

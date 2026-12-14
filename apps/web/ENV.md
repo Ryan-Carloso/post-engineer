@@ -27,7 +27,6 @@ descriptions live here, not in `.env.example`.
 | `MUSE_CHALLENGE_TOKEN` | Optional. Token the Muse Connector Platform fetches from /.well-known/muse-challenge/<token>. Unset answers 404, which is correct for every deployment that is not being verified. |
 | `OPENAI_APPS_CHALLENGE` | Optional. Token the OpenAI app directory fetches from /.well-known/openai-apps-challenge. Unset answers 404. |
 | `SELF_HOSTED` | Optional. true removes the closed-beta gate and the monthly post limit. pnpm dev:setup sets true. Leave unset on the hosted product. |
-| `NEXT_PUBLIC_PASSWORD_LOGIN` | Optional. true shows email and password login. pnpm dev:setup sets true. Leave unset on the hosted product. |
 | `NEXT_PUBLIC_AUTH_RELAY_URL` | Optional. localhost now returns to itself after Google or GitHub sign-in. If your Supabase project does not allow the localhost callback, set `https://post-engineer.com/auth/callback` to relay through the hosted site, as before. |
 | `SCHEDULER_ENABLED` | Optional. true or false. When unset, the scheduler runs only when NODE_ENV is production. |
 | `LINKEDIN_CLIENT_ID` | Per network: LinkedIn. Required to publish there. |

@@ -5,6 +5,7 @@ import type { PostEngineerClient } from './client.js';
 import { getPersonaPublishingAccounts } from './client-publishing-accounts.js';
 import { MalformedContractResponseError } from './contract-response.js';
 import { handlePersonaDelete } from './persona-delete.js';
+import { personaImageSource } from './image-sources.js';
 import { GetCardShape, RenderPromptShape, handleGetPersonaCard, handleRenderPersonaPrompt } from './persona-card-actions.js';
 import { UpdatePersonaShape, handleUpdatePersona } from './persona-update.js';
 import { PERSONA_REF, personaRefShape, withPersona } from './refs.js';
@@ -12,7 +13,7 @@ import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { CreatePersonaRemoteSchema, CreatePersonaRemoteShape, UpdatePersonaRemoteSchema, UpdatePersonaRemoteShape } from './remote-shapes.js';
 import { DESTRUCTIVE, READ_ONLY, titled } from './tool-annotations.js';
 import { POINTER_IMAGES, POINTER_PERSONA_ACCOUNTS } from './server-instructions.js';
-import { PipelineEdgeSchema, PipelineNodeSchema } from './contracts/persona-pipeline.js';
+import { PipelineEdgeSchema, PipelineNameSchema, PipelineNodeSchema, PipelineSlugSchema } from './contracts/persona-pipeline.js';
 import { readPersonaPipeline, writePersonaPipeline } from './client-persona-pipeline.js';
 import { CreatePersonaSchema, CreatePersonaShape, handleCreatePersona, handleLibraryCall, handleListPersonas } from './tools.js';
 import type { McpToolResponse } from './tools-call.js';
@@ -22,17 +23,30 @@ const DeleteFields = {
   confirmToken: z.string().min(1).optional().describe('Omit it first: the call only previews what would be removed and returns a token. Send that token to delete.'),
 };
 
+const PIPELINE_FIELD = PipelineSlugSchema.optional().describe(
+  'Slug of the persona pipeline. Omit for the persona\'s default pipeline.',
+);
+
 const PERSONAS_SPECS = {
   list: {},
   get: { persona: PERSONA_REF },
   create: CreatePersonaShape,
   update: personaRefShape(UpdatePersonaShape),
   delete: DeleteFields,
-  get_pipeline: { persona: PERSONA_REF },
+  get_pipeline: {
+    persona: PERSONA_REF,
+    pipeline: PIPELINE_FIELD,
+  },
   set_pipeline: {
     persona: PERSONA_REF,
-    nodes: z.array(PipelineNodeSchema).min(1),
-    edges: z.array(PipelineEdgeSchema),
+    pipeline: PIPELINE_FIELD,
+    name: PipelineNameSchema.optional().describe('Name shown for this pipeline.'),
+    isDefault: z.boolean().optional().describe('Make this the pipeline used when no slug is given.'),
+    nodes: z
+      .array(PipelineNodeSchema)
+      .min(1)
+      .describe('Graph nodes. A custom node needs config.label; every config also takes instructions and routine.'),
+    edges: z.array(PipelineEdgeSchema).describe('Graph edges between node ids.'),
   },
 };
 
@@ -43,24 +57,33 @@ function personasOptions(remote: boolean): ActionOptions<typeof PERSONAS_SPECS> 
 function personasDescription(remote: boolean): string {
   const photo = remote ? 'no photo (the web app sets it)' : 'an optional avatarPath (a local photo shown on the persona card, sent by signed upload)';
   return actionDescription(
-    `Manage your personas (a named group of publishing accounts with an optional photo and identity card). list: names and ids. get: one persona with its bound publishing accounts. create: at least one publishing account (accounts) is REQUIRED; ${photo}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media get_card and render_prompt). delete: preview first, then confirm with the token. get_pipeline: the persona's pipeline graph (the default template when none is saved) and how many items are ready or claimed at each node. set_pipeline: replace the graph; a new version is stored and items already in flight keep the version they started on. ${POINTER_PERSONA_ACCOUNTS}`,
+    `Manage your personas (a named group of publishing accounts with an optional photo and identity card). list: names and ids, with the photo of up to ten personas as an image. get: one persona with its bound publishing accounts and photo. create: at least one publishing account (accounts) is REQUIRED; ${photo}. update: only the given fields change (identityCard sets or, with null, removes the identity card; see persona_media get_card and render_prompt). delete: preview first, then confirm with the token. get_pipeline: one pipeline of the persona (pipeline picks it by slug, omitted means the default) plus how many items are ready or claimed at each node, and a queue summary (total ready, total claimed, oldest ready timestamp). set_pipeline: replace that pipeline's graph; pipeline, name and isDefault create or rename it. Node types are ideas, script, generate, review, edit, custom, human_approval and schedule; a custom node needs config.label, and a config also takes label, instructions and routine ({kind:'queue'} or {kind:'daily', at:'HH:MM', count}). A new version is stored and items already in flight keep the version they started on. ${POINTER_PERSONA_ACCOUNTS}`,
     offeredSpecs(PERSONAS_SPECS, personasOptions(remote)),
   );
 }
 
 async function getPersona(client: PostEngineerClient, args: { personaId: string }): Promise<McpToolResponse> {
-  return handleLibraryCall(async () => {
-    const [listing, publishing] = await Promise.all([
-      client.listPersonas(),
-      getPersonaPublishingAccounts(client, args.personaId).catch((error) => {
-        if (error instanceof MalformedContractResponseError) return undefined;
-        throw error;
-      }),
-    ]);
-    const persona = listing.personas.find((entry) => entry.id === args.personaId);
-    if (persona === undefined) throw new Error(`No persona with id ${args.personaId}. Call personas with action "list" to see them.`);
-    return { persona, boundAccounts: publishing?.defaults ?? null };
-  }, 'getting persona');
+  return handleLibraryCall(
+    async () => {
+      const [listing, publishing] = await Promise.all([
+        client.listPersonas(),
+        getPersonaPublishingAccounts(client, args.personaId).catch((error) => {
+          if (error instanceof MalformedContractResponseError) return undefined;
+          throw error;
+        }),
+      ]);
+      const persona = listing.personas.find((entry) => entry.id === args.personaId);
+      if (persona === undefined) throw new Error(`No persona with id ${args.personaId}. Call personas with action "list" to see them.`);
+      return { persona, boundAccounts: publishing?.defaults ?? null };
+    },
+    'getting persona',
+    undefined,
+    (result) => {
+      const source = personaImageSource(result.persona);
+      return source === null ? [] : [source];
+    },
+    { baseUrl: client.baseUrl, maxImages: 1 },
+  );
 }
 
 export function registerPersonaTools(server: McpServer, client: PostEngineerClient, session: RecipeSession, remote: boolean): void {
@@ -77,9 +100,17 @@ export function registerPersonaTools(server: McpServer, client: PostEngineerClie
         create: withRecipeNudge(session, 'personas_create', async (args) => handleCreatePersona(client, remote ? CreatePersonaRemoteSchema.parse(args) : CreatePersonaSchema.parse(args))),
         update: (args) => withPersona(client, args, (resolved) => handleUpdatePersona(client, remote ? UpdatePersonaRemoteSchema.parse(resolved) : resolved)),
         delete: (args) => withPersona(client, args, (resolved) => handlePersonaDelete(client, resolved)),
-        get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(() => readPersonaPipeline(client, resolved.personaId), 'reading persona pipeline')),
+        get_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
+          () => readPersonaPipeline(client, resolved.personaId, { pipeline: resolved.pipeline }),
+          'reading persona pipeline',
+        )),
         set_pipeline: (args) => withPersona(client, args, (resolved) => handleLibraryCall(
-          () => writePersonaPipeline(client, resolved.personaId, { nodes: resolved.nodes, edges: resolved.edges }),
+          () => writePersonaPipeline(
+            client,
+            resolved.personaId,
+            { nodes: resolved.nodes, edges: resolved.edges },
+            { pipeline: resolved.pipeline, name: resolved.name, isDefault: resolved.isDefault },
+          ),
           'saving persona pipeline',
         )),
       },
