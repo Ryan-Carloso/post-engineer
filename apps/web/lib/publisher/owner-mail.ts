@@ -231,6 +231,7 @@ export interface PublishFailedMail {
   reason: string;
   persona: string | null;
   failures: PublishFailure[];
+  attempt?: number;
 }
 
 export async function notifyPublishFailed(mail: PublishFailedMail, deps?: OwnerMailDeps): Promise<void> {
@@ -248,7 +249,8 @@ export async function notifyPublishFailed(mail: PublishFailedMail, deps?: OwnerM
     ['Open the post', postLink(mail.slotId, base)],
     ['Reconnect accounts', `${base}/accounts`],
   ]);
-  await send({ userId: mail.userId, dedupKey: `publish:${mail.slotId}`, subject, html, text }, deps);
+  const attemptKey = mail.attempt === undefined ? '' : `:${mail.attempt}`;
+  await send({ userId: mail.userId, dedupKey: `publish:${mail.slotId}${attemptKey}`, subject, html, text }, deps);
 }
 
 export interface PublishPartialMail {
@@ -275,6 +277,56 @@ export async function notifyPublishPartial(mail: PublishPartialMail, deps?: Owne
     ['Reconnect accounts', `${base}/accounts`],
   ]);
   await send({ userId: mail.userId, dedupKey: `publish-partial:${mail.slotId}`, subject, html, text }, deps);
+}
+
+export interface PublishRetryingMail {
+  userId: string | null;
+  slotId: string;
+  title: string;
+  reason: string;
+  persona: string | null;
+  failures: PublishFailure[];
+  retryAt: string;
+}
+
+export async function notifyPublishRetrying(mail: PublishRetryingMail, deps?: OwnerMailDeps): Promise<void> {
+  if (mail.userId === null || mail.slotId === '' || mail.retryAt === '') return;
+  const base = origin(deps);
+  const subject = 'A post failed and will retry on its own';
+  const bits = [clean(mail.title) || 'A scheduled post'];
+  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
+  bits.push(`What happened: ${reasonText(mail.reason, 'The post could not be published.')}`);
+  if (mail.failures.length > 0) {
+    const names = await lookupAccountNames(deps?.supabase ?? createDefaultDb(), mail.userId);
+    bits.push(...failureLines(mail.failures, names));
+  }
+  bits.push(
+    `We will retry automatically in 24 hours, at ${clean(mail.retryAt)}. You do not need to do anything. If it fails again, we will email you again.`,
+  );
+  const { html, text } = render(subject, bits, [['Open the post', postLink(mail.slotId, base)]]);
+  await send({ userId: mail.userId, dedupKey: `publish-retry:${mail.slotId}`, subject, html, text }, deps);
+}
+
+export interface ApprovalWaitingMail {
+  userId: string | null;
+  slotId: string;
+  title: string;
+  persona: string | null;
+  slotAt?: string | null;
+}
+
+export async function notifyApprovalWaiting(mail: ApprovalWaitingMail, deps?: OwnerMailDeps): Promise<void> {
+  if (mail.userId === null || mail.slotId === '') return;
+  const base = origin(deps);
+  const subject = 'A post is waiting for your approval';
+  const bits = [clean(mail.title) || 'A scheduled post'];
+  if (mail.persona !== null && clean(mail.persona) !== '') bits.push(`Persona: ${clean(mail.persona)}`);
+  if (mail.slotAt !== null && mail.slotAt !== undefined && clean(mail.slotAt) !== '') {
+    bits.push(`Scheduled for: ${clean(mail.slotAt)}`);
+  }
+  bits.push('This post will not publish until you approve it.');
+  const { html, text } = render(subject, bits, [['Review and approve', postLink(mail.slotId, base)]]);
+  await send({ userId: mail.userId, dedupKey: `approval:${mail.slotId}`, subject, html, text }, deps);
 }
 
 const THUMBNAIL_MAIL_WINDOW_DAYS = 1;
