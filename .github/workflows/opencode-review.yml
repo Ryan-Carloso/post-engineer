@@ -312,8 +312,11 @@ jobs:
           else
             echo "OPENCODE_GO_API_KEY secret is not set; racing free models only. No OpenCode Go review will be claimed." >&2
           fi
+          date +%s > review-started-at.txt
           diff_bytes=$(wc -c < pr.diff)
-          if [ -n "${OPENCODE_GO_API_KEY:-}" ] && [ "$diff_bytes" -gt 60000 ]; then
+          diff_files=$(wc -l < pr-files.txt)
+          diff_lines=$(grep -cE '^[+-]' pr.diff || true)
+          if [ -n "${OPENCODE_GO_API_KEY:-}" ] && { [ "$diff_bytes" -gt 60000 ] || [ "$diff_files" -gt 15 ] || [ "$diff_lines" -gt 600 ]; }; then
             .github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL" \
               "PR #$PR_NUMBER review" .github/review/review-prompt.md \
               pr.diff pr-context.md .github/review/review-checklist.md
@@ -348,6 +351,25 @@ jobs:
           status=$?
           set -e
           echo "status=$status" >> "$GITHUB_OUTPUT"
+
+      - name: Emit review metrics
+        if: always() && steps.check.outputs.has_key == 'true'
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+        run: |
+          set -euo pipefail
+          model=$(cat attempt-winner.txt 2>/dev/null || true)
+          started=$(cat review-started-at.txt 2>/dev/null || echo 0)
+          failure=""; [ "$REVIEW_OUTCOME" != "success" ] && failure="no_verdict"
+          python3 .github/scripts/review-metrics.py             --pr-number "$PR_NUMBER" --head "$HEAD_SHA" --model "$model"             --started-at "$started" --failure-class "$failure"             > review-metrics-line.json
+          {
+            echo "### Review metrics"
+            echo '```json'
+            cat review-metrics.json
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Scrub secrets from review output
         id: scrub
@@ -412,6 +434,7 @@ jobs:
             attempt-*.stderr.txt
             chunk-*.md
             chunk-*.stderr.txt
+            review-metrics.json
 
       - name: Post review as a new PR comment
         if: steps.check.outputs.has_key == 'true' && steps.review.outcome == 'success'

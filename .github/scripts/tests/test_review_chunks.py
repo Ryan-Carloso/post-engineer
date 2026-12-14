@@ -13,7 +13,7 @@ def file_diff(name, size):
 
 
 def test_split_keeps_every_file_whole_and_balances_bytes():
-    diff = "".join(file_diff(f"f{i}.ts", 1000) for i in range(6))
+    diff = "".join(file_diff(f"f{i}.ts", 20000) for i in range(6))
     parts = chunks.split_diff(diff, target_bytes=2500, max_chunks=4)
     assert 2 <= len(parts) <= 4
     assert "".join(parts) == diff
@@ -27,8 +27,8 @@ def test_split_single_file_larger_than_target_stays_one_chunk():
 
 
 def test_split_respects_max_chunks():
-    diff = "".join(file_diff(f"f{i}.ts", 1000) for i in range(20))
-    parts = chunks.split_diff(diff, target_bytes=1000, max_chunks=4)
+    diff = "".join(file_diff(f"f{i}.ts", 40000) for i in range(20))
+    parts = chunks.split_diff(diff, target_bytes=50000, max_chunks=4)
     assert len(parts) == 4
     assert "".join(parts) == diff
 
@@ -141,3 +141,11 @@ def test_merge_dedupes_identical_findings():
     finding = "### MAJOR: broken\n\nVerdict: REQUEST_CHANGES\n"
     merged = chunks.merge_reviews([finding, finding])
     assert merged.count("### MAJOR: broken") == 1
+
+
+def test_chunk_count_bands_by_lines_and_files():
+    assert chunks.chunk_count(600, 15, 1000) == 1
+    assert chunks.chunk_count(601, 1, 1000) == 2
+    assert chunks.chunk_count(1786, 54, 149718) == 4
+    assert chunks.chunk_count(3600, 90, 1000) == 6
+    assert chunks.chunk_count(100000, 500, 1000) == 10

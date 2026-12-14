@@ -29,6 +29,7 @@ for i in $(seq 0 $((count - 1))); do
   } > "chunk-$i-prompt.md"
   (
     set +e
+    chunk_started=$SECONDS
     XDG_DATA_HOME="$work_root/opencode-chunk-$i/data" \
     XDG_CACHE_HOME="$work_root/opencode-chunk-$i/cache" \
     XDG_STATE_HOME="$work_root/opencode-chunk-$i/state" \
@@ -41,6 +42,7 @@ for i in $(seq 0 $((count - 1))); do
       --title "$title chunk $((i + 1))" \
       "$(cat "chunk-$i-prompt.md")" < /dev/null > "chunk-$i.md" 2> "chunk-$i.stderr.txt"
     echo $? > "chunk-$i.rc"
+    echo $((SECONDS - chunk_started)) > "chunk-$i.seconds"
   ) &
   pids+=($!)
 done

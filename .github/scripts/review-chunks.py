@@ -9,6 +9,20 @@ from pathlib import Path
 VERDICT = re.compile(r"^Verdict: (APPROVE|REQUEST_CHANGES)\s*$", re.M)
 
 
+def chunk_count(changed_lines: int, files: int, diff_bytes: int) -> int:
+    return max(
+        1,
+        min(
+            10,
+            max(
+                math.ceil(changed_lines / 600),
+                math.ceil(files / 15),
+                math.ceil(diff_bytes / 50000),
+            ),
+        ),
+    )
+
+
 def split_diff(text: str, target_bytes: int, max_chunks: int) -> list[str]:
     starts = [m.start() for m in re.finditer(r"^diff --git ", text, re.M)]
     if not starts:
@@ -19,7 +33,13 @@ def split_diff(text: str, target_bytes: int, max_chunks: int) -> list[str]:
         for i, start in enumerate(starts)
     ]
     total = len(text.encode())
-    count = min(max_chunks, max(1, math.ceil(total / target_bytes)), len(files))
+    changed = sum(
+        1
+        for line in text.splitlines()
+        if (line.startswith("+") and not line.startswith("+++"))
+        or (line.startswith("-") and not line.startswith("---"))
+    )
+    count = min(max_chunks, chunk_count(changed, len(files), total), len(files))
     if count == 1:
         return [text]
     goal = total / count
