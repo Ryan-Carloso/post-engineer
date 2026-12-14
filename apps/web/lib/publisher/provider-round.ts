@@ -1,6 +1,3 @@
-import { META_PROVIDERS, RESUMABLE_UPLOAD_PROVIDERS, isSocialProvider } from '@/lib/contracts/providers';
-import { THUMBNAIL_FIELD } from '@/lib/contracts/thumbnail';
-import { appendFirstComment } from '@/lib/first-comment/form-field';
 import { logger } from '@/lib/logger';
 import type { PublishHandlerResponse } from '@/lib/upload/publish-handlers';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
@@ -47,10 +44,11 @@ import type {
   PublishWait,
   SlotMedia,
 } from '@/lib/publisher/publish-accounts';
-import { parsePendingRemote, PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import { PUBLISH_PROCESSING_CODE } from '@/lib/upload/remote-work';
+import { accountIdsFor, addOutcomeWarning, buildForm, processingRemote } from '@/lib/publisher/provider-round-form';
+export { providerOrder, URL_INGEST_PROVIDERS } from '@/lib/publisher/provider-round-form';
 import type { PendingUpload } from '@/lib/upload/resumable/hop';
 
-export const URL_INGEST_PROVIDERS: ReadonlySet<string> = new Set(META_PROVIDERS);
 
 
 interface StartAttemptsInput {
@@ -199,50 +197,6 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
   if (prior.dayRetryUsed === true) outcome.dayRetryUsed = true;
-}
-
-export function providerOrder(providers: string[], budgeted: boolean): string[] {
-  if (!budgeted) return providers;
-  const long = (provider: string): boolean => (RESUMABLE_UPLOAD_PROVIDERS as readonly string[]).includes(provider);
-  return [...providers.filter((p) => !long(p)), ...providers.filter(long)];
-}
-
-function accountIdsFor(provider: string, slot: PublishSlot): string[] {
-  const ids = isSocialProvider(provider) ? slot.schedule.accountIds[provider] : [];
-  return ids.length > 0 ? ids : [''];
-}
-
-function buildForm(plan: ProviderPlan, media: SlotMedia, firstComment: string | null, thumbnail: SlotMedia | null): FormData {
-  const form = new FormData();
-  for (const [name, value] of plan.fields) form.append(name, value);
-  appendFirstComment(form, plan.provider, firstComment);
-  if (URL_INGEST_PROVIDERS.has(plan.provider) && media.storageRef !== undefined) {
-    form.append('storedMediaPath', media.storageRef.path);
-    form.append('storedMediaBucket', media.storageRef.bucket);
-    form.append('storedMediaKind', media.contentType.startsWith('video/') ? 'video' : 'image');
-  } else {
-    if (media.bytes === null) {
-      throw new Error(`media bytes are required to publish to ${plan.provider}`);
-    }
-    const fileField = plan.provider === 'instagram' ? 'file' : 'video';
-    form.append(fileField, new File([media.bytes], media.name, { type: media.contentType }));
-  }
-  if (plan.provider === 'youtube' && thumbnail !== null) {
-    if (thumbnail.bytes === null) {
-      throw new Error('thumbnail bytes are required to publish to youtube');
-    }
-    form.append(THUMBNAIL_FIELD, new File([thumbnail.bytes], thumbnail.name, { type: thumbnail.contentType }));
-  }
-  return form;
-}
-
-function processingRemote(source: Record<string, unknown>): ReturnType<typeof parsePendingRemote> {
-  return source.errorCode === PUBLISH_PROCESSING_CODE ? parsePendingRemote(source.pendingRemote) : null;
-}
-
-function addOutcomeWarning(outcome: AccountOutcome, code: string): void {
-  const warnings = outcome.warnings === undefined ? [] : outcome.warnings;
-  if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
 }
 
 interface PendingQuery {
