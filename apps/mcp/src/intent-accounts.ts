@@ -29,7 +29,7 @@ const ACCOUNTS_WRITE_SPECS = {
 };
 
 const AccountsReadDescription = actionDescription(
-  'Your connected social accounts, read-only. list: every account with the ids and names to publish with. get_persona_publishing: the accounts a persona publishes to by default. list_boards: the boards of a Pinterest account. To connect (which never takes a credential here), disconnect or rebind the accounts a persona publishes to, use accounts_write.',
+  'Your connected social accounts, read-only. list: every account with the ids and names to publish with. get_persona_publishing: the accounts a persona publishes to by default. list_boards: the boards of a Pinterest account. To connect (it never takes a credential here), disconnect or rebind publishing accounts, use accounts_write.',
   ACCOUNTS_READ_SPECS,
 );
 
