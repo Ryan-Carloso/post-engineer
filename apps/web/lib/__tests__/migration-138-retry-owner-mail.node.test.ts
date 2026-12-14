@@ -22,6 +22,10 @@ describe('138 retry clears owner mail claims SQL', () => {
     expect(body).toContain("dedup_key = 'publish-partial:' || p_slot_id::text");
   });
 
+  it('strips the stale day-retry marker from preserved published outcomes', () => {
+    expect(body).toContain("jsonb_agg(o - 'dayRetryUsed')");
+  });
+
   it('clears claims only after the slot is reopened, before answering ok', () => {
     const reopened = body.indexOf('where id = p_slot_id;');
     const cleared = body.indexOf('delete from public.owner_alert_notices');

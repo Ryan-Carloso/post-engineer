@@ -73,7 +73,7 @@ begin
       media_claimed_at = null,
       media_expires_at = null,
       publish_outcomes = (
-        select coalesce(jsonb_agg(o), '[]'::jsonb)
+        select coalesce(jsonb_agg(o - 'dayRetryUsed'), '[]'::jsonb)
         from jsonb_array_elements(v_outcomes) o
         where o ->> 'status' = 'published'
       )

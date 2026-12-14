@@ -391,7 +391,7 @@ async function publishResolvedSlot(
   const { store, clock } = deps;
   const thumbnail = await resolveSlotThumbnail(store, slot);
 
-  const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true);
+  const dayRetryUsed = slot.outcomes.some((outcome) => outcome.dayRetryUsed === true && outcome.status !== 'published');
   const syncDispatch = deps.syncDispatch;
   const result = await publishSlotAccounts({
     slot,
