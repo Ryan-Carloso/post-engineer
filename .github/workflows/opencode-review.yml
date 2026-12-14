@@ -144,6 +144,7 @@ jobs:
                   "OPENCODE_GO_API_KEY",
               ),
           }
+          model_options = {"opencode-go": {"reasoningEffort": "high"}}
           for provider, models in groups.items():
               if provider not in endpoints:
                   print(f"skipping unconfigured provider {provider}")
@@ -160,6 +161,9 @@ jobs:
                   },
                   "models": {model: {"name": model} for model in sorted(models)},
               }
+              if provider in model_options:
+                  for entry in providers[provider]["models"].values():
+                      entry["options"] = model_options[provider]
           for provider in providers.values():
               base_url = provider["options"]["baseURL"]
               if base_url == "https://opencode.ai/zen/go/v1":
