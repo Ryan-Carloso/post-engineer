@@ -43,7 +43,7 @@ interface PipelineFlowData extends Record<string, unknown> {
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
 const ROUND_BUTTON =
-  'nodrag nopan absolute grid size-6 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/90 text-[#a8b6dc] shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-colors';
+  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/90 text-[#a8b6dc] shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-colors';
 
 function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
   return (

@@ -18,8 +18,8 @@ describe('adding and removing pipeline steps', () => {
     const graph = defaultPersonaPipelineGraph();
     const next = insertPipelineNode(graph, 'script', 'Script', 'ideas');
     expect(links(next)).toEqual(expect.arrayContaining(['ideas>script', 'script>approve-idea']));
-    expect(next.nodes.at(-1)?.position).toEqual({ x: 280, y: 40 });
-    expect(next.nodes.find((node) => node.id === 'approve-idea')?.position).toEqual({ x: 560, y: 40 });
+    expect(next.nodes.at(-1)?.position).toEqual({ x: 340, y: 40 });
+    expect(next.nodes.find((node) => node.id === 'approve-idea')?.position).toEqual({ x: 680, y: 40 });
     expect(parsePersonaPipelineGraph(next).ok).toBe(true);
   });
 

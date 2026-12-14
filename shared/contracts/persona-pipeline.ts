@@ -368,11 +368,11 @@ function forward(source: string, target: string): PipelineEdge {
 export function defaultPersonaPipelineGraph(): PersonaPipelineGraph {
   const nodes = [
     node('ideas', 'ideas', 0, 40, 'Ideator'),
-    node('approve-idea', 'human_approval', 280, 40, 'Human'),
-    node('generate', 'generate', 560, 40, 'Generator'),
-    node('edit', 'edit', 40, 220, 'Editor', { captions: true }),
-    node('approve-cut', 'human_approval', 320, 220, 'Human', { rejectTargetId: 'edit', maxLoops: PIPELINE_DEFAULT_MAX_LOOPS }),
-    node('schedule', 'schedule', 600, 220, 'Publisher'),
+    node('approve-idea', 'human_approval', 340, 40, 'Human'),
+    node('generate', 'generate', 680, 40, 'Generator'),
+    node('edit', 'edit', 680, 260, 'Editor', { captions: true }),
+    node('approve-cut', 'human_approval', 340, 260, 'Human', { rejectTargetId: 'edit', maxLoops: PIPELINE_DEFAULT_MAX_LOOPS }),
+    node('schedule', 'schedule', 0, 260, 'Publisher'),
   ];
   const edges = [
     forward('ideas', 'approve-idea'),

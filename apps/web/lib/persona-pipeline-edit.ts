@@ -7,7 +7,7 @@ import {
 } from '@/lib/contracts/persona-pipeline';
 
 const COORDINATE_LIMIT = 20000;
-const COLUMN_WIDTH = 280;
+const COLUMN_WIDTH = 340;
 
 function insideCanvas({ x, y }: PipelineNode['position']): PipelineNode['position'] {
   const clamp = (value: number) => Math.min(COORDINATE_LIMIT, Math.max(-COORDINATE_LIMIT, value));
