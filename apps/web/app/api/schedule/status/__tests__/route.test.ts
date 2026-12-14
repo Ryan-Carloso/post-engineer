@@ -70,21 +70,9 @@ function mockPostsClient(upcoming: unknown[], recent: unknown[], queue: unknown[
     order: vi.fn().mockReturnThis(),
     limit: vi.fn(async (value?: number) => {
       const call = limitCalls++;
-      return {
-        data:
-          call === 0
-            ? upcoming
-            : call === 1
-              ? awaiting.slice(0, value ?? awaiting.length)
-              : call === 2
-                ? recent
-                : call === 3
-                  ? publishing
-                  : call === 4
-                    ? (any ?? (upcoming.length > 0 || recent.length > 0 || awaiting.length > 0 ? [{ id: 'any-1' }] : []))
-                    : [],
-        error: null,
-      };
+      const anyRows = any ?? (upcoming.length > 0 || recent.length > 0 || awaiting.length > 0 ? [{ id: 'any-1' }] : []);
+      const byCall = [upcoming, awaiting.slice(0, value ?? awaiting.length), recent, publishing, anyRows];
+      return { data: byCall[call] ?? [], error: null };
     }),
     then: (resolve: (value: unknown) => void) =>
       resolve({ data: queue, error: null, count: awaitingCount ?? awaiting.length }),

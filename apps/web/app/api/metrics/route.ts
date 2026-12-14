@@ -26,8 +26,8 @@ import { liveCountsFor } from '@/lib/metrics/live-counts-store';
 import type { MetricsQuery } from '@/lib/metrics/metrics-query';
 
 interface MetricsFilterable<TSelf> {
-  eq(column: string, value: string): TSelf;
-  is(column: string, value: null): TSelf;
+  eq(column: string, filterValue: string): TSelf;
+  is(column: string, filterValue: null): TSelf;
   or(filters: string): TSelf;
 }
 
