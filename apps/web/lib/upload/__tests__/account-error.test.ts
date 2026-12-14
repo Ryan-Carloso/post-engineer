@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, ThreadsError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, RumbleError, ThreadsError, ValidationError } from '@/lib/errors';
 import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
@@ -25,6 +25,15 @@ describe('classifyUploadAccountError', () => {
   it('maps a dead 3Speak posting key to token_expired', () => {
     expect(classifyUploadAccountError(new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.')).errorCode).toBe('token_expired');
     expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');
+  });
+
+  it('maps local validation to content_rejected and a dead Rumble token to token_expired', () => {
+    expect(classifyUploadAccountError(new ValidationError('No video file was sent')).errorCode).toBe('content_rejected');
+    expect(classifyUploadAccountError(new ValidationError('FILE_TOO_LARGE')).errorCode).toBe('content_rejected');
+    expect(
+      classifyUploadAccountError(new RumbleError('invalid_token', 'RUMBLE_PUBLISH_FAILED: invalid access token', 200)).errorCode,
+    ).toBe('token_expired');
+    expect(classifyUploadAccountError(new RumbleError('upload_failed', 'Rumble upload failed', 503)).errorCode).toBe('transient');
   });
 
   it('maps a removed account and auth errors to user codes', () => {

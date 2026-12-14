@@ -1,6 +1,6 @@
 import { BlueskyError } from '@/lib/bluesky';
 import { ThreespeakError } from '@/lib/threespeak';
-import { AccountNotFoundError, AuthError } from '@/lib/errors';
+import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
 import { classifyProviderError } from './provider-error-class';
@@ -59,7 +59,9 @@ function codeForError(error: unknown, message: string): UploadAccountErrorCode {
     if (error.code === 'invalid_credentials') return 'token_expired';
     if (error.code === 'rate_limited') return 'upload_limit';
   }
+  if (error instanceof ValidationError) return 'content_rejected';
   if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
+  if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';
   return classifyProviderError({
     message,

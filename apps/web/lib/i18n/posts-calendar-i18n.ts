@@ -76,6 +76,8 @@ export const postsCalendarStrings = {
         '{provider} não publicou porque o e-mail desta conta não está verificado. Isto é um problema da sua conta. Só você pode resolver: verifique o e-mail no {provider}.',
       userNoticeReconnect:
         '{provider} não publicou porque esta conta precisa de ser reconectada. Isto é um problema da sua conta. Só você pode resolver: reconecte o {provider}.',
+      userNoticeUnknown:
+        'O {provider} pode já ter publicado este vídeo, mas o registro da publicação se perdeu. Confira no {provider} antes de publicar de novo: esta publicação não vai tentar sozinha outra vez.',
       loadErrorCalendar: 'Não foi possível carregar o calendário de publicações.',
       loadErrorSupporting: 'Não foi possível carregar as informações das publicações.',
       loadErrorAccounts: 'Não foi possível carregar os nomes das contas.',
@@ -174,6 +176,8 @@ export const postsCalendarStrings = {
         '{provider} did not publish because the email on this account is not verified. This is a problem with your account. Only you can fix it: verify the email on {provider}.',
       userNoticeReconnect:
         '{provider} did not publish because the account needs to be reconnected. This is a problem with your account. Only you can fix it: reconnect {provider}.',
+      userNoticeUnknown:
+        '{provider} may already have published this video, but the publish record was lost. Check {provider} before posting it again: this slot will not retry on its own.',
       loadErrorCalendar: 'Could not load the posts calendar.',
       loadErrorSupporting: 'Could not load the post details.',
       loadErrorAccounts: 'Could not load the account labels.',

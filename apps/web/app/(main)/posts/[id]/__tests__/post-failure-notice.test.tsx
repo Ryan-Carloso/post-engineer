@@ -263,6 +263,25 @@ describe('PostFailureNotice', () => {
     expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimitDone:{"provider":"YouTube"}');
   });
 
+  it('localizes a publish_unknown account notice instead of showing the raw English sentence', () => {
+    const raw = 'Fanvue may already have published this video, but the publish record was lost.';
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="failed"
+        error={null}
+        retry="available"
+        userNotices={[{ provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', notice: raw, requiresUser: true }]}
+        providerFailures={[
+          { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice: raw },
+        ]}
+      />,
+    );
+
+    expect(screen.getByText('posts.userNoticeUnknown:{"provider":"Fanvue"}')).toBeInTheDocument();
+    expect(screen.queryByText(raw)).toBeNull();
+  });
+
   it('translates every classified failure code and never leaks the raw English notice', () => {
     const cases: Array<[string, string]> = [
       ['content_rejected', 'posts.failureContentRejected:{"provider":"YouTube"}'],
