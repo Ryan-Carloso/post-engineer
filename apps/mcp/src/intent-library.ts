@@ -85,7 +85,7 @@ export function registerLibraryTools(server: McpServer, client: PostEngineerClie
 
   server.tool(
     'posts',
-    actionDescription(`Your published and scheduled posts. list: the recent posts with their status and links. get: one post by slot id, with its publish results. ${POINTER_POSTS_SCHEDULES}`, POSTS_SPECS),
+    actionDescription(`Your published and scheduled posts. list: the recent posts with their status and links. get: one post by slot id, with its publish results and its media or thumbnail as an image. ${POINTER_POSTS_SCHEDULES}`, POSTS_SPECS),
     actionShape(POSTS_SPECS),
     titled(READ_ONLY, 'List and manage posts'),
     byAction(

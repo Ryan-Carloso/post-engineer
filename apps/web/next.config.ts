@@ -64,7 +64,7 @@ const nextConfig: NextConfig = {
     COMMIT: process.env.COMMIT?.trim() ?? '',
     BUILT_AT: readBuiltAt(),
   },
-  serverExternalPackages: ['googleapis', 'google-auth-library', ...SERVER_ONLY_PACKAGES],
+  serverExternalPackages: ['googleapis', 'google-auth-library', 'sharp', ...SERVER_ONLY_PACKAGES],
   webpack: (config, { nextRuntime }) => {
     if (nextRuntime !== 'nodejs') config.resolve.alias = emptyServerOnlyPackages(config.resolve.alias);
     return config;
