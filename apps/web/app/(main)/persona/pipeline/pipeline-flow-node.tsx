@@ -87,7 +87,7 @@ function GatePill({ label }: { label: string }) {
   return (
     <span
       className={cn(
-        'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide',
+        'shrink-0 rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold',
         'border border-[rgba(234,179,8,0.3)] bg-[rgba(234,179,8,0.1)] text-[#f5d489]',
       )}
     >
