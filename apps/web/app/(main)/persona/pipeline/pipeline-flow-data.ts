@@ -12,6 +12,7 @@ const GATE_LINE_LIMIT = 3;
 
 interface FlowBuildContext {
   graph: PersonaPipelineGraph;
+  personaId: string;
   counts: Record<string, { ready: number; claimed: number }>;
   gateItems: readonly PipelineGateItem[];
   selectedId: string | null;
@@ -71,7 +72,7 @@ function firstLine(text: string): string | undefined {
 function parkedLines(nodeId: string, context: FlowBuildContext): PipelineGateLine[] | undefined {
   const lines: PipelineGateLine[] = [];
   for (const item of context.gateItems) {
-    if (item.nodeId !== nodeId) continue;
+    if (item.personaId !== context.personaId || item.nodeId !== nodeId) continue;
     if (lines.length >= GATE_LINE_LIMIT) break;
     const text = gatePayloadView(item.output).text;
     if (text === null) continue;

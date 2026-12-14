@@ -156,6 +156,7 @@ function PipelineForm({
   const gateItems = gate.data === undefined ? EMPTY_GATE_ITEMS : gate.data;
   const flowNodes = buildPipelineFlowNodes({
     graph,
+    personaId,
     counts,
     gateItems,
     selectedId,

@@ -79,6 +79,7 @@ function flowNodes(
 ) {
   return buildPipelineFlowNodes({
     graph: defaultPersonaPipelineGraph(),
+    personaId: '22222222-2222-4222-8222-222222222222',
     counts,
     gateItems,
     selectedId: null,
@@ -194,6 +195,7 @@ interface FlowOverrides {
 function nodesIn(graph: PersonaPipelineGraph, overrides: FlowOverrides = {}) {
   return buildPipelineFlowNodes({
     graph,
+    personaId: '22222222-2222-4222-8222-222222222222',
     counts: overrides.counts ?? {},
     gateItems: overrides.gateItems ?? [],
     selectedId: overrides.selectedId ?? null,
@@ -411,6 +413,23 @@ describe('parked gate lines', () => {
     const gate = dataOf(flowNodes({}, items), 'approve-cut');
     expect(gate.gateLines).toEqual([
       { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'com espaços', mark: 'check' },
+    ]);
+    expect(gate.gateSummary).toBe('1 aprovadas');
+  });
+
+  it('ignores items parked on another persona at the same gate id', () => {
+    const items = [
+      gateItem({ id: 'aaaaaaaa-0001-4111-8111-111111111111', output: { text: 'desta persona' } }),
+      gateItem({
+        id: 'aaaaaaaa-0002-4111-8111-111111111111',
+        personaId: '99999999-9999-4999-8999-999999999999',
+        output: { text: 'de outra persona' },
+        rejectComments: [{ comment: 'não' }],
+      }),
+    ];
+    const gate = dataOf(flowNodes({}, items), 'approve-cut');
+    expect(gate.gateLines).toEqual([
+      { key: 'aaaaaaaa-0001-4111-8111-111111111111', text: 'desta persona', mark: 'check' },
     ]);
     expect(gate.gateSummary).toBe('1 aprovadas');
   });

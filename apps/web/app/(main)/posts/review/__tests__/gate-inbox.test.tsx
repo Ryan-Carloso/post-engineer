@@ -174,6 +174,54 @@ describe('GateInbox', () => {
     expect(screen.queryByTestId('gate-reject')).not.toBeInTheDocument();
   });
 
+  it('clears the feedback when the same item parks at the next gate', async () => {
+    let decided = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/pipeline/decide')) {
+        decided = true;
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      const item = decided ? gateItem({ nodeId: 'approve-cut', nodeLabel: 'Final gate' }) : gateItem();
+      return new Response(JSON.stringify({ success: true, items: [item] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <GateInbox personaNameById={new Map([[PERSONA, 'Persona One']])} personaFallback="Persona" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('gate-approve'));
+
+    expect(await screen.findByTestId('gate-node')).toHaveTextContent('Final gate');
+    expect(await screen.findByTestId('gate-approve')).toBeInTheDocument();
+    expect(screen.queryByTestId('gate-decision-status')).not.toBeInTheDocument();
+  });
+
+  it('clears the feedback when the item comes back to the gate on another loop', async () => {
+    let decided = false;
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).includes('/api/pipeline/decide')) {
+        decided = true;
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      const item = decided ? gateItem({ loopCount: 1 }) : gateItem();
+      return new Response(JSON.stringify({ success: true, items: [item] }), { status: 200 });
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <GateInbox personaNameById={new Map([[PERSONA, 'Persona One']])} personaFallback="Persona" />
+      </QueryClientProvider>,
+    );
+    fireEvent.click(await screen.findByTestId('gate-approve'));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    expect(await screen.findByTestId('gate-approve')).toBeInTheDocument();
+    expect(screen.queryByTestId('gate-decision-status')).not.toBeInTheDocument();
+  });
+
   it('asks the API before it decides', async () => {
     const fetchMock = renderInbox([gateItem()]);
     fireEvent.click(await screen.findByTestId('gate-approve'));

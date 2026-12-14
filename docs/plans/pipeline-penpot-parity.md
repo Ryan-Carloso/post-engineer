@@ -30,7 +30,7 @@ Lido pelo MCP do Executor (`tools.penpot.getFile` / `getPage`), não pelo browse
 | Fila por passo | contada a partir dos itens do gate já carregados; nenhuma rota nova |
 | Tema | o stage é escuro por desenho (como o Penpot), independente do tema do site |
 | Config do nó | passa a drawer flutuante sobre o canvas, mantendo testids e campos |
-| Cores por passo | mapa novo `PIPELINE_NODE_ACCENT`; `PIPELINE_NODE_STRIPE` continua para não quebrar contrato |
+| Cores por passo | mapas novos `PIPELINE_NODE_TINT` e `PIPELINE_NODE_HEX`; `PIPELINE_NODE_STRIPE` passou para as cores do Penpot |
 
 ## Tokens extraídos do Penpot
 
@@ -41,7 +41,7 @@ Lido pelo MCP do Executor (`tools.penpot.getFile` / `getPage`), não pelo browse
 
 ## Entregas
 
-1. **Stage** — canvas escuro com estrelas e grelha, cabeçalho flutuante, paleta, legenda, zoom e pill de aprovações.
+1. **Stage** — canvas escuro com estrelas e grelha, cabeçalho flutuante com menu de adicionar passo, legenda e zoom (sem paleta nem pill de aprovações).
 2. **Nós e gates** — cartões escuros com rotina/dono/contagem; gate âmbar com `aprovar`/`aprovar · agendar`; revisão continua tracejada com `externo`.
 3. **Arestas** — curvas com pill de fluxo (`flui →` / `N entram`) e rejeição tracejada vermelha com o limite de voltas.
 4. **Fullscreen** — `pipeline-fullscreen-toggle`, `data-fullscreen`, body sem scroll, `Esc` sai; sidebar e tabs continuam no modo normal.
@@ -51,7 +51,7 @@ Lido pelo MCP do Executor (`tools.penpot.getFile` / `getPage`), não pelo browse
 
 ## Testes
 
-- Unitários (RTL): fullscreen/`Esc`, paleta adiciona passo, gate com pill, pill de aresta com contagem, grelha, fila do gate e estados de decisão.
+- Unitários (RTL): fullscreen/`Esc`, menu do cabeçalho adiciona passo, gate com pill, pill de aresta com contagem, grelha, fila do gate e estados de decisão; sem paleta nem pill de aprovações.
 - Cypress `persona-pipeline.cy.ts` continua a correr: testids e textos existentes preservados.
 - `pnpm exec vitest run`, `tsc --noEmit` e `eslint` em `apps/web`.
 

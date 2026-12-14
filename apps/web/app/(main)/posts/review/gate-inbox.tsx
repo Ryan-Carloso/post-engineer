@@ -19,6 +19,16 @@ function nodeNames(items: PipelineGateItem[]): string[] {
   return [...names];
 }
 
+function feedbackFor(
+  feedbackByItem: Partial<Record<string, GateDecisionFeedback>>,
+  item: PipelineGateItem,
+): GateDecisionFeedback | null {
+  const feedback = feedbackByItem[item.id];
+  if (feedback === undefined) return null;
+  if (feedback.nodeId !== item.nodeId || feedback.loopCount !== item.loopCount) return null;
+  return feedback;
+}
+
 function GateItems({
   items,
   personaNameById,
@@ -50,7 +60,7 @@ function GateItems({
           key={item.id}
           item={item}
           personaName={personaNameById.get(item.personaId) ?? personaFallback}
-          feedback={feedbackByItem[item.id] ?? null}
+          feedback={feedbackFor(feedbackByItem, item)}
           onDecide={onDecide}
           busy={busy}
         />
@@ -134,17 +144,23 @@ export function GateInbox({
   const decision = usePipelineGateDecision();
   const [feedbackByItem, setFeedbackByItem] = useState<Partial<Record<string, GateDecisionFeedback>>>({});
   const busy = decision.isPending;
+  const items = gate.data;
   const onDecide = (input: GateDecisionInput) => {
+    const loopCount = items?.find((entry) => entry.id === input.itemId)?.loopCount ?? 0;
     decision.mutate(input, {
       onSuccess: () => {
         setFeedbackByItem((current) => ({
           ...current,
-          [input.itemId]: { decision: input.decision, comment: input.comment ?? null },
+          [input.itemId]: {
+            decision: input.decision,
+            comment: input.comment ?? null,
+            nodeId: input.nodeId,
+            loopCount,
+          },
         }));
       },
     });
   };
-  const items = gate.data;
   const names = items === undefined ? [] : nodeNames(items);
 
   return (

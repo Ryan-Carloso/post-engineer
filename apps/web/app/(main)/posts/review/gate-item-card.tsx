@@ -10,6 +10,8 @@ import { gatePayloadView, type GateDecisionInput } from '@/lib/pipeline-gate';
 export interface GateDecisionFeedback {
   decision: 'approve' | 'reject';
   comment: string | null;
+  nodeId: string;
+  loopCount: number;
 }
 
 function GateWaiting({ item }: { item: PipelineGateItem }) {
