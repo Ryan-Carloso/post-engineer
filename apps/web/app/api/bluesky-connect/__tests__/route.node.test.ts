@@ -141,7 +141,7 @@ describe('POST /api/bluesky-connect', () => {
     });
   });
 
-  it('still connects without profile metadata when the profile read fails, and reports it', async () => {
+  it('still connects without profile metadata when the profile read fails, reporting telemetry only with no connect-failed mail', async () => {
     const { upserted } = mockSupabase();
     vi.mocked(loginToBluesky).mockResolvedValueOnce({ did: 'did:plc:me', handle: 'eu.bsky.social' });
     const failure = new Error('BLUESKY_PROFILE_FAILED: status 502');

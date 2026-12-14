@@ -25,7 +25,7 @@ async function readBlueskyProfileMetadata(did: string): Promise<Record<string, u
     logger.warn('[bluesky-connect] profile read failed, connecting without it', {
       error: error instanceof Error ? error.message : String(error),
     });
-    reportProfileFetchFailed('bluesky', 'connect', error);
+    await reportProfileFetchFailed('bluesky', 'connect', error);
     return {};
   }
 }
