@@ -160,7 +160,7 @@ function PersonaKitHeader({
         <span aria-hidden="true">←</span>
         {t('personaKit.back')}
       </Link>
-      <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
+      <header className={step === 'pipeline' ? '' : 'overflow-hidden rounded-2xl border border-line bg-card shadow-sm'}>
         {step === 'pipeline' ? null : (
           <div
             aria-hidden="true"

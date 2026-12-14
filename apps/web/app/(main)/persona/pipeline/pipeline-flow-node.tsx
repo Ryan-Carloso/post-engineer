@@ -119,9 +119,7 @@ function GateHeader({ data }: { data: PipelineFlowData }) {
   return (
     <div className="px-4 pt-3">
       <div className="flex items-start gap-2">
-        <span className="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full border border-[#a98427] bg-[#2a1f05] text-[#fbbf24]">
-          <Check className="size-3.5" aria-hidden />
-        </span>
+        <span aria-hidden className="mt-[7px] size-2.5 shrink-0 rounded-full bg-[#eab308]" />
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-semibold text-[#fbbf24]">{data.gateLabel ?? data.title}</p>
         </div>
