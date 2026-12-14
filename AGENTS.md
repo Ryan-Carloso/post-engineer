@@ -26,3 +26,7 @@ The CI reviewer is OpenCode only (user decision 2026-12-14: Mistral/Vibe removed
 ## Reviewer gates name their own key
 
 Every step that consumes a reviewer's output gates on that reviewer's own key output (`has_opencode_go_key` for the OpenCode Go primary), never on a shared/fallback gate like `has_key` — even when the shared gate happens to be always-true today. A validator check named for a property must assert every instance of that property (all image exclusions, not just `.png`), and substring guards scope to the step block they name, never the whole workflow file.
+
+## Owner mail and the 24h retry marker
+
+A server misconfiguration (`TOKEN_ENCRYPTION_KEY` missing or malformed) never emails the owner: `classifyAccountBreak` returns null for it and the connect-failed fallback must early-return on `isServerMisconfig` instead of turning that null into a generic connect email — other unclassified connect failures still email. The one-shot 24h day-retry marker (`dayRetryUsed`) must survive outcome replacement: `carryParkedState` copies it onto the fresh outcome, or an interrupted retry round persists outcomes without the marker and a resume schedules a second 24h retry.

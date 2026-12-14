@@ -738,6 +738,26 @@ it('a failure after the 24 hour retry fails for good and mails again', async () 
 });
 
 
+it('an interrupted day-retry round keeps the marker so a resume never schedules a second 24 hour retry', async () => {
+  const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+  const first = build(publish);
+  const prior = {
+    ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2),
+    retryAt: NOW.toISOString(),
+    dayRetryUsed: true,
+  };
+  await publishSlot(first.deps, makeSlot({ attempts: 2, outcomes: [prior], resumed: true }));
+  const persisted = first.store.updates.at(-1)!.publish_outcomes as Array<Record<string, unknown>>;
+  expect(persisted[0]).toMatchObject({ status: 'failed', code: 'retries_exhausted', dayRetryUsed: true });
+
+  const second = build(publish);
+  const resumedOutcomes = JSON.parse(JSON.stringify(persisted)) as never;
+  await publishSlot(second.deps, makeSlot({ attempts: 3, outcomes: resumedOutcomes, resumed: true }));
+  expect(second.store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
+  expect(second.deps.mailRetrying).not.toHaveBeenCalled();
+  expect(second.deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ slotId: SLOT_ID }));
+});
+
 describe('failSlotPermanently', () => {
   it('emits the failed event, scrubs the stored reason and mails the owner', async () => {
     const { deps, store, events } = build(vi.fn<PublishFn>());

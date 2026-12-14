@@ -4,6 +4,7 @@ vi.mock('@/lib/storage/r2-objects', async () => (await import('@/test/r2-objects
 import { NextResponse } from 'next/server';
 
 vi.mock('@/lib/access', () => ({ assertAccessActive: vi.fn(async () => null) }));
+vi.mock('@/lib/publisher/owner-mail', () => ({ mailApprovalWaiting: vi.fn(async () => undefined) }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -96,6 +97,7 @@ import { putR2Object } from '@/lib/storage/r2-objects';
 import type { SocialProvider } from '@/lib/providers/registry';
 import { deterministicUuid } from '@/lib/idempotency';
 import { assertAccessActive } from '@/lib/access';
+import { mailApprovalWaiting } from '@/lib/publisher/owner-mail';
 
 const USER_ID = 'user-uuid-1';
 const UPLOAD_ID = '22222222-2222-4222-8222-222222222222';
@@ -1120,6 +1122,11 @@ describe('POST /api/media/publish-existing', () => {
     expect(body.slots[0].status).toBe('awaiting_approval');
     const slot = client.__insertedSlots[0] as Record<string, unknown>;
     expect(slot.status).toBe('awaiting_approval');
+    expect(mailApprovalWaiting).toHaveBeenCalledWith(
+      USER_ID,
+      expect.objectContaining({ id: 'slot-1', slot_at: publishAt }),
+      'Held video',
+    );
   });
 
   it('creates an awaiting_approval holding slot for an approval-key ASAP upload instead of publishing inline', async () => {

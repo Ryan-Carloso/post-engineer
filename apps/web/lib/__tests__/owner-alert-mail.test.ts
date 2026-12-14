@@ -263,6 +263,15 @@ describe('notifyConnectFailed', () => {
     expect(harness.sent[0]?.html).toContain('accept every permission');
   });
 
+  it('does not email a server key misconfiguration on connect', async () => {
+    const harness = db();
+    await notifyConnectFailed(
+      { userId: USER_ID, provider: 'youtube', error: new Error('TOKEN_ENCRYPTION_KEY is not defined') },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(0);
+  });
+
   it('emails a generic connect failure the classifier does not know', async () => {
     const harness = db();
     await notifyConnectFailed(

@@ -65,6 +65,10 @@ function errorText(error: unknown): string {
   return '';
 }
 
+export function isServerMisconfig(error: unknown): boolean {
+  return KEY_MISCONFIG.test(errorText(error));
+}
+
 export function classifyAccountBreak(error: unknown): AccountBreakClass | null {
   const message = errorText(error);
   if (KEY_MISCONFIG.test(message)) return null;

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { PROVIDER_LABELS } from '@/lib/account-options';
-import { classifyAccountBreak, type AccountBreakClass } from '@/lib/account-break';
+import { classifyAccountBreak, isServerMisconfig, type AccountBreakClass } from '@/lib/account-break';
 import { logger } from '@/lib/logger';
 import { SITE_URL } from '@/lib/seo';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -221,6 +221,7 @@ export interface ConnectFailedNotice {
 }
 
 export async function notifyConnectFailed(notice: ConnectFailedNotice, deps?: OwnerAlertDeps): Promise<void> {
+  if (isServerMisconfig(notice.error)) return;
   const kind = classifyAccountBreak(notice.error) ?? 'connect_failed';
   await sendAccountAlert(
     {
