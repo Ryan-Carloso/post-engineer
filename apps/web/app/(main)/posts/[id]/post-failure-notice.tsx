@@ -112,12 +112,11 @@ function failureHeadline(
 function failureCopy(
   t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
-  status: string,
 ): string {
   const provider = providerLabel(failure.provider);
   if (failure.code === 'published_late') return t('posts.publishedLate', { provider });
   if (failure.code === 'upload_limit') {
-    const finished = status === 'failed' || status === 'expired' || status === 'published';
+    const finished = failure.status !== 'retrying';
     return t(finished ? 'posts.failureUploadLimitDone' : 'posts.failureUploadLimit', { provider });
   }
   if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
@@ -179,7 +178,7 @@ export function PostFailureNotice({
           role="status"
           data-testid="published-late"
         >
-          {failureCopy(t, failure, status)}
+          {failureCopy(t, failure)}
         </p>
       ))}
       {failures.map((failure) => (
@@ -189,7 +188,7 @@ export function PostFailureNotice({
           role="alert"
           data-testid="provider-failure"
         >
-          {failureCopy(t, failure, status)}
+          {failureCopy(t, failure)}
         </p>
       ))}
       {(failed || expired || partial) && (

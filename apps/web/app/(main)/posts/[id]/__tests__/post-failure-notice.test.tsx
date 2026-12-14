@@ -84,6 +84,7 @@ describe('PostFailureNotice', () => {
             provider: 'youtube',
             accountId: 'c1',
             code: 'upload_limit',
+            status: 'failed',
             requiresUser: false,
             notice: 'YouTube did not publish because the account hit an upload or rate limit.',
           },
@@ -225,7 +226,7 @@ describe('PostFailureNotice', () => {
         error={null}
         retry={null}
         providerFailures={[
-          { provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false, notice: 'raw english' },
+          { provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'retrying', requiresUser: false, notice: 'raw english' },
         ]}
       />,
     );
@@ -235,8 +236,24 @@ describe('PostFailureNotice', () => {
     expect(document.querySelector('[data-post-failure]')).toBeNull();
   });
 
+  it('uses the finished upload-limit copy when that account exhausted retries while the slot still publishes', () => {
+    render(
+      <PostFailureNotice
+        slotId="slot-1"
+        status="publishing"
+        error={null}
+        retry={null}
+        providerFailures={[
+          { provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'failed', requiresUser: false, notice: 'raw' },
+        ]}
+      />,
+    );
+
+    expect(screen.getByTestId('provider-failure')).toHaveTextContent('posts.failureUploadLimitDone:{"provider":"YouTube"}');
+  });
+
   it('uses the finished upload-limit copy for expired and partially published slots', () => {
-    const failure = { provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false, notice: 'raw' };
+    const failure = { provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'failed' as const, requiresUser: false, notice: 'raw' };
     const { rerender } = render(
       <PostFailureNotice slotId="slot-1" status="expired" error={null} retry="media_expired" providerFailures={[failure]} />,
     );
@@ -261,7 +278,7 @@ describe('PostFailureNotice', () => {
           status="failed"
           error={null}
           retry="available"
-          providerFailures={[{ provider: 'youtube', accountId: 'c1', code, requiresUser: true, notice: 'YouTube did not publish.' }]}
+          providerFailures={[{ provider: 'youtube', accountId: 'c1', code, status: 'failed', requiresUser: true, notice: 'YouTube did not publish.' }]}
         />,
       );
       expect(screen.getByTestId('provider-failure')).toHaveTextContent(expected);
@@ -279,9 +296,9 @@ describe('PostFailureNotice', () => {
         retry={null}
         userNotices={[{ provider: 'youtube', accountId: 'c1', code: 'token_expired', notice: 'raw', requiresUser: true }]}
         providerFailures={[
-          { provider: 'youtube', accountId: 'c1', code: 'published_late', requiresUser: false, notice: 'raw late' },
-          { provider: 'youtube', accountId: 'c1', code: 'token_expired', requiresUser: true, notice: 'raw dup' },
-          { provider: 'bluesky', accountId: 'c2', code: 'content_rejected', requiresUser: true, notice: 'raw', detail: 'bluesky detail' },
+          { provider: 'youtube', accountId: 'c1', code: 'published_late', status: 'published', requiresUser: false, notice: 'raw late' },
+          { provider: 'youtube', accountId: 'c1', code: 'token_expired', status: 'failed', requiresUser: true, notice: 'raw dup' },
+          { provider: 'bluesky', accountId: 'c2', code: 'content_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: 'bluesky detail' },
         ]}
       />,
     );
@@ -300,9 +317,9 @@ describe('PostFailureNotice', () => {
         error="slot error"
         retry="available"
         providerFailures={[
-          { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', requiresUser: true, notice: 'raw', detail: 'first detail' },
-          { provider: 'bluesky', accountId: 'c2', code: 'publish_rejected', requiresUser: true, notice: 'raw', detail: '' },
-          { provider: 'rumble', accountId: 'c3', code: 'publish_rejected', requiresUser: true, notice: 'raw', detail: 'second detail' },
+          { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: 'first detail' },
+          { provider: 'bluesky', accountId: 'c2', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: '' },
+          { provider: 'rumble', accountId: 'c3', code: 'publish_rejected', status: 'failed', requiresUser: true, notice: 'raw', detail: 'second detail' },
         ]}
       />,
     );

@@ -29,7 +29,7 @@ describe('noticesFromOutcomes', () => {
       { provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: true, notice: EMAIL },
     ]);
     expect(providerFailures).toEqual([
-      { provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: true, notice: EMAIL },
+      { provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', status: 'failed', requiresUser: true, notice: EMAIL },
     ]);
   });
 
@@ -50,7 +50,7 @@ describe('noticesFromOutcomes', () => {
       { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: true, notice },
     ]);
     expect(providerFailures).toEqual([
-      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: true, notice },
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice },
     ]);
   });
 
@@ -61,7 +61,7 @@ describe('noticesFromOutcomes', () => {
     ]);
     expect(userNotices).toEqual([]);
     expect(providerFailures).toEqual([
-      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: false, notice },
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: false, notice },
     ]);
   });
 
@@ -71,7 +71,7 @@ describe('noticesFromOutcomes', () => {
     ]);
     expect(userNotices).toEqual([]);
     expect(providerFailures).toEqual([
-      { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', requiresUser: false, notice: 'YouTube did not publish.' },
+      { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', status: 'failed', requiresUser: false, notice: 'YouTube did not publish.' },
     ]);
   });
 
@@ -123,7 +123,7 @@ describe('noticesFromOutcomes', () => {
     });
     expect(presented.userNotices).toBeUndefined();
     expect(presented.providerFailures).toEqual([
-      expect.objectContaining({ provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false }),
+      expect.objectContaining({ provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'retrying', requiresUser: false }),
     ]);
     const failures = presented.providerFailures as { notice: string }[];
     expect(failures[0]?.notice).toContain('upload or rate limit');

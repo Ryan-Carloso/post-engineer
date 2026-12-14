@@ -36,6 +36,7 @@ export const PublishProviderFailureSchema = z.object({
   provider: z.string(),
   accountId: z.string(),
   code: z.string(),
+  status: z.enum(['failed', 'retrying', 'published']),
   requiresUser: z.boolean(),
   notice: z.string(),
   detail: z.string().optional(),

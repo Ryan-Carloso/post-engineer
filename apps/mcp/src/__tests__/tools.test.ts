@@ -624,7 +624,7 @@ describe('slot tools', () => {
         ...FULL_SLOT_DETAIL.slot,
         status: 'publishing',
         userNotices: [{ provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: true, notice }],
-        providerFailures: [{ provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: false, notice }],
+        providerFailures: [{ provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', status: 'failed', requiresUser: false, notice }],
       },
     });
 
@@ -655,7 +655,7 @@ describe('slot tools', () => {
         status: 'failed',
         error: 'publish failed after 3 attempts: all providers failed: youtube: uploadLimitExceeded',
         userNotices: [],
-        providerFailures: [{ provider: 'youtube', accountId: 'c1', code: 'upload_limit', requiresUser: false, notice }],
+        providerFailures: [{ provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'failed', requiresUser: false, notice }],
       },
     });
 

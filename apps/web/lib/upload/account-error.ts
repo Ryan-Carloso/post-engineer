@@ -1,4 +1,5 @@
 import { BlueskyError } from '@/lib/bluesky';
+import { ThreespeakError } from '@/lib/threespeak';
 import { AccountNotFoundError, AuthError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
@@ -58,6 +59,7 @@ function codeForError(error: unknown, message: string): UploadAccountErrorCode {
     if (error.code === 'invalid_credentials') return 'token_expired';
     if (error.code === 'rate_limited') return 'upload_limit';
   }
+  if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
   if (isMetaInvalidToken(error)) return 'token_expired';
   return classifyProviderError({
     message,

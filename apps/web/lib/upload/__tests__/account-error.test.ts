@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BlueskyError } from '@/lib/bluesky';
 import { AccountNotFoundError, AuthError, FacebookError, InstagramApiError, ThreadsError } from '@/lib/errors';
+import { ThreespeakError } from '@/lib/threespeak';
 import { accountFailure, classifyUploadAccountError } from '@/lib/upload/account-error';
 
 function httpError(message: string, status: number): Error {
@@ -19,6 +20,11 @@ describe('classifyUploadAccountError', () => {
     expect(classifyUploadAccountError(new BlueskyError('invalid_credentials', 'bad app password')).errorCode).toBe('token_expired');
     expect(classifyUploadAccountError(new BlueskyError('rate_limited', 'slow down')).errorCode).toBe('upload_limit');
     expect(classifyUploadAccountError(new BlueskyError('post_failed', 'boom')).errorCode).toBe('transient');
+  });
+
+  it('maps a dead 3Speak posting key to token_expired', () => {
+    expect(classifyUploadAccountError(new ThreespeakError('invalid_credentials', 'Invalid Hive posting key.')).errorCode).toBe('token_expired');
+    expect(classifyUploadAccountError(new ThreespeakError('upload_failed', '3Speak upload failed', { status: 503 })).errorCode).toBe('transient');
   });
 
   it('maps a removed account and auth errors to user codes', () => {

@@ -26,6 +26,7 @@ export interface PublishProviderFailure {
   provider: string;
   accountId: string;
   code: string;
+  status: 'failed' | 'retrying' | 'published';
   requiresUser: boolean;
   notice: string;
   detail?: string;
@@ -88,6 +89,7 @@ function publishedLateFailure(row: Record<string, unknown>): PublishProviderFail
     provider,
     accountId,
     code: 'published_late',
+    status: 'published',
     requiresUser: false,
     notice: redactUploadSessionUrls(failureNotice(provider, 'published_late', textOf(row.notice))),
   };
@@ -110,7 +112,7 @@ function presentedFailure(row: Record<string, unknown>): PresentedFailure | null
   const userNotice =
     requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
   const detail = redactUploadSessionUrls(textOf(row.error));
-  const failure: PublishProviderFailure = { provider, accountId, code, requiresUser, notice };
+  const failure: PublishProviderFailure = { provider, accountId, code, status: retryingUploadLimit ? 'retrying' : 'failed', requiresUser, notice };
   if (detail !== '') failure.detail = detail;
   return { key: `${provider}:${accountId}:${code}`, userNotice, failure };
 }

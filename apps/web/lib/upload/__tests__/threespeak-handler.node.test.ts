@@ -108,13 +108,14 @@ describe('handleThreespeakUpload', () => {
     const result = await handleThreespeakUpload(formData(overrides), 'user-1');
     expect(result.success).toBe(false);
     expect(result.results[0].error).toContain(message);
+    expect(result.results[0].errorCode).toBe('content_rejected');
     expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });
 
   it('reports an account without a stored posting key without calling 3Speak', async () => {
     vi.mocked(getSocialAccountTokens).mockResolvedValue(tokens({}));
     const result = await handleThreespeakUpload(formData(), 'user-1');
-    expect(result).toEqual({ success: false, results: [{ accountId: 'alice', success: false, error: '3Speak posting key not found' }] });
+    expect(result).toEqual({ success: false, results: [{ accountId: 'alice', success: false, error: '3Speak posting key not found', errorCode: 'token_missing' }] });
     expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
     expect(markAccountNeedsReconnect).toHaveBeenCalledWith('user-1', '3speak', 'alice');
   });
@@ -122,7 +123,7 @@ describe('handleThreespeakUpload', () => {
   it('reports an account without a stored Hive username without calling 3Speak', async () => {
     vi.mocked(getSocialAccountTokens).mockResolvedValue(tokens({ access_token: '5Kpostingkey' }));
     const result = await handleThreespeakUpload(formData(), 'user-1');
-    expect(result).toEqual({ success: false, results: [{ accountId: 'alice', success: false, error: '3Speak Hive username not found' }] });
+    expect(result).toEqual({ success: false, results: [{ accountId: 'alice', success: false, error: '3Speak Hive username not found', errorCode: 'token_missing' }] });
     expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });
 
@@ -135,6 +136,7 @@ describe('handleThreespeakUpload', () => {
       accountId: 'alice',
       success: false,
       error: 'Could not decrypt the 3Speak login memo with this posting key.',
+      errorCode: 'token_expired',
     });
     expect(trackApiEvent).toHaveBeenCalledWith('publish_account_unauthorized', {
       provider: '3speak',
@@ -150,7 +152,7 @@ describe('handleThreespeakUpload', () => {
     const result = await handleThreespeakUpload(formData({ video: big }), 'user-1');
     expect(result).toEqual({
       success: false,
-      results: [{ accountId: '', success: false, error: 'Video exceeds the 3Speak 2GB limit' }],
+      results: [{ accountId: '', success: false, error: 'Video exceeds the 3Speak 2GB limit', errorCode: 'content_rejected' }],
     });
     expect(publishThreespeakUploadedVideo).not.toHaveBeenCalled();
   });
@@ -162,7 +164,7 @@ describe('handleThreespeakUpload', () => {
     const result = await handleThreespeakUpload(formData({ ids: ['alice', 'bob'] }), 'user-1');
     expect(result.success).toBe(true);
     expect(result.results).toEqual([
-      { accountId: 'alice', success: false, error: 'upload failed' },
+      { accountId: 'alice', success: false, error: 'upload failed', errorCode: 'transient' },
       { accountId: 'bob', success: true, postId: 'video-2' },
     ]);
   });
@@ -210,6 +212,7 @@ describe('handleThreespeakUpload across invocations', () => {
       accountId: 'alice',
       success: false,
       error: '3Speak upload failed: the upload made no progress',
+      errorCode: 'transient',
     });
   });
 });
