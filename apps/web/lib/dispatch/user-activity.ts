@@ -9,6 +9,7 @@ import { createSlotDispatchStore, defaultWakeupClient } from '@/lib/dispatch/dis
 import { syncSlotsDispatchWith } from '@/lib/dispatch/slot-dispatch';
 import { syncTokenAlarmWith } from '@/lib/dispatch/token-alarm';
 import { seedNativeSlots } from '@/lib/native/seed-wiring';
+import { trackApiEventAs } from '@/lib/analytics';
 import { logger } from '@/lib/logger';
 import { syncMetricsAlarm } from '@/lib/metrics/metrics-alarm';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
@@ -26,7 +27,7 @@ function attemptedRecently(userId: string, now: number): boolean {
   return false;
 }
 
-function activityDeps(): ActivityHookDeps {
+function activityDeps(userId: string): ActivityHookDeps {
   const supabase = createSupabaseServiceClient();
   const wakeup = defaultWakeupClient();
   const clock = (): Date => new Date();
@@ -40,6 +41,7 @@ function activityDeps(): ActivityHookDeps {
     syncMetrics: (userId) => syncMetricsAlarm(userId),
     clock,
     logger,
+    track: (event, properties) => trackApiEventAs(userId, event, properties),
   };
 }
 
@@ -47,7 +49,7 @@ export async function runUserActivity(userId: string): Promise<void> {
   if (!isWakeupDispatch() || attemptedRecently(userId, Date.now())) return;
   let deps: ActivityHookDeps;
   try {
-    deps = activityDeps();
+    deps = activityDeps(userId);
   } catch (error) {
     logger.warn('[activity] activity hook skipped: wake-up dispatch is not configured', {
       userId,

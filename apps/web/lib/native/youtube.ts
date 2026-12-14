@@ -310,7 +310,7 @@ export async function readYoutubeScheduledStatus(
   if (status === null) return fail('transient', 'YouTube returned no status for the video');
   const publishAt = readString(status, 'publishAt');
   const privacy = readString(status, 'privacyStatus');
-  if (privacy === 'public' || privacy === 'unlisted') {
+  if (privacy === 'public') {
     return { ok: true, value: { status: 'published', url: YOUTUBE_WATCH_URL + input.videoId, publishAt } };
   }
   const waiting = publishAt !== null && Date.parse(publishAt) > Date.now();

@@ -320,13 +320,13 @@ describe('readYoutubeScheduledStatus', () => {
     expect(call.url.searchParams.get('id')).toBe('vid-1');
   });
 
-  it('reports an unlisted video as published', async () => {
+  it('does not treat unlisted as the public flip publishAt performs', async () => {
     const mock = fetchMock();
     mock.mockResolvedValueOnce(statusResponse({ privacyStatus: 'unlisted' }));
 
     const reading = readingOf(await readYoutubeScheduledStatus({ token: 'tok-1', videoId: 'vid-1', fetchImpl: mock }));
-    expect(reading.status).toBe('published');
-    expect(reading.url).toBe('https://www.youtube.com/watch?v=vid-1');
+    expect(reading.status).toBe('pending');
+    expect(reading.url).toBeNull();
   });
 
   it('reports scheduled while the publish time is still ahead', async () => {

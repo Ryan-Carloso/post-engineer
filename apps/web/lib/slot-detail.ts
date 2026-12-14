@@ -86,8 +86,10 @@ export interface NarrowedSlotFields {
 
 function narrowDispatch(value: unknown): SlotDispatch | undefined {
   if (typeof value !== 'object' || value === null) return undefined;
-  const scheduled = (value as Record<string, unknown>).scheduled;
-  return typeof scheduled === 'boolean' ? { scheduled } : undefined;
+  const record = value as Record<string, unknown>;
+  if (typeof record.scheduled !== 'boolean') return undefined;
+  const nativeYouTubeAt = typeof record.nativeYouTubeAt === 'string' && record.nativeYouTubeAt !== '' ? record.nativeYouTubeAt : null;
+  return { scheduled: record.scheduled, nativeYouTubeAt };
 }
 
 export function narrowSlotFields(slot: object): NarrowedSlotFields {

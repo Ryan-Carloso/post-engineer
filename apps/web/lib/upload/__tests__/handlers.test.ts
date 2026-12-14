@@ -952,6 +952,34 @@ describe('first comment on YouTube and Instagram', () => {
     expect(response.success && response.results[0].warnings).toBeUndefined();
   });
 
+  it('YouTube: does not comment at upload time when the video is native-scheduled to go public', async () => {
+    vi.mocked(postYouTubeFirstComment).mockClear();
+    await withAccessToken('ya29.tok');
+    const publishAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    const response = await handleYoutubeUpload(
+      youtubeForm({ firstComment: 'Link in bio', publishAt, privacyStatus: 'public' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+    );
+    expect(postYouTubeFirstComment).not.toHaveBeenCalled();
+    expect(response.success && response.results[0]).toMatchObject({ success: true, videoId: 'yt-123' });
+    expect(response.success && response.results[0].warnings).toBeUndefined();
+  });
+
+  it('YouTube: still comments immediately when the chosen privacy is private', async () => {
+    vi.mocked(postYouTubeFirstComment).mockClear().mockResolvedValue('thread-1');
+    await withAccessToken('ya29.tok');
+    const publishAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000).toISOString();
+    await handleYoutubeUpload(
+      youtubeForm({ firstComment: 'Link in bio', publishAt, privacyStatus: 'private' }),
+      OWNER_USER_ID,
+      'l',
+      Date.now(),
+    );
+    expect(postYouTubeFirstComment).toHaveBeenCalledWith({ accessToken: 'ya29.tok', videoId: 'yt-123', text: 'Link in bio' });
+  });
+
   it('YouTube: does not comment without a first comment', async () => {
     vi.mocked(postYouTubeFirstComment).mockClear();
     await handleYoutubeUpload(youtubeForm(), OWNER_USER_ID, 'l', Date.now());
