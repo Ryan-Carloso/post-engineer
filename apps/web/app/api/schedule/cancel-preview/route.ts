@@ -63,9 +63,10 @@ function countStatuses(posts: PreviewPost[]) {
   };
 }
 
-type Loaded<T> = { kind: 'ok'; payload: T } | { kind: 'response'; response: NextResponse };
+type LoadedSchedule = { kind: 'loaded'; schedule: ScheduleRow } | { kind: 'response'; response: NextResponse };
+type LoadedPosts = { kind: 'loaded'; posts: PreviewPost[] } | { kind: 'response'; response: NextResponse };
 
-async function loadSchedule(supabase: SupabaseClient, scheduleId: string, userId: string): Promise<Loaded<ScheduleRow>> {
+async function loadSchedule(supabase: SupabaseClient, scheduleId: string, userId: string): Promise<LoadedSchedule> {
   const { data, error } = await supabase
     .from('schedules')
     .select('id, persona_id, providers, publish_mode')
@@ -78,7 +79,7 @@ async function loadSchedule(supabase: SupabaseClient, scheduleId: string, userId
   }
   const schedule = narrowSchedule(data);
   if (schedule === null) return { kind: 'response', response: apiErrorResponse(404, 'Schedule not found.', { route: ROUTE }) };
-  return { kind: 'ok', payload: schedule };
+  return { kind: 'loaded', schedule };
 }
 
 async function loadPersona(
@@ -93,7 +94,7 @@ async function loadPersona(
   return id === null || name === null ? null : { id, name };
 }
 
-async function loadPosts(supabase: SupabaseClient, scheduleId: string, userId: string): Promise<Loaded<PreviewPost[]>> {
+async function loadPosts(supabase: SupabaseClient, scheduleId: string, userId: string): Promise<LoadedPosts> {
   const { data, error } = await supabase
     .from('scheduled_posts')
     .select('id, slot_at, status, title')
@@ -109,7 +110,7 @@ async function loadPosts(supabase: SupabaseClient, scheduleId: string, userId: s
     const post = narrowPost(raw);
     if (post !== null) posts.push(post);
   }
-  return { kind: 'ok', payload: posts };
+  return { kind: 'loaded', posts };
 }
 
 async function getHandler(request: Request): Promise<NextResponse> {
@@ -129,22 +130,22 @@ async function getHandler(request: Request): Promise<NextResponse> {
 
   const schedule = await loadSchedule(supabase, scheduleId, auth.userId);
   if (schedule.kind === 'response') return schedule.response;
-  if (schedule.payload.persona_id !== null && !isPersonaAllowed(auth.personaIds, schedule.payload.persona_id)) {
+  if (schedule.schedule.persona_id !== null && !isPersonaAllowed(auth.personaIds, schedule.schedule.persona_id)) {
     return apiErrorResponse(403, 'This API key does not have access to this schedule.', { route: ROUTE });
   }
 
   const posts = await loadPosts(supabase, scheduleId, auth.userId);
   if (posts.kind === 'response') return posts.response;
 
-  const counts = countStatuses(posts.payload);
-  const cancellable = posts.payload.filter((post) => isCancellableStatus(post.status));
+  const counts = countStatuses(posts.posts);
+  const cancellable = posts.posts.filter((post) => isCancellableStatus(post.status));
   return NextResponse.json({
     success: true,
     schedule: {
       id: scheduleId,
-      persona: await loadPersona(supabase, schedule.payload.persona_id, auth.userId),
-      providers: schedule.payload.providers,
-      publishMode: schedule.payload.publishMode,
+      persona: await loadPersona(supabase, schedule.schedule.persona_id, auth.userId),
+      providers: schedule.schedule.providers,
+      publishMode: schedule.schedule.publishMode,
     },
     counts,
     posts: cancellable.slice(0, CANCEL_PREVIEW_POSTS_LIMIT),
