@@ -72,32 +72,27 @@ function firstLine(text: string): string | undefined {
 
 interface ParkedGate {
   lines: PipelineGateLine[];
-  approved: number;
-  rejected: number;
+  count: number;
 }
 
 function parkedSummary(nodeId: string, context: FlowBuildContext): ParkedGate {
   const lines: PipelineGateLine[] = [];
-  let approved = 0;
-  let rejected = 0;
+  let count = 0;
   for (const item of context.gateItems) {
     if (item.personaId !== context.personaId || item.pipelineSlug !== context.pipelineSlug || item.nodeId !== nodeId) continue;
     const text = gatePayloadView(item.output).text;
     if (text === null) continue;
     const line = firstLine(text);
     if (line === undefined) continue;
-    const mark = item.rejectComments.length > 0 ? 'cross' : 'check';
-    if (mark === 'check') approved += 1;
-    else rejected += 1;
-    if (lines.length < GATE_LINE_LIMIT) lines.push({ key: item.id, text: line, mark });
+    count += 1;
+    if (lines.length < GATE_LINE_LIMIT) lines.push({ key: item.id, text: line, mark: 'check' });
   }
-  return { lines, approved, rejected };
+  return { lines, count };
 }
 
 function gateSummary(parked: ParkedGate, t: PipelineTranslate): string | undefined {
-  if (parked.lines.length === 0) return undefined;
-  if (parked.rejected === 0) return t('personaPipeline.gateSummaryOk', { approved: parked.approved });
-  return t('personaPipeline.gateSummaryMixed', { approved: parked.approved, rejected: parked.rejected });
+  if (parked.count === 0) return undefined;
+  return t('personaPipeline.gateSummaryWaiting', { count: parked.count });
 }
 
 interface NodeLookups {

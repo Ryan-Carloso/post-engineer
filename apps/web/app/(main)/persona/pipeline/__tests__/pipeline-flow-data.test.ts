@@ -18,8 +18,7 @@ const templates: Partial<Record<TranslationKey, string>> = {
   'personaPipeline.edgeReviewQueue': '{count} p/ revisão',
   'personaPipeline.enterCount': '{count} entram',
   'personaPipeline.flowDirect': 'flui →',
-  'personaPipeline.gateSummaryOk': '{approved} aprovadas',
-  'personaPipeline.gateSummaryMixed': '{approved} aprovadas · {rejected} apagadas',
+  'personaPipeline.gateSummaryWaiting': '{count} aguardando decisão',
   'personaPipeline.gateRejectHint': '✓ segue · ✕ apaga',
   'personaPipeline.routineQueue': 'na fila',
   'personaPipeline.routineDaily': 'diária {time}',
@@ -125,7 +124,7 @@ describe('buildPipelineFlowEdges', () => {
 });
 
 describe('buildPipelineFlowNodes', () => {
-  it('lists the parked gate items with their marks and the tally', () => {
+  it('lists the parked gate items as pending without judging earlier reject comments', () => {
     const nodes = flowNodes({}, [
       gateItem({ id: 'aaaaaaaa-1111-4111-8111-111111111111', output: { text: 'Rotina de sono em 3 passos' } }),
       gateItem({ id: 'aaaaaaaa-2222-4222-8222-222222222222', output: { text: 'Café da manhã proteico' }, rejectComments: [{ comment: 'varia o ângulo' }] }),
@@ -133,23 +132,23 @@ describe('buildPipelineFlowNodes', () => {
     const gate = nodes.find((node) => node.id === 'approve-cut');
     expect(gate?.data.gateLines).toEqual([
       { key: 'aaaaaaaa-1111-4111-8111-111111111111', text: 'Rotina de sono em 3 passos', mark: 'check' },
-      { key: 'aaaaaaaa-2222-4222-8222-222222222222', text: 'Café da manhã proteico', mark: 'cross' },
+      { key: 'aaaaaaaa-2222-4222-8222-222222222222', text: 'Café da manhã proteico', mark: 'check' },
     ]);
-    expect(gate?.data.gateSummary).toBe('1 aprovadas · 1 apagadas');
+    expect(gate?.data.gateSummary).toBe('2 aguardando decisão');
     expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
   });
 
-  it('caps the parked lines but tallies every parked item', () => {
+  it('caps the parked lines but counts every parked item', () => {
     const items = [1, 2, 3, 4].map((index) => gateItem({
       id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
       output: { text: `Item ${index}` },
     }));
     const gate = flowNodes({}, items).find((node) => node.id === 'approve-cut');
     expect(gate?.data.gateLines).toHaveLength(3);
-    expect(gate?.data.gateSummary).toBe('4 aprovadas');
+    expect(gate?.data.gateSummary).toBe('4 aguardando decisão');
   });
 
-  it('tallies rejected items past the line cap', () => {
+  it('counts items with earlier reject comments past the line cap as pending', () => {
     const items = [1, 2, 3, 4, 5].map((index) => gateItem({
       id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
       output: { text: `Item ${index}` },
@@ -158,7 +157,7 @@ describe('buildPipelineFlowNodes', () => {
     const gate = flowNodes({}, items).find((node) => node.id === 'approve-cut');
     expect(gate?.data.gateLines).toHaveLength(3);
     expect(gate?.data.gateLines?.every((line) => line.mark === 'check')).toBe(true);
-    expect(gate?.data.gateSummary).toBe('3 aprovadas · 2 apagadas');
+    expect(gate?.data.gateSummary).toBe('5 aguardando decisão');
   });
 
   it('leaves the gate without lines when nothing is parked there', () => {
@@ -166,6 +165,12 @@ describe('buildPipelineFlowNodes', () => {
     expect(gate?.data.gateLines).toBeUndefined();
     expect(gate?.data.gateSummary).toBeUndefined();
     expect(gate?.data.gateRejectHint).toBe('✓ segue · ✕ apaga');
+  });
+
+  it('leaves the gate without lines when parked items have no readable text', () => {
+    const gate = flowNodes({}, [gateItem({ output: {} })]).find((node) => node.id === 'approve-cut');
+    expect(gate?.data.gateLines).toBeUndefined();
+    expect(gate?.data.gateSummary).toBeUndefined();
   });
 });
 
@@ -429,7 +434,7 @@ describe('parked gate lines', () => {
     expect(gate.gateLines).toEqual([
       { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'com espaços', mark: 'check' },
     ]);
-    expect(gate.gateSummary).toBe('1 aprovadas');
+    expect(gate.gateSummary).toBe('1 aguardando decisão');
   });
 
   it('ignores items parked on another persona at the same gate id', () => {
@@ -446,7 +451,7 @@ describe('parked gate lines', () => {
     expect(gate.gateLines).toEqual([
       { key: 'aaaaaaaa-0001-4111-8111-111111111111', text: 'desta persona', mark: 'check' },
     ]);
-    expect(gate.gateSummary).toBe('1 aprovadas');
+    expect(gate.gateSummary).toBe('1 aguardando decisão');
   });
 
   it('ignores items parked on another pipeline of the same persona', () => {
@@ -470,18 +475,18 @@ describe('parked gate lines', () => {
       { key: 'aaaaaaaa-0001-4111-8111-111111111111', text: 'desta pipeline', mark: 'check' },
       { key: 'aaaaaaaa-0003-4111-8111-111111111111', text: 'de outra versão', mark: 'check' },
     ]);
-    expect(gate.gateSummary).toBe('2 aprovadas');
+    expect(gate.gateSummary).toBe('2 aguardando decisão');
   });
 
-  it('tallies a gate where everything was sent back', () => {
+  it('counts items sent back on an earlier loop as still waiting', () => {
     const items = [1, 2].map((index) => gateItem({
       id: `aaaaaaaa-000${index}-4111-8111-111111111111`,
       output: { text: `Item ${index}` },
       rejectComments: [{ comment: 'não' }],
     }));
     const gate = dataOf(flowNodes({}, items), 'approve-cut');
-    expect(gate.gateSummary).toBe('0 aprovadas · 2 apagadas');
-    expect(gate.gateLines?.map((line) => line.mark)).toEqual(['cross', 'cross']);
+    expect(gate.gateSummary).toBe('2 aguardando decisão');
+    expect(gate.gateLines?.map((line) => line.mark)).toEqual(['check', 'check']);
   });
 });
 
