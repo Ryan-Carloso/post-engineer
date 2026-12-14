@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { PostEngineerClient } from '../client.js';
-import { handleCreateScript } from '../tools-video-scripts.js';
+import { NEXT_SCRIPT_TAKEN, handleCreateScript } from '../tools-video-scripts.js';
 import { handlePublishExisting } from '../tools-publish-existing.js';
 import type { McpToolResponse } from '../tools-call.js';
 
@@ -64,6 +64,8 @@ describe('scripts create prompt decision', () => {
     const result = await handleCreateScript(client, scriptArgs({ promptVersionId: VERSION_ID, noPrompt: true }));
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('both promptVersionId and noPrompt');
+    expect(textOf(result)).toContain('or neither');
+    expect(textOf(result)).not.toContain('Pass exactly one');
   });
 
   it('falls back to prompts list guidance when listing slugs fails, without masking the gate', async () => {
@@ -116,6 +118,13 @@ function publishArgs(overrides: Record<string, unknown> = {}): never {
     ...overrides,
   } as never;
 }
+
+describe('the taken-script guidance names the tool that releases it now', () => {
+  it('points at scripts_write, not the read-only scripts tool', () => {
+    expect(NEXT_SCRIPT_TAKEN).toContain('scripts_write (action: release, id, note)');
+    expect(NEXT_SCRIPT_TAKEN).not.toContain('call scripts (action: release');
+  });
+});
 
 describe('publish_existing prompt decision', () => {
   it('does not gate a scheduled post that names neither: it is recorded as noPrompt', async () => {

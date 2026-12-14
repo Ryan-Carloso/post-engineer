@@ -141,6 +141,16 @@ describe('the registered surface', () => {
     });
   });
 
+  it('never tells the caller a prompt decision is required when naming neither is accepted', async () => {
+    await withSurface(async (_call, tools) => {
+      for (const tool of tools) {
+        const advertised = JSON.stringify(tool);
+        expect(advertised, `${tool.name} still requires a prompt decision`).not.toContain('exactly one of promptVersionId');
+        expect(advertised, `${tool.name} still requires noPrompt`).not.toContain('noPrompt true with mode asap');
+      }
+    });
+  });
+
   it('a tool with a single action runs it without the action field', async () => {
     await withSurface(async (call) => {
       const answer = await call('experiments', { window: '7d' });
