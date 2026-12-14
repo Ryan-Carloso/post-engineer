@@ -182,6 +182,31 @@ export function PipelineStage({
                 <span data-testid="pipeline-version">{versionLabel}</span>
               </span>
               {saved && savedAt !== null ? <PipelineSavedChip key={savedAt} savedAt={savedAt} label={savedLabel} /> : null}
+              <p
+                role="status"
+                data-testid="pipeline-validation"
+                title={validationMessage}
+                className={cn('max-w-64 truncate text-[11px]', validationOk ? 'text-[#7c89ad]' : 'text-[#f87171]')}
+              >
+                {validationMessage}
+              </p>
+              {saved ? (
+                <p role="status" data-testid="pipeline-saved" className="text-[11px] font-medium text-[#6ee7aa]">
+                  {savedMessage}
+                </p>
+              ) : null}
+              {saveError !== null ? (
+                <p role="alert" className="max-w-56 truncate text-[11px] text-[#f87171]">{saveError}</p>
+              ) : null}
+              <button
+                type="button"
+                data-testid="pipeline-save"
+                disabled={!validationOk || pending}
+                onClick={onSave}
+                className="inline-flex min-h-8 shrink-0 items-center rounded-full border border-[#2c4a86] bg-[#16203a] px-4 text-[11px] font-semibold text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {pending ? savingLabel : saveLabel}
+              </button>
               <button
                 type="button"
                 data-testid="pipeline-fullscreen-toggle"
@@ -192,34 +217,6 @@ export function PipelineStage({
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] font-medium text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
               >
                 {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
-              </button>
-            </div>
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2">
-            <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
-              <p
-                role="status"
-                data-testid="pipeline-validation"
-                className={cn('text-[11px]', validationOk ? 'text-[#7c89ad]' : 'text-[#f87171]')}
-              >
-                {validationMessage}
-              </p>
-              {saved ? (
-                <p role="status" data-testid="pipeline-saved" className="text-[11px] font-medium text-[#6ee7aa]">
-                  {savedMessage}
-                </p>
-              ) : null}
-              {saveError !== null ? (
-                <p role="alert" className="text-[11px] text-[#f87171]">{saveError}</p>
-              ) : null}
-              <button
-                type="button"
-                data-testid="pipeline-save"
-                disabled={!validationOk || pending}
-                onClick={onSave}
-                className="inline-flex min-h-8 items-center rounded-full border border-[#2c4a86] bg-[#16203a] px-4 text-[11px] font-semibold text-[#dbe4f6] transition-colors hover:border-[#60a5fa] hover:text-white disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {pending ? savingLabel : saveLabel}
               </button>
             </div>
           </div>
