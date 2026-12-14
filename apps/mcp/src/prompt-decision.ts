@@ -17,12 +17,15 @@ export async function promptDecisionFailure(client: PostEngineerClient, decision
     reason = 'both promptVersionId and noPrompt were given';
   }
   if (reason === null) return null;
+  const advice = decision.mode === 'asap' && hasPrompt
+    ? 'Remove promptVersionId (mode asap records no prompt), or switch to mode scheduled.'
+    : 'Pass promptVersionId (from prompts (action: get)) on its own, or noPrompt: true, or neither.';
   let slugs: string;
   try {
     const prompts = await listPrompts(client);
     slugs = prompts.length > 0 ? prompts.map((prompt) => prompt.slug).join(', ') : 'none listed';
   } catch {
-    return `make an explicit prompt decision: ${reason}. Pass promptVersionId (from prompts (action: get)) on its own, or noPrompt: true, or neither. Run prompts (action: list) to see the available prompts, then prompts (action: get) with the matching slug.`;
+    return `make an explicit prompt decision: ${reason}. ${advice} Run prompts (action: list) to see the available prompts, then prompts (action: get) with the matching slug.`;
   }
-  return `make an explicit prompt decision: ${reason}. Pass promptVersionId (from prompts (action: get)) on its own, or noPrompt: true, or neither. Available prompts: ${slugs}. Call prompts (action: get) with the matching slug for its promptVersionId.`;
+  return `make an explicit prompt decision: ${reason}. ${advice} Available prompts: ${slugs}. Call prompts (action: get) with the matching slug for its promptVersionId.`;
 }

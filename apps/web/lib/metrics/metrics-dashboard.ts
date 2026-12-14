@@ -144,12 +144,16 @@ export async function fetchMetrics(query: MetricsQuery): Promise<MetricsFetchRes
   }
 }
 
+export function metricsQueryKey(query: MetricsQuery): unknown[] {
+  return ['metrics', query.window, query.personaId, query.accountId, query.provider, query.postId];
+}
+
 export function useMetricsQuery(
   query: MetricsQuery,
   options: { enabled?: boolean } = {},
 ): UseQueryResult<MetricsFetchResult, Error> {
   return useQuery<MetricsFetchResult, Error>({
-    queryKey: ['metrics', query.window, query.personaId, query.accountId, query.provider],
+    queryKey: metricsQueryKey(query),
     queryFn: () => fetchMetrics(query),
     staleTime: 60_000,
     enabled: options.enabled ?? true,

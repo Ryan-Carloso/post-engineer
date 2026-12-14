@@ -5,7 +5,7 @@ export function metricsOperationSchemas({ success, object, anyObject, str }) {
     'GET /api/metrics': {
       query: [
         { name: 'window', required: true, enum: ['3d', '7d', '28d'] },
-        ...['persona', 'account', 'provider', 'angle'].map((name) => ({ name, required: false })),
+        ...['persona', 'account', 'provider', 'post'].map((name) => ({ name, required: false })),
       ],
       response: success({
         rows: { type: 'array', items: anyObject },

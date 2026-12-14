@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchMetrics, sortByViews, summarize } from '../metrics-dashboard';
+import { fetchMetrics, metricsQueryKey, sortByViews, summarize } from '../metrics-dashboard';
 import {
   METRICS_FILTER_MAX_LENGTH, METRICS_NONE, isProvisional, metricsSearchParams, numericOrNull, parseMetricsQuery, stayedToWatchPct,
   type MetricsRowView,
@@ -21,6 +21,16 @@ function view(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('metricsQueryKey', () => {
+  it('separates cache entries by every filter, postId included', () => {
+    const base = { window: '28d', personaId: null, accountId: null, provider: null, postId: null } as const;
+    const post = '22222222-3333-4444-8555-666666666666';
+    expect(metricsQueryKey(base)).toEqual(['metrics', '28d', null, null, null, null]);
+    expect(metricsQueryKey({ ...base, postId: post })).toEqual(['metrics', '28d', null, null, null, post]);
+    expect(metricsQueryKey({ ...base, postId: post })).not.toEqual(metricsQueryKey(base));
+  });
 });
 
 describe('summarize', () => {

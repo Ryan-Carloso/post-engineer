@@ -50,7 +50,15 @@ describe('prompt catalog in the prompts tool description', () => {
       { slug: 'second', title: 'x'.repeat(2500), source: 'own', verified: false },
     ]);
     expect(text).toBe('first: Short description.\nCatalog truncated: call prompts (action: list) for the full catalog.');
-    expect(text.length).toBeLessThanOrEqual(2000);
+
+    const nearCap = formatPromptCatalog([
+      { slug: 'long', title: 'y'.repeat(1900), source: 'own', verified: false },
+      { slug: 'second', title: 'z'.repeat(2500), source: 'own', verified: false },
+    ]);
+    expect(nearCap).toContain('long: ');
+    expect(nearCap).not.toContain('second:');
+    expect(nearCap.length).toBeGreaterThan(1900);
+    expect(nearCap.length).toBeLessThanOrEqual(2000);
   });
 
   it('includes only trusted rows: own prompts and verified prompts, never unverified community prompts', () => {

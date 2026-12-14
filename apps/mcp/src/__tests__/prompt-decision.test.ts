@@ -142,6 +142,8 @@ describe('publish_existing prompt decision', () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ mode: 'asap', publishAt: undefined, promptVersionId: VERSION_ID }));
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('mode asap has no prompt to record');
+    expect(textOf(result)).toContain('Remove promptVersionId (mode asap records no prompt), or switch to mode scheduled.');
+    expect(textOf(result)).not.toContain('Pass promptVersionId');
   });
 
   it('explains that asap cannot use a prompt version when both decision fields are supplied', async () => {
