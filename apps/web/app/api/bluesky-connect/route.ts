@@ -88,6 +88,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       .single();
 
     if (upsertError || !upserted) {
+      await reportProfileFetchFailed('bluesky', 'connect', upsertError ?? new Error('Could not save the Bluesky account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Bluesky account.', 'POST /api/bluesky-connect', {
         cause: upsertError,
         metadata: { userId: auth.userId },

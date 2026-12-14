@@ -18,6 +18,7 @@ async function getHandler(request: NextRequest) {
     const userAccessToken = await exchangeFacebookCodeForToken(code, callbackAuth.redirectUri);
     const pages = await fetchFacebookPages(userAccessToken);
     if (pages.length === 0) {
+      await reportProfileFetchFailed('facebook', 'connect', new Error('FACEBOOK_NO_PAGES: no Facebook Pages found'), callbackAuth.userId);
       return oauthPopupResponse('facebook-oauth-error', {
         error: 'No Facebook Pages were found for this account. Create or manage a Page and try again.',
       });

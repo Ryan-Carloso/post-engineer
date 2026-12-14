@@ -227,6 +227,7 @@ describe('POST /api/bluesky-connect', () => {
 
     const res = await POST(formRequest({ handle: 'eu.bsky.social', appPassword: 'app-pass-1' }));
     expect(res.status).toBe(500);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('bluesky', 'connect', { message: 'check violation' }, USER_ID);
   });
 
   it('error message never contains the app password', async () => {

@@ -184,6 +184,12 @@ describe('POST /api/telegram-connect', () => {
     expect(String(body.error)).toContain(message);
     expect(assertBotCanPost).not.toHaveBeenCalled();
     expect(upserted).toHaveLength(0);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'telegram',
+      'connect',
+      expect.objectContaining({ message: 'TELEGRAM_CHAT_KIND_MISMATCH' }),
+      USER_ID,
+    );
   });
 
   it.each([
@@ -216,5 +222,6 @@ describe('POST /api/telegram-connect', () => {
     const response = await POST(formRequest(VALID));
     expect(response.status).toBe(500);
     expect(String((await response.json()).error)).toContain('Could not save the Telegram account');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('telegram', 'connect', { message: 'db down' }, USER_ID);
   });
 });

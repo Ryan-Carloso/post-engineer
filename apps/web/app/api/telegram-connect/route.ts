@@ -68,6 +68,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
     const chat = await getTelegramChat(botToken, chatId);
     if (!kindMatches(expected, chat.chatType)) {
       const actual = expected === 'channel' ? 'group' : 'channel';
+      await reportProfileFetchFailed('telegram', 'connect', new Error(ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH), auth.userId);
       return routeErrorResponse(
         400,
         formatErrorMessage(ERROR_CODES.TELEGRAM_CHAT_KIND_MISMATCH, { actual, expected }),
@@ -106,6 +107,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       .single();
 
     if (upsertError || !upserted) {
+      await reportProfileFetchFailed('telegram', 'connect', upsertError ?? new Error('Could not save the Telegram account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Telegram account.', 'POST /api/telegram-connect', {
         cause: upsertError,
         metadata: { userId: auth.userId },

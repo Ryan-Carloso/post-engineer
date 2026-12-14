@@ -241,6 +241,7 @@ describe('POST /api/threespeak-connect', () => {
 
     const res = await POST(formRequest({ username: 'alice', postingKey: '5Kpostingkey' }));
     expect(res.status).toBe(500);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('3speak', 'connect', { message: 'check violation' }, USER_ID);
   });
 
   it('error message never contains the posting key', async () => {

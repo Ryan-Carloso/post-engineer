@@ -156,6 +156,12 @@ describe('GET /api/facebook-auth/callback', () => {
     const body = await (await callbackGET(new NextRequest(`${CALLBACK}?code=c&state=s`))).json();
     expect(body.type).toBe('facebook-oauth-error');
     expect(body.data.error).toContain('No Facebook Pages');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'facebook',
+      'connect',
+      expect.objectContaining({ message: 'FACEBOOK_NO_PAGES: no Facebook Pages found' }),
+      'user-1',
+    );
     expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
 
