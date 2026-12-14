@@ -195,7 +195,7 @@ def main() -> int:
     check("large diffs review in parallel chunks, never a partial verdict",
           '[ "$diff_bytes" -gt 60000 ]' in text.split("Run OpenCode review (parallel race)", 1)[1]
           and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in text.split("Run OpenCode review (parallel race)", 1)[1]
-          and "--target-bytes 50000 --max-chunks 4" in chunked
+          and "--target-bytes 50000 --max-chunks 10" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check(

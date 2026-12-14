@@ -60,6 +60,17 @@ def merge_reviews(reviews: list[str]) -> str:
         refuted.extend(re.findall(r"(?m)^Refuted:.*$", body))
         body = re.sub(r"(?m)^Refuted:.*$", "", body).strip()
         bodies.append(f"## Chunk {index} of {len(reviews)}\n\n{body}".rstrip())
+    seen = set()
+    unique = []
+    for body in bodies:
+        key = "\n".join(
+            line for line in body.splitlines() if line.startswith("### ")
+        )
+        if key and key in seen:
+            continue
+        seen.add(key)
+        unique.append(body)
+    bodies = unique
     verdict = "REQUEST_CHANGES" if "REQUEST_CHANGES" in verdicts else "APPROVE"
     tail = "No material findings.\n\n" if verdict == "APPROVE" else ""
     if refuted:

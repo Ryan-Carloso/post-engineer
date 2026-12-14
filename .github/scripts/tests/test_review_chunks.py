@@ -126,3 +126,18 @@ def test_merge_moves_refuted_lines_after_findings():
         ]
     )
     assert merged.index("### MAJOR: broken") < merged.index("Refuted:")
+
+
+def test_chunk_count_scales_with_diff_size():
+    small = "".join(file_diff(f"f{i}.ts", 20000) for i in range(2))
+    assert len(chunks.split_diff(small, 50000, 10)) == 1
+    medium = "".join(file_diff(f"f{i}.ts", 40000) for i in range(3))
+    assert len(chunks.split_diff(medium, 50000, 10)) == 3
+    huge = "".join(file_diff(f"f{i}.ts", 40000) for i in range(20))
+    assert len(chunks.split_diff(huge, 50000, 10)) == 10
+
+
+def test_merge_dedupes_identical_findings():
+    finding = "### MAJOR: broken\n\nVerdict: REQUEST_CHANGES\n"
+    merged = chunks.merge_reviews([finding, finding])
+    assert merged.count("### MAJOR: broken") == 1

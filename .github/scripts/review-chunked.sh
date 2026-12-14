@@ -10,7 +10,7 @@ checklist_file="$6"
 work_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
-  --target-bytes 50000 --max-chunks 4 --prefix chunk)
+  --target-bytes 50000 --max-chunks 10 --prefix chunk)
 limit=12m
 [ "$count" -le 1 ] && limit=20m
 echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
@@ -24,6 +24,8 @@ for i in $(seq 0 $((count - 1))); do
     echo "Review only the files in the attached chunk diff; the other chunks"
     echo "are reviewed separately and the verdicts are merged. Use the same"
     echo "finding format and end with exactly one Verdict line."
+    echo "The attached context lists every changed file in the PR; use it"
+    echo "to spot cross-file contract breaks involving your chunk."
   } > "chunk-$i-prompt.md"
   (
     set +e
