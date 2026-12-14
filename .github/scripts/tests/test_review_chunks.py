@@ -149,3 +149,17 @@ def test_chunk_count_bands_by_lines_and_files():
     assert chunks.chunk_count(1786, 54, 149718) == 4
     assert chunks.chunk_count(3600, 90, 1000) == 6
     assert chunks.chunk_count(100000, 500, 1000) == 10
+
+
+def test_merge_ignores_quoted_verdict_inside_fence():
+    review = "### MAJOR: x\n\n```\nVerdict: APPROVE\n```\n\nVerdict: REQUEST_CHANGES\n"
+    merged = chunks.merge_reviews([review])
+    assert "```\nVerdict: APPROVE\n```" in merged
+    assert merged.rstrip().endswith("Verdict: REQUEST_CHANGES")
+
+
+def test_merge_keeps_distinct_findings_with_same_title():
+    a = "### MAJOR: missing test\n\n**Location:** `a.ts:1`\n\nVerdict: REQUEST_CHANGES\n"
+    b = "### MAJOR: missing test\n\n**Location:** `b.ts:1`\n\nVerdict: REQUEST_CHANGES\n"
+    merged = chunks.merge_reviews([a, b])
+    assert merged.count("### MAJOR: missing test") == 2

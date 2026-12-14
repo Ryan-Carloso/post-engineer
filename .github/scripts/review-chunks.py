@@ -9,7 +9,7 @@ from pathlib import Path
 VERDICT = re.compile(r"^Verdict: (APPROVE|REQUEST_CHANGES)\s*$", re.M)
 
 
-def chunk_count(changed_lines: int, files: int, diff_bytes: int) -> int:
+def chunk_count(changed_lines: int, files: int, diff_bytes: int, target_bytes: int = 50000) -> int:
     return max(
         1,
         min(
@@ -17,7 +17,7 @@ def chunk_count(changed_lines: int, files: int, diff_bytes: int) -> int:
             max(
                 math.ceil(changed_lines / 600),
                 math.ceil(files / 15),
-                math.ceil(diff_bytes / 50000),
+                math.ceil(diff_bytes / target_bytes),
             ),
         ),
     )
@@ -39,7 +39,7 @@ def split_diff(text: str, target_bytes: int, max_chunks: int) -> list[str]:
         if (line.startswith("+") and not line.startswith("+++"))
         or (line.startswith("-") and not line.startswith("---"))
     )
-    count = min(max_chunks, chunk_count(changed, len(files), total), len(files))
+    count = min(max_chunks, chunk_count(changed, len(files), total, target_bytes), len(files))
     if count == 1:
         return [text]
     goal = total / count
@@ -70,22 +70,36 @@ def merge_reviews(reviews: list[str]) -> str:
     bodies = []
     refuted = []
     for index, review in enumerate(reviews, start=1):
-        match = VERDICT.search(review)
-        if match is None:
+        verdict = None
+        kept = []
+        in_fence = False
+        for line in review.splitlines():
+            if line.lstrip().startswith("```"):
+                in_fence = not in_fence
+                kept.append(line)
+                continue
+            if not in_fence:
+                match = VERDICT.match(line)
+                if match:
+                    verdict = match.group(1)
+                    continue
+                if line.strip() == "No material findings.":
+                    continue
+                if re.match(r"^##\s+OpenCode review\b", line):
+                    continue
+                if line.startswith("Refuted:"):
+                    refuted.append(line)
+                    continue
+            kept.append(line)
+        if verdict is None:
             raise ValueError(f"chunk {index} has no Verdict line")
-        verdicts.append(match.group(1))
-        body = VERDICT.sub("", review).strip()
-        body = re.sub(r"(?m)^No material findings\.\s*$", "", body)
-        body = re.sub(r"(?m)^##\s+OpenCode review\b.*$", "", body)
-        refuted.extend(re.findall(r"(?m)^Refuted:.*$", body))
-        body = re.sub(r"(?m)^Refuted:.*$", "", body).strip()
+        verdicts.append(verdict)
+        body = "\n".join(kept).strip()
         bodies.append(f"## Chunk {index} of {len(reviews)}\n\n{body}".rstrip())
     seen = set()
     unique = []
     for body in bodies:
-        key = "\n".join(
-            line for line in body.splitlines() if line.startswith("### ")
-        )
+        key = body.split("\n\n", 1)[1] if "\n\n" in body else body
         if key and key in seen:
             continue
         seen.add(key)
