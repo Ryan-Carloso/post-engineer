@@ -115,6 +115,7 @@ export function exhaustOutcome(outcome: AccountOutcome): void {
   outcome.requiresUser = false;
   outcome.notice = actionSentence(outcome.provider, code, code === 'upload_limit');
   outcome.retryAt = null;
+  delete outcome.nextEventAt;
   delete outcome.pendingRemote;
 }
 
@@ -132,6 +133,11 @@ export function inProgressWait(waitedSeconds: number): InProgressWait {
   return { delaySeconds: 0, exhausted: true };
 }
 
+function stampRetryEvent(outcome: AccountOutcome, retryAt: string): void {
+  if (outcome.native !== undefined) return;
+  outcome.nextEventAt = retryAt;
+}
+
 function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date): void {
   outcome.status = 'retrying';
   outcome.code = code;
@@ -140,6 +146,7 @@ function waitWithoutAttempt(outcome: AccountOutcome, code: string, retryAt: Date
   outcome.error = null;
   outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
   outcome.retryAt = retryAt.toISOString();
+  stampRetryEvent(outcome, retryAt.toISOString());
 }
 
 export function processingOutcome(outcome: AccountOutcome, remote: PendingRemote, now: Date): void {
@@ -173,6 +180,7 @@ export function failPendingOutcomes(outcomes: AccountOutcome[], message: string)
     outcome.notice = actionSentence(outcome.provider, 'retries_exhausted');
     outcome.error = scrubErrorText(message, 200);
     outcome.retryAt = null;
+    delete outcome.nextEventAt;
     delete outcome.pendingRemote;
     delete outcome.uploadState;
   }
@@ -190,6 +198,7 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
       outcome.code = 'publish_unknown';
       outcome.notice = actionSentence(outcome.provider, 'publish_unknown');
       outcome.retryAt = null;
+      delete outcome.nextEventAt;
       return;
     }
     outcome.inProgressWaitSeconds = (outcome.inProgressWaitSeconds ?? 0) + wait.delaySeconds;
@@ -198,7 +207,9 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     outcome.code = 'publish_in_progress';
     outcome.notice = null;
     outcome.attempts = Math.max(attemptsOf(outcome) - 1, 0);
-    outcome.retryAt = new Date(now.getTime() + wait.delaySeconds * 1000).toISOString();
+    const retryAt = new Date(now.getTime() + wait.delaySeconds * 1000).toISOString();
+    outcome.retryAt = retryAt;
+    stampRetryEvent(outcome, retryAt);
     return;
   }
   const decision = decidePublishRetry(errorCode, attemptsOf(outcome));
@@ -209,13 +220,16 @@ export function failOutcome(outcome: AccountOutcome, message: string, errorCode:
     outcome.code = decision.code;
     outcome.notice = actionSentence(outcome.provider, decision.code, decision.exhausted);
     outcome.retryAt = null;
+    delete outcome.nextEventAt;
     return;
   }
   outcome.status = 'retrying';
   outcome.code = decision.code;
   outcome.requiresUser = false;
   outcome.notice = null;
-  outcome.retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
+  const retryAt = new Date(now.getTime() + decision.delaySeconds * 1000).toISOString();
+  outcome.retryAt = retryAt;
+  stampRetryEvent(outcome, retryAt);
 }
 
 export function publishOutcome(outcome: AccountOutcome, source: Record<string, unknown>): void {
@@ -227,6 +241,7 @@ export function publishOutcome(outcome: AccountOutcome, source: Record<string, u
   outcome.notice = null;
   outcome.error = null;
   outcome.retryAt = null;
+  delete outcome.nextEventAt;
   for (const name of LINK_FIELDS) {
     const value = source[name];
     if (typeof value === 'string' && value !== '') outcome[name] = value;
