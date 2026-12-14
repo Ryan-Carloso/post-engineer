@@ -180,6 +180,10 @@ export function presentPublishRow(row: Record<string, unknown>): Record<string, 
 
 export const USER_NOTICE_OUTCOME_FILTER = JSON.stringify([{ requiresUser: true }]);
 
+export const PUBLISHING_OUTCOME_OR_FILTER =
+  `publish_outcomes.cs.${USER_NOTICE_OUTCOME_FILTER},` +
+  'and(publish_outcomes.cs.[{"status":"retrying"}],publish_outcomes.cs.[{"code":"upload_limit"}])';
+
 function slotAtOf(row: Record<string, unknown>): string {
   return textOf(row.slot_at);
 }

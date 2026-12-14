@@ -4,6 +4,7 @@ import {
   noticesFromOutcomes,
   presentPublishRow,
   providerLabel,
+  PUBLISHING_OUTCOME_OR_FILTER,
   USER_NOTICE_OUTCOME_FILTER,
 } from '../publish-user-notice';
 
@@ -240,6 +241,13 @@ describe('mergeBySlotAt', () => {
 describe('USER_NOTICE_OUTCOME_FILTER', () => {
   it('is a JSON array so postgrest sends a jsonb containment, not a {} array literal', () => {
     expect(USER_NOTICE_OUTCOME_FILTER).toBe('[{"requiresUser":true}]');
+  });
+
+  it('keeps a retrying upload limit visible beside the user notices', () => {
+    expect(PUBLISHING_OUTCOME_OR_FILTER).toBe(
+      'publish_outcomes.cs.[{"requiresUser":true}],' +
+        'and(publish_outcomes.cs.[{"status":"retrying"}],publish_outcomes.cs.[{"code":"upload_limit"}])',
+    );
   });
 });
 

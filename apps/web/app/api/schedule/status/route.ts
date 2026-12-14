@@ -14,7 +14,7 @@ import {
   RANGE_MAX_SLOTS,
   RANGE_STATUSES,
 } from '@/lib/contracts/schedule';
-import { mergeBySlotAt, presentPublishRows, USER_NOTICE_OUTCOME_FILTER } from '@/lib/publish-user-notice';
+import { mergeBySlotAt, presentPublishRows, PUBLISHING_OUTCOME_OR_FILTER } from '@/lib/publish-user-notice';
 import { postUrlFor } from '@/lib/post-url';
 import { applyRateLimit, CALLER_RATE_LIMITS, profileForCaller } from '@/lib/rate-limit';
 
@@ -152,7 +152,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
     .select(RESULT_SELECT)
     .eq('user_id', userId)
     .in('status', ['publishing'])
-    .contains('publish_outcomes', USER_NOTICE_OUTCOME_FILTER)
+    .or(PUBLISHING_OUTCOME_OR_FILTER)
     .order('slot_at', { ascending: true });
   let anyPostQuery = supabase.from('scheduled_posts').select('id').eq('user_id', userId);
   let awaitingCountQuery = supabase
