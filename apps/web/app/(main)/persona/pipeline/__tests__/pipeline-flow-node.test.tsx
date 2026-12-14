@@ -10,6 +10,7 @@ vi.mock('@/lib/i18n/provider', () => ({ useI18n: () => ({ locale: 'en', t: (key:
 vi.mock('@xyflow/react', () => ({
   Handle: ({ type, position }: { type: string; position: string }) => <span data-testid={`handle-${type}`} data-position={position} />,
   Position: { Left: 'left', Right: 'right' },
+  NodeResizeControl: () => null,
 }));
 
 function cardProps(overrides: Partial<PipelineFlowNode['data']> & { selected?: boolean }): NodeProps<PipelineFlowNode> {
@@ -83,10 +84,10 @@ describe('PipelineFlowCard', () => {
   it('uses one event stripe per node type', () => {
     expect(PIPELINE_NODE_STRIPE).toEqual({
       ideas: 'bg-[#60a5fa]',
-      script: 'bg-[#6ee7aa]',
-      human_approval: 'bg-[#fbbf24]',
+      script: 'bg-[#34d399]',
+      human_approval: 'bg-[#eab308]',
       generate: 'bg-[#a78bfa]',
-      review: 'bg-[#38bdf8]',
+      review: 'bg-[#22d3ee]',
       edit: 'bg-[#fb923c]',
       custom: 'bg-[#7c89ad]',
       schedule: 'bg-[#f472b6]',
@@ -144,7 +145,7 @@ describe('PipelineFlowCard', () => {
     );
     const card = screen.getByTestId('pipeline-node-human_approval');
     expect(card).toHaveAttribute('data-gate', 'true');
-    expect(card.className).toContain('border-[#a98427]');
+    expect(card.className).toContain('border-[rgba(234,179,8,0.55)]');
     expect(screen.getByText('gate')).toBeInTheDocument();
     expect(screen.getByText('approve')).toBeInTheDocument();
     expect(screen.getByText('rejects → Ideas')).toBeInTheDocument();

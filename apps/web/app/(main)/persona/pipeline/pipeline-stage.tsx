@@ -54,6 +54,9 @@ const PIPELINE_STAGE_CSS = `
 [data-testid="pipeline-stage"] .react-flow__attribution {
   display: none;
 }
+[data-testid="pipeline-stage"] .react-flow__edgelabel-renderer {
+  z-index: 6;
+}
 body:has([data-testid="pipeline-stage"][data-fullscreen="true"]) .z-50 {
   z-index: 120 !important;
 }
@@ -197,7 +200,6 @@ export function PipelineStage({
                 className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] font-medium text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
               >
                 {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
-                <span className="hidden sm:inline">{fullscreenActionLabel}</span>
               </button>
             </div>
           </div>

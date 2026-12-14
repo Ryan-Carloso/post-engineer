@@ -27,6 +27,7 @@ vi.mock('@xyflow/react', () => ({
   Background: ({ gap, size }: { gap: number; size: number }) => <div data-testid="pipeline-dots" data-gap={gap} data-size={size} />,
   MiniMap: () => <div data-testid="pipeline-minimap" />,
   Handle: () => null,
+  NodeResizeControl: () => null,
   Position: { Left: 'left', Right: 'right' },
   BackgroundVariant: { Dots: 'dots' },
 }));
@@ -60,7 +61,7 @@ describe('PipelineCanvas', () => {
     const onConnect = vi.fn();
     const onSelect = vi.fn();
     const edges: Edge[] = [
-      { id: 'forward', source: 'ideas', target: 'edit', data: { kind: 'forward', label: 'flows →', tone: 'flow' } },
+      { id: 'forward', source: 'ideas', target: 'edit', data: { kind: 'forward', label: 'flows →', tone: 'flow', sourceType: 'ideas' } },
       { id: 'reject', source: 'approve', target: 'edit', data: { kind: 'reject' } },
     ];
     const props = canvasProps({ edges, onSelect, onConnect });
@@ -70,9 +71,9 @@ describe('PipelineCanvas', () => {
     expect(flow.nodesDraggable).toBe(true);
     expect(flow.edges[0]).toMatchObject({
       label: 'flows →',
-      style: { stroke: '#3f6fb5' },
-      labelStyle: { fill: '#6ee7aa' },
-      labelBgStyle: { fill: '#0c1122' },
+      style: { stroke: '#60a5fa' },
+      labelStyle: { fill: '#cbd6e6' },
+      labelBgStyle: { fill: '#0b1322' },
     });
     expect(flow.edges[1]).toMatchObject({
       label: 'reject',
@@ -101,7 +102,7 @@ describe('PipelineCanvas', () => {
     render(<PipelineCanvas {...canvasProps({ edges })} />);
     const flow = captured.current;
     if (flow === null) throw new Error('canvas did not render');
-    expect(flow.edges[0]).toMatchObject({ label: '3 entram', labelStyle: { fill: '#8cb4ff' } });
+    expect(flow.edges[0]).toMatchObject({ label: '3 entram', labelStyle: { fill: '#cbd6e6' } });
   });
 
   it('toggles the dot grid and snap with the grid mode', () => {

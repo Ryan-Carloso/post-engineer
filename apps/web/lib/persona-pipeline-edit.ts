@@ -14,6 +14,21 @@ function insideCanvas({ x, y }: PipelineNode['position']): PipelineNode['positio
   return { x: clamp(x), y: clamp(y) };
 }
 
+export function resizePipelineNode(
+  graph: PersonaPipelineGraph,
+  id: string,
+  size: { width: number; height: number },
+): PersonaPipelineGraph {
+  const clamped = {
+    width: Math.round(Math.min(560, Math.max(200, size.width))),
+    height: Math.round(Math.min(720, Math.max(90, size.height))),
+  };
+  return {
+    ...graph,
+    nodes: graph.nodes.map((node) => (node.id === id ? { ...node, size: clamped } : node)),
+  };
+}
+
 export function movePipelineNode(graph: PersonaPipelineGraph, id: string, position: PipelineNode['position']): PersonaPipelineGraph {
   return {
     ...graph,

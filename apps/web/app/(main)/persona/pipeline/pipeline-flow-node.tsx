@@ -1,11 +1,11 @@
 'use client';
 
-import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
+import { Handle, NodeResizeControl, Position, type Node, type NodeProps } from '@xyflow/react';
 import { Check, Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import { PipelineAddMenu } from './pipeline-add-menu';
-import { PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
+import { PIPELINE_NODE_HEX, PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
 
 export interface PipelineGateLine {
   key: string;
@@ -35,12 +35,15 @@ interface PipelineFlowData extends Record<string, unknown> {
   onAddBefore?: (type: PipelineNodeType) => void;
   addAfterLabel?: string;
   onAddAfter?: (type: PipelineNodeType) => void;
+  width?: number;
+  height?: number;
+  onResize?: (width: number, height: number) => void;
 }
 
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
 const ROUND_BUTTON =
-  'nodrag nopan absolute grid size-8 place-items-center rounded-full border border-[#3a3a3a] bg-[#101010] text-[#a8b6dc] shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-colors';
+  'nodrag nopan absolute grid size-6 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/90 text-[#a8b6dc] shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-colors';
 
 function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
   return (
@@ -53,7 +56,7 @@ function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before'
         onClick={(event) => event.stopPropagation()}
         className={cn(ROUND_BUTTON, '-bottom-4 hover:border-[#60a5fa] hover:text-[#60a5fa]', side === 'before' ? '-left-3' : '-right-3')}
       >
-        <Plus className="size-4" aria-hidden />
+        <Plus className="size-3.5" aria-hidden />
       </button>
     </PipelineAddMenu>
   );
@@ -73,19 +76,17 @@ function RemoveButton({ id, data }: { id: string; data: PipelineFlowData }) {
       }}
       className={cn(ROUND_BUTTON, '-top-3 -right-3 hover:border-[#f87171] hover:text-[#f87171]')}
     >
-      <X className="size-4" aria-hidden />
+      <X className="size-3.5" aria-hidden />
     </button>
   );
 }
 
-function GatePill({ label, scheduled }: { label: string; scheduled: boolean }) {
+function GatePill({ label }: { label: string }) {
   return (
     <span
       className={cn(
         'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold tracking-wide',
-        scheduled
-          ? 'border border-[#a98427] bg-[#2a1f05] text-[#fbbf24]'
-          : 'bg-[#fbbf24] text-[#231a04]',
+        'border border-[rgba(234,179,8,0.3)] bg-[rgba(234,179,8,0.1)] text-[#f5d489]',
       )}
     >
       {label}
@@ -93,13 +94,21 @@ function GatePill({ label, scheduled }: { label: string; scheduled: boolean }) {
   );
 }
 
-function StepHeader({ data }: { data: PipelineFlowData }) {
+function StepHeader({ id, data }: { id: string; data: PipelineFlowData }) {
   return (
     <div className="flex items-start gap-2 px-4 pt-3">
       <span aria-hidden className={cn('mt-1.5 size-2.5 shrink-0 rounded-full', PIPELINE_NODE_STRIPE[data.nodeType])} />
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[#f8fafc]">{data.title}</p>
       </div>
+      {data.nodeType === 'review' && data.externalLabel !== undefined ? (
+        <span
+          data-testid={`pipeline-node-external-${id}`}
+          className="shrink-0 rounded-full border border-[rgba(34,211,238,0.3)] bg-[rgba(34,211,238,0.1)] px-2 py-0.5 text-[10px] font-semibold text-[#7dd3e8]"
+        >
+          {data.externalLabel}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -112,10 +121,10 @@ function GateHeader({ data }: { data: PipelineFlowData }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[#fbbf24]">{data.gateLabel ?? data.title}</p>
-        <p className="truncate text-[11px] text-[#7c89ad]">{data.title}</p>
+        <p className="text-[11px] leading-4 text-[#7c89ad]">{data.title}</p>
       </div>
       {data.gateApproveLabel === undefined ? null : (
-        <GatePill label={data.gateApproveLabel} scheduled={data.gateScheduled === true} />
+        <GatePill label={data.gateApproveLabel} />
       )}
     </div>
   );
@@ -139,19 +148,10 @@ function GateItems({ id, lines }: { id: string; lines: readonly PipelineGateLine
   );
 }
 
-function NodeBody({ id, data, gate, external }: { id: string; data: PipelineFlowData; gate: boolean; external: boolean }) {
-  const externalLabel = external ? data.externalLabel : undefined;
+function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate: boolean }) {
   return (
     <div className="space-y-1.5 px-4 pt-2 pb-3">
-      {externalLabel === undefined ? null : (
-        <span
-          data-testid={`pipeline-node-external-${id}`}
-          className="inline-flex rounded-full border border-dashed border-[#2b5a72] px-2 py-0.5 text-[10px] text-[#7dd3fc]"
-        >
-          {externalLabel}
-        </span>
-      )}
-      {data.instructions === undefined ? null : <p className="line-clamp-2 text-[11px] leading-4 text-[#a8b6dc]">{data.instructions}</p>}
+      {data.instructions === undefined ? null : <p className="line-clamp-3 text-[11.5px] leading-[18px] text-[#b6c2d4]">{data.instructions}</p>}
       {gate && data.gateSummary !== undefined ? (
         <p data-testid={`pipeline-node-gate-summary-${id}`} className="text-[11px] text-[#dbe4f6]">{data.gateSummary}</p>
       ) : null}
@@ -159,22 +159,20 @@ function NodeBody({ id, data, gate, external }: { id: string; data: PipelineFlow
       {gate && data.gateRejectHint !== undefined ? (
         <p className="text-[10px] font-medium text-[#fbbf24]/80">{data.gateRejectHint}</p>
       ) : null}
-      {data.routineLabel === undefined ? null : <p className="text-[10px] text-[#7c89ad]">{data.routineLabel}</p>}
     </div>
   );
 }
 
 function NodeFooter({ data }: { data: PipelineFlowData }) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-[#1b2742] px-4 py-2">
-      <span className="inline-flex max-w-36 items-center gap-1 truncate rounded-full border border-[#2a3850] bg-[#111a30] px-2 py-0.5 text-[10px] font-semibold text-[#8cb4ff]">
-        {data.botRole}
-      </span>
-      <div className="flex items-center gap-1.5 text-[10px]">
+    <div className="flex items-center justify-between gap-2 border-t border-[#1a2438] px-4 py-2">
+      <span className="min-w-0 truncate text-[10.5px] text-[#93a1b6]">{data.routineLabel ?? ''}</span>
+      <div className="flex shrink-0 items-center gap-1.5 text-[10.5px]">
         {data.claimed > 0 ? (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
         ) : null}
-        <span className="rounded-full border border-[#2a3850] bg-[#111a30] px-2 py-0.5 text-[#a8b6dc]">{data.readyLabel}</span>
+        <span className="font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
+        <span className="text-[#98a2b3]">{data.readyLabel}</span>
       </div>
     </div>
   );
@@ -198,8 +196,10 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       data-testid={`pipeline-node-${id}`}
       data-external={external ? 'true' : undefined}
       data-gate={gate ? 'true' : undefined}
+      style={data.width === undefined ? undefined : { width: data.width, minHeight: data.height }}
       className={cn(
-        'relative w-65 rounded-2xl border text-left backdrop-blur-sm',
+        'relative rounded-2xl border text-left backdrop-blur-sm',
+        data.width === undefined && 'w-65',
         tint.border,
         tint.fill,
         tint.glow,
@@ -207,12 +207,22 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
         selected === true && 'ring-2 ring-accent',
       )}
     >
-      <Handle type="target" position={Position.Left} />
+      <Handle type="target" position={Position.Left} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
       <RemoveButton id={id} data={data} />
-      {gate ? <GateHeader data={data} /> : <StepHeader data={data} />}
-      <NodeBody id={id} data={data} gate={gate} external={external} />
+      {gate ? <GateHeader data={data} /> : <StepHeader id={id} data={data} />}
+      <NodeBody id={id} data={data} gate={gate} />
       <NodeFooter data={data} />
-      <Handle type="source" position={Position.Right} />
+      <Handle type="source" position={Position.Right} style={{ background: PIPELINE_NODE_HEX[data.nodeType] }} />
+      {data.onResize === undefined ? null : (
+        <NodeResizeControl
+          minWidth={200}
+          maxWidth={560}
+          minHeight={90}
+          maxHeight={720}
+          onResizeEnd={(_event, params) => data.onResize?.(params.width, params.height)}
+          style={{ width: 10, height: 10, background: '#0c1122', border: '1px solid #2a3850', borderRadius: 3 }}
+        />
+      )}
       <NodeUnderButtons id={id} data={data} />
     </div>
   );

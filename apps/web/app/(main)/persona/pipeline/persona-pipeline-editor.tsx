@@ -15,7 +15,7 @@ import { usePersonasQuery } from '@/lib/api';
 import { usePipelineGateQuery } from '@/lib/pipeline-gate';
 import type { PipelineGateItem } from '@/lib/pipeline-item-view';
 import { usePersonaPipelineQuery, useSavePersonaPipelineMutation } from '@/lib/persona-pipeline-api';
-import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
+import { connectPipelineNodes, insertPipelineNode, movePipelineNode, removePipelineEdge, removePipelineNode, resizePipelineNode, setPipelineRejectTarget, updatePipelineNode } from '@/lib/persona-pipeline-edit';
 import { personaKitHref } from '@/lib/persona-kit';
 import { PipelineCanvas } from './pipeline-canvas';
 import { PipelineConfigPanel } from './pipeline-config-panel';
@@ -165,6 +165,10 @@ function PipelineForm({
     onRemove: removeNode,
     onAddBefore: (id, type) => addStep(type, id, 'before'),
     onAddAfter: (id, type) => addStep(type, id, 'after'),
+    onResize: (id, size) => {
+      setGraph((current) => resizePipelineNode(current, id, size));
+      setStatus('idle');
+    },
   });
   const flowEdges = buildPipelineFlowEdges(graph, counts, t);
 

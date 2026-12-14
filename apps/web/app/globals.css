@@ -295,6 +295,10 @@ html {
   --shimmer-highlight: #1d2b47;
 }
 
+body:has([data-app-shell="pipeline"]) [data-whatsapp-float] {
+  display: none;
+}
+
 body {
   background: var(--background);
   color: var(--foreground);

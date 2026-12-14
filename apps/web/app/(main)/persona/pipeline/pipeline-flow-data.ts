@@ -21,6 +21,7 @@ interface FlowBuildContext {
   onRemove: (id: string) => void;
   onAddBefore: (id: string, type: PipelineNodeType) => void;
   onAddAfter: (id: string, type: PipelineNodeType) => void;
+  onResize?: (id: string, size: { width: number; height: number }) => void;
 }
 
 function routineLabel(node: PipelineNode, t: PipelineTranslate): string | undefined {
@@ -141,6 +142,11 @@ function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: No
     externalLabel: node.type === 'review' ? t('personaPipeline.external') : undefined,
     instructions: instructions !== undefined && instructions.length > 0 ? instructions : undefined,
     routineLabel: routineLabel(node, t),
+    width: node.size?.width,
+    height: node.size?.height,
+    onResize: context.onResize === undefined || context.pending
+      ? undefined
+      : (width: number, height: number) => context.onResize?.(node.id, { width, height }),
     ...gateFields(node, context, scheduled),
   };
 }
@@ -194,7 +200,7 @@ export function buildPipelineFlowEdges(
   const nodeById = new Map(graph.nodes.map((node) => [node.id, node] as const));
   return graph.edges.map((edge) => {
     if (edge.kind !== 'forward') {
-      return { id: edge.id, source: edge.source, target: edge.target, data: { kind: edge.kind } };
+      return { id: edge.id, source: edge.source, target: edge.target, data: { kind: edge.kind, sourceType: nodeById.get(edge.source)?.type } };
     }
     const label = forwardLabel(
       nodeById.get(edge.source),
@@ -206,7 +212,7 @@ export function buildPipelineFlowEdges(
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      data: { kind: edge.kind, label: label.label, tone: label.tone },
+      data: { kind: edge.kind, label: label.label, tone: label.tone, sourceType: nodeById.get(edge.source)?.type },
     };
   });
 }

@@ -14,10 +14,10 @@ export const PIPELINE_NODE_LABEL: Record<PipelineNodeType, TranslationKey> = {
 
 export const PIPELINE_NODE_STRIPE: Record<PipelineNodeType, string> = {
   ideas: 'bg-[#60a5fa]',
-  script: 'bg-[#6ee7aa]',
-  human_approval: 'bg-[#fbbf24]',
+  script: 'bg-[#34d399]',
+  human_approval: 'bg-[#eab308]',
   generate: 'bg-[#a78bfa]',
-  review: 'bg-[#38bdf8]',
+  review: 'bg-[#22d3ee]',
   edit: 'bg-[#fb923c]',
   custom: 'bg-[#7c89ad]',
   schedule: 'bg-[#f472b6]',
@@ -30,12 +30,12 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
     fill: 'bg-[#0b1b30]',
   },
   script: {
-    border: 'border-[#255c46]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(110,231,170,0.5)]',
+    border: 'border-[rgba(52,211,153,0.45)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(52,211,153,0.5)]',
     fill: 'bg-[#08201a]',
   },
   human_approval: {
-    border: 'border-[#a98427]',
+    border: 'border-[rgba(234,179,8,0.55)]',
     glow: 'shadow-[0_0_0_1px_rgba(251,191,36,0.18),0_22px_50px_-22px_rgba(251,191,36,0.55)]',
     fill: 'bg-[#1a1405]',
   },
@@ -45,8 +45,8 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
     fill: 'bg-[#150f28]',
   },
   review: {
-    border: 'border-[#2b5a72]',
-    glow: 'shadow-[0_18px_40px_-24px_rgba(56,189,248,0.5)]',
+    border: 'border-[rgba(34,211,238,0.45)]',
+    glow: 'shadow-[0_18px_40px_-24px_rgba(34,211,238,0.5)]',
     fill: 'bg-[#07202b]',
   },
   edit: {
@@ -64,4 +64,15 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
     glow: 'shadow-[0_18px_40px_-24px_rgba(244,114,182,0.55)]',
     fill: 'bg-[#1e0e17]',
   },
+};
+
+export const PIPELINE_NODE_HEX: Record<PipelineNodeType, string> = {
+  ideas: '#60a5fa',
+  script: '#34d399',
+  human_approval: '#eab308',
+  generate: '#a78bfa',
+  review: '#22d3ee',
+  edit: '#fb923c',
+  custom: '#7c89ad',
+  schedule: '#f472b6',
 };

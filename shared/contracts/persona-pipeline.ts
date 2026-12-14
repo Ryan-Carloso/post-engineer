@@ -97,6 +97,12 @@ export const PipelineNodeSchema = z.strictObject({
   id: nodeId,
   type: z.enum(PIPELINE_NODE_TYPES),
   position: z.strictObject({ x: finiteCoordinate, y: finiteCoordinate }),
+  size: z
+    .strictObject({
+      width: z.number().int().min(200).max(560),
+      height: z.number().int().min(90).max(720),
+    })
+    .optional(),
   config: PipelineNodeConfigSchema,
 });
 

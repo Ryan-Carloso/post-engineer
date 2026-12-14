@@ -5,6 +5,7 @@ import { Background, BackgroundVariant, MiniMap, ReactFlow, type Connection, typ
 import '@xyflow/react/dist/style.css';
 import { Minus, Plus } from 'lucide-react';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
+import { PIPELINE_NODE_HEX } from './pipeline-node-meta';
 
 interface PipelineCanvasProps {
   nodes: PipelineFlowNode[];
@@ -26,17 +27,19 @@ interface PipelineCanvasProps {
 
 const FORWARD_STROKE = '#3f6fb5';
 const REJECT_STROKE = '#f87171';
-const FLOW_LABEL = '#6ee7aa';
-const ENTER_LABEL = '#8cb4ff';
-const LABEL_BG = '#0c1122';
+const LABEL_FILL = '#cbd6e6';
+const LABEL_BG = '#0b1322';
 const FIT_PADDING = { top: 96, left: 48, right: 48, bottom: 72 };
 const CONFIG_PANEL_WIDTH = 336;
 const ZOOM_CONTROL = 'grid size-6 place-items-center rounded-full text-[#a8b6dc] transition-colors hover:bg-[#152340] hover:text-[#f8fafc]';
 
-function edgeLabel(edge: Edge): { text: string | undefined; fill: string } {
+function edgeLabel(edge: Edge): { text: string | undefined; stroke: string } {
   const text = typeof edge.data?.label === 'string' ? edge.data.label : undefined;
-  const fill = edge.data?.tone === 'flow' ? FLOW_LABEL : ENTER_LABEL;
-  return { text, fill };
+  const sourceType = edge.data?.sourceType;
+  const stroke = typeof sourceType === 'string' && sourceType in PIPELINE_NODE_HEX
+    ? PIPELINE_NODE_HEX[sourceType as keyof typeof PIPELINE_NODE_HEX]
+    : FORWARD_STROKE;
+  return { text, stroke };
 }
 
 export function PipelineCanvas({
@@ -69,7 +72,7 @@ export function PipelineCanvas({
   }, [fitKey, configOpen]);
   const styled: Edge[] = edges.map((edge) => {
     const selected = edge.id === selectedEdgeId;
-    const width = selected ? 3 : 1.5;
+    const width = selected ? 3 : 2;
     if (edge.data?.kind === 'reject') {
       return {
         ...edge,
@@ -87,10 +90,10 @@ export function PipelineCanvas({
       ...edge,
       selected,
       label: label.text,
-      style: { stroke: FORWARD_STROKE, strokeWidth: width },
-      labelStyle: { fill: label.fill, fontSize: 11, fontWeight: 600 },
-      labelBgStyle: { fill: LABEL_BG, stroke: '#2a3850', strokeWidth: 1 },
-      labelBgPadding: [6, 4] as [number, number],
+      style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
+      labelStyle: { fill: LABEL_FILL, fontSize: 10.5, fontWeight: 600 },
+      labelBgStyle: { fill: LABEL_BG, stroke: '#26324a', strokeWidth: 1 },
+      labelBgPadding: [8, 4] as [number, number],
       labelBgBorderRadius: 999,
     };
   });
@@ -140,7 +143,7 @@ export function PipelineCanvas({
         proOptions={{ hideAttribution: true }}
       >
         {showGrid ? <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#16204a" /> : null}
-        <MiniMap pannable zoomable nodeColor="#2a3850" maskColor="rgba(7,9,20,0.66)" style={{ width: 132, height: 88 }} />
+        <MiniMap pannable zoomable nodeColor={(node) => { const t = node.data?.nodeType; return typeof t === 'string' && t in PIPELINE_NODE_HEX ? PIPELINE_NODE_HEX[t as keyof typeof PIPELINE_NODE_HEX] : '#2a3850'; }} maskColor="rgba(7,9,20,0.66)" style={{ width: 132, height: 88 }} />
       </ReactFlow>
       <div
         data-testid="pipeline-zoom-controls"
