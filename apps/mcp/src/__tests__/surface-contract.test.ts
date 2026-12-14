@@ -35,7 +35,7 @@ interface Answer {
   text: string;
 }
 
-async function withSurface(run: (call: (name: string, args: Record<string, unknown>) => Promise<Answer>, tools: Awaited<ReturnType<Client['listTools']>>['tools']) => Promise<void>): Promise<void> {
+async function withSurface(run: (call: (name: string, args: Record<string, unknown>) => Promise<Answer>, tools: Awaited<ReturnType<Client['listTools']>>['tools'], server: ReturnType<typeof createPostEngineerMcpServer>) => Promise<void>): Promise<void> {
   const server = createPostEngineerMcpServer({} as unknown as PostEngineerClient, 'stdio');
   const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
   const mcp = new Client({ name: 'surface-contract', version: '0.0.0' });
@@ -46,7 +46,7 @@ async function withSurface(run: (call: (name: string, args: Record<string, unkno
     return { isError: result.isError === true, text: block !== undefined && block.type === 'text' ? (block.text ?? '') : '' };
   };
   try {
-    await run(call, (await mcp.listTools()).tools);
+    await run(call, (await mcp.listTools()).tools, server);
   } finally {
     await mcp.close();
   }
@@ -56,9 +56,9 @@ const fieldsOf = (tool: { actions: ReadonlyArray<{ fields: readonly string[] }> 
 
 describe('the registered surface', () => {
   it('matches tools/list: same tools, same actions, and read-only exactly where the annotations say so', async () => {
-    await withSurface(async (_call, tools) => {
+    await withSurface(async (_call, tools, server) => {
       const listed = new Map(tools.map((tool) => [tool.name, tool]));
-      const manifest = surfaceManifest();
+      const manifest = surfaceManifest(server);
       expect([...listed.keys()].sort()).toEqual(manifest.map((tool) => tool.name).sort());
       for (const tool of manifest) {
         const advertised = listed.get(tool.name);
@@ -72,12 +72,12 @@ describe('the registered surface', () => {
   });
 
   it('every action refuses a key it does not take, and names who takes it', async () => {
-    await withSurface(async (call, tools) => {
+    await withSurface(async (call, tools, server) => {
       const advertised = new Map(
         tools.map((tool) => [tool.name, (tool.inputSchema.properties ?? {}) as Record<string, PropertySchema | undefined>]),
       );
       let checked = 0;
-      for (const tool of surfaceManifest()) {
+      for (const tool of surfaceManifest(server)) {
         const properties = advertised.get(tool.name) ?? {};
         const every = fieldsOf(tool);
         for (const action of tool.actions) {
@@ -97,14 +97,14 @@ describe('the registered surface', () => {
           }
         }
       }
-      expect(checked).toBeGreaterThan(100);
+      expect(checked).toBeGreaterThan(70);
     });
   });
 
   it('every action that requires a field refuses the call without it and names the field', async () => {
-    await withSurface(async (call) => {
+    await withSurface(async (call, _tools, server) => {
       let checked = 0;
-      for (const tool of surfaceManifest()) {
+      for (const tool of surfaceManifest(server)) {
         for (const action of tool.actions) {
           if (action.required.length === 0) continue;
           const answer = await call(tool.name, { action: action.name });

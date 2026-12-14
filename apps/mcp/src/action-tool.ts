@@ -45,14 +45,10 @@ export interface SurfaceTool {
   actions: readonly SurfaceAction[];
 }
 
-const surface: SurfaceTool[] = [];
+const surfaceByServer = new WeakMap<McpServer, SurfaceTool[]>();
 
-export function surfaceManifest(): readonly SurfaceTool[] {
-  return surface;
-}
-
-export function resetSurfaceManifest(): void {
-  surface.length = 0;
+export function surfaceManifest(server: McpServer): readonly SurfaceTool[] {
+  return surfaceByServer.get(server) ?? [];
 }
 
 export function movedTo(tool: string, actions: Record<string, unknown>): MovedActions {
@@ -322,6 +318,7 @@ export function registerActionTool<TSpecs extends ActionSpecs>(
     },
     byAction(handlers, specs, tool, options),
   );
+  const surface = surfaceByServer.get(server) ?? [];
   surface.push({
     name: tool,
     readOnly: annotations.readOnlyHint === true,
@@ -331,4 +328,5 @@ export function registerActionTool<TSpecs extends ActionSpecs>(
       required: requiredFields(spec),
     })),
   });
+  surfaceByServer.set(server, surface);
 }
