@@ -11,14 +11,28 @@ const RESEND_URL = 'https://api.resend.com/emails';
 const ACCOUNT_WINDOW_DAYS = 7;
 const USER_AGENT = 'post-engineer/owner-alert';
 
-const BREAK_COPY: Record<AccountBreakClass, string> = {
+export type AccountAlertKind = AccountBreakClass | 'connect_failed';
+
+const BREAK_COPY: Record<AccountAlertKind, string> = {
   token_undecryptable: 'The saved login is corrupted and cannot be read.',
   unauthorized: 'The provider rejected the login.',
   email_not_verified:
     'The provider says the account email is not verified. Verify it there, then disconnect and reconnect the account here.',
+  account_suspended:
+    'The provider says this account is suspended. Only the provider can lift a suspension, so reconnecting will keep failing until it does.',
+  insufficient_scopes:
+    'The login did not grant every permission Post Engineer needs. Connect again and accept every permission the provider asks for.',
+  connect_failed: 'The account could not be connected.',
 };
 
-const FIX_COPY = 'Disconnect this account, then connect it again.';
+const FIX_COPY: Record<AccountAlertKind, string> = {
+  token_undecryptable: 'Disconnect this account, then connect it again.',
+  unauthorized: 'Disconnect this account, then connect it again.',
+  email_not_verified: 'Verify the email with the provider, then disconnect and reconnect the account here.',
+  account_suspended: 'Check the account status with the provider, then connect it again once the suspension is lifted.',
+  insufficient_scopes: 'Connect the account again and accept every permission.',
+  connect_failed: 'Try connecting the account again.',
+};
 
 export interface AccountBreakNotice {
   userId: string;
@@ -107,7 +121,7 @@ function appOrigin(env: OwnerAlertDeps['env']): string {
   return SITE_URL;
 }
 
-function dedupKey(notice: AccountBreakNotice, socialAccountId: string | undefined, kind: AccountBreakClass): string {
+function dedupKey(notice: AccountBreakNotice, socialAccountId: string | undefined, kind: AccountAlertKind): string {
   const id = socialAccountId && socialAccountId.length > 0
     ? socialAccountId
     : `${notice.userId}:${notice.provider}:${notice.accountId}`;
@@ -136,7 +150,7 @@ async function lookupAccount(
   if (notice.socialAccountId) {
     return { id: notice.socialAccountId, name: notice.accountName ?? null };
   }
-  if (!Object.prototype.hasOwnProperty.call(PROVIDER_LABELS, notice.provider)) {
+  if (notice.accountId === '' || !Object.prototype.hasOwnProperty.call(PROVIDER_LABELS, notice.provider)) {
     return { name: notice.accountName ?? null };
   }
   const { data, error } = await db
@@ -150,12 +164,21 @@ async function lookupAccount(
   return { id: data.id, name: data.account_name ?? notice.accountName ?? null };
 }
 
-function renderAccountEmail(label: string, accountName: string | null, kind: AccountBreakClass, accountsUrl: string): {
+function renderAccountEmail(
+  label: string,
+  accountName: string | null,
+  kind: AccountAlertKind,
+  accountsUrl: string,
+  context: 'break' | 'connect',
+): {
   subject: string;
   html: string;
   text: string;
 } {
-  const subject = `Reconnect your ${oneLine(label)} account`;
+  const subject =
+    context === 'connect'
+      ? `We could not connect your ${oneLine(label)} account`
+      : `Reconnect your ${oneLine(label)} account`;
   const name = oneLine(accountName ?? label);
   const broke = BREAK_COPY[kind];
   const html = [
@@ -168,7 +191,7 @@ function renderAccountEmail(label: string, accountName: string | null, kind: Acc
     '<p style="margin:0 0 4px;font-size:13px;color:#71717a;">What broke</p>',
     `<p style="margin:0 0 16px;color:#18181b;">${escapeHtml(broke)}</p>`,
     '<p style="margin:0 0 4px;font-size:13px;color:#71717a;">Fix</p>',
-    `<p style="margin:0 0 24px;color:#18181b;">${escapeHtml(FIX_COPY)}</p>`,
+    `<p style="margin:0 0 24px;color:#18181b;">${escapeHtml(FIX_COPY[kind])}</p>`,
     `<a href="${escapeHtml(accountsUrl)}" style="display:inline-block;background:#18181b;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px;">Open accounts</a>`,
     '</td></tr></table></td></tr></table></body></html>',
   ].join('');
@@ -178,7 +201,7 @@ function renderAccountEmail(label: string, accountName: string | null, kind: Acc
     name,
     '',
     `What broke: ${broke}`,
-    `Fix: ${FIX_COPY}`,
+    `Fix: ${FIX_COPY[kind]}`,
     accountsUrl,
   ].join('\n');
   return { subject, html, text };
@@ -189,12 +212,45 @@ async function release(db: AlertDb, userId: string, key: string): Promise<void> 
   if (error) logFailure(error);
 }
 
+export interface ConnectFailedNotice {
+  userId: string;
+  provider: string;
+  accountId?: string;
+  accountName?: string | null;
+  error: unknown;
+}
+
+export async function notifyConnectFailed(notice: ConnectFailedNotice, deps?: OwnerAlertDeps): Promise<void> {
+  const kind = classifyAccountBreak(notice.error) ?? 'connect_failed';
+  await sendAccountAlert(
+    {
+      userId: notice.userId,
+      provider: notice.provider,
+      accountId: notice.accountId ?? '',
+      accountName: notice.accountName ?? null,
+      error: notice.error,
+    },
+    kind,
+    'connect',
+    deps,
+  );
+}
+
 export async function notifyAccountBreak(notice: AccountBreakNotice, deps?: OwnerAlertDeps): Promise<void> {
+  const kind = classifyAccountBreak(notice.error);
+  if (kind === null) return;
+  await sendAccountAlert(notice, kind, 'break', deps);
+}
+
+async function sendAccountAlert(
+  notice: AccountBreakNotice,
+  kind: AccountAlertKind,
+  context: 'break' | 'connect',
+  deps?: OwnerAlertDeps,
+): Promise<void> {
   let db: AlertDb | null = null;
   let claimedKey: string | null = null;
   try {
-    const kind = classifyAccountBreak(notice.error);
-    if (kind === null) return;
     const settings = configured(deps);
     if (!settings) return;
     if (!UUID_RE.test(notice.userId)) {
@@ -223,7 +279,7 @@ export async function notifyAccountBreak(notice: AccountBreakNotice, deps?: Owne
       return;
     }
     const accountsUrl = `${appOrigin(deps?.env)}/accounts`;
-    const message = renderAccountEmail(providerLabel(notice.provider), account.name, kind, accountsUrl);
+    const message = renderAccountEmail(providerLabel(notice.provider), account.name, kind, accountsUrl, context);
     const send = deps?.fetch ?? fetch;
     const response = await send(RESEND_URL, {
       method: 'POST',
