@@ -13,6 +13,8 @@ export interface NativeUploadInput {
   slotAt: string | null;
   now: Date;
   source: Record<string, unknown>;
+  firstComment?: string | null;
+  privacy?: string | null;
 }
 
 export function slotAtOf(slot: PublishSlot): Date | null {
@@ -29,7 +31,7 @@ export interface NativePlan {
 export function nativePlanOf(slot: PublishSlot, provider: string, now: Date): NativePlan | null {
   const slotAt = slotAtOf(slot);
   if (slotAt === null || !isNativeNetwork(provider)) return null;
-  if (planNative({ provider, mediaKind: slot.mediaKind, slotAt, now }) !== 'native') return null;
+  if (planNative({ provider, mediaKind: slot.mediaKind, slotAt, now, privacy: slot.youtubePrivacy ?? null }) !== 'native') return null;
   return { network: provider, publishAt: slotAt };
 }
 
@@ -54,6 +56,17 @@ function nativeRemoteUrlOf(source: Record<string, unknown>): string | null {
   return firstName(source, ['videoUrl', 'permalink']);
 }
 
+function stringWarnings(source: Record<string, unknown>): string[] {
+  const raw = source.warnings;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((item): item is string => typeof item === 'string' && item !== '');
+}
+
+function youtubePrivacyOf(privacy: string | null | undefined): 'public' | 'private' | 'unlisted' {
+  if (privacy === 'private' || privacy === 'unlisted') return privacy;
+  return 'public';
+}
+
 export function applyNativeUpload(outcome: AccountOutcome, input: NativeUploadInput): void {
   const label = PROVIDER_LABELS[input.network];
   const remoteId = nativeRemoteIdOf(input.source);
@@ -62,6 +75,9 @@ export function applyNativeUpload(outcome: AccountOutcome, input: NativeUploadIn
     return;
   }
   const remoteUrl = nativeRemoteUrlOf(input.source);
+  const warnings = stringWarnings(input.source);
+  if (warnings.length > 0) outcome.warnings = warnings;
+  const privacy = input.network === 'youtube' ? youtubePrivacyOf(input.privacy) : null;
   outcome.native = {
     network: input.network,
     remoteId,
@@ -69,7 +85,12 @@ export function applyNativeUpload(outcome: AccountOutcome, input: NativeUploadIn
     syncedVersion: 1,
     status: NATIVE_SCHEDULED_STATUS,
     ...(remoteUrl === null ? {} : { remoteUrl }),
+    ...(privacy === null ? {} : { privacy }),
   };
+  if (input.network === 'youtube' && typeof input.firstComment === 'string' && input.firstComment !== '') {
+    outcome.pendingFirstComment = input.firstComment;
+    outcome.firstCommentState = 'pending';
+  }
   outcome.status = NATIVE_SCHEDULED_STATUS;
   outcome.code = null;
   outcome.requiresUser = false;

@@ -24,6 +24,13 @@ export function isResyncable(native: Pick<NativeState, 'network' | 'resyncable'>
   return native.resyncable ?? canDeleteRemote(native.network);
 }
 
+const YOUTUBE_PRIVACY_VALUES = ['public', 'private', 'unlisted'] as const;
+type YoutubePrivacy = (typeof YOUTUBE_PRIVACY_VALUES)[number];
+
+function isYoutubePrivacy(value: unknown): value is YoutubePrivacy {
+  return typeof value === 'string' && (YOUTUBE_PRIVACY_VALUES as readonly string[]).includes(value);
+}
+
 export interface NativeState {
   network: NativeNetwork;
   remoteId: string;
@@ -34,6 +41,7 @@ export interface NativeState {
   checks?: number;
   outOfSyncReason?: string;
   resyncable?: boolean;
+  privacy?: YoutubePrivacy;
 }
 
 export const NATIVE_MAX_CONFIRM_CHECKS = 3;
@@ -99,6 +107,7 @@ export function parseNativeState(raw: unknown): NativeState | null {
     state.outOfSyncReason = raw.outOfSyncReason;
   }
   if (typeof raw.resyncable === 'boolean') state.resyncable = raw.resyncable;
+  if (isYoutubePrivacy(raw.privacy)) state.privacy = raw.privacy;
   return state;
 }
 

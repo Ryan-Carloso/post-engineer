@@ -14,7 +14,7 @@ import {
 import { logger } from '@/lib/logger';
 import { createSupabaseServiceClient } from '@/lib/supabase/service';
 
-const SLOT_COLUMNS = 'id, schedule_id, status, slot_at, media_kind, media_ref, publish_outcomes';
+const SLOT_COLUMNS = 'id, schedule_id, status, slot_at, media_kind, media_ref, publish_outcomes, youtube_privacy';
 const SCHEDULE_COLUMNS = ['providers', ...Object.values(SCHEDULE_ACCOUNT_COLUMNS)].join(', ');
 const STORED_UPLOAD_STATUS = 'ready';
 
@@ -25,6 +25,7 @@ interface SlotRow {
   media_kind: unknown;
   media_ref: unknown;
   publish_outcomes: unknown;
+  youtube_privacy: unknown;
 }
 
 function isRow(value: unknown): value is Record<string, unknown> {
@@ -87,6 +88,7 @@ export function createNativeSeedStore(supabase: SupabaseClient): NativeSeedStore
           mediaKind,
           mediaStored: await uploadStored(supabase, mediaKind, text(row.media_ref)),
           outcomes: outcomeRows(row.publish_outcomes),
+          privacy: text(row.youtube_privacy),
         },
         accounts: await readAccounts(supabase, scheduleId),
       };

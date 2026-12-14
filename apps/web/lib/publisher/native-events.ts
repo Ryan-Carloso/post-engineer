@@ -1,9 +1,12 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
+import { attemptFirstComment } from '@/lib/first-comment/attempt';
+import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import type { NativeTarget } from '@/lib/native/adapter';
 import { nativeTargetKind } from '@/lib/native/plan';
 import { NATIVE_MAX_CONFIRM_CHECKS, nativeConfirmAt, nativeEventTimes } from '@/lib/native/types';
 import type { NativeState } from '@/lib/native/types';
 import { MAX_PUBLISH_ATTEMPTS, PUBLISH_RETRY_DELAY_SECONDS } from '@/lib/publisher/constants';
+import { nativeHandoffProperties } from '@/lib/publisher/events';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import { failOutcome, publishOutcome } from '@/lib/publisher/outcomes';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
@@ -18,6 +21,7 @@ export interface NativeEventsInput {
   deps: NativePublisherDeps;
   now: Date;
   persist: (fields: Record<string, unknown>) => Promise<void>;
+  track?: (event: string, properties: Record<string, unknown>) => void;
 }
 
 const ACCESS_LAPSED_CODE = 'access_lapsed';
@@ -163,6 +167,75 @@ function publishConfirmed(outcome: ScheduledOutcome, url: string | null): void {
   delete outcome.nextEventAt;
 }
 
+function addWarning(outcome: AccountOutcome, code: string): void {
+  const warnings = outcome.warnings === undefined ? [] : outcome.warnings;
+  if (!warnings.includes(code)) outcome.warnings = [...warnings, code];
+}
+
+async function failDeferredComment(outcome: ScheduledOutcome, input: NativeEventsInput, code: FirstCommentWarningCode): Promise<void> {
+  outcome.firstCommentState = 'failed';
+  delete outcome.nextEventAt;
+  addWarning(outcome, code);
+  input.track?.('video_native_comment_failed', {
+    ...nativeHandoffProperties(input.slot, outcome, outcome.native.remoteUrl ?? null),
+    code,
+  });
+  await input.persist({ publish_outcomes: input.slot.outcomes });
+}
+
+function owesDeferredComment(outcome: AccountOutcome): outcome is ScheduledOutcome {
+  if (outcome.native === undefined || outcome.native.network !== 'youtube') return false;
+  const text = outcome.pendingFirstComment;
+  if (text === undefined || text === '') return false;
+  return outcome.firstCommentState !== 'posting' && outcome.firstCommentState !== 'posted' && outcome.firstCommentState !== 'failed';
+}
+
+function commentInterrupted(outcome: AccountOutcome, now: Date): outcome is ScheduledOutcome {
+  if (outcome.native === undefined || outcome.native.network !== 'youtube') return false;
+  if (outcome.native.status !== 'confirmed' || outcome.firstCommentState !== 'posting') return false;
+  return ownEventDue(outcome, now);
+}
+
+function commentResumeDue(outcome: AccountOutcome, now: Date): outcome is ScheduledOutcome {
+  return owesDeferredComment(outcome) && outcome.native.status === 'confirmed' && ownEventDue(outcome, now);
+}
+
+async function holdCommentUntilPosted(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
+  if (!owesDeferredComment(outcome)) return;
+  outcome.firstCommentState = 'posting';
+  outcome.nextEventAt = input.now.toISOString();
+  await input.persist({ publish_outcomes: input.slot.outcomes });
+}
+
+function releaseCommentHold(outcome: ScheduledOutcome): void {
+  if (outcome.firstCommentState !== 'pending') delete outcome.nextEventAt;
+}
+
+async function deliverNativeFirstComment(outcome: ScheduledOutcome, input: NativeEventsInput): Promise<void> {
+  if (outcome.native.network !== 'youtube') return;
+  const text = outcome.pendingFirstComment;
+  if (text === undefined || text === '') return;
+  if (outcome.firstCommentState === 'posted' || outcome.firstCommentState === 'failed') return;
+  const target = targetOf(outcome, input.slot);
+  const postComment = input.deps.adapter(outcome.native.network).postComment;
+  if (target === null || postComment === undefined) {
+    await failDeferredComment(outcome, input, 'FIRST_COMMENT_FAILED');
+    return;
+  }
+  const comment = await attemptFirstComment({ provider: 'youtube', accountId: outcome.accountId, text }, async (body) => {
+    await postComment(target, body);
+    return 'posted';
+  });
+  const warning = comment.warnings?.[0];
+  if (warning !== undefined) {
+    await failDeferredComment(outcome, input, warning);
+    return;
+  }
+  outcome.firstCommentState = 'posted';
+  delete outcome.nextEventAt;
+  await input.persist({ publish_outcomes: input.slot.outcomes });
+}
+
 function checkOnNetwork(outcome: ScheduledOutcome, detail: string | null): void {
   const label = PROVIDER_LABELS[outcome.native.network];
   outcome.native = basedOn(outcome.native, { status: 'unknown' });
@@ -212,6 +285,10 @@ async function confirmOutcome(outcome: ScheduledOutcome, input: NativeEventsInpu
   }
   if (reading.value.status === 'published') {
     publishConfirmed(outcome, reading.value.url);
+    input.track?.('video_native_confirmed', nativeHandoffProperties(input.slot, outcome, reading.value.url));
+    await holdCommentUntilPosted(outcome, input);
+    await deliverNativeFirstComment(outcome, input);
+    releaseCommentHold(outcome);
     return;
   }
   if (reading.value.status === 'missing') {
@@ -229,11 +306,29 @@ function settleAccessCheck(outcome: ScheduledOutcome): void {
   outcome.error = null;
 }
 
+async function resumePendingComments(input: NativeEventsInput): Promise<void> {
+  for (const outcome of input.slot.outcomes) {
+    if (!commentResumeDue(outcome, input.now)) continue;
+    await holdCommentUntilPosted(outcome, input);
+    await deliverNativeFirstComment(outcome, input);
+    releaseCommentHold(outcome);
+  }
+}
+
+async function settleInterruptedComments(input: NativeEventsInput): Promise<void> {
+  for (const outcome of input.slot.outcomes) {
+    if (!commentInterrupted(outcome, input.now)) continue;
+    await failDeferredComment(outcome, input, 'FIRST_COMMENT_FAILED');
+  }
+}
+
 export async function runNativeEvents(input: NativeEventsInput): Promise<NativeEventsResult> {
   const due = input.slot.outcomes.filter(
     (outcome): outcome is ScheduledOutcome => isScheduledNative(outcome) && ownEventDue(outcome, input.now),
   );
-  if (due.length === 0) return 'waiting';
+  const commentDue = input.slot.outcomes.some((outcome) => commentResumeDue(outcome, input.now));
+  const interrupted = input.slot.outcomes.some((outcome) => commentInterrupted(outcome, input.now));
+  if (due.length === 0 && !commentDue && !interrupted) return 'waiting';
   const stepOf = (outcome: ScheduledOutcome): NativeStep | null => nativeStep(outcome.native, input.now);
   if (due.some((outcome) => stepOf(outcome) === 'access_check') && (await accessLapsed(input))) {
     return removeScheduledForLapsedAccess(input);
@@ -242,6 +337,8 @@ export async function runNativeEvents(input: NativeEventsInput): Promise<NativeE
     if (stepOf(outcome) === 'confirm') await confirmOutcome(outcome, input);
     else settleAccessCheck(outcome);
   }
+  await resumePendingComments(input);
+  await settleInterruptedComments(input);
   await input.persist({ publish_outcomes: input.slot.outcomes });
   return 'waiting';
 }

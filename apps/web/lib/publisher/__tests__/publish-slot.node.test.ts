@@ -12,6 +12,8 @@ import { logger } from '@/lib/logger';
 import { WAKEUP_CALL_DEADLINE_MS, WAKEUP_WORK_BUDGET_MS } from '@/lib/publisher/constants';
 import { failedOutcomes, failSlotPermanently, publishSlot, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { DISPATCH_HOPS_EXHAUSTED_MESSAGE } from '@/lib/publisher/outcomes';
+import type { NativeAdapter } from '@/lib/native/adapter';
+import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { PublishFn } from '@/lib/publisher/publish-accounts';
 import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { blankOutcome } from '@/lib/publisher/outcomes';
@@ -120,6 +122,40 @@ describe('publishSlot', () => {
     const { deps, events } = build(publishedOk());
     await publishSlot(deps, makeSlot({ resumed: true }));
     expect(eventNames(events)).toEqual(['video_published']);
+  });
+
+  it('emits video_publish_started when a non-resumed attempt already holds a scheduled native outcome', async () => {
+    const held = {
+      ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+      status: 'scheduled' as const,
+      native: {
+        network: 'youtube' as const,
+        remoteId: 'vid-1',
+        publishAt: '2026-12-01T12:00:00.000Z',
+        syncedVersion: 1,
+        status: 'scheduled' as const,
+      },
+    };
+    const { deps, events } = build(publishedOk());
+    await publishSlot(deps, makeSlot({ outcomes: [held] }));
+    expect(eventNames(events)[0]).toBe('video_publish_started');
+  });
+
+  it('does not emit video_publish_started when the confirm claim is resumed', async () => {
+    const held = {
+      ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+      status: 'scheduled' as const,
+      native: {
+        network: 'youtube' as const,
+        remoteId: 'vid-1',
+        publishAt: '2026-12-01T12:00:00.000Z',
+        syncedVersion: 1,
+        status: 'scheduled' as const,
+      },
+    };
+    const { deps, events } = build(publishedOk());
+    await publishSlot(deps, makeSlot({ outcomes: [held], resumed: true }));
+    expect(eventNames(events)).not.toContain('video_publish_started');
   });
 
   it('marks the claimed script used once the post publishes', async () => {
@@ -794,6 +830,60 @@ describe('failSlotPermanently', () => {
     expect(events).toEqual([]);
     expect(store.updates[0]).toMatchObject({ publish_attempts: 2, publish_outcomes: [expect.objectContaining({ accountId: 'yt-1' })] });
     expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'nope' }] }));
+  });
+
+  it('keeps video_publish_started when a planned native upload never settles', async () => {
+    const publish = vi.fn<PublishFn>(async () => rejected(500, 'transient', 'upload failed'));
+    const { deps, events } = build(publish);
+    const native: NativePublisherDeps = {
+      adapter: () => ({
+        network: 'youtube',
+        canDeleteRemote: true,
+        remoteUrl: () => 'https://www.youtube.com/watch?v=x',
+        update: async () => ({ ok: true, value: { publishAt: new Date('2026-12-01T12:00:00.000Z') } }),
+        remove: async () => ({ ok: true, value: { removed: true } }),
+        read: async () => ({ ok: true, value: { status: 'scheduled', url: null } }),
+      }) as NativeAdapter,
+      accessUntil: async () => new Date('2027-01-01T00:00:00.000Z'),
+      expireSlot: async () => undefined,
+    };
+    deps.native = native;
+    const slot = makeSlot({ slotAt: '2026-12-01T12:00:00.000Z' });
+
+    await publishSlot(deps, slot);
+
+    expect(eventNames(events)).toContain('video_publish_started');
+    expect(events[0]?.[1]).toMatchObject({ native: true, publishAt: '2026-12-01T12:00:00.000Z' });
+    expect(eventNames(events)).not.toContain('video_native_scheduled');
+  });
+
+  it('emits video_native_scheduled only after the hand-off settles, and still records the attempt', async () => {
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-1', success: true, videoId: 'vid-9', videoUrl: 'https://www.youtube.com/watch?v=vid-9' }]),
+    );
+    const { deps, events } = build(publish);
+    deps.native = {
+      adapter: () => ({
+        network: 'youtube',
+        canDeleteRemote: true,
+        remoteUrl: () => 'https://www.youtube.com/watch?v=vid-9',
+        update: async () => ({ ok: true, value: { publishAt: new Date('2026-12-01T12:00:00.000Z') } }),
+        remove: async () => ({ ok: true, value: { removed: true } }),
+        read: async () => ({ ok: true, value: { status: 'published', url: null } }),
+      }) as NativeAdapter,
+      accessUntil: async () => new Date('2027-01-01T00:00:00.000Z'),
+      expireSlot: async () => undefined,
+    };
+
+    await publishSlot(deps, makeSlot({ slotAt: '2026-12-01T12:00:00.000Z' }));
+
+    expect(eventNames(events)).toEqual(['video_publish_started', 'video_native_scheduled']);
+    expect(events[1]?.[1]).toMatchObject({
+      videoId: 'vid-9',
+      remoteUrl: 'https://www.youtube.com/watch?v=vid-9',
+      publishAt: '2026-12-01T12:00:00.000Z',
+      privacy: 'public',
+    });
   });
 
   it('never mails before the slot is stored as failed', async () => {

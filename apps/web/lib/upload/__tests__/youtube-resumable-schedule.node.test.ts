@@ -85,6 +85,13 @@ describe('youtubeInsertBody', () => {
     expect(youtubeInsertBody(METADATA)).toBe(METADATA);
   });
 
+  it('leaves a private or unlisted video alone, because publishAt would make it public', () => {
+    const privateVideo = { ...METADATA, status: { ...METADATA.status, privacyStatus: 'private' as const } };
+    const unlisted = { ...METADATA, status: { ...METADATA.status, privacyStatus: 'unlisted' as const } };
+    expect(youtubeInsertBody(privateVideo, PUBLISH_AT)).toBe(privateVideo);
+    expect(youtubeInsertBody(unlisted, PUBLISH_AT)).toBe(unlisted);
+  });
+
   it('does not mutate the metadata it was given', () => {
     youtubeInsertBody(METADATA, PUBLISH_AT);
     expect(METADATA.status).toEqual({
