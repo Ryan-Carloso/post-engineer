@@ -187,6 +187,14 @@ describe('noticesFromOutcomes', () => {
     expect(providerFailures[0]).toMatchObject({ code: 'published_late', status: 'published' });
   });
 
+  it('maps an access-lapsed outcome to its kept or removed variant', () => {
+    const base = { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'access_lapsed', requiresUser: true, notice: 'stored' };
+    const removed = noticesFromOutcomes([{ ...base, native: { status: 'cancelled' } }]);
+    expect(removed.providerFailures[0]?.code).toBe('access_lapsed_removed');
+    const kept = noticesFromOutcomes([{ ...base, native: { status: 'out_of_sync' } }]);
+    expect(kept.providerFailures[0]?.code).toBe('access_lapsed_kept');
+  });
+
   it('lists a spent retry without the user-action sentence', () => {
     const { userNotices, providerFailures } = noticesFromOutcomes([
       { provider: 'youtube', accountId: 'chan-1', status: 'failed', code: 'retries_exhausted', requiresUser: false, notice: '' },

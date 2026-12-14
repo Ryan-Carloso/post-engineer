@@ -110,7 +110,7 @@ function failureHeadline(
 }
 
 function failureCopy(
-  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate', vars?: Record<string, string | number>) => string,
+  t: (key: 'posts.failureUploadLimit' | 'posts.failureUploadLimitDone' | 'posts.failureContentRejected' | 'posts.failureRejected' | 'posts.failureRetriesExhausted' | 'posts.failureUnknown' | 'posts.publishedLate' | 'posts.failureAccessLapsedRemoved' | 'posts.failureAccessLapsedKept', vars?: Record<string, string | number>) => string,
   failure: PublishProviderFailure,
 ): string {
   const provider = providerLabel(failure.provider);
@@ -122,6 +122,8 @@ function failureCopy(
   if (failure.code === 'content_rejected') return t('posts.failureContentRejected', { provider });
   if (failure.code === 'retries_exhausted') return t('posts.failureRetriesExhausted', { provider, attempts: MAX_PUBLISH_ATTEMPTS });
   if (failure.code === 'publish_rejected') return t('posts.failureRejected', { provider });
+  if (failure.code === 'access_lapsed_removed') return t('posts.failureAccessLapsedRemoved', { provider });
+  if (failure.code === 'access_lapsed_kept') return t('posts.failureAccessLapsedKept', { provider });
   return t('posts.failureUnknown', { provider });
 }
 

@@ -315,6 +315,8 @@ describe('PostFailureNotice', () => {
       ['publish_rejected', 'posts.failureRejected:{"provider":"YouTube"}'],
       ['retries_exhausted', 'posts.failureRetriesExhausted:{"provider":"YouTube","attempts":3}'],
       ['publish_unknown', 'posts.failureUnknown:{"provider":"YouTube"}'],
+      ['access_lapsed_removed', 'posts.failureAccessLapsedRemoved:{"provider":"YouTube"}'],
+      ['access_lapsed_kept', 'posts.failureAccessLapsedKept:{"provider":"YouTube"}'],
       ['something_new', 'posts.failureUnknown:{"provider":"YouTube"}'],
     ];
     for (const [code, expected] of cases) {

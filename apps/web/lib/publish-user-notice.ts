@@ -61,6 +61,18 @@ export function providerFailureNotice(provider: string, code: string, exhausted 
   if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
   if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
   if (code === 'published_late') return publishedLateNotice(provider);
+  if (code === 'access_lapsed_kept') {
+    return (
+      `${label} did not publish this post because the access for this account ended. ` +
+      `The scheduled item could not be removed from ${label}: delete it there before scheduling it again.`
+    );
+  }
+  if (code === 'access_lapsed_removed') {
+    return (
+      `${label} did not publish this post because the access for this account ended. ` +
+      `The scheduled item was removed from ${label}: restore access and schedule the post again.`
+    );
+  }
   if (code === 'content_rejected') {
     return (
       `${label} rejected this post. The content or the media needs a change before it can be published. ` +
@@ -96,6 +108,15 @@ function publishedLateFailure(row: Record<string, unknown>): PublishProviderFail
   };
 }
 
+function presentedCode(row: Record<string, unknown>): string {
+  const code = textOf(row.code);
+  if (code !== 'access_lapsed') return code;
+  const native = row.native;
+  const nativeStatus =
+    typeof native === 'object' && native !== null ? textOf((native as Record<string, unknown>).status) : '';
+  return nativeStatus === 'out_of_sync' ? 'access_lapsed_kept' : 'access_lapsed_removed';
+}
+
 interface PresentedFailure {
   key: string;
   userNotice: PublishUserNotice | null;
@@ -107,7 +128,7 @@ function presentedFailure(row: Record<string, unknown>): PresentedFailure | null
   if (row.status !== 'failed' && !retryingUploadLimit) return null;
   const provider = textOf(row.provider);
   const accountId = textOf(row.accountId);
-  const code = textOf(row.code);
+  const code = presentedCode(row);
   const notice = scrubSecretValues(failureNotice(provider, code, textOf(row.notice), row.status === 'failed'));
   const requiresUser = presentedRequiresUser(code, row.requiresUser);
   const userNotice =

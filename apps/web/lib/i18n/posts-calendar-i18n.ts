@@ -70,6 +70,10 @@ export const postsCalendarStrings = {
       failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
       failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
       failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
+      failureAccessLapsedRemoved:
+        'O {provider} não publicou porque o acesso desta conta acabou. O item agendado foi removido do {provider}: restaure o acesso e remarque a publicação.',
+      failureAccessLapsedKept:
+        'O {provider} não publicou porque o acesso desta conta acabou. Não foi possível remover o item agendado do {provider}: apague-o lá antes de remarcar.',
       cardOpenDetail: 'Abrir publicação: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:
@@ -170,6 +174,10 @@ export const postsCalendarStrings = {
       failureRejected: '{provider} did not publish. The exact reason was not recognized.',
       failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
       failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
+      failureAccessLapsedRemoved:
+        '{provider} did not publish this post because the access for this account ended. The scheduled item was removed from {provider}: restore access and schedule the post again.',
+      failureAccessLapsedKept:
+        '{provider} did not publish this post because the access for this account ended. The scheduled item could not be removed from {provider}: delete it there before scheduling it again.',
       cardOpenDetail: 'Open post: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:
