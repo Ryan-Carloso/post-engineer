@@ -25,7 +25,7 @@ async function readBlueskyProfileMetadata(did: string): Promise<Record<string, u
     logger.warn('[bluesky-connect] profile read failed, connecting without it', {
       error: error instanceof Error ? error.message : String(error),
     });
-    reportProfileFetchFailed('bluesky', 'connect', error);
+    await reportProfileFetchFailed('bluesky', 'connect', error);
     return {};
   }
 }
@@ -88,6 +88,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       .single();
 
     if (upsertError || !upserted) {
+      await reportProfileFetchFailed('bluesky', 'connect', upsertError ?? new Error('Could not save the Bluesky account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the Bluesky account.', 'POST /api/bluesky-connect', {
         cause: upsertError,
         metadata: { userId: auth.userId },
@@ -96,6 +97,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({ success: true, accountId: upserted.id, did });
   } catch (error) {
+    await reportProfileFetchFailed('bluesky', 'connect', error, auth.userId);
     const isInvalidCredentials =
       (error instanceof BlueskyError && error.code === 'invalid_credentials') ||
       (error instanceof Error && error.name === 'BlueskyError' && /Invalid Bluesky/i.test(error.message));

@@ -8,6 +8,7 @@ import { routeErrorResponse } from '@/lib/api-error';
 import { ERROR_CODES, errorMessage } from '@/lib/error-codes';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import { isFilled, readConnectFields } from '@/lib/connect-fields';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 async function readCredentials(request: Request): Promise<
   | { ok: true; username: string; postingKey: string }
@@ -65,6 +66,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
       .single();
 
     if (upsertError || !upserted) {
+      await reportProfileFetchFailed('3speak', 'connect', upsertError ?? new Error('Could not save the 3Speak account.'), auth.userId);
       return routeErrorResponse(500, 'Could not save the 3Speak account.', 'POST /api/threespeak-connect', {
         cause: upsertError,
         metadata: { userId: auth.userId },
@@ -73,6 +75,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
 
     return NextResponse.json({ success: true, accountId: upserted.id, username: normalizedUsername });
   } catch (error) {
+    await reportProfileFetchFailed('3speak', 'connect', error, auth.userId);
     const isInvalidCredentials =
       (error instanceof ThreespeakError && error.code === 'invalid_credentials') ||
       (error instanceof Error && error.name === 'ThreespeakError' && /Invalid Hive/i.test(error.message));

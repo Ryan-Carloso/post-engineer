@@ -6,7 +6,9 @@ vi.mock('@/lib/supabase/service', () => ({ createSupabaseServiceClient: vi.fn() 
 
 import { logger } from '@/lib/logger';
 import {
+  notifyApprovalWaiting,
   notifyPublishFailed,
+  notifyPublishRetrying,
   notifyPublishPartial,
   notifyThumbnailNotApplied,
   resetOwnerMailWarningForTests,
@@ -291,6 +293,91 @@ describe('notifyThumbnailNotApplied', () => {
     await notifyThumbnailNotApplied({ ...MAIL, userId: null }, deps);
     await notifyThumbnailNotApplied({ ...MAIL, slotId: '' }, deps);
     await notifyThumbnailNotApplied({ ...MAIL, notices: [] }, deps);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('notifyPublishRetrying', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOwnerMailWarningForTests();
+  });
+
+  it('says the retry happens on its own in 24 hours and a second failure emails again', async () => {
+    const { deps, rpc, fetchMock } = build();
+    await notifyPublishRetrying(
+      { ...FAILED, retryAt: '2026-12-15T12:00:00.000Z' },
+      deps,
+    );
+    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'publish-retry:slot-1',
+      p_window_days: null,
+    });
+    const body = sentBody(fetchMock);
+    expect(body.subject).toBe('A post failed and will retry on its own');
+    expect(body.text).toContain('We will retry automatically in 24 hours, at 2026-12-15T12:00:00.000Z.');
+    expect(body.text).toContain('You do not need to do anything.');
+    expect(body.text).toContain('If it fails again, we will email you again.');
+    expect(body.text).toContain('YouTube — Maya Channel — token revoked');
+  });
+
+  it('does nothing without an owner, a slot or a retry time', async () => {
+    const { deps, rpc } = build();
+    await notifyPublishRetrying({ ...FAILED, userId: null, retryAt: '2026-12-15T12:00:00.000Z' }, deps);
+    await notifyPublishRetrying({ ...FAILED, slotId: '', retryAt: '2026-12-15T12:00:00.000Z' }, deps);
+    await notifyPublishRetrying({ ...FAILED, retryAt: '' }, deps);
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe('notifyPublishFailed attempt dedup', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOwnerMailWarningForTests();
+  });
+
+  it('keys the final failure on the attempt so a later failure emails again', async () => {
+    const { deps, rpc } = build();
+    await notifyPublishFailed({ ...FAILED, attempt: 4 }, deps);
+    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'publish:slot-1:4',
+      p_window_days: null,
+    });
+  });
+});
+
+describe('notifyApprovalWaiting', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    resetOwnerMailWarningForTests();
+  });
+
+  it('emails once per slot with the approve link', async () => {
+    const { deps, rpc, fetchMock } = build();
+    await notifyApprovalWaiting(
+      { userId: 'user-1', slotId: 'slot-9', title: 'Launch teaser', persona: 'Maya', slotAt: '2026-12-16T10:00:00.000Z' },
+      deps,
+    );
+    expect(rpc).toHaveBeenCalledWith('claim_owner_alert', {
+      p_user_id: 'user-1',
+      p_dedup_key: 'approval:slot-9',
+      p_window_days: null,
+    });
+    const body = sentBody(fetchMock);
+    expect(body.subject).toBe('A post is waiting for your approval');
+    expect(body.text).toContain('Launch teaser');
+    expect(body.text).toContain('Persona: Maya');
+    expect(body.text).toContain('will not publish until you approve it');
+    expect(body.text).toContain('Review and approve: https://app.example.com/posts/slot-9');
+  });
+
+  it('does nothing without an owner or a slot', async () => {
+    const { deps, rpc } = build();
+    await notifyApprovalWaiting({ userId: null, slotId: 'slot-9', title: 'x', persona: null }, deps);
+    await notifyApprovalWaiting({ userId: 'user-1', slotId: '', title: 'x', persona: null }, deps);
     expect(rpc).not.toHaveBeenCalled();
   });
 });

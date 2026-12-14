@@ -189,6 +189,12 @@ describe('GET /api/fanvue-auth/callback', () => {
     const body = (await res.json()) as { type: string; data: { error: string } };
     expect(body.type).toBe('fanvue-oauth-error');
     expect(body.data.error).toContain('could not be completed');
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith(
+      'fanvue',
+      'connect',
+      expect.objectContaining({ message: 'FANVUE_PKCE_VERIFIER_MISSING: PKCE code verifier missing' }),
+      'user-1',
+    );
     expect(exchangeFanvueCode).not.toHaveBeenCalled();
     expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
@@ -199,7 +205,7 @@ describe('GET /api/fanvue-auth/callback', () => {
     const body = (await res.json()) as { type: string; data: { error: string } };
     expect(body.type).toBe('fanvue-oauth-error');
     expect(body.data.error).toBe('Failed to connect the Fanvue account.');
-    expect(reportProfileFetchFailed).toHaveBeenCalledWith('fanvue', 'connect', expect.any(Error));
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('fanvue', 'connect', expect.any(Error), 'user-1');
     expect(upsertSocialAccount).not.toHaveBeenCalled();
   });
 });
