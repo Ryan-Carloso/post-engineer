@@ -144,9 +144,9 @@ describe('Persona — pipeline', () => {
     visible('[data-testid="persona-pipeline"]').within(() => {
       cy.contains('Ideias').should('be.visible');
       cy.contains('Aprovação humana').should('be.visible');
-      cy.contains('Gerar').should('be.visible');
+      cy.contains('Geração de vídeo').should('be.visible');
       cy.contains('Edição').should('be.visible');
-      cy.contains('Agendar').should('be.visible');
+      cy.contains('Publicar').should('be.visible');
       cy.get('[data-testid="pipeline-canvas"]').scrollIntoView();
       cy.get('[data-testid="pipeline-node-ideas"]').should('contain.text', 'Ideator').click();
       cy.get('[data-testid="pipeline-bot-role"]').then(($input) => {
