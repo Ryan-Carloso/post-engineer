@@ -12,11 +12,11 @@ function pipelineGraph() {
   return {
     nodes: [
       { id: 'ideas', type: 'ideas', position: { x: 0, y: 40 }, config: config('Ideator') },
-      { id: 'approve-idea', type: 'human_approval', position: { x: 280, y: 40 }, config: config('Human') },
-      { id: 'generate', type: 'generate', position: { x: 560, y: 40 }, config: config('Generator') },
-      { id: 'edit', type: 'edit', position: { x: 40, y: 220 }, config: config('Editor', { captions: true }) },
-      { id: 'approve-cut', type: 'human_approval', position: { x: 320, y: 220 }, config: config('Human', { rejectTargetId: 'edit', maxLoops: 3 }) },
-      { id: 'schedule', type: 'schedule', position: { x: 600, y: 220 }, config: config('Publisher') },
+      { id: 'approve-idea', type: 'human_approval', position: { x: 340, y: 40 }, config: config('Human') },
+      { id: 'generate', type: 'generate', position: { x: 680, y: 40 }, config: config('Generator') },
+      { id: 'edit', type: 'edit', position: { x: 680, y: 260 }, config: config('Editor', { captions: true }) },
+      { id: 'approve-cut', type: 'human_approval', position: { x: 340, y: 260 }, config: config('Human', { rejectTargetId: 'edit', maxLoops: 3 }) },
+      { id: 'schedule', type: 'schedule', position: { x: 0, y: 260 }, config: config('Publisher') },
     ],
     edges: [
       { id: 'ideas-approve-idea', source: 'ideas', target: 'approve-idea', kind: 'forward' },

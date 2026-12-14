@@ -5,6 +5,7 @@ import { Background, BackgroundVariant, MiniMap, ReactFlow, type Connection, typ
 import '@xyflow/react/dist/style.css';
 import { Minus, Plus } from 'lucide-react';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
+import { pipelineEdgeTypes } from './pipeline-edge';
 import { PIPELINE_NODE_HEX } from './pipeline-node-meta';
 
 interface PipelineCanvasProps {
@@ -76,6 +77,7 @@ export function PipelineCanvas({
     if (edge.data?.kind === 'reject') {
       return {
         ...edge,
+        type: 'pipeline',
         selected,
         label: rejectLabel,
         style: { stroke: REJECT_STROKE, strokeDasharray: '6 4', strokeWidth: width },
@@ -88,6 +90,7 @@ export function PipelineCanvas({
     const label = edgeLabel(edge);
     return {
       ...edge,
+      type: 'pipeline',
       selected,
       label: label.text,
       style: { stroke: label.stroke, strokeWidth: width, opacity: 0.95 },
@@ -104,6 +107,7 @@ export function PipelineCanvas({
         nodes={nodes}
         edges={styled}
         nodeTypes={pipelineNodeTypes}
+        edgeTypes={pipelineEdgeTypes}
         fitView
         fitViewOptions={{ padding: { ...FIT_PADDING, right: configOpen ? CONFIG_PANEL_WIDTH : FIT_PADDING.right } }}
         minZoom={0.25}

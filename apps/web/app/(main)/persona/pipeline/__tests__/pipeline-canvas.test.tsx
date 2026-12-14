@@ -28,6 +28,9 @@ vi.mock('@xyflow/react', () => ({
   MiniMap: () => <div data-testid="pipeline-minimap" />,
   Handle: () => null,
   NodeResizeControl: () => null,
+  BaseEdge: () => null,
+  EdgeLabelRenderer: ({ children }: { children?: ReactNode }) => <>{children}</>,
+  getBezierPath: () => ['', 0, 0],
   Position: { Left: 'left', Right: 'right' },
   BackgroundVariant: { Dots: 'dots' },
 }));

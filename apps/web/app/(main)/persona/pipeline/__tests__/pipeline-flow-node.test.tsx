@@ -11,6 +11,9 @@ vi.mock('@xyflow/react', () => ({
   Handle: ({ type, position }: { type: string; position: string }) => <span data-testid={`handle-${type}`} data-position={position} />,
   Position: { Left: 'left', Right: 'right' },
   NodeResizeControl: () => null,
+  BaseEdge: () => null,
+  EdgeLabelRenderer: () => null,
+  getBezierPath: () => ['', 0, 0],
 }));
 
 function cardProps(overrides: Partial<PipelineFlowNode['data']> & { selected?: boolean }): NodeProps<PipelineFlowNode> {
