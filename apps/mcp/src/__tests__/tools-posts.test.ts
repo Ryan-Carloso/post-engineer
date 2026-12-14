@@ -420,6 +420,7 @@ describe('posts (action: list) names the persona and filters by it', () => {
         personas: [
           { id: 'per-1', name: 'Ana' },
           { id: 'per-2', name: 'Bia' },
+          { id: 'per-3', name: 'Cleo' },
         ],
       }),
       getHeaders: vi.fn().mockReturnValue(HEADERS),
@@ -445,11 +446,25 @@ describe('posts (action: list) names the persona and filters by it', () => {
     expect(listed.recent).toHaveLength(1);
   });
 
+  it('returns an empty list for a persona that exists but has no schedules', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'Cleo' })));
+    expect(listed.upcoming).toEqual([]);
+    expect(listed.recent).toEqual([]);
+    expect(listed).toMatchObject({
+      persona: 'Cleo', personaId: 'per-3', rowsTotal: 0, upcomingTotal: 0, recentTotal: 0,
+    });
+  });
+
+  it('recomputes the totals after filtering by persona', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'Ana' })));
+    expect(listed).toMatchObject({ upcomingTotal: 1, recentTotal: 0, rowsTotal: 1 });
+  });
+
   it('fails with the names it knows when the persona does not exist', async () => {
     const result = await handleListPosts(listClient(), { action: 'list', persona: 'Zoe' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('unknown persona "Zoe"');
-    expect(textOf(result)).toContain('Ana, Bia');
+    expect(textOf(result)).toContain('Ana, Bia, Cleo');
   });
 });
 

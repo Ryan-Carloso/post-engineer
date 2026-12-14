@@ -208,19 +208,24 @@ export async function handleGetYouTubeRetentionCurve(
 
 type PostRow = Record<string, unknown>;
 
-async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, { personaId?: string; persona?: string }>> {
+async function scheduleOwners(
+  client: PostEngineerClient,
+): Promise<{ owners: Map<string, { personaId?: string; persona?: string }>; personas: Map<string, string> }> {
   const owners = new Map<string, { personaId?: string; persona?: string }>();
+  const personas = new Map<string, string>();
   try {
-    if (typeof client.listSchedules !== 'function' || typeof client.listPersonas !== 'function') return owners;
-    const [schedules, personas] = await Promise.all([client.listSchedules(), client.listPersonas()]);
-    const names = new Map(personas.personas.map((persona) => [persona.id, persona.name]));
+    if (typeof client.listSchedules !== 'function' || typeof client.listPersonas !== 'function') {
+      return { owners, personas };
+    }
+    const [schedules, listing] = await Promise.all([client.listSchedules(), client.listPersonas()]);
+    for (const persona of listing.personas) personas.set(persona.id, persona.name);
     for (const schedule of schedules.schedules) {
       const personaId = schedule.persona_id ?? undefined;
-      owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : names.get(personaId) });
+      owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : personas.get(personaId) });
     }
   } catch {
   }
-  return owners;
+  return { owners, personas };
 }
 
 function rowsOf(listing: Record<string, unknown>): PostRow[] {
@@ -234,12 +239,8 @@ function rowsOf(listing: Record<string, unknown>): PostRow[] {
 function keepOnlyPersona(
   listing: Record<string, unknown>,
   wanted: string,
-  owners: ReadonlyMap<string, { personaId?: string; persona?: string }>,
+  personas: ReadonlyMap<string, string>,
 ): Record<string, unknown> {
-  const personas = new Map<string, string>();
-  for (const owner of owners.values()) {
-    if (owner.personaId !== undefined && owner.persona !== undefined) personas.set(owner.personaId, owner.persona);
-  }
   const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
   if (match === undefined) {
     throw new Error(
@@ -254,6 +255,7 @@ function keepOnlyPersona(
     const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);
     kept += filtered.length;
     listing[key] = filtered;
+    if (key !== 'posts') listing[`${key}Total`] = filtered.length;
   }
   listing.persona = persona;
   listing.personaId = personaId;
@@ -277,7 +279,7 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
       const value = listing[key];
       if (Array.isArray(value)) listing[`${key}Total`] = value.length;
     }
-    const owners = await scheduleOwners(client);
+    const { owners, personas } = await scheduleOwners(client);
     const rows = rowsOf(listing);
     for (const row of rows) {
       const owner = owners.get(String(row.scheduleId));
@@ -286,7 +288,7 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
       if (owner.persona !== undefined) row.persona = owner.persona;
     }
     if (wanted === undefined) return listing;
-    return keepOnlyPersona(listing, wanted, owners);
+    return keepOnlyPersona(listing, wanted, personas);
   }, 'listing posts');
 }
 
