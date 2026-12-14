@@ -155,19 +155,24 @@ describe('the byte budget only goes down', () => {
 
 describe('a key the tool does not take is never dropped', () => {
   it('refuses a tool that answered without an error', () => {
-    const violations = probeViolations([{ tool: 'personas', isError: false, text: 'ok' }], 'unknown');
+    const violations = probeViolations([{ tool: 'personas', action: 'list', isError: false, text: 'ok' }], 'unknown');
     assert.equal(violations.length, 1);
     assert.match(violations[0].message, /silently ignored/);
   });
 
   it('refuses an error that does not name the key', () => {
-    const violations = probeViolations([{ tool: 'personas', isError: true, text: 'Invalid input' }], 'unknown');
+    const violations = probeViolations([{ tool: 'personas', action: 'list', isError: true, text: 'Invalid input' }], 'unknown');
     assert.equal(violations.length, 1);
     assert.match(violations[0].message, /without naming it/);
   });
 
   it('accepts an error that names the key', () => {
-    assert.deepEqual(probeViolations([{ tool: 'personas', isError: true, text: '"unknown" is not a field of this tool' }], 'unknown'), []);
+    assert.deepEqual(probeViolations([{ tool: 'personas', action: 'list', isError: true, text: '"unknown" is not a field of this tool' }], 'unknown'), []);
+  });
+
+  it('names the action a probe came from, so one silent action is findable among many', () => {
+    const violations = probeViolations([{ tool: 'schedules_write', action: 'retry_slot', isError: false, text: 'ok' }], 'unknown');
+    assert.equal(violations[0].tool, 'schedules_write · retry_slot');
   });
 });
 

@@ -105,8 +105,8 @@ describe('GET /api/schedule/cancel-preview', () => {
       schedule: { id: SCHEDULE_ID, persona: PERSONA, providers: ['youtube', 'bluesky'], publishMode: 'scheduled' },
       counts: { cancellable: 2, publishing: 0, published: 1, failed: 1, expired: 0, total: 4 },
       posts: [
-        { id: 'post-1', slotAt: '2026-12-14T10:00:00Z', status: 'ready', title: 'Launch day' },
-        { id: 'post-2', slotAt: '2026-12-15T10:00:00Z', status: 'awaiting_approval', title: null },
+        { id: 'post-1', publishAt: '2026-12-14T10:00:00Z', status: 'ready', title: 'Launch day' },
+        { id: 'post-2', publishAt: '2026-12-15T10:00:00Z', status: 'awaiting_approval', title: null },
       ],
       postsTotal: 2,
     });

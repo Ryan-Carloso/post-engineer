@@ -238,15 +238,20 @@ export function measuredBytes(tools) {
   return { total, perTool };
 }
 
+function probeLabel(probe) {
+  const tool = probe.tool === null || probe.tool === undefined ? '(probe)' : probe.tool;
+  return probe.action === undefined ? tool : `${tool} · ${probe.action}`;
+}
+
 export function probeViolations(probes, unknownKey) {
   const violations = [];
   for (const probe of probes) {
     if (probe.isError !== true) {
-      violations.push({ tool: probe.tool, message: `accepted "${unknownKey}" without an error: the call would be silently ignored` });
+      violations.push({ tool: probeLabel(probe), message: `accepted "${unknownKey}" without an error: the call would be silently ignored` });
       continue;
     }
     if (!probe.text.includes(unknownKey)) {
-      violations.push({ tool: probe.tool, message: `refused "${unknownKey}" without naming it: the caller cannot tell which field was wrong` });
+      violations.push({ tool: probeLabel(probe), message: `refused "${unknownKey}" without naming it: the caller cannot tell which field was wrong` });
     }
   }
   return violations;

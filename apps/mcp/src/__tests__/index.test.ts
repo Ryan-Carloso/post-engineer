@@ -11,7 +11,7 @@ const CANCEL_PREVIEW = {
   success: true as const,
   schedule: { id: 's1', persona: null, providers: ['youtube'], publishMode: 'scheduled' as const },
   counts: { cancellable: 1, publishing: 0, published: 0, failed: 0, expired: 0, total: 1 },
-  posts: [{ id: 'post-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'T' }],
+  posts: [{ id: 'post-1', publishAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'T' }],
   postsTotal: 1,
 };
 const CANCEL_TOKEN = cancelToken('s1', CANCEL_PREVIEW);

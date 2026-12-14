@@ -29,7 +29,7 @@ const CANCEL_PREVIEW: ResponseOf<typeof import('../contracts/schedule.js').getCa
   success: true,
   schedule: { id: 'sched-1', persona: { id: 'per-1', name: 'Maya' }, providers: ['youtube'], publishMode: 'scheduled' },
   counts: { cancellable: 1, publishing: 0, published: 1, failed: 0, expired: 0, total: 2 },
-  posts: [{ id: 'post-1', slotAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'Launch day' }],
+  posts: [{ id: 'post-1', publishAt: '2026-12-11T10:00:00.000Z', status: 'ready', title: 'Launch day' }],
   postsTotal: 1,
 };
 const CANCEL_TOKEN = cancelToken('sched-1', CANCEL_PREVIEW);

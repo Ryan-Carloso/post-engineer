@@ -75,7 +75,7 @@ const CancelSchedulePreviewResponseSchema = z.object({
   posts: z.array(
     z.object({
       id: z.string(),
-      slotAt: z.string(),
+      publishAt: z.string(),
       status: z.string(),
       title: z.string().nullable(),
     }),

@@ -14,7 +14,7 @@ export function cancelToken(scheduleId: string, preview: CancelPreview): string 
 
 function postLine(post: CancelPreview['posts'][number]): string {
   const title = post.title === null ? '' : ` "${post.title}"`;
-  return `- postId ${post.id} at ${post.slotAt} (${post.status})${title}`;
+  return `- postId ${post.id} at ${post.publishAt} (${post.status})${title}`;
 }
 
 function keptSentence(preview: CancelPreview): string {

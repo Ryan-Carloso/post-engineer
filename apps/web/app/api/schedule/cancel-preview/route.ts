@@ -16,7 +16,7 @@ const ROUTE = 'GET /api/schedule/cancel-preview';
 
 interface PreviewPost {
   id: string;
-  slotAt: string;
+  publishAt: string;
   status: string;
   title: string | null;
 }
@@ -34,7 +34,7 @@ function narrowPost(value: unknown): PreviewPost | null {
   if (typeof row.id !== 'string' || typeof row.slot_at !== 'string' || typeof row.status !== 'string') return null;
   return {
     id: row.id,
-    slotAt: row.slot_at,
+    publishAt: row.slot_at,
     status: row.status,
     title: typeof row.title === 'string' ? row.title : null,
   };

@@ -26,14 +26,16 @@ try {
   const probes = [];
   for (const tool of tools) {
     const actions = tool.inputSchema?.properties?.action?.enum ?? [];
-    if (actions.length === 0) continue;
-    const result = await client.callTool({ name: tool.name, arguments: { action: actions[0], [UNKNOWN_KEY]: 'x' } });
-    const block = result.content?.[0];
-    probes.push({
-      tool: tool.name,
-      isError: result.isError === true,
-      text: block?.type === 'text' ? block.text : '',
-    });
+    for (const action of actions) {
+      const result = await client.callTool({ name: tool.name, arguments: { action, [UNKNOWN_KEY]: 'x' } });
+      const block = result.content?.[0];
+      probes.push({
+        tool: tool.name,
+        action,
+        isError: result.isError === true,
+        text: block?.type === 'text' ? block.text : '',
+      });
+    }
   }
   const manifest = surfaceManifest().map((tool) => ({
     name: tool.name,
