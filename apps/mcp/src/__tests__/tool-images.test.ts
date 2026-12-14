@@ -129,6 +129,16 @@ describe('personas list images', () => {
     expect(textAt(response, 1)).toBe('persona "Persona 1" (p1):');
   });
 
+
+  it('returns the text without an image when the persona has no photo', async () => {
+    const client = fakeClient({
+      listPersonas: vi.fn(async () => ({ authenticated: true, personas: [persona(1, { avatarUrl: undefined })] })),
+    });
+    const response = await handleListPersonas(client);
+    expect(typesOf(response)).toEqual(['text']);
+    expect(loadImage).not.toHaveBeenCalled();
+  });
+
   it('returns the persona photo on get', async () => {
     const matching = {
       id: 'p1',
@@ -224,6 +234,29 @@ describe('posts get images', () => {
     const response = await handleGetPost(client, { id: 'slot-1' });
     expect(typesOf(response)).toEqual(['text', 'text', 'image']);
     expect(textAt(response, 1)).toBe('post "Gym" (slot-1) thumbnail:');
+  });
+
+
+  it('shows only the image media when there is no custom thumbnail', async () => {
+    const detail = {
+      ...DETAIL,
+      slot: { ...DETAIL.slot, media: { kind: 'image', url: '/media.png', contentType: 'image/png' }, customThumbnailUrl: null },
+    };
+    const client = fakeClient({ request: vi.fn(async () => detail) });
+    const response = await handleGetPost(client, { id: 'slot-1' });
+    expect(typesOf(response)).toEqual(['text', 'text', 'image']);
+    expect(textAt(response, 1)).toBe('post "Gym" (slot-1) media:');
+  });
+
+  it('skips an image media whose URL is gone', async () => {
+    const detail = {
+      ...DETAIL,
+      slot: { ...DETAIL.slot, media: { kind: 'image', url: null, contentType: 'image/png' }, customThumbnailUrl: null },
+    };
+    const client = fakeClient({ request: vi.fn(async () => detail) });
+    const response = await handleGetPost(client, { id: 'slot-1' });
+    expect(typesOf(response)).toEqual(['text']);
+    expect(loadImage).not.toHaveBeenCalled();
   });
 
   it('does not add images to the posts list', async () => {
