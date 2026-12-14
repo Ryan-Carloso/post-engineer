@@ -48,6 +48,9 @@ export function PipelineEdge({
               fontWeight: 600,
               lineHeight: 1.35,
               whiteSpace: 'nowrap',
+              maxWidth: 190,
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
               pointerEvents: 'none',
               ...(selected ? { outline: '1px solid #60a5fa' } : {}),
             }}

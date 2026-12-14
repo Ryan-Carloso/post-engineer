@@ -45,7 +45,7 @@ interface PipelineFlowData extends Record<string, unknown> {
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
 const ROUND_BUTTON =
-  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/90 text-[#a8b6dc] shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-colors';
+  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] opacity-40 shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
 
 function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
   return (
@@ -173,7 +173,7 @@ function NodeFooter({ data }: { data: PipelineFlowData }) {
         {data.claimed > 0 ? (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
         ) : null}
-        <span className="font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
+        <span className="max-w-28 truncate font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
         <span className="text-[#98a2b3]">{data.readyLabel}</span>
       </div>
     </div>
@@ -200,13 +200,13 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       data-gate={gate ? 'true' : undefined}
       style={data.width === undefined ? undefined : { width: data.width, minHeight: data.height }}
       className={cn(
-        'relative rounded-2xl border text-left backdrop-blur-sm',
+        'group relative rounded-2xl border text-left backdrop-blur-sm',
         data.width === undefined && 'w-65',
         tint.border,
         tint.fill,
         tint.glow,
         external && 'border-dashed',
-        selected === true && 'ring-2 ring-accent',
+        selected === true && 'ring-2 ring-accent [&_.nodrag]:opacity-100',
       )}
     >
       {data.targetSides === undefined || data.targetSides.includes('left') ? (
@@ -239,6 +239,7 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       ) : null}
       {data.onResize === undefined ? null : (
         <NodeResizeControl
+          className="nodrag opacity-40 transition-opacity group-hover:opacity-100"
           minWidth={200}
           maxWidth={560}
           minHeight={90}

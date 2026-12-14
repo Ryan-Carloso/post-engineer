@@ -32,7 +32,8 @@ const LABEL_FILL = '#cbd6e6';
 const LABEL_BG = '#0b1322';
 const FIT_PADDING = { top: 96, left: 48, right: 48, bottom: 72 };
 const CONFIG_PANEL_WIDTH = 336;
-const ZOOM_CONTROL = 'grid size-6 place-items-center rounded-full text-[#a8b6dc] transition-colors hover:bg-[#152340] hover:text-[#f8fafc]';
+const ZOOM_CONTROL =
+  'grid min-h-0 w-7 place-items-center text-[#a8b6dc] transition-colors hover:bg-[#16203a] hover:text-white';
 
 function edgeLabel(edge: Edge): { text: string | undefined; stroke: string } {
   const text = typeof edge.data?.label === 'string' ? edge.data.label : undefined;
@@ -151,14 +152,14 @@ export function PipelineCanvas({
       </ReactFlow>
       <div
         data-testid="pipeline-zoom-controls"
-        className="absolute right-3 bottom-3 z-10 flex items-center gap-1 rounded-full border border-[#2a3850] bg-[#0c1122]/90 px-1.5 py-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]"
+        className="absolute right-3 bottom-3 z-10 flex items-stretch overflow-hidden rounded-[9px] border border-[rgba(120,150,200,0.16)] bg-[rgba(10,15,28,0.85)] text-[#c3cfe2] shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]"
       >
         <button type="button" aria-label={zoomOutLabel} title={zoomOutLabel} onClick={() => flow.current?.zoomOut({ duration: 120 })} className={ZOOM_CONTROL}>
           <Minus className="size-3.5" aria-hidden />
         </button>
         <span
           data-testid="pipeline-zoom-readout"
-          className="min-w-11 text-center text-[11px] font-semibold text-[#dbe4f6] tabular-nums"
+          className="flex min-w-12 items-center justify-center border-x border-[rgba(120,150,200,0.16)] px-1 text-[11px] font-semibold tabular-nums"
         >
           {Math.round(zoom * 100)}%
         </span>
