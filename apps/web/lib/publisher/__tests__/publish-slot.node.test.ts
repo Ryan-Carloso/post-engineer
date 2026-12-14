@@ -704,38 +704,38 @@ describe('publishSlot', () => {
 
 });
 
-  it('exhausted transient retries park the slot for one retry in 24 hours and mail the owner', async () => {
-    const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
-    const { deps, store } = build(publish);
-    const prior = { ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2), retryAt: NOW.toISOString() };
-    const published = await publishSlot(deps, makeSlot({ attempts: 2, outcomes: [prior], resumed: true }));
+it('exhausted transient retries park the slot for one retry in 24 hours and mail the owner', async () => {
+  const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+  const { deps, store } = build(publish);
+  const prior = { ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2), retryAt: NOW.toISOString() };
+  const published = await publishSlot(deps, makeSlot({ attempts: 2, outcomes: [prior], resumed: true }));
 
-    expect(published).toBe(false);
-    const retryAt = new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString();
-    expect(store.updates.at(-1)).toMatchObject({ status: 'publishing', publish_not_before: retryAt });
-    const outcomes = store.updates.at(-1)!.publish_outcomes as Array<Record<string, unknown>>;
-    expect(outcomes[0]).toMatchObject({ status: 'retrying', retryAt, dayRetryUsed: true });
-    expect(deps.mailFailed).not.toHaveBeenCalled();
-    expect(deps.mailRetrying).toHaveBeenCalledWith(
-      expect.objectContaining({ userId: USER_ID, slotId: SLOT_ID, retryAt }),
-    );
-  });
+  expect(published).toBe(false);
+  const retryAt = new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString();
+  expect(store.updates.at(-1)).toMatchObject({ status: 'publishing', publish_not_before: retryAt });
+  const outcomes = store.updates.at(-1)!.publish_outcomes as Array<Record<string, unknown>>;
+  expect(outcomes[0]).toMatchObject({ status: 'retrying', retryAt, dayRetryUsed: true });
+  expect(deps.mailFailed).not.toHaveBeenCalled();
+  expect(deps.mailRetrying).toHaveBeenCalledWith(
+    expect.objectContaining({ userId: USER_ID, slotId: SLOT_ID, retryAt }),
+  );
+});
 
-  it('a failure after the 24 hour retry fails for good and mails again', async () => {
-    const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
-    const { deps, store } = build(publish);
-    const prior = {
-      ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2),
-      retryAt: NOW.toISOString(),
-      dayRetryUsed: true,
-    };
-    const published = await publishSlot(deps, makeSlot({ attempts: 3, outcomes: [prior], resumed: true }));
+it('a failure after the 24 hour retry fails for good and mails again', async () => {
+  const publish = vi.fn<PublishFn>(async () => rejected(503, 'transient', 'upstream busy'));
+  const { deps, store } = build(publish);
+  const prior = {
+    ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2),
+    retryAt: NOW.toISOString(),
+    dayRetryUsed: true,
+  };
+  const published = await publishSlot(deps, makeSlot({ attempts: 3, outcomes: [prior], resumed: true }));
 
-    expect(published).toBe(false);
-    expect(store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
-    expect(deps.mailRetrying).not.toHaveBeenCalled();
-    expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ slotId: SLOT_ID, attempt: 3 }));
-  });
+  expect(published).toBe(false);
+  expect(store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
+  expect(deps.mailRetrying).not.toHaveBeenCalled();
+  expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ slotId: SLOT_ID, attempt: 3 }));
+});
 
 
 describe('failSlotPermanently', () => {

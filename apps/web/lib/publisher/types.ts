@@ -93,6 +93,7 @@ function attachScheduleState(outcome: AccountOutcome, item: Record<string, unkno
   if (native !== null) outcome.native = native;
   const ledgerClaim = parseLedgerClaim(item.ledgerClaim);
   if (ledgerClaim !== null) outcome.ledgerClaim = ledgerClaim;
+  if (item.dayRetryUsed === true) outcome.dayRetryUsed = true;
   const nextEventAt = item.nextEventAt;
   if (typeof nextEventAt === 'string' && !Number.isNaN(Date.parse(nextEventAt))) outcome.nextEventAt = nextEventAt;
 }
@@ -111,7 +112,6 @@ function parseOutcome(item: Record<string, unknown>): AccountOutcome {
     retryAt: typeof item.retryAt === 'string' ? item.retryAt : null,
   };
   if (typeof item.inProgressWaitSeconds === 'number') outcome.inProgressWaitSeconds = item.inProgressWaitSeconds;
-  if (item.dayRetryUsed === true) outcome.dayRetryUsed = true;
   if (typeof item.videoUrl === 'string') outcome.videoUrl = item.videoUrl;
   if (typeof item.permalink === 'string') outcome.permalink = item.permalink;
   if (typeof item.postId === 'string') outcome.postId = item.postId;
