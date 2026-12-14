@@ -261,6 +261,10 @@ function keepOnlyPersona(
   listing.persona = persona;
   listing.personaId = personaId;
   listing.rowsTotal = kept;
+  if ('awaitingCount' in listing) {
+    listing.awaitingCount = rowsOf(listing).filter((row) => row.status === 'awaiting_approval').length;
+  }
+  if ('hasAnyPost' in listing) listing.hasAnyPost = kept > 0;
   return listing;
 }
 

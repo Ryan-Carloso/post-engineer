@@ -406,11 +406,11 @@ describe('insights postId reaches the metrics API, so the cap cannot hide the po
 });
 
 describe('posts (action: list) names the persona and filters by it', () => {
-  const row = (id: string, scheduleId: string) => ({
+  const row = (id: string, scheduleId: string, status = 'pending') => ({
     id,
     slot_at: '2026-12-20T10:00:00.000Z',
     schedule_id: scheduleId,
-    status: 'pending',
+    status,
     pipeline_status: null,
     title: 't',
     description: null,
@@ -426,7 +426,7 @@ describe('posts (action: list) names the persona and filters by it', () => {
     return {
       listPosts: vi.fn().mockResolvedValue({
         success: true,
-        upcoming: [row('slot-1', 'sch-1')],
+        upcoming: [row('slot-1', 'sch-1', 'awaiting_approval')],
         recent: [row('slot-2', 'sch-2')],
         hasAnyPost: true,
         awaitingCount: 1,
@@ -460,13 +460,14 @@ describe('posts (action: list) names the persona and filters by it', () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'ana' })));
     expect(listed.upcoming).toHaveLength(1);
     expect(listed.recent).toHaveLength(0);
-    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1 });
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1, awaitingCount: 1, hasAnyPost: true });
   });
 
   it('accepts the persona id too', async () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'per-2' })));
     expect(listed.upcoming).toHaveLength(0);
     expect(listed.recent).toHaveLength(1);
+    expect(listed).toMatchObject({ awaitingCount: 0, hasAnyPost: true });
   });
 
   it('returns an empty list for a persona that exists but has no schedules', async () => {
@@ -475,6 +476,7 @@ describe('posts (action: list) names the persona and filters by it', () => {
     expect(listed.recent).toEqual([]);
     expect(listed).toMatchObject({
       persona: 'Cleo', personaId: 'per-3', rowsTotal: 0, upcomingTotal: 0, recentTotal: 0,
+      awaitingCount: 0, hasAnyPost: false,
     });
   });
 
