@@ -421,7 +421,7 @@ describe('publishSlotAccounts', () => {
     const publish = vi.fn<PublishFn>(async () => rejected(401, 'disconnected', 'Account yt-1 not found'));
     const result = await setup(makeSlot(), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'disconnected', requiresUser: true });
-    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: 'Account yt-1 not found' }]);
+    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: '', code: 'disconnected' }]);
     expect(result.firstError).toBe('Account yt-1 not found');
     expect(result.failureReason).toBe('all providers failed: youtube');
     expect(logger.warn).toHaveBeenCalledWith(
@@ -443,7 +443,7 @@ describe('publishSlotAccounts', () => {
     });
     const result = await setup(makeSlot(), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'transient' });
-    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: null, message: 'socket hang up' }]);
+    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: null, message: '', code: 'transient' }]);
     expect(logger.error).toHaveBeenCalledWith('[publisher] publish call threw', expect.any(Error), {
       slotId: SLOT_ID,
       provider: 'youtube',
@@ -470,7 +470,7 @@ describe('publishSlotAccounts', () => {
       await vi.advanceTimersByTimeAsync(PUBLISH_CALL_TIMEOUT_MS + 1);
       const result = await pending;
       expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'transient' });
-      expect(result.providerFailures[0]).toMatchObject({ provider: 'youtube', status: 504 });
+      expect(result.providerFailures[0]).toMatchObject({ provider: 'youtube', status: 504, message: '', code: 'transient' });
       expect(result.firstError).toBe('publish timed out after 25 minutes');
     } finally {
       vi.useRealTimers();

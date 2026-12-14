@@ -379,7 +379,7 @@ async function noteCallFailure(
   }
   const message = errorMessageOf(error);
   for (const outcome of started) failOutcome(outcome, message, null, round.clock());
-  round.result.providerFailures.push({ provider, status: null, message });
+  round.result.providerFailures.push({ provider, status: null, message: '', code: started[0]?.code ?? 'transient' });
   round.noteError(message);
   logger.error('[publisher] publish call threw', error, { slotId: round.slot.id, provider });
   await round.persistOutcomes(round.slot.outcomes, { publish_attempts: maxAttemptsOf(round.slot.outcomes) });
@@ -438,7 +438,7 @@ export async function runProviderRound(round: ProviderRound, provider: string): 
 
   if (!publishResult.ok) {
     for (const outcome of started) failOutcome(outcome, publishResult.error, publishResult.errorCode, clock());
-    round.result.providerFailures.push({ provider, status: publishResult.status, message: publishResult.error });
+    round.result.providerFailures.push({ provider, status: publishResult.status, message: '', code: publishResult.errorCode });
     round.noteError(publishResult.error);
     logger.warn('[publisher] provider publish rejected', {
       slotId: slot.id,

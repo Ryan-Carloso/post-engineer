@@ -60,10 +60,10 @@ describe('publish event properties', () => {
     });
     expect(properties).toMatchObject({ provider: 'youtube', status_code: 401, reason: 'token_expired', error_code: 'token_expired' });
     expect(JSON.stringify(properties)).not.toContain('denied');
-    const uncoded = providerFailedProperties(makeSlot(), { provider: 'youtube', status: 503, message: 'upstream body' });
+    const uncoded = providerFailedProperties(makeSlot(), { provider: 'youtube', status: 503, message: 'upstream body', code: '' });
     expect(uncoded).toMatchObject({ provider: 'youtube', status_code: 503, reason: 'Error' });
     expect(JSON.stringify(uncoded)).not.toContain('upstream body');
-    const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '' });
+    const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '', code: '' });
     expect(empty).toMatchObject({ provider: 'unknown', status_code: null, reason: 'Error' });
   });
 
