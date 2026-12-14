@@ -5,6 +5,7 @@ import { handleDeletePersona, handleLibraryCall, sanitizeEngineError } from './t
 import type { ResponseOf } from './contracts/endpoint.js';
 import { getPersonaDeletePreview as getPersonaDeletePreviewContract } from './contracts/personas.js';
 import type { McpToolResponse } from './tools-call.js';
+import { jsonText } from './tools-call.js';
 
 type DeletePreview = ResponseOf<typeof getPersonaDeletePreviewContract>;
 
@@ -19,7 +20,7 @@ function previewText(preview: DeletePreview, confirmToken: string, note: string)
     `Deleting persona "${preview.persona.name}" would remove ` +
     `${counts.schedules} schedule(s), ${counts.upcomingSlots} upcoming slot(s), ` +
     `${counts.publishedSlots} published slot(s) and ${counts.failedSlots} failed slot(s).`;
-  return `${note}\n${summary}\n${JSON.stringify(preview, null, 2)}\nNothing was deleted. To delete, call personas with action "delete", the same persona and confirmToken "${confirmToken}".`;
+  return `${note}\n${summary}\n${jsonText(preview)}\nNothing was deleted. To delete, call personas_write with action "delete", the same persona and confirmToken "${confirmToken}".`;
 }
 
 export async function handlePersonaDelete(

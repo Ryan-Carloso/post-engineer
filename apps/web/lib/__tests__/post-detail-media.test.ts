@@ -75,7 +75,7 @@ describe('resolveSlotMedia', () => {
       upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'ready' },
     });
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', UPLOAD_ROW);
-    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });
 
@@ -87,7 +87,7 @@ describe('resolveSlotMedia', () => {
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
       media_kind: 'upload', media_ref: 'upload-1', media_content_type: 'image/jpeg', status: 'ready',
     });
-    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/pic.jpg', contentType: 'image/jpeg' });
+    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/pic.jpg', contentType: 'image/jpeg', uploadId: 'upload-1' });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });
 
@@ -115,13 +115,13 @@ describe('resolveSlotMedia', () => {
       signedUrl: null,
     });
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', UPLOAD_ROW);
-    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: 'upload-1' });
   });
 
   it('returns no preview url when the upload lookup fails', async () => {
     const { service } = fakeService({ lookupError: { message: 'db down' } });
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', UPLOAD_ROW);
-    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: 'upload-1' });
   });
 
   it('returns no preview url when the storage client throws', async () => {
@@ -130,7 +130,7 @@ describe('resolveSlotMedia', () => {
       storage: { from: () => { throw new Error('boom'); } },
     } as unknown as SupabaseClient;
     const media = await resolveSlotMedia(throwing, 'slot-1', 'user-1', UPLOAD_ROW);
-    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: 'upload-1' });
   });
 
   it('signs the stored file of an awaiting_approval upload slot', async () => {
@@ -138,7 +138,7 @@ describe('resolveSlotMedia', () => {
       upload: { storage_path: 'user-1/direct-uploads/upload-1.mp4', user_id: 'user-1', status: 'ready' },
     });
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'awaiting_approval' });
-    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });
 
@@ -147,7 +147,7 @@ describe('resolveSlotMedia', () => {
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
       media_kind: 'image', media_ref: 'scheduled-media/user-1/pic.jpg', media_content_type: 'image/jpeg', status: 'awaiting_approval',
     });
-    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' });
+    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg', uploadId: null });
     expect(storageFrom).toHaveBeenCalledWith('uploads');
   });
 
@@ -158,7 +158,7 @@ describe('resolveSlotMedia', () => {
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
       ...UPLOAD_ROW, status: 'failed', media_expires_at: '2030-01-01T00:00:00.000Z',
     });
-    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' });
     expect(storageFrom).toHaveBeenCalledWith('videos');
   });
 
@@ -171,7 +171,7 @@ describe('resolveSlotMedia', () => {
       status: 'failed',
       media_expires_at: '2030-01-01T00:00:00.000Z',
     });
-    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' });
+    expect(media).toEqual({ kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg', uploadId: null });
     expect(storageFrom).toHaveBeenCalledWith('uploads');
   });
 
@@ -182,7 +182,7 @@ describe('resolveSlotMedia', () => {
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', {
       ...UPLOAD_ROW, status: 'failed', media_expires_at: '2030-01-01T00:00:00.000Z',
     });
-    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' });
   });
 
   it('returns no preview url for a failed slot past its media retention', async () => {
@@ -195,7 +195,7 @@ describe('resolveSlotMedia', () => {
         status: 'failed',
         media_expires_at: mediaExpiresAt,
       });
-      expect(media).toEqual({ kind: 'image', url: null, contentType: 'image/jpeg' });
+      expect(media).toEqual({ kind: 'image', url: null, contentType: 'image/jpeg', uploadId: null });
       expect(createSignedUrl).not.toHaveBeenCalled();
     }
   });
@@ -203,7 +203,7 @@ describe('resolveSlotMedia', () => {
   it('returns no preview url for an expired slot, whose media is gone', async () => {
     const { service, from, createSignedUrl } = fakeService({});
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'expired' });
-    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: 'upload-1' });
     expect(from).not.toHaveBeenCalled();
     expect(createSignedUrl).not.toHaveBeenCalled();
   });
@@ -211,7 +211,7 @@ describe('resolveSlotMedia', () => {
   it('returns no preview url for a published upload slot whose bytes were cleaned up', async () => {
     const { service, from } = fakeService({});
     const media = await resolveSlotMedia(service, 'slot-1', 'user-1', { ...UPLOAD_ROW, status: 'published' });
-    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4' });
+    expect(media).toEqual({ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: 'upload-1' });
     expect(from).not.toHaveBeenCalled();
   });
 
@@ -354,9 +354,9 @@ describe('resolveSlotMediaBatch', () => {
       { slotId: 'slot-3', row: batchUploadRow('upload-1') },
     ]);
     expect(media).toEqual([
-      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
-      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
-      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-2' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' },
     ]);
     expect(from).toHaveBeenCalledTimes(1);
     expect(from).toHaveBeenCalledWith('video_uploads');
@@ -423,8 +423,8 @@ describe('resolveSlotMediaBatch', () => {
       { slotId: 'slot-3', row: { media_kind: null, media_ref: null, media_content_type: null, status: 'awaiting_approval' } },
     ]);
     expect(media).toEqual([
-      { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' },
-      { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg' },
+      { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg', uploadId: null },
+      { kind: 'image', url: 'https://signed.test/video.mp4', contentType: 'image/jpeg', uploadId: null },
       null,
     ]);
     expect(from).not.toHaveBeenCalled();
@@ -447,8 +447,8 @@ describe('resolveSlotMediaBatch', () => {
       { slotId: 'slot-2', row: batchUploadRow('upload-2') },
     ]);
     expect(failed).toEqual([
-      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
-      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-1' },
+      { kind: 'upload', url: 'https://signed.test/video.mp4', contentType: 'video/mp4', uploadId: 'upload-2' },
     ]);
     expect(failing.inFn).toHaveBeenCalledTimes(1);
     expect(failing.eqFn.mock.calls.map((call) => call[1])).toEqual(['upload-1', 'upload-2']);
@@ -461,7 +461,7 @@ describe('resolveSlotMediaBatch', () => {
     const thrown = await resolveSlotMediaBatch(throwing.service, 'user-1', [
       { slotId: 'slot-1', row: batchUploadRow('upload-1') },
     ]);
-    expect(thrown).toEqual([{ kind: 'upload', url: null, contentType: 'video/mp4' }]);
+    expect(thrown).toEqual([{ kind: 'upload', url: null, contentType: 'video/mp4', uploadId: 'upload-1' }]);
     expect(throwing.createSignedUrl).not.toHaveBeenCalled();
     expect(throwing.from).toHaveBeenCalledTimes(2);
     expect(logger.warn).toHaveBeenCalledWith('[post-detail] media upload lookup failed', {

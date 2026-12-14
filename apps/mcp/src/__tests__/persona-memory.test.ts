@@ -57,7 +57,8 @@ function setup(routes: Record<string, unknown>, kind: 'stdio' | 'http' = 'stdio'
       const client = new Client({ name: 't', version: '0.0.0' });
       await Promise.all([server.connect(b), client.connect(a)]);
       try {
-        const result = await client.callTool({ name: 'persona_memory', arguments: args });
+        const write = typeof args.action === 'string' && ['add', 'update', 'delete'].includes(args.action);
+        const result = await client.callTool({ name: write ? 'persona_memory_write' : 'persona_memory', arguments: args });
         const content = result.content as Array<{ type: string; text?: string }>;
         return { isError: result.isError === true, text: content.map((part) => part.text ?? '').join('\n') };
       } finally {

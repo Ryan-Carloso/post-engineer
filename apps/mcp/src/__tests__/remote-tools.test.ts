@@ -55,7 +55,8 @@ describe('remote (http) tool surface', () => {
     const tools = await listTools('http');
     const names = tools.map((t) => t.name);
     for (const tool of ['personas', 'publish_video', 'schedules', 'posts']) expect(names).toContain(tool);
-    expect(actionsOf(tools, 'personas')).toEqual(expect.arrayContaining(['create', 'update', 'list']));
+    expect(actionsOf(tools, 'personas')).toEqual(['list', 'get', 'get_pipeline']);
+    expect(actionsOf(tools, 'personas_write')).toEqual(expect.arrayContaining(['create', 'update']));
     expect(actionsOf(tools, 'publish_video')).toEqual(['create_upload', 'complete_upload', 'publish_upload', 'publish_existing']);
   });
 
@@ -69,8 +70,8 @@ describe('remote (http) tool surface', () => {
   it('exposes no local-path field on http schemas and keeps avatarPath on stdio', async () => {
     const http = new Map((await listTools('http')).map((t) => [t.name, t.inputSchema.properties ?? {}]));
     const stdio = new Map((await listTools('stdio')).map((t) => [t.name, t.inputSchema.properties ?? {}]));
-    expect(http.get('personas')).not.toHaveProperty('avatarPath');
-    expect(stdio.get('personas')).toHaveProperty('avatarPath');
+    expect(http.get('personas_write')).not.toHaveProperty('avatarPath');
+    expect(stdio.get('personas_write')).toHaveProperty('avatarPath');
   });
 
   it('registers no generation, voice, billing or media-check tool', async () => {
@@ -99,19 +100,20 @@ describe('remote schemas reject local paths', () => {
   });
 });
 
-describe('remote smuggled paths are dropped by the SDK, never read', () => {
-  it('personas create over HTTP drops a smuggled avatarPath before the handler', async () => {
+describe('remote smuggled paths are rejected before the handler, never read', () => {
+  it('personas_write create over HTTP refuses a smuggled avatarPath and never calls the API', async () => {
     const createPersona = vi.fn().mockResolvedValue({ success: true, personaId: 'p1' });
     const mcpClient = await connect({ createPersona } as unknown as PostEngineerClient, 'http');
     try {
-      await mcpClient.callTool({
-        name: 'personas',
+      const result = await mcpClient.callTool({
+        name: 'personas_write',
         arguments: { action: 'create', name: 'Ava', accounts: { youtube: ['UC-1'] }, avatarPath: '/etc/passwd' },
       });
+      expect(result.isError).toBe(true);
+      expect(JSON.stringify(result.content)).toContain('avatarPath');
     } finally {
       await mcpClient.close();
     }
-    const [input] = createPersona.mock.calls[0] ?? [];
-    expect(input).toEqual({ name: 'Ava', accounts: { youtube: ['UC-1'] } });
+    expect(createPersona).not.toHaveBeenCalled();
   });
 });

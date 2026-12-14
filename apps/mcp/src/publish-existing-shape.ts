@@ -26,15 +26,15 @@ export const PublishExistingShape = {
     .optional()
     .describe("Accounts to publish to, each an account name or id from accounts (action: list); the network is read from the account, so one call can reach several networks. Omit to use the persona's bound publishing accounts."),
   title: z
-    .string()
+    .string({ error: 'title is required: the post title every network shows' })
     .min(1, 'title is required')
     .max(100, 'title must be at most 100 characters')
     .describe('The title (YouTube, Rumble, Fanvue, Pinterest show it; required for every post).'),
   description: z
-    .string()
+    .string({ error: 'description is required: the post text. It is also the caption; caption only overrides the caption networks' })
     .min(1, 'description is required')
     .max(5000, 'description must be at most 5000 characters')
-    .describe('The post text: the video description, and the caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak.'),
+    .describe('The post text: the video description, and the caption on Instagram, Bluesky, LinkedIn, Threads, Facebook and 3Speak. Required; caption only overrides the caption networks.'),
   caption: z
     .string()
     .min(1)
@@ -80,11 +80,11 @@ export const PublishExistingShape = {
     .string()
     .regex(UUID_PATTERN, 'scriptId must be a UUID')
     .optional()
-    .describe('With mediaKind upload: the script id returned by scripts (action: next) when you claimed the script for this video. The post is linked to that script and the script moves to used once the post publishes. Omit for a video that was not made from a claimed script: the server never guesses a script.'),
+    .describe('With mediaKind upload: the script id returned by scripts_write (action: next) when you claimed the script for this video. The post is linked to that script and the script moves to used once the post publishes. Omit for a video that was not made from a claimed script: the server never guesses a script.'),
   noPrompt: z
     .boolean()
     .optional()
-    .describe('Pass true instead of promptVersionId when this post was written without a prompt. Mode scheduled requires exactly one of promptVersionId or noPrompt: true; mode asap requires noPrompt: true.'),
+    .describe('Optional: pass true to record that this post was written without a prompt. promptVersionId is what experiments (action: results) compares; a scheduled post that names neither is recorded as noPrompt, and mode asap never takes a promptVersionId.'),
   idempotencyKey: z
     .string()
     .min(1)

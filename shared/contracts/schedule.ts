@@ -56,6 +56,35 @@ export const CancelScheduleResponseSchema = z.object({
   cancelledSlotIds: z.array(z.string()),
 });
 
+const CancelSchedulePreviewResponseSchema = z.object({
+  success: z.literal(true),
+  schedule: z.object({
+    id: z.string(),
+    persona: z.object({ id: z.string(), name: z.string() }).nullable(),
+    providers: z.array(z.string()),
+    publishMode: z.enum(['scheduled', 'asap']),
+  }),
+  counts: z.object({
+    cancellable: z.number(),
+    publishing: z.number(),
+    published: z.number(),
+    failed: z.number(),
+    expired: z.number(),
+    total: z.number(),
+  }),
+  posts: z.array(
+    z.object({
+      id: z.string(),
+      publishAt: z.string(),
+      status: z.string(),
+      title: z.string().nullable(),
+    }),
+  ),
+  postsTotal: z.number(),
+});
+
+export const CANCEL_PREVIEW_POSTS_LIMIT = 10;
+
 const STATUS_LIMIT_DEFAULT = 10;
 const STATUS_LIMIT_MAX = 500;
 
@@ -215,6 +244,12 @@ export const cancelSchedule = defineEndpoint({
   method: 'DELETE',
   path: '/api/schedule',
   response: CancelScheduleResponseSchema,
+});
+
+export const getCancelSchedulePreview = defineEndpoint({
+  method: 'GET',
+  path: '/api/schedule/cancel-preview',
+  response: CancelSchedulePreviewResponseSchema,
 });
 
 export const listPosts = defineEndpoint({

@@ -53,13 +53,10 @@ function scriptArgs(overrides: Record<string, unknown> = {}): never {
 }
 
 describe('scripts create prompt decision', () => {
-  it('rejects neither promptVersionId nor noPrompt, naming the available slugs', async () => {
-    const { client, request } = scriptClient();
+  it('does not gate a script that names neither: writing without a prompt is assumed', async () => {
+    const { client } = scriptClient();
     const result = await handleCreateScript(client, scriptArgs());
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('daily-news, place-story');
-    expect(textOf(result)).toContain('prompts (action: get)');
-    expect(request.mock.calls.map(([path]) => path)).toEqual(['/api/prompts']);
+    expect(textOf(result)).not.toContain('make an explicit prompt decision');
   });
 
   it('rejects both promptVersionId and noPrompt', async () => {
@@ -71,10 +68,10 @@ describe('scripts create prompt decision', () => {
 
   it('falls back to prompts list guidance when listing slugs fails, without masking the gate', async () => {
     const { client } = scriptClient(true);
-    const result = await handleCreateScript(client, scriptArgs());
+    const result = await handleCreateScript(client, scriptArgs({ promptVersionId: VERSION_ID, noPrompt: true }));
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('Run prompts (action: list)');
-    expect(textOf(result)).toContain('neither promptVersionId nor noPrompt');
+    expect(textOf(result)).toContain('both promptVersionId and noPrompt');
   });
 
   it('accepts promptVersionId and never sends noPrompt to the API', async () => {
@@ -121,11 +118,9 @@ function publishArgs(overrides: Record<string, unknown> = {}): never {
 }
 
 describe('publish_existing prompt decision', () => {
-  it('rejects scheduled with neither, naming the available slugs', async () => {
+  it('does not gate a scheduled post that names neither: it is recorded as noPrompt', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs());
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('daily-news, place-story');
-    expect(textOf(result)).toContain('noPrompt: true');
+    expect(textOf(result)).not.toContain('make an explicit prompt decision');
   });
 
   it('rejects scheduled with both', async () => {
@@ -134,10 +129,10 @@ describe('publish_existing prompt decision', () => {
     expect(textOf(result)).toContain('both promptVersionId and noPrompt');
   });
 
-  it('rejects asap with only promptVersionId', async () => {
+  it('rejects asap with a promptVersionId, because asap records no prompt', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ mode: 'asap', publishAt: undefined, promptVersionId: VERSION_ID }));
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('mode asap requires noPrompt: true');
+    expect(textOf(result)).toContain('mode asap has no prompt to record');
   });
 
   it('explains that asap cannot use a prompt version when both decision fields are supplied', async () => {
@@ -146,17 +141,16 @@ describe('publish_existing prompt decision', () => {
       publishArgs({ mode: 'asap', publishAt: undefined, promptVersionId: VERSION_ID, noPrompt: true }),
     );
     expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('promptVersionId only applies to scheduled posts; mode asap requires noPrompt: true');
+    expect(textOf(result)).toContain('promptVersionId only applies to scheduled posts; mode asap has no prompt to record');
   });
 
-  it('rejects asap with neither', async () => {
+  it('publishes asap without asking the caller to declare noPrompt', async () => {
     const result = await handlePublishExisting(publishClient(), publishArgs({ mode: 'asap', publishAt: undefined }));
-    expect(result.isError).toBe(true);
-    expect(textOf(result)).toContain('mode asap requires noPrompt: true');
+    expect(textOf(result)).not.toContain('make an explicit prompt decision');
   });
 
   it('falls back to prompts list guidance when listing slugs fails', async () => {
-    const result = await handlePublishExisting(publishClient(true), publishArgs());
+    const result = await handlePublishExisting(publishClient(true), publishArgs({ promptVersionId: VERSION_ID, noPrompt: true }));
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('Run prompts (action: list)');
   });

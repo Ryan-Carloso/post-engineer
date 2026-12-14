@@ -216,7 +216,7 @@ describe('posts get images', () => {
     const client = fakeClient({
       request: vi.fn(async () => DETAIL),
     });
-    const response = await handleGetPost(client, { id: 'slot-1' });
+    const response = await handleGetPost(client, { postId: 'slot-1' });
     expect(typesOf(response)).toEqual(['text', 'text', 'image', 'text', 'image']);
     expect(textAt(response, 1)).toBe('post "Gym" (slot-1) thumbnail:');
     expect(textAt(response, 3)).toBe('post "Gym" (slot-1) media:');
@@ -231,7 +231,7 @@ describe('posts get images', () => {
       },
     };
     const client = fakeClient({ request: vi.fn(async () => detail) });
-    const response = await handleGetPost(client, { id: 'slot-1' });
+    const response = await handleGetPost(client, { postId: 'slot-1' });
     expect(typesOf(response)).toEqual(['text', 'text', 'image']);
     expect(textAt(response, 1)).toBe('post "Gym" (slot-1) thumbnail:');
   });
@@ -243,7 +243,7 @@ describe('posts get images', () => {
       slot: { ...DETAIL.slot, media: { kind: 'image', url: '/media.png', contentType: 'image/png' }, customThumbnailUrl: null },
     };
     const client = fakeClient({ request: vi.fn(async () => detail) });
-    const response = await handleGetPost(client, { id: 'slot-1' });
+    const response = await handleGetPost(client, { postId: 'slot-1' });
     expect(typesOf(response)).toEqual(['text', 'text', 'image']);
     expect(textAt(response, 1)).toBe('post "Gym" (slot-1) media:');
   });
@@ -254,7 +254,7 @@ describe('posts get images', () => {
       slot: { ...DETAIL.slot, media: { kind: 'image', url: null, contentType: 'image/png' }, customThumbnailUrl: null },
     };
     const client = fakeClient({ request: vi.fn(async () => detail) });
-    const response = await handleGetPost(client, { id: 'slot-1' });
+    const response = await handleGetPost(client, { postId: 'slot-1' });
     expect(typesOf(response)).toEqual(['text']);
     expect(loadImage).not.toHaveBeenCalled();
   });
