@@ -31,7 +31,7 @@ Reads that identify a visual object return the image inline as an MCP `image` bl
 With `--http-transport` the same server speaks Streamable HTTP, but it
 never reads files from the host it runs on: `publish_video (action: from_file)` is not registered,
 `publish_video (action: publish_existing)` takes no local `imagePath`, and
-`personas (action: create)` and `personas (action: update)` take no `avatarPath` (the web app sets
+`personas_write (action: create)` and `personas_write (action: update)` take no `avatarPath` (the web app sets
 the persona photo). Local paths stay available on the default stdio
 server, where the disk is the agent's own machine. Signed upload
 replaces them on the remote surface: `publish_video (action: create_upload)` mints a
@@ -51,12 +51,11 @@ endpoint, OAuth, and tool annotations — at that URL and sign in; no
 local install or API key is needed. The OAuth sign-in reaches every
 persona of the account, including personas created later: it has no
 persona selection. To limit an agent to some personas, use the stdio
-package with an API key that selects them. Every tool carries MCP annotations
-(`readOnlyHint` for `posts`/`experiments`/`persona_media`, `destructiveHint` for
-`personas`/`persona_bible`/`persona_memory`/`accounts`/`schedules`/`insights`/`prompts`/`publish_video`/`tool_config`/`scripts`, `openWorldHint`
-throughout) so annotation-aware clients can auto-approve reads and confirm
-writes. Annotations are per tool, so a tool with a destructive action is
-destructive for all its actions. The stdio package above
+package with an API key that selects them. Every tool carries MCP annotations: the 13 read tools (the bare nouns, plus
+`posts`, `insights`, `experiments` and `persona_media`) carry `readOnlyHint: true`
+with `destructiveHint: false`, and the 10 write tools (the `_write` twins, plus
+`publish_video`) carry the opposite pair, so annotation-aware clients can
+auto-approve reads and confirm writes. The stdio package above
 remains fully supported for local agents.
 
 ### Telemetry
@@ -72,14 +71,14 @@ No script content, media or credentials are sent. The server itself never
 contacts any analytics service.
 
 To measure whether agents use the recipes, the requests of the recipe-aware
-tools (`prompts (action: list)`, `prompts (action: get)`, `personas (action: create)`, `personas (action: list)`,
+tools (`prompts (action: list)`, `prompts (action: get)`, `personas_write (action: create)`, `personas (action: list)`,
 `accounts (action: list)`) also carry:
 
 | Header | Value |
 | --- | --- |
 | `X-MCP-Session-Id` | Random id of this server instance (one stdio connection; one request over HTTP, which is stateless) |
 | `X-MCP-Transport` | `stdio` or `http` |
-| `X-MCP-Nudged-By` | The last tool whose result showed the recipe nudge, or `none` |
+| `X-MCP-Nudged-By` | The first recipe-aware tool called before the agent listed or fetched a recipe, or `none` |
 | `X-MCP-Recipes-Known` | `true` once the agent listed or fetched a recipe |
 | `X-MCP-Recipe-Fetched` | The last recipe slug `prompts (action: get)` returned, or `none` |
 | `X-MCP-Recipe` | The recipe slug of this call (`prompts (action: get)`'s slug) |
@@ -185,11 +184,11 @@ A tool is a complete abstraction of an intent: it takes what you would say ("the
 | `tool_config` | `get` | The saved research/stock tool configuration: which search tool (Tavily/Exa/own) and stock sources (Pexels/Pixabay/Coverr) the account has keys for. Keys are stored encrypted and are never returned in full: `get` shows presence and the last 4 characters only. |
 | `tool_config_write` | `save` | Replaces the whole tool configuration set. The only action, so the call needs no `action` field. |
 | `schedules` | `list`, `get_slot` | Your publishing rules: `list` shows each schedule's recurring rule (days, hour window, posts per day), its accounts, its persona and `schedulesTotal`; the posts a schedule queued are `posts` `list`. `get_slot` reads one post of a schedule by `postId`. Change a post with `schedules_write`. |
-| `schedules_write` | `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native` | `cancel` cancels a whole schedule: it first answers what would be removed and returns a `confirmToken`, and only the confirmed call removes the unpublished posts (the published ones stay). `update_slot_title` edits the title, the description and the `firstComment` of one slot. `retry_slot` publishes a failed post again to the accounts that failed (its media is kept 7 days). `retry_dispatch` sets the wake-up of a post the site shows as not scheduled, so it publishes at its time. `replace_media` gives a failed or expired post a new upload and queues it again when its media is gone. `resync_native` removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, for an account the network refused to edit. |
+| `schedules_write` | `cancel`, `update_slot_title`, `delete_slot`, `retry_slot`, `retry_dispatch`, `replace_media`, `resync_native` | `cancel` cancels a whole schedule: it first answers what would be removed and returns a `confirmToken`, and only the confirmed call removes the unpublished posts (the published ones stay). `update_slot_title` edits the title and the `firstComment` of one slot. `retry_slot` publishes a failed post again to the accounts that failed (its media is kept 7 days). `retry_dispatch` sets the wake-up of a post the site shows as not scheduled, so it publishes at its time. `replace_media` gives a failed or expired post a new upload and queues it again when its media is gone. `resync_native` removes the post scheduled on YouTube, Facebook or Fanvue and uploads it again with the current title, text and time, for an account the network refused to edit. |
 | `posts` | `list`, `get` | Published and scheduled posts: `list` shows the recent and upcoming ones, each with `postId`, `publishAt`, `scheduleId` and its media (`media.uploadId` is the completed upload behind an upload post, which `publish_video` `publish_existing` takes); `get` reads one post by `postId` with its status, links, per-account results, native items, metrics and live views. |
 | `insights` | `post_metrics`, `last_day`, `retention_curve` | How posts performed: `post_metrics` gives per-network snapshots at 3, 7 and 28 days, `last_day` the latest full day YouTube Analytics reports, and `retention_curve` a YouTube retention curve. |
 | `scripts` | `list`, `get` | Video scripts between a prompt and a video: `list` shows them by status, `get` reads one in full with its `imagePrompt`. Write and review them with `scripts_write`. |
-| `scripts_write` | `create`, `review`, `next`, `release` | A writer `create`s a draft for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the `promptVersionId` it followed; the server opens every source and refuses the draft when an excerpt is not on its page. The user approves or rejects it on the site; `review` can reject from any key but approves only with an API key in yolo mode (approving copies the persona's identity card into the script, so a later persona edit does not change what was approved). A video maker calls `next` to take the oldest approved script with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |
+| `scripts_write` | `create`, `review`, `next`, `release` | A writer `create`s a draft for one persona (title, hook, body, the `scene`: outfit, style, pose, setting, lighting, framing, and 1-10 `sources`, each a URL with an `excerpt` copied word for word from the page) with the optional `promptVersionId` it followed (omit it, or pass `noPrompt: true`, when no prompt was followed; never both); the server opens every source and refuses the draft when an excerpt is not on its page. The user approves or rejects it on the site; `review` can reject from any key but approves only with an API key in yolo mode (approving copies the persona's identity card into the script, so a later persona edit does not change what was approved). A video maker calls `next` to take the oldest approved script with its `imagePrompt`, and no other agent can take the same one; `release` gives a script back to the queue when it is the wrong one or the video cannot be made. |
 | `experiments` | `results` | Compares your prompts inside each publishing account: every post scheduled with a `promptVersionId` records its prompt version. Compare any number of prompts by rotating them round-robin on one account (at least 10 posts each; 5 only lift a prompt out of insufficient); the clear/indicative thresholds are corrected for the number of prompts compared. Each result lists the views of its videos and publishFailures (failed/attempted) for that prompt version over the same period. |
 | `prompts` | `list`, `get`, `versions`, `personas` | Reads prompts. `list` (optional `query` words and `source` own or community) and `get` return the account's own prompts (private ones included) and other users' public ones; unverified community prompts carry a notice, verified ones do not. `versions` only reads the account's own history: it lists a prompt's saved texts newest first (a short preview each, plus `currentVersion`; pass `version` to read one in full) and is owner-only. `personas` shows which of your personas use a prompt and which do not; a public prompt never shows who uses it. Write them with `prompts_write`. |
 | `prompts_write` | `create`, `update`, `delete`, `restore`, `link_personas` | Writes the account's own prompts, private by default; only the owner can change one. `restore` makes an old version the current text by writing it as a new version (pass the `currentVersion` from `prompts` `versions` as `expectedCurrentVersion`; the title stays, and experiment results count the new version separately). `visibility` `public` makes a prompt readable by anyone (no review while the product is in beta), `private` keeps it to the account. `link_personas` replaces the set of personas that use a prompt with names or ids; an empty list unlinks every persona. |
@@ -229,7 +228,7 @@ The voice itself (tone, values, what to avoid) belongs in `persona_bible`, not i
 
 A persona can hold one **identity card**: the face and body traits that never change, plus a default clothing style. Store it once, then render a deterministic image prompt for any scene, so your image tool stops inventing the traits the prompt leaves open.
 
-1. `personas` `update` with `identityCard` (`null` removes it). Write cards as version 3: `{ "version": 3, "identity": { "description": "..." }, "defaults": { "style": "business" } }`. `description` is one free text of at most 800 characters (line breaks are allowed) and the server uses it verbatim as the `Person` line of the rendered prompt: write the face, hair, eyes, skin and body traits you can see in the base photo, and never invent one. `defaults` is optional and names only a `style`: one of `casual`, `business`, `business_casual`, `formal`, `elegant`, `romantic`, `sensual`, `sporty`, `athleisure`, `streetwear`, `boho`, `minimalist`, `vintage`, `glamorous`, `edgy`, `cozy`, `beach`, `party`, `outdoor`. Every level is strict: an unknown key is a 400, and the whole card is at most 4096 bytes once stored (accented and non-Latin text takes more bytes). A stored version 1 or 2 card is still accepted, rendered and can be sent back: it carries `identity` (`face` and `body` traits, one line of at most 80 characters each) and `defaults` (`style` and the outfit slots `top`, `bottom`, `one_piece`, `outerwear`, `footwear`, `accessories`), and both versions stay documented by the contract. `personas` `create` takes the same field.
+1. `personas_write` `update` with `identityCard` (`null` removes it). Write cards as version 3: `{ "version": 3, "identity": { "description": "..." }, "defaults": { "style": "business" } }`. `description` is one free text of at most 800 characters (line breaks are allowed) and the server uses it verbatim as the `Person` line of the rendered prompt: write the face, hair, eyes, skin and body traits you can see in the base photo, and never invent one. `defaults` is optional and names only a `style`: one of `casual`, `business`, `business_casual`, `formal`, `elegant`, `romantic`, `sensual`, `sporty`, `athleisure`, `streetwear`, `boho`, `minimalist`, `vintage`, `glamorous`, `edgy`, `cozy`, `beach`, `party`, `outdoor`. Every level is strict: an unknown key is a 400, and the whole card is at most 4096 bytes once stored (accented and non-Latin text takes more bytes). A stored version 1 or 2 card is still accepted, rendered and can be sent back: it carries `identity` (`face` and `body` traits, one line of at most 80 characters each) and `defaults` (`style` and the outfit slots `top`, `bottom`, `one_piece`, `outerwear`, `footwear`, `accessories`), and both versions stay documented by the contract. `personas_write` `create` takes the same field.
 2. `persona_media` `render_prompt` with a `scene` (`style`, `outfit`, `pose`, `setting`, `lighting`, `framing`, `aspect`). It returns `{ prompt, suggestedDescription, cardVersion }`, where `cardVersion` is the version of the stored card (1, 2 or 3). The scene holds only what changes per photo: an `identity`, `face`, `body` or `version` key is rejected, and so are words about the person (hair, eyes, skin, build, height, beard, tattoo, smile, teeth, arms, legs, hips, waist, posture, jawline, cheekbones, chin, forehead, ears, ...) in `pose`, `setting` and the outfit slots; the harmless phrases `arms crossed`, `legs crossed`, `smiling`, `smile at the camera`, `high waist` and `high-waisted`, `hip bag`, `hip-length`, `hip-hop`, `arm warmers`, `leg warmers`, `ear muffs`, `hairpin`, `hair clip`, `hair tie`, `ear cuff`, `eye mask` (each in singular or plural), `-leg` trousers in one of the listed cuts (wide, straight, flared, tapered, bootcut, cropped, slim, skinny, relaxed, loose, carrot, barrel, balloon, peg, cigarette, baggy, boyfriend, mom, stovepipe), `hip-hugger`, `hip pocket`, `hip seam`, `hip-slung`, `hip yoke` and `hip belt` garments (each in singular or plural), `body of water`, `skintight`, `eyewear`, `eyeglasses` and `eyelet`, and, in `pose` and `setting`, `ginger tea`, `bald eagle`, `sheer curtains`, `transparent glass`, `hairpin turn`, `arm wrestling`, `leg day`, `sweet tooth`, `chair leg`, `leg room`, `table leg`, `bed leg`, `desk leg`, `sofa leg`, `arm day`, `leg press`, `leg curl` (with or without `machine`), `hair dryer`, `tooth fairy`, `eagle eye`, `eye candy`, `arm chair` and `arm rest` are allowed. `skinny` and `skinny-leg` are allowed in the outfit slots only: they are rejected in `pose` and `setting`. To change only the clothing, send a `style` and no outfit slots: the style replaces the card's default outfit for that photo and the prompt carries a safe description of it. A scene outfit without a style merges slot by slot over the default outfit (a one-piece replaces the default top and bottom, and the other way round); a scene outfit with a style stands alone and the style fills the unnamed garments. Never write a style word in `outfit`, `pose` or `setting`. `persona_media` `get_card` reads the stored card.
 3. Make the image with **your own** image tool, using the persona's base photo as the reference and the returned `prompt` as the instruction. Always edit from the original base photo, never from a previous edit.
 4. Use `suggestedDescription` as the caption or alt text of the photo when you publish it. It is built from the outfit, setting, lighting and framing only.
@@ -293,16 +292,15 @@ unverified community prompts stay available through `prompts (action: list | get
 never as tool-description text). A failed fetch is logged and startup still succeeds. The list and the text are
 fetched from the web API (`GET /api/prompts`, `GET /api/prompts/{slug}`),
 so a prompt edit reaches every install without a package update. Prompts live
-only in the database (`user_prompts`); there is no prompt text in git. Writes that
-follow a prompt (`scripts (action: create)`, `publish_video (action: publish_existing)`)
-require an explicit prompt decision: `promptVersionId` or `noPrompt: true`.
-The server's initialize instructions point agents there for
-topic-shaped requests. Until the agent lists or fetches a prompt, the results
-of `personas (action: create)`, `personas (action: list)`, and `accounts (action: list)` end with a short next-step block pointing at
-`prompts (action: list)`.
+only in the database (`user_prompts`); there is no prompt text in git. A write
+that follows a prompt (`scripts_write (action: create)`, or a scheduled
+`publish_video (action: publish_existing)`) may pass that prompt's
+`promptVersionId` so experiments can compare prompts; naming neither field is
+recorded as written without a prompt, and passing both is rejected. The
+server's initialize instructions point agents there for topic-shaped requests.
 
 To add a prompt, create it on https://post-engineer.com/recipes or with
-`prompts (action: create)`, and make it public to share it. The MCP
+`prompts_write (action: create)`, and make it public to share it. The MCP
 needs no change.
 
 ## Links
