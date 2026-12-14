@@ -161,17 +161,19 @@ function PersonaKitHeader({
         {t('personaKit.back')}
       </Link>
       <header className="overflow-hidden rounded-2xl border border-line bg-card shadow-sm">
-        <div
-          aria-hidden="true"
-          data-testid="persona-kit-cover"
-          className="h-20 sm:h-24"
-          style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
-        />
-        <div className="-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6">
+        {step === 'pipeline' ? null : (
+          <div
+            aria-hidden="true"
+            data-testid="persona-kit-cover"
+            className="h-20 sm:h-24"
+            style={{ background: `linear-gradient(135deg, hsl(${hue} 70% 62%), hsl(${(hue + 40) % 360} 70% 48%))` }}
+          />
+        )}
+        <div className={step === 'pipeline' ? 'flex flex-wrap items-center gap-3 px-4 py-4 sm:px-6' : '-mt-9 flex flex-wrap items-start gap-3 px-4 pb-4 sm:px-6'}>
           <span className="rounded-full border-4 border-card bg-card">
             <PersonaAvatar name={persona.name} avatarUrl={persona.avatarUrl} photoUrl={persona.photoUrl} size={64} />
           </span>
-          <div className="min-w-0 flex-1 pt-11">
+          <div className={step === 'pipeline' ? 'min-w-0 flex-1' : 'min-w-0 flex-1 pt-11'}>
             <h1 className="truncate text-xl font-semibold tracking-tight text-ink" data-testid="persona-kit-name">
               {persona.name}
             </h1>
