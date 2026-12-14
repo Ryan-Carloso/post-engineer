@@ -11,7 +11,9 @@ work_root="${RUNNER_TEMP:-${TMPDIR:-/tmp}}"
 
 count=$(python3 .github/scripts/review-chunks.py split "$diff_file" \
   --target-bytes 50000 --max-chunks 4 --prefix chunk)
-echo "Large diff: reviewing $count chunks in parallel with $model (timeout 12m each)."
+limit=12m
+[ "$count" -le 1 ] && limit=20m
+echo "Large diff: reviewing $count chunks in parallel with $model (timeout $limit each)."
 
 pids=()
 for i in $(seq 0 $((count - 1))); do
@@ -28,7 +30,7 @@ for i in $(seq 0 $((count - 1))); do
     XDG_DATA_HOME="$work_root/opencode-chunk-$i/data" \
     XDG_CACHE_HOME="$work_root/opencode-chunk-$i/cache" \
     XDG_STATE_HOME="$work_root/opencode-chunk-$i/state" \
-    timeout 12m opencode run \
+    timeout "$limit" opencode run \
       --agent reviewer \
       --model "$model" \
       --file "chunk-$i.diff" \

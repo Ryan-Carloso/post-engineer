@@ -54,9 +54,12 @@ def merge_reviews(reviews: list[str]) -> str:
             raise ValueError(f"chunk {index} has no Verdict line")
         verdicts.append(match.group(1))
         body = VERDICT.sub("", review).strip()
-        bodies.append(f"## Chunk {index} of {len(reviews)}\n\n{body}")
+        if body == "No material findings.":
+            body = ""
+        bodies.append(f"## Chunk {index} of {len(reviews)}\n\n{body}".rstrip())
     verdict = "REQUEST_CHANGES" if "REQUEST_CHANGES" in verdicts else "APPROVE"
-    return "\n\n".join(bodies) + f"\n\nVerdict: {verdict}\n"
+    tail = "No material findings.\n\n" if verdict == "APPROVE" else ""
+    return "\n\n".join(bodies) + f"\n\n{tail}Verdict: {verdict}\n"
 
 
 def main() -> int:

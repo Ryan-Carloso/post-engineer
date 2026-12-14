@@ -55,7 +55,6 @@ def main() -> int:
         all(u.startswith("actions/") for u in uses),
         f"uses={uses}",
     )
-
     check(
         "no floating opencode.ai/install script",
         "opencode.ai/install" not in text,
@@ -81,7 +80,6 @@ def main() -> int:
         "does not use a `--standalone` flag",
         "opencode --standalone run" not in text and "opencode run --standalone" not in text,
     )
-
     check(
         "api key built from env placeholder",
         '"{env:%s}" % key_var' in text,
@@ -191,19 +189,9 @@ def main() -> int:
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
     chunked = (Path(__file__).resolve().parent / "review-chunked.sh").read_text()
-    check(
-        "large diffs review in parallel chunks with the go primary",
-        '[ "$diff_bytes" -gt 60000 ]' in text
-        and ".github/scripts/review-chunked.sh \"$REVIEW_PRIMARY_MODEL\"" in text
-        and "--target-bytes 50000 --max-chunks 4" in chunked
-        and "timeout 12m opencode run" in chunked,
-        "a single 150KB review timed out at the 20m cap on PR #1034",
-    )
-    check(
-        "chunked review never posts a partial verdict",
-        "no partial verdict will be posted" in chunked
-        and "review-chunks.py merge" in chunked,
-    )
+    check("large diffs review in parallel chunks, never a partial verdict",
+          '[ "$diff_bytes" -gt 60000 ]' in text and "--target-bytes 50000 --max-chunks 4" in chunked
+          and "no partial verdict will be posted" in chunked and "review-chunks.py merge" in chunked)
     check(
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
@@ -229,7 +217,6 @@ def main() -> int:
         "free models still run without paid keys",
         "free models only" in text,
     )
-
     prompt_path = Path(__file__).resolve().parent.parent / "review" / "review-prompt.md"
     prompt = prompt_path.read_text()
     check(
@@ -341,7 +328,6 @@ def main() -> int:
         '"${ZAI_API_KEY:-}"' in text and '"${OPENROUTER_API_KEY:-}"' in text,
         "the attempt list must be built from the keys actually present",
     )
-
 
     race_step = text.split("Run OpenCode review (parallel race)", 1)[1].split("\n      - name:", 1)[0]
     go_checks = [

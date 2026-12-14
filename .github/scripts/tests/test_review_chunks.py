@@ -66,3 +66,47 @@ def test_merge_rejects_chunk_without_verdict():
     except ValueError:
         return
     raise AssertionError("chunk without verdict must fail the merge")
+
+
+def test_merge_mixed_verdicts_has_no_mid_document_no_material_findings():
+    merged = chunks.merge_reviews(
+        [
+            "No material findings.\n\nVerdict: APPROVE\n",
+            "### MAJOR: broken\n\nVerdict: REQUEST_CHANGES\n",
+        ]
+    )
+    assert "No material findings." not in merged
+
+
+def test_chunked_script_fails_without_partial_verdict(tmp_path):
+    import os
+    import shutil
+    import subprocess
+
+    root = Path(__file__).resolve().parents[3]
+    work = tmp_path / "work"
+    (work / ".github/scripts").mkdir(parents=True)
+    shutil.copy(root / ".github/scripts/review-chunked.sh", work / ".github/scripts/")
+    shutil.copy(root / ".github/scripts/review-chunks.py", work / ".github/scripts/")
+    diff = "".join(file_diff(f"f{i}.ts", 30000) for i in range(3))
+    (work / "pr.diff").write_text(diff)
+    (work / "prompt.md").write_text("review")
+    (work / "context.md").write_text("context")
+    (work / "checklist.md").write_text("checklist")
+    stub = tmp_path / "bin"
+    stub.mkdir()
+    (stub / "opencode").write_text(
+        "#!/usr/bin/env bash\n"
+        "case \"$*\" in *chunk-1.diff*) echo boom >&2; exit 1;; esac\n"
+        "echo 'No material findings.'; echo; echo 'Verdict: APPROVE'\n"
+    )
+    (stub / "opencode").chmod(0o755)
+    env = dict(os.environ, PATH=f"{stub}:{os.environ['PATH']}")
+    result = subprocess.run(
+        ["bash", ".github/scripts/review-chunked.sh", "model", "title",
+         "prompt.md", "pr.diff", "context.md", "checklist.md"],
+        cwd=work, env=env, capture_output=True, text=True,
+    )
+    assert result.returncode != 0
+    assert not (work / "review.md").exists()
+    assert not (work / "attempt-winner.txt").exists()
