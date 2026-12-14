@@ -193,7 +193,9 @@ def main() -> int:
         "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
     )
     check("large diffs review in parallel chunks, never a partial verdict",
-          '[ "$diff_bytes" -gt 60000 ]' in text and "--target-bytes 50000 --max-chunks 4" in chunked
+          '[ "$diff_bytes" -gt 60000 ]' in text.split("Run OpenCode review (parallel race)", 1)[1]
+          and '.github/scripts/review-chunked.sh "$REVIEW_PRIMARY_MODEL"' in text.split("Run OpenCode review (parallel race)", 1)[1]
+          and "--target-bytes 50000 --max-chunks 4" in chunked
           and "no partial verdict will be posted" in chunked and "--agent reviewer" in chunked
           and "< /dev/null" in chunked and "Falling back to default agent" in chunked)
     check(
@@ -420,14 +422,12 @@ def main() -> int:
         text.find("# Content omitted from this diff") < text.find('git diff --patch --diff-filter=d "$base" HEAD')
         < text.find("MAX_BYTES=200000"),
     )
-
     ci_path = Path(__file__).resolve().parent.parent / "workflows" / "ci.yml"
     check(
         "review script unit tests run in CI",
         "pytest .github/scripts/tests" in ci_path.read_text(),
         "the review-workflows job must run the script unit tests",
     )
-
     check("review runs with the reviewer agent", "--agent reviewer" in race)
     check(
         "project config and root AGENTS.md are not loaded",

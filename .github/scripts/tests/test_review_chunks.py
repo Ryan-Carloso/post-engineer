@@ -51,7 +51,7 @@ def test_merge_approve_only_when_every_chunk_approves():
 def test_merge_request_changes_wins_and_findings_kept():
     merged = chunks.merge_reviews(
         [
-            "No material findings.\n\nVerdict: APPROVE\n",
+            "## OpenCode review — abc1234\n\nNo material findings.\n\nVerdict: APPROVE\n",
             "### MAJOR: broken\n\n**Location:** `a.ts:1`\n\nVerdict: REQUEST_CHANGES\n",
         ]
     )
@@ -71,7 +71,7 @@ def test_merge_rejects_chunk_without_verdict():
 def test_merge_mixed_verdicts_has_no_mid_document_no_material_findings():
     merged = chunks.merge_reviews(
         [
-            "No material findings.\n\nVerdict: APPROVE\n",
+            "## OpenCode review — abc1234\n\nNo material findings.\n\nVerdict: APPROVE\n",
             "### MAJOR: broken\n\nVerdict: REQUEST_CHANGES\n",
         ]
     )

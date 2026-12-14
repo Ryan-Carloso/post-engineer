@@ -54,8 +54,8 @@ def merge_reviews(reviews: list[str]) -> str:
             raise ValueError(f"chunk {index} has no Verdict line")
         verdicts.append(match.group(1))
         body = VERDICT.sub("", review).strip()
-        if body == "No material findings.":
-            body = ""
+        body = re.sub(r"(?m)^No material findings\.\s*$", "", body)
+        body = re.sub(r"(?m)^##\s+OpenCode review\b.*$", "", body).strip()
         bodies.append(f"## Chunk {index} of {len(reviews)}\n\n{body}".rstrip())
     verdict = "REQUEST_CHANGES" if "REQUEST_CHANGES" in verdicts else "APPROVE"
     tail = "No material findings.\n\n" if verdict == "APPROVE" else ""
