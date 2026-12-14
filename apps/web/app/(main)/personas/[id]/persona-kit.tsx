@@ -182,7 +182,7 @@ function PersonaKitHeader({
             </p>
           </div>
           {step === 'pipeline' ? (
-            <div className="ml-auto min-w-0">
+            <div className="ml-auto w-full shrink-0 lg:w-auto">
               <PersonaKitSteps personaId={persona.id} step={step} progress={progress} inline />
             </div>
           ) : null}
@@ -211,7 +211,7 @@ function PersonaKitSteps({ personaId, step, progress, inline = false }: { person
       aria-label={t('personaKit.stepsLabel')}
       className={inline ? '@container min-w-0' : '@container sticky top-0 z-10 -mx-1 bg-surface/95 p-1 backdrop-blur'}
     >
-      <ol className={inline ? 'flex flex-wrap items-center justify-end gap-1' : 'grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6'}>
+      <ol className={inline ? 'flex flex-wrap items-center justify-end gap-1 lg:flex-nowrap' : 'grid grid-cols-3 gap-1 rounded-xl border border-line bg-card p-1 @3xl:grid-cols-6'}>
         {PERSONA_KIT_STEPS.map((item, index) => {
           const active = item === step;
           return (
@@ -224,8 +224,8 @@ function PersonaKitSteps({ personaId, step, progress, inline = false }: { person
                 className={
                   inline
                     ? active
-                      ? 'flex items-center gap-1 rounded-full bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0b1220] shadow-sm'
-                      : 'flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[13px] text-muted-text hover:bg-muted hover:text-ink'
+                      ? 'flex items-center gap-1 whitespace-nowrap rounded-full bg-white px-2.5 py-1.5 text-[13px] font-semibold text-[#0b1220] shadow-sm'
+                      : 'flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-[13px] text-muted-text hover:bg-muted hover:text-ink'
                     : active
                       ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
                       : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
