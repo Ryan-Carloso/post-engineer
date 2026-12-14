@@ -163,7 +163,8 @@ export function PostFailureNotice({
   const headline = failureHeadline(status);
   const failures = visibleFailures(providerFailures, userNotices);
   const late = providerFailures === undefined ? [] : providerFailures.filter((failure) => failure.code === 'published_late');
-  const detailLines = (providerFailures ?? []).flatMap((failure) =>
+  const allFailures = providerFailures === undefined ? [] : providerFailures;
+  const detailLines = allFailures.flatMap((failure) =>
     failure.detail === undefined || failure.detail === '' ? [] : [failure.detail],
   );
   const detailText = [typeof error === 'string' && error.length > 0 ? error : '', ...detailLines]
