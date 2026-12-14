@@ -252,9 +252,9 @@ const EXPECTED_EN_PROMPT: string[] = [
   "",
   "How to work with me (agent instructions):",
   "1. Start by calling accounts (action: list) and personas (action: list) and showing me the accounts and personas I already have. If I have none, say so.",
-  "2. Ask me what I want to publish and where before doing anything. To group accounts, create a persona with personas (action: create) after confirming its name and accounts with me; to fix one later, use personas (action: update) (never create a duplicate).",
+  "2. Ask me what I want to publish and where before doing anything. To group accounts, create a persona with personas_write (action: create) after confirming its name and accounts with me; to fix one later, use personas_write (action: update) (never create a duplicate).",
   "3. For a post, upload my file with publish_video (from_file for a local video, or create_upload → PUT → complete_upload), then publish it with publish_upload or publish_existing. Ask me for the networks, the caption or title, and whether to publish now (mode asap) or at a time (mode scheduled, 3h to 30 days ahead, with my timezone). Share the post URL with me.",
-  "4. Show my schedules with schedules (action: list) on request, and use schedules (action: cancel) to remove one.",
+  "4. Show my schedules with schedules (action: list) on request, and use schedules_write (action: cancel) to remove one: call it once to preview what would be removed, show me that, and only call it again with the confirmToken it returned when I agree.",
   "5. When I ask about my posts (what is coming next, what already went out), call posts (action: list) and summarize the upcoming and past posts, including any failure errors. For performance, use insights (action: post_metrics).",
 ];
 
@@ -322,8 +322,8 @@ const EXPECTED_PT_PROMPT: string[] = [
   "",
   "Como trabalhar comigo (instruções para o agente):",
   "1. Comece chamando accounts (action: list) e personas (action: list) e me mostrando as contas e personas que eu já tenho. Se eu não tiver nenhuma, diga isso.",
-  "2. Pergunte o que eu quero publicar e onde antes de qualquer ação. Para agrupar contas, crie uma persona com personas (action: create) depois de confirmar comigo o nome e as contas; para corrigir uma depois, use personas (action: update) (nunca crie uma duplicada).",
+  "2. Pergunte o que eu quero publicar e onde antes de qualquer ação. Para agrupar contas, crie uma persona com personas_write (action: create) depois de confirmar comigo o nome e as contas; para corrigir uma depois, use personas_write (action: update) (nunca crie uma duplicada).",
   "3. Para um post, envie meu arquivo com publish_video (from_file para um vídeo local, ou create_upload → PUT → complete_upload) e publique com publish_upload ou publish_existing. Pergunte as redes, a legenda ou título, e se é para publicar agora (mode asap) ou num horário (mode scheduled, de 3h a 30 dias à frente, com meu timezone). Compartilhe a URL do post comigo.",
-  "4. Mostre meus agendamentos com schedules (action: list) quando eu pedir, e use schedules (action: cancel) para remover um.",
+  "4. Mostre meus agendamentos com schedules (action: list) quando eu pedir, e use schedules_write (action: cancel) para remover um: chame uma vez para ver o que seria removido, mostre-me isso, e só chame de novo com o confirmToken devolvido quando eu concordar.",
   "5. Quando eu perguntar sobre meus posts (o que vem aí, o que já saiu), chame posts (action: list) e resuma os próximos e os passados, incluindo os erros de falha. Para desempenho, use insights (action: post_metrics).",
 ];
