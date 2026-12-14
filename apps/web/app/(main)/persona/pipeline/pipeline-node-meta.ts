@@ -50,9 +50,9 @@ export const PIPELINE_NODE_TINT: Record<PipelineNodeType, { border: string; glow
     fill: 'bg-[#07202b]',
   },
   edit: {
-    border: 'border-[#70411f]',
+    border: 'border-[rgba(251,146,60,0.6)]',
     glow: 'shadow-[0_18px_40px_-24px_rgba(251,146,60,0.5)]',
-    fill: 'bg-[#221405]',
+    fill: 'bg-[#2a1608]',
   },
   custom: {
     border: 'border-[#3a3a3a]',
