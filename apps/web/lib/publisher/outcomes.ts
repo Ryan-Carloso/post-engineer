@@ -133,7 +133,7 @@ export function inProgressWait(waitedSeconds: number): InProgressWait {
   return { delaySeconds: 0, exhausted: true };
 }
 
-function stampRetryEvent(outcome: AccountOutcome, retryAt: string): void {
+export function stampRetryEvent(outcome: AccountOutcome, retryAt: string): void {
   if (outcome.native !== undefined) return;
   outcome.nextEventAt = retryAt;
 }

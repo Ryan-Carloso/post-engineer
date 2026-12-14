@@ -564,13 +564,12 @@ describe('GET query contracts', () => {
     expect(body.recent).toEqual([]);
   });
 
-  it('filters publishing slots by user notice or a retrying upload limit in SQL, before the limit', async () => {
+  it('filters publishing slots by user notice or an upload limit in SQL, before the limit', async () => {
     const client = await getWithLimit(null);
     expect(client.chain.contains).not.toHaveBeenCalled();
     expect(client.chain.or).toHaveBeenCalledTimes(1);
     expect(client.chain.or).toHaveBeenCalledWith(
-      'publish_outcomes.cs.[{"requiresUser":true}],' +
-        'and(publish_outcomes.cs.[{"status":"retrying"}],publish_outcomes.cs.[{"code":"upload_limit"}])',
+      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
     );
   });
 
@@ -620,6 +619,63 @@ describe('GET query contracts', () => {
       requiresUser: false,
     });
     expect(body.upcoming[0].providerFailures[0].notice).toContain('upload or rate limit');
+  });
+
+  it('puts a publishing slot with an exhausted upload limit into upcoming', async () => {
+    let limitCalls = 0;
+    const publishingRow = {
+      id: 'pub-limit-2',
+      slot_at: '2026-09-24T10:00:00Z',
+      status: 'publishing',
+      title: 'Exhausted',
+      schedule_id: 's1',
+      publish_outcomes: [
+        {
+          provider: 'youtube',
+          accountId: 'yt-1',
+          status: 'failed',
+          code: 'upload_limit',
+          requiresUser: false,
+          notice: null,
+        },
+        {
+          provider: 'bluesky',
+          accountId: 'b1',
+          status: 'retrying',
+          code: 'transient',
+          requiresUser: false,
+          notice: null,
+        },
+      ],
+      error: null, published_at: null};
+    const chain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      in: vi.fn().mockReturnThis(),
+      contains: vi.fn().mockReturnThis(),
+      or: vi.fn().mockReturnThis(),
+      gte: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      limit: vi.fn(async () => {
+        const call = limitCalls++;
+        return { data: call === 3 ? [publishingRow] : [], error: null };
+      }),
+      then: (resolve: (value: unknown) => void) => resolve({ data: [], error: null }),
+    };
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue({ from: vi.fn(() => chain) } as never);
+
+    const response = await GET(new Request('https://example.com/api/schedule/status'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.upcoming).toHaveLength(1);
+    expect(body.upcoming[0].id).toBe('pub-limit-2');
+    expect(body.upcoming[0].providerFailures[0]).toMatchObject({
+      code: 'upload_limit',
+      status: 'failed',
+      requiresUser: false,
+    });
+    expect(body.upcoming[0].providerFailures[0].notice).toContain('Automatic retries are finished');
   });
 
   it('merges publishing slots into upcoming by slot_at and caps the list at the limit', async () => {

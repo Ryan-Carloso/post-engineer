@@ -243,10 +243,9 @@ describe('USER_NOTICE_OUTCOME_FILTER', () => {
     expect(USER_NOTICE_OUTCOME_FILTER).toBe('[{"requiresUser":true}]');
   });
 
-  it('keeps a retrying upload limit visible beside the user notices', () => {
+  it('keeps an upload limit visible beside the user notices, retrying or exhausted', () => {
     expect(PUBLISHING_OUTCOME_OR_FILTER).toBe(
-      'publish_outcomes.cs.[{"requiresUser":true}],' +
-        'and(publish_outcomes.cs.[{"status":"retrying"}],publish_outcomes.cs.[{"code":"upload_limit"}])',
+      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
     );
   });
 });
