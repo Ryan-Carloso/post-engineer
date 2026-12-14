@@ -16,7 +16,7 @@ import type { PublishFn } from '@/lib/publisher/publish-accounts';
 import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
 import { blankOutcome } from '@/lib/publisher/outcomes';
 import type { PublisherStore } from '@/lib/publisher/store-types';
-import type { PublishSlot } from '@/lib/publisher/types';
+import { loadOutcomes, type PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { MP4_BYTES, NOW, PERSONA_ID, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
 
@@ -751,11 +751,31 @@ it('an interrupted day-retry round keeps the marker so a resume never schedules 
   expect(persisted[0]).toMatchObject({ status: 'failed', code: 'retries_exhausted', dayRetryUsed: true });
 
   const second = build(publish);
-  const resumedOutcomes = JSON.parse(JSON.stringify(persisted)) as never;
+  const resumedOutcomes = loadOutcomes(JSON.parse(JSON.stringify(persisted)) as unknown);
+  expect(resumedOutcomes[0]?.dayRetryUsed).toBe(true);
   await publishSlot(second.deps, makeSlot({ attempts: 3, outcomes: resumedOutcomes, resumed: true }));
   expect(second.store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
   expect(second.deps.mailRetrying).not.toHaveBeenCalled();
   expect(second.deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ slotId: SLOT_ID }));
+});
+
+it('mixed permanent and exhausted failures fail for good instead of promising a 24 hour retry', async () => {
+  const publish = vi.fn<PublishFn>(async (input) =>
+    input.provider === 'youtube'
+      ? rejected(400, 'publish_rejected', 'bad media')
+      : rejected(503, 'transient', 'upstream busy'),
+  );
+  const { deps, store } = build(publish);
+  const priors = [
+    { ...blankOutcome('youtube', 'yt-1', `${UPLOAD_ID}.mp4`, 2), retryAt: NOW.toISOString() },
+    { ...blankOutcome('bluesky', 'bs-1', `${UPLOAD_ID}.mp4`, 2), retryAt: NOW.toISOString() },
+  ];
+  const published = await publishSlot(deps, twoProviders({ attempts: 2, outcomes: priors, resumed: true }));
+
+  expect(published).toBe(false);
+  expect(store.updates.at(-1)).toMatchObject({ status: 'failed', publish_not_before: null });
+  expect(deps.mailRetrying).not.toHaveBeenCalled();
+  expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({ slotId: SLOT_ID }));
 });
 
 describe('failSlotPermanently', () => {
