@@ -19,6 +19,7 @@ interface PipelinePersonaChipProps {
 }
 
 export function PipelinePersonaChip({ currentId, currentName, options, label, hrefFor }: PipelinePersonaChipProps) {
+  if (options.length < 2) return null;
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

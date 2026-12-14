@@ -45,7 +45,7 @@ interface PipelineFlowData extends Record<string, unknown> {
 export type PipelineFlowNode = Node<PipelineFlowData, 'pipeline'>;
 
 const ROUND_BUTTON =
-  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] opacity-40 shadow-[0_8px_20px_rgba(0,0,0,0.45)] transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
+  'nodrag nopan absolute grid size-6 min-h-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] opacity-25 transition-opacity group-hover:opacity-100 focus-visible:opacity-100';
 
 function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before' | 'after'; label: string; onPick: (type: PipelineNodeType) => void }) {
   return (
@@ -58,7 +58,7 @@ function AddStepButton({ id, side, label, onPick }: { id: string; side: 'before'
         onClick={(event) => event.stopPropagation()}
         className={cn(ROUND_BUTTON, '-bottom-4 hover:border-[#60a5fa] hover:text-[#60a5fa]', side === 'before' ? '-left-3' : '-right-3')}
       >
-        <Plus className="size-3.5" aria-hidden />
+        <Plus className="size-3" aria-hidden />
       </button>
     </PipelineAddMenu>
   );
@@ -78,7 +78,7 @@ function RemoveButton({ id, data }: { id: string; data: PipelineFlowData }) {
       }}
       className={cn(ROUND_BUTTON, '-top-3 -right-3 hover:border-[#f87171] hover:text-[#f87171]')}
     >
-      <X className="size-3.5" aria-hidden />
+      <X className="size-3" aria-hidden />
     </button>
   );
 }
@@ -168,12 +168,12 @@ function NodeBody({ id, data, gate }: { id: string; data: PipelineFlowData; gate
 function NodeFooter({ data }: { data: PipelineFlowData }) {
   return (
     <div className="flex items-center justify-between gap-2 border-t border-[#1a2438] px-4 py-2">
-      <span className="min-w-0 truncate text-[10.5px] text-[#93a1b6]">{data.routineLabel ?? ''}</span>
-      <div className="flex shrink-0 items-center gap-1.5 text-[10.5px]">
+      <span className="min-w-0 truncate text-[11px] text-[#93a1b6]">{data.routineLabel ?? ''}</span>
+      <div className="flex shrink-0 items-center gap-1.5 text-[11px]">
         {data.claimed > 0 ? (
           <span className="rounded-full bg-warning-soft px-2 py-0.5 text-warning">{data.claimedLabel}</span>
         ) : null}
-        <span className="max-w-28 truncate font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
+        <span className="max-w-36 truncate font-semibold" style={{ color: PIPELINE_NODE_HEX[data.nodeType] }}>{data.botRole}</span>
         <span className="text-[#98a2b3]">{data.readyLabel}</span>
       </div>
     </div>
@@ -239,7 +239,7 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       ) : null}
       {data.onResize === undefined ? null : (
         <NodeResizeControl
-          className="nodrag opacity-40 transition-opacity group-hover:opacity-100"
+          className="nodrag opacity-25 transition-opacity group-hover:opacity-100"
           minWidth={200}
           maxWidth={560}
           minHeight={90}

@@ -200,7 +200,7 @@ export function PipelineStage({
               <p
                 role="status"
                 data-testid="pipeline-validation"
-                className={cn('text-[11px]', validationOk ? 'text-[#6ee7aa]' : 'text-[#f87171]')}
+                className={cn('text-[11px]', validationOk ? 'text-[#7c89ad]' : 'text-[#f87171]')}
               >
                 {validationMessage}
               </p>
