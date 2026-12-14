@@ -123,7 +123,7 @@ function GateHeader({ data }: { data: PipelineFlowData }) {
       </span>
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-semibold text-[#fbbf24]">{data.gateLabel ?? data.title}</p>
-        <p className="truncate text-[10.5px] leading-4 text-[#7c89ad]">{data.title}</p>
+        <p className="truncate text-[10px] leading-4 text-[#7c89ad]">{data.title}</p>
       </div>
       {data.gateApproveLabel === undefined ? null : (
         <GatePill label={data.gateApproveLabel} />
