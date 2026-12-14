@@ -7,7 +7,6 @@ import { personaRefShape, resolveAccountRef, withPersona } from './refs.js';
 import { withRecipeNudge, type RecipeSession } from './recipe-session.js';
 import { DESTRUCTIVE, titled } from './tool-annotations.js';
 import { DisconnectAccountShape, handleDisconnectAccount, handleListSocialAccounts } from './tools.js';
-import type { McpToolResponse } from './tools-call.js';
 import { GetPersonaPublishingAccountsShape, SetPersonaPublishingAccountsShape, handleGetPersonaPublishingAccounts, handleSetPersonaPublishingAccounts } from './tools-publishing-accounts.js';
 import { handleListPinterestBoards } from './tools-pinterest.js';
 
@@ -26,24 +25,9 @@ const ACCOUNTS_SPECS = {
 };
 
 const AccountsDescription = actionDescription(
-  'Connected social accounts. list: every account with the ids and names to publish with. connect: returns the link that connects the account, an OAuth authorization for the networks that support it, or the Post Engineer accounts page for the networks that take a credential, which this tool never accepts. disconnect: removes an account. get_persona_publishing / set_persona_publishing: the accounts a persona publishes to by default (set replaces them all). list_boards: the boards of a Pinterest account.',
+  'Connected social accounts. list: every account with the ids and names to publish with, plus each channel avatar as an image. connect: returns the link that connects the account, an OAuth authorization for the networks that support it, or the Post Engineer accounts page for the networks that take a credential, which this tool never accepts. disconnect: removes an account. get_persona_publishing / set_persona_publishing: the accounts a persona publishes to by default (set replaces them all). list_boards: the boards of a Pinterest account.',
   ACCOUNTS_SPECS,
 );
-
-function filterByProvider(response: McpToolResponse, provider: string | undefined): McpToolResponse {
-  if (provider === undefined || response.isError === true) return response;
-  const [first] = response.content;
-  if (first?.type !== 'text') return response;
-  try {
-    const parsed: unknown = JSON.parse(first.text);
-    const accounts = typeof parsed === 'object' && parsed !== null ? (parsed as { accounts?: unknown }).accounts : undefined;
-    if (!Array.isArray(accounts)) return response;
-    const kept = accounts.filter((entry) => typeof entry === 'object' && entry !== null && (entry as { provider?: unknown }).provider === provider);
-    return { ...response, content: [{ type: 'text', text: JSON.stringify({ ...(parsed as object), accounts: kept }, null, 2) }] };
-  } catch {
-    return response;
-  }
-}
 
 export function registerAccountTools(server: McpServer, client: PostEngineerClient, session: RecipeSession): void {
   server.tool(
@@ -53,7 +37,7 @@ export function registerAccountTools(server: McpServer, client: PostEngineerClie
     titled(DESTRUCTIVE, 'List and manage social accounts'),
     byAction(
       {
-        list: withRecipeNudge(session, 'accounts_list', async (args) => filterByProvider(await handleListSocialAccounts(client), args.provider)),
+        list: withRecipeNudge(session, 'accounts_list', async (args) => handleListSocialAccounts(client, { provider: args.provider })),
         connect: async (args) => handleConnectAccount(client, args),
         disconnect: async (args) => {
           const outcome = await resolveAccountRef(client, args.account, args.provider);

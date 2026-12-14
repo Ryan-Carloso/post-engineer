@@ -15,6 +15,10 @@ Post Engineer is open source under the Apache License, Version 2.0 (see
 - Upload finished videos and images, publish them now or schedule them.
 - Measure the posts and compare prompts.
 - Publishing is free in the beta: the first 30 accounts are admitted automatically when they sign up, up to 200 posts per month. Once the 30 seats are taken, scheduling and publishing are blocked (reading stays); join the Discord for the next seat.
+
+### Images in tool results
+
+Reads that identify a visual object return the image inline as an MCP `image` block, after the JSON text: `accounts` `list` (the channel avatar), `personas` `list` and `get` (the persona photo; `list` caps at 10), and `posts` `get` (the media image and the custom thumbnail). Clients without image support ignore the block and keep the JSON text. The server never generates or invents an image.
 - Generate and manage API keys at [https://post-engineer.com/recipes](https://post-engineer.com/recipes).
 
 ## Requirements
