@@ -242,6 +242,9 @@ describe('POST /api/persona/identity-card', () => {
     const body = await json(res);
     expect(res.status).toBe(409);
     expect(body.code).toBe(IDENTITY_CARD_MISSING_CODE);
+    expect(body.error).toBe(
+      'This persona has no identity card. Set one with personas_write (action: update, identityCard) first.',
+    );
   });
 
   it('answers 404 for an unknown or foreign persona', async () => {
