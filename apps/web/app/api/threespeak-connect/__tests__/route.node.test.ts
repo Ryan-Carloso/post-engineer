@@ -8,6 +8,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
+vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -38,6 +39,7 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { requireSupabaseSession } from '@/lib/request-auth';
 import { loginToThreespeak, ThreespeakError } from '@/lib/threespeak';
 import { encryptTokens } from '@/lib/token-crypto';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 import { ThreespeakConnectResponseSchema } from '@/lib/contracts/accounts';
 
 const USER_ID = 'user-uuid-1';
@@ -185,6 +187,7 @@ describe('POST /api/threespeak-connect', () => {
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ success: false, code: 'THREESPEAK_CREDENTIAL_REJECTED' });
     expect(upserted).toEqual([]);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('3speak', 'connect', expect.any(Error), USER_ID);
   });
 
   it('connects: validates credential, encrypts posting key and saves social_accounts', async () => {

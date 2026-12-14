@@ -176,6 +176,7 @@ describe('POST /api/bluesky-connect', () => {
     const res = await POST(formRequest({ handle: 'wrong.bsky.social', appPassword: 'wrong' }));
     expect(res.status).toBe(422);
     expect(await res.json()).toMatchObject({ success: false, code: 'BLUESKY_CREDENTIAL_REJECTED' });
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('bluesky', 'connect', expect.any(Error), USER_ID);
   });
 
   it('connects: validates credential, encrypts password and saves social_accounts', async () => {

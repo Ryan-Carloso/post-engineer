@@ -4,6 +4,7 @@ vi.mock('@/lib/supabase/service', () => ({
   createSupabaseServiceClient: vi.fn(),
 }));
 
+vi.mock('@/lib/account-profile-telemetry', () => ({ reportProfileFetchFailed: vi.fn() }));
 vi.mock('@/lib/request-auth', () => ({
   requireSupabaseSession: vi.fn(),
 }));
@@ -36,6 +37,7 @@ import { applyRateLimit, RATE_LIMITS } from '@/lib/rate-limit';
 import { TelegramError } from '@/lib/errors';
 import { assertBotCanPost, getTelegramBot, getTelegramChat } from '@/lib/telegram';
 import { TelegramConnectResponseSchema } from '@/lib/contracts/accounts';
+import { reportProfileFetchFailed } from '@/lib/account-profile-telemetry';
 
 const USER_ID = 'user-uuid-1';
 const TOKEN = `123456789:${'A'.repeat(35)}`;
@@ -206,6 +208,7 @@ describe('POST /api/telegram-connect', () => {
     const response = await POST(formRequest(VALID));
     expect(response.status).toBe(500);
     expect(upserted).toHaveLength(0);
+    expect(reportProfileFetchFailed).toHaveBeenCalledWith('telegram', 'connect', expect.any(Error), USER_ID);
   });
 
   it('answers 500 when the account row cannot be saved', async () => {
