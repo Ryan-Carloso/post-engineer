@@ -131,8 +131,12 @@ function usedSides(graph: PersonaPipelineGraph): Map<string, { source: Set<strin
   };
   for (const edge of graph.edges) {
     const handles = routedHandles(byId.get(edge.source), byId.get(edge.target));
-    entry(edge.source).source.add(handles.sourceHandle === 'bottom' ? 'bottom' : handles.sourceHandle === 'top' ? 'top' : 'right');
-    entry(edge.target).target.add(handles.targetHandle === 'top' ? 'top' : handles.targetHandle === 'bottom' ? 'bottom' : 'left');
+    entry(edge.source).source.add(
+      handles.sourceHandle === 'bottom' ? 'bottom' : handles.sourceHandle === 'top' ? 'top' : handles.sourceHandle === 'left' ? 'left' : 'right',
+    );
+    entry(edge.target).target.add(
+      handles.targetHandle === 'top' ? 'top' : handles.targetHandle === 'bottom' ? 'bottom' : handles.targetHandle === 'right' ? 'right' : 'left',
+    );
   }
   return sides;
 }
@@ -219,10 +223,12 @@ function routedHandles(
   if (source === undefined || target === undefined) return {};
   const dy = target.position.y - source.position.y;
   const dx = target.position.x - source.position.x;
-  if (Math.abs(dy) <= Math.abs(dx)) return {};
-  return dy > 0
-    ? { sourceHandle: 'bottom', targetHandle: 'top' }
-    : { sourceHandle: 'top', targetHandle: 'bottom' };
+  if (Math.abs(dy) > Math.abs(dx)) {
+    return dy > 0
+      ? { sourceHandle: 'bottom', targetHandle: 'top' }
+      : { sourceHandle: 'top', targetHandle: 'bottom' };
+  }
+  return dx < 0 ? { sourceHandle: 'left', targetHandle: 'right' } : {};
 }
 
 export function buildPipelineFlowEdges(
