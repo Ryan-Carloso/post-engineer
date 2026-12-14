@@ -7,6 +7,12 @@ import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import { PipelineAddMenu } from './pipeline-add-menu';
 import { PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from './pipeline-node-meta';
 
+export interface PipelineGateLine {
+  key: string;
+  text: string;
+  mark: 'check' | 'cross';
+}
+
 interface PipelineFlowData extends Record<string, unknown> {
   nodeType: PipelineNodeType;
   title: string;
@@ -21,6 +27,8 @@ interface PipelineFlowData extends Record<string, unknown> {
   gateApproveLabel?: string;
   gateScheduled?: boolean;
   gateRejectHint?: string;
+  gateSummary?: string;
+  gateLines?: readonly PipelineGateLine[];
   removeLabel?: string;
   onRemove?: () => void;
   addBeforeLabel?: string;
@@ -113,6 +121,24 @@ function GateHeader({ data }: { data: PipelineFlowData }) {
   );
 }
 
+function GateItems({ id, lines }: { id: string; lines: readonly PipelineGateLine[] }) {
+  return (
+    <div data-testid={`pipeline-node-gate-items-${id}`} className="space-y-0.5">
+      {lines.map((line) => (
+        <p key={line.key} className="flex items-center gap-1.5 text-[11px] leading-4 text-[#dbe4f6]">
+          <span
+            aria-hidden
+            className={cn('shrink-0', line.mark === 'check' ? 'text-[#6ee7aa]' : 'text-[#f87171]')}
+          >
+            {line.mark === 'check' ? <Check className="size-3" /> : <X className="size-3" />}
+          </span>
+          <span className="truncate">{line.text}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
 function NodeBody({ id, data, gate, external }: { id: string; data: PipelineFlowData; gate: boolean; external: boolean }) {
   const externalLabel = external ? data.externalLabel : undefined;
   return (
@@ -126,6 +152,10 @@ function NodeBody({ id, data, gate, external }: { id: string; data: PipelineFlow
         </span>
       )}
       {data.instructions === undefined ? null : <p className="line-clamp-2 text-[11px] leading-4 text-[#a8b6dc]">{data.instructions}</p>}
+      {gate && data.gateSummary !== undefined ? (
+        <p data-testid={`pipeline-node-gate-summary-${id}`} className="text-[11px] text-[#dbe4f6]">{data.gateSummary}</p>
+      ) : null}
+      {gate && data.gateLines !== undefined ? <GateItems id={id} lines={data.gateLines} /> : null}
       {gate && data.gateRejectHint !== undefined ? (
         <p className="text-[10px] font-medium text-[#fbbf24]/80">{data.gateRejectHint}</p>
       ) : null}
@@ -169,11 +199,11 @@ function PipelineFlowCard({ id, data, selected }: NodeProps<PipelineFlowNode>) {
       data-external={external ? 'true' : undefined}
       data-gate={gate ? 'true' : undefined}
       className={cn(
-        'relative w-65 rounded-2xl border bg-[#0c1122]/95 text-left backdrop-blur-sm',
+        'relative w-65 rounded-2xl border text-left backdrop-blur-sm',
         tint.border,
+        tint.fill,
         tint.glow,
         external && 'border-dashed',
-        gate && 'bg-[#151005]/95',
         selected === true && 'ring-2 ring-accent',
       )}
     >

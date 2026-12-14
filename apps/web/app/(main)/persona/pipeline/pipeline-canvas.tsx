@@ -1,8 +1,9 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Background, BackgroundVariant, Controls, MiniMap, ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
+import { Background, BackgroundVariant, MiniMap, ReactFlow, type Connection, type Edge, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
+import { Minus, Plus } from 'lucide-react';
 import { pipelineNodeTypes, type PipelineFlowNode } from './pipeline-flow-node';
 
 interface PipelineCanvasProps {
@@ -10,6 +11,8 @@ interface PipelineCanvasProps {
   edges: Edge[];
   disabled: boolean;
   rejectLabel: string;
+  zoomInLabel: string;
+  zoomOutLabel: string;
   fitKey?: number;
   showGrid?: boolean;
   configOpen?: boolean;
@@ -28,6 +31,7 @@ const ENTER_LABEL = '#8cb4ff';
 const LABEL_BG = '#0c1122';
 const FIT_PADDING = { top: 96, left: 208, right: 32, bottom: 72 };
 const CONFIG_PANEL_WIDTH = 336;
+const ZOOM_CONTROL = 'grid size-6 place-items-center rounded-full text-[#a8b6dc] transition-colors hover:bg-[#152340] hover:text-[#f8fafc]';
 
 function edgeLabel(edge: Edge): { text: string | undefined; fill: string } {
   const text = typeof edge.data?.label === 'string' ? edge.data.label : undefined;
@@ -40,6 +44,8 @@ export function PipelineCanvas({
   edges,
   disabled,
   rejectLabel,
+  zoomInLabel,
+  zoomOutLabel,
   fitKey = 0,
   showGrid = true,
   configOpen = false,
@@ -134,14 +140,24 @@ export function PipelineCanvas({
         proOptions={{ hideAttribution: true }}
       >
         {showGrid ? <Background variant={BackgroundVariant.Dots} gap={18} size={1} color="#16204a" /> : null}
-        <Controls showInteractive={false} />
         <MiniMap pannable zoomable nodeColor="#2a3850" maskColor="rgba(7,9,20,0.66)" style={{ width: 132, height: 88 }} />
       </ReactFlow>
       <div
-        data-testid="pipeline-zoom-readout"
-        className="pointer-events-none absolute right-4 bottom-16 z-10 rounded-full border border-[#2a3850] bg-[#0c1122]/85 px-2.5 py-1 text-[10px] font-semibold text-[#a8b6dc] tabular-nums"
+        data-testid="pipeline-zoom-controls"
+        className="absolute right-3 bottom-3 z-10 flex items-center gap-1 rounded-full border border-[#2a3850] bg-[#0c1122]/90 px-1.5 py-1 shadow-[0_18px_40px_-24px_rgba(0,0,0,0.9)]"
       >
-        {Math.round(zoom * 100)}%
+        <button type="button" aria-label={zoomOutLabel} title={zoomOutLabel} onClick={() => flow.current?.zoomOut({ duration: 120 })} className={ZOOM_CONTROL}>
+          <Minus className="size-3.5" aria-hidden />
+        </button>
+        <span
+          data-testid="pipeline-zoom-readout"
+          className="min-w-11 text-center text-[11px] font-semibold text-[#dbe4f6] tabular-nums"
+        >
+          {Math.round(zoom * 100)}%
+        </span>
+        <button type="button" aria-label={zoomInLabel} title={zoomInLabel} onClick={() => flow.current?.zoomIn({ duration: 120 })} className={ZOOM_CONTROL}>
+          <Plus className="size-3.5" aria-hidden />
+        </button>
       </div>
     </div>
   );

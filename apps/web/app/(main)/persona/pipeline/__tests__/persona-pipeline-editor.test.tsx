@@ -113,7 +113,7 @@ describe('PersonaPipelineEditor', () => {
     expect(screen.getAllByRole('menuitem')).toHaveLength(8);
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.getByTestId('pipeline-minimap')).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-zoom')).toBeInTheDocument();
+    expect(screen.getByTestId('pipeline-zoom-controls')).toBeInTheDocument();
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
     expect(screen.getByTestId('pipeline-version')).toHaveTextContent(enDictionary.personaPipeline.unsaved);
   });
@@ -172,7 +172,7 @@ describe('PersonaPipelineEditor', () => {
   it('uses the Portuguese labels', async () => {
     locale.value = 'pt';
     renderEditor();
-    expect(await screen.findByTestId('pipeline-add-step')).toHaveTextContent(ptDictionary.personaPipeline.addStep);
+    expect(await screen.findByTestId('pipeline-add-step')).toHaveTextContent(ptDictionary.personaPipeline.addNew);
     expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(ptDictionary.personaPipeline.valid);
     expect(screen.getByTestId('pipeline-save')).toHaveTextContent(ptDictionary.personaPipeline.save);
   });
@@ -290,26 +290,47 @@ describe('PersonaPipelineEditor', () => {
     expect(saved.nodes.find((node) => node.id === 'ideas')?.position).toEqual({ x: 120, y: 80 });
   });
 
-  it('names the stage after the persona and shows the approvals pill', async () => {
+  it('names the stage after the persona and keeps the canvas free of the approvals pill', async () => {
     renderEditor();
     expect(await screen.findByTestId('pipeline-title')).toHaveTextContent('Pipeline · Ana');
-    expect(screen.getByTestId('pipeline-approvals')).toHaveTextContent(enDictionary.personaPipeline.approvalsTitle);
-    expect(screen.getByTestId('pipeline-approvals')).toHaveTextContent('1 to decide');
+    expect(screen.queryByTestId('pipeline-approvals')).toBeNull();
+    expect(screen.queryByTestId('pipeline-palette')).toBeNull();
     expect(screen.getByTestId('pipeline-legend')).toHaveTextContent(enDictionary.personaPipeline.legendDirect);
   });
 
-  it('composes the header and palette as overlays inside the space surface', async () => {
+  it('puts the back link, the persona selector and the new step button in the header row', async () => {
+    renderEditor();
+    const back = await screen.findByTestId('pipeline-back');
+    expect(back).toHaveAttribute('href', `/personas/${PERSONA_ID}/identidade`);
+    expect(back).toHaveAccessibleName(enDictionary.personaPipeline.back);
+    expect(screen.getByTestId('pipeline-persona-chip')).toHaveTextContent('Ana');
+    fireEvent.keyDown(screen.getByTestId('pipeline-persona-chip'), { key: 'Enter' });
+    expect(await screen.findByTestId(`pipeline-persona-option-${PERSONA_ID}`)).toHaveAttribute('href', `/personas/${PERSONA_ID}/pipeline`);
+    const addStep = screen.getByTestId('pipeline-add-step');
+    expect(addStep).toHaveTextContent(enDictionary.personaPipeline.addNew);
+    expect(screen.getByTestId('pipeline-stage').querySelector('header')).toContainElement(addStep);
+    expect(screen.getByTestId('pipeline-stage').querySelector('header')).toContainElement(screen.getByTestId('pipeline-persona-chip'));
+    expect(screen.getByTestId('pipeline-stage').querySelector('header')).toContainElement(screen.getByTestId('pipeline-view-toggle'));
+  });
+
+  it('shows the saved stamp as relative time after a save', async () => {
+    renderEditor();
+    fireEvent.click(await screen.findByTestId('pipeline-save'));
+    await screen.findByTestId('pipeline-saved');
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent(enDictionary.personaPipeline.savedNow);
+    expect(screen.getByTestId('pipeline-save-status')).toHaveTextContent('saved · just now');
+  });
+
+
+  it('composes the header as an overlay inside the space surface', async () => {
     renderEditor();
     const stage = await screen.findByTestId('pipeline-stage');
     const canvas = screen.getByTestId('pipeline-canvas');
-    const palette = screen.getByTestId('pipeline-palette');
     const title = screen.getByTestId('pipeline-title');
     const spaceStyle = stage.querySelector('style');
     expect(spaceStyle?.textContent).toContain('background-color: #070914');
     expect(stage).toContainElement(canvas);
-    expect(stage).toContainElement(palette);
     expect(stage).toContainElement(title);
-    expect(canvas).not.toContainElement(palette);
     expect(canvas).not.toContainElement(title);
     expect(canvas.parentElement?.className).toContain('absolute inset-0');
   });
@@ -333,11 +354,11 @@ describe('PersonaPipelineEditor', () => {
     expect(document.body.style.overflow).toBe('');
   });
 
-  it('adds a step from the palette into the graph', async () => {
+  it('adds a step from the header menu into the graph', async () => {
     renderEditor();
-    fireEvent.click(await screen.findByTestId('pipeline-palette-add-script'));
+    fireEvent.keyDown(await screen.findByTestId('pipeline-add-step'), { key: 'Enter' });
+    fireEvent.click(await screen.findByTestId('pipeline-add-script'));
     expect(await screen.findByRole('button', { name: 'script' })).toBeInTheDocument();
-    expect(screen.getByTestId('pipeline-validation')).toHaveTextContent(enDictionary.personaPipeline.valid);
   });
 
   it('labels edges with the ready count or the direct flow', async () => {

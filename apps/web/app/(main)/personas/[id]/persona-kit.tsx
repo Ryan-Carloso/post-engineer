@@ -208,7 +208,7 @@ function PersonaKitSteps({ personaId, step, progress }: { personaId: string; ste
                 data-state={progress[item]}
                 className={
                   active
-                    ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-accent px-1 text-[13px] font-semibold text-on-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
+                    ? 'flex min-h-11 items-center justify-center gap-1 rounded-lg bg-white px-1 text-[13px] font-semibold text-[#0b1220] shadow-sm @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
                     : 'flex min-h-11 items-center justify-center gap-1 rounded-lg px-1 text-[13px] text-muted-text hover:bg-muted hover:text-ink @3xl:gap-1.5 @3xl:px-2 @3xl:text-sm'
                 }
               >

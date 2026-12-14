@@ -14,6 +14,7 @@ export const PIPELINE_NODE_TYPES = [
 const PIPELINE_EDGE_KINDS = ['forward', 'reject'] as const;
 export const PIPELINE_ITEM_STATUSES = ['ready', 'claimed', 'done', 'failed'] as const;
 export const PIPELINE_DEFAULT_MAX_LOOPS = 3;
+export const PIPELINE_MIN_NODES = 2;
 export const PIPELINE_DEFAULT_CLAIM_LEASE_MINUTES = 15;
 const PIPELINE_CLAIM_LEASE_MAX_MINUTES = 1440;
 const PIPELINE_MAX_NODES = 24;
@@ -41,7 +42,9 @@ export type PipelineGraphIssue =
   | 'parallel_branch'
   | 'reject_target'
   | 'unreachable'
-  | 'custom_label';
+  | 'custom_label'
+  | 'min_nodes'
+  | 'orphan_node';
 
 export const NODE_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -252,10 +255,17 @@ function structuralIssue(graph: PersonaPipelineGraph): PipelineGraphIssue | null
   if (new Set(nodeIds).size !== nodeIds.length) return 'invalid';
   if (new Set(graph.edges.map((edge) => edge.id)).size !== graph.edges.length) return 'invalid';
   if (graph.nodes.some((node) => node.type === 'custom' && node.config.label === undefined)) return 'custom_label';
+  if (graph.nodes.length < PIPELINE_MIN_NODES) return 'min_nodes';
   const known = new Set(nodeIds);
   for (const edge of graph.edges) {
     if (!known.has(edge.source) || !known.has(edge.target) || edge.source === edge.target) return 'dangling_edge';
   }
+  const wired = new Set<string>();
+  for (const edge of graph.edges) {
+    wired.add(edge.source);
+    wired.add(edge.target);
+  }
+  if (nodeIds.some((id) => !wired.has(id))) return 'orphan_node';
   const { forwardOut, forwardIn } = directed(graph.edges);
   if (forwardCycle(nodeIds, forwardOut)) return 'forward_cycle';
   for (const id of nodeIds) {

@@ -91,20 +91,46 @@ describe('parsePersonaPipelineGraph', () => {
   it('rejects a forward cycle', () => {
     const value = graph();
     value.edges = [
-      { id: 'out', source: 'ideas', target: 'edit', kind: 'forward' },
-      { id: 'back', source: 'edit', target: 'ideas', kind: 'forward' },
+      { id: 'out-1', source: 'ideas', target: 'approve-idea', kind: 'forward' },
+      { id: 'out-2', source: 'approve-idea', target: 'generate', kind: 'forward' },
+      { id: 'out-3', source: 'generate', target: 'edit', kind: 'forward' },
+      { id: 'out-4', source: 'edit', target: 'approve-cut', kind: 'forward' },
+      { id: 'out-5', source: 'approve-cut', target: 'schedule', kind: 'forward' },
+      { id: 'back', source: 'schedule', target: 'ideas', kind: 'forward' },
     ];
     expect(issueOf(value)).toBe('forward_cycle');
   });
 
   it('rejects two starts and a graph with no schedule', () => {
     const value = graph();
-    value.edges = value.edges.filter((edge) => edge.source !== 'ideas');
+    value.edges = [
+      { id: 'keep-1', source: 'ideas', target: 'approve-idea', kind: 'forward' },
+      { id: 'keep-2', source: 'generate', target: 'edit', kind: 'forward' },
+      { id: 'keep-3', source: 'edit', target: 'approve-cut', kind: 'forward' },
+      { id: 'keep-4', source: 'approve-cut', target: 'schedule', kind: 'forward' },
+    ];
     expect(issueOf(value)).toBe('start_count');
     const noSchedule = graph();
     noSchedule.nodes = noSchedule.nodes.filter((node) => node.type !== 'schedule');
     noSchedule.edges = noSchedule.edges.filter((edge) => edge.target !== 'schedule' && edge.source !== 'schedule');
     expect(issueOf(noSchedule)).toBe('schedule_missing');
+  });
+
+  it('rejects a pipeline with fewer than two nodes', () => {
+    const value = graph();
+    const schedule = value.nodes.find((node) => node.type === 'schedule');
+    if (schedule === undefined) throw new Error('missing schedule');
+    value.nodes = [schedule];
+    value.edges = [];
+    expect(issueOf(value)).toBe('min_nodes');
+  });
+
+  it('rejects a node that is not wired to anything', () => {
+    const value = graph();
+    const edit = value.nodes.find((node) => node.id === 'edit');
+    if (edit === undefined) throw new Error('missing edit');
+    value.nodes.push({ ...structuredClone(edit), id: 'loose' });
+    expect(issueOf(value)).toBe('orphan_node');
   });
 
   it('rejects a dangling edge and a reject target on an edit node', () => {

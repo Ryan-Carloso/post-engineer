@@ -2,10 +2,9 @@
 
 import { useEffect, useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { Maximize2, Minimize2 } from 'lucide-react';
+import { ChevronLeft, Maximize2, Minimize2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
-import type { PipelineNodeType } from '@/lib/contracts/persona-pipeline';
-import { PipelinePalette, type PipelinePaletteItem } from './pipeline-palette';
+import { PipelineSavedChip } from './pipeline-saved-chip';
 
 export type PipelineViewMode = 'free' | 'grid';
 
@@ -31,32 +30,6 @@ const PIPELINE_STAGE_CSS = `
 [data-testid="pipeline-stage"] .react-flow__pane,
 [data-testid="pipeline-stage"] .react-flow__renderer {
   background: transparent;
-}
-[data-testid="pipeline-stage"] .react-flow__controls {
-  left: auto;
-  right: 12px;
-  bottom: 12px;
-  border: 1px solid #2a3850;
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 18px 40px -18px rgba(0, 0, 0, 0.9);
-}
-[data-testid="pipeline-stage"] .react-flow__controls-button {
-  width: 30px;
-  height: 30px;
-  border-bottom: 1px solid #1b2742;
-  background: #0c1122;
-  color: #a8b6dc;
-}
-[data-testid="pipeline-stage"] .react-flow__controls-button:last-child {
-  border-bottom: 0;
-}
-[data-testid="pipeline-stage"] .react-flow__controls-button:hover {
-  background: #152340;
-  color: #f8fafc;
-}
-[data-testid="pipeline-stage"] .react-flow__controls-button svg {
-  fill: currentColor;
 }
 [data-testid="pipeline-stage"] .react-flow__minimap {
   border: 1px solid #2a3850;
@@ -89,9 +62,12 @@ body:has([data-testid="pipeline-stage"][data-fullscreen="true"]) .z-50 {
 interface PipelineStageProps {
   title: string;
   subtitle: string;
+  backHref: string;
+  backLabel: string;
   versionLabel: string;
   saved: boolean;
-  savedLabel: string;
+  savedAt: number | null;
+  savedLabel: (seconds: number) => string;
   savedMessage: string;
   saveError: string | null;
   validationOk: boolean;
@@ -100,19 +76,13 @@ interface PipelineStageProps {
   savingLabel: string;
   pending: boolean;
   onSave: () => void;
-  approvalsTitle: string;
-  approvalsLabel: string;
+  personaSelector: ReactNode;
   fullscreenLabel: string;
   exitFullscreenLabel: string;
   viewFreeLabel: string;
   viewGridLabel: string;
   viewMode: PipelineViewMode;
   onViewModeChange: (mode: PipelineViewMode) => void;
-  paletteTitle: string;
-  paletteHint: string;
-  paletteGroupLabel: string;
-  paletteItems: readonly PipelinePaletteItem[];
-  onAdd: (type: PipelineNodeType) => void;
   addMenu: ReactNode;
   legendDirect: string;
   legendDrive: string;
@@ -122,8 +92,11 @@ interface PipelineStageProps {
 export function PipelineStage({
   title,
   subtitle,
+  backHref,
+  backLabel,
   versionLabel,
   saved,
+  savedAt,
   savedLabel,
   savedMessage,
   saveError,
@@ -133,19 +106,13 @@ export function PipelineStage({
   savingLabel,
   pending,
   onSave,
-  approvalsTitle,
-  approvalsLabel,
+  personaSelector,
   fullscreenLabel,
   exitFullscreenLabel,
   viewFreeLabel,
   viewGridLabel,
   viewMode,
   onViewModeChange,
-  paletteTitle,
-  paletteHint,
-  paletteGroupLabel,
-  paletteItems,
-  onAdd,
   addMenu,
   legendDirect,
   legendDrive,
@@ -185,40 +152,21 @@ export function PipelineStage({
       <header className="pointer-events-none absolute inset-x-0 top-0 z-30 bg-linear-to-b from-[#070914] via-[#070914]/85 to-transparent px-4 pt-3 pb-8 sm:px-5">
         <div className="pointer-events-auto">
           <div className="flex flex-wrap items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="truncate text-[15px] font-semibold text-[#f8fafc]" data-testid="pipeline-title">{title}</p>
-              <p className="text-[11px] leading-4 text-[#a8b6dc]">{subtitle}</p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2.5">
               <Link
-                href="/posts/review"
-                data-testid="pipeline-approvals"
-                className="inline-flex items-center gap-2 rounded-full border border-[#3a3a3a] bg-[#101010]/90 px-3 py-1 text-[11px] text-[#a8b6dc] transition-colors hover:border-[#fbbf24] hover:text-[#f8fafc]"
+                href={backHref}
+                data-testid="pipeline-back"
+                aria-label={backLabel}
+                title={backLabel}
+                className="grid size-7 shrink-0 place-items-center rounded-full border border-[#2a3850] bg-[#0c1122]/80 text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
               >
-                <span>{approvalsTitle}</span>
-                <span className="rounded-full bg-[#fbbf24]/15 px-2 py-0.5 font-semibold text-[#fbbf24]">{approvalsLabel}</span>
+                <ChevronLeft className="size-4" aria-hidden />
               </Link>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] text-[#a8b6dc]">
-                <span aria-hidden className={cn('size-1.5 rounded-full', saved ? 'bg-[#22c55e]' : 'bg-[#fbbf24]')} />
-                <span data-testid="pipeline-version">{versionLabel}</span>
-                {saved ? <span data-testid="pipeline-save-status" className="text-[#6ee7aa]">· {savedLabel}</span> : null}
-              </span>
-              <button
-                type="button"
-                data-testid="pipeline-fullscreen-toggle"
-                aria-pressed={fullscreen}
-                aria-label={fullscreenActionLabel}
-                title={fullscreenActionLabel}
-                onClick={() => setFullscreen((current) => !current)}
-                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] font-medium text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
-              >
-                {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
-                <span className="hidden sm:inline">{fullscreenActionLabel}</span>
-              </button>
-            </div>
-          </div>
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-2">
+              <div className="min-w-0">
+                <p className="truncate text-[15px] font-semibold text-[#f8fafc]" data-testid="pipeline-title">{title}</p>
+                <p className="text-[11px] leading-4 text-[#a8b6dc]">{subtitle}</p>
+              </div>
+              {personaSelector}
               {addMenu}
               <button
                 type="button"
@@ -233,6 +181,27 @@ export function PipelineStage({
                 <span className={cn('rounded-full px-2 py-1', viewMode === 'grid' && 'bg-[#1c2b49] text-[#f8fafc]')}>{viewGridLabel}</span>
               </button>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] text-[#a8b6dc]">
+                <span aria-hidden className={cn('size-1.5 rounded-full', saved ? 'bg-[#22c55e]' : 'bg-[#fbbf24]')} />
+                <span data-testid="pipeline-version">{versionLabel}</span>
+              </span>
+              {saved && savedAt !== null ? <PipelineSavedChip key={savedAt} savedAt={savedAt} label={savedLabel} /> : null}
+              <button
+                type="button"
+                data-testid="pipeline-fullscreen-toggle"
+                aria-pressed={fullscreen}
+                aria-label={fullscreenActionLabel}
+                title={fullscreenActionLabel}
+                onClick={() => setFullscreen((current) => !current)}
+                className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-[#2a3850] bg-[#0c1122]/80 px-2.5 py-1 text-[10px] font-medium text-[#a8b6dc] transition-colors hover:border-[#60a5fa] hover:text-[#f8fafc]"
+              >
+                {fullscreen ? <Minimize2 className="size-3.5" aria-hidden /> : <Maximize2 className="size-3.5" aria-hidden />}
+                <span className="hidden sm:inline">{fullscreenActionLabel}</span>
+              </button>
+            </div>
+          </div>
+          <div className="mt-2.5 flex flex-wrap items-center justify-end gap-2">
             <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
               <p
                 role="status"
@@ -262,18 +231,6 @@ export function PipelineStage({
           </div>
         </div>
       </header>
-      <div className="absolute top-28 bottom-6 left-4 z-20 hidden w-48 sm:block">
-        <div className="pointer-events-auto max-h-full overflow-y-auto">
-          <PipelinePalette
-            title={paletteTitle}
-            hint={paletteHint}
-            groupLabel={paletteGroupLabel}
-            items={paletteItems}
-            disabled={pending}
-            onAdd={onAdd}
-          />
-        </div>
-      </div>
       <div
         data-testid="pipeline-legend"
         className="pointer-events-none absolute inset-x-4 bottom-3 z-10 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-center text-[10px] text-[#7c89ad]"

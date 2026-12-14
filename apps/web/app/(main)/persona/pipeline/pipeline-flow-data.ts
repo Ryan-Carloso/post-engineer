@@ -1,14 +1,19 @@
 import type { Edge } from '@xyflow/react';
 import type { PersonaPipelineGraph, PipelineNode, PipelineNodeType } from '@/lib/contracts/persona-pipeline';
 import type { TranslationKey } from '@/lib/i18n';
-import type { PipelineFlowNode } from './pipeline-flow-node';
+import type { PipelineGateItem } from '@/lib/pipeline-item-view';
+import { gatePayloadView } from '@/lib/pipeline-gate';
+import type { PipelineFlowNode, PipelineGateLine } from './pipeline-flow-node';
 import { PIPELINE_NODE_LABEL } from './pipeline-node-meta';
 
 export type PipelineTranslate = (key: TranslationKey, vars?: Record<string, string | number>) => string;
 
+const GATE_LINE_LIMIT = 3;
+
 interface FlowBuildContext {
   graph: PersonaPipelineGraph;
   counts: Record<string, { ready: number; claimed: number }>;
+  gateItems: readonly PipelineGateItem[];
   selectedId: string | null;
   pending: boolean;
   t: PipelineTranslate;
@@ -55,23 +60,71 @@ function addAfter(node: PipelineNode, context: FlowBuildContext): ((type: Pipeli
   return (type) => context.onAddAfter(node.id, type);
 }
 
+function firstLine(text: string): string | undefined {
+  const line = text.split('\n').at(0);
+  if (line === undefined) return undefined;
+  const trimmed = line.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function parkedLines(nodeId: string, context: FlowBuildContext): PipelineGateLine[] | undefined {
+  const lines: PipelineGateLine[] = [];
+  for (const item of context.gateItems) {
+    if (item.nodeId !== nodeId) continue;
+    if (lines.length >= GATE_LINE_LIMIT) break;
+    const text = gatePayloadView(item.output).text;
+    if (text === null) continue;
+    const line = firstLine(text);
+    if (line === undefined) continue;
+    lines.push({ key: item.id, text: line, mark: item.rejectComments.length > 0 ? 'cross' : 'check' });
+  }
+  return lines.length === 0 ? undefined : lines;
+}
+
+function gateSummary(lines: readonly PipelineGateLine[] | undefined, t: PipelineTranslate): string | undefined {
+  if (lines === undefined) return undefined;
+  let approved = 0;
+  for (const line of lines) {
+    if (line.mark === 'check') approved += 1;
+  }
+  const rejected = lines.length - approved;
+  if (rejected === 0) return t('personaPipeline.gateSummaryOk', { approved });
+  return t('personaPipeline.gateSummaryMixed', { approved, rejected });
+}
+
 interface NodeLookups {
   nodeById: Map<string, PipelineNode>;
   targets: Map<string, string[]>;
 }
 
+interface GateFields {
+  gateLabel?: string;
+  gateApproveLabel?: string;
+  gateScheduled?: boolean;
+  gateRejectHint?: string;
+  gateSummary?: string;
+  gateLines?: PipelineGateLine[];
+}
+
+function gateFields(node: PipelineNode, context: FlowBuildContext, scheduled: boolean): GateFields {
+  if (node.type !== 'human_approval') return {};
+  const lines = parkedLines(node.id, context);
+  return {
+    gateLabel: context.t('personaPipeline.gate'),
+    gateApproveLabel: gateApproveLabel(scheduled, context.t),
+    gateScheduled: scheduled,
+    gateRejectHint: context.t('personaPipeline.gateRejectHint'),
+    gateSummary: gateSummary(lines, context.t),
+    gateLines: lines,
+  };
+}
+
 function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: NodeLookups): PipelineFlowNode['data'] {
   const { counts, t } = context;
-  const gate = node.type === 'human_approval';
   const outgoing = lookups.targets.get(node.id);
   const scheduled = outgoing !== undefined
     && outgoing.some((target) => lookups.nodeById.get(target)?.type === 'schedule');
-  const rejectTarget = node.config.rejectTargetId;
-  const rejectNode = rejectTarget === undefined ? undefined : lookups.nodeById.get(rejectTarget);
   const instructions = node.config.instructions?.trim();
-  const rejectHint = gate && rejectNode !== undefined
-    ? t('personaPipeline.gateRejectHint', { target: t(PIPELINE_NODE_LABEL[rejectNode.type]) })
-    : undefined;
   return {
     removeLabel: t('personaPipeline.removeNode'),
     onRemove: context.pending ? undefined : () => context.onRemove(node.id),
@@ -88,10 +141,7 @@ function flowNodeData(node: PipelineNode, context: FlowBuildContext, lookups: No
     externalLabel: node.type === 'review' ? t('personaPipeline.external') : undefined,
     instructions: instructions !== undefined && instructions.length > 0 ? instructions : undefined,
     routineLabel: routineLabel(node, t),
-    gateLabel: gate ? t('personaPipeline.gate') : undefined,
-    gateApproveLabel: gate ? gateApproveLabel(scheduled, t) : undefined,
-    gateScheduled: gate ? scheduled : undefined,
-    gateRejectHint: rejectHint,
+    ...gateFields(node, context, scheduled),
   };
 }
 
@@ -110,25 +160,53 @@ export function buildPipelineFlowNodes(context: FlowBuildContext): PipelineFlowN
   }));
 }
 
+interface ForwardLabel {
+  label: string;
+  tone: 'flow' | 'enter';
+}
+
+function forwardLabel(
+  source: PipelineNode | undefined,
+  targetReady: number,
+  sourceReady: number,
+  t: PipelineTranslate,
+): ForwardLabel {
+  if (source !== undefined && source.type === 'generate') {
+    return { label: t('personaPipeline.edgeUpload'), tone: 'flow' };
+  }
+  if (source !== undefined && source.type === 'schedule' && targetReady > 0) {
+    return { label: t('personaPipeline.edgeReviewQueue', { count: String(targetReady) }), tone: 'flow' };
+  }
+  if (source !== undefined && source.type === 'ideas' && sourceReady > 0 && targetReady > 0) {
+    return { label: t('personaPipeline.edgeRatio', { entered: String(targetReady), total: String(sourceReady) }), tone: 'enter' };
+  }
+  if (sourceReady > 0) {
+    return { label: t('personaPipeline.enterCount', { count: String(sourceReady) }), tone: 'enter' };
+  }
+  return { label: t('personaPipeline.flowDirect'), tone: 'flow' };
+}
+
 export function buildPipelineFlowEdges(
   graph: PersonaPipelineGraph,
   counts: Record<string, { ready: number; claimed: number }>,
   t: PipelineTranslate,
 ): Edge[] {
+  const nodeById = new Map(graph.nodes.map((node) => [node.id, node] as const));
   return graph.edges.map((edge) => {
-    const ready = counts[edge.source]?.ready ?? 0;
     if (edge.kind !== 'forward') {
       return { id: edge.id, source: edge.source, target: edge.target, data: { kind: edge.kind } };
     }
+    const label = forwardLabel(
+      nodeById.get(edge.source),
+      counts[edge.target]?.ready ?? 0,
+      counts[edge.source]?.ready ?? 0,
+      t,
+    );
     return {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      data: {
-        kind: edge.kind,
-        label: ready > 0 ? t('personaPipeline.enterCount', { count: String(ready) }) : t('personaPipeline.flowDirect'),
-        tone: ready > 0 ? 'enter' : 'flow',
-      },
+      data: { kind: edge.kind, label: label.label, tone: label.tone },
     };
   });
 }

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/react';
 import type { NodeProps } from '@xyflow/react';
 import { pipelineNodeTypes, type PipelineFlowNode } from '../pipeline-flow-node';
-import { PIPELINE_NODE_STRIPE } from '../pipeline-node-meta';
+import { PIPELINE_NODE_STRIPE, PIPELINE_NODE_TINT } from '../pipeline-node-meta';
 
 vi.mock('@/lib/i18n/provider', () => ({ useI18n: () => ({ locale: 'en', t: (key: string) => key }) }));
 
@@ -170,5 +170,46 @@ describe('PipelineFlowCard', () => {
     render(<Card {...cardProps({ instructions: 'Three hooks per day', routineLabel: 'routine · daily 09:00' })} />);
     expect(screen.getByText('Three hooks per day')).toBeInTheDocument();
     expect(screen.getByText('routine · daily 09:00')).toBeInTheDocument();
+  });
+
+  it('renders the parked gate items with their marks and the tally', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    render(
+      <Card
+        {...cardProps({
+          nodeType: 'human_approval',
+          title: 'Human approval',
+          botRole: 'Human',
+          gateLabel: 'gate',
+          gateApproveLabel: 'approve',
+          gateScheduled: false,
+          gateRejectHint: '✓ continues · ✕ discards',
+          gateSummary: '1 approved · 1 discarded',
+          gateLines: [
+            { key: 'one', text: 'Rotina de sono em 3 passos', mark: 'check' },
+            { key: 'two', text: 'Conta genérica', mark: 'cross' },
+          ],
+        })}
+      />,
+    );
+    expect(screen.getByTestId('pipeline-node-gate-summary-human_approval')).toHaveTextContent('1 approved · 1 discarded');
+    const items = screen.getByTestId('pipeline-node-gate-items-human_approval');
+    expect(items).toHaveTextContent('Rotina de sono em 3 passos');
+    expect(items).toHaveTextContent('Conta genérica');
+    expect(items.querySelectorAll('svg')).toHaveLength(2);
+    expect(items.querySelectorAll('[class*="text-[#6ee7aa]"]')).toHaveLength(1);
+    expect(items.querySelectorAll('[class*="text-[#f87171]"]')).toHaveLength(1);
+  });
+
+  it('fills every card with a tint of its own step colour', () => {
+    const Card = pipelineNodeTypes.pipeline;
+    const fills = Object.values(PIPELINE_NODE_TINT).map((tint) => tint.fill);
+    expect(new Set(fills).size).toBe(fills.length);
+    const { rerender } = render(<Card {...cardProps({ nodeType: 'ideas' })} />);
+    expect(screen.getByTestId('pipeline-node-ideas').className).toContain(PIPELINE_NODE_TINT.ideas.fill);
+    rerender(<Card {...cardProps({ nodeType: 'schedule', title: 'Publish' })} />);
+    expect(screen.getByTestId('pipeline-node-schedule').className).toContain(PIPELINE_NODE_TINT.schedule.fill);
+    rerender(<Card {...cardProps({ nodeType: 'human_approval', title: 'Human approval', gateLabel: 'gate' })} />);
+    expect(screen.getByTestId('pipeline-node-human_approval').className).toContain(PIPELINE_NODE_TINT.human_approval.fill);
   });
 });
