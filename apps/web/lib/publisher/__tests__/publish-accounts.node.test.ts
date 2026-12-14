@@ -421,9 +421,9 @@ describe('publishSlotAccounts', () => {
     const publish = vi.fn<PublishFn>(async () => rejected(401, 'disconnected', 'Account yt-1 not found'));
     const result = await setup(makeSlot(), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'disconnected', requiresUser: true });
-    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: 'Account yt-1 not found' }]);
+    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: '', code: 'disconnected' }]);
     expect(result.firstError).toBe('Account yt-1 not found');
-    expect(result.failureReason).toBe('all providers failed: youtube: Account yt-1 not found');
+    expect(result.failureReason).toBe('all providers failed: youtube');
     expect(logger.warn).toHaveBeenCalledWith(
       '[publisher] provider publish rejected',
       expect.objectContaining({ slotId: SLOT_ID, provider: 'youtube', status: 401 }),
@@ -443,7 +443,7 @@ describe('publishSlotAccounts', () => {
     });
     const result = await setup(makeSlot(), publish).run();
     expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'transient' });
-    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: null, message: 'socket hang up' }]);
+    expect(result.providerFailures).toEqual([{ provider: 'youtube', status: null, message: '', code: 'transient' }]);
     expect(logger.error).toHaveBeenCalledWith('[publisher] publish call threw', expect.any(Error), {
       slotId: SLOT_ID,
       provider: 'youtube',
@@ -470,7 +470,7 @@ describe('publishSlotAccounts', () => {
       await vi.advanceTimersByTimeAsync(PUBLISH_CALL_TIMEOUT_MS + 1);
       const result = await pending;
       expect(result.outcomes[0]).toMatchObject({ status: 'retrying', code: 'transient' });
-      expect(result.providerFailures[0]).toMatchObject({ provider: 'youtube', status: 504 });
+      expect(result.providerFailures[0]).toMatchObject({ provider: 'youtube', status: 504, message: '', code: 'transient' });
       expect(result.firstError).toBe('publish timed out after 25 minutes');
     } finally {
       vi.useRealTimers();
@@ -555,6 +555,47 @@ describe('publishSlotAccounts', () => {
     expect(result.publishedProviders).toEqual(['bluesky']);
     expect(result.failedProviders).toEqual(['youtube']);
     expect(result.nonUserFailedProviders).toEqual(['youtube']);
+  });
+
+  it('retries an upload limit later and does not republish an account that already succeeded', async () => {
+    const limit = 'YouTube upload session failed (HTTP 400: uploadLimitExceeded: The user has exceeded the number of videos they may upload.)';
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([
+        { accountId: 'yt-1', success: true, videoUrl: 'https://yt/1' },
+        { accountId: 'yt-2', success: false, error: limit, errorCode: 'upload_limit' },
+      ]),
+    );
+    let result = await setup(twoYoutubeAccounts(), publish).run();
+    expect(publish.mock.calls[0]![0].formData.getAll('accountIds')).toEqual(['yt-1', 'yt-2']);
+    expect(result.outcomes.find((item) => item.accountId === 'yt-1')).toMatchObject({ status: 'published' });
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAt: '2026-11-27T18:00:00.000Z',
+    });
+    expect(result.failureReason).not.toContain('uploadLimitExceeded');
+    expect(result.providerFailures).toEqual([
+      { provider: 'youtube', status: null, message: '', code: 'upload_limit' },
+    ]);
+
+    const again = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-2', success: false, error: limit, errorCode: 'upload_limit' }]),
+    );
+    const slot = twoYoutubeAccounts({
+      outcomes: result.outcomes.map((item) =>
+        item.accountId === 'yt-2' ? { ...item, retryAt: '2026-11-27T11:00:00.000Z' } : item,
+      ),
+      resumed: true,
+    });
+    result = await setup(slot, again).run();
+    expect(again).toHaveBeenCalledTimes(1);
+    expect(again.mock.calls[0]![0].formData.getAll('accountIds')).toEqual(['yt-2']);
+    expect(result.outcomes.find((item) => item.accountId === 'yt-1')?.status).toBe('published');
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')).toMatchObject({
+      status: 'retrying',
+      code: 'upload_limit',
+      attempts: 2,
+    });
   });
 
   it('uses a placeholder account for a schedule without accounts and fails it', async () => {

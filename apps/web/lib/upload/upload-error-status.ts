@@ -10,6 +10,7 @@ export function uploadErrorStatus(error: unknown): number {
 }
 
 export function uploadRejectionCode(status: number): UploadAccountErrorCode {
+  if (status === 429) return 'upload_limit';
   if (status === 401 || status === 403) return 'disconnected';
   if (TRANSIENT_HTTP_STATUSES.has(status)) return 'transient';
   if (status >= 400 && status < 500) return 'publish_rejected';

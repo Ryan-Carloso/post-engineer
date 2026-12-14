@@ -37,6 +37,7 @@ export interface ProviderFailure {
   provider: string;
   status: number | null;
   message: string;
+  code: string;
 }
 
 export interface AccountPublishResult {
@@ -113,9 +114,8 @@ function summarize(
   result.nonUserFailedProviders = nonUser;
   result.maxAttempts = maxAttemptsOf(result.outcomes);
   const names = failed.join(', ') || 'unknown';
-  const detail = result.firstError === '' ? '' : `: ${result.firstError}`;
-  if (!result.anyPublished) result.failureReason = `all providers failed: ${names}${detail}`;
-  else if (result.anyRetrying) result.failureReason = `some accounts still retrying: ${names}${detail}`;
+  if (!result.anyPublished) result.failureReason = `all providers failed: ${names}`;
+  else if (result.anyRetrying) result.failureReason = `some accounts still retrying: ${names}`;
 }
 
 async function nativeExpired(input: PublishAccountsInput, persistOutcomes: PersistOutcomes): Promise<boolean> {

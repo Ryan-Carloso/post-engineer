@@ -29,7 +29,7 @@ describe('noticesFromOutcomes', () => {
       { provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: true, notice: EMAIL },
     ]);
     expect(providerFailures).toEqual([
-      { provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', requiresUser: true, notice: EMAIL },
+      { provider: 'bluesky', accountId: 'b1', code: 'email_not_verified', status: 'failed', requiresUser: true, notice: EMAIL },
     ]);
   });
 
@@ -50,7 +50,7 @@ describe('noticesFromOutcomes', () => {
       { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: true, notice },
     ]);
     expect(providerFailures).toEqual([
-      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: true, notice },
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: true, notice },
     ]);
   });
 
@@ -61,7 +61,7 @@ describe('noticesFromOutcomes', () => {
     ]);
     expect(userNotices).toEqual([]);
     expect(providerFailures).toEqual([
-      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', requiresUser: false, notice },
+      { provider: 'fanvue', accountId: 'f1', code: 'publish_unknown', status: 'failed', requiresUser: false, notice },
     ]);
   });
 
@@ -71,8 +71,128 @@ describe('noticesFromOutcomes', () => {
     ]);
     expect(userNotices).toEqual([]);
     expect(providerFailures).toEqual([
-      { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', requiresUser: false, notice: 'YouTube did not publish.' },
+      { provider: 'youtube', accountId: 'c1', code: 'publish_rejected', status: 'failed', requiresUser: false, notice: 'YouTube did not publish.' },
     ]);
+  });
+
+  it('keeps an upload limit and a content rejection as their own codes', () => {
+    const upload = noticesFromOutcomes([
+      {
+        provider: 'youtube',
+        accountId: 'c1',
+        status: 'failed',
+        code: 'upload_limit',
+        requiresUser: false,
+        notice: '',
+        error: 'YouTube upload session failed (HTTP 400: uploadLimitExceeded)',
+      },
+    ]);
+    expect(upload.userNotices).toEqual([]);
+    expect(upload.providerFailures[0]).toMatchObject({
+      code: 'upload_limit',
+      requiresUser: false,
+    });
+    expect(upload.providerFailures[0]?.notice).toContain('upload or rate limit');
+    expect(upload.providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    expect(upload.providerFailures[0]?.detail).toContain('uploadLimitExceeded');
+
+    const content = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'content_rejected', requiresUser: false, notice: '' },
+    ]);
+    expect(content.userNotices).toEqual([]);
+    expect(content.providerFailures[0]).toMatchObject({ code: 'content_rejected', requiresUser: true });
+    expect(content.providerFailures[0]?.notice).toContain('Only you can fix it');
+  });
+
+  it('surfaces a retrying upload limit while the slot is still publishing', () => {
+    const presented = presentPublishRow({
+      id: 'slot-1',
+      status: 'publishing',
+      publish_outcomes: [
+        {
+          provider: 'youtube',
+          accountId: 'c1',
+          status: 'retrying',
+          code: 'upload_limit',
+          requiresUser: false,
+          notice: null,
+          error: 'YouTube upload session failed (HTTP 400: uploadLimitExceeded)',
+        },
+        { provider: 'bluesky', accountId: 'b1', status: 'retrying', code: 'transient', requiresUser: false, notice: null },
+      ],
+    });
+    expect(presented.userNotices).toBeUndefined();
+    expect(presented.providerFailures).toEqual([
+      expect.objectContaining({ provider: 'youtube', accountId: 'c1', code: 'upload_limit', status: 'retrying', requiresUser: false }),
+    ]);
+    const failures = presented.providerFailures as { notice: string }[];
+    expect(failures[0]?.notice).toContain('upload or rate limit');
+    expect(failures[0]?.notice).not.toContain('finished');
+  });
+
+  it('keys the upload-limit notice on the outcome status, not a stored waiting sentence', () => {
+    const waiting = 'YouTube did not publish because the account hit an upload or rate limit. This usually clears on its own.';
+    const failed = noticesFromOutcomes([
+      { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'upload_limit', requiresUser: false, notice: waiting },
+    ]);
+    expect(failed.providerFailures[0]?.notice).toContain('Automatic retries are finished');
+    const retrying = noticesFromOutcomes([
+      {
+        provider: 'youtube',
+        accountId: 'c1',
+        status: 'retrying',
+        code: 'upload_limit',
+        requiresUser: false,
+        notice: `${waiting} Automatic retries are finished; schedule the post again later.`,
+      },
+    ]);
+    expect(retrying.providerFailures[0]?.notice).not.toContain('finished');
+  });
+
+  it('scrubs secrets from the provider failure detail and the slot error', () => {
+    const presented = presentPublishRow({
+      id: 'slot-1',
+      status: 'failed',
+      error: 'failed token=sekrit123',
+      publish_outcomes: [
+        {
+          provider: 'youtube',
+          accountId: 'c1',
+          status: 'failed',
+          code: 'publish_rejected',
+          requiresUser: false,
+          notice: '',
+          error: 'HTTP 401 Bearer abc123 token=sekrit123 api_key=key456',
+        },
+      ],
+    });
+    const failures = presented.providerFailures as { detail?: string }[];
+    expect(failures[0]?.detail).not.toContain('abc123');
+    expect(failures[0]?.detail).not.toContain('sekrit123');
+    expect(failures[0]?.detail).not.toContain('key456');
+    expect(String(presented.error)).not.toContain('sekrit123');
+  });
+
+  it('lists one published-late note per account when a slot has several videos', () => {
+    const late = (video: string) => ({
+      provider: 'youtube',
+      accountId: 'c1',
+      video,
+      status: 'published',
+      warnings: ['published_late'],
+      notice: '',
+    });
+    const { providerFailures } = noticesFromOutcomes([late('v1.mp4'), late('v2.mp4')]);
+    expect(providerFailures).toHaveLength(1);
+    expect(providerFailures[0]).toMatchObject({ code: 'published_late', status: 'published' });
+  });
+
+  it('maps an access-lapsed outcome to its kept or removed variant', () => {
+    const base = { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'access_lapsed', requiresUser: true, notice: 'stored' };
+    const removed = noticesFromOutcomes([{ ...base, native: { status: 'cancelled' } }]);
+    expect(removed.providerFailures[0]?.code).toBe('access_lapsed_removed');
+    const kept = noticesFromOutcomes([{ ...base, native: { status: 'out_of_sync' } }]);
+    expect(kept.providerFailures[0]?.code).toBe('access_lapsed_kept');
   });
 
   it('lists a spent retry without the user-action sentence', () => {

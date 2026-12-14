@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { presentScheduleList } from './response-shape.js';
-import { noticeSummary } from './publish-notices.js';
+import { failureSummary, noticeSummary } from './publish-notices.js';
 import { queuedPublishText } from './queued-publish.js';
 import {
   CancelScheduleSchema,
@@ -161,7 +161,7 @@ export async function handleGetSlot(
   try {
     const presented = presentSlotDetail(await client.getSlot(args.postId));
     const post = presented.post;
-    const humanSummary = `Post ${post.postId}: "${post.title ?? '(untitled)'}" — ${post.status}, publishing at ${post.publishAt}.${noticeSummary(post.userNotices)}`;
+    const humanSummary = `Post ${post.postId}: "${post.title ?? '(untitled)'}" — ${post.status}, publishing at ${post.publishAt}.${noticeSummary(post.userNotices)}${failureSummary(post.providerFailures)}`;
     return {
       content: [
         {

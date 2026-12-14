@@ -59,12 +59,29 @@ export const postsCalendarStrings = {
       editFailedFieldMarked: 'A publicação falhou neste campo — corrige o campo marcado abaixo.',
       cardExpired: 'Esta publicação expirou.',
       cardDetails: 'Ver detalhes',
+      failureUploadLimit:
+        '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho.',
+      failureUploadLimitDone:
+        '{provider} não publicou porque a conta atingiu o limite de envios. Isso costuma liberar sozinho. As tentativas automáticas já acabaram; você pode remarcar mais tarde.',
+      publishedLate:
+        '{provider} publicou este vídeo depois do horário marcado. O horário original já tinha passado, então ele saiu assim que o envio deu certo.',
+      failureContentRejected:
+        '{provider} recusou esta publicação. O conteúdo ou a mídia precisa de um ajuste. Só você pode corrigir.',
+      failureRejected: '{provider} não publicou. O motivo exato não foi reconhecido.',
+      failureRetriesExhausted: '{provider} não publicou depois de {attempts} tentativas.',
+      failureUnknown: '{provider} não publicou. Não foi possível confirmar o motivo.',
+      failureAccessLapsedRemoved:
+        'O {provider} não publicou porque o acesso desta conta acabou. O item agendado foi removido do {provider}: restaure o acesso e remarque a publicação.',
+      failureAccessLapsedKept:
+        'O {provider} não publicou porque o acesso desta conta acabou. Não foi possível remover o item agendado do {provider}: apague-o lá antes de remarcar.',
       cardOpenDetail: 'Abrir publicação: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:
         '{provider} não publicou porque o e-mail desta conta não está verificado. Isto é um problema da sua conta. Só você pode resolver: verifique o e-mail no {provider}.',
       userNoticeReconnect:
         '{provider} não publicou porque esta conta precisa de ser reconectada. Isto é um problema da sua conta. Só você pode resolver: reconecte o {provider}.',
+      userNoticeUnknown:
+        'O {provider} pode já ter publicado este vídeo, mas o registro da publicação se perdeu. Confira no {provider} antes de publicar de novo: esta publicação não vai tentar sozinha outra vez.',
       loadErrorCalendar: 'Não foi possível carregar o calendário de publicações.',
       loadErrorSupporting: 'Não foi possível carregar as informações das publicações.',
       loadErrorAccounts: 'Não foi possível carregar os nomes das contas.',
@@ -146,12 +163,29 @@ export const postsCalendarStrings = {
       editFailedFieldMarked: 'The post failed on this field — fix the marked field below.',
       cardExpired: 'This post expired.',
       cardDetails: 'See details',
+      failureUploadLimit:
+        '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own.',
+      failureUploadLimitDone:
+        '{provider} did not publish because the account hit an upload or rate limit. This usually clears on its own. Automatic retries are finished; schedule the post again later.',
+      publishedLate:
+        '{provider} published this video after the scheduled time. The original time had already passed, so it went out as soon as the upload succeeded.',
+      failureContentRejected:
+        '{provider} rejected this post. The content or the media needs a change before it can be published. Only you can fix it.',
+      failureRejected: '{provider} did not publish. The exact reason was not recognized.',
+      failureRetriesExhausted: '{provider} did not publish after {attempts} attempts.',
+      failureUnknown: '{provider} did not publish. The exact reason could not be confirmed.',
+      failureAccessLapsedRemoved:
+        '{provider} did not publish this post because the access for this account ended. The scheduled item was removed from {provider}: restore access and schedule the post again.',
+      failureAccessLapsedKept:
+        '{provider} did not publish this post because the access for this account ended. The scheduled item could not be removed from {provider}: delete it there before scheduling it again.',
       cardOpenDetail: 'Open post: {title}',
       cardPersonaLabel: 'Persona',
       userNoticeEmail:
         '{provider} did not publish because the email on this account is not verified. This is a problem with your account. Only you can fix it: verify the email on {provider}.',
       userNoticeReconnect:
         '{provider} did not publish because the account needs to be reconnected. This is a problem with your account. Only you can fix it: reconnect {provider}.',
+      userNoticeUnknown:
+        '{provider} may already have published this video, but the publish record was lost. Check {provider} before posting it again: this slot will not retry on its own.',
       loadErrorCalendar: 'Could not load the posts calendar.',
       loadErrorSupporting: 'Could not load the post details.',
       loadErrorAccounts: 'Could not load the account labels.',

@@ -1,21 +1,44 @@
 import { BlueskyError } from '@/lib/bluesky';
-import { AccountNotFoundError, AuthError } from '@/lib/errors';
+import { ThreespeakError } from '@/lib/threespeak';
+import { AccountNotFoundError, AuthError, RumbleError, ValidationError } from '@/lib/errors';
 import { httpStatusOf, isMetaInvalidToken } from './account-unauthorized';
 import type { UploadAccountErrorCode } from './account-error-codes';
+import { classifyProviderError } from './provider-error-class';
 
-export const TRANSIENT_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 429, 500, 502, 503, 504]);
+export const TRANSIENT_HTTP_STATUSES: ReadonlySet<number> = new Set([408, 500, 502, 503, 504]);
+
+const SPECIFIC_UPGRADE: ReadonlySet<UploadAccountErrorCode> = new Set([
+  'upload_limit',
+  'content_rejected',
+  'token_expired',
+  'token_missing',
+  'disconnected',
+  'email_not_verified',
+]);
+
+function messageOf(error: unknown): string {
+  if (typeof error === 'string') return error;
+  if (error instanceof Error) return error.message;
+  return 'Unknown error';
+}
+
+function providerCodeOf(error: unknown): number | undefined {
+  if (typeof error !== 'object' || error === null || !('providerCode' in error)) return undefined;
+  const value = (error as { providerCode?: unknown }).providerCode;
+  return typeof value === 'number' ? value : undefined;
+}
 
 export function classifyUploadAccountError(
   error: unknown,
   code?: UploadAccountErrorCode,
 ): { error: string; errorCode: UploadAccountErrorCode } {
-  const message =
-    typeof error === 'string'
-      ? error
-      : error instanceof Error
-        ? error.message
-        : 'Unknown error';
-  return { error: message, errorCode: code ?? codeForError(error) };
+  const message = messageOf(error);
+  if (code !== undefined && code !== 'publish_rejected') return { error: message, errorCode: code };
+  const classified = codeForError(error, message);
+  if (code === 'publish_rejected' && !SPECIFIC_UPGRADE.has(classified)) {
+    return { error: message, errorCode: 'publish_rejected' };
+  }
+  return { error: message, errorCode: classified };
 }
 
 export function accountFailure(
@@ -26,7 +49,7 @@ export function accountFailure(
   return { accountId, success: false, ...classifyUploadAccountError(error, code) };
 }
 
-function codeForError(error: unknown): UploadAccountErrorCode {
+function typedErrorCode(error: unknown): UploadAccountErrorCode | null {
   if (error instanceof AccountNotFoundError) return 'disconnected';
   if (error instanceof AuthError) {
     return error.authType === 'account_not_found' ? 'disconnected' : 'token_expired';
@@ -34,16 +57,25 @@ function codeForError(error: unknown): UploadAccountErrorCode {
   if (error instanceof BlueskyError) {
     if (error.code === 'email_not_verified') return 'email_not_verified';
     if (error.code === 'invalid_credentials') return 'token_expired';
-    if (error.code === 'rate_limited') return 'transient';
+    if (error.code === 'rate_limited') return 'upload_limit';
   }
-  if (isMetaInvalidToken(error)) return 'token_expired';
-  return codeForStatus(httpStatusOf(error));
+  return providerTypedErrorCode(error);
 }
 
-function codeForStatus(status: number | undefined): UploadAccountErrorCode {
-  if (status === undefined) return 'transient';
-  if (status === 401) return 'token_expired';
-  if (TRANSIENT_HTTP_STATUSES.has(status)) return 'transient';
-  if (status >= 400 && status < 500) return 'publish_rejected';
-  return 'transient';
+function providerTypedErrorCode(error: unknown): UploadAccountErrorCode | null {
+  if (error instanceof ValidationError) return 'content_rejected';
+  if (error instanceof ThreespeakError && error.code === 'invalid_credentials') return 'token_expired';
+  if (error instanceof RumbleError && error.code === 'invalid_token') return 'token_expired';
+  if (isMetaInvalidToken(error)) return 'token_expired';
+  return null;
+}
+
+function codeForError(error: unknown, message: string): UploadAccountErrorCode {
+  const typed = typedErrorCode(error);
+  if (typed !== null) return typed;
+  return classifyProviderError({
+    message,
+    status: httpStatusOf(error),
+    providerCode: providerCodeOf(error),
+  }).code;
 }

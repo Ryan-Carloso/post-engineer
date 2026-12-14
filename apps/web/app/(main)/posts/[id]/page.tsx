@@ -355,7 +355,7 @@ export const SlotDetail = ({
     <SlotDispatchNotice slotId={slot.id} dispatch={slot.dispatch} timezone={timezone} locale={locale} />
   );
   const failureNode = (
-    <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} />
+    <PostFailureNotice slotId={slot.id} status={slot.status} error={slot.error} retry={slot.retry} userNotices={slot.userNotices} providerFailures={slot.providerFailures} />
   );
   const descriptionNode = <DescriptionSection description={slot.description} />;
   const firstCommentNode = (

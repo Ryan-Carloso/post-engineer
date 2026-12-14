@@ -5,6 +5,7 @@ vi.mock('@/lib/logger', () => ({ logger: { info: vi.fn(), warn: vi.fn(), error: 
 
 import type { NativeAdapter } from '@/lib/native/adapter';
 import { ATTEMPT_LEASE_SECONDS } from '@/lib/publisher/constants';
+import { blankOutcome } from '@/lib/publisher/outcomes';
 import { publishSlotAccounts, type PublishFn, type SlotMedia } from '@/lib/publisher/publish-accounts';
 import type { NativePublisherDeps } from '@/lib/publisher/native-deps';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
@@ -227,5 +228,69 @@ describe('the native upload step', () => {
     await setup({ ...slot, outcomes: first.outcomes }, publish).run();
 
     expect(publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries a YouTube upload at the original slot time and does not resend an account that already succeeded', async () => {
+    const slotAt = new Date(NOW.getTime() + 5 * 60 * 1000);
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-2', success: true, videoId: 'vid-2', videoUrl: 'https://www.youtube.com/watch?v=vid-2' }]),
+    );
+    const done = {
+      ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+      status: 'published',
+      code: null,
+      videoUrl: 'https://www.youtube.com/watch?v=vid-1',
+    };
+    const waiting = {
+      ...blankOutcome('youtube', 'yt-2', 'clip.mp4', 1),
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAt: '2026-11-27T11:00:00.000Z',
+    };
+    const slot = slotFor('youtube', ['yt-1', 'yt-2'], { slotAt: slotAt.toISOString(), outcomes: [done, waiting] });
+    const fixture = setup(slot, publish);
+    const result = await fixture.run();
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0]![0].formData.getAll('accountIds')).toEqual(['yt-2']);
+    expect(publish.mock.calls[0]![0].formData.get('publishAt')).toBe(slotAt.toISOString());
+    expect(slot.slotAt).toBe(slotAt.toISOString());
+    expect(fixture.persisted.every((entry) => !('slot_at' in entry.fields))).toBe(true);
+    expect(result.outcomes.find((item) => item.accountId === 'yt-1')).toMatchObject({ status: 'published' });
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')?.native).toMatchObject({
+      publishAt: slotAt.toISOString(),
+      status: 'scheduled',
+    });
+  });
+
+  it('publishes a YouTube retry immediately and marks it late once the slot time has passed', async () => {
+    const slotAt = new Date(NOW.getTime() - 60 * 60 * 1000);
+    const publish = vi.fn<PublishFn>(async () =>
+      completed([{ accountId: 'yt-2', success: true, videoId: 'vid-2', videoUrl: 'https://www.youtube.com/watch?v=vid-2' }]),
+    );
+    const done = {
+      ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1),
+      status: 'published',
+      code: null,
+      videoUrl: 'https://www.youtube.com/watch?v=vid-1',
+    };
+    const waiting = {
+      ...blankOutcome('youtube', 'yt-2', 'clip.mp4', 1),
+      status: 'retrying',
+      code: 'upload_limit',
+      retryAt: '2026-11-27T11:00:00.000Z',
+    };
+    const slot = slotFor('youtube', ['yt-1', 'yt-2'], { slotAt: slotAt.toISOString(), outcomes: [done, waiting] });
+    const result = await setup(slot, publish).run();
+
+    expect(publish).toHaveBeenCalledTimes(1);
+    expect(publish.mock.calls[0]![0].formData.getAll('accountIds')).toEqual(['yt-2']);
+    expect(publish.mock.calls[0]![0].formData.get('publishAt')).toBeNull();
+    expect(slot.slotAt).toBe(slotAt.toISOString());
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')).toMatchObject({
+      status: 'published',
+      warnings: ['published_late'],
+    });
+    expect(result.outcomes.find((item) => item.accountId === 'yt-2')?.notice).toContain('after the scheduled time');
   });
 });

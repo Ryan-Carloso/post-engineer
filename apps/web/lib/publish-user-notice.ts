@@ -1,5 +1,6 @@
 import { PROVIDER_LABELS } from '@/lib/account-options';
-import { redactUploadSessionUrls } from '@/lib/scrub';
+import { MAX_PUBLISH_ATTEMPTS } from '@/lib/publisher/constants';
+import { scrubSecretValues } from '@/lib/scrub-error-text';
 import { isUserAccountErrorCode, type UserAccountErrorCode } from '@/lib/upload/account-error-codes';
 
 type PublishUserNoticeCode = UserAccountErrorCode | TerminalUserActionCode;
@@ -25,8 +26,10 @@ export interface PublishProviderFailure {
   provider: string;
   accountId: string;
   code: string;
+  status: 'failed' | 'retrying' | 'published';
   requiresUser: boolean;
   notice: string;
+  detail?: string;
 }
 
 export function providerLabel(provider: string): string {
@@ -38,11 +41,102 @@ function textOf(value: unknown): string {
   return typeof value === 'string' ? value : '';
 }
 
-function failureNotice(provider: string, code: string, stored: string): string {
-  if (stored) return stored;
+export function uploadLimitNotice(provider: string, exhausted: boolean): string {
   const label = providerLabel(provider);
-  if (code === 'retries_exhausted') return `${label} did not publish after 3 attempts.`;
+  const base = `${label} did not publish because the account hit an upload or rate limit. This usually clears on its own.`;
+  if (!exhausted) return base;
+  return `${base} Automatic retries are finished; schedule the post again later.`;
+}
+
+export function publishedLateNotice(provider: string): string {
+  const label = providerLabel(provider);
+  return (
+    `${label} published this video after the scheduled time. ` +
+    'The original time had already passed, so it went out as soon as the upload succeeded.'
+  );
+}
+
+export function providerFailureNotice(provider: string, code: string, exhausted = false): string {
+  const label = providerLabel(provider);
+  if (code === 'retries_exhausted') return `${label} did not publish after ${MAX_PUBLISH_ATTEMPTS} attempts.`;
+  if (code === 'upload_limit') return uploadLimitNotice(provider, exhausted);
+  if (code === 'published_late') return publishedLateNotice(provider);
+  if (code === 'access_lapsed_kept') {
+    return (
+      `${label} did not publish this post because the access for this account ended. ` +
+      `The scheduled item could not be removed from ${label}: delete it there before scheduling it again.`
+    );
+  }
+  if (code === 'access_lapsed_removed') {
+    return (
+      `${label} did not publish this post because the access for this account ended. ` +
+      `The scheduled item was removed from ${label}: restore access and schedule the post again.`
+    );
+  }
+  if (code === 'content_rejected') {
+    return (
+      `${label} rejected this post. The content or the media needs a change before it can be published. ` +
+      'Only you can fix it.'
+    );
+  }
   return `${label} did not publish.`;
+}
+
+function failureNotice(provider: string, code: string, stored: string, exhausted = false): string {
+  if (code === 'upload_limit') return providerFailureNotice(provider, code, exhausted);
+  if (stored) return stored;
+  return providerFailureNotice(provider, code, exhausted);
+}
+
+function presentedRequiresUser(code: string, stored: unknown): boolean {
+  if (code === 'content_rejected') return true;
+  return stored === true && isUserActionCode(code);
+}
+
+function publishedLateFailure(row: Record<string, unknown>): PublishProviderFailure | null {
+  const warnings = Array.isArray(row.warnings) ? row.warnings : [];
+  if (row.status !== 'published' || !warnings.includes('published_late')) return null;
+  const provider = textOf(row.provider);
+  const accountId = textOf(row.accountId);
+  return {
+    provider,
+    accountId,
+    code: 'published_late',
+    status: 'published',
+    requiresUser: false,
+    notice: scrubSecretValues(failureNotice(provider, 'published_late', textOf(row.notice))),
+  };
+}
+
+function presentedCode(row: Record<string, unknown>): string {
+  const code = textOf(row.code);
+  if (code !== 'access_lapsed') return code;
+  const native = row.native;
+  const nativeStatus =
+    typeof native === 'object' && native !== null ? textOf((native as Record<string, unknown>).status) : '';
+  return nativeStatus === 'out_of_sync' ? 'access_lapsed_kept' : 'access_lapsed_removed';
+}
+
+interface PresentedFailure {
+  key: string;
+  userNotice: PublishUserNotice | null;
+  failure: PublishProviderFailure;
+}
+
+function presentedFailure(row: Record<string, unknown>): PresentedFailure | null {
+  const retryingUploadLimit = row.status === 'retrying' && row.code === 'upload_limit';
+  if (row.status !== 'failed' && !retryingUploadLimit) return null;
+  const provider = textOf(row.provider);
+  const accountId = textOf(row.accountId);
+  const code = presentedCode(row);
+  const notice = scrubSecretValues(failureNotice(provider, code, textOf(row.notice), row.status === 'failed'));
+  const requiresUser = presentedRequiresUser(code, row.requiresUser);
+  const userNotice =
+    requiresUser && isUserActionCode(code) ? { provider, accountId, code, requiresUser: true as const, notice } : null;
+  const detail = scrubSecretValues(textOf(row.error));
+  const failure: PublishProviderFailure = { provider, accountId, code, status: retryingUploadLimit ? 'retrying' : 'failed', requiresUser, notice };
+  if (detail !== '') failure.detail = detail;
+  return { key: `${provider}:${accountId}:${code}`, userNotice, failure };
 }
 
 export function noticesFromOutcomes(raw: unknown): {
@@ -56,27 +150,27 @@ export function noticesFromOutcomes(raw: unknown): {
   for (const item of raw) {
     if (typeof item !== 'object' || item === null) continue;
     const row: Record<string, unknown> = { ...item };
-    if (row.status !== 'failed') continue;
-    const provider = textOf(row.provider);
-    const accountId = textOf(row.accountId);
-    const code = textOf(row.code);
-    const key = `${provider}:${accountId}:${code}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    const notice = redactUploadSessionUrls(failureNotice(provider, code, textOf(row.notice)));
-    if (row.requiresUser === true && isUserActionCode(code)) {
-      userNotices.push({ provider, accountId, code, requiresUser: true, notice });
-      providerFailures.push({ provider, accountId, code, requiresUser: true, notice });
-    } else {
-      providerFailures.push({ provider, accountId, code, requiresUser: false, notice });
+    const late = publishedLateFailure(row);
+    if (late !== null) {
+      const key = `${late.provider}:${late.accountId}:${late.code}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        providerFailures.push(late);
+      }
+      continue;
     }
+    const presented = presentedFailure(row);
+    if (presented === null || seen.has(presented.key)) continue;
+    seen.add(presented.key);
+    if (presented.userNotice !== null) userNotices.push(presented.userNotice);
+    providerFailures.push(presented.failure);
   }
   return { userNotices, providerFailures };
 }
 
 export function presentPublishRow(row: Record<string, unknown>): Record<string, unknown> {
   const { publish_outcomes: outcomes, ...rest } = row;
-  if (typeof rest.error === 'string') rest.error = redactUploadSessionUrls(rest.error);
+  if (typeof rest.error === 'string') rest.error = scrubSecretValues(rest.error);
   const { userNotices, providerFailures } = noticesFromOutcomes(outcomes);
   if (userNotices.length > 0) rest.userNotices = userNotices;
   if (providerFailures.length > 0) rest.providerFailures = providerFailures;

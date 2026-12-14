@@ -9,6 +9,7 @@ import { stepUpload } from '@/lib/upload/resumable/driver';
 import { hopState, pendingAfterFailure, type PendingUpload, type UploadHop } from '@/lib/upload/resumable/hop';
 import { createThreespeakResumableUpload } from '@/lib/upload/resumable/threespeak';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
+import { accountFailure } from '@/lib/upload/account-error';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
 
 interface ThreespeakAccountResult {
@@ -27,7 +28,7 @@ export interface ThreespeakUploadResponse {
 }
 
 function rejected(error: string): ThreespeakUploadResponse {
-  return { success: false, results: [{ accountId: '', success: false, error }] };
+  return { success: false, results: [accountFailure('', error, 'content_rejected')] };
 }
 
 interface ThreespeakAccountInput {
@@ -54,10 +55,10 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
 
     if (typeof postingKey !== 'string' || postingKey === '') {
       rememberDeadCredential('3speak', accountId, ownerUserId);
-      return { result: { accountId, success: false, error: '3Speak posting key not found' }, pending: null };
+      return { result: accountFailure(accountId, '3Speak posting key not found', 'token_missing'), pending: null };
     }
     if (username === null || username === '') {
-      return { result: { accountId, success: false, error: '3Speak Hive username not found' }, pending: null };
+      return { result: accountFailure(accountId, '3Speak Hive username not found', 'token_missing'), pending: null };
     }
 
     const upload = createThreespeakResumableUpload({ filename: input.filename, contentType: input.contentType });
@@ -94,7 +95,7 @@ async function publishAccount(input: ThreespeakAccountInput): Promise<{
   } catch (error) {
     reportAccountUnauthorized('3speak', accountId, ownerUserId, error);
     return {
-      result: { accountId, success: false, error: error instanceof Error ? error.message : 'Unknown error' },
+      result: accountFailure(accountId, error instanceof Error ? error : new Error('Unknown error')),
       pending: input.hop === undefined ? null : pendingAfterFailure(accountId, error),
     };
   }

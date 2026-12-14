@@ -297,9 +297,6 @@
   "apps/web/lib/upload/__tests__/linkedin-handler.node.test.ts": {
     "sonarjs/no-identical-functions": 1
   },
-  "apps/web/lib/upload/account-error.ts": {
-    "sonarjs/no-nested-conditional": 1
-  },
   "apps/web/lib/upload/bluesky-handler.ts": {
     "sonarjs/no-nested-template-literals": 1
   },

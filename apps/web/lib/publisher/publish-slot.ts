@@ -12,6 +12,7 @@ import {
   WAKEUP_CALL_DEADLINE_MS,
 } from '@/lib/publisher/constants';
 import {
+  classifiedFailureFields,
   partialFailureProperties,
   providerFailedProperties,
   publishFailedProperties,
@@ -39,6 +40,7 @@ import {
 } from '@/lib/publisher/publish-accounts';
 import { keepMediaForRetry, scheduleDayRetry } from '@/lib/publisher/day-retry';
 import { claimSlotThumbnail, resolveSlotThumbnail, thumbnailNotices } from '@/lib/publisher/thumbnail';
+import { providerFailureNotice } from '@/lib/publish-user-notice';
 import { errorMessageOf, scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { PublisherStore } from '@/lib/publisher/store-types';
 import type { AccountOutcome, PublishSlot } from '@/lib/publisher/types';
@@ -79,7 +81,11 @@ interface FailOptions {
 export function failedOutcomes(outcomes: AccountOutcome[] | undefined): PublishFailure[] {
   return (outcomes ?? [])
     .filter((outcome) => outcome.status === 'failed')
-    .map((outcome) => ({ provider: outcome.provider, accountId: outcome.accountId, reason: outcome.error ?? '' }));
+    .map((outcome) => ({
+      provider: outcome.provider,
+      accountId: outcome.accountId,
+      reason: outcome.notice ? outcome.notice : providerFailureNotice(outcome.provider, outcome.code ?? '', true),
+    }));
 }
 
 export async function failSlotPermanently(
@@ -294,7 +300,11 @@ async function keepForRetry(
   await holdSlot(deps, slot, result, soonestRetry(result.outcomes, deps.clock()));
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: true,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes),
+    }),
   );
 }
 
@@ -341,7 +351,7 @@ async function finishPublished(
   if (result.failedProviders.length > 0) {
     deps.track(
       'video_publish_partial_failure',
-      partialFailureProperties(slot, result.failedProviders, result.publishedProviders, result.firstError),
+      partialFailureProperties(slot, result.failedProviders, result.publishedProviders),
     );
     if (result.nonUserFailedProviders.length > 0) {
       await runAfterResponse('discord partial', () => deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders)));
@@ -366,7 +376,11 @@ async function continueSlot(
   await holdSlot(deps, slot, result, deps.clock().toISOString());
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: true, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: true,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes),
+    }),
   );
 }
 
@@ -456,7 +470,11 @@ async function publishResolvedSlot(
   });
   deps.track(
     'video_publish_failed',
-    publishFailedProperties(slot, result.failureReason, { retryable: false, attempts: result.maxAttempts }),
+    publishFailedProperties(slot, result.failureReason, {
+      retryable: false,
+      attempts: result.maxAttempts,
+      ...classifiedFailureFields(result.outcomes),
+    }),
   );
   await runAfterResponse('discord failed', () => deps.discord(slotFailedMessage(personaName, title, reason)));
   return false;

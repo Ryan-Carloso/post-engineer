@@ -21,7 +21,7 @@ describe('uploadRejectionCode', () => {
     [401, 'disconnected'],
     [403, 'disconnected'],
     [408, 'transient'],
-    [429, 'transient'],
+    [429, 'upload_limit'],
     [500, 'transient'],
     [502, 'transient'],
     [503, 'transient'],
