@@ -347,7 +347,7 @@ async function finishPublished(
   if (result.failedProviders.length > 0) {
     deps.track(
       'video_publish_partial_failure',
-      partialFailureProperties(slot, result.failedProviders, result.publishedProviders, result.firstError),
+      partialFailureProperties(slot, result.failedProviders, result.publishedProviders),
     );
     if (result.nonUserFailedProviders.length > 0) {
       await runAfterResponse('discord partial', () => deps.discord(partialPublishMessage(slot.id, result.nonUserFailedProviders)));

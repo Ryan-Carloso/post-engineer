@@ -423,7 +423,7 @@ describe('publishSlotAccounts', () => {
     expect(result.outcomes[0]).toMatchObject({ status: 'failed', code: 'disconnected', requiresUser: true });
     expect(result.providerFailures).toEqual([{ provider: 'youtube', status: 401, message: 'Account yt-1 not found' }]);
     expect(result.firstError).toBe('Account yt-1 not found');
-    expect(result.failureReason).toBe('all providers failed: youtube: Account yt-1 not found');
+    expect(result.failureReason).toBe('all providers failed: youtube');
     expect(logger.warn).toHaveBeenCalledWith(
       '[publisher] provider publish rejected',
       expect.objectContaining({ slotId: SLOT_ID, provider: 'youtube', status: 401 }),
@@ -575,7 +575,7 @@ describe('publishSlotAccounts', () => {
     });
     expect(result.failureReason).not.toContain('uploadLimitExceeded');
     expect(result.providerFailures).toEqual([
-      { provider: 'youtube', status: null, message: limit, code: 'upload_limit' },
+      { provider: 'youtube', status: null, message: '', code: 'upload_limit' },
     ]);
 
     const again = vi.fn<PublishFn>(async () =>

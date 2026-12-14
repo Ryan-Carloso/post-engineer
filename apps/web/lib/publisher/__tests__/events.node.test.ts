@@ -51,14 +51,23 @@ describe('publish event properties', () => {
     expect(publishTrackingContext(slot)).toEqual({ slotId: 'slot-1' });
   });
 
-  it('a provider failure carries the status and a never-empty scrubbed reason', () => {
-    const properties = providerFailedProperties(makeSlot(), { provider: 'youtube', status: 401, message: 'denied token=abc' });
-    expect(properties).toMatchObject({ provider: 'youtube', status_code: 401, reason: 'denied token=[redacted]' });
+  it('a provider failure carries the status and the classified code, never the provider text', () => {
+    const properties = providerFailedProperties(makeSlot(), {
+      provider: 'youtube',
+      status: 401,
+      message: 'denied by upstream',
+      code: 'token_expired',
+    });
+    expect(properties).toMatchObject({ provider: 'youtube', status_code: 401, reason: 'token_expired', error_code: 'token_expired' });
+    expect(JSON.stringify(properties)).not.toContain('denied');
+    const uncoded = providerFailedProperties(makeSlot(), { provider: 'youtube', status: 503, message: 'upstream body' });
+    expect(uncoded).toMatchObject({ provider: 'youtube', status_code: 503, reason: 'Error' });
+    expect(JSON.stringify(uncoded)).not.toContain('upstream body');
     const empty = providerFailedProperties(makeSlot(), { provider: '', status: null, message: '' });
     expect(empty).toMatchObject({ provider: 'unknown', status_code: null, reason: 'Error' });
   });
 
-  it('scrubs the provider error it sends with a classified failure and treats a missing code as transient', () => {
+  it('sends only the classified code and provider, never the provider text, and treats a missing code as transient', () => {
     expect(
       classifiedFailureFields([
         { status: 'retrying', code: 'upload_limit', error: 'upload failed token=SECRET', provider: 'youtube' },
@@ -66,7 +75,6 @@ describe('publish event properties', () => {
     ).toEqual({
       error_code: 'upload_limit',
       failed_provider: 'youtube',
-      provider_error: 'upload failed token=[redacted]',
     });
     expect(classifiedFailureFields([{ status: 'failed', code: null, error: null, provider: '' }])).toEqual({
       error_code: 'transient',
@@ -82,13 +90,13 @@ describe('publish event properties', () => {
     });
   });
 
-  it('a partial failure prefers the first error, then the failed providers, then a constant', () => {
-    expect(partialFailureProperties(makeSlot(), ['youtube'], ['bluesky'], 'bad media')).toMatchObject({
+  it('a partial failure names the failed providers, never the provider text', () => {
+    expect(partialFailureProperties(makeSlot(), ['youtube'], ['bluesky'])).toMatchObject({
       failed_providers: ['youtube'],
       published_providers: ['bluesky'],
-      reason: 'bad media',
+      reason: 'youtube',
     });
-    expect(partialFailureProperties(makeSlot(), ['youtube', 'rumble'], [], '').reason).toBe('youtube,rumble');
-    expect(partialFailureProperties(makeSlot(), [], [], '').reason).toBe('partial_failure');
+    expect(partialFailureProperties(makeSlot(), ['youtube', 'rumble'], []).reason).toBe('youtube,rumble');
+    expect(partialFailureProperties(makeSlot(), [], []).reason).toBe('partial_failure');
   });
 });

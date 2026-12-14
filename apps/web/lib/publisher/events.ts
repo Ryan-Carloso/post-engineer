@@ -1,6 +1,6 @@
 import { trackApiEvent, trackApiEventAs } from '@/lib/analytics';
 import type { ProviderFailure } from '@/lib/publisher/publish-accounts';
-import { nonEmptyErrorReason, scrubErrorText } from '@/lib/publisher/scrub-error';
+import { nonEmptyErrorReason } from '@/lib/publisher/scrub-error';
 import type { PublishSlot } from '@/lib/publisher/types';
 
 export function trackPublishEvent(event: string, properties: Record<string, unknown>): void {
@@ -25,25 +25,21 @@ export function providerFailedProperties(slot: PublishSlot, failure: ProviderFai
     ...publishTrackingContext(slot),
     provider: failure.provider === '' ? 'unknown' : failure.provider,
     status_code: failure.status,
-    reason: nonEmptyErrorReason(failure.message, 'Error', 200),
+    reason: failure.code !== undefined && failure.code !== '' ? failure.code : 'Error',
   };
   if (failure.code !== undefined && failure.code !== '') properties.error_code = failure.code;
   return properties;
 }
 
 export function classifiedFailureFields(
-  outcomes: readonly { status: string; code: string | null; error: string | null; provider: string }[],
+  outcomes: readonly { status: string; code: string | null; provider: string }[],
 ): Record<string, unknown> {
-  const relevant = outcomes.filter((outcome) => outcome.status === 'failed' || outcome.status === 'retrying');
-  const withError = relevant.find((outcome) => outcome.error !== null && outcome.error !== '');
-  const first = withError ?? relevant[0];
+  const first = outcomes.find((outcome) => outcome.status === 'failed' || outcome.status === 'retrying');
   if (first === undefined) return {};
-  const fields: Record<string, unknown> = {
+  return {
     error_code: first.code === null || first.code === '' ? 'transient' : first.code,
     failed_provider: first.provider === '' ? 'unknown' : first.provider,
   };
-  if (first.error !== null && first.error !== '') fields.provider_error = scrubErrorText(first.error, 200);
-  return fields;
 }
 
 export function publishFailedProperties(
@@ -62,9 +58,8 @@ export function partialFailureProperties(
   slot: PublishSlot,
   failedProviders: string[],
   publishedProviders: string[],
-  firstError: string,
 ): Record<string, unknown> {
-  const why = firstError !== '' ? firstError : failedProviders.join(',') || 'partial_failure';
+  const why = failedProviders.join(',') || 'partial_failure';
   return {
     ...publishTrackingContext(slot),
     failed_providers: failedProviders,

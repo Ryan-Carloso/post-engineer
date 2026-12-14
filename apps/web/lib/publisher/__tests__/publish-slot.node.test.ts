@@ -175,7 +175,7 @@ describe('publishSlot', () => {
     expect(store.removeStorageObject).not.toHaveBeenCalled();
     expect(store.retainSlotMedia).toHaveBeenCalledWith(SLOT_ID, NOW);
     expect(eventNames(events)).toEqual(['video_publish_started', 'publish_provider_failed', 'video_published', 'video_publish_partial_failure']);
-    expect(events[3]![1]).toMatchObject({ failed_providers: ['youtube'], published_providers: ['bluesky'], reason: 'bad media' });
+    expect(events[3]![1]).toMatchObject({ failed_providers: ['youtube'], published_providers: ['bluesky'], reason: 'youtube' });
     expect(deps.discord).toHaveBeenCalledWith('⚠️ Partial publish — slot: slot-1 | failed providers: youtube');
     expect(deps.mailPartial).toHaveBeenCalledWith({
       userId: USER_ID,
@@ -207,7 +207,7 @@ describe('publishSlot', () => {
     expect(published).toBe(false);
     expect(store.updates.at(-1)).toMatchObject({
       status: 'failed',
-      error: 'publish failed after 1 attempts: all providers failed: youtube: bad media',
+      error: 'publish failed after 1 attempts: all providers failed: youtube',
       publish_not_before: null,
       publish_attempts: 1,
     });
@@ -223,7 +223,8 @@ describe('publishSlot', () => {
         failures: [{ provider: 'youtube', accountId: 'yt-1', reason: 'YouTube did not publish.' }],
       }),
     );
-    expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('❌ Slot failed — persona: Maya | title: Porto in one minute | reason: all providers failed: youtube: bad media'));
+    expect(deps.discord).toHaveBeenCalledWith(expect.stringContaining('❌ Slot failed — persona: Maya | title: Porto in one minute | reason: all providers failed: youtube'));
+    expect(JSON.stringify(events)).not.toContain('bad media');
   });
 
   it('records the provider error and the classified code when an upload limit is parked for later', async () => {
@@ -245,11 +246,11 @@ describe('publishSlot', () => {
       expect.objectContaining({
         retryable: true,
         error_code: 'upload_limit',
-        provider_error: limit,
         failed_provider: 'youtube',
       }),
     ]);
     expect(events.some((event) => event[0] === 'publish_provider_failed' && event[1].error_code === 'upload_limit')).toBe(true);
+    expect(JSON.stringify(events)).not.toContain('uploadLimitExceeded');
   });
 
   it('fails an upload limit after every attempt without putting the provider body in Discord or the stored error', async () => {
@@ -280,7 +281,8 @@ describe('publishSlot', () => {
     expect(deps.mailFailed).toHaveBeenCalledWith(expect.objectContaining({
       failures: [expect.objectContaining({ reason: expect.stringContaining('upload or rate limit') })],
     }));
-    expect(events.at(-1)?.[1]).toMatchObject({ error_code: 'upload_limit', provider_error: limit, retryable: false });
+    expect(events.at(-1)?.[1]).toMatchObject({ error_code: 'upload_limit', retryable: false });
+    expect(JSON.stringify(events)).not.toContain('uploadLimitExceeded');
   });
 
   it('a transient failure parks the slot publishing until the soonest retry and keeps the media', async () => {
