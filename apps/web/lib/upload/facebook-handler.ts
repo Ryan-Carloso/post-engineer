@@ -4,9 +4,6 @@ import { createSupabaseServiceClient } from '@/lib/supabase/service';
 import { getSocialAccountTokens, touchSocialAccount } from '@/lib/social-accounts';
 import { publishFacebookMedia, FACEBOOK_TEXT_MAX_CHARS, FACEBOOK_VIDEO_MAX_BYTES } from '@/lib/facebook';
 import { facebookScheduleParams, facebookScheduleUrl, type FacebookScheduledKind } from '@/lib/native/facebook';
-import { attemptFirstComment, readFirstCommentField } from '@/lib/first-comment/attempt';
-import { postFacebookFirstComment } from '@/lib/first-comment/facebook';
-import type { FirstCommentWarningCode } from '@/lib/contracts/first-comment';
 import { accountFailure } from '@/lib/upload/account-error';
 import { rememberDeadCredential, reportAccountUnauthorized } from '@/lib/upload/account-unauthorized';
 import { getAccountIdsFromFormData } from '@/lib/upload/account-utils';
@@ -21,7 +18,6 @@ interface FacebookAccountResult {
   permalink?: string;
   error?: string;
   errorCode?: string;
-  warnings?: FirstCommentWarningCode[];
 }
 
 export interface FacebookUploadResponse {
@@ -101,7 +97,6 @@ interface FacebookForm {
   accountIds: string[];
   caption: string;
   aiLabel: boolean;
-  firstCommentText: string | null;
   publishAt: Date | null;
 }
 
@@ -110,8 +105,6 @@ function readFacebookForm(formData: FormData): FacebookFormRead {
   if (aiLabelRaw !== null && aiLabelRaw !== 'true' && aiLabelRaw !== 'false') {
     return { ok: false, error: 'Invalid aiLabel. Use "true" or "false"' };
   }
-  const firstComment = readFirstCommentField(formData);
-  if (!firstComment.ok) return { ok: false, error: firstComment.error };
   const schedule = publishAtOf(formData);
   if (!schedule.ok) return { ok: false, error: schedule.error };
   const accountIds = getAccountIdsFromFormData(formData, 'facebookAccountIds');
@@ -128,7 +121,6 @@ function readFacebookForm(formData: FormData): FacebookFormRead {
       accountIds,
       caption,
       aiLabel: aiLabelRaw === 'true',
-      firstCommentText: firstComment.text,
       publishAt: schedule.value,
     },
   };
@@ -180,10 +172,6 @@ async function publishFacebookAccount(input: FacebookAccountInput): Promise<Face
     success: true,
     postId: published.postId,
     ...(published.permalink === null ? {} : { permalink: published.permalink }),
-    ...(await attemptFirstComment({ provider: 'facebook', accountId, text: form.firstCommentText }, async (text) => {
-      await postFacebookFirstComment({ pageAccessToken, postId: published.postId, text, signal: input.signal });
-      return 'posted';
-    })),
   };
 }
 

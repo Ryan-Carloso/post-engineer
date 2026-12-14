@@ -112,9 +112,9 @@ tool, then publish it:
 
 POST /api/media/publish-existing needs a firstComment (at most 1000
 characters) whenever publishing.providers names a network with a comment API:
-YouTube, Instagram, Bluesky, LinkedIn, Threads, Facebook or Telegram. Without
+YouTube, Instagram, Bluesky, LinkedIn, Threads or Telegram. Without
 it the route answers 400 with field "firstComment". Networks that take no
-comment (Pinterest, 3Speak, Rumble, Fanvue) skip it, so a request that targets
+comment (Pinterest, 3Speak, Rumble, Fanvue, Facebook) skip it, so a request that targets
 only those may omit it.
 
 POST /api/videos/publish-by-id queues a completed upload for one network and

@@ -67,7 +67,7 @@ export function isAiLabelProvider(value: unknown): value is AiLabelProvider {
 
 export const RESUMABLE_UPLOAD_PROVIDERS = ['youtube', 'linkedin', '3speak'] as const satisfies readonly SocialProvider[];
 
-export const COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'facebook', 'telegram'] as const satisfies readonly SocialProvider[];
+export const COMMENT_PROVIDERS = ['youtube', 'instagram', 'bluesky', 'linkedin', 'threads', 'telegram'] as const satisfies readonly SocialProvider[];
 export type CommentProvider = (typeof COMMENT_PROVIDERS)[number];
 
 export function isCommentProvider(value: unknown): value is CommentProvider {

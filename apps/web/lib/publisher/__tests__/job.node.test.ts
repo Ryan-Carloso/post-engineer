@@ -15,7 +15,12 @@ vi.mock('@/lib/publisher/discord', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/publisher/discord')>()),
   sendDiscord: (...args: unknown[]) => sendDiscord(...(args as [])),
 }));
-vi.mock('@/lib/publisher/owner-mail', () => ({ notifyPublishFailed: vi.fn(), notifyPublishPartial: vi.fn() }));
+vi.mock('@/lib/publisher/owner-mail', () => ({
+  notifyPublishFailed: vi.fn(),
+  notifyPublishPartial: vi.fn(),
+  notifyPublishRetrying: vi.fn(),
+  notifyThumbnailNotApplied: vi.fn(),
+}));
 vi.mock('@/lib/publisher/events', () => ({ trackPublishEvent: vi.fn() }));
 
 import { ATTEMPT_LEASE_SECONDS, PUBLISH_DUE_MAX_SLOTS_PER_TICK, PUBLISH_DUE_TICK_BUDGET_MS } from '@/lib/publisher/constants';

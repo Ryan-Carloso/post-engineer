@@ -55,7 +55,7 @@ async function getHandler(request: NextRequest) {
       },
     });
   } catch (connectError) {
-    reportProfileFetchFailed('pinterest', 'connect', connectError);
+    await reportProfileFetchFailed('pinterest', 'connect', connectError, callbackAuth.userId);
     logger.error('[pinterest-auth/callback] connect failed', connectError);
     return oauthPopupResponse('pinterest-oauth-error', { error: 'Failed to connect the Pinterest account.' });
   }

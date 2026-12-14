@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { notifyAccountBreak, normalizeFrom, type OwnerAlertDeps } from '@/lib/owner-alert-mail';
+import { notifyAccountBreak, notifyConnectFailed, normalizeFrom, type OwnerAlertDeps } from '@/lib/owner-alert-mail';
 
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const FROM = 'Post Engineer <alerts@notifications.post-engineer.com>';
@@ -233,5 +233,52 @@ describe('notifyAccountBreak', () => {
       ),
     ).resolves.toBeUndefined();
     expect(harness.calls.release).toBe(1);
+  });
+});
+
+describe('notifyConnectFailed', () => {
+  it('emails once when a suspended account fails to connect three times in minutes', async () => {
+    const harness = db();
+    const notice = {
+      userId: USER_ID,
+      provider: 'youtube',
+      error: new Error('The YouTube account of the authenticated user is suspended.'),
+    };
+    await notifyConnectFailed(notice, harness.deps);
+    await notifyConnectFailed(notice, harness.deps);
+    await notifyConnectFailed(notice, harness.deps);
+    expect(harness.calls.resend).toBe(1);
+    expect(harness.sent[0]?.subject).toBe('We could not connect your YouTube account');
+    expect(harness.sent[0]?.html).toContain('this account is suspended');
+    expect(harness.sent[0]?.html).toContain('https://post-engineer.com/accounts');
+  });
+
+  it('emails with scope copy when permissions are missing', async () => {
+    const harness = db();
+    await notifyConnectFailed(
+      { userId: USER_ID, provider: 'youtube', error: new Error('Request had insufficient authentication scopes.') },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(1);
+    expect(harness.sent[0]?.html).toContain('accept every permission');
+  });
+
+  it('does not email a server key misconfiguration on connect', async () => {
+    const harness = db();
+    await notifyConnectFailed(
+      { userId: USER_ID, provider: 'youtube', error: new Error('TOKEN_ENCRYPTION_KEY is not defined') },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(0);
+  });
+
+  it('emails a generic connect failure the classifier does not know', async () => {
+    const harness = db();
+    await notifyConnectFailed(
+      { userId: USER_ID, provider: 'youtube', error: new Error('YOUTUBE_NO_CHANNEL: no channel') },
+      harness.deps,
+    );
+    expect(harness.calls.resend).toBe(1);
+    expect(harness.sent[0]?.html).toContain('The account could not be connected.');
   });
 });

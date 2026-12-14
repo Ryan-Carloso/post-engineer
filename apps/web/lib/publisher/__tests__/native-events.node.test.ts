@@ -85,6 +85,7 @@ function build(input: {
     mailFailed: vi.fn(async () => undefined),
     mailPartial: vi.fn(async () => undefined),
     mailThumbnail: vi.fn(async () => undefined),
+    mailRetrying: vi.fn(async () => undefined),
     newLogId: () => 'log-1',
     leaseSeconds: ATTEMPT_LEASE_SECONDS,
     native,

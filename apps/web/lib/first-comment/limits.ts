@@ -11,7 +11,6 @@ export const FIRST_COMMENT_MAX: Record<CommentProvider, number> = {
   bluesky: BLUESKY_CAPTION_MAX_GRAPHEMES,
   linkedin: 1_250,
   threads: THREADS_TEXT_MAX_CHARS,
-  facebook: 8_000,
   telegram: TELEGRAM_MESSAGE_MAX_LENGTH,
 };
 
@@ -21,7 +20,6 @@ const MEASURE: Record<CommentProvider, (text: string) => number> = {
   bluesky: countBlueskyGraphemes,
   linkedin: characters,
   threads: characters,
-  facebook: characters,
   telegram: characters,
 };
 

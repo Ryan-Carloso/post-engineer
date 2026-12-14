@@ -1,4 +1,6 @@
+import { runAfterResponse } from './after-response';
 import { trackApiEvent } from './analytics';
+import { notifyConnectFailed } from './owner-alert-mail';
 import type { SocialProvider } from './providers/registry';
 
 export const ACCOUNT_PROFILE_FETCHED_EVENT = 'account_profile_fetched';
@@ -55,15 +57,19 @@ function errorStatus(error: unknown): number | null {
   return null;
 }
 
-export function reportProfileFetchFailed(
+export async function reportProfileFetchFailed(
   provider: SocialProvider,
   trigger: AccountProfileTrigger,
   error: unknown,
-): void {
+  userId?: string,
+): Promise<void> {
   trackApiEvent(ACCOUNT_PROFILE_FETCH_FAILED_EVENT, {
     provider,
     trigger,
     error_code: profileErrorCode(error),
     error_status: errorStatus(error),
   });
+  if (trigger === 'connect' && userId !== undefined) {
+    await runAfterResponse('connect failure mail', () => notifyConnectFailed({ userId, provider, error }));
+  }
 }

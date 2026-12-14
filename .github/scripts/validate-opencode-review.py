@@ -186,6 +186,11 @@ def main() -> int:
         and 'first_timeout="${REVIEW_FIRST_TIMEOUT:-20m}"' in race,
     )
     check(
+        "the go primary model thinks high",
+        'model_options = {"opencode-go": {"reasoningEffort": "high"}}' in text,
+        "user decision 2026-12-14: thinking HIGH for the OpenCode Go reviewer",
+    )
+    check(
         "a reserve never beats the primary model",
         "Holding ${attempts[$i]} in reserve" in race,
     )

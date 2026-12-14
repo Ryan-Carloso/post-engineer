@@ -169,6 +169,7 @@ function carryParkedState(outcome: AccountOutcome, prior: AccountOutcome): void 
   if (prior.ledgerClaim !== undefined) outcome.ledgerClaim = prior.ledgerClaim;
   if (prior.pendingRemote !== undefined) outcome.pendingRemote = prior.pendingRemote;
   if (prior.uploadState !== undefined) outcome.uploadState = prior.uploadState;
+  if (prior.dayRetryUsed === true) outcome.dayRetryUsed = true;
 }
 
 export function providerOrder(providers: string[], budgeted: boolean): string[] {

@@ -72,7 +72,8 @@ def test_go_provider_reads_its_key_from_env(tmp_path):
         "apiKey": "{env:OPENCODE_GO_API_KEY}",
     }
     assert providers["opencode-go"]["models"]["deepseek-v4.1-flash"] == {
-        "name": "deepseek-v4.1-flash"
+        "name": "deepseek-v4.1-flash",
+        "options": {"reasoningEffort": "high"},
     }
 
 
