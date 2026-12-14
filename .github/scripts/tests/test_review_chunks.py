@@ -163,3 +163,8 @@ def test_merge_keeps_distinct_findings_with_same_title():
     b = "### MAJOR: missing test\n\n**Location:** `b.ts:1`\n\nVerdict: REQUEST_CHANGES\n"
     merged = chunks.merge_reviews([a, b])
     assert merged.count("### MAJOR: missing test") == 2
+
+
+def test_merge_conflicting_verdicts_request_changes_wins():
+    review = "Verdict: REQUEST_CHANGES\n\nVerdict: APPROVE\n"
+    assert chunks.merge_reviews([review]).rstrip().endswith("Verdict: REQUEST_CHANGES")

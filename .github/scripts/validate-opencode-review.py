@@ -307,9 +307,8 @@ def main() -> int:
     )
     check(
         "a bold Verdict line is normalized before the Verdict check",
-        -1
-        < race.find("s/^\\*\\*Verdict: (APPROVE|REQUEST_CHANGES)\\*\\*[[:space:]]*$/Verdict: \\1/")
-        < race.find("grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)'"),
+        all(-1 < s.find("s/^\\*\\*Verdict: (APPROVE|REQUEST_CHANGES)\\*\\*[[:space:]]*$/Verdict: \\1/")
+            < s.find("grep -qE '^Verdict: (APPROVE|REQUEST_CHANGES)'") for s in (race, chunked)),
     )
     check(
         "an attempt without a Verdict line fails",

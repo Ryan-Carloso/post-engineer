@@ -81,7 +81,8 @@ def merge_reviews(reviews: list[str]) -> str:
             if not in_fence:
                 match = VERDICT.match(line)
                 if match:
-                    verdict = match.group(1)
+                    if match.group(1) == "REQUEST_CHANGES" or verdict is None:
+                        verdict = match.group(1)
                     continue
                 if line.strip() == "No material findings.":
                     continue
