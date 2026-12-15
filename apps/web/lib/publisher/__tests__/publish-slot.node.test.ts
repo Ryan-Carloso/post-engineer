@@ -21,6 +21,7 @@ import type { PublisherStore } from '@/lib/publisher/store-types';
 import { loadOutcomes, type AccountOutcome, type PublishSlot } from '@/lib/publisher/types';
 import type { PublishContentResult } from '@/lib/upload/publish-content';
 import { MP4_BYTES, NOW, PERSONA_ID, SLOT_ID, UPLOAD_ID, USER_ID, emptyAccountIds, makeSchedule, makeSlot, makeStore, mediaFile, readyUpload } from './helpers';
+import { dispatchAtOf } from './migration-131-dispatch-at';
 
 function completed(results: Array<Record<string, unknown>>): PublishContentResult {
   return { ok: true, response: { success: results.some((r) => r.success === true), results: results as never } };
@@ -809,7 +810,15 @@ it('exhausted transient retries park the slot for one retry in 24 hours and mail
   const retryAt = new Date(NOW.getTime() + 24 * 60 * 60 * 1000).toISOString();
   expect(store.updates.at(-1)).toMatchObject({ status: 'publishing', publish_not_before: retryAt });
   const outcomes = store.updates.at(-1)!.publish_outcomes as Array<Record<string, unknown>>;
-  expect(outcomes[0]).toMatchObject({ status: 'retrying', retryAt, dayRetryUsed: true });
+  expect(outcomes[0]).toMatchObject({ status: 'retrying', retryAt, nextEventAt: retryAt, dayRetryUsed: true });
+  expect(
+    dispatchAtOf({
+      status: 'publishing',
+      slotAt: new Date(NOW.getTime() + 72 * 60 * 60 * 1000).toISOString(),
+      publishNotBefore: retryAt,
+      outcomes,
+    }),
+  ).toEqual(new Date(retryAt));
   expect(deps.mailFailed).not.toHaveBeenCalled();
   expect(deps.mailRetrying).toHaveBeenCalledWith(
     expect.objectContaining({ userId: USER_ID, slotId: SLOT_ID, retryAt }),

@@ -16,11 +16,14 @@ import {
   nextDelaySeconds,
   outcomeKey,
   priorAttempts,
+  processingOutcome,
   publishOutcome,
+  uploadPendingOutcome,
   upsertOutcome,
   userNotice,
 } from '@/lib/publisher/outcomes';
 import { NOW } from './helpers';
+import { dispatchAtOf } from './migration-131-dispatch-at';
 
 function outcome(overrides = {}) {
   return { ...blankOutcome('youtube', 'yt-1', 'clip.mp4', 1), ...overrides };
@@ -223,6 +226,78 @@ describe('failOutcome', () => {
     const item = outcome({ attempts: 1 });
     failOutcome(item, 'failed token=SECRET123', 'transient', NOW);
     expect(item.error).toBe('failed token=[redacted]');
+  });
+});
+
+describe('nextEventAt stamping for retry waits', () => {
+  it('stamps nextEventAt with the retry time so the dispatch alarm wakes for the retry', () => {
+    const limited = outcome({ attempts: 1 });
+    failOutcome(limited, 'uploadLimitExceeded', 'upload_limit', NOW);
+    expect(limited.retryAt).toBe('2026-11-27T18:00:00.000Z');
+    expect(limited.nextEventAt).toBe('2026-11-27T18:00:00.000Z');
+
+    const transient = outcome({ attempts: 1 });
+    failOutcome(transient, 'upstream 503', 'transient', NOW);
+    expect(transient.nextEventAt).toBe(transient.retryAt);
+
+    const inProgress = outcome({ attempts: 2 });
+    failOutcome(inProgress, 'still publishing', 'publish_in_progress', NOW);
+    expect(inProgress.nextEventAt).toBe('2026-11-27T12:01:00.000Z');
+  });
+
+  it('wakes the dispatch alarm at the upload-limit retry, before a future slot time', () => {
+    const item = outcome({ attempts: 1 });
+    failOutcome(item, 'uploadLimitExceeded', 'upload_limit', NOW);
+    const at = dispatchAtOf({
+      status: 'publishing',
+      slotAt: '2026-11-28T12:00:00.000Z',
+      publishNotBefore: item.retryAt,
+      outcomes: [item],
+    });
+    expect(at).toEqual(new Date('2026-11-27T18:00:00.000Z'));
+  });
+
+  it('stamps nextEventAt for processing, upload-pending and continue waits', () => {
+    const processing = outcome({ attempts: 2 });
+    processingOutcome(processing, { id: 'container-1', checks: 1, firstCheckAt: NOW.toISOString() }, NOW);
+    expect(processing.retryAt).not.toBeNull();
+    expect(processing.nextEventAt).toBe(processing.retryAt);
+
+    const pending = outcome({ attempts: 2 });
+    uploadPendingOutcome(
+      pending,
+      { kind: 'youtube', v: 1, restarts: 0, sessionUri: 'https://upload.example/session', offset: 0, total: 10 },
+      NOW,
+    );
+    expect(pending.nextEventAt).toBe('2026-11-27T12:00:05.000Z');
+    expect(pending.nextEventAt).toBe(pending.retryAt);
+
+    const continued = outcome({ attempts: 2 });
+    continueOutcome(continued, NOW);
+    expect(continued.nextEventAt).toBe(NOW.toISOString());
+  });
+
+  it('clears a stale nextEventAt when the outcome turns terminal', () => {
+    const failed = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    failOutcome(failed, 'token revoked', 'token_expired', NOW);
+    expect(failed).not.toHaveProperty('nextEventAt');
+
+    const unknown = outcome({ attempts: 1, inProgressWaitSeconds: 1860, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    failOutcome(unknown, 'still publishing', 'publish_in_progress', NOW);
+    expect(unknown.code).toBe('publish_unknown');
+    expect(unknown).not.toHaveProperty('nextEventAt');
+
+    const exhausted = outcome({ attempts: 3, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    exhaustOutcome(exhausted);
+    expect(exhausted).not.toHaveProperty('nextEventAt');
+
+    const published = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    publishOutcome(published, { videoUrl: 'https://youtube.example/watch?v=1' });
+    expect(published).not.toHaveProperty('nextEventAt');
+
+    const pending = outcome({ attempts: 1, nextEventAt: '2026-11-27T18:00:00.000Z' });
+    failPendingOutcomes([pending], 'hops spent');
+    expect(pending).not.toHaveProperty('nextEventAt');
   });
 });
 

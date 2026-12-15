@@ -90,6 +90,7 @@ function failureNotice(provider: string, code: string, stored: string, exhausted
 
 function presentedRequiresUser(code: string, stored: unknown): boolean {
   if (code === 'content_rejected') return true;
+  if (code === 'access_lapsed_removed' || code === 'access_lapsed_kept') return true;
   return stored === true && isUserActionCode(code);
 }
 
@@ -178,6 +179,9 @@ export function presentPublishRow(row: Record<string, unknown>): Record<string, 
 }
 
 export const USER_NOTICE_OUTCOME_FILTER = JSON.stringify([{ requiresUser: true }]);
+
+export const PUBLISHING_OUTCOME_OR_FILTER =
+  `publish_outcomes.cs.${USER_NOTICE_OUTCOME_FILTER},publish_outcomes.cs.[{"code":"upload_limit"}]`;
 
 function slotAtOf(row: Record<string, unknown>): string {
   return textOf(row.slot_at);

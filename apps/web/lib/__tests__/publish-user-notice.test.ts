@@ -4,6 +4,7 @@ import {
   noticesFromOutcomes,
   presentPublishRow,
   providerLabel,
+  PUBLISHING_OUTCOME_OR_FILTER,
   USER_NOTICE_OUTCOME_FILTER,
 } from '../publish-user-notice';
 
@@ -191,8 +192,10 @@ describe('noticesFromOutcomes', () => {
     const base = { provider: 'youtube', accountId: 'c1', status: 'failed', code: 'access_lapsed', requiresUser: true, notice: 'stored' };
     const removed = noticesFromOutcomes([{ ...base, native: { status: 'cancelled' } }]);
     expect(removed.providerFailures[0]?.code).toBe('access_lapsed_removed');
+    expect(removed.providerFailures[0]?.requiresUser).toBe(true);
     const kept = noticesFromOutcomes([{ ...base, native: { status: 'out_of_sync' } }]);
     expect(kept.providerFailures[0]?.code).toBe('access_lapsed_kept');
+    expect(kept.providerFailures[0]?.requiresUser).toBe(true);
   });
 
   it('lists a spent retry without the user-action sentence', () => {
@@ -238,6 +241,12 @@ describe('mergeBySlotAt', () => {
 describe('USER_NOTICE_OUTCOME_FILTER', () => {
   it('is a JSON array so postgrest sends a jsonb containment, not a {} array literal', () => {
     expect(USER_NOTICE_OUTCOME_FILTER).toBe('[{"requiresUser":true}]');
+  });
+
+  it('keeps an upload limit visible beside the user notices, retrying or exhausted', () => {
+    expect(PUBLISHING_OUTCOME_OR_FILTER).toBe(
+      'publish_outcomes.cs.[{"requiresUser":true}],publish_outcomes.cs.[{"code":"upload_limit"}]',
+    );
   });
 });
 

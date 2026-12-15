@@ -2,6 +2,7 @@ import { runAfterResponse } from '@/lib/after-response';
 import { logger } from '@/lib/logger';
 import { MAX_PUBLISH_ATTEMPTS, SLOT_PUBLISHING } from '@/lib/publisher/constants';
 import { publishFailedProperties } from '@/lib/publisher/events';
+import { stampRetryEvent } from '@/lib/publisher/outcomes';
 import { failedOutcomes, type PublishSlotDeps } from '@/lib/publisher/publish-slot';
 import { scrubErrorText } from '@/lib/publisher/scrub-error';
 import type { AccountPublishResult } from '@/lib/publisher/publish-accounts';
@@ -26,6 +27,7 @@ export async function scheduleDayRetry(
     outcome.code = 'transient';
     outcome.attempts = MAX_PUBLISH_ATTEMPTS - 1;
     outcome.retryAt = retryAt;
+    stampRetryEvent(outcome, retryAt);
     outcome.dayRetryUsed = true;
     outcome.notice = null;
   }
