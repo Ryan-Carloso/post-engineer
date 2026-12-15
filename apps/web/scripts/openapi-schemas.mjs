@@ -310,7 +310,7 @@ export const operationSchemas = {
     }),
   },
   'GET /api/schedule/status': {
-    query: [{ name: 'limit', required: false }, { name: 'from', required: false }, { name: 'to', required: false }],
+    query: [{ name: 'limit', required: false }, { name: 'from', required: false }, { name: 'to', required: false }, { name: 'personaId', required: false }],
     response: success({
       upcoming: { type: 'array', items: anyObject },
       recent: { type: 'array', items: anyObject },

@@ -403,6 +403,27 @@ describe('insights postId reaches the metrics API, so the cap cannot hide the po
     expect(result.isError).toBeFalsy();
     expect(request.mock.calls.map(([path]) => String(path))).toContain(`/api/metrics?window=28d&post=${POST}`);
   });
+
+  it('post_metrics matches the lowercase rows when the postId is uppercase', async () => {
+    const post = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const request = vi.fn().mockResolvedValue({ ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: post }] });
+    const result = await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: post.toUpperCase() });
+    expect(result.isError).toBeFalsy();
+    const parsed = JSON.parse(textOf(result));
+    expect(parsed.rows.map((row: { postId: string }) => row.postId)).toEqual([post]);
+    expect(parsed.rowsTotal).toBe(1);
+  });
+
+  it('retention_curve finds the youtube row when the postId is uppercase', async () => {
+    const post = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const request = vi.fn(async (path: string) =>
+      String(path).startsWith('/api/metrics/retention-curve')
+        ? RETENTION_RESPONSE
+        : { ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: post }], live: [] },
+    );
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { postId: post.toUpperCase() });
+    expect(result.isError).toBeFalsy();
+  });
 });
 
 describe('posts (action: list) names the persona and filters by it', () => {

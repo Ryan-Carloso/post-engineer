@@ -184,7 +184,7 @@ export async function handleGetPostMetrics(
   const query = await resolveMetricsQuery(client, GetPostMetricsSchema, args, 'getting post metrics');
   if (query.kind === 'response') return query.response;
   return handleLibraryCall(
-    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId, args.limit),
+    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId?.toLowerCase(), args.limit),
     'getting post metrics',
   );
 }
@@ -195,12 +195,13 @@ export async function handleGetYouTubeRetentionCurve(
 ): Promise<McpToolResponse> {
   return handleLibraryCall(async () => {
     let { account, video } = args;
-    if (args.postId !== undefined && (account === undefined || video === undefined)) {
-      const metrics = await getPostMetrics(client, { window: '28d', postId: args.postId });
-      const row = metrics.rows.find((entry) => entry.postId === args.postId && entry.provider === 'youtube');
+    const postId = args.postId?.toLowerCase();
+    if (postId !== undefined && (account === undefined || video === undefined)) {
+      const metrics = await getPostMetrics(client, { window: '28d', postId });
+      const row = metrics.rows.find((entry) => entry.postId === postId && entry.provider === 'youtube');
       if (row === undefined) {
         throw new Error(
-          `no YouTube metrics row for postId "${args.postId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
+          `no YouTube metrics row for postId "${postId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
         );
       }
       account = account ?? row.accountId;

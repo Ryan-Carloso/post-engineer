@@ -3346,6 +3346,14 @@
             "schema": {
               "type": "string"
             }
+          },
+          {
+            "name": "personaId",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }
