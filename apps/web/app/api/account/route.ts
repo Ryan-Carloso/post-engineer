@@ -241,5 +241,8 @@ async function deleteHandler(request: Request): Promise<NextResponse> {
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/account', getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/account', getHandler, {
+  reportSuccess: false,
+  getUserId: resolveReportingUserId,
+});
 export const DELETE = withApiErrorReporting('DELETE /api/account', deleteHandler, { getUserId: resolveReportingUserId });

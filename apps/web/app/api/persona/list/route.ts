@@ -103,4 +103,7 @@ async function signedPhotoUrl(
   }
 }
 
-export const GET = withApiErrorReporting('GET /api/persona/list', getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting('GET /api/persona/list', getHandler, {
+  reportSuccess: false,
+  getUserId: resolveReportingUserId,
+});
