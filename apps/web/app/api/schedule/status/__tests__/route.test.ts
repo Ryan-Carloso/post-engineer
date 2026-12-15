@@ -876,6 +876,19 @@ describe('GET personaId filter', () => {
     expect(body).toMatchObject({ upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
   });
 
+  it('matches an uppercase personaId against the lowercase ids Postgres returns', async () => {
+    const lower = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const client = mockScopedPostsClient([{ id: 's1', persona_id: lower }], [], [], [], undefined, awaiting, 2);
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${lower.toUpperCase()}`));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.awaitingCount).toBe(2);
+    expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
+  });
+
   it('rejects a personaId that is not a UUID', async () => {
     mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
     const response = await GET(new Request('https://example.com/api/schedule/status?personaId=ana'));

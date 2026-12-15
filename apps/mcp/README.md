@@ -210,7 +210,7 @@ The first 30 accounts are admitted automatically when they sign up, so an accoun
 A persona can hold one **bible**: who the persona is, so every agent writes in the same voice. It is `{ "version": 1, "summary", "backstory", "audience", "tone", "notes", "values", "catchphrases", "avoid", "pillars", "exampleHooks" }`. Every field except `version` is optional; the five text fields take at most 2000 characters each and the five lists take 1 to 20 single-line items of at most 200 characters. The whole bible is at most 16384 bytes and an unknown key is rejected.
 
 1. `persona_bible` `get` before you write a script, caption or prompt for the persona. It returns `{ bible, bibleUpdatedAt }`; `bible` is `null` when nobody wrote one yet.
-2. `persona_bible` `set` with `bible` **replaces** the whole bible. Read it first, change only what the user asked for and send every field you want to keep. `null` (or a bible with only `version`) clears it.
+2. `persona_bible_write` `set` with `bible` **replaces** the whole bible. Read it first, change only what the user asked for and send every field you want to keep. `null` (or a bible with only `version`) clears it.
 
 A person edits the same bible, so an agent never drops a field it did not mean to change.
 
@@ -219,8 +219,8 @@ A person edits the same bible, so an agent never drops a field it did not mean t
 Every agent that writes for a persona (and the person, in the web app) shares one memory per persona. A memory is one fact: `{ id, kind, content, source, pinned, createdAt, updatedAt }`, where `kind` is `learning` (what the results taught), `decision` (a choice the user made) or `note`, `content` is at most 1000 characters and `source` says who wrote it (for example `claude-code` or `sonnet-bot`; `agent` by default). A persona keeps at most 200 memories.
 
 1. `persona_memory` `context` before you write a script, caption or prompt. It returns the persona name, its bible, the 30 newest memories (pinned first) and the 10 most recent posts with their views, likes and comments, so you follow what worked and do not repeat a topic. The posts and metrics are read live; nobody has to copy them into memory.
-2. After a run, `persona_memory` `add` one memory per new thing you learned or the user decided. `list` first so you do not add a duplicate, and `update` the old memory instead.
-3. `pinned: true` keeps a memory at the top of every context. `delete` removes stale ones.
+2. After a run, `persona_memory_write` `add` one memory per new thing you learned or the user decided. `persona_memory` `list` first so you do not add a duplicate, and `persona_memory_write` `update` the old memory instead.
+3. `pinned: true` keeps a memory at the top of every context. `persona_memory_write` `delete` removes stale ones.
 
 The voice itself (tone, values, what to avoid) belongs in `persona_bible`, not in memory.
 

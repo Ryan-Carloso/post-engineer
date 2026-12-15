@@ -93,10 +93,10 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
     ok: true,
     query: {
       window,
-      personaId: typeof persona === 'string' ? persona : null,
+      personaId: typeof persona === 'string' && persona !== METRICS_NONE ? persona.toLowerCase() : persona,
       accountId: typeof account === 'string' ? account : null,
       provider: typeof provider === 'string' && isSocialProvider(provider) ? provider : null,
-      postId: typeof post === 'string' ? post : null,
+      postId: typeof post === 'string' ? post.toLowerCase() : null,
     },
   };
 }

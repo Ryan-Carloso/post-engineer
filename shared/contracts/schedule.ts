@@ -108,7 +108,7 @@ export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResul
   if (!PERSONA_UUID.test(personaId)) {
     return { kind: 'error', message: 'personaId must be a UUID.' };
   }
-  return { kind: 'persona', personaId };
+  return { kind: 'persona', personaId: personaId.toLowerCase() };
 }
 
 export const RANGE_MAX_SPAN_DAYS = 62;

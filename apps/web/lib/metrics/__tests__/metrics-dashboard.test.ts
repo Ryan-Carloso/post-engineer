@@ -190,6 +190,21 @@ describe('parseMetricsQuery / metricsSearchParams', () => {
       .toEqual({ ok: false, error: 'post must be a uuid.' });
   });
 
+  it('lowercases uuid filters, so JS comparisons match the lowercase ids Postgres returns', () => {
+    const parsed = parseMetricsQuery(new URLSearchParams({
+      window: '3d',
+      post: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'.toUpperCase(),
+      persona: 'ffffffff-1111-4222-8333-444444444444'.toUpperCase(),
+    }));
+    expect(parsed).toMatchObject({
+      ok: true,
+      query: {
+        postId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        personaId: 'ffffffff-1111-4222-8333-444444444444',
+      },
+    });
+  });
+
   it('rejects the removed angle filter as an unknown parameter', () => {
     expect(parseMetricsQuery(new URLSearchParams({ window: '3d', angle: 'myth' })).ok).toBe(false);
   });
