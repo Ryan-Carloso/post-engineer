@@ -51,6 +51,9 @@ describe('Your prompts on the hub', () => {
       cy.get('[data-testid="user-prompt-kind"]').click();
     });
     cy.contains('[role="option"]', 'Script').click();
+    cy.get('[data-testid="user-prompt-kind"]').should('contain', 'Script');
+    cy.get('[data-testid="user-prompt-kind"]').click();
+    cy.get('[role="listbox"]:visible').should('not.exist');
     cy.get('[data-testid="user-prompt-form"]').within(() => {
       cy.contains('button', 'Save').click();
     });
