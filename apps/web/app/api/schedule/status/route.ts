@@ -10,6 +10,7 @@ import { resolveSlotMediaBatch } from '@/lib/post-detail-media';
 import { withApiErrorReporting, resolveReportingUserId } from '@/lib/api-error-reporting';
 import {
   parseStatusLimit,
+  parseStatusPersonaId,
   parseStatusRange,
   RANGE_MAX_SLOTS,
   RANGE_STATUSES,
@@ -65,10 +66,45 @@ async function withMedia(
   });
 }
 
+type StatusAuth = NonNullable<Awaited<ReturnType<typeof requireSupabaseSession>>['auth']>;
+
+type VisibleSchedules = { kind: 'all' } | { kind: 'only'; scheduleIds: string[] } | { kind: 'error' };
+
+async function visibleSchedules(
+  supabase: SupabaseClient,
+  auth: StatusAuth,
+  userId: string,
+  personaId: string | null,
+): Promise<VisibleSchedules> {
+  if (!isScopedApiKey(auth) && personaId === null) return { kind: 'all' };
+  const { data, error } = await supabase
+    .from('schedules')
+    .select('id, persona_id')
+    .eq('user_id', userId);
+  if (error) {
+    logger.error('[api/schedule/status] scope lookup failed', error);
+    return { kind: 'error' };
+  }
+  const allowed = isScopedApiKey(auth) ? (auth.personaIds ?? []) : null;
+  const scheduleIds = (data ?? [])
+    .filter(
+      (row: { persona_id: string | null }) =>
+        (allowed === null || row.persona_id === null || allowed.includes(row.persona_id)) &&
+        (personaId === null || row.persona_id === personaId),
+    )
+    .map((row: { id: string }) => row.id);
+  return { kind: 'only', scheduleIds };
+}
+
 async function getHandler(request: Request): Promise<NextResponse> {
-  const range = parseStatusRange(new URL(request.url).searchParams);
+  const params = new URL(request.url).searchParams;
+  const range = parseStatusRange(params);
   if (range.kind === 'error') {
     return NextResponse.json({ success: false, error: range.message }, { status: 400 });
+  }
+  const persona = parseStatusPersonaId(params);
+  if (persona.kind === 'error') {
+    return NextResponse.json({ success: false, error: persona.message }, { status: 400 });
   }
   const { auth, error: authError } = await requireSupabaseSession(request);
   if (authError || !auth) return authError;
@@ -80,31 +116,23 @@ async function getHandler(request: Request): Promise<NextResponse> {
       : await createSupabaseServerClient();
   const userId = auth.userId;
 
-  let scheduleIds: string[] | null = null;
-  if (isScopedApiKey(auth)) {
-    const { data, error } = await supabase
-      .from('schedules')
-      .select('id, persona_id')
-      .eq('user_id', userId);
-    if (error) {
-      logger.error('[api/schedule/status] scope lookup failed', error);
-      return NextResponse.json(
-        { success: false, error: 'Failed to load schedule status.' },
-        { status: 500 },
-      );
-    }
-    const allowed = auth.personaIds ?? [];
-    scheduleIds = (data ?? [])
-      .filter(
-        (row: { persona_id: string | null }) =>
-          row.persona_id === null || allowed.includes(row.persona_id),
-      )
-      .map((row: { id: string }) => row.id);
-    if (scheduleIds.length === 0) {
-      return range.kind === 'range'
-        ? NextResponse.json({ success: true, slots: [], truncated: false })
-        : NextResponse.json({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
-    }
+  const visible = await visibleSchedules(
+    supabase,
+    auth,
+    userId,
+    persona.kind === 'persona' ? persona.personaId : null,
+  );
+  if (visible.kind === 'error') {
+    return NextResponse.json(
+      { success: false, error: 'Failed to load schedule status.' },
+      { status: 500 },
+    );
+  }
+  const scheduleIds = visible.kind === 'only' ? visible.scheduleIds : null;
+  if (scheduleIds !== null && scheduleIds.length === 0) {
+    return range.kind === 'range'
+      ? NextResponse.json({ success: true, slots: [], truncated: false })
+      : NextResponse.json({ success: true, upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
   }
 
   if (range.kind === 'range') {

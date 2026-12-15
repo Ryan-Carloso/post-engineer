@@ -95,6 +95,22 @@ export function parseStatusLimit(value: string | null): number {
   return Math.min(parsed, STATUS_LIMIT_MAX);
 }
 
+type PersonaParseResult =
+  | { kind: 'none' }
+  | { kind: 'persona'; personaId: string }
+  | { kind: 'error'; message: string };
+
+const PERSONA_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function parseStatusPersonaId(params: URLSearchParams): PersonaParseResult {
+  const personaId = params.get('personaId');
+  if (personaId === null) return { kind: 'none' };
+  if (!PERSONA_UUID.test(personaId)) {
+    return { kind: 'error', message: 'personaId must be a UUID.' };
+  }
+  return { kind: 'persona', personaId };
+}
+
 export const RANGE_MAX_SPAN_DAYS = 62;
 export const RANGE_MAX_SLOTS = 1000;
 export const RANGE_STATUSES = SLOT_STATUSES;

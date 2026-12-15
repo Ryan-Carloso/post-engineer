@@ -88,9 +88,10 @@ export async function getYouTubeRetentionCurve(
 
 export async function listPostsInRange(
   client: PostEngineerClient,
-  range: { from: string; to: string },
+  range: { from: string; to: string; personaId?: string },
 ): Promise<ResponseOf<typeof listPostsInRangeContract>> {
   const params = new URLSearchParams({ from: range.from, to: range.to });
+  if (range.personaId !== undefined) params.set('personaId', range.personaId);
   const raw = await client.request(
     `/api/schedule/status?${params.toString()}`,
     { method: 'GET', headers: client.getHeaders() },

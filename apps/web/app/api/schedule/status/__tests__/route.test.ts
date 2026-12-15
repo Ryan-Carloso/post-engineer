@@ -819,6 +819,70 @@ describe('GET query contracts', () => {
   });
 });
 
+describe('GET personaId filter', () => {
+  const PERSONA_ID = '11111111-2222-4333-8444-555555555555';
+  const awaiting = [
+    { id: 'aw-1', slot_at: '2026-09-25T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
+    { id: 'aw-2', slot_at: '2026-09-26T10:00:00Z', status: 'awaiting_approval', title: 'Held', schedule_id: 's1', error: null, published_at: null },
+  ];
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv('NEXT_PUBLIC_APP_URL', 'https://example.com');
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it('restricts rows and the uncapped counts to that persona schedules', async () => {
+    const client = mockScopedPostsClient(
+      [
+        { id: 's1', persona_id: PERSONA_ID },
+        { id: 's2', persona_id: '22222222-3333-4444-8555-666666666666' },
+        { id: 's3', persona_id: null },
+      ],
+      [],
+      [],
+      [],
+      undefined,
+      awaiting,
+      2,
+    );
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await GET(new Request(`https://example.com/api/schedule/status?limit=1&personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.upcoming).toHaveLength(1);
+    expect(body.awaitingCount).toBe(2);
+    expect(body.hasAnyPost).toBe(true);
+    expect(client.postsChain.in).toHaveBeenCalledWith('schedule_id', ['s1']);
+    expect(client.postsChain.in).not.toHaveBeenCalledWith('schedule_id', expect.arrayContaining(['s2']));
+  });
+
+  it('returns empty counts when a scoped key asks for a persona outside its scope', async () => {
+    const client = mockScopedPostsClient([{ id: 's1', persona_id: PERSONA_ID }], [], [], [], undefined, awaiting, 2);
+    mockAuthSession(
+      { userId: USER_ID, accessToken: 'pe_live_scoped', isApiKey: true, keyId: 'key-1', personaIds: ['33333333-4444-4555-8666-777777777777'] },
+      null,
+    );
+    vi.mocked(createSupabaseServiceClient).mockReturnValue(client as never);
+
+    const response = await GET(new Request(`https://example.com/api/schedule/status?personaId=${PERSONA_ID}`));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({ upcoming: [], recent: [], hasAnyPost: false, awaitingCount: 0 });
+  });
+
+  it('rejects a personaId that is not a UUID', async () => {
+    mockAuthSession({ userId: USER_ID, accessToken: 'pe_test_key', isApiKey: true }, null);
+    const response = await GET(new Request('https://example.com/api/schedule/status?personaId=ana'));
+    expect(response.status).toBe(400);
+  });
+});
+
 function mockFailingPostsClient(options: {
   upcoming?: unknown[];
   upcomingError?: unknown;

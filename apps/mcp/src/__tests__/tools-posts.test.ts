@@ -424,13 +424,13 @@ describe('posts (action: list) names the persona and filters by it', () => {
 
   function listClient(): PostEngineerClient {
     return {
-      listPosts: vi.fn().mockResolvedValue({
+      listPosts: vi.fn(async (_limit: number, personaId?: string) => ({
         success: true,
-        upcoming: [row('slot-1', 'sch-1', 'awaiting_approval')],
-        recent: [row('slot-2', 'sch-2')],
-        hasAnyPost: true,
-        awaitingCount: 1,
-      }),
+        upcoming: personaId === undefined || personaId === 'per-1' ? [row('slot-1', 'sch-1', 'awaiting_approval')] : [],
+        recent: personaId === undefined || personaId === 'per-2' ? [row('slot-2', 'sch-2')] : [],
+        hasAnyPost: personaId !== 'per-3',
+        awaitingCount: personaId === undefined || personaId === 'per-1' ? 1 : 0,
+      })),
       listSchedules: vi.fn().mockResolvedValue({
         success: true,
         schedules: [
@@ -485,11 +485,55 @@ describe('posts (action: list) names the persona and filters by it', () => {
     expect(listed).toMatchObject({ upcomingTotal: 1, recentTotal: 0, rowsTotal: 1 });
   });
 
+  it('sends the persona to the API and keeps its uncapped counts, so the page cap cannot shrink them', async () => {
+    const client = listClient();
+    const listPosts = vi.fn().mockResolvedValue({
+      success: true,
+      upcoming: [row('slot-1', 'sch-1', 'awaiting_approval')],
+      recent: [],
+      hasAnyPost: true,
+      awaitingCount: 7,
+    });
+    (client as unknown as { listPosts: unknown }).listPosts = listPosts;
+    const listed = JSON.parse(textOf(await handleListPosts(client, { action: 'list', persona: 'Ana' })));
+    expect(listPosts).toHaveBeenCalledWith(20, 'per-1');
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', awaitingCount: 7, hasAnyPost: true });
+  });
+
   it('fails with the names it knows when the persona does not exist', async () => {
     const result = await handleListPosts(listClient(), { action: 'list', persona: 'Zoe' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('unknown persona "Zoe"');
     expect(textOf(result)).toContain('Ana, Bia, Cleo');
+  });
+});
+
+describe('insights account filter resolves the record id to the id metrics store', () => {
+  const accountClient = (request: ReturnType<typeof vi.fn>) =>
+    ({
+      request,
+      getHeaders: vi.fn().mockReturnValue(HEADERS),
+      listSocialAccounts: vi.fn().mockResolvedValue({
+        authenticated: true,
+        accounts: [
+          { provider: 'youtube', recordId: 'rec-1', accountId: 'rec-1', channelId: 'UC-1', channelName: 'Chan' },
+        ],
+      }),
+    }) as unknown as PostEngineerClient;
+
+  it('post_metrics sends the channel id when given the accountId from accounts (action: list)', async () => {
+    const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
+    const result = await handleGetPostMetrics(accountClient(request), { window: '3d', account: 'rec-1' });
+    expect(result.isError).toBeFalsy();
+    expect(request.mock.calls.map((call) => String(call[0]))).toContain('/api/metrics?window=3d&account=UC-1');
+  });
+
+  it('fails instead of silently returning empty metrics for an unknown account', async () => {
+    const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
+    const result = await handleGetPostMetrics(accountClient(request), { window: '3d', account: 'rec-unknown' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('No account matches "rec-unknown"');
+    expect(request).not.toHaveBeenCalled();
   });
 });
 

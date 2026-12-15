@@ -13,7 +13,7 @@ import {
   METRICS_WINDOWS,
   YOUTUBE_VIDEO_ID,
 } from './limits.js';
-import { resolvePersonaRef } from './refs.js';
+import { resolveAccountRef, resolvePersonaRef } from './refs.js';
 import { presentPostList, presentPostRange } from './response-shape.js';
 import { presentSlotDetail } from './slot-detail-present.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
@@ -51,7 +51,7 @@ export const GetPostMetricsShape = {
   persona: personaRef,
   account: metricsFilter
     .optional()
-    .describe('Optional publishing account id filter (the account ids from accounts (action: list)).'),
+    .describe('Optional publishing account filter: an account name or id from accounts (action: list).'),
   provider: z.enum(METRICS_PROVIDERS).optional().describe('Optional network filter.'),
   limit: z
     .number()
@@ -120,7 +120,13 @@ async function resolveMetricsQuery<TSchema extends z.ZodType>(client: PostEngine
     if (outcome.kind === 'response') return outcome;
     persona = outcome.value.id;
   }
-  const parsed = schema.safeParse({ ...args, persona });
+  let account: string | undefined = args.account;
+  if (account !== undefined) {
+    const outcome = await resolveAccountRef(client, account, args.provider);
+    if (outcome.kind === 'response') return outcome;
+    account = outcome.value.id;
+  }
+  const parsed = schema.safeParse({ ...args, persona, account });
   if (!parsed.success) {
     const problems = parsed.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(input)'}: ${issue.message}`).join('; ');
     return { kind: 'response', response: { content: [{ type: 'text', text: `Error ${verb}: ${problems}` }], isError: true } };
@@ -237,34 +243,34 @@ function rowsOf(listing: Record<string, unknown>): PostRow[] {
   }
   return rows;
 }
-function keepOnlyPersona(
-  listing: Record<string, unknown>,
+function resolveWantedPersona(
   wanted: string,
   personas: ReadonlyMap<string, string>,
-): Record<string, unknown> {
+): { personaId: string; persona: string } {
   const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
   if (match === undefined) {
     throw new Error(
       `unknown persona "${wanted}". personas (action: list) shows them: ${[...personas].map(([, name]) => name).join(', ') || 'none yet'}.`,
     );
   }
-  const [personaId, persona] = match;
+  return { personaId: match[0], persona: match[1] };
+}
+
+function labelPersonaListing(
+  listing: Record<string, unknown>,
+  personaId: string,
+  persona: string,
+): Record<string, unknown> {
   let kept = 0;
   for (const key of ['upcoming', 'recent', 'posts'] as const) {
     const value = listing[key];
     if (!Array.isArray(value)) continue;
-    const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);
-    kept += filtered.length;
-    listing[key] = filtered;
-    if (key !== 'posts') listing[`${key}Total`] = filtered.length;
+    kept += value.length;
+    if (key !== 'posts') listing[`${key}Total`] = value.length;
   }
   listing.persona = persona;
   listing.personaId = personaId;
   listing.rowsTotal = kept;
-  if ('awaitingCount' in listing) {
-    listing.awaitingCount = rowsOf(listing).filter((row) => row.status === 'awaiting_approval').length;
-  }
-  if ('hasAnyPost' in listing) listing.hasAnyPost = kept > 0;
   return listing;
 }
 
@@ -276,15 +282,16 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
   }
   const { from, to, limit, persona: wanted } = parsed.data;
   return handleLibraryCall(async () => {
+    const { owners, personas } = await scheduleOwners(client);
+    const resolved = wanted === undefined ? undefined : resolveWantedPersona(wanted, personas);
     const raw = from !== undefined && to !== undefined
-      ? await listPostsInRange(client, { from, to }).then(presentPostRange)
-      : await client.listPosts(limit).then(presentPostList);
+      ? await listPostsInRange(client, { from, to, personaId: resolved?.personaId }).then(presentPostRange)
+      : await client.listPosts(limit, resolved?.personaId).then(presentPostList);
     const listing = raw as unknown as Record<string, unknown>;
     for (const key of ['upcoming', 'recent'] as const) {
       const value = listing[key];
       if (Array.isArray(value)) listing[`${key}Total`] = value.length;
     }
-    const { owners, personas } = await scheduleOwners(client);
     const rows = rowsOf(listing);
     for (const row of rows) {
       const owner = owners.get(String(row.scheduleId));
@@ -292,8 +299,8 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
       if (owner.personaId !== undefined) row.personaId = owner.personaId;
       if (owner.persona !== undefined) row.persona = owner.persona;
     }
-    if (wanted === undefined) return listing;
-    return keepOnlyPersona(listing, wanted, personas);
+    if (resolved === undefined) return listing;
+    return labelPersonaListing(listing, resolved.personaId, resolved.persona);
   }, 'listing posts');
 }
 

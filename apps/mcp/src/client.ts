@@ -205,9 +205,11 @@ export class PostEngineerClient {
     return parseContractResponse(listSchedulesContract, raw);
   }
 
-  async listPosts(limit = 20): Promise<ResponseOf<typeof listPostsContract>> {
+  async listPosts(limit = 20, personaId?: string): Promise<ResponseOf<typeof listPostsContract>> {
+    const params = new URLSearchParams({ limit: String(limit) });
+    if (personaId !== undefined) params.set('personaId', personaId);
     const raw = await this.request(
-      `/api/schedule/status?limit=${encodeURIComponent(String(limit))}`,
+      `/api/schedule/status?${params.toString()}`,
       { method: 'GET', headers: this.getHeaders() },
       'list posts'
     );
