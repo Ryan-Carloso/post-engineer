@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createSupabaseClient } from '@/lib/supabase/client';
+import { postDetailPollInterval, scheduleStatusPollInterval } from '@/lib/polling';
 import { useUploadStore } from '@/lib/store';
 import { mapSchedule, type ScheduleConfig, type ScheduleRow } from '@/lib/schedule-row';
 import { fetchScheduleStatus, type ScheduledSlot } from '@/lib/schedule-status';
@@ -291,7 +292,7 @@ export function useScheduleStatusQuery(limit?: number) {
   return useQuery<{ upcoming: ScheduledSlot[]; recent: ScheduledSlot[]; hasAnyPost: boolean; awaitingCount?: number }>({
     queryKey: ['schedule-status', limit ?? 'default'],
     queryFn: () => fetchScheduleStatus(limit),
-    refetchInterval: 60_000,
+    refetchInterval: (query) => scheduleStatusPollInterval(query.state.data),
   });
 }
 
@@ -426,7 +427,7 @@ export function usePostDetailQuery(id: string) {
     queryFn: () => fetchPostDetail(id),
     enabled: id !== '',
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    refetchInterval: (query) => postDetailPollInterval(query.state.data),
   });
 }
 

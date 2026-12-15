@@ -139,4 +139,25 @@ describe('signMediaReadUrl', () => {
     await expect(signMediaReadUrl('personas', 'u/p/photo.png', 60, legacy({ signed: null }).client)).rejects.toThrow('gone');
     await expect(signMediaReadUrl('personas', 'u/p/photo.png', 60, legacy({ signed: '' }).client)).rejects.toThrow('no url');
   });
+
+  it('reuses a signed URL for the same client and path until near expiry', async () => {
+    vi.useFakeTimers();
+    try {
+      const held = legacy({ signed: 'https://legacy.test/cached-photo' });
+      const path = 'scheduled-media/u/cached.jpg';
+      await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/cached-photo');
+      await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/cached-photo');
+      expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(1);
+
+      vi.advanceTimersByTime(55 * 60_000 + 1);
+      held.bucket.createSignedUrl.mockResolvedValueOnce({
+        data: { signedUrl: 'https://legacy.test/cached-photo-2' },
+        error: null,
+      });
+      await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/cached-photo-2');
+      expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

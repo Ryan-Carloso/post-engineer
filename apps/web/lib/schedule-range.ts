@@ -1,6 +1,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { HttpStatusError } from '@/lib/errors';
 import { fetchScheduleStatus, mapSlot, type ScheduledSlot, type SlotRow } from '@/lib/api';
+import { scheduleRangePollInterval } from '@/lib/polling';
 
 export const RANGE_MAX_SLOTS = 1000;
 
@@ -30,7 +31,8 @@ export function scheduleRangeQueryOptions(monthKey: string, from: string, to: st
     queryKey: ['schedule-range', monthKey, from, to] as const,
     queryFn: () => fetchScheduleRange(from, to),
     staleTime: 30_000,
-    refetchInterval: 60_000,
+    refetchInterval: (query: { state: { data: ScheduleRange | undefined } }) =>
+      scheduleRangePollInterval(query.state.data),
     placeholderData: keepPreviousData,
   };
 }

@@ -532,12 +532,17 @@ describe('api', () => {
     expect(idleResult.current.fetchStatus).toBe('idle');
   });
 
-  it('usePostDetailQuery refetches the post every 60s', async () => {
+  it('usePostDetailQuery idles at 10 minutes for a finished post', async () => {
     vi.useFakeTimers();
     try {
       vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
         if (String(input) === '/api/posts/slot-1') {
-          return jsonResponse({ success: true, slot: { id: 'slot-1' }, schedule: { id: 's1' }, persona: null });
+          return jsonResponse({
+            success: true,
+            slot: { id: 'slot-1', status: 'published', slot_at: '2030-06-01T12:00:00.000Z' },
+            schedule: { id: 's1' },
+            persona: null,
+          });
         }
         return jsonResponse({});
       });
@@ -555,7 +560,7 @@ describe('api', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(59_999);
+        await vi.advanceTimersByTimeAsync(599_999);
       });
       expect(fetch).toHaveBeenCalledTimes(1);
 
@@ -564,6 +569,42 @@ describe('api', () => {
       });
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(fetch).toHaveBeenLastCalledWith('/api/posts/slot-1', expect.anything());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('usePostDetailQuery polls actively while the post is publishing', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
+        if (String(input) === '/api/posts/slot-1') {
+          return jsonResponse({
+            success: true,
+            slot: { id: 'slot-1', status: 'publishing', slot_at: '2030-06-01T12:00:00.000Z' },
+            schedule: { id: 's1' },
+            persona: null,
+          });
+        }
+        return jsonResponse({});
+      });
+      const { usePostDetailQuery } = await import('@/lib/api');
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+
+      const { result } = renderHook(() => usePostDetailQuery('slot-1'), { wrapper });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.isSuccess).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(15_000);
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
     } finally {
       vi.useRealTimers();
     }

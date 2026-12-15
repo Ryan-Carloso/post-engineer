@@ -1,0 +1,48 @@
+const CACHE_SAFETY_MARGIN_MS = 5 * 60_000;
+const MAX_ENTRIES_PER_CLIENT = 2_000;
+
+interface CacheEntry {
+  promise: Promise<string>;
+  expiresAt: number;
+}
+
+const caches = new WeakMap<object, Map<string, CacheEntry>>();
+
+function cacheFor(owner: object): Map<string, CacheEntry> {
+  const existing = caches.get(owner);
+  if (existing !== undefined) return existing;
+  const created = new Map<string, CacheEntry>();
+  caches.set(owner, created);
+  return created;
+}
+
+export async function cachedSignedUrl(
+  owner: object,
+  key: string,
+  ttlSeconds: number,
+  sign: () => Promise<string>,
+): Promise<string> {
+  const ttlMs = ttlSeconds * 1000;
+  if (ttlMs <= CACHE_SAFETY_MARGIN_MS) return sign();
+
+  const cache = cacheFor(owner);
+  const now = Date.now();
+  const existing = cache.get(key);
+  if (existing !== undefined) {
+    if (existing.expiresAt > now) return existing.promise;
+    cache.delete(key);
+  }
+
+  const promise = sign();
+  cache.set(key, { promise, expiresAt: now + ttlMs - CACHE_SAFETY_MARGIN_MS });
+  if (cache.size > MAX_ENTRIES_PER_CLIENT) {
+    const oldest = cache.keys().next().value;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  try {
+    return await promise;
+  } catch (error) {
+    if (cache.get(key)?.promise === promise) cache.delete(key);
+    throw error;
+  }
+}
