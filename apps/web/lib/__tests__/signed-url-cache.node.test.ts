@@ -1,0 +1,25 @@
+import { describe, expect, it, vi } from 'vitest';
+import { cachedSignedUrl } from '../signed-url-cache';
+
+const CACHE_CAP = 2_000;
+
+describe('cachedSignedUrl', () => {
+  it('evicts the oldest entry once the per-client cache exceeds its cap', async () => {
+    const owner = {};
+    const sign = vi.fn(async (key: string) => `https://signed.test/${key}`);
+    for (let index = 0; index < CACHE_CAP; index += 1) {
+      const key = `k-${index}`;
+      await cachedSignedUrl(owner, key, 3600, () => sign(key));
+    }
+    expect(sign).toHaveBeenCalledTimes(CACHE_CAP);
+
+    await cachedSignedUrl(owner, 'k-extra', 3600, () => sign('k-extra'));
+    expect(sign).toHaveBeenCalledTimes(CACHE_CAP + 1);
+
+    await cachedSignedUrl(owner, 'k-1', 3600, () => sign('k-1'));
+    expect(sign).toHaveBeenCalledTimes(CACHE_CAP + 1);
+
+    await cachedSignedUrl(owner, 'k-0', 3600, () => sign('k-0'));
+    expect(sign).toHaveBeenCalledTimes(CACHE_CAP + 2);
+  });
+});
