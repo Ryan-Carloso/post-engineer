@@ -394,6 +394,82 @@ describe('api', () => {
     await expect(deleteSlot('slot-2')).rejects.toThrow('A published post cannot be deleted.');
   });
 
+  it('useUpdateSlotMutation updates caches optimistically and rolls back on failure', async () => {
+    let rejectFetch: (error: Error) => void = (_error: Error) => undefined;
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise<Response>((_resolve, reject) => {
+        rejectFetch = reject;
+      }),
+    );
+    const { useUpdateSlotMutation } = await import('@/lib/api');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const slot = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'ready', title: 'Old' };
+    client.setQueryData(['schedule-status', 'default'], { upcoming: [slot], recent: [], hasAnyPost: true });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { ...slot, firstComment: null }, schedule: { id: 's1' } });
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useUpdateSlotMutation(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ slotId: 'slot-1', title: 'Novo tema' });
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ title: string }> }).upcoming[0]?.title,
+    ).toBe('Novo tema'));
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { title: string } }).slot.title,
+    ).toBe('Novo tema');
+
+    rejectFetch(new Error('network down'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ title: string }> }).upcoming[0]?.title,
+    ).toBe('Old');
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { title: string } }).slot.title,
+    ).toBe('Old');
+  });
+
+  it('useDeleteSlotMutation removes the slot optimistically and restores it on failure', async () => {
+    let rejectFetch: (error: Error) => void = (_error: Error) => undefined;
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise<Response>((_resolve, reject) => {
+        rejectFetch = reject;
+      }),
+    );
+    const { useDeleteSlotMutation } = await import('@/lib/api');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const slot = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'ready', title: 'Old' };
+    client.setQueryData(['schedule-status', 'default'], { upcoming: [slot], recent: [], hasAnyPost: true });
+    client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], { slots: [slot], truncated: false });
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+    const { result } = renderHook(() => useDeleteSlotMutation(), { wrapper });
+
+    act(() => {
+      result.current.mutate('slot-1');
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: unknown[] }).upcoming,
+    ).toEqual([]));
+    expect(
+      (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: unknown[] }).slots,
+    ).toEqual([]);
+
+    rejectFetch(new Error('network down'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ id: string }> }).upcoming[0]?.id,
+    ).toBe('slot-1');
+    expect(
+      (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: Array<{ id: string }> }).slots[0]?.id,
+    ).toBe('slot-1');
+  });
+
   it('slot mutations invalidate the schedule status cache on success', async () => {
     vi.mocked(fetch).mockResolvedValue(jsonResponse({ success: true }));
     const { useUpdateSlotMutation, useDeleteSlotMutation } = await import('@/lib/api');
@@ -589,7 +665,7 @@ describe('api', () => {
     }
   });
 
-  it('usePostDetailQuery idles at 10 minutes for a finished post', async () => {
+  it('usePostDetailQuery stops polling for a finished post', async () => {
     vi.useFakeTimers();
     try {
       vi.mocked(fetch).mockImplementation(async (input: RequestInfo | URL) => {
@@ -617,15 +693,9 @@ describe('api', () => {
       expect(fetch).toHaveBeenCalledTimes(1);
 
       await act(async () => {
-        await vi.advanceTimersByTimeAsync(599_999);
+        await vi.advanceTimersByTimeAsync(30 * 60_000);
       });
       expect(fetch).toHaveBeenCalledTimes(1);
-
-      await act(async () => {
-        await vi.advanceTimersByTimeAsync(1);
-      });
-      expect(fetch).toHaveBeenCalledTimes(2);
-      expect(fetch).toHaveBeenLastCalledWith('/api/posts/slot-1', expect.anything());
     } finally {
       vi.useRealTimers();
     }

@@ -1,7 +1,15 @@
 'use client';
 
-import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { parseJsonBody, throwForBadResponse } from './api-response';
+import { isSlotStatus, type SlotStatus } from './contracts/slot-lifecycle';
+import {
+  applyOptimisticSlotPatch,
+  invalidateSlotQueries,
+  prepareOptimisticSlot,
+  restoreOptimisticSlot,
+  type SlotPatch,
+} from './optimistic-slots';
 
 interface SlotDecisionResponse {
   success: boolean;
@@ -9,7 +17,15 @@ interface SlotDecisionResponse {
   error?: string;
 }
 
-async function decideSlot(slotId: string, decision: 'approve' | 'reject' | 'retry'): Promise<string> {
+type SlotDecision = 'approve' | 'reject' | 'retry';
+
+const OPTIMISTIC_STATUS: Record<SlotDecision, SlotStatus> = {
+  approve: 'ready',
+  reject: 'cancelled',
+  retry: 'ready',
+};
+
+async function decideSlot(slotId: string, decision: SlotDecision): Promise<string> {
   const response = await fetch(`/api/schedule/slots/${encodeURIComponent(slotId)}/${decision}`, {
     method: 'POST',
   });
@@ -29,39 +45,46 @@ export async function rejectSlot(slotId: string): Promise<string> {
   return decideSlot(slotId, 'reject');
 }
 
-async function retrySlot(slotId: string): Promise<string> {
-  return decideSlot(slotId, 'retry');
-}
-
 export const RETRY_SLOT_MUTATION_KEY = ['retry-slot'] as const;
 
-function invalidateSlotQueries(queryClient: QueryClient, slotId: string): void {
-  void queryClient.invalidateQueries({ queryKey: ['schedule-status'] });
-  void queryClient.invalidateQueries({ queryKey: ['schedule-range'] });
-  void queryClient.invalidateQueries({ queryKey: ['post-detail', slotId] });
+function optimisticPatch(decision: SlotDecision): SlotPatch {
+  return {
+    status: OPTIMISTIC_STATUS[decision],
+    ...(decision === 'retry' ? { error: null } : {}),
+  };
+}
+
+function useSlotDecisionMutation(decision: SlotDecision, mutationKey?: readonly unknown[]) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    ...(mutationKey === undefined ? {} : { mutationKey }),
+    mutationFn: (slotId: string) => decideSlot(slotId, decision),
+    onMutate: async (slotId) => {
+      const snapshot = await prepareOptimisticSlot(queryClient, slotId);
+      applyOptimisticSlotPatch(queryClient, slotId, optimisticPatch(decision));
+      return snapshot;
+    },
+    onError: (_error, _slotId, snapshot) => {
+      if (snapshot !== undefined) restoreOptimisticSlot(queryClient, snapshot);
+    },
+    onSuccess: (status, slotId) => {
+      applyOptimisticSlotPatch(queryClient, slotId, {
+        status: isSlotStatus(status) ? status : OPTIMISTIC_STATUS[decision],
+        ...(decision === 'retry' ? { error: null } : {}),
+      });
+      invalidateSlotQueries(queryClient, slotId);
+    },
+  });
 }
 
 export function useApproveSlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: approveSlot,
-    onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
-  });
+  return useSlotDecisionMutation('approve');
 }
 
 export function useRetrySlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationKey: RETRY_SLOT_MUTATION_KEY,
-    mutationFn: retrySlot,
-    onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
-  });
+  return useSlotDecisionMutation('retry', RETRY_SLOT_MUTATION_KEY);
 }
 
 export function useRejectSlotMutation() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: rejectSlot,
-    onSuccess: (_data, slotId) => invalidateSlotQueries(queryClient, slotId),
-  });
+  return useSlotDecisionMutation('reject');
 }

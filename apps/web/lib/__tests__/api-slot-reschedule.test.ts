@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 
 function jsonResponse(data: unknown, ok = true, status = 200): Response {
   return {
@@ -51,5 +54,41 @@ describe('rescheduleSlot', () => {
     await expect(rescheduleSlot('slot-1', '2026-11-13T10:00:00.000Z')).rejects.toThrow(
       'Failed to reschedule slot',
     );
+  });
+});
+
+describe('useRescheduleSlotMutation', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('moves the slot optimistically and rolls back on failure', async () => {
+    let rejectFetch: (error: Error) => void = (_error: Error) => undefined;
+    vi.stubGlobal('fetch', vi.fn(() => new Promise<Response>((_resolve, reject) => {
+      rejectFetch = reject;
+    })));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const original = '2026-11-13T10:00:00.000Z';
+    const slot = { id: 'slot-1', scheduleId: 's1', slotAt: original, status: 'ready', title: 'T' };
+    client.setQueryData(['schedule-status', 'default'], { upcoming: [slot], recent: [], hasAnyPost: true });
+    const wrapper = ({ children }: { children: ReactNode }): ReactNode =>
+      createElement(QueryClientProvider, { client }, children);
+    const { useRescheduleSlotMutation } = await import('@/lib/api-slot-reschedule');
+    const { result } = renderHook(() => useRescheduleSlotMutation(), { wrapper });
+
+    act(() => {
+      result.current.mutate({ slotId: 'slot-1', slotAt: '2026-11-14T10:00:00.000Z' });
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ slotAt: string }> }).upcoming[0]?.slotAt,
+    ).toBe('2026-11-14T10:00:00.000Z'));
+
+    rejectFetch(new Error('network down'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(
+      (client.getQueryData(['schedule-status', 'default']) as { upcoming: Array<{ slotAt: string }> }).upcoming[0]?.slotAt,
+    ).toBe(original);
+    vi.unstubAllGlobals();
   });
 });

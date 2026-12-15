@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { findRepoRoot } from '@/test/repo-root';
 import { keepPreviousData } from '@tanstack/react-query';
 import { fetchScheduleRange, RANGE_MAX_SLOTS, scheduleRangeQueryOptions, type ScheduleRange } from '../schedule-range';
-import { IDLE_POLL_INTERVAL_MS } from '../polling';
+import { MAX_TIMER_DELAY_MS } from '../polling';
 
 vi.mock('@/lib/supabase/client', () => ({ createSupabaseClient: () => ({ auth: { getSession: vi.fn() } }) }));
 
@@ -66,7 +66,23 @@ describe('scheduleRangeQueryOptions', () => {
     expect(options.queryKey).toEqual(['schedule-range', '2030-06', 'from-iso', 'to-iso']);
     expect(options.placeholderData).toBe(keepPreviousData);
     expect(options.staleTime).toBe(30_000);
-    const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number;
-    expect(refetchInterval({ state: { data: { slots: [], truncated: false } } })).toBe(IDLE_POLL_INTERVAL_MS);
+    const refetchInterval = options.refetchInterval as (query: { state: { data: ScheduleRange | undefined } }) => number | false;
+    expect(refetchInterval({ state: { data: { slots: [], truncated: false } } })).toBe(false);
+    expect(refetchInterval({
+      state: {
+        data: {
+          slots: [
+            {
+              id: 'a',
+              scheduleId: 's1',
+              slotAt: '2030-06-05T12:00:00Z',
+              status: 'ready',
+              title: 'T',
+            },
+          ],
+          truncated: false,
+        },
+      },
+    })).toBe(MAX_TIMER_DELAY_MS);
   });
 });

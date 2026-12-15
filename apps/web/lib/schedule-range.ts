@@ -31,6 +31,7 @@ export function scheduleRangeQueryOptions(monthKey: string, from: string, to: st
     queryKey: ['schedule-range', monthKey, from, to] as const,
     queryFn: () => fetchScheduleRange(from, to),
     staleTime: 30_000,
+    refetchOnWindowFocus: true,
     refetchInterval: (query: { state: { data: ScheduleRange | undefined } }) =>
       scheduleRangePollInterval(query.state.data),
     placeholderData: keepPreviousData,

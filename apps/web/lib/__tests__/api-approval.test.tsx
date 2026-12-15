@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
@@ -77,6 +77,56 @@ describe('useApproveSlotMutation / useRejectSlotMutation', () => {
     }
     return HookProviders;
   }
+
+  it('optimistically approves the slot and rolls back when the request fails', async () => {
+    let rejectFetch: (error: Error) => void = (_error: Error) => undefined;
+    vi.mocked(fetch).mockImplementationOnce(
+      () => new Promise<Response>((_resolve, reject) => {
+        rejectFetch = reject;
+      }),
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const slot = { id: 'slot-1', scheduleId: 's1', slotAt: '2030-06-01T10:00:00.000Z', status: 'awaiting_approval', title: 'T' };
+    client.setQueryData(['schedule-status', '200'], {
+      upcoming: [slot],
+      recent: [],
+      hasAnyPost: true,
+      awaitingCount: 1,
+    });
+    client.setQueryData(['schedule-range', '2030-06', 'from', 'to'], { slots: [slot], truncated: false });
+    client.setQueryData(['post-detail', 'slot-1'], { slot: { ...slot, firstComment: null }, schedule: { id: 's1' } });
+    const { useApproveSlotMutation } = await import('@/lib/api-approval');
+    const { result } = renderHook(() => useApproveSlotMutation(), { wrapper: wrapper(client) });
+
+    act(() => {
+      result.current.mutate('slot-1');
+    });
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(
+      (client.getQueryData(['schedule-status', '200']) as { upcoming: Array<{ status: string }> }).upcoming[0]?.status,
+    ).toBe('ready'));
+    expect(
+      (client.getQueryData(['schedule-status', '200']) as { awaitingCount: number }).awaitingCount,
+    ).toBe(0);
+    expect(
+      (client.getQueryData(['schedule-range', '2030-06', 'from', 'to']) as { slots: Array<{ status: string }> }).slots[0]?.status,
+    ).toBe('ready');
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status,
+    ).toBe('ready');
+
+    rejectFetch(new Error('network down'));
+    await waitFor(() => expect(result.current.isError).toBe(true));
+    expect(
+      (client.getQueryData(['schedule-status', '200']) as { upcoming: Array<{ status: string }> }).upcoming[0]?.status,
+    ).toBe('awaiting_approval');
+    expect(
+      (client.getQueryData(['schedule-status', '200']) as { awaitingCount: number }).awaitingCount,
+    ).toBe(1);
+    expect(
+      (client.getQueryData(['post-detail', 'slot-1']) as { slot: { status: string } }).slot.status,
+    ).toBe('awaiting_approval');
+  });
 
   it('invalidates the status, range and post-detail queries after an approve', async () => {
     vi.mocked(fetch).mockResolvedValueOnce(jsonResponse({ success: true, status: 'ready' }));
