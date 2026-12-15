@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
+  OAUTH_POPUP_RESULT_STORAGE_KEY,
   OAuthError,
   toOAuthErrorMessage,
   openOAuthPopup,
@@ -183,6 +184,80 @@ describe('oauth/popup', () => {
       } finally {
         vi.useRealTimers();
       }
+    });
+
+    describe('result mirrored through localStorage (COOP-severed opener)', () => {
+      function dispatchStorage(storageEvent: { key?: string | null; newValue?: string | null }): void {
+        for (const listener of listeners) {
+          listener(storageEvent as unknown as MessageEvent);
+        }
+      }
+
+      function storedResult(payload: Record<string, unknown>, at: number = Date.now()): string {
+        return JSON.stringify({ at, payload });
+      }
+
+      it('resolves on a fresh success result written by the callback page', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+          successType: 'oauth:success',
+          errorType: 'oauth:error',
+        });
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:success' }),
+        });
+
+        await expect(promise).resolves.toBeUndefined();
+        expect(fakePopup.close).toHaveBeenCalled();
+      });
+
+      it('rejects with the detail on a fresh error result', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+          successType: 'oauth:success',
+          errorType: 'oauth:error',
+        });
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:error', error: 'callback failed' }),
+        });
+
+        await expect(promise).rejects.toMatchObject({
+          code: 'oauth-failed',
+          detail: 'callback failed',
+        });
+        expect(fakePopup.close).toHaveBeenCalled();
+      });
+
+      it('ignores a result from an earlier flow', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+          successType: 'oauth:success',
+          errorType: 'oauth:error',
+        });
+
+        dispatchStorage({
+          key: OAUTH_POPUP_RESULT_STORAGE_KEY,
+          newValue: storedResult({ type: 'oauth:success' }, Date.now() - 10_000),
+        });
+
+        const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
+        expect(outcome).toBe('pending');
+      });
+
+      it('ignores other storage keys and malformed values', async () => {
+        const promise = waitForOAuthPopup(fakePopup as unknown as Window, {
+          successType: 'oauth:success',
+          errorType: 'oauth:error',
+        });
+
+        dispatchStorage({ key: 'unrelated-key', newValue: storedResult({ type: 'oauth:success' }) });
+        dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: 'not-json' });
+        dispatchStorage({ key: OAUTH_POPUP_RESULT_STORAGE_KEY, newValue: storedResult({ type: 'other' }) });
+
+        const outcome = await Promise.race([promise, new Promise((r) => setTimeout(r, 20, 'pending'))]);
+        expect(outcome).toBe('pending');
+      });
     });
   });
 });

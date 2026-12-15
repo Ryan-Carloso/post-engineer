@@ -68,50 +68,76 @@ interface OAuthPopupMessage {
   error?: string;
 }
 
+export const OAUTH_POPUP_RESULT_STORAGE_KEY = 'post-engineer.oauth-popup-result';
+
+interface StoredOAuthPopupResult {
+  at?: unknown;
+  payload?: OAuthPopupMessage | null;
+}
+
+type OAuthPopupOutcome = { ok: true } | { ok: false; error?: string };
+
 export function waitForOAuthPopup(
   popup: Window,
   options: { successType: string; errorType: string }
 ): Promise<void> {
   return new Promise<void>((resolve, reject) => {
     let settled = false;
+    const startedAt = Date.now();
+
+    function cleanup(): void {
+      clearInterval(checkClosed);
+      window.removeEventListener('message', handleMessage);
+      window.removeEventListener('storage', handleStorageMirror);
+    }
+
+    function settle(outcome: OAuthPopupOutcome): void {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      popup.close();
+      if (outcome.ok) resolve();
+      else reject(new OAuthError('oauth-failed', outcome.error));
+    }
+
+    function handlePayload(message: OAuthPopupMessage | null): void {
+      if (!message || typeof message !== 'object') return;
+      if (message.type === options.successType) {
+        settle({ ok: true });
+      } else if (message.type === options.errorType) {
+        settle({ ok: false, error: message.error });
+      }
+    }
+
+    function handleMessage(event: MessageEvent): void {
+      if (settled) return;
+      if (event.origin !== window.location.origin) return;
+      handlePayload(event.data as OAuthPopupMessage | null);
+    }
+
+    function handleStorageMirror(event: StorageEvent): void {
+      if (settled) return;
+      if (event.key !== OAUTH_POPUP_RESULT_STORAGE_KEY || typeof event.newValue !== 'string') return;
+      let stored: StoredOAuthPopupResult;
+      try {
+        stored = JSON.parse(event.newValue) as StoredOAuthPopupResult;
+      } catch {
+        return;
+      }
+      if (typeof stored.at !== 'number' || stored.at < startedAt) return;
+      handlePayload(stored.payload ?? null);
+    }
 
     const checkClosed = setInterval(() => {
       if (settled) return;
       if (popup.closed) {
         settled = true;
-        clearInterval(checkClosed);
-        window.removeEventListener('message', handleMessage);
+        cleanup();
         reject(new OAuthError('popup-closed'));
       }
     }, 1000);
 
-    const handleMessage = (event: MessageEvent) => {
-      if (settled) return;
-      if (event.origin !== window.location.origin) {
-        return;
-      }
-
-      const message = event.data as OAuthPopupMessage | null;
-      if (!message) {
-        return;
-      }
-
-      if (message.type === options.successType) {
-        settled = true;
-        clearInterval(checkClosed);
-        window.removeEventListener('message', handleMessage);
-        popup.close();
-        resolve();
-      } else if (message.type === options.errorType) {
-        settled = true;
-        clearInterval(checkClosed);
-        window.removeEventListener('message', handleMessage);
-        popup.close();
-        reject(new OAuthError('oauth-failed', message.error));
-      } else {
-      }
-    };
-
     window.addEventListener('message', handleMessage);
+    window.addEventListener('storage', handleStorageMirror);
   });
 }

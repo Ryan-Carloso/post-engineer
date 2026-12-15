@@ -12,6 +12,8 @@ const FANVUE_CODE_VERIFIER_COOKIE = 'fanvue_code_verifier';
 
 const OAUTH_NONCE_MAX_AGE = 600;
 
+const OAUTH_POPUP_RESULT_STORAGE_KEY = 'post-engineer.oauth-popup-result';
+
 export interface OAuthStatePayload {
   provider: OAuthProvider;
   nonce?: string;
@@ -152,6 +154,11 @@ export function oauthPopupResponse(
       var payload = ${payload};
       if (window.opener) {
         window.opener.postMessage(payload, window.location.origin);
+      }
+      try {
+        window.localStorage.setItem('${OAUTH_POPUP_RESULT_STORAGE_KEY}', JSON.stringify({ at: Date.now(), payload: payload }));
+      } catch (storageError) {
+        console.warn('OAuth popup result could not be stored', storageError);
       }
       window.close();
     </script>
