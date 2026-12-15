@@ -1,17 +1,21 @@
 export {
+  PublishFailuresResponseSchema,
   ANALYTICS_STATUSES,
   METRICS_FILTER_MAX_LENGTH,
   METRICS_NONE,
   UUID,
   isAnalyticsStatus,
   isCoverageReason,
+  isFailureCategory,
   isHistoryMetricsWindow,
   isMetricsWindow,
   METRICS_WINDOWS,
   metricsSearchParams,
   parseLast24hQuery,
   parseMetricsQuery,
+  parsePublishFailuresQuery,
   parseRetentionCurveQuery,
+  publishFailuresSearchParams,
 } from '@/lib/contracts/metrics';
 export type {
   AnalyticsStatus,
@@ -26,6 +30,11 @@ export type {
   MetricsResponse,
   MetricsRowView,
   MetricsWindow,
+  FailureCategory,
+  FailurePeriod,
+  PublishFailureBar,
+  PublishFailuresQuery,
+  PublishFailuresResponse,
   ReadableMetricsWindow,
 } from '@/lib/contracts/metrics';
 import type { ReadableMetricsWindow } from '@/lib/contracts/metrics';

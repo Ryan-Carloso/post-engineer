@@ -23,6 +23,8 @@ import {
 import { sortByViews, summarize, useMetricsQuery, type MetricsFetchResult } from '@/lib/metrics/metrics-dashboard';
 import { sparkline, type SparklineTrend } from '@/lib/metrics/metrics-sparkline-data';
 import { toLast24hQuery, useLast24hQuery, type Last24hFetchResult } from '@/lib/metrics/last-24h-query';
+import { toPublishFailuresQuery, usePublishFailuresQuery } from '@/lib/metrics/publish-failures-query';
+import type { FailurePeriod } from '@/lib/metrics/metrics-query';
 import { MetricsRow } from './metrics-row';
 import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, writeMetricsView, type MetricsView } from './metrics-charts';
 import { MetricsCoverageCard } from './metrics-coverage-card';
@@ -122,7 +124,9 @@ function periodCaption(period: MetricsPeriod): TranslationKey {
 function scrollToMetricRow(row: MetricsRowView, setView: (view: MetricsView) => void): void {
   setView('list');
   window.requestAnimationFrame(() => {
-    document.getElementById(rowElementId(row))?.scrollIntoView({ block: 'center' });
+    const target = document.getElementById(rowElementId(row));
+    target?.scrollIntoView({ block: 'center' });
+    target?.focus({ preventScroll: true });
   });
 }
 
@@ -159,6 +163,10 @@ function useMetricsPerformance(personaId: string) {
   const [view, setView] = useState<MetricsView>(() => readMetricsView());
   const metricsQuery = useMetricsQuery(query, { enabled: period !== 'last24h' });
   const last24hQuery = useLast24hQuery(toLast24hQuery(query), { enabled: period === 'last24h' });
+  const [failuresPeriod, setFailuresPeriod] = useState<FailurePeriod>('28d');
+  const publishFailuresQuery = usePublishFailuresQuery(toPublishFailuresQuery(query, failuresPeriod), {
+    enabled: period !== 'last24h',
+  });
   const personasQuery = usePersonasQuery();
   const accountsQuery = useSocialAccountsQuery();
 
@@ -218,6 +226,15 @@ function useMetricsPerformance(personaId: string) {
     formatDateTime,
     labelPersona: (id: string | null): string => personaText(id, personaNames, t('metrics.noPersona'), t('metrics.unknownPersona')),
     needsReconnect: rows.some((row) => row.analyticsStatus === 'scope_missing'),
+    publishFailures: {
+      bars: publishFailuresQuery.data?.success ? publishFailuresQuery.data.bars : [],
+      total: publishFailuresQuery.data?.success ? publishFailuresQuery.data.total : 0,
+      truncated: publishFailuresQuery.data?.success ? publishFailuresQuery.data.truncated : false,
+      isLoading: queryPending(publishFailuresQuery.isLoading, publishFailuresQuery.isError, publishFailuresQuery.data),
+      isError: publishFailuresQuery.isError || publishFailuresQuery.data?.success === false,
+      period: failuresPeriod,
+      onPeriodChange: setFailuresPeriod,
+    },
   };
 }
 
@@ -324,6 +341,7 @@ function LifeWindowCharts({ model }: { model: PerformanceModel }): React.ReactEl
       personaLabel={model.labelPersona}
       rowTitle={(row) => metricRowTitle(row, model.formatDate)}
       onSelectRow={(row) => scrollToMetricRow(row, model.setView)}
+      publishFailures={model.publishFailures}
     />
   );
 }

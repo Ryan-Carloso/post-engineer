@@ -5,7 +5,6 @@ import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'rec
 import { ChartContainer, ChartTooltip, ChartTooltipContent, type ChartConfig } from '@/components/ui/chart';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useI18n } from '@/lib/i18n/provider';
-import { AlertIcon, ChartIcon, SpinnerIcon } from '@/lib/ui';
 import { PROVIDER_LABELS } from '@/lib/account-options';
 import { isSocialProvider } from '@/lib/providers/registry';
 import { METRICS_ROW_LIMIT, type MetricsRowView } from '@/lib/metrics/metrics-query';
@@ -18,6 +17,25 @@ import {
   type BreakdownGroup,
   type ChartMetric,
 } from '@/lib/metrics/metrics-chart-data';
+import {
+  CARD_CLASS,
+  ChartState,
+  METRIC_LABEL_KEYS,
+  TruncatedCaption,
+  formatBarEndValue,
+  useChartFormatters,
+  withoutMetricKey,
+  withoutPublishDateKey,
+  withoutViewsKey,
+} from './metrics-charts-shared';
+import { MetricsScatterCard } from './metrics-scatter-card';
+import { MetricsHeatmapCard } from './metrics-heatmap-card';
+import { MetricsParetoCard, type PublishFailuresCardData } from './metrics-pareto-card';
+
+export { withoutMetricKey, withoutPublishDateKey, withoutViewsKey } from './metrics-charts-shared';
+export { withoutScatterDataKey } from './metrics-scatter-card';
+export { heatmapCellKey } from './metrics-heatmap-card';
+export type { PublishFailuresCardData } from './metrics-pareto-card';
 
 export type MetricsView = 'chart' | 'list';
 
@@ -43,18 +61,6 @@ export function rowElementId(row: MetricsRowView): string {
   return `metric-row-${row.postId}-${row.provider}-${row.externalId}`;
 }
 
-export function withoutViewsKey(count: number): 'metrics.chartsWithoutView' | 'metrics.chartsWithoutViews' {
-  return count === 1 ? 'metrics.chartsWithoutView' : 'metrics.chartsWithoutViews';
-}
-
-export function withoutPublishDateKey(count: number): 'metrics.chartsWithoutPublishDateOne' | 'metrics.chartsWithoutPublishDate' {
-  return count === 1 ? 'metrics.chartsWithoutPublishDateOne' : 'metrics.chartsWithoutPublishDate';
-}
-
-export function withoutMetricKey(count: number): 'metrics.chartsWithoutMetricOne' | 'metrics.chartsWithoutMetric' {
-  return count === 1 ? 'metrics.chartsWithoutMetricOne' : 'metrics.chartsWithoutMetric';
-}
-
 export function MetricsViewToggle({ value, onChange }: { value: MetricsView; onChange: (view: MetricsView) => void }): React.ReactElement {
   const { t } = useI18n();
   return (
@@ -72,14 +78,6 @@ export function MetricsViewToggle({ value, onChange }: { value: MetricsView; onC
   );
 }
 
-const CARD_CLASS = 'rounded-2xl border border-hairline bg-card p-4 shadow-[0_8px_24px_rgba(20,32,51,0.04)] lg:p-5';
-
-function formatBreakdownBarEnd(value: unknown, format: (amount: number) => string): string {
-  if (typeof value === 'number' && Number.isFinite(value)) return format(value);
-  if (typeof value === 'string' && value !== '' && Number.isFinite(Number(value))) return format(Number(value));
-  return '';
-}
-
 interface MetricsChartsProps {
   rows: MetricsRowView[];
   isLoading: boolean;
@@ -88,26 +86,19 @@ interface MetricsChartsProps {
   personaLabel: (id: string | null) => string;
   rowTitle: (row: MetricsRowView) => string;
   onSelectRow: (row: MetricsRowView) => void;
+  publishFailures?: PublishFailuresCardData;
 }
 
-export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow }: MetricsChartsProps): React.ReactElement {
+export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabel, rowTitle, onSelectRow, publishFailures }: MetricsChartsProps): React.ReactElement {
   const { t, locale } = useI18n();
   const [metric, setMetric] = useState<ChartMetric>('views');
   const [breakdownGroup, setBreakdownGroup] = useState<BreakdownGroup>('provider');
-
-  const formatNumber = (value: number): string => value.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US');
-  const formatCompact = (value: number): string =>
-    new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { notation: 'compact' }).format(value);
+  const { formatNumber, formatCompact } = useChartFormatters();
   const formatDay = (day: string): string =>
     dayKeyToDate(day).toLocaleDateString(locale === 'pt' ? 'pt-BR' : 'en-US', { dateStyle: 'medium' });
 
   const overTime = useMemo(() => bucketOverTime(rows, metric), [rows, metric]);
-  const metricLabelKey: Record<ChartMetric, 'metrics.chartsMetricViews' | 'metrics.chartsMetricEngagement' | 'metrics.chartsMetricLikes' | 'metrics.chartsMetricComments'> = {
-    views: 'metrics.chartsMetricViews',
-    engagement: 'metrics.chartsMetricEngagement',
-    likes: 'metrics.chartsMetricLikes',
-    comments: 'metrics.chartsMetricComments',
-  };
+  const metricLabelKey = METRIC_LABEL_KEYS;
 
   const breakdown = useMemo(() => breakdownBy(rows, breakdownGroup), [rows, breakdownGroup]);
   const breakdownLabel = (key: string): string =>
@@ -131,7 +122,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
       {extra.map((caption) => (
         <p key={caption} className="mt-1 text-xs text-muted-text">{caption}</p>
       ))}
-      {truncated && <p className="mt-1 text-xs text-muted-text">{t('metrics.chartsTruncated', { limit: METRICS_ROW_LIMIT })}</p>}
+      <TruncatedCaption truncated={truncated} limit={METRICS_ROW_LIMIT} />
     </>
   );
 
@@ -210,7 +201,7 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
                   position: 'right',
                   fill: 'var(--ink)',
                   fontSize: 12,
-                  formatter: (value: unknown) => formatBreakdownBarEnd(value, formatNumber),
+                  formatter: (value: unknown) => formatBarEndValue(value, formatNumber),
                 }}
               />
             </BarChart>
@@ -257,35 +248,25 @@ export function MetricsCharts({ rows, isLoading, isError, truncated, personaLabe
         </ChartState>
         {footnotes(withoutViews > 0 ? [t(withoutViewsKey(withoutViews), { count: withoutViews })] : [])}
       </section>
+
+      <MetricsScatterCard
+        rows={rows}
+        isLoading={isLoading}
+        isError={isError}
+        truncated={truncated}
+        rowTitle={rowTitle}
+        onSelectRow={onSelectRow}
+      />
+
+      <MetricsHeatmapCard
+        rows={rows}
+        metric={metric}
+        isLoading={isLoading}
+        isError={isError}
+        truncated={truncated}
+      />
+
+      <MetricsParetoCard data={publishFailures} />
     </div>
   );
-}
-
-function ChartState({ isLoading, isError, isEmpty, children }: { isLoading: boolean; isError: boolean; isEmpty: boolean; children: React.ReactNode }): React.ReactElement {
-  const { t } = useI18n();
-  if (isLoading) {
-    return (
-      <div className="flex items-center justify-center gap-2 py-16 text-muted-text" role="status" aria-label={t('metrics.chartsLoading')}>
-        <SpinnerIcon />
-        <span className="text-sm">{t('metrics.chartsLoading')}</span>
-      </div>
-    );
-  }
-  if (isError) {
-    return (
-      <div role="alert" className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-destructive-soft text-destructive [&>svg]:size-5"><AlertIcon /></span>
-        <p className="max-w-md text-sm text-ink-soft">{t('metrics.loadError')}</p>
-      </div>
-    );
-  }
-  if (isEmpty) {
-    return (
-      <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-line bg-surface px-6 py-12 text-center">
-        <span className="flex size-11 items-center justify-center rounded-full bg-card text-muted-text shadow-sm [&>svg]:size-5"><ChartIcon /></span>
-        <p className="max-w-md text-sm text-ink-soft">{t('metrics.chartsEmpty')}</p>
-      </div>
-    );
-  }
-  return <>{children}</>;
 }

@@ -14,7 +14,7 @@ vi.mock('recharts', async () => {
             type="button"
             onClick={() => onClick?.(datum, index)}
           >
-            {String(datum.label ?? datum.day ?? index)} {String(datum.value)}
+            {String(datum.label ?? datum.day ?? index)} {String(datum.value ?? datum.count)}
           </button>
         ))}
       </div>
@@ -48,10 +48,34 @@ vi.mock('recharts', async () => {
       </div>
     ),
     CartesianGrid: nullComponent,
+    ComposedChart: ({ data, layout, children }: { data?: Array<Record<string, unknown>>; layout?: string; children?: ReactNode }) => (
+      <div data-testid="composed-chart" data-layout={layout ?? ''}>
+        {Children.map(children, (child) => (isValidElement(child) ? cloneElement(child, { chartData: data } as Record<string, unknown>) : child))}
+      </div>
+    ),
+    Line: nullComponent,
+    ReferenceLine: ({ x, y }: { x?: number; y?: number }) => (
+      <span data-testid="reference-line" data-x={x === undefined ? 'none' : x} data-y={y === undefined ? 'none' : y} />
+    ),
+    Scatter: ({ data, onClick }: { data?: Array<Record<string, unknown>>; onClick?: (data: unknown, index: number) => void }) => (
+      <div>
+        {(data ?? []).map((datum, index) => (
+          <button
+            key={index}
+            type="button"
+            onClick={() => onClick?.(datum, index)}
+          >
+            {String(datum.views)} {String(datum.engagementRate)}
+          </button>
+        ))}
+      </div>
+    ),
+    ScatterChart: ({ children }: { children?: ReactNode }) => <div data-testid="scatter-chart">{children}</div>,
     ResponsiveContainer: ({ children }: { children?: ReactNode }) => <div>{children}</div>,
+    ZAxis: nullComponent,
     Tooltip: nullComponent,
-    XAxis: ({ dataKey, tickFormatter }: { dataKey?: string; tickFormatter?: (value: never) => ReactNode }) => (
-      <span data-testid="x-tick">{tickFormatter?.(dataKey === 'day' ? ('2026-10-21' as never) : (1500 as never))}</span>
+    XAxis: ({ dataKey, scale, domain, tickFormatter }: { dataKey?: string; scale?: string; domain?: unknown; tickFormatter?: (value: never) => ReactNode }) => (
+      <span data-testid="x-tick" data-scale={scale ?? ''} data-domain={domain === undefined ? '' : JSON.stringify(domain)}>{tickFormatter?.(dataKey === 'day' ? ('2026-10-21' as never) : (1500 as never))}</span>
     ),
     YAxis: ({ dataKey, tickFormatter }: { dataKey?: string; tickFormatter?: (value: never) => ReactNode }) => {
       if (tickFormatter === undefined) return null;
@@ -71,7 +95,10 @@ vi.mock('@/components/ui/chart', () => ({
   ChartContainer: ({ children }: { children?: ReactNode }) => <div data-testid="chart-container">{children}</div>,
   ChartTooltip: ({ content }: { content?: ReactNode }) => <>{content}</>,
   ChartTooltipContent: ({ formatter }: { formatter?: (value: unknown, name: unknown) => string }) => (
-    <span data-testid="chart-tooltip">{formatter?.(1500, 'value')}</span>
+    <>
+      <span data-testid="chart-tooltip">{formatter?.(1500, 'value')}</span>
+      <span data-testid="chart-tooltip-cumulative">{formatter?.(66.7, 'cumulativePct')}</span>
+    </>
   ),
 }));
 
@@ -89,7 +116,8 @@ vi.mock('@/lib/ui', () => ({
   SpinnerIcon: () => <span data-testid="icon-spinner" />,
 }));
 
-import { MetricsCharts, MetricsViewToggle, readMetricsView, rowElementId, withoutViewsKey, withoutPublishDateKey, withoutMetricKey, writeMetricsView } from '../metrics-charts';
+import { MetricsCharts, MetricsViewToggle, heatmapCellKey, readMetricsView, rowElementId, withoutScatterDataKey, withoutViewsKey, withoutPublishDateKey, withoutMetricKey, writeMetricsView, type PublishFailuresCardData } from '../metrics-charts';
+import { ScatterTooltip } from '../metrics-scatter-card';
 import { useI18n } from '@/lib/i18n/provider';
 import type { MetricsRowView } from '@/lib/metrics/metrics-query';
 
@@ -117,6 +145,16 @@ function row(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
   };
 }
 
+const EMPTY_PUBLISH_FAILURES: PublishFailuresCardData = {
+  bars: [],
+  total: 0,
+  truncated: false,
+  isLoading: false,
+  isError: false,
+  period: '28d',
+  onPeriodChange: vi.fn(),
+};
+
 const BASE_PROPS = {
   isLoading: false,
   isError: false,
@@ -124,6 +162,7 @@ const BASE_PROPS = {
   personaLabel: (id: string | null): string => (id === null ? 'metrics.noPersona' : `Persona ${id}`),
   rowTitle: (item: MetricsRowView): string => item.externalId,
   onSelectRow: vi.fn(),
+  publishFailures: EMPTY_PUBLISH_FAILURES,
 };
 
 function renderCharts(rows: MetricsRowView[], props: Partial<typeof BASE_PROPS> = {}): void {
@@ -151,21 +190,27 @@ function expectBreakdownBars(endLabels: string[]): void {
 
 describe('MetricsCharts', () => {
   it('shows the loading state in every card', () => {
-    renderCharts([row()], { isLoading: true });
-    expect(screen.getAllByText('metrics.chartsLoading')).toHaveLength(3);
-    expect(screen.getAllByRole('status', { name: 'metrics.chartsLoading' })).toHaveLength(3);
+    renderCharts([row()], {
+      isLoading: true,
+      publishFailures: { ...EMPTY_PUBLISH_FAILURES, isLoading: true },
+    });
+    expect(screen.getAllByText('metrics.chartsLoading')).toHaveLength(6);
+    expect(screen.getAllByRole('status', { name: 'metrics.chartsLoading' })).toHaveLength(6);
     expect(screen.queryByTestId('area-chart')).not.toBeInTheDocument();
   });
 
 
   it('shows the error state in every card', () => {
-    renderCharts([row()], { isError: true });
-    expect(screen.getAllByText('metrics.loadError')).toHaveLength(3);
+    renderCharts([row()], {
+      isError: true,
+      publishFailures: { ...EMPTY_PUBLISH_FAILURES, isError: true },
+    });
+    expect(screen.getAllByText('metrics.loadError')).toHaveLength(6);
   });
 
   it('shows the empty state when nothing is plottable', () => {
     renderCharts([row({ views: null, likes: null, comments: null, saves: null })]);
-    expect(screen.getAllByText('metrics.chartsEmpty')).toHaveLength(3);
+    expect(screen.getAllByText('metrics.chartsEmpty')).toHaveLength(6);
   });
 
   it('plots the over-time totals and re-plots on metric toggle', () => {
@@ -213,7 +258,7 @@ describe('MetricsCharts', () => {
     expectBreakdownBars(['60', '50', '40', '30', '20', '10']);
     expect(screen.queryByTestId('pie-chart')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('bar-chart')).toHaveLength(2);
-    expect(screen.getAllByText('1.5K')).toHaveLength(3);
+    expect(screen.getAllByText('1.5K')).toHaveLength(4);
     expect(screen.getAllByText('metrics.chartsMetricViews: 1,500')).toHaveLength(3);
   });
 
@@ -253,6 +298,220 @@ describe('MetricsCharts', () => {
     expect(onSelectRow.mock.calls[0][0].postId).toBe('a');
   });
 
+  it('plots one scatter dot per post with a network legend and median lines', () => {
+    renderCharts([
+      row({ postId: 'a', provider: 'youtube', views: 100, likes: 10, comments: 3, saves: 1 }),
+      row({ postId: 'b', provider: 'instagram', views: 500, likes: 10, comments: 0, saves: 0 }),
+      row({ postId: 'c', provider: 'youtube', views: 20, likes: 4, comments: 0, saves: 0 }),
+    ]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsScatterTitle' }));
+    expect(card.getByTestId('scatter-chart')).toBeInTheDocument();
+    expect(card.getByText('YouTube')).toBeInTheDocument();
+    expect(card.getByText('Instagram')).toBeInTheDocument();
+    expect(card.getByRole('button', { name: '100 0.14' })).toBeInTheDocument();
+    expect(card.getByRole('button', { name: '500 0.02' })).toBeInTheDocument();
+    const lines = card.getAllByTestId('reference-line');
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toHaveAttribute('data-x', '100');
+    expect(lines[1]).toHaveAttribute('data-y', '0.14');
+  });
+
+  it('uses a log scale on the scatter views axis', () => {
+    renderCharts([row({ postId: 'a', views: 500, likes: 10, comments: 0, saves: 0 })]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsScatterTitle' }));
+    const xTick = card.getByTestId('x-tick');
+    expect(xTick).toHaveAttribute('data-scale', 'log');
+    expect(xTick).toHaveAttribute('data-domain', '[1,"auto"]');
+  });
+
+  it('renders the scatter tooltip rows naming the network', () => {
+    const point = {
+      row: row({ externalId: 'clip-9' }),
+      provider: 'youtube',
+      views: 100,
+      engagement: 14,
+      engagementRate: 0.14,
+    };
+    render(
+      <ScatterTooltip
+        active
+        payload={[{ payload: point }]}
+        rowTitle={(item) => item.externalId}
+        networkLabel="Network"
+        viewsLabel="Views"
+        engagementLabel="Engagement"
+        rateLabel="Engagement rate"
+        formatNumber={(value) => value.toLocaleString('en-US')}
+        formatPercent={(value) => new Intl.NumberFormat('en-US', { style: 'percent', maximumFractionDigits: 1 }).format(value)}
+      />,
+    );
+    expect(screen.getByText('clip-9')).toBeInTheDocument();
+    expect(screen.getByText('YouTube')).toBeInTheDocument();
+    expect(screen.getByText('100')).toBeInTheDocument();
+    expect(screen.getByText('14')).toBeInTheDocument();
+    expect(screen.getByText('14%')).toBeInTheDocument();
+  });
+
+  it('reports the clicked scatter dot to the page', () => {
+    const onSelectRow = vi.fn<(item: MetricsRowView) => void>();
+    renderCharts([
+      row({ postId: 'a', externalId: 'dot', views: 500, likes: 10, comments: 0, saves: 0 }),
+    ], { onSelectRow });
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsScatterTitle' }));
+    fireEvent.click(card.getByRole('button', { name: '500 0.02' }));
+    expect(onSelectRow).toHaveBeenCalledTimes(1);
+    expect(onSelectRow.mock.calls[0][0].postId).toBe('a');
+  });
+
+  it('states the rows left out of the scatter and shows its empty state', () => {
+    renderCharts([
+      row({ postId: 'a', views: 0, likes: 5, comments: 1, saves: 1 }),
+      row({ postId: 'b', views: null, likes: 5, comments: 1, saves: 1 }),
+      row({ postId: 'c', views: 10, likes: null, comments: null, saves: null }),
+    ]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsScatterTitle' }));
+    expect(card.getByText('metrics.chartsEmpty')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsWithoutScatterData {"count":3}')).toBeInTheDocument();
+    expect(card.queryByTestId('scatter-chart')).not.toBeInTheDocument();
+  });
+
+  it('draws a 7x8 heatmap of medians with post counts, legend and cell tooltips', () => {
+    const mondayAt = (hour: number): string => new Date(2024, 0, 1, hour, 0, 0, 0).toISOString();
+    renderCharts([
+      row({ postId: 'a', publishedAt: mondayAt(9), views: 100, likes: 4 }),
+      row({ postId: 'b', publishedAt: mondayAt(10), views: 300, likes: 8 }),
+    ]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsHeatmapTitle' }));
+    const cells = card.getAllByTestId('heatmap-cell');
+    expect(cells).toHaveLength(56);
+    const cell = (weekday: string, band: string): HTMLElement => {
+      const found = cells.find(
+        (item) => item.getAttribute('data-weekday') === weekday && item.getAttribute('data-band') === band,
+      );
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    };
+    const mondayMorning = cell('1', '3');
+    expect(mondayMorning).toHaveAttribute('data-median', '200');
+    expect(mondayMorning).toHaveAttribute('data-count', '2');
+    expect(mondayMorning).toHaveTextContent('n=2');
+    expect(mondayMorning.getAttribute('title')).toContain('metrics.chartsHeatmapCell');
+    expect(mondayMorning.getAttribute('title')).toContain('"weekday":"Mon"');
+    expect(mondayMorning.getAttribute('title')).toContain('"band":"09–12"');
+    expect(mondayMorning.getAttribute('title')).toContain('"median":"200"');
+    expect(mondayMorning.getAttribute('title')).toContain('"metric":"metrics.chartsMetricViews"');
+    const empty = cell('3', '4');
+    expect(empty).toHaveAttribute('data-median', '');
+    expect(empty).toHaveAttribute('data-count', '0');
+    expect(empty).toHaveTextContent('—');
+    expect(empty).not.toHaveTextContent('n=0');
+    expect(empty.getAttribute('title')).toContain('metrics.chartsHeatmapCellEmpty');
+    expect(card.getByText('metrics.chartsHeatmapLower')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsHeatmapHigher')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsHeatmapNoPosts')).toBeInTheDocument();
+  });
+
+  it('shows the heatmap legend min and max median values', () => {
+    const at = (day: number, hour: number): string => new Date(2024, 0, day, hour, 0, 0, 0).toISOString();
+    renderCharts([
+      row({ postId: 'a', publishedAt: at(1, 9), views: 100 }),
+      row({ postId: 'b', publishedAt: at(2, 9), views: 50 }),
+    ]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsHeatmapTitle' }));
+    expect(card.getByText('metrics.chartsHeatmapMetric {"metric":"metrics.chartsMetricViews"}')).toBeInTheDocument();
+    const legend = within(card.getByRole('list'));
+    expect(legend.getByText('50')).toBeInTheDocument();
+    expect(legend.getByText('100')).toBeInTheDocument();
+  });
+
+  it('re-medians the heatmap when the shared metric toggle changes', () => {
+    const mondayAt = (hour: number): string => new Date(2024, 0, 1, hour, 0, 0, 0).toISOString();
+    renderCharts([
+      row({ postId: 'a', publishedAt: mondayAt(9), views: 100, likes: 4 }),
+      row({ postId: 'b', publishedAt: mondayAt(10), views: 300, likes: 8 }),
+    ]);
+    const cell = (): HTMLElement => {
+      const card = within(screen.getByRole('region', { name: 'metrics.chartsHeatmapTitle' }));
+      const found = card.getAllByTestId('heatmap-cell').find(
+        (item) => item.getAttribute('data-weekday') === '1' && item.getAttribute('data-band') === '3',
+      );
+      expect(found).toBeDefined();
+      return found as HTMLElement;
+    };
+    expect(cell()).toHaveAttribute('data-median', '200');
+    activateTab('metrics.chartsMetricLikes');
+    expect(cell()).toHaveAttribute('data-median', '6');
+  });
+
+  it('shows the heatmap empty state and states rows without a publish date', () => {
+    renderCharts([row({ postId: 'a', publishedAt: '', views: 100 })]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsHeatmapTitle' }));
+    expect(card.getByText('metrics.chartsEmpty')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsWithoutPublishDateOne {"count":1}')).toBeInTheDocument();
+    expect(card.queryByTestId('heatmap-grid')).not.toBeInTheDocument();
+  });
+
+  it('draws the publish-failure pareto bars with the cumulative line and the 80% mark', () => {
+    renderCharts([row()], {
+      publishFailures: {
+        ...EMPTY_PUBLISH_FAILURES,
+        total: 5,
+        bars: [
+          { provider: 'youtube', category: 'auth', count: 3, cumulativePct: 60 },
+          { provider: 'instagram', category: 'rate_limit', count: 2, cumulativePct: 100 },
+        ],
+      },
+    });
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsParetoTitle' }));
+    expect(card.getByTestId('composed-chart')).toBeInTheDocument();
+    expect(card.getByTestId('composed-chart')).toHaveAttribute('data-layout', 'vertical');
+    expect(card.getByRole('button', { name: 'YouTube · metrics.chartsParetoCatAuth 3' })).toBeInTheDocument();
+    expect(card.getByRole('button', { name: 'Instagram · metrics.chartsParetoCatRateLimit 2' })).toBeInTheDocument();
+    const barNames = within(card.getByTestId('composed-chart')).getAllByRole('button').map((button) => button.textContent);
+    expect(barNames).toEqual(['Instagram · metrics.chartsParetoCatRateLimit 2', 'YouTube · metrics.chartsParetoCatAuth 3']);
+    const lines = card.getAllByTestId('reference-line');
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toHaveAttribute('data-x', '80');
+    expect(lines[0]).toHaveAttribute('data-y', 'none');
+    expect(card.getByTestId('chart-tooltip-cumulative')).toHaveTextContent('metrics.chartsParetoCumulative: 66.7%');
+    expect(card.getByText('metrics.chartsParetoFailures')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsParetoCumulative')).toBeInTheDocument();
+    expect(card.getByText('metrics.chartsParetoCrossing {"label":"Instagram · metrics.chartsParetoCatRateLimit"}')).toBeInTheDocument();
+    expect(card.getByText(/metrics\.chartsParetoBarLine \{"label":"YouTube/)).toBeInTheDocument();
+  });
+
+  it('shows the pareto truncated footnote when the population was capped', () => {
+    renderCharts([row()], {
+      publishFailures: {
+        ...EMPTY_PUBLISH_FAILURES,
+        total: 1,
+        truncated: true,
+        bars: [{ provider: 'youtube', category: 'auth', count: 1, cumulativePct: 100 }],
+      },
+    });
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsParetoTitle' }));
+    expect(card.getByText('metrics.chartsParetoTruncated')).toBeInTheDocument();
+  });
+
+  it('shows the pareto empty state when there are no failures in the period', () => {
+    renderCharts([row()]);
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsParetoTitle' }));
+    expect(card.getByText('metrics.chartsEmpty')).toBeInTheDocument();
+    expect(card.queryByTestId('composed-chart')).not.toBeInTheDocument();
+  });
+
+  it('asks for the other failure period when a period chip is picked', () => {
+    const onPeriodChange = vi.fn();
+    renderCharts([row()], {
+      publishFailures: { ...EMPTY_PUBLISH_FAILURES, period: '28d', onPeriodChange },
+    });
+    const card = within(screen.getByRole('region', { name: 'metrics.chartsParetoTitle' }));
+    activateTab('7d');
+    expect(onPeriodChange).toHaveBeenCalledWith('7d');
+    expect(card.getByRole('tab', { name: 'metrics.chartsParetoLast7d' })).toBeInTheDocument();
+    expect(card.getByRole('tablist', { name: 'metrics.chartsParetoPeriod' })).toBeInTheDocument();
+  });
+
   it('states the rows excluded from the sums and the truncation', () => {
     renderCharts([
       row({ postId: 'a', views: null }),
@@ -260,8 +519,8 @@ describe('MetricsCharts', () => {
       row({ postId: 'c', views: 4 }),
     ], { truncated: true });
     expect(screen.getAllByText('metrics.chartsWithoutView {"count":1}')).toHaveLength(2);
-    expect(screen.getByText('metrics.chartsWithoutPublishDateOne {"count":1}')).toBeInTheDocument();
-    expect(screen.getAllByText('metrics.chartsTruncated {"limit":500}')).toHaveLength(3);
+    expect(screen.getAllByText('metrics.chartsWithoutPublishDateOne {"count":1}')).toHaveLength(2);
+    expect(screen.getAllByText('metrics.chartsTruncated {"limit":500}')).toHaveLength(5);
   });
 
 
@@ -299,11 +558,11 @@ describe('MetricsCharts', () => {
       row({ postId: 'a', views: null, likes: null, comments: null, saves: null }),
       row({ postId: 'b', views: 10, likes: null, comments: 5, saves: 2 }),
     ]);
-    expect(screen.getByText('metrics.chartsWithoutMetricOne {"count":1,"metric":"metrics.chartsmetricviews"}')).toBeInTheDocument();
+    expect(screen.getAllByText('metrics.chartsWithoutMetricOne {"count":1,"metric":"metrics.chartsmetricviews"}')).toHaveLength(2);
     activateTab('metrics.chartsMetricLikes');
-    expect(screen.getByText('metrics.chartsWithoutMetric {"count":2,"metric":"metrics.chartsmetriclikes"}')).toBeInTheDocument();
+    expect(screen.getAllByText('metrics.chartsWithoutMetric {"count":2,"metric":"metrics.chartsmetriclikes"}')).toHaveLength(2);
     activateTab('metrics.chartsMetricComments');
-    expect(screen.getByText('metrics.chartsWithoutMetricOne {"count":1,"metric":"metrics.chartsmetriccomments"}')).toBeInTheDocument();
+    expect(screen.getAllByText('metrics.chartsWithoutMetricOne {"count":1,"metric":"metrics.chartsmetriccomments"}')).toHaveLength(2);
   });
 
 
@@ -383,5 +642,10 @@ describe('without*Key pluralization', () => {
     expect(withoutPublishDateKey(3)).toBe('metrics.chartsWithoutPublishDate');
     expect(withoutMetricKey(1)).toBe('metrics.chartsWithoutMetricOne');
     expect(withoutMetricKey(5)).toBe('metrics.chartsWithoutMetric');
+    expect(withoutScatterDataKey(1)).toBe('metrics.chartsWithoutScatterDataOne');
+    expect(withoutScatterDataKey(4)).toBe('metrics.chartsWithoutScatterData');
+    expect(heatmapCellKey(1)).toBe('metrics.chartsHeatmapCellOne');
+    expect(heatmapCellKey(0)).toBe('metrics.chartsHeatmapCell');
+    expect(heatmapCellKey(3)).toBe('metrics.chartsHeatmapCell');
   });
 });
