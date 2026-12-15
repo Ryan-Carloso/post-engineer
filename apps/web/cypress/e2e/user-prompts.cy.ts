@@ -49,7 +49,9 @@ describe('Your prompts on the hub', () => {
       cy.contains('label', 'Title').find('input').type('Fresh one');
       cy.contains('label', 'Prompt text').find('textarea').type('Write three beats.');
       cy.get('[data-testid="user-prompt-kind"]').click();
-      cy.contains('[role="option"]', 'Script').click();
+    });
+    cy.contains('[role="option"]', 'Script').click();
+    cy.get('[data-testid="user-prompt-form"]').within(() => {
       cy.contains('button', 'Save').click();
     });
     cy.wait('@createPrompt').its('request.body').should('deep.equal', {
