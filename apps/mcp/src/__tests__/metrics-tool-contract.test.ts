@@ -24,6 +24,8 @@ const METRICS_CASES: MetricsCase[] = [
   { args: { window: '7d', persona: 'not-a-uuid' }, accept: false },
   { args: { window: '7d', provider: 'tiktok' }, accept: false },
   { args: { window: '7d', account: '' }, accept: false },
+  { args: { window: '7d', postId: '22222222-3333-4444-8555-666666666666' }, accept: true },
+  { args: { window: '7d', postId: 'post-1' }, accept: false },
 ];
 
 function metricsParams(args: Record<string, string>): URLSearchParams {
@@ -32,6 +34,7 @@ function metricsParams(args: Record<string, string>): URLSearchParams {
     personaId: args.persona ?? null,
     accountId: args.account ?? null,
     provider: (args.provider ?? null) as SocialProvider | null,
+    postId: args.postId ?? null,
   });
 }
 

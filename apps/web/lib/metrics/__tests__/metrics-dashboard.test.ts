@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { fetchMetrics, sortByViews, summarize } from '../metrics-dashboard';
+import { fetchMetrics, metricsQueryKey, sortByViews, summarize } from '../metrics-dashboard';
 import {
   METRICS_FILTER_MAX_LENGTH, METRICS_NONE, isProvisional, metricsSearchParams, numericOrNull, parseMetricsQuery, stayedToWatchPct,
   type MetricsRowView,
@@ -21,6 +21,16 @@ function view(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
 
 afterEach(() => {
   vi.unstubAllGlobals();
+});
+
+describe('metricsQueryKey', () => {
+  it('separates cache entries by every filter, postId included', () => {
+    const base = { window: '28d', personaId: null, accountId: null, provider: null, postId: null } as const;
+    const post = '22222222-3333-4444-8555-666666666666';
+    expect(metricsQueryKey(base)).toEqual(['metrics', '28d', null, null, null, null]);
+    expect(metricsQueryKey({ ...base, postId: post })).toEqual(['metrics', '28d', null, null, null, post]);
+    expect(metricsQueryKey({ ...base, postId: post })).not.toEqual(metricsQueryKey(base));
+  });
 });
 
 describe('summarize', () => {
@@ -73,7 +83,7 @@ describe('sortByViews', () => {
 });
 
 describe('fetchMetrics', () => {
-  const query = { window: '3d' as const, personaId: null, accountId: 'yt', provider: null };
+  const query = { window: '3d' as const, personaId: null, accountId: 'yt', provider: null, postId: null };
 
   it('returns rows on success and sends the filters', async () => {
     const fetchMock = vi.fn(async () => new Response(JSON.stringify({ success: true, rows: [view()], truncated: false })));
@@ -167,8 +177,32 @@ describe('fetchMetrics', () => {
 
 describe('parseMetricsQuery / metricsSearchParams', () => {
   it('round-trips a full query', () => {
-    const query = { window: '7d' as const, personaId: METRICS_NONE, accountId: 'a', provider: 'linkedin' as const };
+    const query = {
+      window: '7d' as const, personaId: METRICS_NONE, accountId: 'a', provider: 'linkedin' as const,
+      postId: '11111111-2222-4333-8444-555555555555',
+    };
     expect(parseMetricsQuery(metricsSearchParams(query))).toEqual({ ok: true, query });
+    expect(metricsSearchParams(query).get('post')).toBe(query.postId);
+  });
+
+  it('rejects a post filter that is not a uuid', () => {
+    expect(parseMetricsQuery(new URLSearchParams({ window: '3d', post: 'post-1' })))
+      .toEqual({ ok: false, error: 'post must be a uuid.' });
+  });
+
+  it('lowercases uuid filters, so JS comparisons match the lowercase ids Postgres returns', () => {
+    const parsed = parseMetricsQuery(new URLSearchParams({
+      window: '3d',
+      post: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee'.toUpperCase(),
+      persona: 'ffffffff-1111-4222-8333-444444444444'.toUpperCase(),
+    }));
+    expect(parsed).toMatchObject({
+      ok: true,
+      query: {
+        postId: 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee',
+        personaId: 'ffffffff-1111-4222-8333-444444444444',
+      },
+    });
   });
 
   it('rejects the removed angle filter as an unknown parameter', () => {

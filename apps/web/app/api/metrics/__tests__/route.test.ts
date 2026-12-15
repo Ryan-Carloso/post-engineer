@@ -93,8 +93,12 @@ describe('GET /api/metrics', () => {
 
     expect(response.status).toBe(200);
     expect(from).toHaveBeenCalledWith('post_metrics');
-    expect(calls).toContainEqual(['eq', 'user_id', 'user-1']);
-    expect(calls).toContainEqual(['eq', 'metrics_window', '3d']);
+    const metricsRead = invocations.find((inv) => inv.table === 'post_metrics');
+    expect(metricsRead?.calls.filter((call) => call[0] === 'eq')).toEqual([
+      ['eq', 'user_id', 'user-1'],
+      ['eq', 'metrics_window', '3d'],
+    ]);
+    expect(metricsRead?.calls.some((call) => call[0] === 'is' || call[0] === 'or')).toBe(false);
     expect(calls).toContainEqual(['limit', METRICS_ROW_LIMIT + 1]);
     expect(applyRateLimit).toHaveBeenCalled();
     const body = await response.json();
@@ -122,6 +126,27 @@ describe('GET /api/metrics', () => {
     expect(publishDateRead?.calls).toContainEqual(['eq', 'user_id', 'user-1']);
     expect(publishDateRead?.calls).toContainEqual(['in', 'id', ['post-1']]);
     expect(publishDateRead?.calls).toContainEqual(['limit', METRICS_ROW_LIMIT]);
+  });
+
+  it('filters rows, coverage and live counts by the named post before any cap', async () => {
+    const postId = '22222222-3333-4444-8555-666666666666';
+    const { calls, invocations } = mockQuery({ data: [], error: null });
+    const response = await get(`?window=28d&post=${postId}`);
+    expect(response.status).toBe(200);
+    expect(calls).toContainEqual(['eq', 'post_id', postId]);
+    const coverageRead = invocations.find(
+      (inv) => inv.table === 'scheduled_posts' && inv.calls.some((call) => call[0] === 'eq' && call[1] === 'id'),
+    );
+    expect(coverageRead?.calls).toContainEqual(['eq', 'id', postId]);
+    expect(liveCountsFor).toHaveBeenCalledWith(
+      expect.anything(), 'user-1', { personaId: null, personaIds: null, postId }, { provider: null, accountId: null },
+    );
+  });
+
+  it('rejects a post filter that is not a uuid', async () => {
+    mockQuery({ data: [], error: null });
+    const response = await get('?window=3d&post=post-1');
+    expect(response.status).toBe(400);
   });
 
   it('adds the live counts for the same persona, network and account filters', async () => {
@@ -207,6 +232,14 @@ describe('GET /api/metrics', () => {
     const { calls } = mockQuery({ data: [], error: null });
     await get('?window=3d');
     expect(calls).toContainEqual(['or', `persona_id.in.(${PERSONA}),persona_id.is.null`]);
+
+    const other = '22222222-3333-4444-8555-666666666666';
+    vi.mocked(requireSupabaseSession).mockResolvedValue({
+      auth: { userId: 'user-1', isApiKey: true, personaIds: [PERSONA, other] }, error: null,
+    } as never);
+    const second = mockQuery({ data: [], error: null });
+    await get('?window=3d');
+    expect(second.calls).toContainEqual(['or', `persona_id.in.(${PERSONA},${other}),persona_id.is.null`]);
   });
 
   it('limits a persona-scoped API key with no personas to persona-less rows', async () => {

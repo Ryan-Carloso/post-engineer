@@ -23,6 +23,32 @@ import {
 } from '@/lib/metrics/metrics-query';
 import { fetchCoverage } from '@/lib/metrics/metrics-coverage';
 import { liveCountsFor } from '@/lib/metrics/live-counts-store';
+import type { MetricsQuery } from '@/lib/metrics/metrics-query';
+
+interface MetricsFilterable<TSelf> {
+  eq(column: string, filterValue: string): TSelf;
+  is(column: string, filterValue: null): TSelf;
+  or(filters: string): TSelf;
+}
+
+function applyMetricsFilters<TSelect extends MetricsFilterable<TSelect>>(
+  select: TSelect,
+  query: MetricsQuery,
+  scopedPersonaIds: string[] | null,
+): TSelect {
+  let filtered = select;
+  if (scopedPersonaIds !== null) {
+    filtered = scopedPersonaIds.length > 0
+      ? filtered.or(`persona_id.in.(${scopedPersonaIds.join(',')}),persona_id.is.null`)
+      : filtered.is('persona_id', null);
+  }
+  if (query.personaId === METRICS_NONE) filtered = filtered.is('persona_id', null);
+  else if (query.personaId !== null) filtered = filtered.eq('persona_id', query.personaId);
+  if (query.accountId !== null) filtered = filtered.eq('account_id', query.accountId);
+  if (query.provider !== null) filtered = filtered.eq('provider', query.provider);
+  if (query.postId !== null) filtered = filtered.eq('post_id', query.postId);
+  return filtered;
+}
 
 async function getHandler(request: Request): Promise<NextResponse> {
   const { auth, error: authError } = await requireSupabaseSession(request);
@@ -41,7 +67,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const { query } = parsed;
 
   const supabase = createSupabaseServiceClient();
-  let select = supabase
+  const baseSelect = supabase
     .from('post_metrics')
     .select(
       'post_id, persona_id, provider, account_id, external_id, views, likes, comments, saves, collected_at, age_seconds, analytics_status, analytics_views, engaged_views, average_view_duration_seconds, average_view_percentage, content_type, analytics_end_date',
@@ -52,15 +78,7 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const scopedPersonaIds = isScopedApiKey(auth)
     ? (auth.personaIds ?? []).filter((id) => UUID.test(id))
     : null;
-  if (scopedPersonaIds !== null) {
-    select = scopedPersonaIds.length > 0
-      ? select.or(`persona_id.in.(${scopedPersonaIds.join(',')}),persona_id.is.null`)
-      : select.is('persona_id', null);
-  }
-  if (query.personaId === METRICS_NONE) select = select.is('persona_id', null);
-  else if (query.personaId !== null) select = select.eq('persona_id', query.personaId);
-  if (query.accountId !== null) select = select.eq('account_id', query.accountId);
-  if (query.provider !== null) select = select.eq('provider', query.provider);
+  const select = applyMetricsFilters(baseSelect, query, scopedPersonaIds);
 
   const coveragePromise = fetchCoverage(supabase, auth.userId, query, new Date(), {
     personaIds: scopedPersonaIds,
@@ -151,7 +169,11 @@ async function getHandler(request: Request): Promise<NextResponse> {
   const live = await liveCountsFor(
     supabase,
     auth.userId,
-    { personaId: query.personaId, personaIds: scopedPersonaIds },
+    {
+      personaId: query.personaId,
+      personaIds: scopedPersonaIds,
+      ...(query.postId !== null ? { postId: query.postId } : {}),
+    },
     { provider: query.provider, accountId: query.accountId },
   );
 

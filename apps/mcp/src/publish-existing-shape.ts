@@ -70,7 +70,7 @@ export const PublishExistingShape = {
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+    .describe('mode scheduled only: the versionId of the prompt the post was written from (prompts (action: get)), so experiments (action: results) can compare prompts. Optional: omit both promptVersionId and noPrompt to record no prompt; never pass both.'),
   thumbnailUploadId: z
     .string()
     .regex(UUID_PATTERN, 'thumbnailUploadId must be a UUID')

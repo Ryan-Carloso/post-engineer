@@ -369,11 +369,12 @@ describe('registered posts and insights tools', () => {
   });
 
   it('get_post_metrics keeps one post and no more rows than asked for, and says how many matched', async () => {
-    const other = { ...METRICS_ROW, postId: 'p-2' };
+    const wanted = '22222222-3333-4444-8555-666666666666';
+    const other = { ...METRICS_ROW, postId: wanted };
     const response = { ...METRICS_RESPONSE, rows: [METRICS_ROW, other, { ...METRICS_ROW, postId: 'p-3' }] };
     const request = vi.fn().mockResolvedValue(response);
-    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: 'p-2' })));
-    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual(['p-2']);
+    const one = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: wanted })));
+    expect(one.rows.map((row: { postId: string }) => row.postId)).toEqual([wanted]);
     expect(one.rowsTotal).toBe(1);
     expect(one.coverageTotal).toBe(0);
     const limited = JSON.parse(textOf(await handleGetPostMetrics(fakeClient(request), { window: '3d', limit: 2 })));
@@ -382,12 +383,55 @@ describe('registered posts and insights tools', () => {
   });
 });
 
+describe('insights postId reaches the metrics API, so the cap cannot hide the post', () => {
+  const POST = '22222222-3333-4444-8555-666666666666';
+
+  it('post_metrics sends the post filter to the API instead of filtering after the cap', async () => {
+    const request = vi.fn().mockResolvedValue({ ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: POST }] });
+    const result = await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: POST });
+    expect(result.isError).toBeFalsy();
+    expect(request.mock.calls.map((call) => String(call[0]))).toContain(`/api/metrics?window=3d&post=${POST}`);
+  });
+
+  it('retention_curve looks the post up through the post filter', async () => {
+    const request = vi.fn(async (path: string) =>
+      String(path).startsWith('/api/metrics/retention-curve')
+        ? RETENTION_RESPONSE
+        : { ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: POST }], live: [] },
+    );
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { postId: POST });
+    expect(result.isError).toBeFalsy();
+    expect(request.mock.calls.map(([path]) => String(path))).toContain(`/api/metrics?window=28d&post=${POST}`);
+  });
+
+  it('post_metrics matches the lowercase rows when the postId is uppercase', async () => {
+    const post = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const request = vi.fn().mockResolvedValue({ ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: post }] });
+    const result = await handleGetPostMetrics(fakeClient(request), { window: '3d', postId: post.toUpperCase() });
+    expect(result.isError).toBeFalsy();
+    const parsed = JSON.parse(textOf(result));
+    expect(parsed.rows.map((row: { postId: string }) => row.postId)).toEqual([post]);
+    expect(parsed.rowsTotal).toBe(1);
+  });
+
+  it('retention_curve finds the youtube row when the postId is uppercase', async () => {
+    const post = 'aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee';
+    const request = vi.fn(async (path: string) =>
+      String(path).startsWith('/api/metrics/retention-curve')
+        ? RETENTION_RESPONSE
+        : { ...METRICS_RESPONSE, rows: [{ ...METRICS_ROW, postId: post }], live: [] },
+    );
+    const result = await handleGetYouTubeRetentionCurve(fakeClient(request), { postId: post.toUpperCase() });
+    expect(result.isError).toBeFalsy();
+  });
+});
+
 describe('posts (action: list) names the persona and filters by it', () => {
-  const row = (id: string, scheduleId: string) => ({
+  const row = (id: string, scheduleId: string, status = 'pending') => ({
     id,
     slot_at: '2026-12-20T10:00:00.000Z',
     schedule_id: scheduleId,
-    status: 'pending',
+    status,
     pipeline_status: null,
     title: 't',
     description: null,
@@ -401,13 +445,13 @@ describe('posts (action: list) names the persona and filters by it', () => {
 
   function listClient(): PostEngineerClient {
     return {
-      listPosts: vi.fn().mockResolvedValue({
+      listPosts: vi.fn(async (_limit: number, personaId?: string) => ({
         success: true,
-        upcoming: [row('slot-1', 'sch-1')],
-        recent: [row('slot-2', 'sch-2')],
-        hasAnyPost: true,
-        awaitingCount: 1,
-      }),
+        upcoming: personaId === undefined || personaId === 'per-1' ? [row('slot-1', 'sch-1', 'awaiting_approval')] : [],
+        recent: personaId === undefined || personaId === 'per-2' ? [row('slot-2', 'sch-2')] : [],
+        hasAnyPost: personaId !== 'per-3',
+        awaitingCount: personaId === undefined || personaId === 'per-1' ? 1 : 0,
+      })),
       listSchedules: vi.fn().mockResolvedValue({
         success: true,
         schedules: [
@@ -420,6 +464,7 @@ describe('posts (action: list) names the persona and filters by it', () => {
         personas: [
           { id: 'per-1', name: 'Ana' },
           { id: 'per-2', name: 'Bia' },
+          { id: 'per-3', name: 'Cleo' },
         ],
       }),
       getHeaders: vi.fn().mockReturnValue(HEADERS),
@@ -436,20 +481,80 @@ describe('posts (action: list) names the persona and filters by it', () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'ana' })));
     expect(listed.upcoming).toHaveLength(1);
     expect(listed.recent).toHaveLength(0);
-    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1 });
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', rowsTotal: 1, awaitingCount: 1, hasAnyPost: true });
   });
 
   it('accepts the persona id too', async () => {
     const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'per-2' })));
     expect(listed.upcoming).toHaveLength(0);
     expect(listed.recent).toHaveLength(1);
+    expect(listed).toMatchObject({ awaitingCount: 0, hasAnyPost: true });
+  });
+
+  it('returns an empty list for a persona that exists but has no schedules', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'Cleo' })));
+    expect(listed.upcoming).toEqual([]);
+    expect(listed.recent).toEqual([]);
+    expect(listed).toMatchObject({
+      persona: 'Cleo', personaId: 'per-3', rowsTotal: 0, upcomingTotal: 0, recentTotal: 0,
+      awaitingCount: 0, hasAnyPost: false,
+    });
+  });
+
+  it('recomputes the totals after filtering by persona', async () => {
+    const listed = JSON.parse(textOf(await handleListPosts(listClient(), { action: 'list', persona: 'Ana' })));
+    expect(listed).toMatchObject({ upcomingTotal: 1, recentTotal: 0, rowsTotal: 1 });
+  });
+
+  it('sends the persona to the API and keeps its uncapped counts, so the page cap cannot shrink them', async () => {
+    const client = listClient();
+    const listPosts = vi.fn().mockResolvedValue({
+      success: true,
+      upcoming: [row('slot-1', 'sch-1', 'awaiting_approval')],
+      recent: [],
+      hasAnyPost: true,
+      awaitingCount: 7,
+    });
+    (client as unknown as { listPosts: unknown }).listPosts = listPosts;
+    const listed = JSON.parse(textOf(await handleListPosts(client, { action: 'list', persona: 'Ana' })));
+    expect(listPosts).toHaveBeenCalledWith(20, 'per-1');
+    expect(listed).toMatchObject({ persona: 'Ana', personaId: 'per-1', awaitingCount: 7, hasAnyPost: true });
   });
 
   it('fails with the names it knows when the persona does not exist', async () => {
     const result = await handleListPosts(listClient(), { action: 'list', persona: 'Zoe' });
     expect(result.isError).toBe(true);
     expect(textOf(result)).toContain('unknown persona "Zoe"');
-    expect(textOf(result)).toContain('Ana, Bia');
+    expect(textOf(result)).toContain('Ana, Bia, Cleo');
+  });
+});
+
+describe('insights account filter resolves the record id to the id metrics store', () => {
+  const accountClient = (request: ReturnType<typeof vi.fn>) =>
+    ({
+      request,
+      getHeaders: vi.fn().mockReturnValue(HEADERS),
+      listSocialAccounts: vi.fn().mockResolvedValue({
+        authenticated: true,
+        accounts: [
+          { provider: 'youtube', recordId: 'rec-1', accountId: 'rec-1', channelId: 'UC-1', channelName: 'Chan' },
+        ],
+      }),
+    }) as unknown as PostEngineerClient;
+
+  it('post_metrics sends the channel id when given the accountId from accounts (action: list)', async () => {
+    const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
+    const result = await handleGetPostMetrics(accountClient(request), { window: '3d', account: 'rec-1' });
+    expect(result.isError).toBeFalsy();
+    expect(request.mock.calls.map((call) => String(call[0]))).toContain('/api/metrics?window=3d&account=UC-1');
+  });
+
+  it('fails instead of silently returning empty metrics for an unknown account', async () => {
+    const request = vi.fn().mockResolvedValue(METRICS_RESPONSE);
+    const result = await handleGetPostMetrics(accountClient(request), { window: '3d', account: 'rec-unknown' });
+    expect(result.isError).toBe(true);
+    expect(textOf(result)).toContain('No account matches "rec-unknown"');
+    expect(request).not.toHaveBeenCalled();
   });
 });
 
@@ -486,7 +591,7 @@ describe('insights (action: retention_curve) resolves the post from its postId',
 
   it('takes postId, or account and video, and refuses a half pair', () => {
     expect(GetYouTubeRetentionCurveSchema.safeParse({}).success).toBe(false);
-    expect(GetYouTubeRetentionCurveSchema.safeParse({ postId: 'slot-1' }).success).toBe(true);
+    expect(GetYouTubeRetentionCurveSchema.safeParse({ postId: '22222222-3333-4444-8555-666666666666' }).success).toBe(true);
     expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1', video: 'abc-_9' }).success).toBe(true);
     expect(GetYouTubeRetentionCurveSchema.safeParse({ account: 'UC1' }).success).toBe(false);
   });

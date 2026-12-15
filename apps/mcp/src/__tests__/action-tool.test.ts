@@ -4,7 +4,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { mcpTelemetryHeaders } from '../analytics.js';
-import { actionDescription, actionShape, byAction, movedTo, offeredSpecs, registerActionTool, resetSurfaceManifest, surfaceManifest } from '../action-tool.js';
+import { actionDescription, actionShape, byAction, movedTo, offeredSpecs, registerActionTool, surfaceManifest } from '../action-tool.js';
 import { READ_ONLY } from '../tool-annotations.js';
 import type { McpToolResponse } from '../tools-call.js';
 
@@ -212,7 +212,6 @@ describe('registerActionTool', () => {
     options: Parameters<typeof registerActionTool>[6] = {},
   ): Promise<Client> {
     const server = new McpServer({ name: 't', version: '0.0.0' });
-    resetSurfaceManifest();
     const handlers = Object.fromEntries(
       Object.keys(specs).map((action) => [action, async (args: unknown) => { seen.push({ action, args }); return { content: [{ type: 'text', text: `${action} ok` }] }; }]),
     );
@@ -323,24 +322,38 @@ describe('registerActionTool', () => {
     }
   });
 
-  it('records every registered tool with its actions, their fields and what they require', async () => {
-    const seen: unknown[] = [];
-    const client = await withClient(SLOT, seen);
-    try {
-      expect(surfaceManifest()).toEqual([
-        {
-          name: 'under_test',
-          readOnly: true,
-          actions: [
-            { name: 'get_slot', fields: ['postId'], required: ['postId'] },
-            { name: 'cancel', fields: ['scheduleId'], required: ['scheduleId'] },
-          ],
-        },
-      ]);
-    } finally {
-      await client.close();
-      resetSurfaceManifest();
-    }
+  it('records every registered tool with its actions, their fields and what they require', () => {
+    const server = new McpServer({ name: 't', version: '0.0.0' });
+    const handlers = {
+      get_slot: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
+      cancel: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
+    };
+    registerActionTool(server, 'under_test', actionDescription('d', SLOT), SLOT, READ_ONLY, handlers);
+    expect(surfaceManifest(server)).toEqual([
+      {
+        name: 'under_test',
+        readOnly: true,
+        actions: [
+          { name: 'get_slot', fields: ['postId'], required: ['postId'] },
+          { name: 'cancel', fields: ['scheduleId'], required: ['scheduleId'] },
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the manifest of one server apart from the next server built', () => {
+    const first = new McpServer({ name: 'first', version: '0.0.0' });
+    const second = new McpServer({ name: 'second', version: '0.0.0' });
+    const handlers = {
+      get_slot: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
+      cancel: async () => ({ content: [{ type: 'text' as const, text: 'ok' }] }),
+    };
+    registerActionTool(first, 'under_test', actionDescription('d', SLOT), SLOT, READ_ONLY, handlers);
+    registerActionTool(second, 'under_test', actionDescription('d', SLOT), SLOT, READ_ONLY, handlers);
+    registerActionTool(second, 'other_tool', actionDescription('d', SLOT), SLOT, READ_ONLY, handlers);
+    expect(surfaceManifest(first)).toHaveLength(1);
+    expect(surfaceManifest(second)).toHaveLength(2);
+    expect(surfaceManifest(new McpServer({ name: 'empty', version: '0.0.0' }))).toEqual([]);
   });
 
   it('movedTo names the target tool for every action of a set', () => {

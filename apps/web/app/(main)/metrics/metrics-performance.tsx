@@ -153,7 +153,7 @@ function listedFilters(query: MetricsQuery): Array<{ key: keyof MetricsFilterPat
 
 function useMetricsPerformance(personaId: string) {
   const { t, locale } = useI18n();
-  const [query, setQuery] = useState<MetricsQuery>({ window: '3d', personaId, accountId: null, provider: null });
+  const [query, setQuery] = useState<MetricsQuery>({ window: '3d', personaId, accountId: null, provider: null, postId: null });
   const [period, setPeriod] = useState<MetricsPeriod>('last24h');
   const mounted = useMounted();
   const [view, setView] = useState<MetricsView>(() => readMetricsView());

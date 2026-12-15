@@ -50,7 +50,7 @@ function row(overrides: Partial<MetricsRowView> = {}): MetricsRowView {
 }
 
 function query(overrides: Partial<MetricsQuery> = {}): MetricsQuery {
-  return { window: '3d', personaId: null, accountId: null, provider: null, ...overrides };
+  return { window: '3d', personaId: null, accountId: null, provider: null, postId: null, ...overrides };
 }
 
 function compute(
@@ -65,6 +65,19 @@ function compute(
     ...input,
   });
 }
+
+describe('computeCoverage post filter', () => {
+  it('counts only the named post, so its coverage survives the row cap', () => {
+    const result = compute({
+      posts: [post({ id: 'post-1' }), post({ id: 'post-2' })],
+      query: query({ postId: 'post-2' }),
+    });
+    expect(result.items.map((item) => item.postId)).toEqual(['post-2']);
+    expect(result.networks).toEqual([
+      { provider: 'youtube', collected: 0, waiting: 1, missed: 0, noTarget: 0, publishFailed: 0 },
+    ]);
+  });
+});
 
 describe('metricsWindowRange', () => {
   it('opens start_hours after publish and closes 72h later (migration 119 bounds)', () => {

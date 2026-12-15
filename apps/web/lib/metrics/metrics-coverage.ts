@@ -46,6 +46,24 @@ function gapSegment(reason: CoverageReason): CoverageSegment {
   return 'missed';
 }
 
+function publishedAtInQuery(
+  post: CoveragePostInput,
+  query: MetricsQuery,
+  scope: ReadonlyArray<string> | null,
+  cutoff: number,
+): number | null {
+  if (query.postId !== null && post.id !== query.postId) return null;
+  const published = Date.parse(post.publishedAt);
+  if (Number.isNaN(published) || published < cutoff) return null;
+  if (query.personaId === METRICS_NONE) {
+    if (post.personaId !== null) return null;
+  } else if (query.personaId !== null && post.personaId !== query.personaId) {
+    return null;
+  }
+  if (!postInPersonaScope(post.personaId, scope)) return null;
+  return published;
+}
+
 export function computeCoverage(input: {
   posts: CoveragePostInput[];
   rows: CoverageRowInput[];
@@ -67,15 +85,8 @@ export function computeCoverage(input: {
   const counts = new Map<SocialProvider, CoverageNetworkCounts>();
   const unknownProviders: string[] = [];
   for (const post of posts) {
-    const published = Date.parse(post.publishedAt);
-    if (Number.isNaN(published)) continue;
-    if (published < cutoff) continue;
-    if (query.personaId === METRICS_NONE) {
-      if (post.personaId !== null) continue;
-    } else if (query.personaId !== null && post.personaId !== query.personaId) {
-      continue;
-    }
-    if (!postInPersonaScope(post.personaId, scope)) continue;
+    const published = publishedAtInQuery(post, query, scope, cutoff);
+    if (published === null) continue;
     const { opensAt, closesAt } = metricsWindowRange(query.window, new Date(published));
     const found = metricsTargets(post.outcomes);
     unknownProviders.push(...found.unknownProviders);
@@ -153,12 +164,14 @@ export async function fetchCoverage(
 ): Promise<{ items: CoverageItem[]; networks: CoverageNetworkTotal[]; truncated: boolean }> {
   if (isHistoryMetricsWindow(query.window)) return { items: [], networks: [], truncated: false };
   const cutoff = new Date(now.getTime() - METRICS_WINDOW_LOOKBACK_HOURS * 60 * 60 * 1000);
-  const { data: postData, error: postError } = await supabase
+  let postSelect = supabase
     .from('scheduled_posts')
     .select('id, schedule_id, user_id, status, published_at, publish_outcomes')
     .eq('user_id', userId)
     .eq('status', 'published')
-    .gte('published_at', cutoff.toISOString())
+    .gte('published_at', cutoff.toISOString());
+  if (query.postId !== null) postSelect = postSelect.eq('id', query.postId);
+  const { data: postData, error: postError } = await postSelect
     .order('published_at', { ascending: false })
     .order('id', { ascending: true })
     .limit(METRICS_ROW_LIMIT + 1);

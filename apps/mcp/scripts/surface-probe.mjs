@@ -37,7 +37,7 @@ try {
       });
     }
   }
-  const manifest = surfaceManifest().map((tool) => ({
+  const manifest = surfaceManifest(server).map((tool) => ({
     name: tool.name,
     readOnly: tool.readOnly,
     actions: tool.actions.map((action) => ({ name: action.name, fields: action.fields, required: action.required })),

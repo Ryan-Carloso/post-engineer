@@ -147,7 +147,7 @@ async function postHandler(request: Request): Promise<NextResponse> {
   if (loaded.card === null) {
     return apiErrorResponse(
       409,
-      'This persona has no identity card. Set one with personas (action: update, identityCard) first.',
+      'This persona has no identity card. Set one with personas_write (action: update, identityCard) first.',
       { route: POST_ROUTE, code: IDENTITY_CARD_MISSING_CODE, field: 'personaId' },
     );
   }

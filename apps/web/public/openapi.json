@@ -1985,7 +1985,7 @@
             }
           },
           {
-            "name": "angle",
+            "name": "post",
             "in": "query",
             "required": false,
             "schema": {
@@ -3341,6 +3341,14 @@
           },
           {
             "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "personaId",
             "in": "query",
             "required": false,
             "schema": {

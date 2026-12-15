@@ -18,6 +18,7 @@ export interface PostMetricsQuery {
   persona?: string;
   account?: string;
   provider?: SocialProvider;
+  postId?: string;
 }
 
 export async function getPost(client: PostEngineerClient, id: string): Promise<ResponseOf<typeof getPostContract>> {
@@ -38,6 +39,7 @@ export async function getPostMetrics(
     personaId: query.persona ?? null,
     accountId: query.account ?? null,
     provider: query.provider ?? null,
+    postId: query.postId ?? null,
   });
   const raw = await client.request(
     `/api/metrics?${params.toString()}`,
@@ -86,9 +88,10 @@ export async function getYouTubeRetentionCurve(
 
 export async function listPostsInRange(
   client: PostEngineerClient,
-  range: { from: string; to: string },
+  range: { from: string; to: string; personaId?: string },
 ): Promise<ResponseOf<typeof listPostsInRangeContract>> {
   const params = new URLSearchParams({ from: range.from, to: range.to });
+  if (range.personaId !== undefined) params.set('personaId', range.personaId);
   const raw = await client.request(
     `/api/schedule/status?${params.toString()}`,
     { method: 'GET', headers: client.getHeaders() },

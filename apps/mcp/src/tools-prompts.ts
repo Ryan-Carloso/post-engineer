@@ -160,7 +160,7 @@ export async function handleGetPrompt(client: PostEngineerClient, args: unknown)
   return (await fetchPromptResponse(client, args)).response;
 }
 
-const PROMPT_CATALOG_MAX_ENTRIES = 20;
+export const PROMPT_CATALOG_MAX_ENTRIES = 20;
 const PROMPT_CATALOG_MAX_CHARS = 2000;
 
 export function formatPromptCatalog(

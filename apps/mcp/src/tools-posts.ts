@@ -13,7 +13,7 @@ import {
   METRICS_WINDOWS,
   YOUTUBE_VIDEO_ID,
 } from './limits.js';
-import { resolvePersonaRef } from './refs.js';
+import { resolveAccountRef, resolvePersonaRef } from './refs.js';
 import { presentPostList, presentPostRange } from './response-shape.js';
 import { presentSlotDetail } from './slot-detail-present.js';
 import { handleLibraryCall, type McpToolResponse } from './tools-call.js';
@@ -47,11 +47,11 @@ export const GetPostMetricsShape = {
     .describe(
       'Snapshot window: 3d (three days after publishing), 7d (first week) or 28d (four weeks; YouTube Analytics values are final). The answer also carries live: the current count of up to 50 recent posts, each with fetchedAt and viewsPerDay, read again at most once an hour.',
     ),
-  postId: metricsFilter.optional().describe('Only this post (postId from posts (action: list) or posts (action: get)): its rows, live count and coverage items. Omit for every post. Every row in the answer carries this same postId.'),
+  postId: metricsFilter.regex(UUID, 'postId must be a UUID').optional().describe('Only this post (postId from posts (action: list)): its rows, live count and coverage. Omit for every post.'),
   persona: personaRef,
   account: metricsFilter
     .optional()
-    .describe('Optional publishing account id filter (the account ids from accounts (action: list)).'),
+    .describe('Optional publishing account filter: an account name or id from accounts (action: list).'),
   provider: z.enum(METRICS_PROVIDERS).optional().describe('Optional network filter.'),
   limit: z
     .number()
@@ -67,6 +67,7 @@ export const GetPostMetricsSchema = z.object({
   persona: queryPersona,
   account: GetPostMetricsShape.account,
   provider: GetPostMetricsShape.provider,
+  postId: GetPostMetricsShape.postId,
 });
 
 export const GetLast24hMetricsShape = {
@@ -84,7 +85,7 @@ export const GetLast24hMetricsSchema = z.object({
 export const GetYouTubeRetentionCurveShape = {
   postId: z
     .string()
-    .min(1)
+    .regex(UUID, 'postId must be a UUID')
     .optional()
     .describe('The post whose curve you want: the server reads its account and video from the metrics row, so no second call is needed. Pass this, or both account and video.'),
   account: metricsFilter
@@ -119,7 +120,13 @@ async function resolveMetricsQuery<TSchema extends z.ZodType>(client: PostEngine
     if (outcome.kind === 'response') return outcome;
     persona = outcome.value.id;
   }
-  const parsed = schema.safeParse({ ...args, persona });
+  let account: string | undefined = args.account;
+  if (account !== undefined) {
+    const outcome = await resolveAccountRef(client, account, args.provider);
+    if (outcome.kind === 'response') return outcome;
+    account = outcome.value.id;
+  }
+  const parsed = schema.safeParse({ ...args, persona, account });
   if (!parsed.success) {
     const problems = parsed.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(input)'}: ${issue.message}`).join('; ');
     return { kind: 'response', response: { content: [{ type: 'text', text: `Error ${verb}: ${problems}` }], isError: true } };
@@ -177,7 +184,7 @@ export async function handleGetPostMetrics(
   const query = await resolveMetricsQuery(client, GetPostMetricsSchema, args, 'getting post metrics');
   if (query.kind === 'response') return query.response;
   return handleLibraryCall(
-    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId, args.limit),
+    async () => presentPostMetrics(await getPostMetrics(client, query.value), args.postId?.toLowerCase(), args.limit),
     'getting post metrics',
   );
 }
@@ -188,12 +195,13 @@ export async function handleGetYouTubeRetentionCurve(
 ): Promise<McpToolResponse> {
   return handleLibraryCall(async () => {
     let { account, video } = args;
-    if (args.postId !== undefined && (account === undefined || video === undefined)) {
-      const metrics = await getPostMetrics(client, { window: '28d' });
-      const row = metrics.rows.find((entry) => entry.postId === args.postId && entry.provider === 'youtube');
+    const postId = args.postId?.toLowerCase();
+    if (postId !== undefined && (account === undefined || video === undefined)) {
+      const metrics = await getPostMetrics(client, { window: '28d', postId });
+      const row = metrics.rows.find((entry) => entry.postId === postId && entry.provider === 'youtube');
       if (row === undefined) {
         throw new Error(
-          `no YouTube metrics row for postId "${args.postId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
+          `no YouTube metrics row for postId "${postId}": pass account and video instead, with video = the externalId of that youtube row in insights (action: post_metrics)`,
         );
       }
       account = account ?? row.accountId;
@@ -208,19 +216,24 @@ export async function handleGetYouTubeRetentionCurve(
 
 type PostRow = Record<string, unknown>;
 
-async function scheduleOwners(client: PostEngineerClient): Promise<Map<string, { personaId?: string; persona?: string }>> {
+async function scheduleOwners(
+  client: PostEngineerClient,
+): Promise<{ owners: Map<string, { personaId?: string; persona?: string }>; personas: Map<string, string> }> {
   const owners = new Map<string, { personaId?: string; persona?: string }>();
+  const personas = new Map<string, string>();
   try {
-    if (typeof client.listSchedules !== 'function' || typeof client.listPersonas !== 'function') return owners;
-    const [schedules, personas] = await Promise.all([client.listSchedules(), client.listPersonas()]);
-    const names = new Map(personas.personas.map((persona) => [persona.id, persona.name]));
+    if (typeof client.listSchedules !== 'function' || typeof client.listPersonas !== 'function') {
+      return { owners, personas };
+    }
+    const [schedules, listing] = await Promise.all([client.listSchedules(), client.listPersonas()]);
+    for (const persona of listing.personas) personas.set(persona.id, persona.name);
     for (const schedule of schedules.schedules) {
       const personaId = schedule.persona_id ?? undefined;
-      owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : names.get(personaId) });
+      owners.set(schedule.id, { personaId, persona: personaId === undefined ? undefined : personas.get(personaId) });
     }
   } catch {
   }
-  return owners;
+  return { owners, personas };
 }
 
 function rowsOf(listing: Record<string, unknown>): PostRow[] {
@@ -231,29 +244,30 @@ function rowsOf(listing: Record<string, unknown>): PostRow[] {
   }
   return rows;
 }
-function keepOnlyPersona(
-  listing: Record<string, unknown>,
+function resolveWantedPersona(
   wanted: string,
-  owners: ReadonlyMap<string, { personaId?: string; persona?: string }>,
-): Record<string, unknown> {
-  const personas = new Map<string, string>();
-  for (const owner of owners.values()) {
-    if (owner.personaId !== undefined && owner.persona !== undefined) personas.set(owner.personaId, owner.persona);
-  }
+  personas: ReadonlyMap<string, string>,
+): { personaId: string; persona: string } {
   const match = [...personas].find(([id, name]) => id === wanted || name.toLowerCase() === wanted.toLowerCase());
   if (match === undefined) {
     throw new Error(
       `unknown persona "${wanted}". personas (action: list) shows them: ${[...personas].map(([, name]) => name).join(', ') || 'none yet'}.`,
     );
   }
-  const [personaId, persona] = match;
+  return { personaId: match[0], persona: match[1] };
+}
+
+function labelPersonaListing(
+  listing: Record<string, unknown>,
+  personaId: string,
+  persona: string,
+): Record<string, unknown> {
   let kept = 0;
   for (const key of ['upcoming', 'recent', 'posts'] as const) {
     const value = listing[key];
     if (!Array.isArray(value)) continue;
-    const filtered = (value as PostRow[]).filter((row) => row.personaId === personaId);
-    kept += filtered.length;
-    listing[key] = filtered;
+    kept += value.length;
+    if (key !== 'posts') listing[`${key}Total`] = value.length;
   }
   listing.persona = persona;
   listing.personaId = personaId;
@@ -269,15 +283,16 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
   }
   const { from, to, limit, persona: wanted } = parsed.data;
   return handleLibraryCall(async () => {
+    const { owners, personas } = await scheduleOwners(client);
+    const resolved = wanted === undefined ? undefined : resolveWantedPersona(wanted, personas);
     const raw = from !== undefined && to !== undefined
-      ? await listPostsInRange(client, { from, to }).then(presentPostRange)
-      : await client.listPosts(limit).then(presentPostList);
+      ? await listPostsInRange(client, { from, to, personaId: resolved?.personaId }).then(presentPostRange)
+      : await client.listPosts(limit, resolved?.personaId).then(presentPostList);
     const listing = raw as unknown as Record<string, unknown>;
     for (const key of ['upcoming', 'recent'] as const) {
       const value = listing[key];
       if (Array.isArray(value)) listing[`${key}Total`] = value.length;
     }
-    const owners = await scheduleOwners(client);
     const rows = rowsOf(listing);
     for (const row of rows) {
       const owner = owners.get(String(row.scheduleId));
@@ -285,8 +300,8 @@ export async function handleListPosts(client: PostEngineerClient, args: unknown)
       if (owner.personaId !== undefined) row.personaId = owner.personaId;
       if (owner.persona !== undefined) row.persona = owner.persona;
     }
-    if (wanted === undefined) return listing;
-    return keepOnlyPersona(listing, wanted, owners);
+    if (resolved === undefined) return listing;
+    return labelPersonaListing(listing, resolved.personaId, resolved.persona);
   }, 'listing posts');
 }
 

@@ -68,11 +68,11 @@ export const CreateScriptShape = personaRefShape({
     .string()
     .regex(UUID_PATTERN, 'promptVersionId must be a UUID')
     .optional()
-    .describe('The versionId of the prompt you followed to write this script (prompts (action: get) returns it). Lets the user compare prompts. Pass exactly one of promptVersionId or noPrompt.'),
+    .describe('The versionId of the prompt you followed to write this script (prompts (action: get) returns it). Lets the user compare prompts. Optional: omit both promptVersionId and noPrompt to record no prompt; never pass both.'),
   noPrompt: z
     .boolean()
     .optional()
-    .describe('Pass true instead of promptVersionId when this script was written without a prompt. Exactly one of promptVersionId or noPrompt: true is required.'),
+    .describe('Optional: pass true when this script was written without a prompt. Omit both fields to record the same; never pass both.'),
 });
 
 export const ListScriptsShape = optionalPersonaRefShape({
@@ -134,7 +134,7 @@ export async function handleReviewScript(
 }
 
 export const NEXT_SCRIPT_TAKEN =
-  'You now own this script (status in_production). Make the video from hook, body and scene; imagePrompt (when not null) is the prompt for your image tool. When you publish the video, pass this script id as scriptId to publish_video (action: publish_existing) so the post links back to it. If it is the wrong script or you cannot make it, call scripts (action: release, id, note) so it goes back to the queue.';
+  'You now own this script (status in_production). Make the video from hook, body and scene; imagePrompt (when not null) is the prompt for your image tool. When you publish the video, pass this script id as scriptId to publish_video (action: publish_existing) so the post links back to it. If it is the wrong script or you cannot make it, call scripts_write (action: release, id, note) so it goes back to the queue.';
 
 export const NO_SCRIPT_WAITING =
   'No approved script is waiting. Nothing was taken. Ask the user to approve a draft (scripts (action: list) with status draft), then call next again.';
