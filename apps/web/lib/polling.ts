@@ -8,20 +8,26 @@ interface PollableSlot {
   slotAt: string;
 }
 
-function slotNeedsActivePolling(slot: PollableSlot, now: number): boolean {
-  if (slot.status === 'publishing') return true;
-  if (slot.status !== 'ready') return false;
+function readySlotPollInterval(slot: PollableSlot, now: number): number {
   const slotAt = Date.parse(slot.slotAt);
-  return Number.isFinite(slotAt) && slotAt <= now + DUE_SOON_WINDOW_MS;
+  if (!Number.isFinite(slotAt)) return IDLE_POLL_INTERVAL_MS;
+  if (slotAt <= now + DUE_SOON_WINDOW_MS) return ACTIVE_POLL_INTERVAL_MS;
+  const untilDueSoon = slotAt - DUE_SOON_WINDOW_MS - now;
+  return Math.max(ACTIVE_POLL_INTERVAL_MS, untilDueSoon);
 }
 
 function schedulePollInterval(
   slots: readonly PollableSlot[] | undefined,
   now: number,
 ): number {
-  return slots?.some((slot) => slotNeedsActivePolling(slot, now)) === true
-    ? ACTIVE_POLL_INTERVAL_MS
-    : IDLE_POLL_INTERVAL_MS;
+  if (slots === undefined) return IDLE_POLL_INTERVAL_MS;
+  let interval = IDLE_POLL_INTERVAL_MS;
+  for (const slot of slots) {
+    if (slot.status === 'publishing') return ACTIVE_POLL_INTERVAL_MS;
+    if (slot.status !== 'ready') continue;
+    interval = Math.min(interval, readySlotPollInterval(slot, now));
+  }
+  return interval;
 }
 
 export function scheduleStatusPollInterval(
@@ -45,8 +51,8 @@ export function postDetailPollInterval(
   const slot = data?.slot;
   if (slot === undefined) return IDLE_POLL_INTERVAL_MS;
   if (slot.status === 'publishing') return PUBLISHING_POLL_INTERVAL_MS;
-  if (slot.status === 'ready' && typeof slot.slotAt === 'string' && slotNeedsActivePolling({ status: 'ready', slotAt: slot.slotAt }, now)) {
-    return ACTIVE_POLL_INTERVAL_MS;
+  if (slot.status === 'ready' && typeof slot.slotAt === 'string') {
+    return readySlotPollInterval({ status: 'ready', slotAt: slot.slotAt }, now);
   }
   return IDLE_POLL_INTERVAL_MS;
 }

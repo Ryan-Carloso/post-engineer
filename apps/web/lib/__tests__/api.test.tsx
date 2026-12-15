@@ -532,6 +532,63 @@ describe('api', () => {
     expect(idleResult.current.fetchStatus).toBe('idle');
   });
 
+  it('useScheduleStatusQuery wakes up before a slot enters the due-soon window', async () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2030-06-01T12:00:00.000Z'));
+      vi.mocked(fetch).mockImplementation(async () =>
+        jsonResponse({
+          success: true,
+          upcoming: [
+            {
+              id: 'slot-1',
+              schedule_id: 's1',
+              slot_at: '2030-06-01T12:06:00.000Z',
+              status: 'ready',
+              title: 'Topic',
+            },
+          ],
+          recent: [],
+          hasAnyPost: true,
+        }),
+      );
+      const { useScheduleStatusQuery } = await import('@/lib/api');
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      const wrapper = ({ children }: { children: ReactNode }): ReactNode => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      );
+
+      const { result } = renderHook(() => useScheduleStatusQuery(), { wrapper });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+      expect(result.current.isSuccess).toBe(true);
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(59_999);
+      });
+      expect(fetch).toHaveBeenCalledTimes(1);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(29_999);
+      });
+      expect(fetch).toHaveBeenCalledTimes(2);
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1);
+      });
+      expect(fetch).toHaveBeenCalledTimes(3);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('usePostDetailQuery idles at 10 minutes for a finished post', async () => {
     vi.useFakeTimers();
     try {

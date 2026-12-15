@@ -140,6 +140,18 @@ describe('signMediaReadUrl', () => {
     await expect(signMediaReadUrl('personas', 'u/p/photo.png', 60, legacy({ signed: '' }).client)).rejects.toThrow('no url');
   });
 
+  it('does not cache a failed signing attempt', async () => {
+    const held = legacy({ signed: null });
+    const path = 'scheduled-media/u/retry.jpg';
+    await expect(signMediaReadUrl('uploads', path, 3600, held.client)).rejects.toThrow('gone');
+    held.bucket.createSignedUrl.mockResolvedValueOnce({
+      data: { signedUrl: 'https://legacy.test/retry' },
+      error: null,
+    });
+    await expect(signMediaReadUrl('uploads', path, 3600, held.client)).resolves.toBe('https://legacy.test/retry');
+    expect(held.bucket.createSignedUrl).toHaveBeenCalledTimes(2);
+  });
+
   it('reuses a signed URL for the same client and path until near expiry', async () => {
     vi.useFakeTimers();
     try {
