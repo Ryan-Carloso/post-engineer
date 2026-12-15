@@ -93,7 +93,7 @@ export function parseMetricsQuery(params: URLSearchParams): MetricsParseResult {
     ok: true,
     query: {
       window,
-      personaId: typeof persona === 'string' && persona !== METRICS_NONE ? persona.toLowerCase() : persona,
+      personaId: typeof persona === 'string' ? (persona === METRICS_NONE ? persona : persona.toLowerCase()) : null,
       accountId: typeof account === 'string' ? account : null,
       provider: typeof provider === 'string' && isSocialProvider(provider) ? provider : null,
       postId: typeof post === 'string' ? post.toLowerCase() : null,
