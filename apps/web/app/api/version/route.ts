@@ -16,4 +16,4 @@ async function getHandler(request: Request) {
   });
 }
 
-export const GET = withApiErrorReporting('GET /api/version', getHandler);
+export const GET = withApiErrorReporting('GET /api/version', getHandler, { reportSuccess: false });

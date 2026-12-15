@@ -6,9 +6,14 @@ import { findRepoRoot } from '../../test/repo-root';
 const apiDir = join(findRepoRoot(import.meta.url), 'apps', 'web', 'app', 'api');
 
 const POLLING_ROUTE_LABELS = new Set([
+  'GET /api/account',
+  'GET /api/persona/list',
   'GET /api/posts/[id]',
+  'GET /api/prompts',
+  'GET /api/schedule',
   'GET /api/schedule/slots/[slotId]',
   'GET /api/schedule/status',
+  'GET /api/version',
 ]);
 
 function collectRouteFiles(dir: string): string[] {

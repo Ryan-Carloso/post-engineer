@@ -93,5 +93,8 @@ async function postHandler(request: Request): Promise<NextResponse> {
   }
 }
 
-export const GET = withApiErrorReporting(GET_ROUTE, getHandler, { getUserId: resolveReportingUserId });
+export const GET = withApiErrorReporting(GET_ROUTE, getHandler, {
+  reportSuccess: false,
+  getUserId: resolveReportingUserId,
+});
 export const POST = withApiErrorReporting(POST_ROUTE, postHandler, { getUserId: resolveReportingUserId });
